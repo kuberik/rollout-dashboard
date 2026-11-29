@@ -62,6 +62,8 @@ export type LayeredOpts = {
 	gutter?: number;
 	/** internal: fixed cross-axis columns (set by the tb wrapper) */
 	slots?: { n: number; gutter: number };
+	/** tb phones (r3): a card whose full name does not fit one column takes two (never a cut name, never a third of the density lost) */
+	spanOf?: (id: string) => 1 | 2;
 	/** r3-deps-centre (lr): centre each separate estate on the widest one instead of keeping them flush in shared columns */
 	centre?: boolean;
 	/** phones (r3): every estate shares one set of rows (packRows), so a separate small estate fills a row instead of standing alone */
@@ -96,7 +98,7 @@ const snap = (v: number, g: number) => Math.round(v / g) * g;
  * alone. Then no card is left alone on a row: a lone card takes a ready neighbour from the row above (one that consumes nothing on
  * the lone card's row and is consumed by nothing between them), or moves up beside that row when the rule allows.
  */
-export function packRows(ids: readonly string[], edges: readonly (Omit<E, 'id'> & { held?: boolean })[], per: number): Map<string, number> {
+export function packRows(ids: readonly string[], edges: readonly (Omit<E, 'id'> & { held?: boolean })[], per: number, unitOf: (id: string) => number = () => 1): Map<string, number> {
 	const known = new Set(ids);
 	const es = edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
 	const provs = new Map<string, string[]>(ids.map((id) => [id, []]));
@@ -128,11 +130,14 @@ export function packRows(ids: readonly string[], edges: readonly (Omit<E, 'id'> 
 		const near = (id: string) => (cons.get(id)!.some((c) => row.get(c) === r - 1) ? 0 : 1);
 		const held = (id: string) => (heldFoot.has(id) ? 0 : 1);
 		pool.sort((a, b) => h(b) - h(a) || held(a) - held(b) || near(a) - near(b) || order.get(a)! - order.get(b)!);
-		for (const id of pool.slice(0, per)) row.set(id, r);
+		// fill the row's columns (a wide card takes two); a card too wide for what is left waits for the next row
+		let room = per;
+		for (const id of pool) if (unitOf(id) <= room) ((room -= unitOf(id)), row.set(id, r));
 		r++;
 	}
 	// no card alone on a row
 	const at = (k: number) => ids.filter((id) => row.get(id) === k);
+	const units = (k: number) => at(k).reduce((a, id) => a + unitOf(id), 0);
 	const rows = () => Math.max(-1, ...row.values()) + 1;
 	for (let k = 0; k < rows(); k++) {
 		const here = at(k);
@@ -142,7 +147,7 @@ export function packRows(ids: readonly string[], edges: readonly (Omit<E, 'id'> 
 		// a neighbour comes to it from the nearest row that can spare one (keeps two), when every rule still holds on row k:
 		// its consumers above k, its providers below k
 		const donors = ids
-			.filter((id) => row.get(id) !== k && at(row.get(id)!).length > 2 && !tied(id))
+			.filter((id) => row.get(id) !== k && at(row.get(id)!).length > 2 && units(k) + unitOf(id) <= per && !tied(id))
 			.filter((id) => cons.get(id)!.every((c) => row.get(c)! < k) && provs.get(id)!.every((p) => row.get(p)! > k))
 			.sort((a, b) => Math.abs(row.get(a)! - k) - Math.abs(row.get(b)! - k) || h(a) - h(b) || order.get(b)! - order.get(a)!);
 		if (donors.length) {
@@ -151,7 +156,7 @@ export function packRows(ids: readonly string[], edges: readonly (Omit<E, 'id'> 
 		}
 		// or the lone card joins the nearest row with room where it may sit (below its consumers, above its providers)
 		const homes = [...Array(rows()).keys()]
-			.filter((j) => j !== k && at(j).length >= 1 && at(j).length < per)
+			.filter((j) => j !== k && at(j).length >= 1 && units(j) + unitOf(lone) <= per)
 			.filter((j) => cons.get(lone)!.every((c) => row.get(c)! < j) && provs.get(lone)!.every((p) => row.get(p)! > j))
 			.sort((a, b) => Math.abs(a - k) - Math.abs(b - k));
 		if (homes.length) row.set(lone, homes[0]);
@@ -376,7 +381,7 @@ function oneLayout(m: M, o: LayeredOpts): LayeredLayout {
 	const tp = (p: Pt): Pt => ({ x: p.y, y: p.x });
 	const R = o.elbow ?? 10;
 	const nodes = new Map<string, LPlaced>();
-	for (const [id, p] of l.nodes) nodes.set(id, { id, x: p.y, y: p.x, w: W, h: H, tier: p.tier });
+	for (const [id, p] of l.nodes) nodes.set(id, { id, x: p.y, y: p.x, w: p.h, h: H, tier: p.tier });
 	const routes = new Map<string, Route>();
 	for (const [id, r] of l.routes) {
 		const pts = r.pts.map(tp);
@@ -419,6 +424,9 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 	const rowGap = o.rowGap ?? G;
 	const R = o.elbow ?? 10;
 	const wOf = (id: string) => o.widthOf?.(id) ?? 240;
+	/** a card's cross size: one slot, or two slots and the gutter between them (tb phones) */
+	const spanOf = (id: string) => (o.slots && o.spanOf ? o.spanOf(id) : 1);
+	const xH = (id: string) => (spanOf(id) === 2 ? 2 * H + (o.slots?.gutter ?? 0) : H);
 	const ids = m.nodes.map((n) => n.id);
 	const known = new Set(ids);
 	const edges = m.edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
@@ -674,7 +682,7 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		}
 	}
 	// slots (top-down phones): every card takes one of `n` fixed columns and every wire that passes a tier runs in a gutter between them
-	const slots = o.slots && Math.max(...layers.map((l) => l.filter((v) => !isWay.has(v)).length)) <= o.slots.n ? o.slots : null;
+	const slots = o.slots && Math.max(...layers.map((l) => l.filter((v) => !isWay.has(v)).reduce((a, v) => a + spanOf(v), 0))) <= o.slots.n ? o.slots : null;
 	if (slots) {
 		const { n: C, gutter: g } = slots;
 		const P = H + g;
@@ -684,11 +692,12 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		const span = C * P + g / 2;
 		const sTop = (s: number) => OUT + s * P;
 		// a row's cards take column positions in half steps (a lone card may sit centred between two columns), one column apart
-		const combos = (n: number): number[][] => {
+		const combos = (sp: number[]): number[][] => {
 			const out: number[][] = [];
 			const rec = (from: number, acc: number[]) => {
-				if (acc.length === n) return void out.push(acc);
-				for (let s = from; s <= C - 1 + 1e-9; s += 0.5) rec(s + 1, [...acc, s]);
+				if (acc.length === sp.length) return void out.push(acc);
+				const w = sp[acc.length];
+				for (let s = from; s <= C - w + 1e-9; s += 0.5) rec(s + w, [...acc, s]);
 			};
 			rec(0, []);
 			return out;
@@ -706,15 +715,15 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 				const want = cards.map(target);
 				let best: number[] = [];
 				let cost = Infinity;
-				for (const c of combos(cards.length)) {
-					const centre = c.length ? c.reduce((a, s) => a + sTop(s) + H / 2, 0) / c.length : span / 2;
-					const k = c.reduce((a, s, i) => a + (sTop(s) + H / 2 - want[i]) ** 2, 0) + Math.abs(centre - span / 2);
+				for (const c of combos(cards.map(spanOf))) {
+					const centre = c.length ? c.reduce((a, s, i) => a + sTop(s) + xH(cards[i]) / 2, 0) / c.length : span / 2;
+					const k = c.reduce((a, s, i) => a + (sTop(s) + xH(cards[i]) / 2 - want[i]) ** 2, 0) + Math.abs(centre - span / 2);
 					if (k < cost - 1e-6) ((cost = k), (best = c));
 				}
-				cards.forEach((v, i) => (top.set(v, sTop(best[i])), mid.set(v, sTop(best[i]) + H / 2)));
+				cards.forEach((v, i) => (top.set(v, sTop(best[i])), mid.set(v, sTop(best[i]) + xH(v) / 2)));
 				// waypoints: in the gap between the cards they sit between in the order (outer gaps run along the edge columns)
 				const inG = new Map<number, string[]>();
-				const gapA = (k: number) => (k > 0 ? sTop(best[k - 1]) + H : 0);
+				const gapA = (k: number) => (k > 0 ? sTop(best[k - 1]) + xH(cards[k - 1]) : 0);
 				const gapB = (k: number) => (k < cards.length ? sTop(best[k]) : span);
 				{
 					let ci = -1;
@@ -747,20 +756,20 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 	const y0 = slots ? 0 : Math.min(...ids.map((v) => top.get(v)!), ...[...isWay].map((v) => top.get(v)!));
 	const shiftY = -Math.floor(y0 / G) * G;
 	const nodes = new Map<string, LPlaced>();
-	for (const id of ids) nodes.set(id, { id, x: colX[tier.get(id)!], y: top.get(id)! + shiftY, w: wOf(id), h: H, tier: tier.get(id)! });
-	const midOf = (v: string) => (isWay.has(v) ? top.get(v)! + shiftY : nodes.get(v)!.y + H / 2);
+	for (const id of ids) nodes.set(id, { id, x: colX[tier.get(id)!], y: top.get(id)! + shiftY, w: wOf(id), h: xH(id), tier: tier.get(id)! });
+	const midOf = (v: string) => (isWay.has(v) ? top.get(v)! + shiftY : nodes.get(v)!.y + nodes.get(v)!.h / 2);
 
 	// ---- 5. wires -----------------------------------------------------------------------------------------------------------------
 	const gates = new Map<string, Pt>();
 	for (const e of edges) {
 		const c = nodes.get(e.consumer)!;
-		gates.set(e.consumer, { x: c.x + c.w, y: c.y + H / 2 });
+		gates.set(e.consumer, { x: c.x + c.w, y: c.y + c.h / 2 });
 	}
 	// ports: incoming wires spread on the provider's left edge, ordered by the height they arrive from
 	/** the i-th of n ports spread evenly along a card edge (a lone wire keeps the middle) */
-	const spread = (top: number, i: number, n: number) => {
-		const pad = Math.min(R + 4, H / 4);
-		return top + pad + ((i + 0.5) * (H - 2 * pad)) / n;
+	const spread = (top: number, i: number, n: number, h = H) => {
+		const pad = Math.min(R + 4, h / 4);
+		return top + pad + ((i + 0.5) * (h - 2 * pad)) / n;
 	};
 	const portY = new Map<string, number>();
 	const ins = new Map<string, E[]>();
@@ -771,7 +780,7 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		// every wire into a provider ends at one port, its left edge middle (a bus, like the consumer's gate): a wire that arrives level
 		// stays dead straight, and the others join it on the last run
 		const pn = nodes.get(p)!;
-		list.forEach((e, i) => portY.set(e.id, o.spreadIn ? spread(pn.y, i, list.length) : pn.y + H / 2));
+		list.forEach((e, i) => portY.set(e.id, o.spreadIn ? spread(pn.y, i, list.length, pn.h) : pn.y + pn.h / 2));
 	}
 	// tb: a consumer's wires leave its gate edge at evenly spread points, the one that heads up leaving highest, so the wires do not
 	// cross at the card; the gate mark stays at the middle
@@ -782,7 +791,7 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		const cn = nodes.get(c)!;
 		const next = (e: E) => midOf(chain.get(e.id)![1]);
 		list.sort((a, b) => next(a) - next(b) || a.id.localeCompare(b.id));
-		list.forEach((e, i) => outY.set(e.id, o.spreadOut ? spread(cn.y, i, list.length) : cn.y + H / 2));
+		list.forEach((e, i) => outY.set(e.id, o.spreadOut ? spread(cn.y, i, list.length, cn.h) : cn.y + cn.h / 2));
 	}
 	// per gap, channels. A wire's LAST run (into its provider) shares one channel with every wire into that provider, so they join as
 	// one bus into the port; any other run shares a channel with its source's other wires (the consumer's gate fans out like a bus).

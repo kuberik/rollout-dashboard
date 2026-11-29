@@ -40,7 +40,8 @@ export const wordsWidth = (words: readonly string[], size: number) => Math.max(.
 
 /** desktop card width: both rows whole at their world sizes, never under NODE_W */
 export function cardWidth(name: string, verChars: number, words: readonly string[]): number {
-	const row1 = T.pad + T.glyph + 8 + nameEm(name) * T.name + T.pad;
+	// the glyph's slot is 32: it counter-scales to its own 24px on screen down to MIN_K (24 / 0.75), then the 8px gap
+	const row1 = T.pad + T.glyph / MIN_K + 8 + nameEm(name) * T.name + T.pad;
 	const row2 = T.pad + T.mark + 8 + Math.max(6, verChars) * MONO_EM * T.small + 16 + wordsWidth(words, T.small) + T.pad;
 	return Math.max(NODE_W, Math.ceil(Math.max(row1, row2) + 2));
 }

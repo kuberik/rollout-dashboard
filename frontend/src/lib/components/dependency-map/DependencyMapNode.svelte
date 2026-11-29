@@ -126,8 +126,16 @@
 		display: grid;
 		place-items: center;
 	}
+	/* R3-AD1-2: the map draws the world at 0.75-1.6; the glyph (11px letters) and the state mark (the 6px healthy dot) never draw
+	   smaller than their own size on screen: under 1:1 they counter-scale by 1/k. The glyph grows to the right into a slot geo.ts
+	   reserves (24 / 0.75 = 32, so 8 more than its 24 before the 8px gap); the mark grows about its centre. */
 	.dmn-glyph {
-		margin-right: 8px;
+		margin-right: 16px;
+		transform-origin: left center;
+		scale: max(1, calc(1 / var(--map-k, 1)));
+	}
+	.dmn-mark {
+		scale: max(1, calc(1 / var(--map-k, 1)));
 	}
 	.dmn-mark {
 		width: 16px;

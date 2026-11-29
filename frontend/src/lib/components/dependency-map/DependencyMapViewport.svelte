@@ -135,7 +135,7 @@
 	data-deps-canvas
 	data-map-k={camera.k.toFixed(3)}
 >
-	<div class="vp-world" data-map-world class:vp-glide={glide} style:transform={cameraCss(camera)}>{@render children()}</div>
+	<div class="vp-world" data-map-world class:vp-glide={glide} style:transform={cameraCss(camera)} style:--map-k={camera.k}>{@render children()}</div>
 	{#if overlay}<div class="vp-overlay">{@render overlay()}</div>{/if}
 </div>
 

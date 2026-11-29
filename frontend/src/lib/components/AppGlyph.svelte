@@ -37,12 +37,15 @@
 	// ("CH" needs ~15px), so size 16 is retired at every caller (20 instead); 16 stays in the map at 11 only so the type stays total.
 	const FONT: Record<Size, number> = { 16: 11, 20: 11, 24: 11, 32: 11 };
 	const TRACK: Record<Size, string> = { 16: '-0.06em', 20: '-0.06em', 24: '0', 32: '0' };
+	// R3-AD1-3: at 20 the widest pairs (CW, HW, MW) at 600 touched the edge; 500 there keeps >1.5px clear inside the line. The padding
+	// on the right gives back the trailing letter-spacing (the last letter inks past its advance), so the pair sits on the centre.
+	const WEIGHT: Record<Size, number> = { 16: 500, 20: 500, 24: 600, 32: 600 };
 	const RADIUS: Record<Size, number> = { 16: 4, 20: 6, 24: 6, 32: 8 };
 </script>
 
 <span
 	class="app-glyph id{hueIdx} inline-flex shrink-0 items-center justify-center select-none {className}"
-	style="width: {size}px; height: {size}px; border-radius: {RADIUS[size]}px; font-size: {FONT[size]}px; letter-spacing: {TRACK[size]}"
+	style="width: {size}px; height: {size}px; border-radius: {RADIUS[size]}px; font-size: {FONT[size]}px; letter-spacing: {TRACK[size]}; font-weight: {WEIGHT[size]}; padding-right: {TRACK[size] === '0' ? '0' : TRACK[size].slice(1)}"
 	aria-hidden="true"
 	data-app-hue={id.hue}
 	data-pending={monogram === null ? '' : undefined}>{monogram ?? ''}</span
@@ -51,7 +54,6 @@
 <style>
 	.app-glyph {
 		font-family: var(--font-sans);
-		font-weight: 600;
 		line-height: 1;
 		background: linear-gradient(180deg, var(--id-field-top), var(--id-field));
 		color: var(--id-ink);

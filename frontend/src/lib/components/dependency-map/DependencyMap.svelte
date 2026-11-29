@@ -79,7 +79,20 @@
 	const phoneCardW = (n: number) => Math.floor((size.w - 2 * PH_PAD - (n + 0.5) * PH_GUTTER) / n);
 	const verChars = $derived(Math.max(6, ...model.nodes.map((n) => (n.version ?? '').length)));
 	const nameOf = (id: string) => (isCluster(id) ? `+${folded.clusters.get(id)?.members.length ?? 0} services` : (byId.get(id)?.name ?? id));
-	const cols = $derived(folded.model.nodes.every((n) => cardWidthPhone(nameOf(n.id), verChars) <= phoneCardW(3)) ? 3 : 2);
+	/**
+	 * three columns; a card whose full name needs more than one takes two (R3-AD1-4: one long name must not halve the grid). Where most
+	 * names need two (a narrow phone, ~360), two columns, and a card the count leaves alone on the last row takes the row's full width.
+	 */
+	const wide3 = (id: string) => cardWidthPhone(nameOf(id), verChars) > phoneCardW(3);
+	const cols = $derived(folded.model.nodes.filter((n) => wide3(n.id)).length <= folded.model.nodes.length * 0.3 ? 3 : 2);
+	const unit = (id: string) => (cols === 3 && wide3(id) ? 2 : 1);
+	const rowsPhone = $derived(phone ? packRows(folded.model.nodes.map((n) => n.id), folded.model.edges, cols, unit) : null);
+	const spanOf = (id: string): 1 | 2 => {
+		if (unit(id) === 2) return 2;
+		if (cols !== 2 || !rowsPhone) return 1;
+		const r = rowsPhone.get(id);
+		return [...rowsPhone.values()].filter((v) => v === r).length === 1 ? 2 : 1;
+	};
 	const widthOf = (id: string) => (phone ? cardWidthPhone(nameOf(id), verChars) : cardWidth(nameOf(id), verChars, DEPS_WORDS));
 	const nodeH = $derived(phone ? NODE_H_PHONE : NODE_H);
 	const layout = $derived(
@@ -87,7 +100,8 @@
 			nodeH,
 			widthOf,
 			focal,
-			tiers: phone ? packRows(folded.model.nodes.map((n) => n.id), folded.model.edges, cols) : big ? folded.tiers : undefined,
+			tiers: rowsPhone ?? (big ? folded.tiers : undefined),
+			spanOf: phone ? spanOf : undefined,
 			whole: phone,
 			// a tier's slot is the card snapped up to the 24px grid (56 -> 72), so the gap after it makes the 175 pitch
 			tierGap: phone ? ROW_PITCH_PHONE - Math.ceil(NODE_H_PHONE / GRID) * GRID : undefined,
