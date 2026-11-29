@@ -683,6 +683,19 @@ export function placeWait(p: PlaceHold, places: PlaceHold[]): PlaceWait | null {
 	return { on: o.name, fact: waitFact(o.on.map((q) => q.state), (p.heldBuilds[0]?.build ?? p.upstreamFailed)!) };
 }
 /**
+ * overview-film (builds lane, 2026-11-29): the wait as the Builds ledger prints it. A place "waits for" its upstream only once the build it waits
+ * for runs somewhere (`occupied`: the builds some place runs). While a new build has reached no place at all (the film's opener: 4.46.0 built,
+ * every place healthy on 4.45.0) nobody is waiting on anybody yet: each place reads its own state word, and the strip above draws the order.
+ * Only while the whole app is at rest: an approval, a real rule, a failure or a place working on a build keeps every wait as placeWait says it.
+ */
+export function ledgerWait(p: PlaceHold, places: PlaceHold[], occupied: ReadonlySet<string>): PlaceWait | null {
+	const w = placeWait(p, places);
+	const b = p.heldBuilds[0]?.build;
+	/* only while the whole app is at rest: an approval, a real rule or a place working on a build upstream keeps every wait behind it */
+	const quiet = places.every((q) => q.state === 'healthy' && !q.upstreamFailed && (q.holdReason === null || (q.holdReason === 'rule' && isPromotion(q))));
+	return w && b && quiet && !occupied.has(b) ? null : w;
+}
+/**
  * batch4 #3 (landing v5 R5): the same wait, with its CAUSE. After a wave-1 catch (us-east-1 failed the bake) the wave-2 places the environment
  * controller refuses read plain "healthy" on Environments. They are healthy on the old build, but a wave holds them, and the page says so:
  * `on` = who they wait on (placeWait's own name, one blocker source), `failed` = the site(s) among them that failed the held build, else null.

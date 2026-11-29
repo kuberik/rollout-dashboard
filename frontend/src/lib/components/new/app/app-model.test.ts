@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { placeHolds, gatesOf, apps, tabPill, newestBuild } from '../data';
-import { buildsOf, holdSentences, deployTargets, holdRows, nextOf, pillOf, currencyOf, restCurrency, ledgerOf, foldLedger, tabLag, placeNote, stopWord, stopShort, weekSummary, placeWord, pinnedPlaces, placeWait, isPromotion, placesInPillState } from './app-model';
+import { buildsOf, holdSentences, deployTargets, holdRows, nextOf, pillOf, currencyOf, restCurrency, ledgerOf, foldLedger, tabLag, placeNote, stopWord, stopShort, weekSummary, placeWord, pinnedPlaces, placeWait, isPromotion, placesInPillState, ledgerWait } from './app-model';
 
 describe('app-model on the demo apps', () => {
 	const P = placeHolds('invoice-api', 'incident');
@@ -320,5 +320,28 @@ describe('the header pill word FAILING', () => {
 	it('lists the failed places that run the build, for FAILING as for FAILED', () => {
 		expect(placesInPillState(ps, 'b1', 'FAILING')).toHaveLength(1);
 		expect(placesInPillState(ps, 'b1', 'FAILED')).toHaveLength(1);
+	});
+});
+
+/* overview-film (builds lane): the film's opener. 4.46.0 is built, no place runs it and nothing upstream is working on it: nobody waits yet. */
+describe('ledgerWait: the Builds ledger says a wait only once the build is on its way', () => {
+	const hb = (build: string) => ({ build, title: null, author: null, created: '2026-01-02T00:00:00Z', here: true });
+	const mk = (site: string, wave: number, leader: boolean, over: Record<string, unknown> = {}, tier = 'prod') => ({ wave: { site, wave, leader, follows: leader ? null : 'ap-southeast-2', multi: true }, env: site, label: site, place: site, tier, state: 'healthy', href: `/x/${site}`, deployedBuild: '4.45.0-45', holdReason: 'rule', gate: { name: 'Promotion from staging', sentence: '', label: { kind: 'promotion', source: 'staging' } }, heldBuilds: [hb('4.46.0-46')], runs: null, ...over }) as never;
+	const calm = () => [mk('us-east-1', 1, true), mk('ap-southeast-2', 2, true), mk('eu-central-1', 2, false)];
+	it('every place at rest and the newer build runs nowhere: no wait', () => {
+		const ps = calm();
+		expect(placeWait(ps[1], ps)).not.toBeNull();
+		expect(ledgerWait(ps[1], ps, new Set(['4.45.0-45']))).toBeNull();
+		expect(ledgerWait(ps[2], ps, new Set(['4.45.0-45']))).toBeNull();
+	});
+	it('once the build runs somewhere, the wait is placeWait\'s', () => {
+		const ps = calm();
+		expect(ledgerWait(ps[1], ps, new Set(['4.45.0-45', '4.46.0-46']))).toEqual(placeWait(ps[1], ps));
+	});
+	it('an approval, a check or a failure upstream keeps the wait', () => {
+		for (const over of [{ holdReason: 'approval', state: 'awaiting-approval' }, { state: 'checking', holdReason: null }, { state: 'failed', holdReason: 'failed' }]) {
+			const ps = calm(); ps[0] = mk('us-east-1', 1, true, over);
+			expect(ledgerWait(ps[1], ps, new Set(['4.45.0-45']))).toEqual(placeWait(ps[1], ps));
+		}
 	});
 });

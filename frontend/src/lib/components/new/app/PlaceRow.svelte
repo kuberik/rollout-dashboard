@@ -33,12 +33,11 @@
 
 <li class="min-w-0" {...truthAttrs(row)} data-truth-state={placeStateWithPin(row.state, pinned)} data-truth-kind="rollout" data-truth-group={row.group} data-truth-app={row.app} data-truth-href={row.href} data-open={open ? '' : undefined}>
 	<div class="pl tap-zone px-4 transition-colors hover:bg-hover" data-place-row>
-		<span class="pl-mark flex h-5 items-center">{#if pinned}<HeldGlyph size={16} class="text-fg-muted" title="Held by the pin" />{:else if row.group === 'rest'}<span class="flex h-5 w-4 items-center justify-center"><span class="h-1.5 w-1.5 rounded-full bg-fg-disabled"></span></span>{:else if markOf(row) === 'held'}<HeldGlyph size={16} class="text-fg-muted" title="Held" />{:else}<StatusMark state={markOf(row)} recovered={markRecoveredOf(row)} tone={markOf(row) === 'approval' && !row.needsYou ? 'neutral' : undefined} yours={markOf(row) === 'approval' && !!row.needsYou} />{/if}</span>
-		<span class="pl-mid" class:pl-mid--long={label.length > 8}>
+		<span class="pl-mark flex h-5 items-center">{#if pinned}<HeldGlyph size={16} class="text-fg-muted" title="Held by the pin" />{:else if row.group === 'rest'}<span class="flex h-5 w-4 items-center justify-center"><span class="pl-ok rounded-full" data-place-healthy></span></span>{:else if markOf(row) === 'held'}<HeldGlyph size={16} class="text-fg-muted" title="Held" />{:else}<StatusMark state={markOf(row)} recovered={markRecoveredOf(row)} tone={markOf(row) === 'approval' && !row.needsYou ? 'neutral' : undefined} yours={markOf(row) === 'approval' && !!row.needsYou} />{/if}</span>
+		<span class="pl-mid">
 			<a href={row.href} class="tap-link pl-chip flex min-w-0 items-center" aria-label="{row.app} in {label}"><Chip role="env" theme={envTheme(row.tier)} {label} wide /></a>
-			<span class="pl-word t-ui-sm min-w-0 truncate {adverse ? 'text-fg' : 'text-fg-muted'}" data-place-word>{#if wait && !pinned}Waiting for <span class="whitespace-nowrap">{wait.on}</span>{:else if noReleases}<span class="whitespace-nowrap">{word}{' '}<span class="t-meta text-fg-subtle" data-place-no-releases>· {noReleases}</span></span>{:else}{word}{/if}{#if waveFact}{' '}<span class="t-meta text-fg-subtle {wait && !pinned ? 'whitespace-nowrap' : ''}" data-place-wave>{wait && !pinned ? waveFact : waveClause(waveFact)}</span>{/if}</span>
+			<span class="pl-word t-ui-sm min-w-0 text-fg" class:font-medium={adverse} title={age ? `${word} · ${age}` : undefined} data-place-word>{#if wait && !pinned}Waiting for <span class="whitespace-nowrap">{wait.on}</span>{:else if noReleases}<span class="whitespace-nowrap">{word}{' '}<span class="t-meta text-fg-subtle" data-place-no-releases>· {noReleases}</span></span>{:else}{word}{/if}{#if waveFact}{' '}<span class="t-meta text-fg-subtle {wait && !pinned ? 'whitespace-nowrap' : ''}" data-place-wave>{wait && !pinned ? waveFact : waveClause(waveFact)}</span>{/if}</span>
 			<span class="pl-note t-meta min-w-0 truncate text-fg-subtle" data-place-currency={note ? '' : undefined}>{note ?? ''}</span>
-			<span class="pl-since t-meta whitespace-nowrap text-right tabular-nums text-fg-subtle">{age}</span>
 		</span>
 		<span class="pl-act">{#if approve}<ApproveButton target={approvalTarget(row, hs)} fallbackHref={actionHref(approve)} icon class="btn btn-secondary btn-xs gap-2 max-sm:hidden" />{/if}</span>
 		{#if toggle}<button type="button" class="pl-tog relative z-[1] flex h-7 w-7 items-center justify-center rounded-md text-fg-subtle hover:bg-hover hover:text-fg max-sm:h-11" aria-expanded={open} aria-label="{open ? 'Hide' : 'Show'} the deployment pipeline of {row.app} in {label}" onclick={toggle}><ChevronDownOutline class="h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" /></button>{:else}<span class="pl-tog"></span>{/if}
@@ -48,40 +47,29 @@
 </li>
 
 <style>
-	/* phone: mark | chip + word (wrap) | chevron; text starts at the build row's text x (48) */
-	.pl { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 28px; column-gap: 12px; align-items: center; min-height: 36px; padding-block: 4px; padding-left: 48px; }
-	/* round 2 B6: the chip has a fixed track so every row's state word starts at the same x (DEV and STAGING are different widths) */
-	.pl-mid { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 2px; min-width: 0; }
-	/* phone: the word may wrap inside its track ("Waiting for approval" is never cut to "Waiting for app…") */
-	.pl-word { white-space: normal; overflow: visible; text-overflow: clip; }
-	/* ONE ROW FORM PER LIST (narrow-cards fix): a chip that names a region (PROD | ap-southeast-2, ~160px) does not fit the 88px track. The
-	   form is decided for the whole ledger, never per row (`[data-ledger]:has(.pl-mid--long)`: any region chip in the list), so the DEV row
-	   never sits inline beside a PROD row that stacked. Below a 480px container EVERY row stacks (chip, then the state word under it);
-	   480-560 every row keeps the word inline on the >= 560 form's 168px chip track; >= 560 is the desktop form below. Decided by width
-	   and the list's chip set only, never by state. */
-	@container (max-width: 559.98px) {
-		:global([data-ledger]:has(.pl-mid--long)) .pl-mid { grid-template-columns: minmax(0, 1fr); }
-	}
-	@container (min-width: 480px) and (max-width: 559.98px) {
-		:global([data-ledger]:has(.pl-mid--long)) .pl-mid { grid-template-columns: 168px minmax(0, 1fr); }
-	}
-	.pl-since { display: none; }
-	/* the note exists only where the place's tab disagrees with its build row ("4 to deploy · 4.41.0-41 failed here"): that is information, so a phone reads it on its own line under the state word (hover does not exist there) */
-	.pl-note { grid-column: 1 / -1; white-space: normal; }
+	/* overview-film (builds lane, 2026-11-29): the place line as the landing film draws it (film5 buildsPanel): a small filled mark (healthy is
+	   the product's green, 5px), the env chip, the state word in fg. Mark x 52 / chip x 68 / word x 360 from the card's edge (phone 40 / 54 /
+	   right-aligned). The time in state left the row (it is the word's tooltip and the place's own tab says it). */
+	.pl-ok { width: 5px; height: 5px; background: var(--k-success-solid); }
+	/* phone: mark | chip | state word (right-aligned, wraps, never clipped) | chevron, one line */
+	.pl { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; column-gap: 6px; align-items: center; min-height: 30px; padding-block: 2px; padding-left: 32px; padding-right: 14px; }
+	.pl-mid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 2px; min-width: 0; }
+	.pl-word { white-space: normal; overflow: visible; text-overflow: clip; text-align: right; }
+	/* the note exists only where the place's tab disagrees with its build row: a phone reads it on its own line under the state word */
+	.pl-note { grid-column: 1 / -1; white-space: normal; text-align: right; }
 	.pl-note:empty { display: none; }
 	.pl-mark { grid-column: 1; } .pl-mid { grid-column: 2; } .pl-act { grid-column: 3; display: flex; justify-content: flex-end; } .pl-tog { grid-column: 4; justify-self: end; margin-block: -8px; margin-right: -6px; }
+	.pl-tog:empty { display: none; }
 	@container (min-width: 560px) {
-		/* the state word + wave fact ("Healthy · follows eu-central-1") is never cut: a 200px track, and it wraps rather than ellipsising */
-		.pl-word { white-space: normal; overflow: visible; text-overflow: clip; }
-		.pl { grid-template-columns: 16px minmax(0, 1fr) auto 28px; padding-block: 2px; min-height: 32px; }
-		.pl-mid { display: grid; grid-template-columns: 168px minmax(200px, max-content) minmax(0, 1fr); column-gap: 8px; }
-		.pl-note { display: block; grid-column: auto; white-space: nowrap; }
+		.pl { grid-template-columns: 16px minmax(0, 1fr) auto auto; column-gap: 8px; padding-block: 2px; min-height: 32px; padding-left: 44px; padding-right: 16px; }
+		.pl-mid { grid-template-columns: 168px minmax(200px, max-content) minmax(0, 1fr); column-gap: 8px; }
+		.pl-word { text-align: left; }
+		.pl-note { display: block; grid-column: auto; white-space: nowrap; text-align: left; }
 		.pl-note:empty { display: block; }
 		.pl-tog { margin-block: 0; margin-right: -6px; }
 	}
-	/* the time in state is a 1440-only column: it needs a main column of ~700px (the rail takes the rest at 1280+) */
-	@container (min-width: 640px) {
-		.pl-mid { grid-template-columns: 168px minmax(200px, max-content) minmax(0, 1fr) 64px; } /* QA #19: the state word needs ~140px; the note column gets the rest, never a squeezed "U…" */
-		.pl-since { display: block; }
+	/* the film's word column: x 360 from the card's edge (chip track 284) where the main column is wide enough */
+	@container (min-width: 760px) {
+		.pl-mid { grid-template-columns: 284px minmax(200px, max-content) minmax(0, 1fr); }
 	}
 </style>
