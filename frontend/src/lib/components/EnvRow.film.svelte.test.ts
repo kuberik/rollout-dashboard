@@ -39,4 +39,12 @@ describe('EnvRow film strip', () => {
 		expect(css).toMatch(/\.env-row--film \.env-box--current,[\s\S]*?background-color: var\(--k-surface\);[\s\S]*?border-color: var\(--k-line-strong\);/);
 		expect(css).not.toMatch(/\.env-row--film[^{]*\{[^}]*opacity/);
 	});
+	it('healthy is the film\'s small green dot: a wholly done wave shrinks to 6px in the film strip only', () => {
+		const { container } = render(EnvRow, { cells: [dev, prod], variant: 'film' });
+		expect(container.querySelector('[data-tier="dev"] svg[data-kinds="done"]')).not.toBeNull();
+		const css = readFileSync('src/lib/components/EnvRow.svelte', 'utf8');
+		// film5.js mark 'dot': r 3 in the 16px slot = WaveMark's r 5 disc at 0.6
+		expect(css).toMatch(/\.env-row--film :global\(svg\[data-kinds='done'\] path\) \{[^}]*transform: scale\(0\.6\);/);
+	});
 });
+

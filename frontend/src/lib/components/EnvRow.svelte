@@ -463,6 +463,13 @@
 	.env-row--film .env-site--here {
 		box-shadow: none;
 	}
+	/* exp/overview-film-deps r3 (landing thread 2026-11-29): healthy is the film's small green dot (film5.js mark 'dot': r 3 in the
+	   16px slot, fill --f-ok = --k-success-solid), not WaveMark's 10px disc. Only a wave that is wholly done; the slot stays 16px. */
+	.env-row--film :global(svg[data-kinds='done'] path) {
+		transform-box: view-box;
+		transform-origin: 8px 8px;
+		transform: scale(0.6);
+	}
 	.env-row--film .env-box--current .env-name {
 		color: var(--k-fg);
 	}
