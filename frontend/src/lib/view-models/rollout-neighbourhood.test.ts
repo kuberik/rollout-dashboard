@@ -280,7 +280,7 @@ describe('rolloutNeighbourhood', () => {
 		const h = rolloutNeighbourhood({ graph, at: at('app-staging', 'api') });
 		expect(h.downstream[0].state).toBe('blocked');
 		expect(h.holding).toBe(0);
-		expect(gatesOnThisRollout(h)).toEqual({ total: 0, holding: 0 });
+		expect(gatesOnThisRollout(h)).toEqual({ total: 0, holding: 0, passed: 0 });
 	});
 
 	it('matches the focus on cluster, not namespace and name alone', () => {

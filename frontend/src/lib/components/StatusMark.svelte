@@ -50,7 +50,7 @@
 		 * outline person glyph: home-map's `.pm-ask-mark` (9f80a88c) — a
 		 * request, not a running state, so no tint. No new tokens.
 		 */
-		state: NodeState | 'approval';
+		state: NodeState | 'approval' | 'passed';
 		label?: string;
 		/** A failed state that is no longer the rollout's current one: history,
 		 *  not alarm. Keeps the "!" glyph (it WAS a failure) but drops every
@@ -88,7 +88,7 @@
 		return `M8 8V3.75A${r} ${r} 0 ${pie > 0.5 ? 1 : 0} 1 ${x.toFixed(3)} ${y.toFixed(3)}Z`;
 	});
 	const recoveredMark = $derived(state === 'failed' && recovered && !resolved);
-	const ring = $derived(state === 'approval' ? undefined : resolved ? RESOLVED_RING : recoveredMark ? RECOVERED_RING : RING[state] ?? undefined);
+	const ring = $derived(state === 'approval' || state === 'passed' ? undefined : resolved ? RESOLVED_RING : recoveredMark ? RECOVERED_RING : RING[state] ?? undefined);
 </script>
 
 <span class="relative inline-flex h-4 w-4 shrink-0 items-center justify-center" title={label}>
@@ -96,6 +96,14 @@
 		<span style={yours ? `--sm-ring:${TONE['approval-yours'].ring}` : undefined} class="sm-ask inline-flex h-4 w-4 items-center justify-center rounded-full {yours ? 'sm-ask-held sm-ask-yours text-held' : tone === 'held' ? 'sm-ask-held text-held' : tone === 'neutral' ? 'sm-ask-neutral text-fg-muted' : 'text-fg'}">
 			<UserOutline class="h-3 w-3" aria-hidden="true" />
 		</span>
+	{:else if state === 'passed'}
+		<!-- ⭐ PASSED (opt-in, film Gates chapter 2026-11-29): a rule this build cleared — the success tint disc, a 1.25px success ring and
+		     the tick in success ink, the film's own "ok" mark (film-replica.css .mk-ok). Only the Gates canvas passes it; every other
+		     caller keeps the quiet rest dot for healthy. -->
+		<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="sm-passed" data-mark-passed>
+			<circle cx="8" cy="8" r="7" class="sm-passed-disc" />
+			<path d="M5.1 8.2l2.1 2.1 4-4.3" class="sm-passed-tick" />
+		</svg>
 	{:else if pie != null}
 		<!-- r42 progress mark: the state's tint disc + 1px solid line (as the plain mark), the pie in the solid -->
 		<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="sm-pm {state === 'deploying' ? 'sm-pm-active' : 'sm-pm-progress'}">
@@ -159,6 +167,9 @@
 	.sm-pm-pie { fill: var(--pm-solid); }
 	/* light: the yellow solid on its pale tint is too faint for a 16px pie; the darker ink carries it (dark keeps the solid) */
 	:global(html:not(.dark)) .sm-pm-progress .sm-pm-pie { fill: var(--k-progress-fg); }
+	/* the passed mark (film Gates chapter): the success tint disc, a 1.25px success ring, the tick in success ink */
+	.sm-passed-disc { fill: var(--k-success-tint); stroke: var(--k-success-solid); stroke-width: 1.25; }
+	.sm-passed-tick { fill: none; stroke: var(--k-success-fg); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 	.sm-spin {
 		animation: sm-spin 1.2s linear infinite;
 	}

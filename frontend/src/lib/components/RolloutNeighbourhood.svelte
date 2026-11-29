@@ -53,7 +53,6 @@
 		UserCircleOutline
 	} from 'flowbite-svelte-icons';
 	import Avatar from '$lib/components/Avatar.svelte';
-	import { windowBar } from '$lib/view-models/window-bar';
 	import { CLEAR_PIN_LABEL } from './pin-copy';
 	import { WANTED_VERSION_OWNED_CLEAR_REASON } from '$lib/view-models/pin-hold';
 	import { stateWord } from '$lib/components/new/state-words';
@@ -64,6 +63,7 @@
 	import type { GraphNode } from '$lib/view-models/dependency-graph';
 	import type { NeighbourLink, RolloutNeighbourhood } from '$lib/view-models/rollout-neighbourhood';
 	import { withoutSupersededBoxes, type GateBox } from '$lib/view-models/rollout-gates';
+	import { gateCount } from '$lib/view-models/gate-count';
 	import GateLabel from './GateLabel.svelte';
 	import type { GateLabel as GateLabelT } from '$lib/view-models/gate-label';
 	import CauseText from './CauseText.svelte';
@@ -77,15 +77,11 @@
 	import { approvalWord, ASK_LOADING } from '$lib/components/new/state-words';
 	import { fade } from 'svelte/transition';
 	import type { ApprovalTarget } from '$lib/components/new/data';
-	import { now } from '$lib/stores/time';
 	import { WIRE_DASH, WIRE_STROKE, WIRE_TONE_CLASS, wireDashOffset, wireTone } from '$lib/graph-wire';
 	import {
-		wideWires,
 		compactWires,
-		headsOf,
 		narrowWires,
 		holdingFirst,
-		maxRise,
 		type Wire,
 		type WireIn
 	} from '$lib/view-models/hood-wires';
@@ -208,19 +204,15 @@
 	const focusHeldBuilds = $derived(heldBuildsOverride ?? hood.heldBuilds);
 	const upstreamLinks = $derived(reconciledUpstream ?? hood.upstream);
 
-	/** Same threshold the grid's container query uses (960px; #140 set 800, the compact graph now takes 560-959): below it the layers stack and the wires take the narrow spine. */
-	const WIDE_AT = 960;
-	/** The compact graph (two columns, downstream under the focus) from 560px of container up to WIDE_AT; the stacked list below it. */
+	/** The film's two-column graph from 560px of container (the grid's own container query); the stacked list below it. */
 	const COMPACT_AT = 560;
 
 	let root = $state<HTMLDivElement | null>(null);
 	let width = $state(0);
 	let wires = $state<Wire[]>([]);
+	/** The downstream wires' keys: only a rule this build cleared (an UPSTREAM wire) runs green; a downstream wire stays the wire ink. */
+	let downKeys = $state<ReadonlySet<string>>(new Set());
 	let box = $state({ w: 0, h: 0 });
-	/** Widened gutter when the fan is steep (see `measure`); kept for the focus. */
-	let steep = $state(false);
-	let steepFor: string | null = null;
-
 	const focus = $derived(hood.focus);
 
 	/**
@@ -239,23 +231,10 @@
 			resolved ? { ...row, state: 'clear' as const, phrase: 'passing now', held: [] } : row
 		);
 	});
-	/**
-	 * ⭐ THE "Gated by" COUNT: GATES ONLY, THE PREDECESSOR NAMED (qa11b 2026-10-11;
-	 * QA #15 + TL follow-up 2026-11-09). A chain predecessor is an environment
-	 * the build must pass first, not a gate, so it is excluded from the number
-	 * exactly as `rolloutNeighbourhood`'s `holding`/`heldLinks` and the Gates
-	 * tab's meta row and card rollup (`realGateTotal`) exclude it. Because the
-	 * predecessor's box IS drawn in the column, the head names it
-	 * ("Gated by · 2 + staging") so the boxes and the number never disagree.
-	 */
-	const gatedByCount = $derived(
-		upstreamLinks.filter((l) => !l.chainPredecessor).length + displayedGates.length
-	);
-	/* AD r1 #9 + r2 #4: the head is a count only, of GATES, the same number the card's "N of M gates holding" says; the stage before
-	   this one (its » tile is a promotion, not a gate) is named in the head's tooltip. */
-	const chainEnvNames = $derived(
-		[...new Set(upstreamLinks.filter((l) => l.chainPredecessor).map((l) => l.node.env))]
-	);
+	/* film Gates chapter (coordinator 2026-11-29): one per tile drawn in the column, the promote-from environment included —
+	   `gateCount`, the same function the header's "N of M gates holding" and the card's "x/y passed" read. */
+	const gatedByCount = $derived(gateCount({ upstream: upstreamLinks, gates: displayedGates }).total);
+
 
 	/**
 	 * ⭐ GATE BOXES RIDE IN THE UPSTREAM ("Gated by") COLUMN, MERGED WITH THE
@@ -334,10 +313,11 @@
 	 * a passing gate spends no hue); `unknown` → `checking` (the product's
 	 * one mark for "not yet known").
 	 */
-	function markState(s: 'blocked' | 'clear' | 'unknown'): 'held' | 'newest' | 'checking' {
+	function markState(s: 'blocked' | 'clear' | 'unknown'): 'held' | 'passed' | 'checking' {
 		if (s === 'blocked') return 'held';
 		if (s === 'unknown') return 'checking';
-		return 'newest';
+		// film Gates chapter (2026-11-29): a rule this build cleared draws the film's passed mark (tint disc + tick), not the rest dot
+		return 'passed';
 	}
 
 	function peerWord(l: NeighbourLink): string | null {
@@ -345,11 +325,11 @@
 		return peer && !peer.held ? stateWord(peer.state) : null;
 	}
 	/** The tile's mark: the held mark for a held peer (its line says "held on <cause>"), the peer's own verdict (checking / deploying / failing) when it has not passed the build, else the passed mark. */
-	function chainMark(l: NeighbourLink): 'held' | 'newest' | 'checking' | 'deploying' | 'failed' {
+	function chainMark(l: NeighbourLink): 'held' | 'passed' | 'checking' | 'deploying' | 'failed' {
 		const peer = peerHeldByEnv?.get(l.node.env);
 		if (peer?.held && peer.causeLabel) return 'held';
 		const st = peer?.state;
-		return peerWord(l) && (st === 'checking' || st === 'deploying' || st === 'failed') ? st : 'newest';
+		return peerWord(l) && (st === 'checking' || st === 'deploying' || st === 'failed') ? st : 'passed';
 	}
 	/**
 	 * ⭐ "WAITS FOR `<stage>`", NEUTRAL — THE CHAIN LINK'S OWN SENTENCE
@@ -393,7 +373,7 @@
 	 * the colour is the state's.
 	 */
 	type TileType = 'promotion' | 'dependency' | 'approval' | 'window' | 'freeze' | 'check' | 'gate' | 'health' | 'pin';
-	type MarkState = 'held' | 'newest' | 'checking' | 'deploying' | 'failed' | 'behind';
+	type MarkState = 'held' | 'newest' | 'passed' | 'checking' | 'deploying' | 'failed' | 'behind';
 	const TYPES: Record<TileType, { icon: typeof ShieldCheckOutline; word: string }> = {
 		promotion: { icon: ChevronDoubleRightOutline, word: 'Promotion' },
 		dependency: { icon: ShareNodesOutline, word: 'Dependency' },
@@ -446,18 +426,6 @@
 		if (!w) return b.phrase.charAt(0).toUpperCase() + b.phrase.slice(1);
 		if (w.action === 'Deny') return w.active ? (w.when ? `Frozen · until ${w.when}` : 'Frozen') : w.when ? `Starts ${w.when}` : 'Not in effect';
 		return w.active ? (w.when ? `Open · closes ${w.when}` : 'Open') : w.when ? `Closed · opens ${w.when}` : 'Closed';
-	}
-
-	/** The hours a window is shut today (the complement of its allowed spans), for a holding window's held-ink span. */
-	function closedSpans(allowed: [number, number][]): [number, number][] {
-		const out: [number, number][] = [];
-		let at = 0;
-		for (const [a, z] of allowed) {
-			if (a > at) out.push([at, a]);
-			at = Math.max(at, z);
-		}
-		if (at < 1) out.push([at, 1]);
-		return out;
 	}
 
 	/** The bar's tooltip: the rules as written, in the schedule's own zone (a rule is not an instant, so it keeps the spec's zone). */
@@ -529,16 +497,8 @@
 			}));
 		const up = read('upstream');
 		const down = read('downstream');
-		if (width >= WIDE_AT) {
-			// A steep fan (rise > 2× the gutter) gets the wider gutter, once per focus.
-			const gutter = up.length ? f.left - Math.max(...up.map((w) => w.rect.right)) : 72;
-			if (steepFor !== focus?.id) {
-				steepFor = focus?.id ?? null;
-				steep = false;
-			}
-			if (!steep && maxRise(f, up, down) > 2 * gutter) steep = true;
-			wires = wideWires(f, up, down);
-		} else if (width >= COMPACT_AT) {
+		downKeys = new Set(down.map((w) => w.key));
+		if (width >= COMPACT_AT) {
 			wires = compactWires(f, up, down);
 		} else {
 			wires = narrowWires(f, up, down);
@@ -566,8 +526,6 @@
 		return () => ro.disconnect();
 	});
 
-	/** The window bar's clock: whole minutes, so the now tick moves on its own once a minute (QA #141) without re-rendering every 100ms. */
-	const minute = $derived(Math.floor($now.getTime() / 60_000));
 
 </script>
 
@@ -638,7 +596,7 @@
 		data-key={l.key}
 		data-gate-type={type}
 		title={href ? `Open ${l.node.name} in ${l.node.env}${l.node.build ? ` (runs ${l.node.build})` : ''}` : l.node.unresolved ? `${l.node.name} in ${l.node.env} is not in this dashboard` : undefined}
-		class="hood-tile gh-tile flex min-w-0 flex-col gap-1 rounded-md border p-3 transition-[border-color]
+		class="hood-tile gh-tile flex min-w-0 flex-col gap-1 rounded-md border px-3.5 py-[9px] sm:py-3.5 transition-[border-color]
 			focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]
 			{held
 			? 'border-held-line bg-surface'
@@ -647,7 +605,7 @@
 				: 'border-line bg-surface'}
 			{href ? 'hover:border-line-strong' : ''} {stretch ? 'tap-zone' : ''}"
 	>
-		<span class="gh-row flex min-w-0 items-center gap-2" data-hood-port>
+		<span class="gh-row flex min-w-0 items-center gap-2.5" data-hood-port>
 			{@render glyph(type)}
 			<!-- identity in the type's own shape: a promotion IS an environment (the env chip alone: the app is the focus's own name and the
 			     build that env runs is one click away); a dependency is the other app and the version it runs (its environment in the tooltip:
@@ -662,12 +620,13 @@
 			</svelte:element>
 			{#if sameApp}
 				<!-- no right-hand object: the chip is the promotion's drawing -->
-			{:else if l.node.build}
+			{:else if l.node.build && (held || waiting)}
+				<!-- the version it runs, only while it holds (the held line's "Needs ^3.0.0" reads against it); a passing tile is its name and mark (film Gates chapter) -->
 				<span class="t-code-sm shrink-0 text-fg-muted tabular-nums" data-gate-version>{l.node.build}</span>
 			{:else if l.node.unresolved}
 				<span class="t-meta shrink-0 text-fg-subtle" data-gate-version>not visible</span>
 			{/if}
-			{@render mark(waiting ? 'behind' : l.chainPredecessor ? (chainMark(l) === 'held' ? 'behind' : chainMark(l)) : markState(l.state))}
+			{@render mark(waiting ? 'behind' : l.side === 'downstream' ? 'newest' : l.chainPredecessor ? (chainMark(l) === 'held' ? 'behind' : chainMark(l)) : markState(l.state))}
 		</span>
 		{#if sk?.kind === 'pending'}
 			<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release>{@render skipPending(sk)}</p>
@@ -689,7 +648,6 @@
 	{@const loading = askRaw === ASK_LOADING}
 	{@const ask = askRaw && askRaw !== ASK_LOADING ? askRaw : null}
 	{@const docsHref = held && isApproval && !ask && !loading ? 'https://kuberik.com/docs/gates/approvals/' : null}
-	{@const bar = type === 'window' || type === 'freeze' ? windowBar(b.window, new Date(minute * 60_000)) : null}
 	{@const fact = isApproval && !held ? approvedFacts.find((f) => f.who) ?? approvedFacts[0] : undefined}
 	<!-- Skip once: schedule / freeze / approval / hand-written gate tiles only (never the pin, never health: not a rule). -->
 	{@const sk = held && b.gates.length > 0 && b.kind !== 'pin' && b.kind !== 'health' ? (skipState?.(b.gates, b.title) ?? null) : null}
@@ -705,32 +663,25 @@
 		data-key={`gate:${b.key}`}
 		data-gate-type={type}
 		title={docsHref ? 'How to approve a held build' : type === 'window' || type === 'freeze' ? [windowLine(b), windowRulesTitle(b)].filter(Boolean).join(' · ') : boxTitle(b)}
-		class="hood-tile gh-tile flex min-w-0 flex-col gap-1 rounded-md border p-3 transition-[border-color]
+		class="hood-tile gh-tile flex min-w-0 flex-col gap-1 rounded-md border px-3.5 py-[9px] sm:py-3.5 transition-[border-color]
 			{held ? 'border-held-line bg-surface' : 'border-line bg-surface'}
 			{docsHref ? 'hover:border-line-strong' : ''}"
 	>
-		<span class="gh-row flex min-w-0 items-center gap-2" data-hood-port data-approval-row={isApproval ? '' : undefined}>
+		<span class="gh-row flex min-w-0 items-center gap-2.5" data-hood-port data-approval-row={isApproval ? '' : undefined}>
 			{@render glyph(type)}
 			<span class="gh-name t-card-title flex-1 text-fg"
 				>{#if b.label}<GateLabel label={b.label} glyph={false} href={docsHref ? null : sourceGatesHref(b.label)} />{:else}{b.title}{/if}</span
 			>
-			{#if bar}
-				<!-- TODAY'S WINDOW, DRAWN: a 24h track in the schedule's own zone, quarter-day ticks, the allowed hours filled neutral, one quiet
-				     now tick. The words ("Open · closes 17:00") live in the tooltip while it passes and on the held line while it holds. -->
-				<span class="gh-bar" aria-hidden="true" data-window-bar>
-					{#each bar.allowed as [a, z], i (i)}<span class="gh-bar-open" style="left:{a * 100}%;width:{(z - a) * 100}%"></span>{/each}
-					<!-- holding: the shut hours are what holds the build, so they take held ink (AD r2 #3: an empty track read as "nothing scheduled") -->
-					{#if held}{#each closedSpans(bar.allowed) as [a, z], i (i)}<span class="gh-bar-shut" style="left:{a * 100}%;width:{(z - a) * 100}%"></span>{/each}{/if}
-					{#if bar.now !== null}<span class="gh-bar-now {held ? 'gh-bar-now--held' : ''}" style="left:{bar.now * 100}%" data-window-now></span>{/if}
-				</span>
-			{:else if isApproval}
-				<!-- ⭐ ONE SLOT, ALWAYS (coordinator, binding: the approval tile keeps one height pending and approved). Approve, the reserved
-				     box while the fleet answers, "You can't approve" and the approver's avatar replace each other in place. -->
-				{#if held && !ask && !loading}
-					<span class="gh-slot" title="You can't approve this build here" data-approve-none></span>
+			{#if isApproval}
+				<!-- ⭐ ONE ROW, ONE SLOT, ALWAYS (film Gates chapter 2026-11-29; coordinator, binding: one height pending and approved). Approve,
+				     the reserved box while the fleet answers, the empty approver ring ("You can't approve") and the approver's avatar replace
+				     each other in place, right before the mark — the film's Release approval tile. -->
+				{#if held && ask}
+					<span class="shrink-0" in:fade={{ duration: 150 }} data-approve-yours><ApproveButton target={ask} class="btn btn-primary btn-xs" scope /></span>
+				{:else if held && loading}
+					<span class="inline-block h-7 w-[72px] shrink-0" aria-hidden="true" data-approve-slot></span>
 				{:else if held}
-					<!-- the same empty approver slot while the viewer can approve (AD r3 #6: one row 1 in every approval state) -->
-					<span class="gh-slot" title="Waiting for your approval" data-approve-yours></span>
+					<span class="gh-slot" title="You can't approve this build here" data-approve-none></span>
 				{:else if fact?.who}
 					<span class="inline-flex shrink-0" title={approvedFacts.map((f) => `${f.build}: ${f.title}`).join('\n')} data-approved-build={fact.build}
 						><Avatar name={fact.who} size={20} /></span
@@ -740,25 +691,16 @@
 			{@render mark(markState(b.state))}
 		</span>
 		{#if isApproval}
-			<!-- ⭐ THE APPROVAL'S SECOND ROW, IN EVERY STATE (AD r2 #1 + coordinator, binding: one height pending and approved). Held: what
-			     releases it, held ink, and Approve when the viewer can. Passing: who released it, quiet. The tile is 84px whatever happens. -->
-			<!-- The action row is 28px in every state, so Approve (its label can be long: "Approve all") never squeezes the gate's
-			     name on the row above, and swapping it for "Approved by …" moves nothing. -->
-			<span class="gh-line flex h-7 min-w-0 items-center gap-2">
-				{#if sk?.kind === 'pending'}
-					<span class="t-meta min-w-0 flex-1 truncate text-fg-muted" data-gate-release>{@render skipPending(sk)}</span>
-				{:else}
-					<span class="t-meta min-w-0 flex-1 truncate {held ? 'text-held' : 'text-fg-muted'}" data-gate-release
-						>{#if held}{ask ? 'Needs you' : 'Needs approval'}{:else if fact}{fact.text.charAt(0).toUpperCase() + fact.text.slice(1)}{:else}Approved{/if}</span
-					>
-				{/if}
-				{#if offer}{@render skipButton(offer, held && ask ? 'ghost' : 'secondary')}{/if}
-				{#if held && ask}
-					<span class="shrink-0" in:fade={{ duration: 150 }}><ApproveButton target={ask} class="btn btn-primary btn-xs" scope /></span>
-				{:else if held && loading}
-					<span class="inline-block h-7 w-[72px] shrink-0" aria-hidden="true" data-approve-slot></span>
-				{/if}
-			</span>
+			<!-- The approval's line only when something is left to say: a pending skip, or a hold this viewer cannot release (the Approve
+			     button is its own call to act, the avatar its own "approved by"). -->
+			{#if sk?.kind === 'pending'}
+				<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release>{@render skipPending(sk)}</p>
+			{:else if held && !ask && !loading}
+				<p class="gh-line t-meta min-w-0 break-words text-held" data-gate-release>Needs approval</p>
+			{/if}
+			{#if offer}
+				<div class="gh-line mt-1 self-start">{@render skipButton(offer, held && ask ? 'ghost' : 'secondary')}</div>
+			{/if}
 		{:else if held}
 			{#if sk?.kind === 'pending'}
 				<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release>{@render skipPending(sk)}</p>
@@ -843,8 +785,8 @@
 	     dots above and below it. `min-h-[160px]` + `p-6` (24px) is "content
 	     + 24px padding, min 160" — the canvas now fits what it draws instead
 	     of a fixed floor taller than most of what it holds. -->
-	<div class="canvas-dots min-w-0 rounded-md border border-line p-2 sm:p-6 lg:flex lg:min-h-[160px] lg:items-center lg:p-6">
-	<div bind:this={root} class="hood relative w-full" class:hood--steep={steep} role="group" aria-label="Gates of {focus.name} in {focus.env}">
+	<div class="canvas-dots min-w-0 rounded-md border border-line p-3 sm:p-6 lg:flex lg:min-h-[160px] lg:items-center lg:p-6">
+	<div bind:this={root} class="hood relative w-full" role="group" aria-label="Gates of {focus.name} in {focus.env}">
 		<div
 			class="hood-grid"
 			class:hood-grid--no-up={upstream.length === 0}
@@ -857,7 +799,7 @@
 				     headers, the palette's group heads), not a `t-ui-sm` line that
 				     read at body-text weight. -->
 				<p class="hood-label t-label text-fg-subtle">
-					<span title={chainEnvNames.length ? `${gatedByCount} ${gatedByCount === 1 ? 'gate' : 'gates'}, after ${chainEnvNames.join(', ')}` : undefined}>Gated by · <span class="tabular-nums">{gatedByCount}</span></span>
+					<span>Gated by · <span class="tabular-nums" data-gated-by-count>{gatedByCount}</span></span>
 				</p>
 				{@render upstreamColumn(upstream)}
 			</div>
@@ -891,48 +833,39 @@
 				     One sans state line ("N builds wait here", not the mono "Held:
 				     a, b +1 wait here" that used to wrap an orphan line) with the
 				     actual build ids listed below it in `t-code-sm`. -->
+				<!-- ⭐ THE FOCUS CARD, THE FILM'S TARGET (film5.js gatesPanel, 2026-11-29): a plain card (the tiles' surface and line, 10px
+				     corners, no shadow), the 16px mark beside the name (t-heading), the env chip under the name (desktop; the phone's
+				     breadcrumb already names the place), then "runs" and the build in the 20px mono — every line on the name's track.
+				     Wires meet it at its vertical centre (no title-row port), the film's fan-in. -->
 				<div
 					data-hood-focus
 					use:holdHeight={focus?.id}
-					class="surface-raised flex min-h-0 flex-col gap-1 rounded-md border p-4
+					class="flex min-h-0 gap-2.5 rounded-[10px] border bg-surface p-4 sm:py-[18px]
 						{focusHeldBuilds.length > 0 ? 'border-held-line' : 'border-line'}"
 				>
-					<span class="flex min-w-0 items-start gap-2">
-						<!-- ⭐ 20px ON THE FOCUS, 16px ON EVERY GATE TILE (squad-rollout
-						     Lane G round 5, item D, AD ruling): `StatusMark` itself is
-						     frozen at 16px (shared, off-limits to edit) — a 1.25×
-						     `scale()` wrapper on the ONE raised object keeps the focus
-						     the largest mark on the canvas without a second glyph
-						     component. -->
-						<span class="inline-flex h-5 w-5 shrink-0 items-center justify-center" data-hood-port>
-							<span style="transform: scale(1.25)"
-								><StatusMark state={focusRecovered ? 'failed' : focusHeldBuilds.length > 0 ? 'held' : 'newest'} recovered={focusRecovered} /></span
-							>
-						</span>
-						<!-- ONE SHAPE AT EVERY WIDTH (AD r3 #2): the name, then the env chip on its own line under it, always, so the centrepiece
-						     never reflows between laptop widths (it used to wrap the chip under the name only below ~1440) and the chip is never cut. -->
-						<span class="flex min-w-0 flex-1 flex-col items-start gap-1">
-							<span class="t-card-title min-w-0 break-words text-fg">{focus.name}</span>
-							{#if themeOf(focus.env)}
-								<Chip role="env" theme={themeOf(focus.env)} label={envLabel(focus.env)} title={focus.env} wide class="shrink-0" />
-							{:else if focus.env}
-								<span class="t-meta shrink-0 text-fg-subtle">{focus.env}</span>
-							{/if}
-						</span>
+					<span class="inline-flex h-6 w-4 shrink-0 items-center justify-center">
+						<StatusMark state={focusRecovered ? 'failed' : focusHeldBuilds.length > 0 ? 'held' : 'newest'} recovered={focusRecovered} />
 					</span>
-					<p class="t-meta text-fg-subtle">
-						{#if focus.build}runs <span class="t-code-lg text-fg">{focus.build}</span
-							>{:else}never deployed{/if}
-					</p>
-					<!-- ⭐ ONE HELD LINE (Gatehouse, 2026-11-12): the builds held here, named once on the canvas — "4.46.0-46 held here", no "Held: N
-					     builds here" sentence above a second list of the same ids. Calm says nothing ("No build held here" was a sentence about nothing). -->
-					{#if focusHeldBuilds.length > 0}
-						<p class="t-meta min-w-0 break-words text-held" data-focus-held title={focusHeldBuilds.join(', ')}>
-							{#each shortList(focusHeldBuilds).split(', ') as id, i (i)}{#if i > 0},{' '}{/if}<span class="t-code-sm whitespace-nowrap">{id}</span>{/each} <span class="whitespace-nowrap">held here</span>
+					<span class="flex min-w-0 flex-1 flex-col items-start">
+						<span class="t-heading min-w-0 break-words text-fg">{focus.name}</span>
+						{#if themeOf(focus.env)}
+							<Chip role="env" theme={themeOf(focus.env)} label={envLabel(focus.env)} title={focus.env} wide class="mt-2 shrink-0 max-sm:hidden" />
+						{:else if focus.env}
+							<span class="t-meta mt-2 shrink-0 text-fg-subtle max-sm:hidden">{focus.env}</span>
+						{/if}
+						<p class="t-meta mt-2 text-fg-muted sm:mt-3.5">
+							{#if focus.build}runs <span class="t-code-lg ml-1 text-fg">{focus.build}</span
+								>{:else}never deployed{/if}
 						</p>
-					{:else if focusWaitsFor}
-						<p class="t-meta text-fg-subtle">{focusWaitsFor}</p>
-					{/if}
+						<!-- ⭐ ONE HELD LINE (Gatehouse, 2026-11-12): the builds held here, named once on the canvas. Calm says nothing. -->
+						{#if focusHeldBuilds.length > 0}
+							<p class="t-meta mt-1 min-w-0 break-words text-held" data-focus-held title={focusHeldBuilds.join(', ')}>
+								{#each shortList(focusHeldBuilds).split(', ') as id, i (i)}{#if i > 0},{' '}{/if}<span class="t-code-sm whitespace-nowrap">{id}</span>{/each} <span class="whitespace-nowrap">held here</span>
+							</p>
+						{:else if focusWaitsFor}
+							<p class="t-meta mt-1 text-fg-subtle">{focusWaitsFor}</p>
+						{/if}
+					</span>
 				</div>
 			</div>
 
@@ -962,10 +895,11 @@
 			     one you see. One width for every state: a state change recolours a wire, it never moves one. -->
 			{#each wires as w (w.key)}
 				{@const tone = wireTone(w.state)}
-				<!-- Butt caps on a dashed wire: round caps grow each 3 px dash to 4 and push the last one past the tip. -->
-				<g class={WIRE_TONE_CLASS[tone]} fill="none" stroke-width={WIRE_STROKE}
+				<!-- film Gates chapter: a rule this build cleared runs in the success line, a holding one in held ink, the rest in the wire
+				     ink; no chevron (the fan-in ends on the focus card's edge). -->
+				<g class={w.state === 'clear' && !downKeys.has(w.key) ? 'stroke-success-solid' : WIRE_TONE_CLASS[tone]} fill="none" stroke-width={WIRE_STROKE}
 					stroke-linecap={w.state === 'unknown' ? 'butt' : 'round'} stroke-linejoin="round"
-					data-wire={w.key} data-wire-tone={tone}>
+					data-wire={w.key} data-wire-tone={w.state === 'clear' && !downKeys.has(w.key) ? 'passed' : tone}>
 					<path
 						d={w.d}
 						stroke-dasharray={w.state === 'unknown' ? `${WIRE_DASH.on} ${WIRE_DASH.off}` : undefined}
@@ -974,10 +908,6 @@
 					/>
 				</g>
 			{/each}
-			{#each headsOf(wires) as h (h.key)}
-				<path d={h.d} class={WIRE_TONE_CLASS[h.tone]} fill="none" stroke-width={WIRE_STROKE} stroke-linecap="round"
-					stroke-linejoin="round" data-wire-head data-wire-tone={h.tone} />
-			{/each}
 		</svg>
 	</div>
 	</div>
@@ -985,9 +915,12 @@
 
 <style>
 	/*
-	 * NARROW FIRST: one column — each layer's label sits directly above its
-	 * own boxes, the lists are indented 20px so the spine (x = 4) runs beside
-	 * them, and the focus box spans the full width between them.
+	 * ⭐ THE FILM'S GATES FRAME (film5.js gatesPanel, 2026-11-29). Two shapes:
+	 *  - NARROW (< 560px of its own width, the phone): every layer full width, stacked — the "Gated by" tiles 8px apart, a short centre
+	 *    trunk down to the focus card, the downstream column (if any) under it, indented past its spine.
+	 *  - FROM 560px: two columns, the film's proportions — "Gated by" tiles up to 480px, a gutter up to 140px the wires turn in at its
+	 *    middle, the focus card up to 420px centred against the tile stack, the downstream column UNDER the focus. Left-aligned like the
+	 *    film (the dots fill what is left on the right), so the group never drifts at 1920.
 	 */
 	.hood {
 		container-type: inline-size;
@@ -995,61 +928,36 @@
 	.hood-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		row-gap: 12px;
+		row-gap: 16px;
 	}
 	.hood-label {
 		margin-bottom: 8px;
 	}
-	/* ⭐ TIGHTER AT NARROW (squad-rollout Lane G round 6 nit, AD ruling: "the
-	   focus tile's held line sits above the fold"). Round 6's own SPEC §7
-	   addition (release sentence + action on every held tile) made each
-	   tile 2 lines taller, which pushed the focus further down a phone's
-	   first screen than before — the fix is vertical SAVINGS elsewhere, not
-	   dropping the new content. 12px between stacked tiles at narrow (was
-	   24px at every width); the wide, three-column layout keeps the full
-	   24px gap (overridden back up inside the `@container` block below),
-	   where there is no fold to protect. */
 	.hood-list {
-		gap: 12px;
+		gap: 8px;
 	}
-	/* 20 px: spine 4 + corner 6 + a 2 px straight stem + the 8 px head, so a
-	   narrow wire's head lands on the box after a straight run (AD r1 #9, r2 #7:
-	   the phone's gutter was 14%, then 11% of the frame). */
-	.hood-up,
 	.hood-down {
-		padding-left: 20px;
+		padding-left: 28px;
 	}
-
-	/* ⭐ HIDE AN EMPTY COLUMN AT EVERY WIDTH (round 5 item 6 did this only at
-	   ≥672px via the grid-template-columns override below; round 6 item 5,
-	   AD ruling, extends it to 390 too — a dashed "Downstream · 0" placeholder
-	   tile the narrow stack still drew, one `{#if}` branch nobody asked to
-	   keep). Universal (outside the container query): nothing attaches a
-	   wire to a hidden column (U-32(c)'s own finding, unaffected either way,
-	   since `display: none` drops it from `measure()`'s own `querySelectorAll`
-	   the same way the column simply not existing would). */
+	/* An empty column is not drawn at any width (nothing attaches a wire to it). */
 	.hood-grid--no-up .hood-up,
 	.hood-grid--no-down .hood-down {
 		display: none;
 	}
-
-	/* ⭐ COMPACT GRAPH, 560-959px OF CONTAINER (owner 2026-11-12, on the landing film's 1000px frame: "the nodes can be scaled down a
-	   bit to fit … on mobile we show it basically as a list (that i would keep)"). Between the stacked list and the full three columns the
-	   graph keeps its form at a smaller footprint: two columns — "Gated by" on the left, the focus on the right with the downstream column
-	   UNDER it — one fluid 48-64px gutter, tiles about 250-370px wide, so nothing is cut and no name breaks mid-word. The right column is
-	   centred against the left by two 1fr rows (the left column spans all four). Wires: `compactWires`. */
-	@container (min-width: 560px) and (max-width: 959.98px) {
+	@container (min-width: 560px) {
 		.hood-grid {
-			--hood-gutter-compact: clamp(3rem, 8cqi, 4rem);
-			grid-template-columns: minmax(0, 400px) var(--hood-gutter-compact) minmax(0, 400px);
+			--hood-gutter: clamp(4rem, 12cqi, 140px);
+			grid-template-columns: minmax(0, 480px) var(--hood-gutter) minmax(0, 420px);
 			grid-template-rows: 1fr auto auto 1fr;
 			row-gap: 0;
-			justify-content: center;
+			justify-content: start;
+		}
+		.hood-list {
+			gap: 12px;
 		}
 		.hood-up {
 			grid-column: 1;
 			grid-row: 1 / -1;
-			padding-left: 0;
 		}
 		.hood-focus {
 			grid-column: 3;
@@ -1059,240 +967,33 @@
 			grid-column: 3;
 			grid-row: 3;
 			margin-top: 16px;
-			padding-left: 28px;
 		}
 		.hood-grid--no-up {
-			grid-template-columns: minmax(0, 400px);
+			grid-template-columns: minmax(0, 420px);
 		}
 		.hood-grid--no-up .hood-focus,
 		.hood-grid--no-up .hood-down {
 			grid-column: 1;
 		}
 	}
-
-	/*
-	 * WIDE: three layers left → right, a 72px wire gutter between each.
-	 *
-	 * ⛔ ITEM 2 (2026-10-09, integration round 3, design re-review). Every
-	 * layer used to be CENTRED on the row (`align-items: center`) — right in
-	 * spirit ("a label always sits on its own boxes"), but centring means
-	 * each column's vertical position depends on the TALLEST column's own
-	 * height, so three columns with three different box counts (5 upstream,
-	 * 1 focus, 5 downstream — `checkout-api`'s own Gates tab, live-measured)
-	 * started their first box at three different y's: "Gated by"/"Gating"
-	 * both opened at y≈275, "This rollout" at y≈446, 171px lower. A reader
-	 * scanning left→right for "what gates this" lost the row.
-	 *
-	 * Top-aligning the row (`align-items: start`) fixes it directly: every
-	 * column is exactly as tall as its own label+boxes, so each one's first
-	 * box starts at the row's own top, regardless of a sibling's height — the
-	 * same guarantee `.hood-col--empty`'s `align-self: start` already gave
-	 * the empty-column case alone, now the row's own default. The one-line
-	 * empty-column override right below is harmless but now redundant
-	 * (inherits `start` from the row); left in place since it still
-	 * documents that specific case's own reasoning. */
-	@container (min-width: 960px) {
-		/* THE GUTTERS SHRINK WITH THE CONTAINER (2026-11-12). Fixed 8/9rem
-		   gutters plus a 240px tile floor summed to 878px inside an 812px
-		   container, and the section's `overflow-hidden` sliced the downstream
-		   card. Gutters are now fluid, so they give back space first; the tile
-		   floor only applies once the container can afford it (`.hood-tile`
-		   block below). */
-		.hood-grid {
-			--hood-gutter: clamp(5rem, 12cqi, 8rem);
-			--hood-gutter-steep: clamp(5.5rem, 13cqi, 9rem);
-		}
-		.hood-list {
-			/* Back to the full 24px at wide — no fold to protect here, and
-			   the extra air reads better across a 400/480px-wide column. */
-			gap: 24px;
-		}
-		.hood-grid {
-			/* ⭐ CONTENT-SIZED TRACKS, NOT `fr` (round 6, items 2 and 3, AD
-			   ruling: "ONE compact group, centred … each column label sits
-			   flush on its tile's left edge … one width per column … left-
-			   aligned"). `fr` tracks always consume 100% of the container —
-			   at 1920 that stretched each side column to ~28% of the
-			   viewport even after round 5 capped the TILE's own max-width,
-			   because `justify-items: center` only recentred the tile INSIDE
-			   an oversized track, so the track's own left edge (where the
-			   column LABEL sits — it has no max-width) drifted away from the
-			   now-narrower, centred tile below it. `minmax(0, 400px)` /
-			   `minmax(0, 480px)` make the TRACK itself exactly as wide as its
-			   own content needs, capped — the same two numbers the tiles
-			   already use for their own `max-width` — so a column's track
-			   and its tiles are the same width by construction, and the
-			   label (printed directly in the track, no cap of its own) sits
-			   flush on the SAME left edge the tile's own left edge is on.
-			   `justify-content: center` (unchanged) now has real slack to
-			   centre: three content-sized tracks summing to LESS than the
-			   canvas width is "one compact group", with the dots filling
-			   what is left on both sides. */
-			grid-template-columns: minmax(0, 400px) var(--hood-gutter) minmax(0, 480px) var(--hood-gutter) minmax(0, 400px);
-			align-items: start;
-			justify-content: center;
-		}
-		/* A ONE-LINE "Nothing gates this rollout"/"Gates nothing" column, with
-		   no box of its own to measure against — `align-self: start` (now the
-		   row's own default too) keeps its sentence beside the FIRST box of
-		   the opposite column rather than floating lower. */
-		.hood-col--empty {
-			align-self: start;
-		}
-		/* A steep fan (a rise over twice the gutter) gets a wider gutter, so
-		   the S-curves stay shallow enough to read — still inside round 6's
-		   120–160px fixed-gutter band (8rem base, 9rem steep). */
-		.hood--steep .hood-grid {
-			grid-template-columns: minmax(0, 400px) var(--hood-gutter-steep) minmax(0, 480px) var(--hood-gutter-steep) minmax(0, 400px);
-		}
-		.hood-up {
-			grid-column: 1;
-		}
-		.hood-focus {
-			grid-column: 3;
-			/* ⭐ THE FOCUS IS CENTRED AGAINST THE GATED-BY STACK (round 4, item
-			   3) — the row itself stays `align-items: start` (see the comment
-			   above: that fixed a worse defect, ragged first-row starts when
-			   columns hold different box counts), but the ONE column that is
-			   the page's single focal object is allowed its own `align-self`
-			   without reopening that fix for its neighbours. */
-			align-self: center;
-		}
-		.hood-down {
-			grid-column: 5;
-		}
-		.hood-up,
-		.hood-down {
-			padding-left: 0;
-		}
-
-		/* ⭐ DROP AN EMPTY COLUMN, CENTRE THE REST (round 4, item 6). The
-		   empty side's track collapses to 0 (its `.hood-up`/`.hood-down` is
-		   also `display: none`, see the universal rule above) and
-		   `justify-content: center` (set above) re-centres the remaining
-		   one or two columns in the canvas. With one side the focus track is the
-		   tile column's 400px, not 480 (Gates graph AD r2 #6: a 480px focus beside
-		   one column was a third empty). */
-		.hood-grid--no-up {
-			grid-template-columns: 0 0 minmax(0, 400px) var(--hood-gutter) minmax(0, 400px);
-		}
-		.hood-grid--no-down {
-			grid-template-columns: minmax(0, 400px) var(--hood-gutter) minmax(0, 400px) 0 0;
-		}
-		.hood-grid--no-up.hood-grid--no-down {
-			grid-template-columns: minmax(0, 480px);
-		}
-	}
-
-	/* ⭐ THE SERVICE TILE'S OWN MIN-WIDTH (squad-rollout Lane G round 2, item
-	   3): 240px at the three-column WIDE layout, where each column has the
-	   room — a plain Tailwind `min-w-[240px]` on the tile itself would also
-	   apply in the NARROW single-column stack, where the column can be
-	   narrower than that on a 360px phone. Scoped to the same 672px
-	   container query as the three-column grid above, so a tile never forces
-	   its own column wider than the phone it is on.
-
-	   ⭐ AND A MAX-WIDTH, 400px (round 5, item C). `.hood-list`'s own
-	   DEFAULT `justify-items: stretch` (round 6 dropped the `center`
-	   override that used to live here) is what gives a column "one width
-	   per column — the widest tile's content, capped at 400" (round 6, item
-	   3): every tile in the same list STRETCHES to the list's own one
-	   computed column width (the widest tile's natural size, ceilinged by
-	   this `max-width`), so two tiles of different natural lengths in the
-	   same "Gated by" column still share one edge-to-edge width — never a
-	   second, independent centring step. The OUTER `.hood-grid` track is
-	   now content-sized too (see that rule's own comment), so this list's
-	   own natural width already starts flush at the track's left edge; no
-	   further centring is needed at this level. Wires are computed from
-	   real DOM rects (`measure()`), so capping a tile's width only moves
-	   where its rect IS — verified at 1440 and 1920. */
 	.hood-tile {
 		min-width: 0;
 	}
-	@container (min-width: 960px) {
-		.hood-tile {
-			max-width: 400px;
-		}
-	}
-	/* The 240px floor only applies from 1100px of container; below that the
-	   tracks shrink and tiles truncate instead of overflowing. */
-	@container (min-width: 1100px) {
-		.hood-tile {
-			min-width: 240px;
-		}
-	}
-	@container (min-width: 960px) {
-		/* The focus tile is not `.hood-tile` (it is the canvas's one raised
-		   object, not a service tile) — capped at 480px (≈1.2× the 400px gate
-		   tiles), same reasoning. */
-		[data-hood-focus] {
-			max-width: 480px;
-		}
-	}
 
-	/* ⭐ GATEHOUSE TILE PARTS (2026-11-12, AD round 2). One 28px row (it hosts a 28px Approve without growing), so a passing tile is
-	   12 + 28 + 12 = 52px whatever its type; a held line sits under the identity, aligned past the 16px glyph and its 8px gap. */
+	/* ⭐ GATEHOUSE TILE PARTS (2026-11-12, AD round 2; film Gates chapter 2026-11-29). One 28px row (it hosts a 28px Approve without
+	   growing), so a passing tile is 14 + 28 + 14 = 56px whatever its type (9 + 28 + 9 = 46 on a phone, the film's two heights); a held
+	   line sits under the identity, aligned past the 16px glyph and its 10px gap. */
 	.gh-row {
 		min-height: 28px;
 	}
 	/* A gate's name never shrinks below its longest word (no mid-word breaks at the narrow three-column widths, 800-1100px of
-	   container): the window bar gives way first (64 -> 40px); the name wraps between words when it must. */
+	   container); the name wraps between words when it must. */
 	.gh-name {
 		min-width: auto;
 		overflow-wrap: normal;
 	}
 	.gh-line {
-		padding-left: 24px;
-	}
-	/* Today's deploy window, up to 64px (it yields to the gate's name, down to 40): a 24h track (line-subtle) cut into quarter-days, the
-	   allowed hours in fg-subtle (a window is a fact, not a state: no hue), one 1px now tick in fg-muted, quieter than the 6px state dot.
-	   While the window holds a build its shut hours and the tick take held ink (the hold is the state). */
-	.gh-bar {
-		position: relative;
-		display: block;
-		flex: 0 1 64px;
-		min-width: 40px;
-		height: 12px;
-	}
-	/* The day in four quarters: 2px cuts in the surface colour through track and spans at 06/12/18, so the bar reads as a day laid flat
-	   (segments), never as a progress fill (AD r3 #3). Above the spans, under the now tick. */
-	.gh-bar::after {
-		content: '';
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: 3px;
-		height: 6px;
-		z-index: 1;
-		background:
-			linear-gradient(var(--k-surface), var(--k-surface)) calc(25% - 1px) 0 / 2px 100% no-repeat,
-			linear-gradient(var(--k-surface), var(--k-surface)) calc(50% - 1px) 0 / 2px 100% no-repeat,
-			linear-gradient(var(--k-surface), var(--k-surface)) calc(75% - 1px) 0 / 2px 100% no-repeat;
-	}
-	.gh-bar::before {
-		content: '';
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: 4px;
-		height: 4px;
-		border-radius: 2px;
-		background: var(--k-line-subtle);
-		box-shadow: inset 0 0 0 1px var(--k-line);
-	}
-	.gh-bar-open {
-		position: absolute;
-		top: 4px;
-		height: 4px;
-		border-radius: 2px;
-		background: var(--k-fg-subtle);
-	}
-	.gh-bar-shut {
-		position: absolute;
-		top: 4px;
-		height: 4px;
-		border-radius: 2px;
-		background: var(--k-held-line);
+		padding-left: 26px;
 	}
 	/* The approver's slot while nobody this viewer can be has approved: a 20px dashed ring, the size of the Avatar that fills it. */
 	.gh-slot {
@@ -1302,17 +1003,5 @@
 		height: 20px;
 		border-radius: 9999px;
 		border: 1px dashed var(--k-line-strong);
-	}
-	.gh-bar-now {
-		position: absolute;
-		top: 0;
-		width: 1px;
-		height: 12px;
-		background: var(--k-fg-muted);
-		box-shadow: 0 0 0 1px var(--k-surface);
-		z-index: 2;
-	}
-	.gh-bar-now--held {
-		background: var(--k-held-solid);
 	}
 </style>

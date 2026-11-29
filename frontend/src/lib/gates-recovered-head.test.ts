@@ -10,9 +10,7 @@ it('the focus node takes the recovered ring from the page', () => {
 	expect(page).toMatch(/focusRecovered=\{headRecovered\}/);
 	expect(hood).toMatch(/<StatusMark state=\{focusRecovered \? 'failed' : focusHeldBuilds\.length > 0 \? 'held' : 'newest'\} recovered=\{focusRecovered\} \/>/);
 });
-it('a recovered head says what releases it, before the "Nothing is holding" fallback', () => {
-	const rec = page.indexOf('{:else if headRecovered}');
-	expect(rec).toBeGreaterThan(0);
-	expect(page.slice(rec, rec + 400)).toContain('checkHoldSentence(true)');
-	expect(rec).toBeLessThan(page.indexOf('Nothing is holding this rollout.'));
+it('a recovered head says what releases it, on the focus card (film Gates chapter: no lead sentence above the canvas)', () => {
+	expect(page).toContain('focusWaitsFor={headRecovered ? checkHoldSentence(true) : focusWaitsFor}');
+	expect(page).not.toContain('Nothing is holding this rollout.');
 });

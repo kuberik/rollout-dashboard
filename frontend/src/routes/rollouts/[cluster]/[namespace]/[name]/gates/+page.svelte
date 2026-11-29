@@ -1,10 +1,10 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+	import { checkHoldSentence } from '$lib/view-models/check-hold-sentence';
 	import { siteOf } from '$lib/view-models/sites-waves';
 	import { headDeployedAt } from '$lib/view-models/head-age';
 	import { failureRecovered } from '$lib/components/new/data';
-	import { checkHoldSentence } from '$lib/view-models/check-hold-sentence';
 	import { availableReleases } from '$lib/releases/registry.svelte';
 	import { providerScopeCounts, providerScopeLabel } from '$lib/view-models/dependency-hold';
 	import { waitsForText } from '$lib/view-models/waits-for-text';
@@ -132,8 +132,7 @@
 		heldVerdictForBuild,
 		heldBuilds,
 		causeLabelForGates,
-		waitsFor,
-		composeHeldLeadSentence
+		waitsFor
 	} from '$lib/view-models/held';
 	import {
 		rolloutNeighbourhood,
@@ -146,15 +145,12 @@
 		buildGateContext,
 		withSchedules,
 		blockingStory,
-		holdCausePhrase,
 		promotionHoldBreakdown,
-		joinClauses,
 		type ClassifiedGate
 	} from '$lib/view-models/blocking-story';
 	import { fleetSettled } from '$lib/view-models/behind';
 	import { gateFact } from '$lib/view-models/gate-fact';
 	import { now } from '$lib/stores/time';
-	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import { fetchRolloutSchedules, scheduleWindowQueryKey } from '$lib/api/schedules';
 	import { apiPath } from '$lib/api/urls';
 	import { healthChecksQueryOptions } from '$lib/api/health-checks';
@@ -177,10 +173,9 @@
 	import RolloutAsk from '$lib/components/new/RolloutAsk.svelte';
 	import { approvalsQueryOptions } from '$lib/api/approvals';
 	import { approvedFactOf } from '$lib/view-models/history-approval';
-	import { askView } from '$lib/components/new/state-words';
 	import ClearPinModal from '$lib/components/ClearPinModal.svelte';
 	import { autoDeployState } from '$lib/view-models/auto-deploy';
-	import { gatesPinBox, pinLeadSentence } from '$lib/view-models/pin-hold';
+	import { gatesPinBox } from '$lib/view-models/pin-hold';
 	import { getDisplayVersion } from '$lib/utils';
 	import { rolloutPermissionsQueryOptions } from '$lib/api/rollouts';
 	import { chainWaitOf } from '$lib/view-models/wait-fact';
@@ -1046,105 +1041,6 @@
 	 */
 	const peerHeldByEnv = $derived(peerHeldMap(peersByEnv));
 
-	/**
-	 * ⭐ THE LEAD ROW'S ONE SENTENCE, COMPOSED HERE NOW (squad-rollout Lane G
-	 * round 2, item 1 follow-up; round 3, item 3, 2026-10-09 coordinator
-	 * corrections). `promotionHoldBreakdown` is a `blocking-story.ts` export,
-	 * and that file is a `registry.ts` `SENTENCE_MODULE`: every English
-	 * sentence it returns must be reachable from a state `truth.test.ts`
-	 * models. Neither the mixed-gate case nor a contract-involved hold is a
-	 * modeled controller state (both are live-fixture reads), so this route
-	 * (NOT a `SENTENCE_MODULE`) composes the sentence instead, from nothing
-	 * `holdBreakdown` does not already carry: `held[].build`,
-	 * `held[].clauses` (gate cause), `held[].contract` (contract cause,
-	 * round 3) and `deployable`. `blockingStory`'s own words are read
-	 * verbatim ONLY when `holdBreakdown.headline` is non-empty — the one
-	 * case it already decided it CAN answer (gate-alone `allHeld`; see that
-	 * function's own doc comment).
-	 *
-	 * ⭐ GROUPED BY CAUSE (round 3): a build can be held by a gate ("wait
-	 * UNTIL staging deploys them") or by a contract ("waits ON payments-svc
-	 * ~2.9.0 (has 2.4.1)") — two different prepositions for two different
-	 * facts, so builds are grouped by their exact cause text and each group
-	 * renders its own clause, joined "; ". Builds that are held by BOTH at
-	 * once lead with the gate clause (the promotion order is what the
-	 * controller itself enforces; the contract is additional and still
-	 * named in that same group's text).
-	 */
-	const leadSentence = $derived.by<{
-		headline: string;
-		consequence: string;
-		tone: 'held' | 'neutral';
-	} | null>(() => {
-		// A pin refuses every newer build, so it is the whole sentence: never "<builds> can deploy".
-		const pinLead = pinLeadSentence(blockStory);
-		if (pinLead) return { ...pinLead, tone: 'held' };
-		if (!holdBreakdown.anyHeld) return null;
-		// ⭐ qa11b CORRECTION (squad-rollout gates-2 follow-up, 2026-10-11):
-		// the gate is `reallyHeldHere.length === 0`, NEVER `!hereCard.held`.
-		// `hereCard.held` (rollout-wide `heldVerdict`) blends every held
-		// candidate's gates into ONE list before checking chain dominance —
-		// correct when one candidate is in play, wrong the instant two
-		// DIFFERENT candidates have two different causes (measured live,
-		// `checkout-api/prod-us-east-2`: the newest two are chain-refused by
-		// staging, the oldest held candidate, `4.43.0-43`, already passed
-		// staging and is refused HERE by `payments-svc` — chain dominance
-		// swallowed that real hold). `reallyHeldHere` is `heldVerdictForBuild`
-		// applied PER CANDIDATE, which is immune to that blending. ONLY when
-		// NOTHING is really held here does this lead with `waitsFor`'s
-		// sentence — in neutral ink (`tone`), never amber: a chain wait is
-		// not a hold.
-		if (reallyHeldHere.length === 0 && waitsForFact) {
-			return {
-				headline: waitsForFact.wave ?? `Waits for ${waitsForFact.stage}`,
-				// `waitsForFact.heldCause` already reads "<stage> held on <cause>"
-				// (`waitsFor`'s own doc) — never re-prefix the stage name a
-				// second time ("staging is staging held on …").
-				consequence: waitsForFact.heldCause
-					? `${waitsForFact.heldCause}.`
-					: waitsForFact.wave
-						? `Nothing promotes itself here until ${waitsForFact.stage} clears this build.`
-						: `Nothing promotes itself here until ${waitsForFact.stage} deploys this build.`,
-				tone: 'neutral'
-			};
-		}
-		// ⭐ qa11b: ONLY when EVERY held candidate is a REAL hold (none of
-		// them chain-only) does `blockingStory`'s own blended prose apply —
-		// it has no per-build view, so a mix of chain + real causes must
-		// fall through to the per-build `groups` composition below instead,
-		// which names the ACTUAL held build.
-		if (holdBreakdown.allHeld && reallyHeldHere.length === holdBreakdown.held.length) {
-			// Nothing can move: the banner's own words (the Overview prints the
-			// same story, contract holds included), never a second sentence.
-			const story = blockingStory(rollout, gateContext, {
-				place: environment?.spec?.environment ?? null,
-				now: $now,
-				contractHolds,
-				fleet: { environments: listEnvironments, rollouts: listRollouts },
-				settled: fleetSettled(listQuery)
-			});
-			// The banner's own title (holdCausePhrase), so the Gates lead row and
-			// the Overview banner print one sentence for one fact.
-			if (story.headline)
-				return {
-					headline:
-						holdCausePhrase(story, { place: environment?.spec?.environment ?? null }) ??
-						story.headline,
-					consequence: story.consequence,
-					tone: 'held'
-				};
-		}
-		// ⭐ qa11b: `reallyHeldHere`, NEVER the raw `holdBreakdown.held` — a
-		// chain-only candidate is not held here and must not be named
-		// alongside a real hold as if it were one. `composeHeldLeadSentence`
-		// (`held.ts`) is this exact composition, extracted so it is pinned
-		// against a real fixture without rendering this whole route.
-		const { headline, consequence } = composeHeldLeadSentence(
-			reallyHeldHere,
-			holdBreakdown.deployable
-		);
-		return { headline, consequence, tone: 'held' };
-	});
 
 	/**
 	 * ⭐ "Here" COUNT, FROM `holdBreakdown` DIRECTLY (squad-rollout Lane G
@@ -1319,17 +1215,17 @@
 	const reconciledHolding = $derived(gatesHere.holding);
 
 	/**
-	 * ⭐ THE REAL GATE TOTAL (qa11b correction, squad-rollout gates-2
-	 * follow-up, 2026-10-11). `hood.total` counts every upstream link,
-	 * including a chain predecessor — which `reconciledHolding` already
-	 * excludes from the numerator, but `hood.total` still inflated the
-	 * DENOMINATOR ("1 of 2 gates holding" on `checkout-api/prod-us-east-2`,
-	 * where the "2" counted the staging chain link alongside the one real
-	 * gate, `payments-svc`). `realGateTotal` drops every chain predecessor
-	 * from the denominator too, so "1 of 2" never again names a gate that
-	 * was never going to hold anything here in the first place.
+	 * ⭐ THE GATE TOTAL: one per tile in the canvas's Gated by column, the promote-from environment included (coordinator
+	 * 2026-11-29, as the film counts it). `gateCount` via `gatesOnThisRollout`; the canvas head reads the same function.
 	 */
 	const realGateTotal = $derived(gatesHere.total);
+	/**
+	 * ⭐ THE CARD'S ROLLUP, THE FILM'S "4/5 passed" (film5.js gatesPanel, 2026-11-29): `gateCount`'s `passed` of the SAME tiles
+	 * `realGateTotal` counts (the promote-from environment included, as the film counts STAGING).
+	 * The adverse count stays the header meta's one fact ("1 of 5 gates holding"); the card says how far through the gates it is.
+	 */
+	const gatesPassed = $derived(gatesHere.passed);
+
 
 	/**
 	 * The Gates header's one fact (rollout-tabs gates2, 2026-10-25; recovered
@@ -1377,7 +1273,7 @@
      count cannot disagree with either. A `held[]` entry is a PROMOTION
      candidate, not a `HeldRow` (the contract-axis type `heldRow` below
      renders): its cause can be a gate clause, a contract, or both at once
-     (see `leadSentence`'s own grouping note), so this row states whichever
+     (gate first, then contract), so this row states whichever
      applies rather than assuming one shape. No "released" tracking here
      (unlike `heldRow`'s `RetainedRows`) — this list is read live off
      `holdBreakdown` every render, so a build that clears simply leaves it. -->
@@ -1875,6 +1771,7 @@
 							icon={ShareNodesOutline}
 							title="Gates"
 							dataTour="dependency-graph"
+							padded={false}
 							class="min-w-0"
 						>
 							{#snippet rollup()}
@@ -1904,28 +1801,11 @@
 							     "drop zero parts" rule would never allow either; it
 							     collapses to the plain count. -->
 								<span
-									class="t-ui-sm whitespace-nowrap {reconciledHolding > 0
-										? 'text-held'
-										: 'text-fg-subtle'}"
-									title={reconciledHolding > 0
-										? 'Gates on this rollout, or into/out of it, that are holding a build right now'
-										: 'No gate on this rollout is holding a build'}
+									class="t-ui-sm whitespace-nowrap tabular-nums {gatesPassed === realGateTotal ? 'text-success' : 'text-fg-muted'}"
+									title="Rules on this rollout this build has passed"
+									data-gates-passed
+									>{gatesPassed}/{realGateTotal} passed</span
 								>
-									<span class="gates-rollup-compact"
-										>{reconciledHolding > 0
-											? reconciledHolding === realGateTotal
-												? `${reconciledHolding} holding`
-												: `${reconciledHolding} of ${realGateTotal} holding`
-											: countLabel(realGateTotal, 'gate')}</span
-									>
-									<span class="gates-rollup-full"
-										>{reconciledHolding > 0
-											? reconciledHolding === realGateTotal
-												? `${reconciledHolding} gate${reconciledHolding === 1 ? '' : 's'} holding`
-												: `${reconciledHolding} of ${realGateTotal} gate${realGateTotal === 1 ? '' : 's'} holding`
-											: `${realGateTotal} gate${realGateTotal === 1 ? '' : 's'}, none holding`}</span
-									>
-								</span>
 								<a
 									href={href('/dependencies')}
 									class="nav-link t-ui-sm gates-rollup-full shrink-0 !py-0 whitespace-nowrap"
@@ -1968,48 +1848,9 @@
 							<!-- ONE RolloutAsk for the whole card: the lead sentence and the gate tile read the same ask (two gates would overwrite each other's installed source) -->
 							<RolloutAsk href={rolloutPath(cluster, namespace, name)}>
 							{#snippet children(ask)}
-							<div class="border-line-subtle -mx-4 -mt-4 mb-2 border-b px-4 py-2.5 sm:mb-3 sm:py-3">
-								{#if (holdBreakdown.anyHeld || blockStory.pinnedTo) && leadSentence}
-									{#if blockStory.kindPending}
-										<SkeletonBar width="w-72" height="h-3.5" />
-									{:else}
-										<!-- ⭐ ONE PUNCTUATION RULE (squad-rollout Lane G, final polish,
-									     AD ruling, D3): match the Overview's own banner
-									     (`AlertPanel`'s `title`, `BlockingStoryPanel`'s own
-									     doc comment) — the headline/title NEVER carries a
-									     trailing period (`blockingStory`'s own `headline`
-									     strings are built without one); only `consequence`
-									     carries its own sentence punctuation, as written. This
-									     used to append "." here, so the IDENTICAL sentence read
-									     with a period on the Gates tab and without one on the
-									     Overview, one tab apart. -->
-										<!-- ⭐ qa11b: NEUTRAL INK FOR A CHAIN WAIT, NEVER AMBER
-									     (squad-rollout gates-2 follow-up, 2026-10-11) —
-									     `leadSentence.tone` names which. A chain-only lead
-									     ("Waits for staging") is not a hold. -->
-										<p
-											class="t-card-title {leadSentence.tone === 'held'
-												? 'text-held'
-												: 'text-fg-subtle'}"
-										>
-											{askView(ask, leadSentence.headline, environment?.spec?.environment ?? null).headline}
-										</p>
-										<p class="t-body text-fg-muted mt-0.5">{leadSentence.consequence}</p>
-									{/if}
-								{:else if (reconciledHolding > 0 || gateFactNow?.tone === 'danger') && gateFactNow}
-									<!-- A health or downstream hold `holdBreakdown` does not see:
-									     state the header's own fact, never "Nothing is holding". -->
-									<p class="t-body text-fg-muted">{gateFactNow.text}.</p>
-								{:else if headRecovered}
-									<!-- the failure is over (every check OK again) but the rollout is still Failed: a retry or a new build releases it, so it is not "nothing" -->
-									<p class="t-body text-fg-muted" data-hold-recovered>{checkHoldSentence(true)}.</p>
-								{:else}
-									<p class="t-body text-fg-muted">
-										Nothing is holding this rollout. {realGateTotal}
-										{realGateTotal === 1 ? 'gate passes' : 'gates pass'}.
-									</p>
-								{/if}
-							</div>
+							<!-- film Gates chapter (2026-11-29): no lead sentence above the canvas. The canvas draws what holds and why (the held tile's
+							     line, the focus's "held here"), the header meta says the count once; the film's card is its header and its graph. -->
+							<div class="p-3 sm:p-5">
 							<RolloutNeighbourhood
 								focusRecovered={headRecovered}
 								approveAsk={ask}
@@ -2025,9 +1866,10 @@
 								reconciledUpstream={reconciled.upstream}
 								elsewhereCountOverride={elsewhereCounts}
 								{peerHeldByEnv}
-								{focusWaitsFor}
+								focusWaitsFor={headRecovered ? checkHoldSentence(true) : focusWaitsFor}
 								chainWait={chainWaitOf(waitsForFact, peerHeldByEnv.get(waitsForFact?.stage ?? '')?.state, holdBreakdown.held[0]?.build)}
 							/>
+							</div>
 							{/snippet}
 							</RolloutAsk>
 						</Card>
@@ -2429,15 +2271,9 @@
 	.gates-rollup-full {
 		min-width: 0;
 	}
-	.gates-rollup-compact {
-		display: none;
-	}
 	@container (max-width: 559.98px) {
 		.gates-rollup-full {
 			display: none;
-		}
-		.gates-rollup-compact {
-			display: inline;
 		}
 	}
 </style>
