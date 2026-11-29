@@ -92,16 +92,18 @@ const snap = (v: number, g: number) => Math.round(v / g) * g;
  * half-empty rows (a tier of 4 on 3 columns is 2 + 2) and a lone card where a tier holds one. This is a width-bounded layering
  * (Coffman-Graham's greedy, by height): row by row, the services whose consumers all sit on rows above are ready; the ones with the
  * longest chain below them go first (they set the drawing's height), then the ones whose consumer sits on the row just above (short
- * wires), then the estate's own order. The whole estate shares the rows, so a separate small estate fills a gap instead of standing
+ * wires), then the estate's own order (the foot of a held wire before its equals). The whole estate shares the rows, so a separate small estate fills a gap instead of standing
  * alone. Then no card is left alone on a row: a lone card takes a ready neighbour from the row above (one that consumes nothing on
  * the lone card's row and is consumed by nothing between them), or moves up beside that row when the rule allows.
  */
-export function packRows(ids: readonly string[], edges: readonly E[], per: number): Map<string, number> {
+export function packRows(ids: readonly string[], edges: readonly (Omit<E, 'id'> & { held?: boolean })[], per: number): Map<string, number> {
 	const known = new Set(ids);
 	const es = edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
 	const provs = new Map<string, string[]>(ids.map((id) => [id, []]));
 	const cons = new Map<string, string[]>(ids.map((id) => [id, []]));
 	for (const e of es) (provs.get(e.consumer)!.push(e.provider), cons.get(e.provider)!.push(e.consumer));
+	// the provider at a held wire's foot comes as early as its height allows: the held wire is the page's story, kept short and in view
+	const heldFoot = new Set(es.filter((e) => e.held).map((e) => e.provider));
 	// height: the longest chain of providers below a service (a cycle is broken where the walk meets it)
 	const hgt = new Map<string, number>();
 	const busy = new Set<string>();
@@ -124,7 +126,8 @@ export function packRows(ids: readonly string[], edges: readonly E[], per: numbe
 		// a cycle (never in the product) would leave nothing ready: take the first unplaced one
 		const pool = ready.length ? ready : [ids.find((id) => !row.has(id))!];
 		const near = (id: string) => (cons.get(id)!.some((c) => row.get(c) === r - 1) ? 0 : 1);
-		pool.sort((a, b) => h(b) - h(a) || near(a) - near(b) || order.get(a)! - order.get(b)!);
+		const held = (id: string) => (heldFoot.has(id) ? 0 : 1);
+		pool.sort((a, b) => h(b) - h(a) || held(a) - held(b) || near(a) - near(b) || order.get(a)! - order.get(b)!);
 		for (const id of pool.slice(0, per)) row.set(id, r);
 		r++;
 	}
