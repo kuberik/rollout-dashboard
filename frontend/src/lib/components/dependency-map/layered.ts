@@ -686,6 +686,11 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 	const slots = o.slots && Math.max(...layers.map((l) => l.filter((v) => !isWay.has(v)).reduce((a, v) => a + spanOf(v), 0))) <= o.slots.n ? o.slots : null;
 	if (slots) {
 		const { n: C, gutter: g } = slots;
+		/** R3-AD3-1: passing-wire lanes an inner gap holds on a phone (2px apart, 2px off each card) */
+		const LANES = Math.max(1, Math.floor((g - 4) / 2) + 1);
+		/** the waypoints of held wires (their edges carry `held`) */
+		const heldIds = new Set((m.edges as readonly { id: string; held?: boolean }[]).filter((e) => e.held).map((e) => e.id));
+		const heldWays = new Set([...chain].filter(([id]) => heldIds.has(id)).flatMap(([, c]) => c.filter((v) => isWay.has(v))));
 		const P = H + g;
 		// the outer gutters are half width (they carry the wires that run down the sides), so the cards take as much of the width as they can
 		// 3/4 of a gutter at each side (it was 1/2): the wires that only pass by run here, and they need room to spread into lanes
@@ -732,18 +737,27 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 					let ci = -1;
 					for (const v of l) {
 						if (!isWay.has(v)) ci++;
-						else if (o.moveIn?.has(v) && cards.length >= 2 && (ci + 1 === 0 || ci + 1 === cards.length)) {
+						else if (o.moveIn?.has(v) && cards.length >= 2 && (ci + 1 === 0 || ci + 1 === cards.length) && (!o.spanOf || (inG.get(ci + 1 === 0 ? 1 : cards.length - 1)?.length ?? 0) < LANES)) {
 							const k = ci + 1 === 0 ? 1 : cards.length - 1;
 							inG.set(k, [...(inG.get(k) ?? []), v]);
 						} else inG.set(ci + 1, [...(inG.get(ci + 1) ?? []), v]);
 					}
-					for (const ws of inG.values()) ws.sort((x, y) => target(x) - target(y) || (x < y ? -1 : 1));
+					for (const ws of inG.values()) {
+						ws.sort((x, y) => target(x) - target(y) || (x < y ? -1 : 1));
+						// R3-AD3-1 (phones): a held wire takes the gap's middle lane, never hugging a card it does not connect to
+						const hi = o.spanOf && ws.length >= 3 ? ws.findIndex((w) => heldWays.has(w)) : -1;
+						if (hi >= 0) {
+							const mid = Math.floor(ws.length / 2);
+							[ws[hi], ws[mid]] = [ws[mid], ws[hi]];
+						}
+					}
 				}
 				for (const [k, ws] of inG) {
 					const a = gapA(k);
 					const b = gapB(k);
 					const room = Math.min(b - a, g);
-					const step = Math.max(2.5, Math.min(8, (room - 8) / Math.max(1, ws.length)));
+					// R3-AD3-1 (phones): lanes 2px apart and 2px off the cards: at most LANES fit an inner gap; the rest keep the outer gutter
+					const step = o.spanOf ? Math.min(8, (room - 4) / Math.max(1, ws.length - 1)) : Math.max(2.5, Math.min(8, (room - 8) / Math.max(1, ws.length)));
 					// hug the card side of a wide gap so the wire stays in a gutter line (outer gaps: the outer gutter; inner: the middle)
 					const c = k === 0 ? Math.min((a + b) / 2, b - g / 4) : k === cards.length ? Math.max((a + b) / 2, a + g / 4) : (a + b) / 2;
 					ws.forEach((v, j) => {
