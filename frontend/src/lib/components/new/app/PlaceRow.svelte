@@ -51,14 +51,15 @@
 	   the product's green, 5px), the env chip, the state word in fg. Mark x 52 / chip x 68 / word x 360 from the card's edge (phone 40 / 54 /
 	   right-aligned). The time in state left the row (it is the word's tooltip and the place's own tab says it). */
 	.pl-ok { width: 5px; height: 5px; background: var(--k-success-solid); }
-	/* phone: mark | chip | state word (right-aligned, wraps, never clipped) | chevron, one line */
-	.pl { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; column-gap: 6px; align-items: center; min-height: 30px; padding-block: 2px; padding-left: 32px; padding-right: 14px; }
+	/* phone: mark | chip | state word (right-aligned, wraps, never clipped) | chevron, one line. 44px row pitch (landing thread ruling 2026-11-29:
+	   tap safety wins on phones): every row owns a 44px target, no overlap. The >= 560 container form keeps the film's 32px density. */
+	.pl { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; column-gap: 6px; align-items: center; min-height: 44px; padding-block: 2px; padding-left: 32px; padding-right: 14px; }
 	.pl-mid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 2px; min-width: 0; }
 	.pl-word { white-space: normal; overflow: visible; text-overflow: clip; text-align: right; }
 	/* the note exists only where the place's tab disagrees with its build row: a phone reads it on its own line under the state word */
 	.pl-note { grid-column: 1 / -1; white-space: normal; text-align: right; }
 	.pl-note:empty { display: none; }
-	.pl-mark { grid-column: 1; } .pl-mid { grid-column: 2; } .pl-act { grid-column: 3; display: flex; justify-content: flex-end; } .pl-tog { grid-column: 4; justify-self: end; margin-block: -8px; margin-right: -6px; }
+	.pl-mark { grid-column: 1; } .pl-mid { grid-column: 2; } .pl-act { grid-column: 3; display: flex; justify-content: flex-end; } .pl-tog { grid-column: 4; justify-self: end; margin-block: 0; margin-right: -6px; } /* 44px tall on phones (max-sm:h-11) inside the 44px row: it never reaches into the next row */
 	.pl-tog:empty { display: none; }
 	@container (min-width: 560px) {
 		.pl { grid-template-columns: 16px minmax(0, 1fr) auto auto; column-gap: 8px; padding-block: 2px; min-height: 32px; padding-left: 44px; padding-right: 16px; }

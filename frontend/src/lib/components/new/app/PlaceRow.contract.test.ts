@@ -21,6 +21,11 @@ describe('PlaceRow never clips', () => {
 		expect(src).toContain('.pl-note { grid-column: 1 / -1; white-space: normal; text-align: right; }');
 		expect(src).toContain('.pl-note:empty { display: none; }');
 	});
+	it('phone rows are a 44px pitch (every row owns a 44px tap target); the >= 560 form keeps 32px', () => {
+		expect(src).toMatch(/\.pl \{ display: grid; grid-template-columns: 16px minmax\(0, 1fr\) auto auto; column-gap: 6px; align-items: center; min-height: 44px;/);
+		expect(src).toContain('padding-block: 2px; min-height: 32px; padding-left: 44px;');
+		expect(src).not.toMatch(/\.tap-link\)?::after \{ inset: -/);
+	});
 	it('a healthy place is a small filled green mark (the film), never the grey rest dot', () => {
 		expect(src).toContain('data-place-healthy');
 		expect(src).toContain('.pl-ok { width: 5px; height: 5px; background: var(--k-success-solid); }');
