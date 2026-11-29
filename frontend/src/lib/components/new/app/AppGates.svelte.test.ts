@@ -24,3 +24,15 @@ describe('AppGates health row', () => {
 		expect(p.dot).toContain('bg-danger-solid');
 	});
 });
+
+describe('AppGates earns its place', () => {
+	it('renders no card when nothing holds', () => {
+		const { container } = render(AppGates, { rows: [{ ...row(), holding: false }] });
+		expect(container.textContent).not.toContain('Holding');
+		expect(container.textContent).not.toContain('Nothing held');
+	});
+	it('renders the card with its count when something holds', () => {
+		const { container } = render(AppGates, { rows: [row()] });
+		expect(container.textContent).toContain('1 holding');
+	});
+});

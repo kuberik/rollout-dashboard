@@ -1476,6 +1476,11 @@ export function registerExtraApps(apps: Record<string, AppFixture>, mergeMinAgo:
 	ALL_CHANGES = buildAllChanges();
 }
 
+/** Add extra fixture apps ON TOP of those already registered (the film-app fixture rides beside auto-rollback's apps). */
+export function addExtraApps(apps: Record<string, AppFixture>, mergeMinAgo: Readonly<Record<string, number>> = {}): void {
+	registerExtraApps({ ...EXTRA_APPS, ...apps }, { ...EXTRA_MERGE_MIN_AGO, ...mergeMinAgo });
+}
+
 /**
  * ⭐ (2026-10-11, AD round 6, item 2) `mergeCommitSha`/`headSha` ON
  * `ChangeRecord` STAY THE RAW LADDER TAG — `refMatches`/`identifiersFor`

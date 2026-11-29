@@ -26,8 +26,10 @@
 	const DOCS = 'https://kuberik.com/docs/gates/approvals/';
 </script>
 
+<!-- overview-film (builds lane, round 2): the rail card earns its place. Nothing held = no card (an empty "Nothing held" card said nothing the page does not) -->
+{#if holding.length}
 <Card icon={LockOutline} title="Holding" padded={false}>
-	{#snippet rollup()}<span class="t-ui-sm tabular-nums text-fg-subtle">{holding.length ? `${holding.length} holding` : 'Nothing held'}</span>{/snippet}
+	{#snippet rollup()}<span class="t-ui-sm tabular-nums text-fg-subtle">{holding.length} holding</span>{/snippet}
 	{#if holding.length}
 		<ul class="divide-y divide-line-subtle">
 			{#each holding as r (r.key)}
@@ -61,3 +63,4 @@
 		</ul>
 	{/if}
 </Card>
+{/if}
