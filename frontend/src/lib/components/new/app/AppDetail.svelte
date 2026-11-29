@@ -433,24 +433,11 @@
 				<span class="flex min-w-0 flex-nowrap items-center gap-x-3 max-lg:basis-full lg:flex-1 lg:basis-[32rem]" data-ad-build-row>
 					{#if build}<span class="t-meta text-fg-disabled max-lg:hidden" aria-hidden="true">/</span><span class="t-code-lg shrink-0 text-fg" data-ad-build>{build}</span>{/if}
 					{#if pill}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
-					{#if build && runsBadges.length}<span class="t-meta shrink-0 text-fg-subtle">in</span><span bind:this={runsEl} class="relative flex h-5 min-w-0 flex-wrap items-center gap-x-2 overflow-hidden" data-ad-runs title={runsPhrase}>{#each runsBadges as b, i (b.label)}<Chip role="env" theme={b.theme} label={b.label} wide class="shrink-0" />{#if i === 0 && b.short}<span class="shrink-0 items-center gap-1" style="display:none" data-run-short><Chip role="env" theme={b.theme} label={b.short.label} wide class="shrink-0" /><span class="t-meta tabular-nums text-fg-subtle">·{b.short.count}</span></span>{/if}{/each}</span>{#if hiddenRuns > 0}<span class="t-meta shrink-0 tabular-nums text-fg-subtle" data-ad-runs-more title={runsPhrase}>+{hiddenRuns}</span>{/if}{/if}
+					<!-- exp/overview-film: the film's title row is name · star / build · pill; the "in PROD · DEV · STAGING" run chips left it (the strip below draws where the build runs) -->
 				</span>
 				<a href={href('/environments')} class="nav-link t-ui-sm ml-auto shrink-0 !py-0 max-sm:hidden {pipeline ? '' : 'xl:hidden'}">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
 			</div>
-			{#if commit || newer || age}
-				<!-- r2 apps fix 8: at most THREE facts, all on the left, in one reading order: the commit (who, title; the title gives way), when it deployed, how many builds are newer -->
-				<div class="t-meta flex min-w-0 items-center gap-x-3 text-fg-muted" data-ad-meta>
-					{#if commit}
-						<span class="flex min-w-0 items-center gap-2">
-							{#if commit.who && commit.who !== VIEWER}<Avatar name={commit.who} src={avatarSrc(commit.who)} size={16} class="shrink-0 max-sm:hidden" />{/if}
-							{#if commit.who}<span class="shrink-0 whitespace-nowrap max-sm:sr-only">{commit.who === VIEWER ? 'you' : commit.who}</span>{/if}
-							<CodeBranchOutline class="h-3.5 w-3.5 shrink-0 text-fg-disabled max-sm:hidden" aria-hidden="true" /><span class="min-w-0 truncate text-fg-subtle max-sm:hidden" title={commit.title}>{commit.title}</span>
-						</span>
-					{/if}
-					{#if age}<span class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums text-fg-subtle"><ClockOutline class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />deployed {age} ago</span>{/if}
-					{#if newer}<span class="shrink-0 whitespace-nowrap text-fg-subtle" data-ad-newer>{plural(newer, 'newer build')}</span>{/if}
-				</div>
-			{/if}
+			<!-- exp/overview-film: no meta line under the title (the film has none; the Builds tab lists commits, ages and newer builds) -->
 			{#if built && lane && !pipeline}
 				<div class="app-strip flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1" data-app-strip>
 					<div class="min-w-0 basis-full sm:flex-1 sm:basis-0" use:lagFit><PromotionLane {lane} {calm} words yours={!!stateRow?.needsYou} youCan={(n) => { const p = places.find((x) => x.href === hrefFor(n)); return !!p && !!rowFor(p).needsYou; }} mutedRest {hrefFor} {current} sites reserve recovered={(n) => failureRecovered(hrefFor(n))} failedSince={(n) => failureSinceAt(hrefFor(n))} /></div>
