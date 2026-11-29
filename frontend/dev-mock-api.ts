@@ -93,6 +93,11 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/rollback-deps-fixtures')).install(true);
 		resetDemoState();
 	}
+	/** `MOCK_FIXTURES=deps-large` adds a 32-service storefront estate (4 places each, 46 contracts, promotion gates, releases in flight, 5 held consumers) for the dependency map (deps-large-fixtures.ts). Mock only. */
+	if (fixtureFlags.includes('deps-large')) {
+		(await import('./src/lib/demo/deps-large-fixtures')).install(true);
+		resetDemoState();
+	}
 	/** `MOCK_FIXTURES=helm` adds `hello-helm`: HelmReleases in dev, staging and production, one mid-upgrade (helm-fixtures.ts). */
 	if (fixtureFlags.includes('helm')) {
 		(await import('./src/lib/demo/helm-fixtures')).install();

@@ -1,0 +1,890 @@
+/**
+ * DEPENDENCY MAP LAYOUT (ported from the film restyle r3, opt1/layered.ts, 2026-11-29): a layered (Sugiyama) drawing modelled on the landing film's Grow chapter
+ * (film5.js depMap()). Pure: no DOM, no Svelte, so the map, the ?play=deps scene and the tests share one placement.
+ *
+ *   1. tiers      consumers left, providers right (the film's "dependents on the left, what they depend on to the right"). A provider
+ *                 sits one tier right of its furthest consumer; a service nothing consumes is pulled right to sit just left of its
+ *                 nearest provider, so a front door does not float at the far left.
+ *   2. order      long wires get one invisible waypoint per tier they cross; then barycentre sweeps (down and up, 24 passes) plus
+ *                 adjacent-swap transposition minimise crossings. The best order seen wins.
+ *   3. rows       each tier is placed by weighted isotonic regression (pool-adjacent-violators): every card wants the mean height of its
+ *                 neighbours, cards keep one row gap, the focal service is anchored, and each tier is drawn toward the centre line, so
+ *                 the focal sits in the middle with its direct dependencies beside it.
+ *   4. grid       every card's top-left corner lands on the 24px dotted ground. Columns are the widest card of the tier plus one even
+ *                 gap, so tiers sit at even gaps whatever the name lengths.
+ *   5. wires      orthogonal with 10px rounded elbows, as the film draws them. A wire leaves the consumer's GATE (its right edge,
+ *                 middle: the contract it checks), runs through its waypoints and turns in its own channel inside each gap; it enters
+ *                 the provider at a port spread along the provider's left edge, ordered by where it comes from. Channels are ordered
+ *                 so two wires that do not swap order never cross (lower source turns first when going down, upper when going up).
+ *
+ * The focal service is the ?q= match (a held one first), else the blocker that holds the most consumers; a tap re-focuses on the tapped
+ * service (Map.svelte animates the move). v2 (2026-11-29): separate estates are stacked, not interleaved; 'tb' draws top-down for phones
+ * in fixed columns with wires in the gutters; fold.ts folds calm branches into clusters before this runs.
+ */
+import type { Bounds } from './camera';
+
+export type Pt = { x: number; y: number };
+export type LPlaced = { id: string; x: number; y: number; w: number; h: number; tier: number };
+export type Route = { id: string; consumer: string; provider: string; /** consumer gate -> provider port, elbows unrounded */ pts: Pt[]; d: string; /** the drawn curve, sampled (provider -> consumer order NOT applied: gate first) */ line: Pt[] };
+export type LayeredLayout = {
+	nodes: Map<string, LPlaced>;
+	bounds: Bounds;
+	tiers: string[][];
+	routes: Map<string, Route>;
+	gates: Map<string, Pt>;
+	focal: string | null;
+	grid: number;
+	/** waypoint ids of the wires that pass a layer (internal, for the tb refinement) */
+	ways?: string[];
+};
+export type LayeredOpts = {
+	nodeH?: number;
+	widthOf?: (id: string) => number;
+	focal?: string | null;
+	grid?: number;
+	colGap?: number;
+	rowGap?: number;
+	elbow?: number;
+	/** fixed layers (fold.ts passes the whole estate's, so a service keeps its layer when its neighbours fold); default tiersOf() */
+	tiers?: ReadonlyMap<string, number>;
+	/**
+	 * 'lr' (default): consumers left, providers right. 'tb' (phones): consumers on top, providers below, every card one width
+	 * (`cardW`), tiers `tierGap` apart; a tier with more than `perRow` cards wraps onto the next row (its own tier, so the wires
+	 * that pass it get waypoints like any long wire).
+	 */
+	orient?: 'lr' | 'tb';
+	cardW?: number;
+	perRow?: number;
+	tierGap?: number;
+	/** internal: fixed column widths per tier (separate estates share one set of columns) */
+	colWidths?: number[];
+	/** tb: the gutter between the fixed columns, where passing wires run (default two grid steps) */
+	gutter?: number;
+	/** internal: fixed cross-axis columns (set by the tb wrapper) */
+	slots?: { n: number; gutter: number };
+	/** r3-deps-centre (lr): centre each separate estate on the widest one instead of keeping them flush in shared columns */
+	centre?: boolean;
+	/** extra seeded-shuffle starts for the crossing minimiser (default none: on the folded 39-service estate they found no fewer crossings) */
+	restarts?: number;
+	/** the gap between a waypoint and a card in a tier (default a grid step plus half a card) */
+	wayPad?: number;
+	/** internal (tb): spread the wires entering / leaving each card along its edge instead of one centre point */
+	/** internal: the crossing minimiser's answer, shared by the passes of one tb layout (the ordering does not depend on the ports) */
+	memo?: { ties?: Map<string, string[][]>; layers?: string[][] };
+	spreadIn?: boolean;
+	spreadOut?: boolean;
+	/** internal (tb): passing wires (waypoint ids) that cross their layer in the inner card gap instead of the outer one the ordering left them in */
+	moveIn?: ReadonlySet<string>;
+};
+type E = { id: string; provider: string; consumer: string };
+
+export const GRID = 24;
+
+const snapUp = (v: number, g: number) => Math.ceil(v / g - 1e-9) * g;
+const snap = (v: number, g: number) => Math.round(v / g) * g;
+
+/** tiers: consumers left (0), providers right */
+export function tiersOf(ids: readonly string[], edges: readonly E[]): Map<string, number> {
+	const provs = new Map<string, string[]>();
+	const cons = new Map<string, string[]>();
+	for (const id of ids) (provs.set(id, []), cons.set(id, []));
+	for (const e of edges) {
+		if (!provs.has(e.consumer) || !provs.has(e.provider) || e.consumer === e.provider) continue;
+		provs.get(e.consumer)!.push(e.provider);
+		cons.get(e.provider)!.push(e.consumer);
+	}
+	// longest path from the consumers (a cycle, which the product never has, is broken where the walk meets it)
+	const rank = new Map<string, number>();
+	const busy = new Set<string>();
+	const r = (id: string): number => {
+		if (rank.has(id)) return rank.get(id)!;
+		if (busy.has(id)) return 0;
+		busy.add(id);
+		let v = 0;
+		for (const c of cons.get(id)!) v = Math.max(v, r(c) + 1);
+		busy.delete(id);
+		rank.set(id, v);
+		return v;
+	};
+	ids.forEach(r);
+	// pull a service nothing consumes right, next to its nearest provider (shorter wires, no lonely far-left front door)
+	for (let pass = 0; pass < 2; pass++)
+		for (const id of ids) {
+			if (cons.get(id)!.length || !provs.get(id)!.length) continue;
+			rank.set(id, Math.min(...provs.get(id)!.map((p) => rank.get(p)!)) - 1);
+		}
+	// then shorten wires: a service may sit anywhere between its furthest consumer and its nearest provider; move it to the median of
+	// its neighbours' tiers inside that range (less total wire length = fewer waypoints = fewer crossings), a few passes
+	for (let pass = 0; pass < 6; pass++) {
+		let moved = false;
+		for (const id of ids) {
+			const cs = cons.get(id)!.map((c) => rank.get(c)!);
+			const ps = provs.get(id)!.map((p) => rank.get(p)!);
+			const lo = cs.length ? Math.max(...cs) + 1 : -Infinity;
+			const hi = ps.length ? Math.min(...ps) - 1 : Infinity;
+			if (!Number.isFinite(lo) && !Number.isFinite(hi)) continue;
+			// the tier that minimises the summed tier distance to every neighbour, inside [lo, hi]
+			const nb = [...cs.map((c) => c + 1), ...ps.map((p) => p - 1)].sort((a, b) => a - b);
+			const med = nb[Math.floor((nb.length - 1) / 2)];
+			const want = Math.max(lo, Math.min(hi, med));
+			if (want !== rank.get(id)) ((rank.set(id, want)), (moved = true));
+		}
+		if (!moved) break;
+	}
+	const lo = Math.min(...ids.map((id) => rank.get(id)!));
+	for (const id of ids) rank.set(id, rank.get(id)! - lo);
+	return rank;
+}
+
+/** crossings between two adjacent tiers' orders, for segments (upper index, lower index) */
+function crossPair(segs: [number, number][]): number {
+	let n = 0;
+	for (let i = 0; i < segs.length; i++)
+		for (let j = i + 1; j < segs.length; j++) {
+			const [a, b] = segs[i];
+			const [c, d] = segs[j];
+			if ((a - c) * (b - d) < 0) n++;
+		}
+	return n;
+}
+
+/** pool-adjacent-violators: minimise sum w (y - want)^2 with y[i+1] - y[i] >= sep[i] (sep has length n - 1) */
+export function placeOrdered(want: number[], w: number[], sep: number[]): number[] {
+	const n = want.length;
+	const off: number[] = [0];
+	for (let i = 1; i < n; i++) off.push(off[i - 1] + sep[i - 1]);
+	type Block = { s: number; e: number; sw: number; swz: number };
+	const st: Block[] = [];
+	for (let i = 0; i < n; i++) {
+		st.push({ s: i, e: i, sw: w[i], swz: w[i] * (want[i] - off[i]) });
+		while (st.length > 1) {
+			const b = st[st.length - 1];
+			const a = st[st.length - 2];
+			if (a.swz / a.sw <= b.swz / b.sw) break;
+			st.splice(st.length - 2, 2, { s: a.s, e: b.e, sw: a.sw + b.sw, swz: a.swz + b.swz });
+		}
+	}
+	const y = new Array<number>(n);
+	for (const b of st) for (let i = b.s; i <= b.e; i++) y[i] = b.swz / b.sw + off[i];
+	return y;
+}
+
+type M = { nodes: readonly { id: string }[]; edges: readonly E[] };
+
+/**
+ * Separate estates (no wire between them) are drawn as separate drawings, stacked: left to right the second sits under the first with
+ * its tiers in the same columns; top-down it sits below. The estate with the focal (else the biggest) comes first. A wire never runs
+ * between them, so they never cross each other and never interleave in one column.
+ */
+export function layeredLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
+	const ids = m.nodes.map((n) => n.id);
+	const comp = new Map<string, number>();
+	const adj = new Map<string, string[]>(ids.map((id) => [id, []]));
+	for (const e of m.edges) if (adj.has(e.provider) && adj.has(e.consumer)) (adj.get(e.provider)!.push(e.consumer), adj.get(e.consumer)!.push(e.provider));
+	let k = 0;
+	for (const s0 of ids) {
+		if (comp.has(s0)) continue;
+		const q = [s0];
+		comp.set(s0, k);
+		while (q.length) for (const u of adj.get(q.pop()!)!) if (!comp.has(u)) (comp.set(u, k), q.push(u));
+		k++;
+	}
+	if (k < 2) return oneLayout(m, o);
+	const G = o.grid ?? GRID;
+	const groups = [...Array(k).keys()].map((c) => ids.filter((id) => comp.get(id) === c));
+	const focalC = o.focal ? comp.get(o.focal) : undefined;
+	groups.sort((a, b) => Number(comp.get(b[0]) === focalC) - Number(comp.get(a[0]) === focalC) || b.length - a.length);
+	const tb = o.orient === 'tb';
+	// left to right: one set of columns for every estate (the widest card of each tier across all of them)
+	const allTiers = o.tiers ?? tiersOf(ids, m.edges);
+	const colW = tb ? undefined : (() => {
+		const T = Math.max(...ids.map((id) => allTiers.get(id)!)) + 1;
+		const w = Array.from({ length: T }, () => 0);
+		for (const id of ids) w[allTiers.get(id)!] = Math.max(w[allTiers.get(id)!], o.widthOf?.(id) ?? 240);
+		return w.map((v) => Math.ceil(v / G - 1e-9) * G);
+	})();
+	const out: LayeredLayout = { nodes: new Map(), bounds: { x: 0, y: 0, w: 0, h: 0 }, tiers: [], routes: new Map(), gates: new Map(), focal: o.focal ?? null, grid: G };
+	let at = 0;
+	const gap = 4 * G;
+	const placed: { l: LayeredLayout; dy: number; dx: number }[] = [];
+	for (const g of groups) {
+		const set = new Set(g);
+		const sub = { nodes: m.nodes.filter((n) => set.has(n.id)), edges: m.edges.filter((e) => set.has(e.provider) && set.has(e.consumer)) };
+		const so: LayeredOpts = { ...o, focal: o.focal && set.has(o.focal) ? o.focal : null, colWidths: colW };
+		if (!tb) so.tiers = new Map(g.map((id) => [id, allTiers.get(id)!]));
+		else if (o.tiers) {
+			// top-down: each estate's own tiers, closed up
+			const used = [...new Set(g.map((id) => o.tiers!.get(id)!))].sort((a, b) => a - b);
+			so.tiers = new Map(g.map((id) => [id, used.indexOf(o.tiers!.get(id)!)]));
+		}
+		const l = oneLayout(sub, so);
+		if (!l.nodes.size) continue;
+		placed.push({ l, dx: tb ? -l.bounds.x : 0, dy: at - l.bounds.y });
+		at += l.bounds.h + gap;
+	}
+	// r3-deps-centre (lr): every estate is centred on the widest one, snapped to the dotted ground. Stacked flush in shared columns, a
+	// small estate that uses only the right-hand tiers left an empty quadrant above the big one (R2-FILM-7: ~600x350px at 1440).
+	if (o.centre && !tb && placed.length > 1) {
+		const lo = Math.min(...placed.map((q) => q.l.bounds.x));
+		const hi = Math.max(...placed.map((q) => q.l.bounds.x + q.l.bounds.w));
+		for (const q of placed) q.dx = snap((lo + hi) / 2 - (q.l.bounds.x + q.l.bounds.w / 2), G);
+	}
+	for (const { l, dx, dy } of placed) {
+		const mv = (p: Pt): Pt => ({ x: p.x + dx, y: p.y + dy });
+		for (const [id, p] of l.nodes) out.nodes.set(id, { ...p, x: p.x + dx, y: p.y + dy });
+		for (const [id, r] of l.routes) {
+			const pts = r.pts.map(mv);
+			out.routes.set(id, { ...r, pts, d: roundedPath(pts, o.elbow ?? 10), line: r.line.map(mv) });
+		}
+		for (const [id, p] of l.gates) out.gates.set(id, mv(p));
+		l.tiers.forEach((t, i) => (out.tiers[i] = [...(out.tiers[i] ?? []), ...t]));
+	}
+	const ps = [...out.nodes.values()];
+	const x0 = Math.min(...ps.map((p) => p.x));
+	const y0 = Math.min(...ps.map((p) => p.y));
+	out.bounds = { x: x0, y: y0, w: Math.max(...ps.map((p) => p.x + p.w)) - x0, h: Math.max(...ps.map((p) => p.y + p.h)) - y0 };
+	if (tb && o.perRow) {
+		// the fixed columns span the same band in every estate (wires use the outer gutters)
+		const span = o.perRow * ((o.cardW ?? 240) + (o.gutter ?? 2 * G)) + (o.gutter ?? 2 * G) / 2;
+		out.bounds = { ...out.bounds, x: 0, w: span };
+	}
+	return out;
+}
+
+function oneLayout(m: M, o: LayeredOpts): LayeredLayout {
+	if (o.orient !== 'tb' || !m.nodes.length) return lrLayout(m, o);
+	// top-down: lay out left to right with the axes swapped (a card's cross size is its width, its tier size its height), then transpose
+	const G = o.grid ?? GRID;
+	const H = o.nodeH ?? 64;
+	const W = o.cardW ?? 240;
+	const ids = m.nodes.map((n) => n.id);
+	const known = new Set(ids);
+	const edges = m.edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
+	let tiers = o.tiers ? new Map(o.tiers) : tiersOf(ids, edges);
+	if (o.perRow) tiers = wrapTiers(ids, edges, tiers, o.perRow);
+	const base = {
+		...o,
+		tiers,
+		nodeH: W,
+		widthOf: () => H,
+		colGap: o.tierGap ?? 4 * G,
+		rowGap: o.rowGap ?? G,
+		wayPad: o.wayPad ?? G,
+		slots: o.perRow ? { n: o.perRow, gutter: o.gutter ?? 2 * G } : undefined
+	};
+	const cross = (x: LayeredLayout) =>  wireCrossings([...x.routes.values()].map((r) => ({ a: r.provider, b: r.consumer, line: r.line })));
+	// Each card's wires leave and enter along its edge, not at one centre point; the wires that pass a row run in the gutters between
+	// the rows and cross it in the inner column gap rather than down the screen edge. Both only where they draw no more crossings than
+	// the single-point layout (greedy: one passing wire at a time, then the ports).
+	const memo = {};
+	let l = lrLayout(m, { ...base, memo });
+	if (o.perRow) {
+		const floor = cross(l);
+		let best = floor;
+		let moved = new Set<string>();
+		const ways = l.ways ?? [];
+		// all of them at once (one more layout; the ordering is shared), kept when it draws no more crossings
+		if (ways.length) {
+			const all = lrLayout(m, { ...base, memo, moveIn: new Set(ways) });
+			if (cross(all) <= best) ((best = cross(all)), (moved = new Set(ways)), (l = all));
+		}
+		for (const [sin, sout] of [[true, true], [true, false]] as const) {
+			const x = lrLayout(m, { ...base, memo, moveIn: moved, spreadIn: sin, spreadOut: sout });
+			if (cross(x) <= floor) {
+				l = x;
+				break;
+			}
+		}
+	}
+	const tp = (p: Pt): Pt => ({ x: p.y, y: p.x });
+	const R = o.elbow ?? 10;
+	const nodes = new Map<string, LPlaced>();
+	for (const [id, p] of l.nodes) nodes.set(id, { id, x: p.y, y: p.x, w: W, h: H, tier: p.tier });
+	const routes = new Map<string, Route>();
+	for (const [id, r] of l.routes) {
+		const pts = r.pts.map(tp);
+		routes.set(id, { ...r, pts, d: roundedPath(pts, R), line: sampled(pts, R) });
+	}
+	const gates = new Map<string, Pt>();
+	for (const [id, g] of l.gates) gates.set(id, tp(g));
+	const b = l.bounds;
+	return { ...l, nodes, routes, gates, bounds: { x: b.y, y: b.x, w: b.h, h: b.w } };
+}
+
+/**
+ * Wrap a layer wider than `per` cards onto extra rows (phones). The cards that mostly face their consumers (above) take the first row,
+ * the ones that mostly face their providers (below) the last, so the wires that cross a wrapped row are as few as possible.
+ */
+export function wrapTiers(ids: readonly string[], edges: readonly E[], tiers: ReadonlyMap<string, number>, per: number): Map<string, number> {
+	const T = Math.max(-1, ...ids.map((id) => tiers.get(id)!)) + 1;
+	const pull = new Map<string, number>();
+	for (const id of ids) {
+		const nb = edges.flatMap((e) => (e.consumer === id ? [tiers.get(e.provider)!] : e.provider === id ? [tiers.get(e.consumer)!] : []));
+		pull.set(id, nb.length ? nb.reduce((a, b) => a + b, 0) / nb.length - tiers.get(id)! : 0);
+	}
+	const out = new Map<string, number>();
+	let at = 0;
+	for (let t = 0; t < T; t++) {
+		const l = ids.filter((id) => tiers.get(id) === t).sort((a, b) => pull.get(a)! - pull.get(b)! || a.localeCompare(b));
+		const rows = Math.max(1, Math.ceil(l.length / per));
+		// even rows (5 on 2 rows = 3 + 2, never 4 + 1)
+		const size = Math.ceil(l.length / rows);
+		l.forEach((id, i) => out.set(id, at + Math.floor(i / size)));
+		at += rows;
+	}
+	return out;
+}
+
+function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
+	const G = o.grid ?? GRID;
+	const H = o.nodeH ?? 64;
+	const colGap = o.colGap ?? 6 * G;
+	const rowGap = o.rowGap ?? G;
+	const R = o.elbow ?? 10;
+	const wOf = (id: string) => o.widthOf?.(id) ?? 240;
+	const ids = m.nodes.map((n) => n.id);
+	const known = new Set(ids);
+	const edges = m.edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
+	const empty: LayeredLayout = { nodes: new Map(), bounds: { x: 0, y: 0, w: 0, h: 0 }, tiers: [], routes: new Map(), gates: new Map(), focal: null, grid: G };
+	if (!ids.length) return empty;
+	const focal = o.focal && known.has(o.focal) ? o.focal : null;
+	const tier = o.tiers ? new Map(o.tiers) : tiersOf(ids, edges);
+	const T = Math.max(...ids.map((id) => tier.get(id)!)) + 1;
+
+	// ---- 2. waypoints, then order -------------------------------------------------------------------------------------------------
+	// chain[e.id] = consumer, waypoint ids..., provider (one per tier, left to right)
+	const isWay = new Set<string>();
+	const tierOf = new Map(tier);
+	const chain = new Map<string, string[]>();
+	for (const e of edges) {
+		const a = tier.get(e.consumer)!;
+		const b = tier.get(e.provider)!;
+		const c = [e.consumer];
+		for (let t = a + 1; t < b; t++) {
+			const w = `\u0000${e.id}\u0000${t}`;
+			isWay.add(w);
+			tierOf.set(w, t);
+			c.push(w);
+		}
+		c.push(e.provider);
+		chain.set(e.id, c);
+	}
+	// adjacency between consecutive tiers
+	const right = new Map<string, string[]>();
+	const left = new Map<string, string[]>();
+	for (const v of tierOf.keys()) (right.set(v, []), left.set(v, []));
+	for (const c of chain.values())
+		for (let i = 0; i + 1 < c.length; i++) (right.get(c[i])!.push(c[i + 1]), left.get(c[i + 1])!.push(c[i]));
+
+	// initial orders: walks from several starts (breadth-first from the focal and from every front door, depth-first), so connected
+	// services start near each other; the sweeps run from each and the best order seen wins
+	const walk = (starts: string[], dfs: boolean): string[][] => {
+		const out: string[][] = Array.from({ length: T }, () => []);
+		const seen = new Set<string>();
+		for (const s of [...starts, ...ids]) {
+			if (seen.has(s)) continue;
+			const q = [s];
+			seen.add(s);
+			while (q.length) {
+				const v = dfs ? q.pop()! : q.shift()!;
+				out[tierOf.get(v)!].push(v);
+				for (const u of [...right.get(v)!, ...left.get(v)!]) if (!seen.has(u)) (seen.add(u), q.push(u));
+			}
+		}
+		return out;
+	};
+	const fronts = ids.filter((id) => !left.get(id)!.length);
+	const seeds = [walk([focal ?? ids[0]], false), walk(fronts, false), walk(fronts, true), walk([...fronts].reverse(), false), walk([...ids].reverse(), true)];
+	// a few more starts from seeded shuffles (deterministic: the same map draws the same way every time); cheap on a folded map
+	let rnd = 0x9e3779b9 ^ ids.length;
+	const next = () => ((rnd = (Math.imul(rnd ^ (rnd >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) | 0), (rnd >>> 0) / 4294967296);
+	const extra = o.restarts ?? 0;
+	for (let i = 0; i < extra; i++) {
+		const shuffled = [...ids];
+		for (let j = shuffled.length - 1; j > 0; j--) {
+			const k = Math.floor(next() * (j + 1));
+			[shuffled[j], shuffled[k]] = [shuffled[k], shuffled[j]];
+		}
+		seeds.push(walk(shuffled, i % 2 === 0));
+	}
+	let layers: string[][] = seeds[0];
+	const pos = new Map<string, number>();
+	const index = () => layers.forEach((l) => l.forEach((v, i) => pos.set(v, i)));
+	const crossBetween = (t: number) => {
+		const segs: [number, number][] = [];
+		for (const v of layers[t]) for (const u of right.get(v)!) segs.push([pos.get(v)!, pos.get(u)!]);
+		return crossPair(segs);
+	};
+	const crossings = () => {
+		let n = 0;
+		for (let t = 0; t + 1 < T; t++) n += crossBetween(t);
+		return n;
+	};
+	/** one barycentre pass, tier by tier, against the tier before (down) or after (up) */
+	const sweep = (down: boolean) => {
+		const ts = down ? [...Array(T).keys()].slice(1) : [...Array(T).keys()].reverse().slice(1);
+		for (const t of ts) {
+			const nb = down ? left : right;
+			const bc = new Map<string, number>();
+			for (const v of layers[t]) {
+				const ps = nb.get(v)!.map((u) => pos.get(u)!);
+				bc.set(v, ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : pos.get(v)!);
+			}
+			layers[t].sort((a, b) => bc.get(a)! - bc.get(b)! || pos.get(a)! - pos.get(b)!);
+			layers[t].forEach((v, i) => pos.set(v, i));
+		}
+	};
+	/** swap neighbours while a swap lowers the crossings around their tier */
+	const around = (t: number) => (t > 0 ? crossBetween(t - 1) : 0) + (t + 1 < T ? crossBetween(t) : 0);
+	const transpose = () => {
+		for (let guard = 0, better = true; better && guard < 20; guard++) {
+			better = false;
+			for (let t = 0; t < T; t++) {
+				const l = layers[t];
+				for (let i = 0; i + 1 < l.length; i++) {
+					const before = around(t);
+					[l[i], l[i + 1]] = [l[i + 1], l[i]];
+					pos.set(l[i], i);
+					pos.set(l[i + 1], i + 1);
+					if (around(t) < before) better = true;
+					else {
+						[l[i], l[i + 1]] = [l[i + 1], l[i]];
+						pos.set(l[i], i);
+						pos.set(l[i + 1], i + 1);
+					}
+				}
+			}
+		}
+	};
+	// every order that reaches the fewest crossings is kept; the rows step picks the one that centres the focal best
+	let bestX = Infinity;
+	let ties = new Map<string, string[][]>();
+	const offer = () => {
+		const x = crossings();
+		if (x > bestX) return;
+		if (x < bestX) ((bestX = x), (ties = new Map()));
+		const key = layers.map((l) => l.join(',')).join('|');
+		if (ties.size < 48 && !ties.has(key)) ties.set(key, layers.map((l) => [...l]));
+	};
+	if (o.memo?.ties && o.memo.layers) ((ties = o.memo.ties), (layers = o.memo.layers.map((l) => [...l])), index());
+	else {
+		for (const seed of seeds)
+			for (const first of [true, false]) {
+				layers = seed.map((l) => [...l]);
+				index();
+				offer();
+				for (let it = 0; it < 24; it++) {
+					sweep(it % 2 === (first ? 0 : 1));
+					transpose();
+					offer();
+				}
+			}
+		// the focal moved toward the middle of its tier, kept when that costs no crossing
+		if (focal) {
+			for (const cand of [...ties.values()]) {
+				const t = tierOf.get(focal)!;
+				const n = cand[t].length;
+				for (let i = 0; i < n; i++) {
+					layers = cand.map((l) => [...l]);
+					layers[t] = layers[t].filter((v) => v !== focal);
+					layers[t].splice(i, 0, focal);
+					index();
+					offer();
+				}
+			}
+		}
+	if (o.memo) ((o.memo.ties = ties), (o.memo.layers = layers.map((l) => [...l])));
+	}
+
+	// ---- 3. rows ------------------------------------------------------------------------------------------------------------------
+	const hOf = (v: string) => (isWay.has(v) ? 0 : H);
+	const wayPad = o.wayPad ?? G + H / 2;
+	const gapOf = (a: string, b: string) => (isWay.has(a) || isWay.has(b) ? (isWay.has(a) && isWay.has(b) ? G / 2 : wayPad) : rowGap);
+	/** everything on a wire that touches the focal: its direct neighbours and the waypoints between */
+	const near1 = new Set<string>();
+	if (focal) for (const e of edges) if (e.consumer === focal || e.provider === focal) for (const v of chain.get(e.id)!) if (v !== focal) near1.add(v);
+	const rows = (layers: string[][]) => {
+	const cy = new Map<string, number>();
+	// start: every tier stacked and centred on 0
+	for (const l of layers) {
+		let y = 0;
+		const ys: number[] = [];
+		l.forEach((v, i) => {
+			if (i) y += hOf(l[i - 1]) / 2 + gapOf(l[i - 1], v) + hOf(v) / 2;
+			ys.push(y);
+		});
+		const mid = ys.length ? (ys[0] + ys[ys.length - 1]) / 2 : 0;
+		l.forEach((v, i) => cy.set(v, ys[i] - mid));
+	}
+	const placeTier = (t: number, sides: ('l' | 'r')[]) => {
+		const l = layers[t];
+		if (!l.length) return;
+		const want: number[] = [];
+		const w: number[] = [];
+		for (const v of l) {
+			let nb = sides.flatMap((s) => (s === 'l' ? left : right).get(v)!);
+			// the focal's own wires (its direct dependencies and consumers, and the waypoints between) follow the focal first
+			const near = near1.has(v) ? nb.filter((u) => u === focal || near1.has(u)) : [];
+			if (near.length) nb = near;
+			const ys = nb.map((u) => cy.get(u)!);
+			// the MEDIAN neighbour, not the mean: a card lines up exactly with one of its wires, so that wire runs straight (the mean
+			// lands between two and bends both); a waypoint between two waypoints weighs most, so a long wire is one straight run
+			const sorted = [...ys].sort((a, b) => a - b);
+			const lo = sorted[Math.floor((sorted.length - 1) / 2)];
+			const hi = sorted[Math.floor(sorted.length / 2)];
+			// of two middle neighbours, the one nearer where the card already is (no drift up or down)
+			want.push(sorted.length ? (Math.abs(lo - cy.get(v)!) <= Math.abs(hi - cy.get(v)!) ? lo : hi) : cy.get(v)!);
+			const longRun = isWay.has(v) && nb.every((u) => isWay.has(u));
+			w.push(v === focal ? 1000 : near.length ? 24 : longRun ? 8 : isWay.has(v) ? 2 : 1);
+		}
+		const sep = l.slice(1).map((v, i) => hOf(l[i]) / 2 + gapOf(l[i], v) + hOf(v) / 2);
+		// the focal is anchored on the centre line; every other tier is drawn (weakly) toward it so the drawing balances around the focal
+		const fi = focal ? l.indexOf(focal) : -1;
+		if (fi >= 0) want[fi] = 0;
+		let ys = placeOrdered(want, w, sep);
+		// every tier without the focal leans (weakly) toward the centre line, so the drawing balances around the focal
+		if (fi < 0) {
+			const mid = (ys[0] + ys[ys.length - 1]) / 2;
+			ys = ys.map((y) => y - 0.6 * mid);
+		}
+		l.forEach((v, i) => cy.set(v, ys[i]));
+	};
+	const ft = focal ? tierOf.get(focal)! : Math.floor(T / 2);
+	for (let it = 0; it < 10; it++) {
+		// outward from the focal's tier, then back in with both neighbours
+		placeTier(ft, ['l', 'r']);
+		for (let t = ft + 1; t < T; t++) placeTier(t, ['l']);
+		for (let t = ft - 1; t >= 0; t--) placeTier(t, ['r']);
+		for (let t = 0; t < T; t++) if (t !== ft) placeTier(t, ['l', 'r']);
+	}
+	return cy;
+	};
+	// pick the tied order whose rows centre the focal best (with no focal: the shortest drawing)
+	let cy = new Map<string, number>();
+	let score = Infinity;
+	for (const cand of ties.values()) {
+		const c = rows(cand);
+		const ys = ids.map((v) => c.get(v)!);
+		const top = Math.min(...ys) - H / 2;
+		const bot = Math.max(...ys) + H / 2;
+		const sc = focal ? Math.abs(c.get(focal)! - (top + bot) / 2) * 4 + (bot - top) : bot - top;
+		if (sc < score - 0.01) ((score = sc), (cy = c), (layers = cand));
+	}
+	index();
+
+	// ---- 4. grid ------------------------------------------------------------------------------------------------------------------
+	const colW: number[] = layers.map((l, t) => o.colWidths?.[t] ?? snapUp(Math.max(0, ...l.filter((v) => !isWay.has(v)).map(wOf)), G));
+	const colX: number[] = [];
+	let x = 0;
+	for (let t = 0; t < T; t++) {
+		colX.push(x);
+		x += (colW[t] || G) + colGap;
+	}
+	const top = new Map<string, number>();
+	const fShift = focal ? snap(cy.get(focal)! - H / 2, G) - (cy.get(focal)! - H / 2) : 0;
+	for (const l of layers) {
+		let prev = -Infinity;
+		let prevV: string | null = null;
+		for (const v of l) {
+			const want = cy.get(v)! - hOf(v) / 2 + fShift;
+			const min = prevV === null ? -Infinity : prev + hOf(prevV) + gapOf(prevV, v);
+			// waypoints keep the half grid (a wire may run between two dot rows); cards land on the dots
+			const g = isWay.has(v) ? G / 2 : G;
+			const y = Math.max(snap(want, g), snapUp(min, g));
+			top.set(v, y);
+			prev = y;
+			prevV = v;
+		}
+	}
+	// slots (top-down phones): every card takes one of `n` fixed columns and every wire that passes a tier runs in a gutter between them
+	const slots = o.slots && Math.max(...layers.map((l) => l.filter((v) => !isWay.has(v)).length)) <= o.slots.n ? o.slots : null;
+	if (slots) {
+		const { n: C, gutter: g } = slots;
+		const P = H + g;
+		// the outer gutters are half width (they carry the wires that run down the sides), so the cards take as much of the width as they can
+		// 3/4 of a gutter at each side (it was 1/2): the wires that only pass by run here, and they need room to spread into lanes
+		const OUT = g * 0.75;
+		const span = C * P + g / 2;
+		const sTop = (s: number) => OUT + s * P;
+		// a row's cards take column positions in half steps (a lone card may sit centred between two columns), one column apart
+		const combos = (n: number): number[][] => {
+			const out: number[][] = [];
+			const rec = (from: number, acc: number[]) => {
+				if (acc.length === n) return void out.push(acc);
+				for (let s = from; s <= C - 1 + 1e-9; s += 0.5) rec(s + 1, [...acc, s]);
+			};
+			rec(0, []);
+			return out;
+		};
+		const mid = new Map<string, number>();
+		const order = [...Array(T).keys()];
+		for (const pass of [order, [...order].reverse(), order]) {
+			for (const t of pass) {
+				const l = layers[t];
+				const target = (v: string) => {
+					const ys = [...left.get(v)!, ...right.get(v)!].filter((u) => mid.has(u)).map((u) => mid.get(u)!);
+					return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : span / 2;
+				};
+				const cards = l.filter((v) => !isWay.has(v));
+				const want = cards.map(target);
+				let best: number[] = [];
+				let cost = Infinity;
+				for (const c of combos(cards.length)) {
+					const centre = c.length ? c.reduce((a, s) => a + sTop(s) + H / 2, 0) / c.length : span / 2;
+					const k = c.reduce((a, s, i) => a + (sTop(s) + H / 2 - want[i]) ** 2, 0) + Math.abs(centre - span / 2);
+					if (k < cost - 1e-6) ((cost = k), (best = c));
+				}
+				cards.forEach((v, i) => (top.set(v, sTop(best[i])), mid.set(v, sTop(best[i]) + H / 2)));
+				// waypoints: in the gap between the cards they sit between in the order (outer gaps run along the edge columns)
+				const inG = new Map<number, string[]>();
+				const gapA = (k: number) => (k > 0 ? sTop(best[k - 1]) + H : 0);
+				const gapB = (k: number) => (k < cards.length ? sTop(best[k]) : span);
+				{
+					let ci = -1;
+					for (const v of l) {
+						if (!isWay.has(v)) ci++;
+						else if (o.moveIn?.has(v) && cards.length >= 2 && (ci + 1 === 0 || ci + 1 === cards.length)) {
+							const k = ci + 1 === 0 ? 1 : cards.length - 1;
+							inG.set(k, [...(inG.get(k) ?? []), v]);
+						} else inG.set(ci + 1, [...(inG.get(ci + 1) ?? []), v]);
+					}
+					for (const ws of inG.values()) ws.sort((x, y) => target(x) - target(y) || (x < y ? -1 : 1));
+				}
+				for (const [k, ws] of inG) {
+					const a = gapA(k);
+					const b = gapB(k);
+					const room = Math.min(b - a, g);
+					const step = Math.max(2.5, Math.min(8, (room - 8) / Math.max(1, ws.length)));
+					// hug the card side of a wide gap so the wire stays in a gutter line (outer gaps: the outer gutter; inner: the middle)
+					const c = k === 0 ? Math.min((a + b) / 2, b - g / 4) : k === cards.length ? Math.max((a + b) / 2, a + g / 4) : (a + b) / 2;
+					ws.forEach((v, j) => {
+						const y = c + (j - (ws.length - 1) / 2) * step;
+						top.set(v, y);
+						mid.set(v, y);
+					});
+				}
+			}
+		}
+	}
+	// normalise so the drawing starts at (0, 0) on the grid
+	const y0 = slots ? 0 : Math.min(...ids.map((v) => top.get(v)!), ...[...isWay].map((v) => top.get(v)!));
+	const shiftY = -Math.floor(y0 / G) * G;
+	const nodes = new Map<string, LPlaced>();
+	for (const id of ids) nodes.set(id, { id, x: colX[tier.get(id)!], y: top.get(id)! + shiftY, w: wOf(id), h: H, tier: tier.get(id)! });
+	const midOf = (v: string) => (isWay.has(v) ? top.get(v)! + shiftY : nodes.get(v)!.y + H / 2);
+
+	// ---- 5. wires -----------------------------------------------------------------------------------------------------------------
+	const gates = new Map<string, Pt>();
+	for (const e of edges) {
+		const c = nodes.get(e.consumer)!;
+		gates.set(e.consumer, { x: c.x + c.w, y: c.y + H / 2 });
+	}
+	// ports: incoming wires spread on the provider's left edge, ordered by the height they arrive from
+	/** the i-th of n ports spread evenly along a card edge (a lone wire keeps the middle) */
+	const spread = (top: number, i: number, n: number) => {
+		const pad = Math.min(R + 4, H / 4);
+		return top + pad + ((i + 0.5) * (H - 2 * pad)) / n;
+	};
+	const portY = new Map<string, number>();
+	const ins = new Map<string, E[]>();
+	for (const e of edges) ins.set(e.provider, [...(ins.get(e.provider) ?? []), e]);
+	for (const [p, list] of ins) {
+		const before = (e: E) => midOf(chain.get(e.id)![chain.get(e.id)!.length - 2]);
+		list.sort((a, b) => before(a) - before(b) || a.id.localeCompare(b.id));
+		// every wire into a provider ends at one port, its left edge middle (a bus, like the consumer's gate): a wire that arrives level
+		// stays dead straight, and the others join it on the last run
+		const pn = nodes.get(p)!;
+		list.forEach((e, i) => portY.set(e.id, o.spreadIn ? spread(pn.y, i, list.length) : pn.y + H / 2));
+	}
+	// tb: a consumer's wires leave its gate edge at evenly spread points, the one that heads up leaving highest, so the wires do not
+	// cross at the card; the gate mark stays at the middle
+	const outY = new Map<string, number>();
+	const outs = new Map<string, E[]>();
+	for (const e of edges) outs.set(e.consumer, [...(outs.get(e.consumer) ?? []), e]);
+	for (const [c, list] of outs) {
+		const cn = nodes.get(c)!;
+		const next = (e: E) => midOf(chain.get(e.id)![1]);
+		list.sort((a, b) => next(a) - next(b) || a.id.localeCompare(b.id));
+		list.forEach((e, i) => outY.set(e.id, o.spreadOut ? spread(cn.y, i, list.length) : cn.y + H / 2));
+	}
+	// per gap, channels. A wire's LAST run (into its provider) shares one channel with every wire into that provider, so they join as
+	// one bus into the port; any other run shares a channel with its source's other wires (the consumer's gate fans out like a bus).
+	// Channels are ordered so wires that keep their order never cross: going down, the lower wire turns first; going up, the upper.
+	type Seg = { eid: string; t: number; key: string; src: string; ya: number; yb: number };
+	const segs: Seg[] = [];
+	for (const e of edges) {
+		const c = chain.get(e.id)!;
+		for (let i = 0; i + 1 < c.length; i++) {
+			const last = i + 2 === c.length;
+			const ya = i === 0 ? outY.get(e.id)! : midOf(c[i]);
+			const yb = last ? portY.get(e.id)! : midOf(c[i + 1]);
+			segs.push({ eid: e.id, t: tierOf.get(c[i])!, key: last ? `>${c[i + 1]}` : `<${c[i]}`, src: `<${c[i]}`, ya, yb });
+		}
+	}
+	const route = (bus: boolean[]) => {
+	const chanX = new Map<string, number>();
+	for (let t = 0; t + 1 < T; t++) {
+		const here = segs.filter((s) => s.t === t && Math.abs(s.ya - s.yb) > 0.5);
+		const groups = new Map<string, Seg[]>();
+		for (const s of here) { const k = bus[t] ? s.key : s.src; groups.set(k, [...(groups.get(k) ?? []), s]); }
+		const gs = [...groups.values()].map((list) => ({ list, y: list.reduce((a, s) => a + (s.ya + s.yb) / 2, 0) / list.length, dir: Math.sign(list.reduce((a, s) => a + (s.yb - s.ya), 0)) || 1 }));
+		const downs = gs.filter((g) => g.dir > 0).sort((a, b) => b.y - a.y);
+		const ups = gs.filter((g) => g.dir < 0).sort((a, b) => a.y - b.y);
+		const all = [...downs, ...ups];
+		const x0 = colX[t] + colW[t];
+		const span = colGap - 2 * (R + 8);
+		all.forEach((g, i) => {
+			const xm = x0 + R + 8 + (all.length === 1 ? span / 2 : (span * i) / (all.length - 1));
+			for (const s of g.list) chanX.set(`${s.eid}|${t}`, Math.round(xm * 2) / 2);
+		});
+	}
+	const routes = new Map<string, Route>();
+	for (const e of edges) {
+		const c = chain.get(e.id)!;
+		const g = gates.get(e.consumer)!;
+		const pts: Pt[] = [{ x: g.x, y: outY.get(e.id)! }];
+		const push = (p: Pt) => {
+			const l = pts[pts.length - 1];
+			if (Math.abs(l.x - p.x) < 0.01 && Math.abs(l.y - p.y) < 0.01) return;
+			pts.push(p);
+		};
+		for (let i = 0; i + 1 < c.length; i++) {
+			const t = tierOf.get(c[i])!;
+			const ya = i === 0 ? outY.get(e.id)! : midOf(c[i]);
+			const yb = i + 2 === c.length ? portY.get(e.id)! : midOf(c[i + 1]);
+			// leave the tier's column at its right boundary (a waypoint crosses the whole column straight)
+			push({ x: colX[t] + colW[t], y: ya });
+			if (Math.abs(ya - yb) > 0.5) {
+				const xm = chanX.get(`${e.id}|${t}`)!;
+				push({ x: xm, y: ya });
+				push({ x: xm, y: yb });
+			}
+			const nx = colX[t + 1];
+			push({ x: nx, y: yb });
+			if (i + 2 < c.length) push({ x: colX[t + 1] + colW[t + 1], y: yb });
+		}
+		// the provider's port is its own left edge (cards are left-aligned in a column)
+		const p = nodes.get(e.provider)!;
+		const last = pts[pts.length - 1];
+		if (last.x !== p.x) push({ x: p.x, y: last.y });
+		const clean = simplify(pts);
+		routes.set(e.id, { id: e.id, consumer: e.consumer, provider: e.provider, pts: clean, d: roundedPath(clean, R), line: sampled(clean, R) });
+	}
+	return routes;
+	};
+	// per gap, the channel plan (buses into providers, or fans out of sources) that draws fewer crossings wins; a tie goes to the
+	// buses (fewer channels, a calmer gap). Greedy, gap by gap, from the left.
+	const count = (rs: Map<string, Route>) => wireCrossings([...rs.values()].map((r) => ({ a: r.provider, b: r.consumer, line: r.line })));
+	const plan = Array.from({ length: Math.max(0, T - 1) }, () => false);
+	let routes = route(plan);
+	let bestN = count(routes);
+	for (let t = 0; t < plan.length; t++) {
+		plan[t] = true;
+		const r = route(plan);
+		const n = count(r);
+		if (n <= bestN) ((bestN = n), (routes = r));
+		else plan[t] = false;
+	}
+
+	const xs = [...nodes.values()];
+	const bx0 = Math.min(...xs.map((p) => p.x));
+	const by0 = Math.min(...xs.map((p) => p.y));
+	const bounds: Bounds = slots
+		? { x: bx0, y: 0, w: Math.max(...xs.map((p) => p.x + p.w)) - bx0, h: slots.n * (H + slots.gutter) + slots.gutter / 2 }
+		: { x: bx0, y: by0, w: Math.max(...xs.map((p) => p.x + p.w)) - bx0, h: Math.max(...xs.map((p) => p.y + p.h)) - by0 };
+	const tiers = layers.map((l) => l.filter((v) => !isWay.has(v)));
+	return { nodes, bounds, tiers, routes, gates, focal, grid: G, ways: [...isWay] };
+}
+
+/** drop collinear middle points */
+function simplify(p: Pt[]): Pt[] {
+	const out: Pt[] = [p[0]];
+	for (let i = 1; i < p.length - 1; i++) {
+		const a = out[out.length - 1];
+		const b = p[i];
+		const c = p[i + 1];
+		if ((Math.abs(a.x - b.x) < 0.01 && Math.abs(b.x - c.x) < 0.01) || (Math.abs(a.y - b.y) < 0.01 && Math.abs(b.y - c.y) < 0.01)) continue;
+		out.push(b);
+	}
+	if (p.length > 1) out.push(p[p.length - 1]);
+	return out;
+}
+
+const f2 = (v: number) => +v.toFixed(2);
+function corner(a: Pt, b: Pt, c: Pt, r: number) {
+	const l1 = Math.hypot(b.x - a.x, b.y - a.y);
+	const l2 = Math.hypot(c.x - b.x, c.y - b.y);
+	const rr = Math.min(r, l1 / 2, l2 / 2);
+	return {
+		p1: { x: b.x - ((b.x - a.x) / l1) * rr, y: b.y - ((b.y - a.y) / l1) * rr },
+		p2: { x: b.x + ((c.x - b.x) / l2) * rr, y: b.y + ((c.y - b.y) / l2) * rr }
+	};
+}
+/** the film's dOf(): straight runs, quadratic rounded elbows */
+export function roundedPath(p: Pt[], r = 10): string {
+	let d = `M${f2(p[0].x)} ${f2(p[0].y)}`;
+	for (let i = 1; i < p.length - 1; i++) {
+		const { p1, p2 } = corner(p[i - 1], p[i], p[i + 1], r);
+		d += `L${f2(p1.x)} ${f2(p1.y)}Q${f2(p[i].x)} ${f2(p[i].y)} ${f2(p2.x)} ${f2(p2.y)}`;
+	}
+	const z = p[p.length - 1];
+	return d + `L${f2(z.x)} ${f2(z.y)}`;
+}
+/** the same curve as a dense polyline (packets ride it; tests count crossings on it) */
+export function sampled(p: Pt[], r = 10): Pt[] {
+	const out: Pt[] = [p[0]];
+	for (let i = 1; i < p.length - 1; i++) {
+		const { p1, p2 } = corner(p[i - 1], p[i], p[i + 1], r);
+		out.push(p1);
+		for (let k = 1; k <= 6; k++) {
+			const t = k / 6;
+			const u = 1 - t;
+			out.push({ x: u * u * p1.x + 2 * u * t * p[i].x + t * t * p2.x, y: u * u * p1.y + 2 * u * t * p[i].y + t * t * p2.y });
+		}
+	}
+	if (p.length > 1) out.push(p[p.length - 1]);
+	return out;
+}
+/** point at `t` (0..1, by length) along a polyline */
+export function along(line: Pt[], t: number): Pt {
+	if (line.length < 2) return line[0] ?? { x: 0, y: 0 };
+	const seg: number[] = [];
+	let total = 0;
+	for (let i = 1; i < line.length; i++) {
+		const l = Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
+		seg.push(l);
+		total += l;
+	}
+	let at = Math.max(0, Math.min(1, t)) * total;
+	for (let i = 0; i < seg.length; i++) {
+		if (at <= seg[i] || i === seg.length - 1) {
+			const q = seg[i] ? at / seg[i] : 0;
+			return { x: line[i].x + (line[i + 1].x - line[i].x) * q, y: line[i].y + (line[i + 1].y - line[i].y) * q };
+		}
+		at -= seg[i];
+	}
+	return line[line.length - 1];
+}
+
+/** proper crossings between two polylines (touching at an end or running along each other does not count) */
+function segX(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
+	const o = (p: Pt, q: Pt, r: Pt) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+	const d1 = o(c, d, a);
+	const d2 = o(c, d, b);
+	const d3 = o(a, b, c);
+	const d4 = o(a, b, d);
+	const eps = 1e-6;
+	return ((d1 > eps && d2 < -eps) || (d1 < -eps && d2 > eps)) && ((d3 > eps && d4 < -eps) || (d3 < -eps && d4 > eps));
+}
+/** how many times the drawn wires cross; wires that share a service meet there and are not counted against each other */
+export function wireCrossings(wires: { a: string; b: string; line: Pt[] }[]): number {
+	let n = 0;
+	for (let i = 0; i < wires.length; i++)
+		for (let j = i + 1; j < wires.length; j++) {
+			const u = wires[i];
+			const v = wires[j];
+			if (u.a === v.a || u.a === v.b || u.b === v.a || u.b === v.b) continue;
+			for (let p = 1; p < u.line.length; p++) for (let q = 1; q < v.line.length; q++) if (segX(u.line[p - 1], u.line[p], v.line[q - 1], v.line[q])) n++;
+		}
+	return n;
+}
