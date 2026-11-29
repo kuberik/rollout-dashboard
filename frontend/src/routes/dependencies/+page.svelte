@@ -84,6 +84,9 @@ import { heldHereGates } from '$lib/view-models/held';
 		type GraphNode
 	} from '$lib/view-models/dependency-graph';
 	import { fetchNetworkSchedules } from '$lib/api/schedules';
+	import { heldRollouts } from '$lib/view-models/dependency-graph';
+	import DependencyMap from '$lib/components/dependency-map/DependencyMap.svelte';
+	import { buildDepsModel, narrow, type CellMark } from '$lib/components/dependency-map/model';
 
 	// ⭐ PERF-2026-09-04 §C.7 SLICE 4 — STREAM-AWARE (see RolloutGrid.svelte).
 	const query = createQuery(() =>
@@ -209,7 +212,9 @@ import { heldHereGates } from '$lib/view-models/held';
 		const t = setInterval(() => (now = new Date()), 60000);
 		return () => clearInterval(t);
 	});
-	const topBlocker = $derived<LaneBlocker | null>(lanes.blockers[0] ?? null);
+	/** the banner's blocker: the old rail's first row (`buildLanes(...).blockers[0]`, ranked by how many it frees), over the WHOLE estate,
+	 *  so a search that narrows the map never changes the page's one blocking fact (pinned by banner-blocker.svelte.test.ts) */
+	const topBlocker = $derived<LaneBlocker | null>(fullLanes.blockers[0] ?? null);
 	/** No held link and no held cell: the map says "Nothing is held" (REFS pattern 11); approvals alone say "No deploy holds another". */
 	const nothingHeld = $derived(lanes.heldLinks === 0 && [...lanes.cells.values()].every((c) => c.held === 0));
 	/** Calm with held cells (R2-DES-B-5): never "nothing held" beside held marks — name what IS held, counted from the data. */
@@ -386,6 +391,40 @@ import { heldHereGates } from '$lib/view-models/held';
 	 * this page uniquely needed. See the call site's own note.
 	 */
 
+	/** THE PAGE'S ONE HELD-ROLLOUT LIST (`heldRollouts`): the banner counts it, the map's rollup counts the same list. */
+	const heldList = $derived(heldRollouts(full));
+	const heldN = $derived(heldList.length);
+	/** a place's bake state, off the rollout's newest history entry (the map's mark and word) */
+	const rolloutByNode = $derived(new Map<string, (typeof rollouts)[number]>(rollouts.map((r) => [`${r.metadata?.annotations?.[SOURCE_CLUSTER_ANNOTATION] ?? ''}/${r.metadata?.namespace}/${r.metadata?.name}`, r] as const)));
+	function markOf(n: GraphNode): CellMark {
+		const s = String(rolloutByNode.get(n.id)?.status?.history?.[0]?.bakeStatus ?? '');
+		if (s === 'Failed') return 'failed';
+		if (s === 'Deploying') return 'deploying';
+		if (s === 'InProgress') return 'checking';
+		return n.build ? 'ok' : 'wait';
+	}
+	/** the film's map: one card per service, folded from the same graph (dependency-map/model.ts) */
+	/** a satisfied contract's range: what the consumer's DEPLOYED release declares for it (`history[0].version.requires[contract]`, the
+	 *  controller's copy of the `com.kuberik.rollout.requires.<contract>` annotation); the map draws it as the film's green pill */
+	function rangeOf(e: GraphEdge): string | null {
+		if (!e.contract) return null;
+		const v = rolloutByNode.get(e.to)?.status?.history?.[0]?.version as { requires?: Record<string, string> } | undefined;
+		return v?.requires?.[e.contract] ?? null;
+	}
+	const mapModel = $derived(buildDepsModel({ graph: full, markOf, needOf, rangeOf }));
+	/** `?q=` narrows the map to the matching services and their neighbours */
+	const mapQ = $derived((page.url.searchParams.get('q') ?? '').trim());
+	/** the map's search field writes `?q=` in place (main's old setFilter pattern: replaceState, keepFocus, noScroll); the other params stay */
+	function setMapQ(q: string) {
+		const sp = new URLSearchParams(page.url.searchParams);
+		if (q.trim()) sp.set('q', q.trim());
+		else sp.delete('q');
+		const qs = sp.toString();
+		void goto(`${page.url.pathname}${qs ? `?${qs}` : ''}${page.url.hash}`, { replaceState: true, keepFocus: true, noScroll: true });
+	}
+	const shownModel = $derived(mapQ ? narrow(mapModel, mapQ) : mapModel);
+	const mapFocus = $derived(mapQ ? shownModel.nodes.filter((n) => n.name.toLowerCase().includes(mapQ.toLowerCase())).map((n) => n.id) : topBlocker ? [topBlocker.node.name] : []);
+
 	const bannerTitle = $derived.by(() => {
 		if (blocked.length === 1) {
 			const to = nodeById.get(blocked[0].to);
@@ -438,7 +477,7 @@ import { heldHereGates } from '$lib/view-models/held';
 	<title>{pageTitle('Dependencies')}</title>
 </svelte:head>
 
-<div class="mx-auto w-full px-4 py-6 sm:px-6">
+<div class="dep-page" class:dep-page--map={!query.isLoading && !query.isError && !trivial}>
 	<!-- THE HEAD BAND IS GONE (visual audit #20, 2026-11-13). The navbar already says "Dependencies", and a list page opens on its content
 	     (lib/CLAUDE.md: a title that repeats the navbar is a duplicate; no page-level count rollup under a visible title, owner 2026-11-03).
 	     The figures it printed live where they label something: "N of M links held" is the graph card's rollup and the Held links card's,
@@ -505,175 +544,65 @@ import { heldHereGates } from '$lib/view-models/held';
 			</div>
 		</div>
 	{:else}
-		{#if lanes.heldByDeploy > 0 && topBlocker}
-			<!-- THE PAGE'S ONE BLOCKING FACT (held = `pinned`, HeldGlyph). It names the blocker that frees the most; the matrix and the
-			     ranked list below draw that exact cell, so headline and centrepiece cannot disagree (D2). -->
-			<AlertPanel
-				severity="pinned"
-				title={`${lanes.heldByDeploy} rollout${lanes.heldByDeploy === 1 ? ' is' : 's are'} held by another deploy`}
-				message={`${topBlocker.node.name} in ${colWord(topBlocker.cell.col)} frees the most: ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'} wait on it.`}
-				footnote={lanes.oldestSince ? `Oldest hold ${ageOf(lanes.oldestSince, now)}, newest ${ageOf(lanes.newestSince, now)} ago. ${lanes.heldLinks} of ${lanes.totalLinks} links held.` : undefined}
-			>
-				{#snippet actions()}
-					<button type="button" class="btn btn-secondary" data-action="focus-top" onclick={() => (focusKey = focusKey === topBlocker.node.id ? null : topBlocker.node.id)}>
-						{focusKey === topBlocker.node.id ? 'Show all' : `Trace ${topBlocker.node.name}`}
-					</button>
-				{/snippet}
-			</AlertPanel>
+		{#if heldN > 0 && topBlocker}
+			<!-- THE PAGE'S ONE BLOCKING FACT (held = `pinned`, HeldGlyph), kept from main: the count is `heldRollouts` (the map's own list);
+			     it names the blocker that frees the most, which is also where the map opens. -->
+			<div class="dep-banner">
+				<AlertPanel
+					severity="pinned"
+					title={`${heldN} rollout${heldN === 1 ? ' is' : 's are'} held by another deploy`}
+					message={`Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}${topBlocker.frees.length === heldN ? '' : `, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}`}.`}
+					footnote={lanes.oldestSince ? `Oldest hold ${ageOf(lanes.oldestSince, now)}, newest ${ageOf(lanes.newestSince, now)} ago. ${lanes.heldLinks} of ${lanes.totalLinks} links held.` : undefined}
+				>
+					{#snippet actions()}
+						<a class="nav-link" data-action="open-top" href={href(`/rollouts/${topBlocker.node.cluster}/${topBlocker.node.namespace}/${topBlocker.node.name}`)}>Open {topBlocker.node.name} ›</a>
+					{/snippet}
+				</AlertPanel>
+			</div>
 		{/if}
-
-		{#snippet matrix()}
-			<div class="mb-4" data-dep-filter>
-				<QueryBar rows={depRows} defs={depFacets} text={depText} query={f} onchange={setFilter} placeholder="Search or filter rollouts" placeholderShort="Search or filter" label="Search and filter the dependency map" hints={{ env: 'prod, staging, dev …', ns: 'a namespace' }} />
-			</div>
-			<Card
-				icon={ShareNodesSolid}
-				title="Dependency map"
-				verdict={lanes.totalLinks === 0 ? 'no links' : lanes.heldLinks ? `${lanes.heldLinks} of ${lanes.totalLinks} links held` : otherHolds ? `No dependency holds · ${otherHolds.n} held by ${otherHolds.by}` : nothingHeld ? 'Nothing is held' : 'No dependency holds'}
-				verdictTone={lanes.heldLinks ? 'held' : 'neutral'}
-			>
-				{#if lanes.rows.length === 0}
-					<p class="t-meta py-6 text-center text-fg-subtle">
-						No rollout that depends on another matches this filter.
-						<button type="button" class="btn btn-secondary ml-2" onclick={() => setFilter({ q: '', clauses: [] })} data-filter-clear>Clear filters</button>
-					</p>
-				{:else}
-					<DependencyLanes model={lanes} phone={layout === 'phone' || layout === 'compact'} phoneParts={layout === 'compact' ? 'map' : 'all'} focus={focusSet} highlight={railHighlight} {themeOf} {now} />
-				{/if}
-				<p class="t-meta mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-fg-subtle" data-graph-footnote>
-					<span class="inline-flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><path d="M0,3 H22" stroke="var(--k-wire)" /></svg>clear</span>
-					<span class="inline-flex items-center gap-1.5"><svg width="22" height="6" aria-hidden="true"><path d="M0,3 H22" stroke="var(--color-held)" stroke-width="1.5" /></svg>held</span>
-					{#if layout !== 'phone' && layout !== 'compact'}<span>along a row: promotion · down a column: contract</span>{/if}
-					{#if full.unlinkedRollouts > 0}<span>{full.unlinkedRollouts} more rollouts depend on nothing</span>{/if}
-					{#if lanes.unboundCount > 0}<span>{lanes.unboundCount} without an Environment, placed where their cluster or consumers run</span>{/if}
-				</p>
-			</Card>
-		{/snippet}
-
-		<!-- main + rail at every state (calm included, so the page keeps one composition); the map card is capped at the widest
-		     the matrix draws and the rail takes the rest of a 2560/3840 screen (round 2, TL item e) -->
-		<div class="rail-wrap" class:mt-6={lanes.heldByDeploy > 0} bind:clientWidth={wrapW}>
-			<div class="dep-grid" class:dep-grid--side={layout === 'side'} class:dep-grid--phone={layout === 'phone'} class:dep-grid--compact={layout === 'compact'} style="--map-max: {mapMax}px; --map-min: {mapMin}px">
-				<div class="dep-rail-main min-w-0">{@render matrix()}</div>
-				<div class="dep-rail-side min-w-0" id="held-links" bind:clientWidth={railW}>
-					<div class="dep-rail-cards" class:dep-rail-cards--two={layout === 'side' && railW >= 1000}>
-						{#if lanes.blockers.length > 0}
-							<Card icon={HeldGlyph} iconClass="text-held" title="Unblocks the most" verdict={`${lanes.blockers.length} blocker${lanes.blockers.length === 1 ? '' : 's'}`} verdictTone="held" padded={false}>
-								{#if layout === 'compact'}
-									<DependencyLanesPhone model={lanes} focus={focusSet} parts="trees" />
-								{:else}
-								<ul class="divide-y divide-line-subtle">
-									{#each lanes.blockers as b (b.node.id)}
-										{@const on = focusKey === b.node.id}
-										<li class="tap-zone relative px-4 py-3" class:bg-selected={on} data-blocker={b.node.name}>
-											<div class="flex min-w-0 items-center gap-2">
-												<StatusMark state={b.node.blocked ? 'held' : 'newest'} />
-												<button type="button" class="tap-link t-card-title min-w-0 truncate text-left text-fg" aria-pressed={on} onclick={() => (focusKey = on ? null : b.node.id)}>{b.node.name}</button>
-												<span class="t-meta shrink-0 text-fg-subtle">{colWord(b.cell.col)}</span>
-												<a href={href(`/rollouts/${b.node.cluster}/${b.node.namespace}/${b.node.name}`)} class="nav-link ml-auto shrink-0 !py-0">Open ›</a>
-											</div>
-											<p class="t-meta mt-1 pl-6 text-fg-muted">{b.why}{#if b.since}<span class="text-fg-subtle">&nbsp;· {ageOf(b.since, now)}</span>{/if}</p>
-											<p class="t-meta mt-1 pl-6 text-fg-subtle">
-												<span class="tabular-nums text-held">frees {b.frees.length}</span> · {freesByService(b.freesCells).join('; ')}
-											</p>
-										</li>
-									{/each}
-								</ul>
-								{/if}
-							</Card>
-						{:else}
-							<!-- calm (REFS pattern 11): the same slot, no state ink, one line that says what would appear here -->
-							<Card icon={HeldGlyph} iconClass="text-fg-disabled" title="Unblocks the most" verdict={otherHolds ? 'no dependency holds' : 'nothing held'} padded={false}>
-								<p class="t-meta px-4 py-3 text-fg-muted" data-calm-rail>
-									No deploy is waiting on another.{#if otherHolds}{' '}{otherHolds.n} rollout{otherHolds.n === 1 ? ' is' : 's are'} held by {otherHolds.by} instead; the map marks each.{/if}
-									When a release holds others, the one that frees the most leads here.
-								</p>
-							</Card>
-						{/if}
-						{#if heldRelations.length && layout === 'side' && railW >= 480}
-							<!-- WIDE ONLY (rail ≥ 480px, i.e. 2560 and up): each held relationship's whole fact, once. At 1440 the same fact is
-							     the hover pill on its edge (density budget); on a wide screen the room the rail gains is spent on it here. -->
-							<div>
-								<Card icon={ShareNodesSolid} title="Held relationships" verdict={`${heldRelations.length}`} verdictTone="held" padded={false}>
-									<ul class="divide-y divide-line-subtle">
-										{#each heldRelations as r (r.key)}
-											<!-- svelte-ignore a11y_no_noninteractive_element_interactions (pointer lights the edge; the link is the control) -->
-											<li class="tap-zone relative px-4 py-3" data-relation={r.key} onmouseenter={() => (railHighlight = [r.key])} onmouseleave={() => (railHighlight = null)}>
-												<div class="flex min-w-0 items-center gap-2">
-													<HeldGlyph size={12} class="shrink-0 text-held" />
-													<a href={r.href} class="tap-link t-card-title min-w-0 truncate text-fg" onfocus={() => (railHighlight = [r.key])} onblur={() => (railHighlight = null)}>{#if r.from}{r.from}&nbsp;<span class="text-fg-subtle">→</span>&nbsp;{/if}{r.to}</a>
-													<span class="t-meta ml-auto shrink-0 text-fg-subtle">{r.where}</span>
-												</div>
-												<p class="t-meta mt-1 flex gap-2 pl-6 text-held">
-													<span class="min-w-0 truncate">{r.fact}</span>
-													{#if r.since}<span class="ml-auto shrink-0 tabular-nums text-fg-subtle">{r.since}</span>{/if}
-												</p>
-											</li>
-										{/each}
-									</ul>
-								</Card>
-							</div>
-						{/if}
-					</div>
-				</div>
-			</div>
+		<!-- THE MAP IS THE PAGE (film Grow chapter): edge to edge under the top bar and beside the sidebar, no card around it -->
+		<div class="dep-map" class:dep-map--banner={heldN > 0 && topBlocker}>
+			<DependencyMap model={shownModel} focus={mapFocus} openHref={(n) => href(`/apps/${n}`)} query={mapQ} onquery={setMapQ} />
 		</div>
 	{/if}
 </div>
 
 <style>
-	/* the map (the centrepiece) leads in every form; stacked, the ranked card follows it (coordinator 2026-11-25) */
-	.dep-grid {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
+	/* the loading, error and empty branches keep the product's container; the map branch is edge to edge (film Grow chapter) */
+	.dep-page {
+		width: 100%;
+		padding: 1.5rem 1rem;
 	}
-	.dep-rail-main {
-		order: 1;
+	.dep-page--map {
+		padding: 0;
 	}
-	.dep-rail-side {
-		order: 2;
-		container-type: inline-size;
+	.dep-banner {
+		padding: 1rem 1rem 0;
 	}
-	.dep-rail-cards {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
+	.dep-map {
+		position: relative;
 	}
-	.dep-rail-cards--two {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		align-items: start;
+	.dep-map--banner {
+		margin-top: 1rem;
+		border-top: 1px solid var(--k-line);
 	}
-	/* ONE decision for the three forms (`layout`, R2-DES-B-1): the phone form carries its own ranked trees, so the rail steps
-	   aside; stacked puts the map first, the ranked card under it; side sets the rail beside a map that still gets --map-min. */
-	.dep-grid--phone .dep-rail-side {
-		display: none;
-	}
-	.dep-grid--side {
-		display: grid;
-		grid-template-columns: minmax(var(--map-min), var(--map-max)) minmax(300px, 1fr);
-		gap: 2rem;
-		align-items: start;
-	}
-	/* laptop wrap too narrow for the matrix: line map + a rail of blocker trees, the same 32px seam as the side form. The rail is
-	   328px, not 300: the widest tree row ("checkout-api prod 4 of 5 regions" two levels deep) needs it whole; at a 1024 viewport
-	   (wrap 729) the line map keeps 369px, over its 341px phone minimum. */
-	.dep-grid--compact {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 328px;
-		gap: 2rem;
-		align-items: start;
-	}
-	.dep-grid--side .dep-rail-main {
-		order: 1;
-	}
-	.dep-grid--side .dep-rail-side {
-		order: 2;
-	}
-	@container (min-width: 1300px) {
-		.dep-grid--side {
-			grid-template-columns: minmax(var(--map-min), var(--map-max)) minmax(320px, 1fr);
+	@media (min-width: 640px) {
+		.dep-page {
+			padding: 1.5rem;
+		}
+		/* the page is exactly the pane under the top bar (53px), so the map's ground fills it and <main> never scrolls */
+		.dep-page--map {
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			height: calc(100dvh - 53px);
+		}
+		.dep-banner {
+			padding: 1.5rem 1.5rem 0;
+		}
+		.dep-map {
+			flex: 1 1 auto;
+			min-height: 480px;
 		}
 	}
 </style>

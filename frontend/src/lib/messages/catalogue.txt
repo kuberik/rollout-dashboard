@@ -329,6 +329,25 @@ lib/components/CopyButton.svelte	code	Copied … to the clipboard
 lib/components/CopyButton.svelte	code	Copy …
 lib/components/CopyButton.svelte	code	Copy … — failed, clipboard blocked
 lib/components/CopyButton.svelte	code	Could not copy …. The browser blocked clipboard access — select the text and copy it manually.
+lib/components/dependency-map/camera.ts	code	translate(…px, …px) scale(…)
+lib/components/dependency-map/DependencyMap.svelte	title	…: needs …
+lib/components/dependency-map/DependencyMap.svelte	code	(prefers-reduced-motion: reduce)
+lib/components/dependency-map/DependencyMap.svelte	code	+… services
+lib/components/dependency-map/DependencyMap.svelte	aria-label	Fit the map
+lib/components/dependency-map/DependencyMap.svelte	text	No service matches “ … ”.
+lib/components/dependency-map/DependencyMap.svelte	text	Open ›
+lib/components/dependency-map/DependencyMap.svelte	placeholder	Search services
+lib/components/dependency-map/DependencyMap.svelte	text	Search services
+lib/components/dependency-map/DependencyMap.svelte	code	transform: translate(…px, …px); opacity: …
+lib/components/dependency-map/DependencyMap.svelte	aria-label	Zoom in
+lib/components/dependency-map/DependencyMap.svelte	aria-label	Zoom out
+lib/components/dependency-map/DependencyMapCluster.svelte	code	… services folded: …. Open
+lib/components/dependency-map/DependencyMapCluster.svelte	text	+ … services
+lib/components/dependency-map/DependencyMapNode.svelte	code	…, …, …${places ?
+lib/components/dependency-map/DependencyMapViewport.svelte	code	(pointer: fine)
+lib/components/dependency-map/DependencyMapViewport.svelte	aria-label	Dependency map: drag to move, pinch or Ctrl and scroll to zoom
+lib/components/dependency-map/fold.ts	code	+… services
+lib/components/dependency-map/layered.ts	code	L… …Q… … … …
 lib/components/DependencyCellSheet.svelte	text	… … held
 lib/components/DependencyCellSheet.svelte	text	… from … …
 lib/components/DependencyCellSheet.svelte	text	… has …
@@ -2170,40 +2189,26 @@ routes/apps/[name]/+layout.svelte	label	App sections
 routes/changes/[...slug]/+page.svelte	text	Change …
 routes/changes/[...slug]/+page.svelte	headline	This change does not exist
 routes/dependencies/+page.svelte	code	: ''} · has …
-routes/dependencies/+page.svelte	text	… … &nbsp;
 routes/dependencies/+page.svelte	code	… cannot take their next release until ….
 routes/dependencies/+page.svelte	code	… has not deployed a version of it here.
 routes/dependencies/+page.svelte	code	… is held in …
-routes/dependencies/+page.svelte	text	… more rollouts depend on nothing
 routes/dependencies/+page.svelte	code	… not in … yet
 routes/dependencies/+page.svelte	text	… rollout … across … cluster … , and no rule on any of them is keyed to another rollout. This is the normal state — most fleets deploy every service independently.
 routes/dependencies/+page.svelte	code	… rollout… held by another deploy
 routes/dependencies/+page.svelte	code	… serves … here.
 routes/dependencies/+page.svelte	code	… takes nothing newer until … has deployed the next build ….
-routes/dependencies/+page.svelte	text	… without an Environment, placed where their cluster or consumers run
-routes/dependencies/+page.svelte	text	&nbsp; … …
-routes/dependencies/+page.svelte	text	&nbsp;· …
+routes/dependencies/+page.svelte	code	…${qs ?
 routes/dependencies/+page.svelte	text	A link appears here when an
-routes/dependencies/+page.svelte	text	along a row: promotion · down a column: contract
 routes/dependencies/+page.svelte	code	and picked it
-routes/dependencies/+page.svelte	text	Clear filters
-routes/dependencies/+page.svelte	title	Dependency map
-routes/dependencies/+page.svelte	text	frees …
-routes/dependencies/+page.svelte	title	Held relationships
 routes/dependencies/+page.svelte	text	holds one environment until the one before it has deployed a build, or a
 routes/dependencies/+page.svelte	text	holds one rollout until another has served a contract version its release asks for.
 routes/dependencies/+page.svelte	code	in the earlier wave
 routes/dependencies/+page.svelte	code	Its next release needs ……. …
 routes/dependencies/+page.svelte	code	needs …${l.needs.length ?
-routes/dependencies/+page.svelte	text	No deploy is waiting on another. … … … rollout … held by … instead; the map marks each. … When a release holds others, the one that frees the most leads here.
 routes/dependencies/+page.svelte	code	no environment
-routes/dependencies/+page.svelte	text	No rollout that depends on another matches this filter.
 routes/dependencies/+page.svelte	text	Nothing waits on anything
 routes/dependencies/+page.svelte	code	One rollout is held
-routes/dependencies/+page.svelte	text	Open ›
-routes/dependencies/+page.svelte	label	Search and filter the dependency map
-routes/dependencies/+page.svelte	placeholder	Search or filter rollouts
-routes/dependencies/+page.svelte	title	Unblocks the most
+routes/dependencies/+page.svelte	text	Open … ›
 routes/dependencies/+page.svelte	code	Waiting until ….
 routes/dependencies/+page.svelte	code	waits for …
 routes/envs/[name]/+page.svelte	headline	This environment does not exist

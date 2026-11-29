@@ -1371,6 +1371,21 @@ export function nodeLabel(n: GraphNode): string {
  * appears in the mixed case; the common single-app case is a plain English
  * list.
  */
+/**
+ * THE HELD ROLLOUTS, ONE LIST (exp/overview-film-deps 2026-11-29): every rollout a blocked edge holds, once, in edge order. The
+ * /dependencies banner counts it and the dependency map's rollup counts the same list, so the two numbers cannot disagree.
+ */
+export function heldRollouts(graph: Pick<RolloutGraph, 'blockedEdges' | 'nodes'>): GraphNode[] {
+	const byId = new Map(graph.nodes.map((n) => [n.id, n] as const));
+	const seen = new Set<string>();
+	const out: GraphNode[] = [];
+	for (const e of graph.blockedEdges) {
+		const n = byId.get(e.to);
+		if (n && !seen.has(n.id)) (seen.add(n.id), out.push(n));
+	}
+	return out;
+}
+
 export function heldSubjects(nodes: GraphNode[]): string {
 	const order: string[] = [];
 	const envsByName = new Map<string, string[]>();

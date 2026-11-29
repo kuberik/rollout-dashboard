@@ -86,7 +86,7 @@ import {
 	type DepsStep
 } from './deps-story';
 import { mkHwEnvironment } from './mock-promote';
-import { extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraOverviewHealthChecks } from './extra-fixtures';
+import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraOverviewHealthChecks } from './extra-fixtures';
 import { WAVES_STEPS, wavesStoryStep, type WavesStep } from './waves-story';
 
 /** the detail response, in the served shape and stamped with its source cluster like the list items */
@@ -504,8 +504,11 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 					// the "skip one rule once" demo (bypass-demo.ts)
 					...getBypassRollouts()
 				]));
+		// EXCLUSIVE fixtures (deps-calm, mock only): serve only the opted-in estate's namespaces (extra-fixtures.ts setExtraExclusive)
+		const only = extraExclusive() ? new Set(extraRollouts().map((r) => (r as { metadata?: { namespace?: string } }).metadata?.namespace)) : null;
+		const inOnly = (o: unknown) => !only || only.has((o as { metadata?: { namespace?: string } }).metadata?.namespace);
 		return json({
-			rollouts: { items: slicesMode.rollouts.map(stampSourceCluster) },
+			rollouts: { items: slicesMode.rollouts.filter(inOnly).map(stampSourceCluster) },
 			releaseSources: { items: slicesMode.sources.map((x) => stampSourceCluster(x as never)) },
 			releaseSlices: { items: slicesMode.slices.map((x) => stampSourceCluster(x as never)) },
 			environments: {
@@ -519,13 +522,13 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 					mkHwEnvironment('staging'),
 					mkHwEnvironment('prod'),
 					...getBypassEnvironments()
-				].map(stampSourceCluster)
+				].filter(inOnly).map(stampSourceCluster)
 			},
 			// The `rolloutDependencies` sibling collection, exactly as the
 			// hub serves it. See THE DEPENDENCIES FIXTURE in ./mock-data.ts
 			// for what each entry is there to exercise.
 			// Live copies: `/api/demo/deps?step=` (deps-story.ts) moves them.
-			rolloutDependencies: { items: getStoryDependencies() },
+			rolloutDependencies: { items: getStoryDependencies().filter(inOnly) },
 			kustomizations: { items: [] },
 			kruiseRollouts: { items: [] },
 			clusters: opts.partial ? mockClusters.slice(0, 2) : mockClusters,
