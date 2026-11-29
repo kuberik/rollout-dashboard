@@ -368,7 +368,8 @@ function oneLayout(m: M, o: LayeredOpts): LayeredLayout {
 		// all of them at once (one more layout; the ordering is shared), kept when it draws no more crossings
 		if (ways.length) {
 			const all = lrLayout(m, { ...base, memo, moveIn: new Set(ways) });
-			if (cross(all) <= best) ((best = cross(all)), (moved = new Set(ways)), (l = all));
+			// R3-AD2-2: phones (spans set) always run passing wires through the inner gaps, off the screen edge
+			if (cross(all) <= best || o.spanOf) ((best = cross(all)), (moved = new Set(ways)), (l = all));
 		}
 		for (const [sin, sout] of [[true, true], [true, false]] as const) {
 			const x = lrLayout(m, { ...base, memo, moveIn: moved, spreadIn: sin, spreadOut: sout });
@@ -697,6 +698,8 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 			const rec = (from: number, acc: number[]) => {
 				if (acc.length === sp.length) return void out.push(acc);
 				const w = sp[acc.length];
+				// R3-AD2-1: with spans (the phone grid) a row fills from the first column, never leaving a hole between two cards
+				if (o.spanOf) return void (from <= C - w + 1e-9 && rec(from + w, [...acc, from]));
 				for (let s = from; s <= C - w + 1e-9; s += 0.5) rec(s + w, [...acc, s]);
 			};
 			rec(0, []);
