@@ -54,16 +54,16 @@ describe('Gates upstream card (invoice-api staging waits for test)', () => {
 	});
 });
 
-describe('Gates header count (promotion wait counts as holding)', () => {
+describe('Gates header count (the promote-from environment counts as a gate, held while the build waits on it)', () => {
 	const up = [link('test')];
-	test('waiting on the chain stage: 1 of 1 holding; not waiting: 0 of 0', () => {
-		expect(gatesOnThisRollout({ upstream: up, downstream: [], gates: [] }, 'test')).toEqual({ total: 1, holding: 1 });
-		expect(gatesOnThisRollout({ upstream: up, downstream: [], gates: [] })).toEqual({ total: 0, holding: 0 });
-		expect(gatesOnThisRollout({ upstream: up, downstream: [], gates: [] }, 'dev')).toEqual({ total: 0, holding: 0 });
+	test('waiting on the chain stage: 1 of 1 holding; not waiting: 1 of 1 passed', () => {
+		expect(gatesOnThisRollout({ upstream: up, downstream: [], gates: [] }, 'test')).toEqual({ total: 1, holding: 1, passed: 0 });
+		expect(gatesOnThisRollout({ upstream: up, downstream: [], gates: [] })).toEqual({ total: 1, holding: 0, passed: 1 });
+		expect(gatesOnThisRollout({ upstream: up, downstream: [], gates: [] }, 'dev')).toEqual({ total: 1, holding: 0, passed: 1 });
 	});
 	test('adds to real blocked gates once, not per held build', () => {
 		const blocked = link('x', { chainPredecessor: false, state: 'blocked', held: ['a', 'b'] as never });
-		expect(gatesOnThisRollout({ upstream: [...up, blocked], downstream: [], gates: [] }, 'test')).toEqual({ total: 2, holding: 2 });
+		expect(gatesOnThisRollout({ upstream: [...up, blocked], downstream: [], gates: [] }, 'test')).toEqual({ total: 2, holding: 2, passed: 0 });
 	});
 });
 

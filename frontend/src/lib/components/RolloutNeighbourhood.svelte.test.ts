@@ -495,31 +495,29 @@ describe('RolloutNeighbourhood: a held approval gate box never opens the change-
  * "Held builds" card's own corrected count, so the canvas read "Gated by · 2"
  * beside a card reading "1 gate holding" for the identical rollout.
  */
-describe('RolloutNeighbourhood: "Gated by · N" counts gates only and names the chain predecessor', () => {
-	test('chain-predecessor link + real contract link: head counts the gate and names the predecessor (QA #15)', () => {
+describe('RolloutNeighbourhood: "Gated by · N" counts every tile drawn, the promote-from environment included (film Gates chapter)', () => {
+	test('chain-predecessor link + real contract link: the head says 2, one per tile drawn', () => {
 		const chainLink: NeighbourLink = {
 			...link({ key: 'link:chain', state: 'blocked', name: 'staging-env', writer: 'promotion' }),
 			chainPredecessor: true
 		};
 		const realLink = link({ key: 'link:contract', state: 'blocked', name: 'payments-svc', writer: 'contract' });
-		const hood: Hood = {
-			focus,
-			upstream: [chainLink, realLink],
-			downstream: [],
-			gates: [],
-			heldLinks: 1,
-			total: 2,
-			holding: 1,
-			heldBuilds: ['b2']
-		};
+		const hood: Hood = { focus, upstream: [chainLink, realLink], downstream: [], gates: [], heldLinks: 1, total: 2, holding: 1, heldBuilds: ['b2'] };
 		const { container } = render(RolloutNeighbourhood, { props: { hood } });
 		const label = container.querySelector('.hood-label')?.textContent ?? '';
-		expect(label.replace(/\s+/g, ' ')).toBe('Gated by · 1');
-		// the predecessor's env is named in the head's title, not in its text
-		expect(container.querySelector('.hood-label [title]')?.getAttribute('title') ?? '').toMatch(/1 gate, after /);
-		// A9: one meaning per slot — the predecessor's status line names its KIND (Promotion), never an environment, and the head label stays in the label case
+		expect(label.replace(/\s+/g, ' ')).toBe('Gated by · 2');
 		expect(container.querySelector('.hood-label .normal-case')).toBeNull();
 		expect(container.querySelectorAll('.hood-up .hood-list > *').length).toBe(2);
+	});
+	test('the card count equals the number of tiles drawn (links, the promote-from environment and rule boxes)', () => {
+		const chainLink: NeighbourLink = { ...link({ key: 'link:chain', state: 'clear', name: 'app', writer: 'promotion' }), chainPredecessor: true };
+		const contract = link({ key: 'link:contract', state: 'blocked', name: 'payments-svc', writer: 'contract' });
+		const gates = [box({ key: 'schedule:w', title: 'Business hours', state: 'clear', kind: 'schedule' }), box({ key: 'approval:a', title: 'Release approval', state: 'clear', kind: 'approval' })];
+		const hood = { focus, upstream: [chainLink, contract], downstream: [], gates, heldLinks: 1, total: 4, holding: 1, heldBuilds: ['b2'] } as unknown as Hood;
+		const { container } = render(RolloutNeighbourhood, { props: { hood } });
+		const drawn = container.querySelectorAll('.hood-up .hood-list > [data-hood-link]').length;
+		expect(drawn).toBe(4);
+		expect(Number(container.querySelector('[data-gated-by-count]')?.textContent)).toBe(drawn);
 	});
 });
 
@@ -623,5 +621,31 @@ describe('RolloutNeighbourhood: a pin another controller owns', () => {
 		expect(btn.getAttribute('title')).toBe(reason);
 		expect(container.querySelector('#nb-owned-clear-reason')?.textContent).toBe(reason);
 		expect(btn.getAttribute('aria-describedby')).toBe('nb-owned-clear-reason');
+	});
+});
+
+/** coordinator 2026-11-29: one count for the canvas head, the header line and the card rollup (`gateCount`). */
+describe('one gate count: canvas head, header and rollup agree (gateCount)', () => {
+	test('the card count matches the header: "Gated by · N" is the M of the header\'s "x of M gates holding"', async () => {
+		const { gatesOnThisRollout } = await import('$lib/view-models/rollout-neighbourhood');
+		const { gateFact } = await import('$lib/view-models/gate-fact');
+		const chainLink: NeighbourLink = { ...link({ key: 'link:chain', state: 'clear', name: 'app', writer: 'promotion' }), chainPredecessor: true };
+		const contract = link({ key: 'link:contract', state: 'blocked', name: 'payments-svc', writer: 'contract' });
+		const gates = [box({ key: 'schedule:w', title: 'Business hours', state: 'clear', kind: 'schedule' })];
+		const hood = { focus, upstream: [chainLink, contract], downstream: [], gates, heldLinks: 1, total: 3, holding: 1, heldBuilds: ['b2'] } as unknown as Hood;
+		const { container } = render(RolloutNeighbourhood, { props: { hood } });
+		const head = Number(container.querySelector('[data-gated-by-count]')?.textContent);
+		const c = gatesOnThisRollout(hood);
+		expect(head).toBe(c.total);
+		expect(gateFact(c.total, c.holding, false)?.text).toBe(`1 of ${head} gates holding`);
+	});
+	test('a green promote-from tile counts as passed: us-east-1 (held payments-svc, green eu-central) reads 1/2 passed, never 0/1', async () => {
+		const { gatesOnThisRollout } = await import('$lib/view-models/rollout-neighbourhood');
+		const euCentral: NeighbourLink = { ...link({ key: 'link:eu', state: 'clear', name: 'checkout-api', writer: 'promotion' }), chainPredecessor: true };
+		const payments = link({ key: 'link:pay', state: 'blocked', name: 'payments-svc', writer: 'contract' });
+		const hood = { focus, upstream: [payments, euCentral], downstream: [], gates: [], heldLinks: 1, total: 2, holding: 1, heldBuilds: ['b2'] } as unknown as Hood;
+		const { container } = render(RolloutNeighbourhood, { props: { hood } });
+		expect(container.querySelector('[data-key="link:eu"] [data-gate-mark]')?.getAttribute('data-gate-mark')).toBe('passed');
+		expect(gatesOnThisRollout(hood)).toEqual({ total: 2, holding: 1, passed: 1 });
 	});
 });

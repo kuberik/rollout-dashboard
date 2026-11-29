@@ -8,9 +8,10 @@ const page = readFileSync(resolve(__dirname, '../routes/rollouts/[cluster]/[name
 it('the Gates card rollup is "<passed>/<total> passed" over the same gates the header counts, green only when every gate passed', () => {
 	expect(page).toContain('>{gatesPassed}/{realGateTotal} passed</span');
 	expect(page).toMatch(/gatesPassed === realGateTotal \? 'text-success' : 'text-fg-muted'/);
-	// passed = cleared upstream links that are real gates (never the chain predecessor) + cleared gate boxes, capped at the total
-	expect(page).toMatch(/!l\.chainPredecessor && l\.state === 'clear'/);
-	expect(page).toMatch(/hood\.gates\.filter\(\(g\) => g\.state === 'clear'\)/);
+	// every number comes from ONE function: header (gateFact over gatesHere), rollup (gatesHere.passed), canvas head (gateCount)
+	expect(page).toContain('const gatesPassed = $derived(gatesHere.passed);');
+	expect(page).toContain('const realGateTotal = $derived(gatesHere.total);');
+	expect(page).toContain('const reconciledHolding = $derived(gatesHere.holding);');
 });
 
 it('no lead sentence above the canvas: the canvas sits in the card body with the film padding (12 phone, 20 from sm)', () => {

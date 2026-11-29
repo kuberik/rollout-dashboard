@@ -21,6 +21,7 @@
  * lives in `buildRolloutGraph`, once, and both pages read its state and held
  * builds verbatim.
  */
+import { gateCount, type GateCount } from './gate-count';
 import { onCluster } from './dependency-graph';
 import type { EdgeState, EdgeWriter, GraphEdge, GraphNode, RolloutGraph } from './dependency-graph';
 import type { GateBox } from './rollout-gates';
@@ -340,15 +341,9 @@ export function reconcileNeighbourhoodHolds(
 }
 
 /**
- * ⭐ THE ONE PREDICATE FOR "N of M gates holding" (batch4 #2). A gate holds
- * THIS rollout only when its own condition stops this rollout's build: an
- * upstream non-chain link or one of the focus's own gate boxes. A downstream
- * link is a gate on ANOTHER rollout (a region held behind this one, by a wave
- * or by this rollout's failure) and a chain predecessor is plain sequencing;
- * neither is a gate here, in the numerator or the denominator. The Gates tab
- * header, the card rollup and `hood.holding` all read this, so they cannot
- * disagree with the per-gate "Nothing held" lines. Pass the RECONCILED
- * upstream (`reconcileNeighbourhoodHolds`) when the breakdown is known.
+ * "N of M gates holding" for THIS rollout: `gateCount` (`gate-count.ts`), the one count every Gates-tab number reads. Kept under
+ * this name for its callers; a downstream link (a gate on ANOTHER rollout) is ignored. Pass the RECONCILED upstream
+ * (`reconcileNeighbourhoodHolds`) when the breakdown is known.
  */
 export function gatesOnThisRollout(
 	h: {
@@ -356,18 +351,8 @@ export function gatesOnThisRollout(
 		downstream: readonly NeighbourLink[];
 		gates: readonly GateBox[];
 	},
-	/**
-	 * batch4 #76 (UX71 2): the stage this rollout's build is waiting on (the typed `waitsFor` stage, set only
-	 * while the build is not yet held here). A promotion wait IS holding: the headline says "Waits for test" and
-	 * the Held builds list names the build, so the count must too. That one chain predecessor joins numerator and
-	 * denominator; every other chain link stays plain sequencing.
-	 */
+	/** the stage this rollout's build is waiting on (the typed `waitsFor` stage), or null */
 	waitingOnStage: string | null = null
-): { total: number; holding: number } {
-	const up = h.upstream.filter((l) => !l.chainPredecessor);
-	const waiting = waitingOnStage && h.upstream.some((l) => l.chainPredecessor && l.node.env === waitingOnStage) ? 1 : 0;
-	return {
-		total: up.length + h.gates.length + waiting,
-		holding: up.filter((l) => l.state === 'blocked').length + h.gates.filter((g) => g.state === 'blocked').length + waiting
-	};
+): GateCount {
+	return gateCount({ upstream: h.upstream, gates: h.gates }, waitingOnStage);
 }

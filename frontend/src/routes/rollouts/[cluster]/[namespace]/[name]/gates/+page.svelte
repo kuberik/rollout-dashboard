@@ -1215,29 +1215,17 @@
 	const reconciledHolding = $derived(gatesHere.holding);
 
 	/**
-	 * ⭐ THE REAL GATE TOTAL (qa11b correction, squad-rollout gates-2
-	 * follow-up, 2026-10-11). `hood.total` counts every upstream link,
-	 * including a chain predecessor — which `reconciledHolding` already
-	 * excludes from the numerator, but `hood.total` still inflated the
-	 * DENOMINATOR ("1 of 2 gates holding" on `checkout-api/prod-us-east-2`,
-	 * where the "2" counted the staging chain link alongside the one real
-	 * gate, `payments-svc`). `realGateTotal` drops every chain predecessor
-	 * from the denominator too, so "1 of 2" never again names a gate that
-	 * was never going to hold anything here in the first place.
+	 * ⭐ THE GATE TOTAL: one per tile in the canvas's Gated by column, the promote-from environment included (coordinator
+	 * 2026-11-29, as the film counts it). `gateCount` via `gatesOnThisRollout`; the canvas head reads the same function.
 	 */
 	const realGateTotal = $derived(gatesHere.total);
 	/**
-	 * ⭐ THE CARD'S ROLLUP, THE FILM'S "3/4 passed" (film5.js gatesPanel, 2026-11-29): of the SAME gates `realGateTotal` counts, the
-	 * ones this build has cleared (a reconciled upstream link or a gate box in the `clear` state; a holding or unread one is not).
-	 * The adverse count stays the header meta's one fact ("1 of 4 gates holding"); the card says how far through the gates it is.
+	 * ⭐ THE CARD'S ROLLUP, THE FILM'S "4/5 passed" (film5.js gatesPanel, 2026-11-29): `gateCount`'s `passed` of the SAME tiles
+	 * `realGateTotal` counts (the promote-from environment included, as the film counts STAGING).
+	 * The adverse count stays the header meta's one fact ("1 of 5 gates holding"); the card says how far through the gates it is.
 	 */
-	const gatesPassed = $derived(
-		Math.min(
-			realGateTotal,
-			reconciled.upstream.filter((l) => !l.chainPredecessor && l.state === 'clear').length +
-				hood.gates.filter((g) => g.state === 'clear').length
-		)
-	);
+	const gatesPassed = $derived(gatesHere.passed);
+
 
 	/**
 	 * The Gates header's one fact (rollout-tabs gates2, 2026-10-25; recovered

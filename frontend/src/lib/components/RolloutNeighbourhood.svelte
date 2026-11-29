@@ -63,6 +63,7 @@
 	import type { GraphNode } from '$lib/view-models/dependency-graph';
 	import type { NeighbourLink, RolloutNeighbourhood } from '$lib/view-models/rollout-neighbourhood';
 	import { withoutSupersededBoxes, type GateBox } from '$lib/view-models/rollout-gates';
+	import { gateCount } from '$lib/view-models/gate-count';
 	import GateLabel from './GateLabel.svelte';
 	import type { GateLabel as GateLabelT } from '$lib/view-models/gate-label';
 	import CauseText from './CauseText.svelte';
@@ -230,23 +231,10 @@
 			resolved ? { ...row, state: 'clear' as const, phrase: 'passing now', held: [] } : row
 		);
 	});
-	/**
-	 * ⭐ THE "Gated by" COUNT: GATES ONLY, THE PREDECESSOR NAMED (qa11b 2026-10-11;
-	 * QA #15 + TL follow-up 2026-11-09). A chain predecessor is an environment
-	 * the build must pass first, not a gate, so it is excluded from the number
-	 * exactly as `rolloutNeighbourhood`'s `holding`/`heldLinks` and the Gates
-	 * tab's meta row and card rollup (`realGateTotal`) exclude it. Because the
-	 * predecessor's box IS drawn in the column, the head names it
-	 * ("Gated by · 2 + staging") so the boxes and the number never disagree.
-	 */
-	const gatedByCount = $derived(
-		upstreamLinks.filter((l) => !l.chainPredecessor).length + displayedGates.length
-	);
-	/* AD r1 #9 + r2 #4: the head is a count only, of GATES, the same number the card's "N of M gates holding" says; the stage before
-	   this one (its » tile is a promotion, not a gate) is named in the head's tooltip. */
-	const chainEnvNames = $derived(
-		[...new Set(upstreamLinks.filter((l) => l.chainPredecessor).map((l) => l.node.env))]
-	);
+	/* film Gates chapter (coordinator 2026-11-29): one per tile drawn in the column, the promote-from environment included —
+	   `gateCount`, the same function the header's "N of M gates holding" and the card's "x/y passed" read. */
+	const gatedByCount = $derived(gateCount({ upstream: upstreamLinks, gates: displayedGates }).total);
+
 
 	/**
 	 * ⭐ GATE BOXES RIDE IN THE UPSTREAM ("Gated by") COLUMN, MERGED WITH THE
@@ -811,7 +799,7 @@
 				     headers, the palette's group heads), not a `t-ui-sm` line that
 				     read at body-text weight. -->
 				<p class="hood-label t-label text-fg-subtle">
-					<span title={chainEnvNames.length ? `${gatedByCount} ${gatedByCount === 1 ? 'gate' : 'gates'}, after ${chainEnvNames.join(', ')}` : undefined}>Gated by · <span class="tabular-nums">{gatedByCount}</span></span>
+					<span>Gated by · <span class="tabular-nums" data-gated-by-count>{gatedByCount}</span></span>
 				</p>
 				{@render upstreamColumn(upstream)}
 			</div>
