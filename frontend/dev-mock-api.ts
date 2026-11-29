@@ -93,6 +93,11 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/rollback-deps-fixtures')).install(true);
 		resetDemoState();
 	}
+	/** `MOCK_FIXTURES=film-app` adds checkout-web: the landing film's calm App page (every place healthy on 4.45.0, 4.46.0 deployed nowhere yet; film-app-fixtures.ts). */
+	if (fixtureFlags.includes('film-app')) {
+		(await import('./src/lib/demo/film-app-fixtures')).install();
+		resetDemoState();
+	}
 	/** `MOCK_FIXTURES=helm` adds `hello-helm`: HelmReleases in dev, staging and production, one mid-upgrade (helm-fixtures.ts). */
 	if (fixtureFlags.includes('helm')) {
 		(await import('./src/lib/demo/helm-fixtures')).install();
