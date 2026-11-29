@@ -3039,7 +3039,7 @@
 									hideWhenEmpty
 									class="hover:bg-hover -mx-1.5 rounded px-1.5 py-0.5 transition-colors"
 								/>
-								<a href={historyHref} class="nav-link t-ui-sm !py-0" data-header-history>History<ChevronRightOutline class="h-3 w-3" /></a>
+								<a href={historyHref} class="nav-link t-ui-sm !py-0 max-sm:min-h-11 max-sm:items-center" data-header-history>History<ChevronRightOutline class="h-3 w-3" /></a>
 							{:else}
 								<p class="t-meta text-fg-subtle">
 									Commit message and author need GitHub. {githubAbsenceSentence(githubStatus.data)}
@@ -3248,7 +3248,7 @@
 										{/snippet}
 									</FleetGate>
 								</div>
-								<a href={href(`/apps/${rollout.metadata?.name}`)} class="nav-link t-ui-sm !py-0 max-sm:mt-1"
+								<a href={href(`/apps/${rollout.metadata?.name}`)} class="nav-link t-ui-sm !py-0 max-sm:min-h-11 max-sm:items-center"
 									>All environments<ChevronRightOutline class="h-3 w-3" /></a
 								>
 							</div>
@@ -4693,11 +4693,14 @@
 							{/if}
 							<!-- exp/overview-film (landing thread, 2026-11-29): Resources and Recent events fold into ONE quiet disclosure under the pipeline,
 							     closed by default; raw Kubernetes event text is only ever inside it. A native <details>: keyboard and touch for free. -->
-							<details class="ov-more group" data-overview-details>
-								<summary class="t-ui-sm hit-32 inline-flex cursor-pointer list-none items-center gap-1 text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
-									<ChevronRightOutline class="h-3 w-3 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />Details
-								</summary>
-								<div class="mt-3 flex flex-col gap-4">
+							<details class="ov-more group overflow-hidden rounded-md border border-line bg-surface" data-overview-details>
+									<!-- AD r1-12: the disclosure wears the card grammar (a 47px header row, 16px icon, right rollup), 44px+ at every width -->
+									<summary class="flex min-h-[47px] cursor-pointer list-none items-center gap-2 px-4 py-3 hover:bg-hover [&::-webkit-details-marker]:hidden">
+										<ChevronRightOutline class="h-4 w-4 shrink-0 text-fg-subtle transition-transform group-open:rotate-90" aria-hidden="true" />
+										<span class="t-card-title text-fg">Details</span>
+										<span class="t-ui-sm ml-auto text-fg-subtle tabular-nums">{managedResourcesKnown ? `${Object.values(filteredManagedResources).flat().length} resources` : ''}{managedResourcesKnown && eventsKnown ? ' · ' : ''}{eventsKnown ? `${(events ?? []).length} events` : ''}</span>
+									</summary>
+								<div class="flex flex-col gap-4 border-t border-line p-4">
 									{#if !managedResourcesKnown}
 										<CardSkeleton titleWidth="w-20" rows={3} rowHeight={28} />
 									{:else}
@@ -5165,12 +5168,9 @@
 	.nb-ledger :global(.nb-c-title) {
 		grid-column: 2 / -1;
 		grid-row: 2;
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
+		display: block;
 		white-space: normal;
-		overflow: hidden;
+		text-overflow: clip;
 		overflow-wrap: anywhere;
 	}
 	.nb-row:has(:global(.nb-c-author)) :global(.nb-c-title) {
@@ -5250,12 +5250,13 @@
 			align-self: center;
 			margin-top: 0;
 		}
+		/* exp/overview-film (AD r1-1): a title is never cut; it takes its column and wraps */
 		.nb-ledger :global(.nb-c-title) {
 			grid-column: 3;
 			grid-row: 1;
 			display: block;
-			white-space: nowrap;
-			text-overflow: ellipsis;
+			white-space: normal;
+			text-overflow: clip;
 		}
 		.nb-c-age {
 			grid-column: 5;

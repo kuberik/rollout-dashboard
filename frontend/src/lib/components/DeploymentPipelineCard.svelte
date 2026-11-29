@@ -774,7 +774,7 @@
 			type="button"
 			onclick={() => select(node.id)}
 			aria-current={isSelected ? 'step' : undefined}
-			class="dpc-row relative flex min-h-12 w-full items-center gap-3 py-2 pl-5 pr-4 text-left hover:bg-hover {isSelected ? 'bg-selected' : ''}"
+			class="dpc-row relative flex min-h-12 w-full items-center gap-3 py-2 pl-4 pr-4 text-left hover:bg-hover {isSelected ? 'bg-selected' : ''}"
 			data-step={node.kind}
 			data-step-state={node.status}
 		>
@@ -785,7 +785,7 @@
 			>
 		</button>
 		{#if mobile && isSelected}
-			<div class="pb-5 pl-12 pr-4 pt-1">{@render detailPanel(node, true)}</div>
+			<div class="pb-5 pl-11 pr-4 pt-1">{@render detailPanel(node, true)}</div>
 		{/if}
 	</li>
 {/snippet}
@@ -930,8 +930,10 @@
 					</div>
 				</div>
 			{/if}
-			{#if sd.hasTests && !sd.isLastStep}
-				{@render testList(sd)}
+			{@const gate = nodes.find((n) => n.kind === 'test' && n.krIndex === node.krIndex && n.stepIndex === (node.stepIndex ?? 0) - 1)}
+			{#if gate?.stageData && (sd.isCurrentStep || sd.isPastStep)}
+				<!-- AD r1-8: the tests that let traffic reach this stage (the film's "smoke-test · Passed" under Stage 2) -->
+				{@render testList(gate.stageData)}
 			{/if}
 			{#if !sd.isLastStep}
 				{@const ann = sd.kr.kruiseRollout?.metadata?.annotations || {}}
@@ -1196,10 +1198,10 @@
 		display: block;
 	}
 
-	/* the connector: 2px through the mark column's centre (20px inset + 8px), stopping 8px short of each mark */
+	/* the connector: 2px through the mark column's centre (16px inset + 8px, the header icon's x), stopping 8px short of each mark */
 	.dpc-line {
 		position: absolute;
-		left: 27px;
+		left: 23px;
 		width: 2px;
 		background-color: var(--k-line);
 		pointer-events: none;

@@ -9,7 +9,6 @@
 	import { hueInk, type ToneHue } from '$lib/view-models/state-tone';
 	import Card from './Card.svelte';
 	import UnavailableCard from './UnavailableCard.svelte';
-	import { CheckCircleSolid, ExclamationCircleSolid, ClockSolid, ClockArrowOutline } from 'flowbite-svelte-icons';
 	import FailureSourceRow from './FailureSourceRow.svelte';
 	import RecoveredStrip from './RecoveredStrip.svelte';
 	import { checkView, clock, type CheckVerdict, type SnapCheck } from '$lib/view-models/health-failures';
@@ -196,22 +195,7 @@
 	 * one legitimate case for `warning` yellow at header scale, unchanged
 	 * from before the migration.
 	 */
-	const HeaderIcon = $derived(
-		failedChecks.length > 0
-			? ExclamationCircleSolid
-			: pendingChecks.length > 0
-				? ClockSolid
-				: recovered.length > 0
-					? ClockArrowOutline
-					: CheckCircleSolid
-	);
-	const headerIconClass = $derived(
-		failedChecks.length > 0
-			? 'text-danger'
-			: pendingChecks.length > 0
-				? 'text-progress'
-				: 'text-success'
-	);
+	/* AD r1-7 (exp/overview-film): the header icon is neutral, as on every signed tab; the state lives in the rollup and the rows */
 
 	/** the row's one state word (film: "Healthy", "Pending") and its ink; healthy is the success word, the only hue a calm row spends */
 	/** the film's small filled marks (PipeMark): a pending check is the still amber clock, never a spinner on load */
@@ -251,8 +235,7 @@
 	/>
 {:else if healthChecks.length > 0}
 	<Card
-		icon={HeaderIcon}
-		iconClass={headerIconClass}
+		icon={HeartOutline}
 		title="Health checks"
 		padded={false}
 		dataTour="health-checks"
