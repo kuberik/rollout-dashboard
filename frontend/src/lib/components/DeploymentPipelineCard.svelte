@@ -1157,15 +1157,31 @@
 	</div>
 
 	<!-- Mobile (card under 600px): vertical stepper with inline detail -->
+	<!-- AD r3 (exp/overview-film): the phone is the film's phone frame: a horizontal stepper (16px marks on a 2px join, a short label
+	     under each), then the selected step's pane under it. A vertical list pushed Health checks below the fold (HC top y=881 at 390). -->
 	<div class="dpc-mobile">
-		<ol>
-			{#each nodes as node, idx}
-				{#if node.groupHeader}
-					{@render groupHeader(node.groupHeader)}
-				{/if}
-				{@render navRow(node, idx, true)}
+		<ol class="dpc-hstep" aria-label="Pipeline stages">
+			{#each nodes as node, idx (node.id)}
+				{@const isSelected = selectedIds.includes(node.id)}
+				<li class="dpc-hcol" class:dpc-hjoin={idx > 0 && !(hasMultipleKRs && (node.kind === 'bake' || node.firstInGroup))} class:dpc-hjoin-done={nodes[idx - 1]?.status === 'done'}>
+					<button
+						type="button"
+						onclick={() => select(node.id)}
+						aria-current={isSelected ? 'step' : undefined}
+						aria-label="{node.longLabel}{node.weight ? ` ${node.weight.label}` : node.detail ? ` ${node.detail}` : ''}: {node.statusLabel}"
+						class="dpc-hbtn {isSelected ? 'bg-selected' : 'hover:bg-hover'}"
+						data-step={node.kind}
+						data-step-state={node.status}
+					>
+						<span class="relative z-[1] inline-flex">{#key node.status}<PipeMark state={markOf(node)} pop={popIds.has(node.id)} />{/key}</span>
+						<span class="t-meta whitespace-nowrap {node.status === 'failed' ? 'text-danger' : isSelected ? 'text-fg' : 'text-fg-muted'}" data-step-label>{node.kind === 'stage' && node.weight ? node.weight.label : node.shortLabel}</span>
+					</button>
+				</li>
 			{/each}
 		</ol>
+		{#each selectedNodes as node (node.id)}
+			<div class="border-t border-line px-4 py-4" data-mobile-pane>{@render detailPanel(node, true)}</div>
+		{/each}
 	</div>
 	{#if rollbackPreview}
 		<div class="t-meta flex items-start gap-2 border-t border-line px-4 py-3 text-fg-muted" data-testid="rollback-preview">
@@ -1219,6 +1235,40 @@
 	}
 	.dpc-mobile .dpc-line-below {
 		top: 32px;
+	}
+	/* the phone stepper: equal columns, the join drawn by each column after the first, through the marks' centre (8px pad + 8px) */
+	.dpc-hstep {
+		display: flex;
+		gap: 4px;
+		padding: 12px;
+		overflow-x: auto;
+	}
+	.dpc-hcol {
+		position: relative;
+		flex: 1 1 0;
+		min-width: 44px;
+	}
+	.dpc-hjoin::before {
+		content: '';
+		position: absolute;
+		top: 15px;
+		right: calc(50% + 12px);
+		left: calc(-50% + 12px - 4px);
+		height: 2px;
+		background-color: var(--k-line);
+	}
+	.dpc-hjoin-done::before {
+		background-color: color-mix(in oklab, var(--k-success-solid) 75%, var(--k-surface));
+	}
+	.dpc-hbtn {
+		display: flex;
+		width: 100%;
+		min-height: 52px;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		border-radius: 6px;
+		padding: 8px 2px;
 	}
 	.dpc-line-done {
 		background-color: color-mix(in oklab, var(--k-success-solid) 75%, var(--k-surface));
