@@ -10,7 +10,7 @@
 	import { now } from '$lib/stores/time';
 	import { deployActs } from '$lib/history-marks';
 	import { formatTimeAgoCompact } from '$lib/utils';
-	import { weekSummary } from './app-model';
+	import { weekSummary, summaryEmpty } from './app-model';
 	import type { Rollout } from '../../../../types';
 	let { days, rollouts, recoveredOf = undefined }: { deploys?: number; days: number; rollouts: Rollout[]; /** the place's current failure has every check OK again: its count reads neutral, not failing */ recoveredOf?: (r: Rollout) => boolean } = $props();
 
@@ -18,6 +18,8 @@
 	const lastFailureAgo = $derived(sum.lastFailureMs === null ? null : `${formatTimeAgoCompact(new Date(sum.lastFailureMs).toISOString(), $now)} ago`);
 </script>
 
+<!-- overview-film (builds lane, round 2): no failure, no rollback, no median in range = nothing to summarise, so no card -->
+{#if !summaryEmpty(sum)}
 <HistorySummaryCard
 	rangeLabel="last {days} days"
 	failed={sum.failed}
@@ -28,3 +30,4 @@
 	kept={null}
 	compact={sum.daysWithData < 2}
 />
+{/if}

@@ -682,6 +682,11 @@ export function placeWait(p: PlaceHold, places: PlaceHold[]): PlaceWait | null {
 		return null; /* a place held only by a build that failed upstream has no build waiting: the sentence is waveHold's */
 	return { on: o.name, fact: waitFact(o.on.map((q) => q.state), (p.heldBuilds[0]?.build ?? p.upstreamFailed)!) };
 }
+/** overview-film (builds lane, round 2): the rail's Summary card has nothing to say when nothing failed or rolled back in range and no deploy
+ *  reached healthy (no median; the compact card prints none): it is not rendered, rather than printing "0 · 0 · n/a · none in range". */
+export const summaryEmpty = (s: { failed: number; rolledBack: number; medianHealthyMs: number | null; lastFailureMs: number | null; daysWithData: number }): boolean =>
+	s.failed === 0 && s.rolledBack === 0 && s.lastFailureMs === null && (s.medianHealthyMs === null || s.daysWithData < 2); /* the compact card (< 2 days with a deploy) prints no median */
+
 /**
  * overview-film (builds lane, 2026-11-29): the wait as the Builds ledger prints it. A place "waits for" its upstream only once the build it waits
  * for runs somewhere (`occupied`: the builds some place runs). While a new build has reached no place at all (the film's opener: 4.46.0 built,

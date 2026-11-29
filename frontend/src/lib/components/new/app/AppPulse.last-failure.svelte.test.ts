@@ -25,9 +25,10 @@ describe('AppPulse: Last failure on the app Summary', () => {
 		});
 		expect(printed()).toBe('20m ago');
 	});
-	test('a failure older than the 7-day window is not printed', () => {
-		render(AppPulse, { days: 7, rollouts: [place([entry(1, '2026-10-20T12:35:00Z', 'Failed', '2026-10-20T12:45:00Z')])] });
-		expect(printed()).toBe('none in range');
+	test('a failure older than the 7-day window is not printed: with nothing else in range the card is not rendered (overview-film round 2)', () => {
+		const { container } = render(AppPulse, { days: 7, rollouts: [place([entry(1, '2026-10-20T12:35:00Z', 'Failed', '2026-10-20T12:45:00Z')])] });
+		expect(container.textContent).not.toContain('Last failure');
+		expect(container.textContent).not.toContain('none in range');
 	});
 });
 

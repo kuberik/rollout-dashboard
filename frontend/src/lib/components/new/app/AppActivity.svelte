@@ -26,11 +26,12 @@
 	import { now } from '$lib/stores/time';
 	import { href } from '$lib/paths';
 	import { avatarSrc } from '../data';
+	import { fanIn } from './activity-fan';
 	import type { Rollout, Environment } from '../../../../types';
 
 	let { rollouts, environments = [], limit = 6, recoveredOf = undefined }: { rollouts: Rollout[]; environments?: Environment[]; limit?: number; /** the place's failure is current and its checks are all OK again: the newest failure event takes the recovered ring (history stays resolved) */ recoveredOf?: (r: Rollout) => boolean } = $props();
 
-	type Entry = { key: string; ts: string; kind: ActivityKind; current: boolean; recovered: boolean; env: string; theme: ReturnType<typeof getRolloutEnvironmentTheme>; from: string | null; to: string; actor: Actor };
+	type Entry = { key: string; ts: string; kind: ActivityKind; current: boolean; recovered: boolean; env: string; theme: ReturnType<typeof getRolloutEnvironmentTheme>; from: string | null; to: string; actor: Actor; /** places this row stands for (a release's fan-out collapsed, see fanIn) */ n: number };
 	/* a day is the display zone's day: `startOfDayMs` (display-time.ts) is the one bucket rule */
 	const dayKey = (ts: string) => String(startOfDayMs(new Date(ts)));
 	const all = $derived.by<Entry[]>(() => {
@@ -54,10 +55,10 @@
 				const rank = getEnvironmentRank(envName);
 				const kind = activityKindOf({ bakeStatus: bs, bakeStatusMessage: h.bakeStatusMessage, failedHealthChecks: !!h.failedHealthChecks?.length, bakePaused: bakePaused(h), isRollback: acts[i]?.kind === 'rollback', actorKind: actor.kind, envRank: rank, firstEnvRank: Math.min(ranks.get(r.metadata?.name ?? '') ?? Infinity, rank) });
 				const ts = bs === 'Failed' ? historyEntrySince(h) ?? h.timestamp : h.timestamp;
-				out.push({ key: `${ri}:${i}`, ts, kind, current: i === 0, recovered: i === 0 && (kind === 'failed' || kind === 'failedHealthCheck') && !!recoveredOf?.(r), env: shortEnvLabel(theme) || envName, theme, from: prev, to: ver, actor });
+				out.push({ key: `${ri}:${i}`, ts, kind, current: i === 0, recovered: i === 0 && (kind === 'failed' || kind === 'failedHealthCheck') && !!recoveredOf?.(r), env: shortEnvLabel(theme) || envName, theme, from: prev, to: ver, actor, n: 1 });
 			}
 		}
-		return out.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+		return fanIn(out.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()));
 	});
 	const totals = $derived.by(() => { const m = new Map<string, number>(); for (const e of all) { const k = dayKey(e.ts); m.set(k, (m.get(k) ?? 0) + 1); } return m; });
 	const failed = $derived(all.filter((e) => (e.kind === 'failed' || e.kind === 'failedHealthCheck') && dayKey(e.ts) === dayKey(all[0]?.ts ?? '')).length);
@@ -91,7 +92,7 @@
 			<ul class="lc-rows">
 				{#each g.rows as e (e.key)}
 					{@const vb = activityVerb(e.kind)}
-					<FeedRow bare app="" href="" verb={bareVerb(e.kind)} tone={vb.tone} live={e.current} markRecovered={e.recovered} chip={e.env ? (e.env === 'production' ? 'prod' : e.env) : null} theme={e.theme}
+					<FeedRow bare app="" href="" verb={bareVerb(e.kind)} tone={vb.tone} live={e.current} markRecovered={e.recovered} chip={e.env ? (e.n > 1 ? `${e.n} ${e.env === 'production' ? 'prod' : e.env} regions` : e.env === 'production' ? 'prod' : e.env) : null} theme={e.theme}
 						from={e.from} to={e.to} actor={e.actor.kind === 'person' ? { ...e.actor, src: avatarSrc(e.actor.name) } : null} age={formatClockTime(e.ts)} />
 				{/each}
 			</ul>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { placeHolds, gatesOf, apps, tabPill, newestBuild } from '../data';
-import { buildsOf, holdSentences, deployTargets, holdRows, nextOf, pillOf, currencyOf, restCurrency, ledgerOf, foldLedger, tabLag, placeNote, stopWord, stopShort, weekSummary, placeWord, pinnedPlaces, placeWait, isPromotion, placesInPillState, ledgerWait } from './app-model';
+import { buildsOf, holdSentences, deployTargets, holdRows, nextOf, pillOf, currencyOf, restCurrency, ledgerOf, foldLedger, tabLag, placeNote, stopWord, stopShort, weekSummary, placeWord, pinnedPlaces, placeWait, isPromotion, placesInPillState, ledgerWait, summaryEmpty } from './app-model';
 
 describe('app-model on the demo apps', () => {
 	const P = placeHolds('invoice-api', 'incident');
@@ -344,4 +344,16 @@ describe('ledgerWait: the Builds ledger says a wait only once the build is on it
 			expect(ledgerWait(ps[1], ps, new Set(['4.45.0-45']))).toEqual(placeWait(ps[1], ps));
 		}
 	});
+});
+
+describe('summaryEmpty: the rail Summary card renders only when it has something to say', () => {
+	const base = { failed: 0, rolledBack: 0, medianHealthyMs: null, lastFailureMs: null, daysWithData: 3 };
+	it('nothing failed, nothing rolled back, no median: empty', () => expect(summaryEmpty(base)).toBe(true));
+	it('a failure, a rollback, a last failure or a median (full card) is something', () => {
+		expect(summaryEmpty({ ...base, failed: 1 })).toBe(false);
+		expect(summaryEmpty({ ...base, rolledBack: 1 })).toBe(false);
+		expect(summaryEmpty({ ...base, lastFailureMs: 1 })).toBe(false);
+		expect(summaryEmpty({ ...base, medianHealthyMs: 60_000 })).toBe(false);
+	});
+	it('the compact card prints no median, so a median alone keeps it empty there', () => expect(summaryEmpty({ ...base, medianHealthyMs: 60_000, daysWithData: 1 })).toBe(true));
 });
