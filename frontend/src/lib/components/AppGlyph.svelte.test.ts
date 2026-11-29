@@ -24,4 +24,20 @@ describe('AppGlyph', () => {
 		await Promise.resolve();
 		expect(el.textContent).toBe('WA');
 	});
+
+	it('prints its letters at 11px or more at every size (the 11px floor)', () => {
+		for (const size of [16, 20, 24, 32] as const) {
+			const { container } = render(AppGlyph, { name: 'checkout-api', size });
+			const el = container.querySelector('.app-glyph') as HTMLElement;
+			expect(parseFloat(el.style.fontSize), `size ${size}`).toBeGreaterThanOrEqual(11);
+			container.remove();
+		}
+	});
+
+	it('no caller asks for the retired 16px glyph (two letters at 11px do not fit it)', async () => {
+		const files = import.meta.glob('/src/**/*.svelte', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+		expect(Object.keys(files).length).toBeGreaterThan(50);
+		const bad = Object.entries(files).filter(([, src]) => /<AppGlyph\b[^>]*size=\{16\}/.test(src)).map(([f]) => f);
+		expect(bad).toEqual([]);
+	});
 });

@@ -33,9 +33,10 @@
 	const monogram = $derived(monogramFor(name));
 	const hueIdx = $derived(appHueIndex(name));
 	// r39 (owner 2026-11-08): coloured monograms again, 8 calm hues (language.css .app-glyph.id0-7); supersedes r34's neutral.
-	// 12/600 at 32 and 24, 10/600 at 20 and 16 (two letters at 11 leave under 2px clearance on "MW").
-	const FONT: Record<Size, number> = { 16: 9, 20: 10, 24: 12, 32: 12 };
-	const TRACK: Record<Size, string> = { 16: '-0.04em', 20: '-0.04em', 24: '0', 32: '0' };
+	// 11/600 at every size (landing thread 2026-11-29: the 11px floor holds for the monogram too). Two letters at 11 do not fit 16
+	// ("CH" needs ~15px), so size 16 is retired at every caller (20 instead); 16 stays in the map at 11 only so the type stays total.
+	const FONT: Record<Size, number> = { 16: 11, 20: 11, 24: 11, 32: 11 };
+	const TRACK: Record<Size, string> = { 16: '-0.06em', 20: '-0.06em', 24: '0', 32: '0' };
 	const RADIUS: Record<Size, number> = { 16: 4, 20: 6, 24: 6, 32: 8 };
 </script>
 

@@ -155,7 +155,7 @@
 	<a href={toHref(p.href)} aria-current={p.here ? 'location' : undefined} class="stg-row {p.here ? 'stg-here' : ''} {sep ? 'border-t border-line-subtle' : ''} hover:bg-hover" data-stage-row="{p.app}|{p.href}" data-stage-state={ATTR[p.state]}>
 		<span class="stg-mark" aria-hidden="true">{@render mark(p)}</span>
 		<span class="stg-txt flex min-w-0 flex-col">
-			<span class="stg-name flex min-w-0 items-center gap-2 {p.state === 'notreached' ? 'text-fg-muted' : 'text-fg'}">{#if withApp}<AppGlyph name={p.app} size={16} class="shrink-0" /><span>{p.app}</span>{#if p.name !== p.tier && p.name !== 'production'}<span class="t-meta text-fg-subtle">{p.name}</span>{/if}{:else}<span>{p.name}</span>{/if}</span>
+			<span class="stg-name flex min-w-0 items-center gap-2 {p.state === 'notreached' ? 'text-fg-muted' : 'text-fg'}">{#if withApp}<AppGlyph name={p.app} size={20} class="shrink-0" /><span>{p.app}</span>{#if p.name !== p.tier && p.name !== 'production'}<span class="t-meta text-fg-subtle">{p.name}</span>{/if}{:else}<span>{p.name}</span>{/if}</span>
 			<span class="stg-l2 {p.state === 'deployed' && !p.ahead ? 'text-success' : placeInk(p)}" title={p.word + (tail ? ' ' + tail : '')}>{#if p.cause}<CauseText parts={p.cause} />{:else}{p.word}{/if}{#if tail}{' '}<span class="stg-build whitespace-nowrap text-fg-muted">{tail}</span>{/if}</span>
 		</span>
 	</a>
@@ -182,7 +182,7 @@
 {/snippet}
 
 {#snippet lanelabel(li: number)}
-	<div class="flex min-w-0 items-start gap-2 pt-[14px]" style:grid-column="1" style:grid-row={laneRow(li)}><AppGlyph name={stages.lanes[li].app} size={16} class="shrink-0" /><span class="t-card-title text-fg" title={stages.lanes[li].app}>{stages.lanes[li].app}</span></div>
+	<div class="flex min-w-0 items-start gap-2 pt-[14px]" style:grid-column="1" style:grid-row={laneRow(li)}><AppGlyph name={stages.lanes[li].app} size={20} class="shrink-0" /><span class="t-card-title text-fg" title={stages.lanes[li].app}>{stages.lanes[li].app}</span></div>
 {/snippet}
 
 {#snippet first(text: string)}

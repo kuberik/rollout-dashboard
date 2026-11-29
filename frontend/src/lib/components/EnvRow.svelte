@@ -223,7 +223,7 @@
 				{@const base = (li % 2) * (cols + 2)}
 				{@const row = Math.floor(li / 2) + 1}
 				<div class="env-lane-label" title={l.label} data-env-lane={l.key} style="--c2: {base + 1}; --r2: {row}">
-					{#if l.app}<AppGlyph name={l.app} size={16} />{/if}
+					{#if l.app}<AppGlyph name={l.app} size={20} />{/if}
 					<span class="env-lane-name t-ui-sm text-fg-muted">{l.label}</span>
 				</div>
 				{#each l.cells as c, i (i)}
