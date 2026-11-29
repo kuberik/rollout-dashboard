@@ -35,28 +35,22 @@ function blocks(query: string): string {
 	return out;
 }
 
-describe('RolloutNeighbourhood fits its container', () => {
-	test('the 240px tile floor is not applied at the 960px three-column breakpoint', () => {
-		expect(blocks('960px')).not.toMatch(/min-width:\s*240px/);
-		expect(blocks('1100px')).toMatch(/\.hood-tile\s*\{\s*min-width:\s*240px/);
+describe('RolloutNeighbourhood fits its container (the film Gates frame, 2026-11-29)', () => {
+	test('from 560px of container: two columns, gate tiles up to 480px, a fluid gutter up to 140px, the focus up to 420px', () => {
+		const two = blocks('560px');
+		expect(two).toMatch(/--hood-gutter:\s*clamp\(4rem,\s*12cqi,\s*140px\)/);
+		expect(two).toMatch(/grid-template-columns:\s*minmax\(0,\s*480px\)\s+var\(--hood-gutter\)\s+minmax\(0,\s*420px\)/);
+		// left-aligned like the film, so the group never drifts at 1920
+		expect(two).toMatch(/justify-content:\s*start/);
 	});
 
-	test('gutters are fluid, never a fixed 8rem/9rem', () => {
-		const wide = blocks('960px');
-		expect(wide).not.toMatch(/minmax\(0,\s*\d+px\)\s+\d+rem/);
-		expect(wide).toMatch(/--hood-gutter:\s*clamp\(5rem,/);
+	test('no fixed tile floor at any width (the tracks are minmax(0, ...), tiles wrap instead of overflowing)', () => {
+		expect(style).not.toMatch(/min-width:\s*240px/);
+		expect(blocks('960px')).toBe('');
 	});
 
-	test('972px of container (above the 960px breakpoint) fits, with tile tracks >= 220px', () => {
-		// Floors at 972: gutters clamp(5rem, 12cqi, 8rem) -> max(80, min(117, 128)) = 117; steep max(88, min(126, 144)) = 126.
-		// Below 960 the compact two-column graph takes over (560-959) and below 560 the list (Gatehouse tiles, owner 2026-11-12).
-		const gutter = Math.min(128, Math.max(80, 0.12 * 972));
-		const steep = Math.min(144, Math.max(88, 0.13 * 972));
-		expect((972 - 2 * steep) / 3).toBeGreaterThanOrEqual(220);
-		// Tracks are minmax(0, ...): their floor is 0 once the tile floor is off.
-		expect(2 * steep).toBeLessThan(972);
-		expect(2 * gutter).toBeLessThan(972);
-		// And the old numbers did not fit: 240 + 240 + 240 + 2 * 9rem = 1008 at 812.
-		expect(240 * 3 + 2 * 144).toBeGreaterThan(812);
+	test('560px of container fits: the 4rem gutter floor leaves >= 240px per column', () => {
+		const gutter = Math.min(140, Math.max(64, 0.12 * 560));
+		expect((560 - gutter) / 2).toBeGreaterThanOrEqual(240);
 	});
 });

@@ -534,7 +534,7 @@ describe('RolloutNeighbourhood: a promotion tile draws its kind', () => {
 		// AD r2: the type is a glyph + sr-only "Promotion:" word on the tile root (`data-gate-type`), no visible header.
 		expect(tile.getAttribute('data-gate-type')).toBe('promotion');
 		expect(tile.querySelector('.sr-only')?.textContent).toContain('Promotion');
-		expect(tile.querySelector('[data-gate-mark]')?.getAttribute('data-gate-mark')).toBe('newest');
+		expect(tile.querySelector('[data-gate-mark]')?.getAttribute('data-gate-mark')).toBe('passed');
 		expect(tile.textContent).not.toContain('Nothing held');
 		expect(tile.querySelector('[data-gate-release]')).toBeNull();
 	});
@@ -562,20 +562,21 @@ describe('RolloutNeighbourhood: Gatehouse tile details', () => {
 	const renderBox = (b: GateBox) =>
 		render(RolloutNeighbourhood, { props: { hood: { focus, upstream: [], downstream: [], gates: [b], heldLinks: 0, total: 1, holding: 1, heldBuilds: ['b2'] } as unknown as Hood } }).container;
 
-	test('a holding window draws its shut hours in held ink, the now tick held, and the words on the held line', () => {
+	test('a holding window is the film tile (name and held mark, no day bar) with the words on the held line', () => {
 		const c = renderBox(winBox({}));
 		const tile = c.querySelector('[data-hood-link="upstream"]');
 		expect(tile?.getAttribute('data-gate-type')).toBe('window');
-		expect(tile?.querySelector('[data-window-bar] .gh-bar-shut')).not.toBeNull();
-		expect(tile?.querySelector('[data-window-bar] .gh-bar-now')).toHaveClass('gh-bar-now--held');
+		expect(tile?.querySelector('[data-window-bar]')).toBeNull();
+		expect(tile?.querySelector('[data-gate-mark]')?.getAttribute('data-gate-mark')).toBe('held');
 		expect(tile?.querySelector('[data-gate-release]')?.textContent?.trim()).toBe('Closed · opens Mon 09:00 UTC');
 	});
 
-	test('a passing window draws the bar with no shut spans and no caption line (the words are in the title)', () => {
+	test('a passing window is its name and the passed mark, no caption line (the words are in the title)', () => {
 		const c = renderBox(winBox({ state: 'clear', held: [], window: { action: 'Allow', timezone: 'UTC', rules: [{}], active: true, when: 'Fri 18:00 UTC' } }));
 		const tile = c.querySelector('[data-hood-link="upstream"]');
-		expect(tile?.querySelector('[data-window-bar]')).not.toBeNull();
-		expect(tile?.querySelector('.gh-bar-shut')).toBeNull();
+		expect(tile?.querySelector('[data-window-bar]')).toBeNull();
+		expect(tile?.querySelector('[data-gate-mark]')?.getAttribute('data-gate-mark')).toBe('passed');
+		expect(tile?.querySelector('[data-mark-passed]')).not.toBeNull();
 		expect(tile?.querySelector('[data-gate-release]')).toBeNull();
 		expect(tile?.getAttribute('title')).toContain('Open · closes Fri 18:00 UTC');
 	});

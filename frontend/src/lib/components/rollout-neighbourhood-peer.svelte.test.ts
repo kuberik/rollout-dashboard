@@ -47,7 +47,7 @@ describe('Gates peer tile, checkout-api prod-us-east-2 (home-incident)', () => {
 		const done = { ...card, bakeStatus: 'Succeeded', statusKey: 'succeeded', stuck: null, held: false } as typeof card;
 		const el = renderTile(new Map([['prod-us-east-2', done]]));
 		expect(el?.getAttribute('data-gate-type')).toBe('promotion');
-		expect(el?.querySelector('[data-gate-mark]')?.getAttribute('data-gate-mark')).toBe('newest');
+		expect(el?.querySelector('[data-gate-mark]')?.getAttribute('data-gate-mark')).toBe('passed');
 		expect(el?.querySelector('[data-gate-release]')).toBeNull();
 		expect(tileText(new Map([['prod-us-east-2', done]]))).not.toContain('Nothing held');
 	});

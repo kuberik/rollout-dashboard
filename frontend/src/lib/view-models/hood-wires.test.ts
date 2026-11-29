@@ -18,7 +18,6 @@ import {
 	narrowWires,
 	compactWires,
 	COMPACT_SPINE_INSET,
-	SPINE_X,
 	wideWires,
 	type Rect,
 	type WireIn
@@ -109,17 +108,23 @@ describe('ports: wires leave and enter at a box’s title row, the tip on the pa
 		expect(endOf(w.d)).toEqual(w.tip);
 	});
 
-	it('narrow: upstream runs down the spine onto the focus ring; downstream turns right into each box at its port', () => {
+	it('narrow: upstream is one short centre trunk from the stack onto the focus; downstream turns right into each box at its port', () => {
 		const f = { ...rect(16, 300, 300, 90), port: 326 };
 		const u: WireIn = { key: 'u', state: 'clear', rect: rect(16, 40, 300, 60), port: 66 };
+		const u2: WireIn = { key: 'u2', state: 'blocked', rect: rect(16, 112, 300, 60), port: 138 };
 		const d: WireIn = { key: 'd', state: 'clear', rect: rect(16, 420, 300, 60), port: 446 };
-		const ws = narrowWires(f, [u], [d]);
+		const ws = narrowWires(f, [u, u2], [d]);
 		const wu = ws.find((w) => w.key === 'u')!;
+		const wu2 = ws.find((w) => w.key === 'u2')!;
 		const wd = ws.find((w) => w.key === 'd')!;
-		expect(startOf(wu.d)).toEqual([16, 66.5]);
-		expect(wu.tip).toEqual([SPINE_X + 0.5, 300 - FOCUS_RING]);
+		// both upstream wires are the same trunk: the stack's bottom (172) down the focus's centre line to its top edge
+		expect(startOf(wu.d)).toEqual([166.5, 172]);
+		expect(wu.d).toBe(wu2.d);
+		expect(wu.tip).toEqual([166.5, 300 - FOCUS_RING]);
 		expect(endOf(wu.d)).toEqual(wu.tip);
-		expect(startOf(wd.d)).toEqual([SPINE_X + 0.5, 390 + FOCUS_RING]);
+		// the held one paints last, so the shared trunk reads held
+		expect(ws.indexOf(wu2)).toBeGreaterThan(ws.indexOf(wu));
+		expect(startOf(wd.d)).toEqual([16 + COMPACT_SPINE_INSET + 0.5, 390 + FOCUS_RING]);
 		expect(wd.tip).toEqual([16, 446.5]);
 	});
 });

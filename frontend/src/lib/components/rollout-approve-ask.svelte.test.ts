@@ -36,24 +36,20 @@ const hood = { focus, upstream: [], downstream: [], gates: [gate], heldLinks: 0,
 const tile = (approveAsk: ApprovalTarget | typeof ASK_LOADING | null) => render(RolloutNeighbourhood, { props: { hood, approveAsk } }).container;
 
 describe('the held approval tile', () => {
-	test('a target says "Needs you" and carries Approve', () => {
+	test('a target carries Approve in the one row, where the approver\'s avatar will be (film Gates chapter), and no line', () => {
 		const c = tile(target());
-		expect(c.textContent).toContain('Needs you');
 		expect(c.querySelectorAll('[data-approve-open]')).toHaveLength(1);
 		expect(c.querySelector('[data-hood-link]')?.tagName).toBe('DIV');
-		// always two lines: row 1 (glyph, name, mark) + the h-7 line holding the release text and, on its right, Approve
-		expect(c.querySelector('[data-approval-row] [data-approve-open]')).toBeNull();
-		const line = c.querySelector('[data-approve-open]')?.closest('.gh-line');
-		expect(line).toHaveClass('h-7');
-		expect(line?.querySelector('[data-gate-release]')).not.toBeNull();
-		expect(c.querySelector('[data-gate-release]')?.textContent?.trim()).toBe('Needs you');
-	});
-	test('loading says the neutral words, no Approve, and reserves the button box (h-7)', () => {
-		const c = tile(ASK_LOADING);
-		expect(c.querySelector('[data-gate-release]')?.textContent?.trim()).toBe('Needs approval');
+		// one row: glyph, name, Approve, mark — the button is the call to act, so there is no release line under it
+		expect(c.querySelector('[data-approval-row] [data-approve-open]')).not.toBeNull();
+		expect(c.querySelector('[data-gate-release]')).toBeNull();
 		expect(c.textContent).not.toContain('Needs you');
+	});
+	test('loading reserves the button box (h-7) in the row, no Approve, no line', () => {
+		const c = tile(ASK_LOADING);
+		expect(c.querySelector('[data-gate-release]')).toBeNull();
 		expect(c.querySelector('[data-approve-open]')).toBeNull();
-		expect(c.querySelectorAll('[data-approve-slot]')).toHaveLength(1);
+		expect(c.querySelectorAll('[data-approval-row] [data-approve-slot]')).toHaveLength(1);
 		expect(c.querySelector('[data-approve-slot]')).toHaveClass('h-7');
 	});
 	test("null: no Approve, no reserve; a dashed \"can't approve\" slot, and the tile itself is the docs link (no glyph, no drawn fake button)", () => {

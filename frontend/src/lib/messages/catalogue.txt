@@ -1197,7 +1197,6 @@ lib/components/RolloutHeaderFlows.svelte	code	… · Check restarted
 lib/components/RolloutHeaderFlows.svelte	code	Failed to retry
 lib/components/RolloutHeaderFlows.svelte	code	Retry started
 lib/components/RolloutHeaderFlows.svelte	text	View logs
-lib/components/RolloutNeighbourhood.svelte	text	… … … … … Approved …
 lib/components/RolloutNeighbourhood.svelte	text	… never deployed …
 lib/components/RolloutNeighbourhood.svelte	text	… runs
 lib/components/RolloutNeighbourhood.svelte	text	· waits for …
@@ -1217,6 +1216,7 @@ lib/components/RolloutNeighbourhood.svelte	text	held here
 lib/components/RolloutNeighbourhood.svelte	code	Holding …
 lib/components/RolloutNeighbourhood.svelte	code	Needs …
 lib/components/RolloutNeighbourhood.svelte	code	Needs a newer version
+lib/components/RolloutNeighbourhood.svelte	text	Needs approval
 lib/components/RolloutNeighbourhood.svelte	code	Not in effect
 lib/components/RolloutNeighbourhood.svelte	code	Not passing
 lib/components/RolloutNeighbourhood.svelte	text	not visible
@@ -1227,7 +1227,6 @@ lib/components/RolloutNeighbourhood.svelte	text	Skipped once for
 lib/components/RolloutNeighbourhood.svelte	code	Starts …
 lib/components/RolloutNeighbourhood.svelte	text	This rollout
 lib/components/RolloutNeighbourhood.svelte	code	Until the pin is cleared
-lib/components/RolloutNeighbourhood.svelte	title	Waiting for your approval
 lib/components/RolloutNeighbourhood.svelte	code	Waits on …
 lib/components/RolloutNeighbourhood.svelte	title	You can't approve this build here
 lib/components/RolloutTabHeader.svelte	title	Open app …
@@ -2353,6 +2352,7 @@ routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	Th
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	title	This deploy
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	headline	This rollout does not exist
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	text	… … … not holding …
+routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	text	… / … passed
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	text	… A health check is failing, but there is no newer build for it to hold back. … A health check is still pending, but there is no newer build for it to hold back. … … … … … Its health checks are passing. … A gate — an approval, a deploy window, a dependency or a health check — holds a build until its rule passes. …
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	code	… held elsewhere
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	code	… held here
@@ -2372,13 +2372,11 @@ routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	text	No gates on
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	text	No other service waits on this app.
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	code	none held here
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	code	none held now
-routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	text	Nothing is holding this rollout. … … .
-routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	code	Nothing promotes itself here until … clears this build.
-routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	code	Nothing promotes itself here until … deploys this build.
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	title	Open … and see this same relation from its side
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	title	Open the … rollout
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	text	Other environments
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	sentence	Rules couldn't be loaded, so the dashboard can't tell what holds this rollout or what waits on it.
+routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	title	Rules on this rollout this build has passed
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	verdictTitle	Services, in any environment of this app, that wait on a contract it provides
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	text	Skipped by …
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	headline	This rollout does not exist

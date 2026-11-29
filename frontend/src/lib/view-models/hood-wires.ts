@@ -61,10 +61,8 @@ export type Wire = {
 	tip: [number, number];
 };
 
-/** The focus box's ring, outside its border (`ring-2`). */
-export const FOCUS_RING = 2;
-/** Spine x in the narrow layout: 12 px in, so it meets the focus on the flat of its top edge, past the 8 px corner (AD r1 #2). */
-export const SPINE_X = 12;
+/** The focus box's ring outside its border: none since the film Gates chapter (2026-11-29) drew the focus as a plain card, so a wire meets its border. */
+export const FOCUS_RING = 0;
 export { CORNER };
 
 const portOf = (r: Rect & { port?: number }) => r.port ?? r.top + r.height / 2;
@@ -124,41 +122,33 @@ function spineRight(sx: number, startY: number, y: number, tipX: number): string
  * down a spine `COMPACT_SPINE_INSET` px inside the focus's left edge and turn right into each box's port (the narrow layout's shape).
  */
 export function compactWires(focus: Focus, up: WireIn[], down: WireIn[]): Wire[] {
-	const out = upstreamInto(focus, up);
+	return paintOrder([...upstreamInto(focus, up), ...downUnder(focus, down)]);
+}
+
+/** Downstream boxes UNDER the focus: a spine `COMPACT_SPINE_INSET` px inside its left edge, turning right into each box's port. */
+function downUnder(focus: Focus, down: WireIn[]): Wire[] {
 	const sx = crisp1(focus.left + COMPACT_SPINE_INSET);
 	const start = focus.bottom + FOCUS_RING;
-	for (const w of down) {
+	return down.map((w) => {
 		const y = crisp1(portOf({ ...w.rect, port: w.port }));
-		out.push(
-			wire(w.key, w.state, spineRight(sx, start, y, w.rect.left), [w.rect.left, y], 'right')
-		);
-	}
-	return paintOrder(out);
+		return wire(w.key, w.state, spineRight(sx, start, y, w.rect.left), [w.rect.left, y], 'right');
+	});
 }
 
 /**
- * Narrow layout: the layers stack, and a spine at `SPINE_X` carries every
- * wire. Upstream: box's left edge at its port → spine → down to the focus's
- * ring (chevron pointing down). Downstream: from below the ring → spine →
- * right into the box's port.
+ * Narrow layout (film Gates chapter, phone, 2026-11-29): the layers stack full width. Every upstream wire is the ONE short centre
+ * trunk from the bottom of the "Gated by" stack straight down to the focus's top edge (each link keeps its own keyed wire, so a held
+ * one paints over the rest and colours the trunk); the downstream column hangs off the focus exactly as in the compact layout.
  */
 export function narrowWires(focus: Focus, up: WireIn[], down: WireIn[]): Wire[] {
 	const out: Wire[] = [];
-	const sx = crisp1(SPINE_X);
-	const tipY = focus.top - FOCUS_RING;
-	for (const w of up) {
-		const y = crisp1(portOf({ ...w.rect, port: w.port }));
-		const r = Math.max(0, Math.min(CORNER, w.rect.left - sx, tipY - y));
-		const d = svgPath('M', w.rect.left, y, 'H', sx + r, ...arc(r, sx, y + r, false), 'V', tipY);
-		out.push(wire(w.key, w.state, d, [sx, tipY], 'down'));
+	if (up.length) {
+		const cx = crisp1(focus.left + focus.width / 2);
+		const tipY = focus.top - FOCUS_RING;
+		const from = Math.max(...up.map((w) => w.rect.bottom));
+		for (const w of up) out.push(wire(w.key, w.state, svgPath('M', cx, from, 'V', tipY), [cx, tipY], 'down'));
 	}
-	const start = focus.bottom + FOCUS_RING;
-	for (const w of down) {
-		const y = crisp1(portOf({ ...w.rect, port: w.port }));
-		out.push(
-			wire(w.key, w.state, spineRight(sx, start, y, w.rect.left), [w.rect.left, y], 'right')
-		);
-	}
+	out.push(...downUnder(focus, down));
 	return paintOrder(out);
 }
 
