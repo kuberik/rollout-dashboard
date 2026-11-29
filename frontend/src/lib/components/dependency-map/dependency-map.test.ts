@@ -76,6 +76,19 @@ describe('dependency map model (folded from the RolloutGraph)', () => {
 		for (const e of m.edges.filter((x) => x.held)) expect(e.need).toBe('~3.1.0');
 		for (const e of m.edges.filter((x) => !x.held)) expect(e.need).toBeNull();
 	});
+	it('a satisfied edge carries the range the consumer deployed (requires[contract]) only when every place agrees; held edges none', () => {
+		const g = graphOf(['a', 'b', 'c'], [{ provider: 'a', consumer: 'b' }, { provider: 'a', consumer: 'c' }, { provider: 'b', consumer: 'c' }], (c, p, env) => c === 'c' && p === 'b' && env === 'prod');
+		for (const e of g.edges) e.state = e.state === 'blocked' ? 'blocked' : 'clear';
+		// b asks ^1.0.0 everywhere; c asks ^1.0.0 of a in dev/staging but ~1.2.0 in prod (disagree -> no pill)
+		const m = buildDepsModel({ graph: g, rangeOf: (e) => (e.to.includes('/b-') ? '^1.0.0' : e.to.includes('prod') ? '~1.2.0' : '^1.0.0') });
+		const by = (id: string) => m.edges.find((e) => e.id === id)!;
+		expect(by('a>b').range).toBe('^1.0.0');
+		expect(by('a>c').range).toBeNull();
+		expect(by('b>c').held).toBe(true);
+		expect(by('b>c').range).toBeNull();
+		// no rangeOf (no requires on the deployed release): no pill
+		expect(buildDepsModel({ graph: g }).edges.every((e) => !e.range)).toBe(true);
+	});
 	it('promotion edges stay inside a node: only contract edges are wires', () => {
 		const g = graphOf(['a', 'b'], [{ provider: 'a', consumer: 'b' }], () => false);
 		g.edges.push({ ...g.edges[0], key: 'p', from: '/b-dev/b', to: '/b-staging/b', writer: 'promotion', state: 'blocked', contract: null });

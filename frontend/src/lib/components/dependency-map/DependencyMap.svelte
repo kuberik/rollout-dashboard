@@ -14,7 +14,7 @@
 	 * Motion: the fit on load is settled (nothing moves on first paint); only a person's tap, zoom or button moves the camera or the cards.
 	 */
 	import { untrack, tick } from 'svelte';
-	import { MinusOutline, PlusOutline, ExpandOutline } from 'flowbite-svelte-icons';
+	import { MinusOutline, PlusOutline, ExpandOutline, SearchOutline } from 'flowbite-svelte-icons';
 	import HeldGlyph from '$lib/components/HeldGlyph.svelte';
 	import Viewport from './DependencyMapViewport.svelte';
 	import Node from './DependencyMapNode.svelte';
@@ -28,14 +28,29 @@
 	let {
 		model,
 		focus: wanted = [],
-		openHref
+		openHref,
+		query = '',
+		onquery
 	}: {
 		model: DepsModel;
 		/** the services a person searched for (`?q=` matches): the map opens centred on them */
 		focus?: readonly string[];
 		/** a service's page */
 		openHref?: (service: string) => string | null;
+		/** the search field's text (the page's `?q=`); the map is already narrowed to it */
+		query?: string;
+		/** a person typed in the search field: the page writes `?q=` (replaceState) and hands back the narrowed model */
+		onquery?: (q: string) => void;
 	} = $props();
+
+	/** the field's own text: it follows `query` when the address changes from outside, never the echo of what was just typed */
+	let draft = $state(untrack(() => query));
+	$effect(() => {
+		const q = query;
+		untrack(() => {
+			if (q.trim() !== draft.trim()) draft = q;
+		});
+	});
 
 	const byId = $derived(new Map(model.nodes.map((n) => [n.id, n])));
 	/** the initial centre: the best search match (a held one first), else the blocker that holds the most consumers (the banner's) */
@@ -99,8 +114,11 @@
 			const k = phoneK(b, view.w);
 			return { k, x: (view.w - b.w * k) / 2 - b.x * k, y: PH_PAD + 64 - b.y * k };
 		}
-		const pad = 48;
-		const whole = Math.min((view.w - 2 * pad) / b.w, (view.h - 2 * pad) / b.h);
+		// the whole estate at the floor with a 48px margin; failing that, with 24px (one dot) before the map opens cut (a 17-service
+		// estate under the banner at 1440 x 900 fits whole only this way, as the film shows it)
+		const fitsAt = (p: number) => Math.min((view.w - 2 * p) / b.w, (view.h - 2 * p) / b.h);
+		const pad = fitsAt(48) >= MIN_K || fitsAt(24) < MIN_K ? 48 : 24;
+		const whole = fitsAt(pad);
 		if (whole >= MIN_K || !focal) return fitView(b, view, { padding: pad, minZoom: MIN_K, maxZoom: MAX_K });
 		// too big for the floor: open at MIN_K. Per axis: the estate centred when it fits, else its start; the focal neighbourhood is
 		// always in view (centred on that axis when the start would leave it out), and the drawing's edge never leaves a gap.
@@ -155,6 +173,7 @@
 	$effect(() => {
 		const w = size.w;
 		const h = size.h;
+		if (!model.nodes.length) return;
 		const b = layout.bounds;
 		if (!w || !h || userHold) return;
 		untrack(() => {
@@ -264,17 +283,20 @@
 	// ---- the gate chips: a held contract is the CONSUMER's gate (the RolloutGate sits on it), so its chip sits at the consumer's door,
 	// on the wire it sends out, naming the range its held build asks (`^6.0.0`, the film's pill). Every wire leaving a consumer starts at
 	// one gate point, so the chip is drawn there once per range and the held wire itself runs amber to the dependency it waits for.
-	type Chip = { id: string; x: number; y: number; w: number; h: number; text: string; consumer: string; providers: string[] };
+	// A SATISFIED contract whose consumer's deployed release declares a range (`requires[contract]`) gets the same pill in the success
+	// hue with a check: the range it asked and got (film 42.7 s: `^6.0.0` once payments-svc ships 6.0.0). Held pills stack first.
+	type Chip = { id: string; x: number; y: number; w: number; h: number; text: string; consumer: string; providers: string[]; ok: boolean };
 	const chips = $derived.by((): Chip[] => {
 		const out: Chip[] = [];
 		const byKey = new Map<string, Chip>();
 		const queued = new Map<string, number>();
-		for (const e of folded.model.edges) {
-			if (!e.held) continue;
+		const pills = [...folded.model.edges.filter((e) => e.held), ...folded.model.edges.filter((e) => !e.held && e.range)];
+		for (const e of pills) {
 			const g = layout.gates.get(e.consumer);
 			if (!g) continue;
-			const text = e.need ?? e.contract ?? 'held';
-			const key = `${e.consumer}|${text}`;
+			const ok = !e.held;
+			const text = ok ? e.range! : (e.need ?? e.contract ?? 'held');
+			const key = `${e.consumer}|${ok ? 'ok' : 'held'}|${text}`;
 			const had = byKey.get(key);
 			if (had) {
 				had.providers.push(e.provider);
@@ -285,8 +307,8 @@
 			const n = queued.get(e.consumer) ?? 0;
 			queued.set(e.consumer, n + 1);
 			const c: Chip = phone
-				? { id: e.id, x: g.x + (n ? (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (w + 6) : 0), y: g.y + 8 + h / 2, w, h, text, consumer: e.consumer, providers: [e.provider] }
-				: { id: e.id, x: g.x + 12 + w / 2, y: g.y + n * (h + 6), w, h, text, consumer: e.consumer, providers: [e.provider] };
+				? { id: e.id, x: g.x + (n ? (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (w + 6) : 0), y: g.y + 8 + h / 2, w, h, text, consumer: e.consumer, providers: [e.provider], ok }
+				: { id: e.id, x: g.x + 12 + w / 2, y: g.y + n * (h + 6), w, h, text, consumer: e.consumer, providers: [e.provider], ok };
 			byKey.set(key, c);
 			out.push(c);
 		}
@@ -301,6 +323,7 @@
 </script>
 
 <div class="dm-host" bind:this={host} data-map-orient={phone ? 'tb' : 'lr'} data-map-folded={folded.clusters.size} data-map-held={heldCount}>
+	{#if model.nodes.length}
 	<Viewport bind:camera bind:size glide={pressGlide} limits={LIM} height={phoneH} onuser={() => ((userHold = true), (pressGlide = false))} onbackground={() => (sel = null)} onescape={() => (sel = null)}>
 		<svg class="dm-wires" class:dm-away={wiresAway} width={W} height={H} aria-hidden="true">
 			{#each folded.model.edges as e (e.id)}
@@ -334,15 +357,21 @@
 		{#each chips as c (c.id)}
 			<span
 				class="dm-chip"
+				class:dm-chip-ok={c.ok}
 				class:dm-chip-phone={phone}
 				class:dm-away={wiresAway}
 				class:dm-wire-dim={!!focusId && c.consumer !== focusId && !c.providers.includes(focusId)}
 				style="left:{c.x - c.w / 2}px;top:{c.y - c.h / 2}px;width:{c.w}px;height:{c.h}px"
 				data-map-gate={c.id}
 				data-consumer={c.consumer}
-				title="Held: needs {c.text}"
+				data-map-gate-state={c.ok ? 'satisfied' : 'held'}
+				title="{c.ok ? 'Satisfied' : 'Held'}: needs {c.text}"
 			>
-				<HeldGlyph size={phone ? 12 : 16} class="dm-chip-mark" />
+				{#if c.ok}
+					<svg class="dm-chip-mark dm-chip-check" width={phone ? 12 : 16} height={phone ? 12 : 16} viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				{:else}
+					<HeldGlyph size={phone ? 12 : 16} class="dm-chip-mark" />
+				{/if}
 				<span class="dm-chip-text">{c.text}</span>
 			</span>
 		{/each}
@@ -353,14 +382,47 @@
 					{#if selHref}<a class="nav-link dm-pick-open !py-0" href={selHref}>Open ›</a>{/if}
 				</div>
 			{/if}
-			<div class="dm-tools" data-map-overlay>
-				<button type="button" class="btn btn-secondary btn-sm btn-icon" aria-label="Zoom out" onclick={() => zoomBy(1 / 1.25)}><MinusOutline class="h-4 w-4" /></button>
-				<button type="button" class="btn btn-secondary btn-sm btn-icon" aria-label="Zoom in" onclick={() => zoomBy(1.25)}><PlusOutline class="h-4 w-4" /></button>
-				<button type="button" class="btn btn-secondary btn-sm btn-icon" aria-label="Fit the map" onclick={fitAll}><ExpandOutline class="h-4 w-4" /></button>
-			</div>
+			{@render tools(true)}
 		{/snippet}
 	</Viewport>
+	{:else}
+		<!-- nothing matches the search: the ground and the tools stay (the field keeps focus), the map says so in one line -->
+		<div class="dm-empty" data-deps-canvas>
+			{@render tools(false)}
+			<p class="t-meta dm-empty-note">No service matches “{query.trim()}”.</p>
+		</div>
+	{/if}
 </div>
+
+<!-- the map's tools, floating top-left (film chip style): search the services, then zoom out / in / fit beside it -->
+{#snippet tools(live: boolean)}
+	<div class="dm-tools" data-map-overlay>
+		<label class="dm-search">
+			<SearchOutline class="dm-search-ic h-4 w-4" aria-hidden="true" />
+			<span class="sr-only">Search services</span>
+			<input
+				type="search"
+				class="dm-search-input"
+				placeholder="Search services"
+				autocomplete="off"
+				spellcheck="false"
+				data-map-search
+				bind:value={draft}
+				oninput={() => onquery?.(draft)}
+				onkeydown={(e) => {
+					if (e.key === 'Escape' && draft) {
+						e.stopPropagation();
+						draft = '';
+						onquery?.('');
+					}
+				}}
+			/>
+		</label>
+		<button type="button" class="btn btn-secondary btn-sm btn-icon dm-tool" aria-label="Zoom out" disabled={!live} onclick={() => zoomBy(1 / 1.25)}><MinusOutline class="h-4 w-4" /></button>
+		<button type="button" class="btn btn-secondary btn-sm btn-icon dm-tool" aria-label="Zoom in" disabled={!live} onclick={() => zoomBy(1.25)}><PlusOutline class="h-4 w-4" /></button>
+		<button type="button" class="btn btn-secondary btn-sm btn-icon dm-tool" aria-label="Fit the map" disabled={!live} onclick={fitAll}><ExpandOutline class="h-4 w-4" /></button>
+	</div>
+{/snippet}
 
 <style>
 	.dm-host {
@@ -435,6 +497,12 @@
 		pointer-events: none;
 		transition: opacity 160ms ease;
 	}
+	/* satisfied: the same pill in the success hue (tint, line, ink), a check for the mark; the wire stays neutral (healthy spends no line) */
+	.dm-chip-ok {
+		border-color: var(--k-success-line);
+		background: var(--k-success-tint);
+		color: var(--k-success-fg);
+	}
 	.dm-chip :global(.dm-chip-mark) {
 		flex: none;
 	}
@@ -456,7 +524,7 @@
 	.dm-pick {
 		position: absolute;
 		left: 16px;
-		top: 16px;
+		bottom: 16px;
 		max-width: calc(100% - 32px);
 		display: inline-flex;
 		align-items: center;
@@ -473,18 +541,92 @@
 		font-weight: 600;
 		white-space: nowrap;
 	}
+	/* the tools: one row, top-left over the map. The search is the film's chip (a pill on the surface, hairline, overlay shadow); the
+	   zoom buttons are the product's secondary icon buttons at the same 32px height, 4px apart, 8px after the field */
 	.dm-tools {
 		position: absolute;
-		right: 16px;
-		bottom: 16px;
-		display: inline-flex;
+		left: 16px;
+		top: 16px;
+		display: flex;
+		align-items: center;
 		gap: 4px;
 	}
+	.dm-search {
+		position: relative;
+		display: flex;
+		align-items: center;
+		width: 240px;
+		height: 32px;
+		margin-right: 4px;
+		border: 1px solid var(--k-line);
+		border-radius: 999px;
+		background: var(--k-surface);
+		box-shadow: var(--k-shadow-overlay);
+		color: var(--k-fg-subtle);
+		cursor: text;
+	}
+	.dm-search:focus-within {
+		border-color: var(--k-fg-subtle);
+	}
+	.dm-search :global(.dm-search-ic) {
+		position: absolute;
+		left: 12px;
+		pointer-events: none;
+	}
+	.dm-search-input {
+		width: 100%;
+		height: 100%;
+		padding: 0 14px 0 36px;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--k-fg);
+		font-size: 14px;
+		line-height: 20px;
+		outline: none;
+		user-select: text;
+		-webkit-user-select: text;
+	}
+	.dm-search-input::placeholder {
+		color: var(--k-fg-subtle);
+	}
+	.dm-search-input:focus {
+		box-shadow: none;
+	}
+	.dm-tool {
+		box-shadow: var(--k-shadow-overlay);
+	}
+	.dm-empty {
+		position: relative;
+		height: 100%;
+		min-height: 240px;
+		background-color: var(--k-ground);
+		background-image: radial-gradient(circle, var(--k-line) 1px, transparent 1.2px);
+		background-size: 24px 24px;
+	}
+	.dm-empty-note {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 45%;
+		text-align: center;
+		color: var(--k-fg-subtle);
+	}
 	@media (max-width: 639.98px) {
+		/* phones: the field takes the row, the three zoom buttons sit after it; every target 44px */
 		.dm-tools {
-			top: 12px;
-			bottom: auto;
+			left: 12px;
 			right: 12px;
+			top: 12px;
+		}
+		.dm-search {
+			flex: 1 1 auto;
+			width: auto;
+			min-width: 0;
+			height: 44px;
+		}
+		.dm-search-input {
+			font-size: 16px;
 		}
 		/* phones: the page scrolls the map, so the picked service's chip rides above the tab bar where the thumb is */
 		.dm-pick {

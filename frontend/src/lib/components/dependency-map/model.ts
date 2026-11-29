@@ -48,6 +48,12 @@ export type DepsEdge = {
 	contract?: string | null;
 	/** held only: the range the held build asks of the provider (`^6.0.0`), as the Gates tab names it */
 	need?: string | null;
+	/**
+	 * satisfied only: the range the consumer's DEPLOYED release declares for this contract (`Rollout.status.history[0].version.requires
+	 * [spec.contract]`), drawn as the film's green pill. Set only when every place of the pair agrees on one range; otherwise null (never
+	 * half a relation).
+	 */
+	range?: string | null;
 };
 export type DepsModel = {
 	/** every held rollout (`heldRollouts(graph)`), drawn or not: the map's rollup, the banner's number */
@@ -77,9 +83,11 @@ export type MapInputs = {
 	markOf?: (n: GraphNode) => CellMark;
 	/** the range a held contract edge's own build asks (the page's `heldRequirement`, the Gates tab's reading) */
 	needOf?: (e: GraphEdge) => string | null;
+	/** an open contract edge: the range the consumer's deployed release declares for the contract (`requires[contract]`), or null */
+	rangeOf?: (e: GraphEdge) => string | null;
 };
 
-export function buildDepsModel({ graph, markOf, needOf }: MapInputs): DepsModel {
+export function buildDepsModel({ graph, markOf, needOf, rangeOf }: MapInputs): DepsModel {
 	const held = new Set(heldRollouts(graph).map((n) => n.id));
 	const byName = new Map<string, DepsNode>();
 	const nameOf = new Map<string, string>();
@@ -99,6 +107,8 @@ export function buildDepsModel({ graph, markOf, needOf }: MapInputs): DepsModel 
 		byName.set(g.name, n);
 	}
 	const edgeMap = new Map<string, DepsEdge>();
+	/** per service pair: the ranges its open places declare (undefined = a place declares none) */
+	const ranges = new Map<string, (string | null)[]>();
 	for (const e of graph.edges) {
 		if (e.writer !== 'contract') continue;
 		const provider = nameOf.get(e.from);
@@ -109,8 +119,13 @@ export function buildDepsModel({ graph, markOf, needOf }: MapInputs): DepsModel 
 		if (e.state === 'blocked') {
 			cur.held = true;
 			cur.need = cur.need ?? needOf?.(e) ?? e.requiredVersion ?? null;
-		}
+		} else if (e.state === 'clear') ranges.set(id, [...(ranges.get(id) ?? []), e.providedVersion ? (rangeOf?.(e) ?? null) : null]);
 		edgeMap.set(id, cur);
+	}
+	for (const [id, rs] of ranges) {
+		const cur = edgeMap.get(id)!;
+		const one = new Set(rs);
+		cur.range = !cur.held && one.size === 1 ? ([...one][0] ?? null) : null;
 	}
 	const edges = [...edgeMap.values()];
 	const into = new Map<string, string[]>();

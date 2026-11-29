@@ -212,7 +212,9 @@ import { heldHereGates } from '$lib/view-models/held';
 		const t = setInterval(() => (now = new Date()), 60000);
 		return () => clearInterval(t);
 	});
-	const topBlocker = $derived<LaneBlocker | null>(lanes.blockers[0] ?? null);
+	/** the banner's blocker: the old rail's first row (`buildLanes(...).blockers[0]`, ranked by how many it frees), over the WHOLE estate,
+	 *  so a search that narrows the map never changes the page's one blocking fact (pinned by banner-blocker.svelte.test.ts) */
+	const topBlocker = $derived<LaneBlocker | null>(fullLanes.blockers[0] ?? null);
 	/** No held link and no held cell: the map says "Nothing is held" (REFS pattern 11); approvals alone say "No deploy holds another". */
 	const nothingHeld = $derived(lanes.heldLinks === 0 && [...lanes.cells.values()].every((c) => c.held === 0));
 	/** Calm with held cells (R2-DES-B-5): never "nothing held" beside held marks — name what IS held, counted from the data. */
@@ -402,9 +404,24 @@ import { heldHereGates } from '$lib/view-models/held';
 		return n.build ? 'ok' : 'wait';
 	}
 	/** the film's map: one card per service, folded from the same graph (dependency-map/model.ts) */
-	const mapModel = $derived(buildDepsModel({ graph: full, markOf, needOf }));
+	/** a satisfied contract's range: what the consumer's DEPLOYED release declares for it (`history[0].version.requires[contract]`, the
+	 *  controller's copy of the `com.kuberik.rollout.requires.<contract>` annotation); the map draws it as the film's green pill */
+	function rangeOf(e: GraphEdge): string | null {
+		if (!e.contract) return null;
+		const v = rolloutByNode.get(e.to)?.status?.history?.[0]?.version as { requires?: Record<string, string> } | undefined;
+		return v?.requires?.[e.contract] ?? null;
+	}
+	const mapModel = $derived(buildDepsModel({ graph: full, markOf, needOf, rangeOf }));
 	/** `?q=` narrows the map to the matching services and their neighbours */
 	const mapQ = $derived((page.url.searchParams.get('q') ?? '').trim());
+	/** the map's search field writes `?q=` in place (main's old setFilter pattern: replaceState, keepFocus, noScroll); the other params stay */
+	function setMapQ(q: string) {
+		const sp = new URLSearchParams(page.url.searchParams);
+		if (q.trim()) sp.set('q', q.trim());
+		else sp.delete('q');
+		const qs = sp.toString();
+		void goto(`${page.url.pathname}${qs ? `?${qs}` : ''}${page.url.hash}`, { replaceState: true, keepFocus: true, noScroll: true });
+	}
 	const shownModel = $derived(mapQ ? narrow(mapModel, mapQ) : mapModel);
 	const mapFocus = $derived(mapQ ? shownModel.nodes.filter((n) => n.name.toLowerCase().includes(mapQ.toLowerCase())).map((n) => n.id) : topBlocker ? [topBlocker.node.name] : []);
 
@@ -534,7 +551,7 @@ import { heldHereGates } from '$lib/view-models/held';
 				<AlertPanel
 					severity="pinned"
 					title={`${heldN} rollout${heldN === 1 ? ' is' : 's are'} held by another deploy`}
-					message={`${topBlocker.node.name} in ${colWord(topBlocker.cell.col)} frees the most: ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'} wait on it.`}
+					message={`Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}.`}
 					footnote={lanes.oldestSince ? `Oldest hold ${ageOf(lanes.oldestSince, now)}, newest ${ageOf(lanes.newestSince, now)} ago. ${lanes.heldLinks} of ${lanes.totalLinks} links held.` : undefined}
 				>
 					{#snippet actions()}
@@ -545,11 +562,7 @@ import { heldHereGates } from '$lib/view-models/held';
 		{/if}
 		<!-- THE MAP IS THE PAGE (film Grow chapter): edge to edge under the top bar and beside the sidebar, no card around it -->
 		<div class="dep-map" class:dep-map--banner={heldN > 0 && topBlocker}>
-			{#if shownModel.nodes.length}
-				<DependencyMap model={shownModel} focus={mapFocus} openHref={(n) => href(`/apps/${n}`)} />
-			{:else}
-				<p class="t-meta py-12 text-center text-fg-subtle">No service that depends on another matches “{mapQ}”.</p>
-			{/if}
+			<DependencyMap model={shownModel} focus={mapFocus} openHref={(n) => href(`/apps/${n}`)} query={mapQ} onquery={setMapQ} />
 		</div>
 	{/if}
 </div>
