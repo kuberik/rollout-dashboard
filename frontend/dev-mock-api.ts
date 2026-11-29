@@ -98,6 +98,11 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/deps-large-fixtures')).install(true);
 		resetDemoState();
 	}
+	/** `MOCK_FIXTURES=deps-calm` serves ONLY the film's calm 17-service estate (one held contract) for the dependency map (deps-calm-fixtures.ts). Exclusive, mock only: run it on its own port. */
+	if (fixtureFlags.includes('deps-calm')) {
+		(await import('./src/lib/demo/deps-calm-fixtures')).install(true);
+		resetDemoState();
+	}
 	/** `MOCK_FIXTURES=helm` adds `hello-helm`: HelmReleases in dev, staging and production, one mid-upgrade (helm-fixtures.ts). */
 	if (fixtureFlags.includes('helm')) {
 		(await import('./src/lib/demo/helm-fixtures')).install();

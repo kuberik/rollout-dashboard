@@ -15,6 +15,14 @@ export const extraEnvironments = (): Obj[] => [...hooks.values()].flatMap((h) =>
 export const restampExtra = (r: Obj): void => void hooks.forEach((h) => h.restamp?.(r));
 export const extraDependencies = (): Obj[] => [...hooks.values()].flatMap((h) => h.dependencies?.() ?? []);
 export const extraRollouts = (): Obj[] => [...hooks.values()].flatMap((h) => h.rollouts());
+/**
+ * EXCLUSIVE mode (deps-calm, MOCK ONLY): the list endpoint serves only the opted-in fixtures' rollouts, environments and dependencies,
+ * so an estate whose service names the base mock also uses (checkout-api, payments-svc, ...) is not merged with the base fleet. Off by
+ * default; only a fixture's `install()` (dev-mock-api.ts, dynamic import) turns it on.
+ */
+let exclusive = false;
+export const setExtraExclusive = (on: boolean): void => void (exclusive = on);
+export const extraExclusive = (): boolean => exclusive;
 
 /** rollouts whose `Failed` head must survive the scenario heal (`healRolloutFailures`): the health-failures cases ARE the failure */
 const kept = new Set<string>();
