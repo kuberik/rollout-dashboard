@@ -4691,35 +4691,6 @@
 							-->
 							</Card>
 							{/if}
-							<!-- exp/overview-film (landing thread, 2026-11-29): Resources and Recent events fold into ONE quiet disclosure under the pipeline,
-							     closed by default; raw Kubernetes event text is only ever inside it. A native <details>: keyboard and touch for free. -->
-							<details class="ov-more group overflow-hidden rounded-md border border-line bg-surface" data-overview-details>
-									<!-- AD r1-12: the disclosure wears the card grammar (a 47px header row, 16px icon, right rollup), 44px+ at every width -->
-									<summary class="flex min-h-[47px] cursor-pointer list-none items-center gap-2 px-4 py-3 hover:bg-hover [&::-webkit-details-marker]:hidden">
-										<ChevronRightOutline class="h-4 w-4 shrink-0 text-fg-subtle transition-transform group-open:rotate-90" aria-hidden="true" />
-										<span class="t-card-title text-fg">Details</span>
-										<span class="t-ui-sm ml-auto text-fg-subtle tabular-nums">{managedResourcesKnown ? `${Object.values(filteredManagedResources).flat().length} resources` : ''}{managedResourcesKnown && eventsKnown ? ' · ' : ''}{eventsKnown ? `${(events ?? []).length} events` : ''}</span>
-									</summary>
-								<div class="flex flex-col gap-4 border-t border-line p-4">
-									{#if !managedResourcesKnown}
-										<CardSkeleton titleWidth="w-20" rows={3} rowHeight={28} />
-									{:else}
-										<ResourcesCard
-											{kustomizations}
-											{helmReleases}
-											{helmNotes}
-											{ociRepositories}
-											{filteredManagedResources}
-											{cluster}
-										/>
-									{/if}
-									{#if !eventsKnown}
-										<CardSkeleton titleWidth="w-24" rows={1} rowHeight={36} />
-									{:else}
-										<EventsCard {events} deployedAt={errorCutoff} />
-									{/if}
-								</div>
-							</details>
 						</div>
 						<!--
 						⭐ THE RAIL'S FOUR CARDS RENDER IN THEIR FINAL ORDER FROM FIRST
@@ -4801,6 +4772,37 @@
 							{/if}
 						</div>
 					</div>
+				</div>
+				<div class="mt-4">
+							<!-- exp/overview-film (landing thread, 2026-11-29): Resources and Recent events fold into ONE quiet disclosure, LAST at every width (AD r2-N1: never above Health checks on a phone),
+							     closed by default; raw Kubernetes event text is only ever inside it. A native <details>: keyboard and touch for free. -->
+							<details class="ov-more group overflow-hidden rounded-md border border-line bg-surface" data-overview-details>
+									<!-- AD r1-12: the disclosure wears the card grammar (a 47px header row, 16px icon, right rollup), 44px+ at every width -->
+									<summary class="flex min-h-[47px] cursor-pointer list-none items-center gap-2 px-4 py-3 hover:bg-hover [&::-webkit-details-marker]:hidden">
+										<ChevronRightOutline class="h-4 w-4 shrink-0 text-fg-subtle transition-transform group-open:rotate-90" aria-hidden="true" />
+										<span class="t-card-title text-fg">Details</span>
+										<span class="t-ui-sm ml-auto text-fg-subtle tabular-nums">{[managedResourcesKnown ? Object.values(filteredManagedResources).flat().length : 0, eventsKnown ? (events ?? []).length : 0].map((n, k) => (n ? `${n} ${k ? (n === 1 ? 'event' : 'events') : n === 1 ? 'resource' : 'resources'}` : '')).filter(Boolean).join(' · ')}</span>
+									</summary>
+								<div class="flex flex-col gap-4 border-t border-line p-4">
+									{#if !managedResourcesKnown}
+										<CardSkeleton titleWidth="w-20" rows={3} rowHeight={28} />
+									{:else}
+										<ResourcesCard
+											{kustomizations}
+											{helmReleases}
+											{helmNotes}
+											{ociRepositories}
+											{filteredManagedResources}
+											{cluster}
+										/>
+									{/if}
+									{#if !eventsKnown}
+										<CardSkeleton titleWidth="w-24" rows={1} rowHeight={36} />
+									{:else}
+										<EventsCard {events} deployedAt={errorCutoff} />
+									{/if}
+								</div>
+							</details>
 				</div>
 			{:else}
 				<!-- ⭐ NO DEPLOY YET — §3.15 EMPTY STATE, INSIDE THE CARD THAT WOULD HOLD
@@ -5250,7 +5252,10 @@
 			align-self: center;
 			margin-top: 0;
 		}
-		/* exp/overview-film (AD r1-1): a title is never cut; it takes its column and wraps */
+		/* exp/overview-film (AD r1-1, r2-N2): a title is never cut; with no Deploy button it also takes the deploy column, and wraps only past that */
+		.nb-row:not(:has(.nb-deploy-btn)) :global(.nb-c-title) {
+			grid-column: 3 / 5 !important;
+		}
 		.nb-ledger :global(.nb-c-title) {
 			grid-column: 3;
 			grid-row: 1;

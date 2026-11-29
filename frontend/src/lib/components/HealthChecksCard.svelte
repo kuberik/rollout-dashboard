@@ -273,7 +273,7 @@
 			left the row (glanceable: the word is the state); a failing row still hangs its evidence under itself, never truncated.
 			One row, one position, four looks (decided once at mount, see `order`); a state change flips word, ink and tint in one frame.
 		-->
-		<div class="p-3">
+		<div class="hc-cq p-3">
 		<ul class="hc-list" data-hc-list>
 		{#each order as key (key)}
 			{@const hc = byKey.get(key)}
@@ -331,6 +331,18 @@
 {/if}
 
 <style>
+	.hc-cq {
+		container-type: inline-size;
+	}
+	/* AD r2-N3: a narrow card (a phone) keeps every check on one line: the kind column steps out, the word stays */
+	@container (max-width: 380px) {
+		.hc-line {
+			grid-template-columns: 16px minmax(0, 1fr) auto;
+		}
+		.hc-line :global([data-hc-kind]) {
+			display: none;
+		}
+	}
 	.hc-list {
 		border: 1px solid var(--k-line);
 		border-radius: 6px;

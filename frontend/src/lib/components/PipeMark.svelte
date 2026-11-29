@@ -37,7 +37,7 @@
 		color: #fff;
 	}
 	.pm-todo {
-		box-shadow: inset 0 0 0 1.5px var(--k-line-strong);
+		box-shadow: inset 0 0 0 1.5px var(--k-fg-subtle);
 		background-color: var(--k-surface);
 	}
 	/* an entrance only for a change watched live (`watched`), never on first paint */
