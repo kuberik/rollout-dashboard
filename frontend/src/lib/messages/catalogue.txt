@@ -327,11 +327,14 @@ lib/components/CopyButton.svelte	code	Copy …
 lib/components/CopyButton.svelte	code	Copy … — failed, clipboard blocked
 lib/components/CopyButton.svelte	code	Could not copy …. The browser blocked clipboard access — select the text and copy it manually.
 lib/components/dependency-map/camera.ts	code	translate(…px, …px) scale(…)
+lib/components/dependency-map/DependencyMap.svelte	title	…: needs …
 lib/components/dependency-map/DependencyMap.svelte	code	(prefers-reduced-motion: reduce)
 lib/components/dependency-map/DependencyMap.svelte	code	+… services
 lib/components/dependency-map/DependencyMap.svelte	aria-label	Fit the map
-lib/components/dependency-map/DependencyMap.svelte	title	Held: needs …
+lib/components/dependency-map/DependencyMap.svelte	text	No service matches “ … ”.
 lib/components/dependency-map/DependencyMap.svelte	text	Open ›
+lib/components/dependency-map/DependencyMap.svelte	placeholder	Search services
+lib/components/dependency-map/DependencyMap.svelte	text	Search services
 lib/components/dependency-map/DependencyMap.svelte	code	transform: translate(…px, …px); opacity: …
 lib/components/dependency-map/DependencyMap.svelte	aria-label	Zoom in
 lib/components/dependency-map/DependencyMap.svelte	aria-label	Zoom out
@@ -2193,6 +2196,7 @@ routes/dependencies/+page.svelte	text	… rollout … across … cluster … , a
 routes/dependencies/+page.svelte	code	… rollout… held by another deploy
 routes/dependencies/+page.svelte	code	… serves … here.
 routes/dependencies/+page.svelte	code	… takes nothing newer until … has deployed the next build ….
+routes/dependencies/+page.svelte	code	…${qs ?
 routes/dependencies/+page.svelte	text	A link appears here when an
 routes/dependencies/+page.svelte	code	and picked it
 routes/dependencies/+page.svelte	text	holds one environment until the one before it has deployed a build, or a
@@ -2201,7 +2205,6 @@ routes/dependencies/+page.svelte	code	in the earlier wave
 routes/dependencies/+page.svelte	code	Its next release needs ……. …
 routes/dependencies/+page.svelte	code	needs …${l.needs.length ?
 routes/dependencies/+page.svelte	code	no environment
-routes/dependencies/+page.svelte	text	No service that depends on another matches “ … ”.
 routes/dependencies/+page.svelte	text	Nothing waits on anything
 routes/dependencies/+page.svelte	code	One rollout is held
 routes/dependencies/+page.svelte	text	Open … ›

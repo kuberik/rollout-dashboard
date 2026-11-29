@@ -114,19 +114,29 @@
 			const k = phoneK(b, view.w);
 			return { k, x: (view.w - b.w * k) / 2 - b.x * k, y: PH_PAD + 64 - b.y * k };
 		}
-		// the whole estate at the floor with a 48px margin; failing that, with 24px (one dot) before the map opens cut (a 17-service
-		// estate under the banner at 1440 x 900 fits whole only this way, as the film shows it)
-		const fitsAt = (p: number) => Math.min((view.w - 2 * p) / b.w, (view.h - 2 * p) / b.h);
-		const pad = fitsAt(48) >= MIN_K || fitsAt(24) < MIN_K ? 48 : 24;
-		const whole = fitsAt(pad);
-		if (whole >= MIN_K || !focal) return fitView(b, view, { padding: pad, minZoom: MIN_K, maxZoom: MAX_K });
+		// the whole estate at the floor: margins of 48, then 24, then 16 (one gutter) before the map opens cut. The top margin always
+		// clears the tools row (16 + 32 + 16), so no card opens under the search field. (A 17-service estate under the banner at
+		// 1440 x 900 fits whole only at the last step, as the film shows it.)
+		const TOOLS = 64;
+		const fitIn = (px: number) => {
+			const top = Math.max(px, TOOLS);
+			return { px, top, k: Math.min((view.w - 2 * px) / b.w, (view.h - top - px) / b.h) };
+		};
+		const tried = [48, 24, 16].map(fitIn);
+		const fit = tried.find((t) => t.k >= MIN_K);
+		if (fit || !focal) {
+			const t = fit ?? tried[0];
+			const k = Math.max(MIN_K, Math.min(MAX_K, t.k));
+			return { k, x: (view.w - b.w * k) / 2 - b.x * k, y: t.top + (view.h - t.top - t.px - b.h * k) / 2 - b.y * k };
+		}
+		const pad = 48;
 		// too big for the floor: open at MIN_K. Per axis: the estate centred when it fits, else its start; the focal neighbourhood is
 		// always in view (centred on that axis when the start would leave it out), and the drawing's edge never leaves a gap.
 		const k = MIN_K;
 		const f = boundsOf(layout.nodes, hood(focal));
-		const axis = (v: number, b0: number, bw: number, f0: number, fw: number) => {
-			if (bw * k <= v - 2 * pad) return (v - bw * k) / 2 - b0 * k;
-			const start = pad - b0 * k;
+		const axis = (v: number, b0: number, bw: number, f0: number, fw: number, lead = pad) => {
+			if (bw * k <= v - lead - pad) return lead + (v - lead - pad - bw * k) / 2 - b0 * k;
+			const start = lead - b0 * k;
 			if (start + (f0 + fw) * k <= v - pad) return start;
 			const centred = v / 2 - (f0 + fw / 2) * k;
 			return Math.max(v - pad - (b0 + bw) * k, Math.min(start, centred));
@@ -152,7 +162,7 @@
 			}
 			x = best;
 		}
-		return { k, x, y: axis(view.h, b.y, b.h, f.y, f.h) };
+		return { k, x, y: axis(view.h, b.y, b.h, f.y, f.h, TOOLS) };
 	}
 	function glideTo(c: Camera) {
 		pressGlide = true;
@@ -382,16 +392,16 @@
 					{#if selHref}<a class="nav-link dm-pick-open !py-0" href={selHref}>Open ›</a>{/if}
 				</div>
 			{/if}
-			{@render tools(true)}
 		{/snippet}
 	</Viewport>
 	{:else}
-		<!-- nothing matches the search: the ground and the tools stay (the field keeps focus), the map says so in one line -->
+		<!-- nothing matches the search: the ground stays, the map says so in one line -->
 		<div class="dm-empty" data-deps-canvas>
-			{@render tools(false)}
 			<p class="t-meta dm-empty-note">No service matches “{query.trim()}”.</p>
 		</div>
 	{/if}
+	<!-- the tools sit OUTSIDE the map/empty branch, so the field keeps focus while a search empties the map and fills it again -->
+	{@render tools(model.nodes.length > 0)}
 </div>
 
 <!-- the map's tools, floating top-left (film chip style): search the services, then zoom out / in / fit beside it -->
@@ -545,6 +555,7 @@
 	   zoom buttons are the product's secondary icon buttons at the same 32px height, 4px apart, 8px after the field */
 	.dm-tools {
 		position: absolute;
+		z-index: 2;
 		left: 16px;
 		top: 16px;
 		display: flex;
@@ -594,6 +605,7 @@
 		box-shadow: none;
 	}
 	.dm-tool {
+		flex: none;
 		box-shadow: var(--k-shadow-overlay);
 	}
 	.dm-empty {
