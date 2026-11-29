@@ -1067,7 +1067,8 @@
 		</div>
 		<div class="flex items-center gap-3">
 			{#if !isAutoSelected}
-				<button type="button" onclick={jumpToActive} class="pill">{jumpButton.label}</button>
+				<!-- AD r4-1: inside the 47px header; on a phone the active mark is the way back -->
+				<button type="button" onclick={jumpToActive} class="pill -my-1 whitespace-nowrap max-sm:hidden" data-jump-active>{jumpButton.label}</button>
 			{/if}
 			<!--
 				⛔ U-19 — `STEPS DONE`, NOT THE BARE WORD `done`. (2026-10-08.) Home's
