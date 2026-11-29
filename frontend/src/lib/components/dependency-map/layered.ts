@@ -64,6 +64,8 @@ export type LayeredOpts = {
 	slots?: { n: number; gutter: number };
 	/** r3-deps-centre (lr): centre each separate estate on the widest one instead of keeping them flush in shared columns */
 	centre?: boolean;
+	/** phones (r3): every estate shares one set of rows (packRows), so a separate small estate fills a row instead of standing alone */
+	whole?: boolean;
 	/** extra seeded-shuffle starts for the crossing minimiser (default none: on the folded 39-service estate they found no fewer crossings) */
 	restarts?: number;
 	/** the gap between a waypoint and a card in a tier (default a grid step plus half a card) */
@@ -84,6 +86,78 @@ const snapUp = (v: number, g: number) => Math.ceil(v / g - 1e-9) * g;
 const snap = (v: number, g: number) => Math.round(v / g) * g;
 
 /** tiers: consumers left (0), providers right */
+/**
+ * PHONE ROWS (film Grow, phone depMap PH_POS; exp/overview-film-deps r3). The film's phone packs the estate into a dense grid of
+ * `per` columns shaped to the tall window: dependents on top, every dependency on a lower row, rows full. Tiers by depth leave
+ * half-empty rows (a tier of 4 on 3 columns is 2 + 2) and a lone card where a tier holds one. This is a width-bounded layering
+ * (Coffman-Graham's greedy, by height): row by row, the services whose consumers all sit on rows above are ready; the ones with the
+ * longest chain below them go first (they set the drawing's height), then the ones whose consumer sits on the row just above (short
+ * wires), then the estate's own order. The whole estate shares the rows, so a separate small estate fills a gap instead of standing
+ * alone. Then no card is left alone on a row: a lone card takes a ready neighbour from the row above (one that consumes nothing on
+ * the lone card's row and is consumed by nothing between them), or moves up beside that row when the rule allows.
+ */
+export function packRows(ids: readonly string[], edges: readonly E[], per: number): Map<string, number> {
+	const known = new Set(ids);
+	const es = edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
+	const provs = new Map<string, string[]>(ids.map((id) => [id, []]));
+	const cons = new Map<string, string[]>(ids.map((id) => [id, []]));
+	for (const e of es) (provs.get(e.consumer)!.push(e.provider), cons.get(e.provider)!.push(e.consumer));
+	// height: the longest chain of providers below a service (a cycle is broken where the walk meets it)
+	const hgt = new Map<string, number>();
+	const busy = new Set<string>();
+	const h = (id: string): number => {
+		if (hgt.has(id)) return hgt.get(id)!;
+		if (busy.has(id)) return 0;
+		busy.add(id);
+		let v = 0;
+		for (const p of provs.get(id)!) v = Math.max(v, h(p) + 1);
+		busy.delete(id);
+		hgt.set(id, v);
+		return v;
+	};
+	ids.forEach(h);
+	const order = new Map(ids.map((id, i) => [id, i]));
+	const row = new Map<string, number>();
+	let r = 0;
+	while (row.size < ids.length) {
+		const ready = ids.filter((id) => !row.has(id) && cons.get(id)!.every((c) => row.has(c) && row.get(c)! < r));
+		// a cycle (never in the product) would leave nothing ready: take the first unplaced one
+		const pool = ready.length ? ready : [ids.find((id) => !row.has(id))!];
+		const near = (id: string) => (cons.get(id)!.some((c) => row.get(c) === r - 1) ? 0 : 1);
+		pool.sort((a, b) => h(b) - h(a) || near(a) - near(b) || order.get(a)! - order.get(b)!);
+		for (const id of pool.slice(0, per)) row.set(id, r);
+		r++;
+	}
+	// no card alone on a row
+	const at = (k: number) => ids.filter((id) => row.get(id) === k);
+	const rows = () => Math.max(-1, ...row.values()) + 1;
+	for (let k = 0; k < rows(); k++) {
+		const here = at(k);
+		if (here.length !== 1 || ids.length < 2) continue;
+		const lone = here[0];
+		const tied = (id: string) => provs.get(lone)!.includes(id) || cons.get(lone)!.includes(id);
+		// a neighbour comes to it from the nearest row that can spare one (keeps two), when every rule still holds on row k:
+		// its consumers above k, its providers below k
+		const donors = ids
+			.filter((id) => row.get(id) !== k && at(row.get(id)!).length > 2 && !tied(id))
+			.filter((id) => cons.get(id)!.every((c) => row.get(c)! < k) && provs.get(id)!.every((p) => row.get(p)! > k))
+			.sort((a, b) => Math.abs(row.get(a)! - k) - Math.abs(row.get(b)! - k) || h(a) - h(b) || order.get(b)! - order.get(a)!);
+		if (donors.length) {
+			row.set(donors[0], k);
+			continue;
+		}
+		// or the lone card joins the nearest row with room where it may sit (below its consumers, above its providers)
+		const homes = [...Array(rows()).keys()]
+			.filter((j) => j !== k && at(j).length >= 1 && at(j).length < per)
+			.filter((j) => cons.get(lone)!.every((c) => row.get(c)! < j) && provs.get(lone)!.every((p) => row.get(p)! > j))
+			.sort((a, b) => Math.abs(a - k) - Math.abs(b - k));
+		if (homes.length) row.set(lone, homes[0]);
+	}
+	// close the gaps a move left (a row emptied)
+	const used = [...new Set(row.values())].sort((a, b) => a - b);
+	return new Map(ids.map((id) => [id, used.indexOf(row.get(id)!)]));
+}
+
 export function tiersOf(ids: readonly string[], edges: readonly E[]): Map<string, number> {
 	const provs = new Map<string, string[]>();
 	const cons = new Map<string, string[]>();
@@ -189,7 +263,7 @@ export function layeredLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		while (q.length) for (const u of adj.get(q.pop()!)!) if (!comp.has(u)) (comp.set(u, k), q.push(u));
 		k++;
 	}
-	if (k < 2) return oneLayout(m, o);
+	if (k < 2 || o.whole) return oneLayout(m, o);
 	const G = o.grid ?? GRID;
 	const groups = [...Array(k).keys()].map((c) => ids.filter((id) => comp.get(id) === c));
 	const focalC = o.focal ? comp.get(o.focal) : undefined;

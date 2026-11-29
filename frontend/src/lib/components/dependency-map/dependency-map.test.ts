@@ -3,10 +3,11 @@
  * r3, the service model folded from main's RolloutGraph, and the geometry that keeps names whole and text over the 11px floor.
  */
 import { describe, it, expect } from 'vitest';
-import { layeredLayout, wireCrossings, GRID as LGRID } from './layered';
+import { layeredLayout, packRows, wireCrossings, GRID as LGRID } from './layered';
 import { foldModel, pinnedOf, isCluster, FOLD_MIN } from './fold';
 import { buildDepsModel, narrow, topBlocker, wordOf, DEPS_WORDS, type DepsModel } from './model';
-import { cardWidth, cardWidthPhone, nameEm, NODE_H, NODE_W, MIN_K, T, GRID } from './geo';
+import { cardWidth, cardWidthPhone, nameEm, NODE_H, NODE_H_PHONE, ROW_PITCH_PHONE, NODE_W, MIN_K, T, GRID } from './geo';
+import { DEPS_CALM_SERVICES, DEPS_CALM_EDGES } from '$lib/demo/deps-calm-fixtures';
 import { fitView, zoomAt, boundsOf } from './camera';
 import { heldRollouts, type GraphEdge, type GraphNode, type RolloutGraph } from '$lib/view-models/dependency-graph';
 import { DEPS_LARGE_SERVICES, DEPS_LARGE_EDGES } from '$lib/demo/deps-large-fixtures';
@@ -47,13 +48,16 @@ function graphOf(names: readonly string[], deps: readonly { provider: string; co
 const LARGE = graphOf(DEPS_LARGE_SERVICES, DEPS_LARGE_EDGES, (c, p, env) => HELD.has(c) && env === 'prod' && DEPS_LARGE_EDGES.find((e) => e.consumer === c)!.provider === p);
 const FULL = buildDepsModel({ graph: LARGE });
 const widthOf = (m: DepsModel) => (id: string) => (isCluster(id) ? NODE_W : cardWidth(m.nodes.find((n) => n.id === id)?.name ?? id, 6, DEPS_WORDS));
-const draw = (m: DepsModel, o: { focal?: string | null; expanded?: string[]; phone?: boolean } = {}) => {
+const draw = (m: DepsModel, o: { focal?: string | null; expanded?: string[]; phone?: boolean; cols?: number } = {}) => {
 	const focal = o.focal === undefined ? topBlocker(m) : o.focal;
 	const big = m.nodes.length >= FOLD_MIN;
 	const f = foldModel(m, { focal, expanded: o.expanded, min: big ? FOLD_MIN : Infinity, group: 'estate', layers: 'depth' });
 	const w = widthOf(m);
-	const cardW = o.phone ? 171 : Math.ceil(Math.max(...f.model.nodes.map((n) => w(n.id))) / (2 * GRID)) * 2 * GRID;
-	const l = layeredLayout(f.model, { nodeH: NODE_H, widthOf: w, focal, tiers: big ? f.tiers : undefined, orient: o.phone ? 'tb' : 'lr', rowGap: 2 * GRID, colGap: 7 * GRID, restarts: 6, cardW, perRow: o.phone ? 2 : undefined, gutter: o.phone ? GRID : 2 * GRID });
+	// phone: DependencyMap's r3 path (390 wide: 3 columns of 115, 8px gutters, rows packed, 175 apart)
+	const cols = o.cols ?? 3;
+	const cardW = o.phone ? Math.floor((390 - 16 - (cols + 0.5) * 8) / cols) : Math.ceil(Math.max(...f.model.nodes.map((n) => w(n.id))) / (2 * GRID)) * 2 * GRID;
+	const tiers = o.phone ? packRows(f.model.nodes.map((n) => n.id), f.model.edges, cols) : big ? f.tiers : undefined;
+	const l = layeredLayout(f.model, { nodeH: o.phone ? NODE_H_PHONE : NODE_H, widthOf: w, focal, tiers, whole: o.phone, tierGap: o.phone ? ROW_PITCH_PHONE - Math.ceil(NODE_H_PHONE / GRID) * GRID : undefined, orient: o.phone ? 'tb' : 'lr', rowGap: 2 * GRID, colGap: 7 * GRID, restarts: 6, cardW, perRow: o.phone ? cols : undefined, gutter: o.phone ? 8 : 2 * GRID });
 	return { f, l, focal };
 };
 
@@ -173,12 +177,14 @@ describe('geometry: names whole, text over the 11px floor', () => {
 			const w = cardWidth(name, 12, DEPS_WORDS);
 			expect(w).toBeGreaterThanOrEqual(NODE_W);
 			expect(w).toBeGreaterThanOrEqual(12 + T.glyph + 8 + nameEm(name) * T.name + 12);
-			expect(cardWidthPhone(name, 9)).toBeGreaterThanOrEqual(8 + T.phone.glyph + 6 + nameEm(name) * T.phone.name + 8);
+			expect(cardWidthPhone(name, 9)).toBeGreaterThanOrEqual(T.phone.pad + T.phone.glyph + 6 + nameEm(name) * T.phone.name + T.phone.pad);
 		}
 	});
 	it('the smallest world text drawn at the zoom floor is at least 11px on screen', () => {
 		expect(T.small * MIN_K).toBeGreaterThanOrEqual(11);
-		expect(T.phone.small * (11 / 12)).toBeGreaterThanOrEqual(11);
+		// the phone map is drawn 1:1 (r3): its 11px type stays 11px
+		expect(T.phone.small).toBeGreaterThanOrEqual(11);
+		expect(T.phone.name).toBeGreaterThanOrEqual(11);
 	});
 	it('the fit never draws under the floor nor over 1:1; zoom keeps the point under the cursor', () => {
 		const tiny = fitView({ x: 0, y: 0, w: 200, h: 100 }, { w: 1200, h: 800 }, { minZoom: MIN_K, maxZoom: 1 });
@@ -190,3 +196,47 @@ describe('geometry: names whole, text over the 11px floor', () => {
 		expect(boundsOf(new Map([['a', { x: 10, y: 10, w: 5, h: 5 }], ['b', { x: 30, y: 0, w: 10, h: 10 }]]), ['a', 'b'])).toEqual({ x: 10, y: 0, w: 30, h: 15 });
 	});
 });
+
+describe('phone grid (film Grow phone layout, r3)', () => {
+	const CALM = buildDepsModel({ graph: graphOf(DEPS_CALM_SERVICES, DEPS_CALM_EDGES, (c, p, env) => env === 'prod' && DEPS_CALM_EDGES.some((e) => e.held && e.consumer === c && e.provider === p)) });
+	const rowsOf = (l: ReturnType<typeof layeredLayout>) => {
+		const rows = new Map<number, number>();
+		for (const p of l.nodes.values()) rows.set(Math.round(p.y), (rows.get(Math.round(p.y)) ?? 0) + 1);
+		return [...rows.entries()].sort((a, b) => a[0] - b[0]);
+	};
+	it('no card alone on a row, never more than the columns, dependents above their dependencies', () => {
+		for (const [m, cols] of [[CALM, 3], [CALM, 2], [FULL, 3], [FULL, 2]] as const) {
+			const { f, l } = draw(m, { phone: true, cols });
+			const rows = rowsOf(l);
+			// three columns: never one alone; two columns (a name too long for a third): an odd count leaves exactly one row of one
+			const lone = rows.filter(([, n]) => n === 1).length;
+			expect(rows.every(([, n]) => n <= cols), `${cols} cols: ${rows.map(([, n]) => n).join(',')}`).toBe(true);
+			// the one shape the rule cannot meet: a single service every other one depends on must sit below them all, alone
+			const sinks = f.model.nodes.filter((n) => !f.model.edges.some((e) => e.consumer === n.id));
+			const forced = sinks.length === 1 && rows[rows.length - 1][1] === 1 ? 1 : 0;
+			expect(lone, `${cols} cols: ${rows.map(([, n]) => n).join(',')}`).toBeLessThanOrEqual(cols === 2 ? forced + ((l.nodes.size - forced) % 2) : forced);
+			if (m === CALM && cols === 3) expect(lone).toBe(0);
+			for (const e of f.model.edges) expect(l.nodes.get(e.consumer)!.y).toBeLessThan(l.nodes.get(e.provider)!.y);
+		}
+	});
+	it('the calm estate fills a dense 3-column grid, rows 175 apart (the film phone: 3 + 3 + 3 + 2 visible)', () => {
+		const { l } = draw(CALM, { phone: true, cols: 3 });
+		const rows = rowsOf(l);
+		expect(rows.slice(0, 3).map(([, n]) => n)).toEqual([3, 3, 3]);
+		const ys = rows.map(([y]) => y);
+		expect(ys.slice(1).map((y, i) => y - ys[i])).toEqual(Array(ys.length - 1).fill(ROW_PITCH_PHONE));
+		// every calm name fits the third column at 390 (DependencyMap only drops to 2 columns when one does not)
+		for (const n of DEPS_CALM_SERVICES) expect(cardWidthPhone(n, 6)).toBeLessThanOrEqual(Math.floor((390 - 16 - 3.5 * 8) / 3));
+	});
+	it('packRows: a lone card on a row takes a neighbour from the row above; a separate estate fills a row', () => {
+		const E = (consumer: string, provider: string) => ({ id: `${consumer}>${provider}`, consumer, provider });
+		const sizes = (t: Map<string, number>) => [...new Set(t.values())].sort((a, b) => a - b).map((r) => [...t.values()].filter((v) => v === r).length);
+		expect(sizes(packRows(['a', 'b', 'c', 'd'], [], 3))).toEqual([2, 2]);
+		expect(sizes(packRows(['a', 'b', 'c', 'd', 'e', 'f', 'g'], [], 3))).toEqual([3, 2, 2]);
+		// a one-card estate (z) sits beside a, not alone on a row of its own
+		const u = packRows(['a', 'b', 'c', 'z'], [E('a', 'b'), E('a', 'c')], 3);
+		expect(sizes(u)).toEqual([2, 2]);
+		expect(u.get('a')!).toBeLessThan(u.get('b')!);
+	});
+});
+

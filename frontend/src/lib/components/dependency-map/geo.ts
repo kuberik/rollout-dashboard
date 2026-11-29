@@ -16,8 +16,10 @@ export const GRID = 24;
 /** the film's card: 248 x 84 (desktop), the floor every card keeps */
 export const NODE_W = 248;
 export const NODE_H = 84;
-/** phone card: one width for the column grid, 64 tall (film phone: 56 at 11px; ours keeps 12-13px text) */
-export const NODE_H_PHONE = 64;
+/** phone card: one width for the column grid, 56 tall at 11px text, the film's phone node (r3, landing thread 2026-11-29) */
+export const NODE_H_PHONE = 56;
+/** phone row pitch: the film's phone grid puts rows 175 apart for its 56px card (film5.js depMap PY_), so the gap is 119 */
+export const ROW_PITCH_PHONE = 175;
 /** the smallest zoom the map is ever drawn at on a desktop: 15px world text -> 11.25px on screen (the 11px floor) */
 export const MIN_K = 0.75;
 /** the largest: 1 (a small estate is never blown up past its drawn size) */
@@ -30,7 +32,7 @@ export const T = {
 	glyph: 24,
 	mark: 16,
 	pad: 12,
-	phone: { name: 13, small: 12, glyph: 20, mark: 14, pad: 8 }
+	phone: { name: 11, small: 11, glyph: 20, mark: 16, pad: 6 }
 } as const;
 
 /** the widest word of a closed set, in px at `size` */

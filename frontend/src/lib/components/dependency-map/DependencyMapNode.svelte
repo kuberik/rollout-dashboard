@@ -2,7 +2,7 @@
 	/**
 	 * DEPENDENCY MAP SERVICE CARD (film Grow chapter, film5.js depMap node(); exp/overview-film-deps 2026-11-29).
 	 * Role: one service on the dependency map. Two rows split by a hairline, edge to edge:
-	 *   row 1  app glyph + the full name (16/600 world; 13/600 on a phone)
+	 *   row 1  app glyph + the full name (16/600 world; 11/600 on a phone, drawn 1:1)
 	 *   row 2  the state mark + the version (mono) ............ one state word (Deployed, Held, ...; phones drop the word)
 	 * Why no existing component fits: Card is a region with a 47px header and a body; a map node is one fixed box at every zoom, placed
 	 * in world coordinates. Borrows Card's 8px radius and hairline, StatusMark (the product's one state mark) and AppGlyph.
@@ -155,11 +155,11 @@
 		font-weight: 500;
 	}
 	.dmn-phone {
-		padding: 0 8px;
+		padding: 0 6px;
 	}
 	.dmn-phone .dmn-head::after {
-		left: -8px;
-		right: -8px;
+		left: -6px;
+		right: -6px;
 	}
 	.dmn-phone .dmn-glyph {
 		margin-right: 6px;
@@ -167,10 +167,11 @@
 	.dmn-phone .dmn-mark {
 		margin-right: 6px;
 	}
+	/* the film's phone node: 11/600 name, 11 mono version (the 11px floor; the phone map is drawn at 1:1) */
 	.dmn-phone .dmn-name {
-		font-size: 13px;
+		font-size: 11px;
 	}
 	.dmn-phone .dmn-ver {
-		font-size: 12px;
+		font-size: 11px;
 	}
 </style>
