@@ -87,7 +87,7 @@
 	let glideTimer: ReturnType<typeof setTimeout> | undefined;
 	/** phone zoom: the columns fill the width, never under the 11px floor (12px text x 0.92) */
 	const phoneK = (b: Bounds, w: number) => Math.max(11 / 12, Math.min(1, (w - 2 * PH_PAD) / Math.max(1, b.w)));
-	const phoneH = $derived(phone && layout.bounds.h ? Math.max(240, Math.ceil(layout.bounds.h * phoneK(layout.bounds, size.w) + 2 * PH_PAD + 56)) : null);
+	const phoneH = $derived(phone && layout.bounds.h ? Math.max(240, Math.ceil(layout.bounds.h * phoneK(layout.bounds, size.w) + 2 * PH_PAD + 64)) : null);
 	/** the services one wire away from `id` */
 	const hood = (id: string) => [id, ...folded.model.edges.filter((e) => e.consumer === id).map((e) => e.provider), ...folded.model.edges.filter((e) => e.provider === id).map((e) => e.consumer)];
 	/**
@@ -97,7 +97,7 @@
 	function fitFor(b: Bounds, view: { w: number; h: number }): Camera {
 		if (view.w < 640) {
 			const k = phoneK(b, view.w);
-			return { k, x: (view.w - b.w * k) / 2 - b.x * k, y: PH_PAD + 56 - b.y * k };
+			return { k, x: (view.w - b.w * k) / 2 - b.x * k, y: PH_PAD + 64 - b.y * k };
 		}
 		const pad = 48;
 		const whole = Math.min((view.w - 2 * pad) / b.w, (view.h - 2 * pad) / b.h);
@@ -113,7 +113,28 @@
 			const centred = v / 2 - (f0 + fw / 2) * k;
 			return Math.max(v - pad - (b0 + bw) * k, Math.min(start, centred));
 		};
-		return { k, x: axis(view.w, b.x, b.w, f.x, f.w), y: axis(view.h, b.y, b.h, f.y, f.h) };
+		let x = axis(view.w, b.x, b.w, f.x, f.w);
+		if (b.w * k > view.w - 2 * pad) {
+			// across, the view cuts the estate somewhere: cut it in a gap between columns, never through a card. Each column's left edge
+			// is a candidate start; keep the focal neighbourhood whole, show the most whole cards and cut the fewest.
+			const ps = [...layout.nodes.values()];
+			// whole cards in view, less the cards the edge cuts through
+			const whole = (cx: number) =>
+				ps.reduce((n, q) => {
+					const l = cx + q.x * k;
+					const r = cx + (q.x + q.w) * k;
+					return n + (l >= 0 && r <= view.w ? 1 : r > 0 && l < view.w ? -1 : 0);
+				}, 0);
+			const fits = (cx: number) => cx + f.x * k >= 0 && cx + (f.x + f.w) * k <= view.w;
+			let best = x;
+			let bestN = fits(x) ? whole(x) : -1;
+			for (const cx of [...new Set(ps.map((q) => q.x))].map((v) => pad - v * k)) {
+				const n = fits(cx) ? whole(cx) : -1;
+				if (n > bestN || (n === bestN && Math.abs(cx - x) < Math.abs(best - x))) ((best = cx), (bestN = n));
+			}
+			x = best;
+		}
+		return { k, x, y: axis(view.h, b.y, b.h, f.y, f.h) };
 	}
 	function glideTo(c: Camera) {
 		pressGlide = true;
@@ -147,6 +168,12 @@
 	let hover = $state<string | null>(null);
 	const focusId = $derived(sel ?? hover);
 	const lit = $derived(focusId ? new Set(hood(focusId)) : null);
+	/** phones, top-down: a wire that skips a whole tier only passes by in the gutters; drawn quieter so a bundle reads as texture */
+	const passesBy = (e: { consumer: string; provider: string }) => {
+		const a = layout.nodes.get(e.consumer);
+		const b = layout.nodes.get(e.provider);
+		return phone && !!a && !!b && Math.abs(b.tier - a.tier) > 1;
+	};
 	const edgeLit = (e: { provider: string; consumer: string }) => !!focusId && (e.consumer === focusId || e.provider === focusId);
 
 	/** a layout change a person started moves: cards glide to their new place, wires step aside and come back once they land */
@@ -279,7 +306,7 @@
 			{#each folded.model.edges as e (e.id)}
 				{@const r = layout.routes.get(e.id)}
 				{#if r}
-					<path d={r.d} class="dm-wire" class:dm-wire-held={e.held} class:dm-wire-on={edgeLit(e)} class:dm-wire-dim={!!focusId && !edgeLit(e)} data-consumer={e.consumer} data-provider={e.provider} data-held={e.held ? 'true' : null} />
+					<path d={r.d} class="dm-wire" class:dm-wire-held={e.held} class:dm-wire-pass={passesBy(e)} class:dm-wire-on={edgeLit(e)} class:dm-wire-dim={!!focusId && !edgeLit(e)} data-consumer={e.consumer} data-provider={e.provider} data-held={e.held ? 'true' : null} />
 				{/if}
 			{/each}
 		</svg>
@@ -312,6 +339,7 @@
 				class:dm-wire-dim={!!focusId && c.consumer !== focusId && !c.providers.includes(focusId)}
 				style="left:{c.x - c.w / 2}px;top:{c.y - c.h / 2}px;width:{c.w}px;height:{c.h}px"
 				data-map-gate={c.id}
+				data-consumer={c.consumer}
 				title="Held: needs {c.text}"
 			>
 				<HeldGlyph size={phone ? 12 : 16} class="dm-chip-mark" />
@@ -322,7 +350,7 @@
 			{#if selNode}
 				<div class="dm-pick" data-map-overlay>
 					<span class="dm-pick-name">{selNode.name}</span>
-					{#if selHref}<a class="nav-link !py-0" href={selHref}>Open ›</a>{/if}
+					{#if selHref}<a class="nav-link dm-pick-open !py-0" href={selHref}>Open ›</a>{/if}
 				</div>
 			{/if}
 			<div class="dm-tools" data-map-overlay>
@@ -373,6 +401,10 @@
 	.dm-wire-held {
 		stroke: var(--k-held-solid);
 		stroke-width: 1.5;
+	}
+	.dm-wire-pass:not(.dm-wire-held):not(.dm-wire-on) {
+		stroke-width: 1;
+		opacity: 0.55;
 	}
 	.dm-wire-on {
 		stroke: var(--k-fg-subtle);
@@ -454,10 +486,26 @@
 			bottom: auto;
 			right: 12px;
 		}
+		/* phones: the page scrolls the map, so the picked service's chip rides above the tab bar where the thumb is */
 		.dm-pick {
+			position: fixed;
 			left: 12px;
-			top: 12px;
-			max-width: calc(100% - 140px);
+			right: 12px;
+			top: auto;
+			bottom: calc(var(--tabbar-h, 0px) + 12px);
+			max-width: none;
+			justify-content: space-between;
+			height: 44px;
+		}
+		.dm-pick-open {
+			display: inline-flex;
+			align-items: center;
+			min-height: 44px;
+		}
+		/* phones: 44px touch targets */
+		.dm-tools :global(.btn) {
+			width: 44px;
+			height: 44px;
 		}
 	}
 </style>

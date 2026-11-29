@@ -43,17 +43,17 @@ afterEach(() => vi.unstubAllGlobals());
 const rangeOf = (cause: string) => /until it ships (\S+)/.exec(cause)?.[1] ?? null;
 
 /*
- * TAKE B: the per-region Held links sentences the old version pinned are gone by design (owner D4: one fact per relationship,
- * regions folded into one cell). What the page still promises, pinned here:
- *  1. a held cell's range is the Gates tab's range for the same rollout, and a cell whose Gates tab names no range prints none;
- *  2. the banner's named blocker is drawn in the matrix (owner D2), with its "frees N" footer.
- * The matrix measures its own width; jsdom has none, so clientWidth is stubbed to a desktop width.
+ * THE FILM MAP (exp/overview-film-deps): one card per service, held contracts as chips at the consumer's door. What the page promises,
+ * pinned here:
+ *  1. a held chip's range is the Gates tab's range for the same rollout (the most specific one any held place asks);
+ *  2. the banner's named blocker is drawn on the map;
+ *  3. the banner's count is the map's held count (one list, `heldRollouts`).
+ * The map measures its own width; jsdom has none, so clientWidth is stubbed to a desktop width.
  */
-const cellNeed = (container: HTMLElement, key: string) =>
-	/needs (\S+)/.exec(container.querySelector(`[data-cell="${key}"]`)?.textContent ?? '')?.[1] ?? null;
+const chipFor = (container: HTMLElement, consumer: string) => [...container.querySelectorAll(`[data-map-gate][data-consumer="${consumer}"]`)].map((e) => e.textContent?.trim() ?? '');
 
 describe('/dependencies agrees with the Gates tab and its own banner', () => {
-	test('held cells print the Gates tab range; the banner blocker is drawn', async () => {
+	test('held chips print the Gates tab range; the banner blocker is on the map; one held count', async () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (input: RequestInfo | URL) => {
@@ -65,24 +65,23 @@ describe('/dependencies agrees with the Gates tab and its own banner', () => {
 		Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1100 });
 		try {
 			const { container } = render(WithQueryClient, { props: { component: Dependencies as any } });
-			await waitFor(() => expect(container.querySelector('[data-lanes-matrix]')).not.toBeNull(), { timeout: 15000 });
+			await waitFor(() => expect(container.querySelector('[data-map-node]')).not.toBeNull(), { timeout: 15000 });
 
-			// 1. prod: every held region's Gates tab asks ~2.9.0 or names none; the folded cell prints the shared one
+			// 1. prod: every held region's Gates tab asks ~2.9.0; staging names no range. The service's chip prints the range.
 			const prodRanges = ['checkout-api-prod-ap-southeast-2', 'checkout-api-prod-us-east-2'].map((ns) => rangeOf(gatesTabCause(ns)));
 			expect(prodRanges).toEqual(['~2.9.0', '~2.9.0']);
-			expect(cellNeed(container, 'checkout-api|prod')).toBe('~2.9.0');
-			// staging: the Gates tab names "a newer payments" and no range, so the cell names none either
 			expect(rangeOf(gatesTabCause('checkout-api-staging'))).toBeNull();
-			expect(cellNeed(container, 'checkout-api|staging')).toBe('payments');
+			expect(chipFor(container, 'checkout-api')).toContain('~2.9.0');
 
-			// 2. the banner names the top blocker; that blocker's cell is in the matrix with its frees footer
+			// 2. the banner names the top blocker; that blocker is a card on the map
 			const banner = container.textContent ?? '';
 			const m = /(\S+) in (\S+) frees the most: (\d+) rollouts?/.exec(banner);
 			expect(m).not.toBeNull();
-			const [, name, col, n] = m!;
-			const cell = container.querySelector(`[data-cell="${name}|${col}"]`);
-			expect(cell).not.toBeNull();
-			expect(cell!.querySelector('[data-frees]')?.textContent).toMatch(new RegExp(`frees ${n}\\b`));
+			expect(container.querySelector(`[data-map-node="${m![1]}"]`)).not.toBeNull();
+
+			// 3. one held count: the banner's number is the map's
+			const held = /(\d+) rollouts? (?:is|are) held by another deploy/.exec(banner)?.[1];
+			expect(held).toBe(container.querySelector('[data-map-held]')?.getAttribute('data-map-held'));
 		} finally {
 			if (desc) Object.defineProperty(HTMLElement.prototype, 'clientWidth', desc);
 		}
