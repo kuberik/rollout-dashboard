@@ -313,3 +313,19 @@ export function columnWidth(canvas: number, columns: number, gaps: number, label
 export const TAIL_BESIDE = 192;
 /** The narrowest column that still shows every word and build in full once the tail is stacked (the build is the widest unit, ~70px, plus the longest cause ~137px under the tile's 6px padding). */
 export const MIN_TAIL = 152;
+
+/**
+ * THE FILM'S PROGRESS BLOCK (overview-film/progress, 2026-11-29; the landing film's Environments chapter, film5.js `progressPanel`):
+ * the sizes at scale 1, in px. A tile is 222 wide (the film's five columns across its 1336px card), 32 between a tier's waves, 56
+ * between tiers (room for the held gate, a 36px node, whether a gate holds or not: the gaps are topology, never state), 28 of padding
+ * on each side. Tiles may grow to `cap` once the block fits; below `minScale` the canvas draws the stacked list.
+ */
+export const FILM = { tile: 222, gapWave: 32, gapTier: 56, pad: 28, cap: 300, minScale: 0.65 } as const;
+
+/** The one factor every size of the Progress graph is multiplied by: the canvas width over the film block's width at scale 1, capped at
+ *  1. Decided by width and column count only (never by state). `label` is an unscaled leading track (the multi-app lane labels). */
+export function filmScale(canvas: number, columns: number, tierGaps: number, waveGaps: number, label = 0): number {
+	if (canvas <= 0 || columns <= 0) return 1;
+	const need = columns * FILM.tile + tierGaps * FILM.gapTier + waveGaps * FILM.gapWave + 2 * FILM.pad;
+	return Math.max(0, Math.min(1, (canvas - label) / need));
+}
