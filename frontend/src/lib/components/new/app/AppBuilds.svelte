@@ -115,7 +115,7 @@
 	.fold-dash { width: 8px; height: 1px; justify-self: center; background: var(--k-fg-disabled); }
 	@container (min-width: 560px) {
 		/* id at x 44, title at x 150 (the film's columns) */
-		.stop { grid-template-columns: 16px 98px minmax(0, 1fr) 16px; min-height: 44px; padding-left: 16px; }
+		.stop { grid-template-columns: 16px 102px minmax(0, 1fr) 16px; min-height: 44px; padding-left: 16px; }
 		.stop.empty:not(.newest) { min-height: 36px; }
 		.s-main { display: contents; }
 		.s-id { grid-column: 2; grid-row: 1; margin-left: 4px; }
@@ -124,7 +124,7 @@
 		.stop:has(.s-ttl) .s-new { display: none; }
 		.s-new { grid-column: 3; grid-row: 1; display: flex; }
 		.stop :global(.s-cv) { grid-column: 4; }
-		.disc { padding-left: 166px; }
+		.disc { padding-left: 170px; }
 		.fold-row { padding-left: 16px; }
 	}
 </style>
