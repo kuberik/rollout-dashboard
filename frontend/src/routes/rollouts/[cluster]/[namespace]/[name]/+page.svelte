@@ -112,7 +112,7 @@
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import FailurePanel from '$lib/components/FailurePanel.svelte';
 	import { autoRollbackView, failedBakeHeld, triggerSentence, verdictDetailRows } from '$lib/view-models/auto-rollback';
-	import CalmBanner from '$lib/components/CalmBanner.svelte';
+	import Banner from '$lib/components/Banner.svelte';
 	import { previewLine, skippedDetailRows, skippedSentence } from '$lib/view-models/rollback-deps';
 	import { smoothHeight } from '$lib/smooth-height';
 	import AlertPanel from '$lib/components/AlertPanel.svelte';
@@ -2995,128 +2995,24 @@
 					{/if}
 				{/snippet}
 				{#snippet heroMeta()}
-					<!-- D8 (LOGOPEN r10): the age is a plain fact on the "·" line, no
-					     clock icon, the same as every other rollout tab. -->
-					<!-- r11, item 5: no age on the phone meta line (it has other facts). -->
-					<span
-						class="t-meta text-fg-subtle tabular-nums max-lg:hidden"
-						title={formatDate(headDeployedAt(rollout) ?? latestEntry.timestamp)}
-						>{formatTimeAgoCompact(headDeployedAt(rollout) ?? latestEntry.timestamp, $now)} ago</span
-					>
-					<span class="t-meta contents"
-						>{#if isCurrentVersionCustom || headerNewer > 0 || (getRevisionInfo(latestEntry.version) && formatRevision(getRevisionInfo(latestEntry.version)!) !== getDisplayVersion(latestEntry.version)) || scheduleMetaText}
-							{#if headerNewer > 0}
-								<!--
-															⭐ `available` MEANS `allowed`, AND A PIN ALLOWS
-															NOTHING. (P10, operator-walk finding) This line said
-															`↑ 1 upgrade available` while the panel one row down
-															said the rollout is PINNED — `available` is a claim
-															this dashboard would actually DEPLOY the candidate on
-															its own, which is false the moment `wantedVersion` is
-															set (see `blocking-story.ts`: a pin outranks every
-															gate and refuses ALL builds). The count is still true
-															and still worth a glance; the verb changes to name
-															what is actually true.
-														-->
-								<!--
-															⭐ THE SAME WAIT, SAID ON THE WHOLE PAGE, NOT ONLY
-															INSIDE THE NEWER BUILDS CARD. (2026-09-20, coordinator
-															relay) A viewer watching the version card never
-															scrolls to that card's own row, so the identical
-															`newestHeldByHealth`/`justOpenedHealthGate` facts ride
-															here too — same clause text
-															(`newestHealthHoldClause`), never a second sentence
-															for the same count. `promoting` reuses the `Deploying`
-															blue this page already spends on "the system is
-															moving this on its own" (`pendingAction`'s "Deploy
-															requested — starting", six lines up); `held` keeps
-															this line's existing orange, matching the `held` Chip
-															below and the pinned branch already here.
-														-->
-								<span
-									class="hdr-newer flex min-w-0 items-center gap-1 max-sm:max-w-[calc(100%-7rem)] {justOpenedHealthGate && !blockStory.pinnedTo
-										? HUE_INK.active
-										: 'text-fg-muted'}"
-								>
-									<ArrowUpOutline class="h-3 w-3" />
-									<!-- r34 tabs-nb r3 (#6): below 640 the fact is ONE line (ellipsis when the hold clause is long): the
-									     clause arrives after the health checks, and a wrap there pushed the whole header down 20px. -->
-									<span class="min-w-0 max-sm:truncate">
-										{#if blockStory.pinnedTo}
-										{headerNewer} newer · held by the pin
-									{:else if blockStory.blocked}
-										<!-- One fact, once: the held banner below names every
-																     cause (gate and contract); the meta only counts. -->
-										{headerNewer}
-										{headerNewer === 1 ? 'newer build' : 'newer builds'}
-									{:else if newestCandidateBlockedByGate}
-										{headerNewer}
-										{headerNewer === 1 ? 'newer build' : 'newer builds'}
-										· held: {newestGateHoldClause}
-									{:else if newestHeldByHealth}
-										{headerNewer}
-										{headerNewer === 1 ? 'newer build' : 'newer builds'}
-										· held: {newestHealthHoldClause}
-									{:else if justOpenedHealthGate}
-										{headerNewer}
-										{headerNewer === 1 ? 'newer build' : 'newer builds'}
-										· promoting
-									{:else}
-										{headerNewer}
-										{headerNewer === 1 ? 'newer build' : 'newer builds'}
-									{/if}</span>
-								</span>
-							{/if}
-							{#if isCurrentVersionCustom}
-								<span class="text-fg-muted">Custom build</span>
-							{/if}
-							{#if getRevisionInfo(latestEntry.version) && formatRevision(getRevisionInfo(latestEntry.version)!) !== getDisplayVersion(latestEntry.version)}
-								{#if rollout?.status?.source}
-									<!-- phone-layouts r1 (b2): the sha IS the GitHub link, so below lg the
-									     header's GitHub button can leave the action row -->
-									<a
-										class="t-code-sm text-fg-subtle hover:text-fg inline-flex items-center gap-1 py-1 underline decoration-dotted underline-offset-2 hover:decoration-solid lg:hidden"
-										href={getGitHubUrl(getDisplayVersion(latestEntry.version), latestEntry.version.revision)}
-										target="_blank"
-										rel="noopener noreferrer"
-										title="View on GitHub"
-										aria-label="{formatRevision(getRevisionInfo(latestEntry.version)!)} on GitHub (opens in a new tab)"
-										data-sha-github
-									>
-										{formatRevision(getRevisionInfo(latestEntry.version)!)}<GithubSolid class="h-3 w-3 shrink-0" aria-hidden="true" />
-									</a>
-									<span class="t-code-sm text-fg-subtle max-lg:hidden">
-										{formatRevision(getRevisionInfo(latestEntry.version)!)}
-									</span>
-								{:else}
-									<span class="t-code-sm text-fg-subtle">
-										{formatRevision(getRevisionInfo(latestEntry.version)!)}
-									</span>
-								{/if}
-							{/if}
-							<!--
-														⭐ THE SCHEDULE'S "NOTHING WAITING" FACT LANDS HERE,
-														NOT IN A BANNER. (F2, second re-check, 2026-09-03)
-														See `scheduleMetaText`'s own comment: a closed deploy
-														window with no candidate behind it is informational,
-														so it takes the same quiet, one-line treatment as
-														the upgrade count and the custom-version flag beside
-														it, instead of the page's one banner slot.
-													-->
-							{#if scheduleMetaText}
-								<span class="text-fg-subtle flex items-center gap-1">
-									<CalendarWeekSolid class="h-3 w-3" />
-									{scheduleMetaText}
-								</span>
-							{/if}
-						{/if}</span
-					>
+					<!-- exp/overview-film: the film's header is the title, then the commit, then the strip. The age, the sha and the
+					     newer-builds count left this line (the Newer builds card states the count; History holds the age and sha).
+					     Only the rare facts that have no other home stay: a custom build and a closed deploy window. -->
+					{#if isCurrentVersionCustom}
+						<span class="t-meta text-fg-muted">Custom build</span>
+					{/if}
+					{#if scheduleMetaText}
+						<span class="t-meta text-fg-subtle flex items-center gap-1">
+							<CalendarWeekSolid class="h-3 w-3" />
+							{scheduleMetaText}
+						</span>
+					{/if}
 					{#if rollout?.status?.source && rollout.status.history && rollout.status.history.length > 1}
 						{@const historyHref = rolloutPath(cluster, namespace, name, 'history')}
 						{@const latestKey = deployKey(latestEntry)}
 						<!-- r34 tabs-nb r2 (#9): the slot's height is RESERVED before the commit data arrives — two
 						     lines below 640 (title, then stats), one from there up — so the content under it never moves. -->
-						<div class="min-w-0 basis-full {githubConnected ? 'min-h-[2.5rem] sm:min-h-[1.25rem]' : ''}">
+						<div class="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1 {githubConnected ? 'min-h-[2.5rem] sm:min-h-[1.25rem]' : ''}" data-header-commit>
 							<!--
 														⭐ P11: THE ROLLUP NAMES WHY IT HAS NOTHING TO SAY,
 														RATHER THAN SAYING NOTHING. See `githubStatus`'s own
@@ -3141,6 +3037,7 @@
 									hideWhenEmpty
 									class="hover:bg-hover -mx-1.5 rounded px-1.5 py-0.5 transition-colors"
 								/>
+								<a href={historyHref} class="nav-link t-ui-sm !py-0" data-header-history>History<ChevronRightOutline class="h-3 w-3" /></a>
 							{:else}
 								<p class="t-meta text-fg-subtle">
 									Commit message and author need GitHub. {githubAbsenceSentence(githubStatus.data)}
@@ -3349,13 +3246,7 @@
 						     sans (it is a name), so the cross-env link reads as a fact
 						     about it rather than a stray line. -->
 						{@render heroMeta()}
-						{#if rollout.metadata?.namespace}
-							<!-- Phone: the namespace is the top bar's context already; the
-							     meta line stays one row (r11). -->
-							<span class="t-meta text-fg-subtle min-w-0 truncate max-lg:hidden"
-								>{rollout.metadata.namespace}</span
-							>
-						{/if}
+						<!-- exp/overview-film: no namespace line; the top bar's crumb names the place -->
 					{/snippet}
 					{#snippet below()}
 						{#if appLane}
@@ -3383,6 +3274,7 @@
 												quietNoReleases
 												sites
 												reserve
+												film
 												recovered={(n) => failureRecovered(rolloutPath(n.card.sourceCluster || cluster, n.card.ns, n.card.name))} failedSince={(n) => failureSinceAt(rolloutPath(n.card.sourceCluster || cluster, n.card.ns, n.card.name))}
 											/>
 										{/snippet}
@@ -3461,10 +3353,9 @@
 				<!-- ══ READY=FALSE (deploy refused / not ready) ══ — first in the stack; see `readyBanner`. `open`, not `{#if}`: it collapses out when the next deploy succeeds. -->
 				<!-- Q1L report banner (CalmBanner): the title, ONE short sentence naming the other writer and the field, the next step, the reason code,
 				     the controller's hint and the age behind Details (owner glanceable-UI rule, 2026-11-26/27). -->
-				<CalmBanner
+				<Banner
 					open={!!readyBanner}
-					tone="danger"
-					icon={BanOutline}
+					severity="critical"
 					title={readyBanner?.title ?? 'Deploy refused'}
 					line={readyShown ? readyLine(readyShown) : undefined}
 					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact) : undefined}
@@ -3854,8 +3745,8 @@
 							<!-- Q1L (signed 2026-11-27): the same report banner every failure uses. A rollback that worked has the normal card
 							     border; the mark carries the hue. The sentence is the move and what triggered it; the hold is the button's
 							     own business ("Deploy anyway"), and the checks sit behind Details. -->
-							<CalmBanner
-								tone="neutral"
+							<Banner
+								severity="warning"
 								icon={UndoOutline}
 								title="Rolled back automatically"
 								move={{ from: failedName, to: autoRolled.target }}
@@ -3879,8 +3770,8 @@
 									: undefined}
 							/>
 						{:else}
-							<CalmBanner
-								tone="neutral"
+							<Banner
+								severity="warning"
 								icon={UndoOutline}
 								title="Rolled back"
 								line={justClearedPin ? 'The pin has been cleared; automatic promotion is back on.' : rollbackWent(rolledBack, autoDeploy)}
@@ -5163,15 +5054,6 @@
 />
 
 <style>
-	/* r34 tabs-nb r3 (#5): below 1024 the status badge (phone-only identity) leads the meta line, so the
-	   "N newer builds" fact right after it takes no separator dot (the `.contents` rule in language.css
-	   dots every fact; the badge is not a fact in a list, it is the line's lead). The 20px padding stays,
-	   so the glyph is never clipped when the fact wraps to a line start. */
-	@media (max-width: 1023px) {
-		.hdr-newer.hdr-newer.hdr-newer {
-			background-image: none;
-		}
-	}
 	/* r34 Newer builds ledger: History's spine (`lib/ledger-spine.ts` sets the vars). */
 	.nb-ledger {
 		position: relative;

@@ -5,6 +5,7 @@
 	import { untrack } from 'svelte';
 	import type { HealthCheck } from '../../types';
 	import CheckStateMark from './CheckStateMark.svelte';
+	import PipeMark from './PipeMark.svelte';
 	import Card from './Card.svelte';
 	import UnavailableCard from './UnavailableCard.svelte';
 	import { CheckCircleSolid, ExclamationCircleSolid, ClockSolid, ClockArrowOutline } from 'flowbite-svelte-icons';
@@ -108,8 +109,8 @@
 				recovered.length > 0 ? { text: `${recovered.length} recovered`, ink: 'text-fg-muted' } : null,
 				healthyChecks.length > 0
 					? failedChecks.length + pendingChecks.length + recovered.length === 0
-						? { text: `${healthChecks.length}/${healthChecks.length} healthy`, ink: 'text-success' }
-						: { text: `${healthyChecks.length} passing`, ink: 'text-fg-muted' }
+						? { text: `${healthChecks.length} healthy`, ink: 'text-success' }
+						: { text: `${healthyChecks.length} healthy`, ink: 'text-fg-muted' }
 					: null
 			] as ({ text: string; ink: string } | null)[]
 		).filter((x): x is { text: string; ink: string } => x !== null)
@@ -211,6 +212,23 @@
 				: 'text-success'
 	);
 
+	/** the row's one state word (film: "Healthy", "Pending") and its ink; healthy is the success word, the only hue a calm row spends */
+	/** the film's small filled marks (PipeMark): a pending check is the still amber clock, never a spinner on load */
+	const MARK = { failing: 'failed', pending: 'checking', passing: 'done' } as const;
+	const WORD: Record<CheckVerdict, string> = { failing: 'Failing', pending: 'Pending', recovered: 'Recovered', passing: 'Healthy' };
+	const WORD_INK: Record<CheckVerdict, string> = { failing: 'text-danger', pending: 'text-progress', recovered: 'text-fg-muted', passing: 'text-success' };
+	/** what KIND of check it is (the film's middle column): the HealthCheck's `spec.class`, named */
+	const KIND: Record<string, string> = {
+		kustomization: 'Kustomization',
+		helmrelease: 'Helm release',
+		'prometheus-alert': 'Prometheus alert',
+		'datadog-monitor-crd': 'Datadog monitor',
+		'datadog-incidents': 'Datadog incidents'
+	};
+	function kindOf(hc: HealthCheck): string {
+		const c = (hc.spec as { class?: string } | undefined)?.class ?? '';
+		return KIND[c] ?? (c ? c.replace(/[-_]/g, ' ').replace(/^./, (x) => x.toUpperCase()) : 'Check');
+	}
 	function displayName(hc: HealthCheck): string {
 		return (
 			hc.metadata?.annotations?.['kuberik.com/display-name'] || hc.metadata?.name || 'health check'
@@ -263,105 +281,58 @@
 			the product keep their own transitions — this rule is specifically
 			about a STATE value, not about interaction feedback.)
 		-->
+		<!--
+			exp/overview-film: the hero film's check list. One inset bordered list inside the card; each row is one line on a shared grid
+			(mark, name, kind, state word right in its ink), 48px like the pipeline's steps. The age and the provider's pending message
+			left the row (glanceable: the word is the state); a failing row still hangs its evidence under itself, never truncated.
+			One row, one position, four looks (decided once at mount, see `order`); a state change flips word, ink and tint in one frame.
+		-->
+		<div class="p-3">
+		<ul class="hc-list" data-hc-list>
 		{#each order as key (key)}
 			{@const hc = byKey.get(key)}
 			{#if hc}
 				{@const v = checkView(hc, windowStart, snapshot)}
 				{@const state = v.verdict}
 				{@const failing = state === 'failing'}
-				{@const pending = state === 'pending'}
 				{@const recoveredRow = state === 'recovered'}
-				{@const passingRow = state === 'passing'}
 				{@const hasRows = v.rows.length > 0}
-				{@const expanded = expandedMessages.has(key)}
-				{@const pendingMessage = pending && !!v.since && !!v.message && !readsHealthy(v.message)}
-				<div data-testid="hc-row" class="border-line-subtle border-b px-4 py-3 last:border-b-0">
-				<div class="flex items-start gap-3">
-					<CheckStateMark verdict={state} class="mt-0.5" />
-					<div class="min-w-0 flex-1">
-						<!-- one row grammar for every state: glyph + name, then the fact line ("state · age"); the provider's raw status is the pending fact line's title -->
-						<div class="flex min-w-0 items-center gap-2">
-							<span title={displayName(hc)} class="t-body block min-w-0 truncate {failing ? 'text-fg' : 'text-fg-muted'}">
-								{displayName(hc)}
-							</span>
-						</div>
-						<!--
-							EVERY STATE DRAWS THE NAME AND ONE FACT LINE (2026-11-12, owner rule: nothing moves as state changes).
-							The fact line is a single truncated line in every state; evidence (observation rows, the provider's
-							message) hangs under it, spanning the row. A failing row with observations states its time once
-							(`failing · 6m`); without observations it keeps `— {message}`.
-						-->
-						{#if failing}
-							{#if hasRows || !v.message}
-								<span data-testid="hc-sub" class="t-meta text-fg-muted block truncate"><span class="text-danger">failing</span>{#if v.since}{' · '}<span class="whitespace-nowrap tabular-nums">{formatTimeAgoCompact(v.since, $now)}</span>{/if}</span>
-							{:else}
-								<button
-									type="button"
-									data-testid="hc-sub"
-									aria-expanded={expanded}
-									title={expanded ? undefined : v.message}
-									onclick={() => toggleMessage(key)}
-									class="t-meta text-fg-muted hover:text-fg block w-full min-w-0 text-left {expanded ? 'whitespace-normal' : 'truncate'}"
-									><span class="text-danger">failing</span>{#if v.since}{' · '}<span class="whitespace-nowrap tabular-nums">{formatTimeAgoCompact(v.since, $now)}</span>{/if} — {v.message}</button
-								>
+				<li data-testid="hc-row" data-hc-state={state} class="hc-row" class:hc-row--failing={failing}>
+					<div class="hc-line" title={state === 'pending' ? pendingRowText(hc, $now) : (v.message ?? undefined)}>
+						{#if state === 'recovered'}<CheckStateMark verdict={state} />{:else}<PipeMark state={MARK[state]} />{/if}
+						<span class="t-body min-w-0 text-fg [overflow-wrap:anywhere]">{displayName(hc)}</span>
+						<span class="t-meta min-w-0 text-fg-muted" data-hc-kind>{kindOf(hc)}</span>
+						<span data-testid="hc-sub" class="t-meta whitespace-nowrap {WORD_INK[state]}">{WORD[state]}</span>
+					</div>
+					{#if failing && !hasRows && v.message}
+						<p class="t-meta text-fg-muted pb-3 pl-11 pr-4 break-words">{v.message}</p>
+					{/if}
+					{#if hasRows || (recoveredRow && v.recovery)}
+					<div class="flex flex-col pb-3 pl-11 pr-4">
+						{#if hasRows}
+							{@const folded = !showAll.has(key) && v.rows.length > SOURCE_FOLD}
+							<ul class="flex flex-col gap-3">
+								{#each folded ? v.rows.slice(0, SOURCE_FOLD) : v.rows as r (r.key)}<FailureSourceRow row={r} />{/each}
+							</ul>
+							{#if folded}
+								<button type="button" class="btn btn-secondary btn-xs mt-2 self-start" onclick={() => (showAll = new Set(showAll).add(key))}>Show {v.rows.length - SOURCE_FOLD} more</button>
 							{/if}
-						{:else if pending}
-							{#if v.since}
-								<!-- a pending check says how long it has waited; with no start time it says what the check is waiting on (the provider's message or the probe countdown) -->
-								<p data-testid="hc-sub" class="t-meta text-fg-muted block truncate" title={hc.status?.status || undefined}><span class="text-progress">pending</span>{' · '}<span class="whitespace-nowrap tabular-nums">{formatTimeAgoCompact(v.since, $now)}</span></p>
-							{:else}
-								{@const text = pendingRowText(hc, $now)}
-								<p data-testid="hc-sub" class="t-meta text-fg-muted block truncate" title={text}>{text}</p>
+						{/if}
+						{#if recoveredRow && v.recovery}
+							<RecoveredStrip recovery={v.recovery} {axisStart} />
+							{#if v.recovery.rows.length > 0}
+								<ul class="mt-2 flex flex-col gap-3">
+									{#each v.recovery.rows as r (r.key)}<FailureSourceRow row={r} />{/each}
+								</ul>
 							{/if}
-						{:else if recoveredRow}
-							{#if v.recovery?.okSince}
-								<!-- the strip under it owns the OK moment; the fact says only that it recovered -->
-								<p data-testid="hc-sub" class="t-meta text-fg-muted block truncate">recovered</p>
-							{:else}
-								{@const text = `${recoveredLabel(errorAgo(hc))}${hc.status?.message ? ` — ${hc.status.message}` : ''}`}
-								<p data-testid="hc-sub" class="t-meta text-fg-muted block truncate" title={text}>{text}</p>
-							{/if}
-						{:else}
-							<p data-testid="hc-sub" class="t-meta text-fg-muted block truncate">
-								<span class="text-fg-subtle">passing</span>{#if hc.status?.lastChangeTime}{' · '}<span class="tabular-nums">{formatTimeAgoCompact(hc.status.lastChangeTime, $now)}</span>{/if}
-							</p>
 						{/if}
 					</div>
-				</div>
-				<!-- the evidence spans the whole row (under the glyph + name, not squeezed beside the state chip); a row with none draws no wrapper -->
-				{#if hasRows || pendingMessage || (recoveredRow && v.recovery)}
-				<div class="flex flex-col pl-7">
-					{#if hasRows}
-						{@const folded = !showAll.has(key) && v.rows.length > SOURCE_FOLD}
-						<ul class="mt-2 flex flex-col gap-3">
-							{#each folded ? v.rows.slice(0, SOURCE_FOLD) : v.rows as r (r.key)}<FailureSourceRow row={r} />{/each}
-						</ul>
-						{#if folded}
-							<button type="button" class="btn btn-secondary btn-xs mt-2 self-start" onclick={() => (showAll = new Set(showAll).add(key))}>Show {v.rows.length - SOURCE_FOLD} more</button>
-						{/if}
-					{:else if pendingMessage}
-						<!-- a pending check with no observations: the provider's own error, in full on demand -->
-						<button
-							type="button"
-							title={v.message}
-							aria-expanded={expanded}
-							onclick={() => toggleMessage(key)}
-							class="t-meta text-fg-muted hover:text-fg mt-1 w-full break-words whitespace-normal text-left {expanded ? '' : 'line-clamp-3'}">{v.message}</button
-						>
 					{/if}
-					{#if recoveredRow && v.recovery}
-						<RecoveredStrip recovery={v.recovery} {axisStart} />
-						{#if v.recovery.rows.length > 0}
-							<ul class="mt-2 flex flex-col gap-3">
-								{#each v.recovery.rows as r (r.key)}<FailureSourceRow row={r} />{/each}
-							</ul>
-						{/if}
-					{/if}
-				</div>
-				{/if}
-				</div>
+				</li>
 			{/if}
 		{/each}
+		</ul>
+		</div>
 	</Card>
 {:else if emptyState}
 	<!-- An honest empty state instead of nothing (AD round 4: the deploying
@@ -372,3 +343,26 @@
 		</p>
 	</Card>
 {/if}
+
+<style>
+	.hc-list {
+		border: 1px solid var(--k-line);
+		border-radius: 6px;
+		overflow: hidden;
+	}
+	.hc-row + .hc-row {
+		border-top: 1px solid var(--k-line);
+	}
+	.hc-row--failing {
+		background-color: color-mix(in oklab, var(--k-danger-tint) 45%, transparent);
+	}
+	/* mark | name | kind | word: the name and kind columns line up down the list */
+	.hc-line {
+		display: grid;
+		grid-template-columns: 16px minmax(0, 1.15fr) minmax(0, 1fr) auto;
+		align-items: center;
+		column-gap: 12px;
+		min-height: 48px;
+		padding: 8px 16px;
+	}
+</style>

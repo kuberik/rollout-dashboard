@@ -1466,6 +1466,9 @@ const buildAllChanges = (): ChangeRecord[] =>
 		.sort((a, b) => b.mergedAtMs - a.mergedAtMs);
 let ALL_CHANGES: ChangeRecord[] = buildAllChanges();
 /** Register extra fixture apps (and the minutes-ago each of their changes merged) in the feed; `{}` removes them. No-op by default. */
+/** the apps a fixture set registered so far, so a second set installed alongside it can ADD to them (overview-film after auto-rollback) */
+export const registeredExtraApps = (): { apps: Record<string, AppFixture>; merge: Readonly<Record<string, number>> } => ({ apps: EXTRA_APPS, merge: EXTRA_MERGE_MIN_AGO });
+
 export function registerExtraApps(apps: Record<string, AppFixture>, mergeMinAgo: Readonly<Record<string, number>> = {}): void {
 	EXTRA_APPS = apps;
 	EXTRA_MERGE_MIN_AGO = mergeMinAgo;

@@ -2,6 +2,9 @@
 
 <script lang="ts">
 	import StatusMark from '$lib/components/StatusMark.svelte';
+	import PipeMark from './PipeMark.svelte';
+	import { watched, liveOpen } from '$lib/watched.svelte';
+	import { untrack } from 'svelte';
 	import Leaving from './Leaving.svelte';
 	import StepDisc from './StepDisc.svelte';
 	import { bakeElapsedMs, bakePaused } from '$lib/bake-hold';
@@ -133,7 +136,9 @@
 
 	type StageNode = {
 		id: string;
-		kind: 'started' | 'stage' | 'bake';
+		kind: 'started' | 'stage' | 'test' | 'bake';
+		/** the quiet suffix after the name (a Test step's test name) */
+		detail?: string;
 		shortLabel: string;
 		longLabel: string;
 		/** Canary traffic share of a stage (`stageWeight`); undefined for non-canary steps and replica-only steps. */
@@ -345,6 +350,27 @@
 							stageAllDone
 						}
 					});
+					/* film pipeline: a stage's tests are their own step right after it ("Test · smoke-test"), never inside the stage row */
+					if (hasTests && !isLastStep) {
+						const ts = testsSubStatus(result[result.length - 1].stageData!);
+						const names = stepTests.map((t) => t.metadata?.name ?? '').filter(Boolean);
+						result.push({
+							id: `test-${krIdx}-${stepIdx}`,
+							kind: 'test',
+							shortLabel: 'Test',
+							longLabel: names.length > 1 ? 'Tests' : 'Test',
+							detail: names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0],
+							status: ts.status,
+							statusLabel: ts.label,
+							krName,
+							krIndex: krIdx,
+							stepIndex: stepIdx,
+							isActive: false,
+							firstInGroup: false,
+							lastInGroup: false,
+							stageData: result[result.length - 1].stageData
+						});
+					}
 				}
 			}
 
@@ -406,7 +432,7 @@
 	// KruiseRollout tracks progress in parallel, there can be more than one.
 	let activeNodes = $derived(
 		nodes.filter(
-			(n) => n.status === 'running' || n.status === 'paused' || n.status === 'failed'
+			(n) => n.kind !== 'test' && (n.status === 'running' || n.status === 'paused' || n.status === 'failed')
 		)
 	);
 
@@ -496,6 +522,33 @@
 
 	// Styling helpers
 	/** a node's status as the one state-tone key (the disc, the ping and the sub-dot all read the table) */
+	/** the step's 16px mark (PipeMark): a running test reads as checking, a running deploy as deploying */
+	const markOf = (n: StageNode): 'done' | 'deploying' | 'checking' | 'held' | 'failed' | 'pending' =>
+		n.status === 'running' ? (n.kind === 'test' ? 'checking' : 'deploying') : n.status === 'paused' ? 'checking' : n.status;
+
+	/**
+	 * MOTION ONLY ON LIVE CHANGES (owner rule; `$lib/watched.svelte`). A step whose state changes while the page is open re-mounts its
+	 * mark with a short pop; first render, navigation and first data draw every mark still. `liveCard` turns on the transitions
+	 * (bar widths) only after a watched change, so nothing slides in from zero on load.
+	 */
+	const liveCard = watched(() => nodes.map((n) => n.id + ':' + n.status).join('|'));
+	let prevStatus: Map<string, NodeStatus> | null = null;
+	let popIds = $state<Set<string>>(new Set());
+	$effect.pre(() => {
+		const cur = nodes.map((n) => [n.id, n.status] as const);
+		untrack(() => {
+			const was = prevStatus;
+			prevStatus = new Map(cur);
+			if (!was) return;
+			const changed = new Set(cur.filter(([id, st]) => was.has(id) && was.get(id) !== st).map(([id]) => id));
+			popIds = changed.size && liveOpen() ? changed : new Set();
+		});
+	});
+
+	/** a test's state word and ink (the film's "smoke-test … Passed") */
+	const testWord = (phase: string) => (({ Succeeded: 'Passed', Failed: 'Failed', Running: 'Running', Pending: 'Pending', Skipped: 'Skipped', Cancelled: 'Cancelled' }) as Record<string, string>)[phase] ?? 'Pending';
+	const testInk = (phase: string) => (phase === 'Succeeded' ? 'text-success' : phase === 'Failed' ? 'text-danger' : phase === 'Running' ? 'text-active' : phase === 'Pending' || phase === 'Unknown' ? 'text-progress' : 'text-fg-subtle');
+
 	const nodeTone = (status: NodeStatus) => (({ done: 'done', running: 'deploying', paused: 'checking', held: 'held', failed: 'failed', pending: 'notreached' }) as const)[status];
 
 	/**
@@ -705,364 +758,142 @@
 	chip — a chip that said both would be two facts in one box, the other
 	defect this rule exists to prevent.
 -->
-{#snippet navRow(node: StageNode, showLineAbove: boolean, showLineBelow: boolean)}
+{#snippet navRow(node: StageNode, idx: number, mobile = false)}
 	{@const isSelected = selectedIds.includes(node.id)}
 	<li class="relative">
-		<!-- Vertical connector line (behind circle) -->
-		{#if showLineAbove}
-			<div
-				aria-hidden="true"
-				class="absolute left-[29px] top-0 h-2 w-0.5 bg-line-strong"
-			></div>
+		<!-- film pipeline (exp/overview-film): a 2px connector through a 16px mark column; a segment leaving a finished step is green -->
+		{#if shouldShowLineAbove(node, idx)}
+			<span aria-hidden="true" class="dpc-line dpc-line-above" class:dpc-line-done={nodes[idx - 1]?.status === 'done'}></span>
 		{/if}
-		{#if showLineBelow}
-			<div
-				aria-hidden="true"
-				class="absolute left-[29px] top-9 bottom-0 w-0.5 bg-line-strong"
-			></div>
+		{#if shouldShowLineBelow(node, idx)}
+			<span aria-hidden="true" class="dpc-line dpc-line-below" class:dpc-line-done={node.status === 'done'}></span>
 		{/if}
-
 		<button
 			type="button"
 			onclick={() => select(node.id)}
 			aria-current={isSelected ? 'step' : undefined}
-			class="group relative flex w-full items-center gap-3 py-2 pl-4 pr-3 text-left transition-colors hover:bg-hover {isSelected
-				? 'bg-selected'
-				: nodeAccentRow(node)}"
+			class="dpc-row relative flex min-h-12 w-full items-center gap-3 py-2 pl-5 pr-4 text-left hover:bg-hover {isSelected ? 'bg-selected' : ''}"
+			data-step={node.kind}
+			data-step-state={node.status}
 		>
-			<!-- Left accent bar when selected -->
-			<span
-				aria-hidden="true"
-				class="absolute inset-y-0 left-0 w-0.5 {leftEdgeAccent(node.status, isSelected)}"
-			></span>
-
-			<!-- Circle -->
-			<!-- `isolate`: the disc's z-10 only has to beat its own ping ring and
-			     connector; without a stacking context here it also beat the sticky
-			     tab strip (z-10 too) and rode over it while scrolling (2026-09-04). -->
-			<div class="relative isolate flex-shrink-0">
-				{#if node.isActive && node.status === 'running'}
-					<span
-						aria-hidden="true"
-						class="absolute inset-0 animate-ping rounded-full opacity-40 {subDotBg(node.status)}"
-					></span>
-				{/if}
-				<StepDisc state={nodeTone(node.status)} class="relative z-10 h-7 w-7" />
-			</div>
-
-			<!-- Label -->
-				<div class="flex min-w-0 flex-1 items-center justify-between gap-2">
-					<div class="flex min-w-0 items-center gap-1.5">
-						<span
-							class="truncate {node.status === 'failed'
-								? 't-card-title text-danger'
-								: isSelected
-									? 't-card-title text-fg'
-									: 't-body text-fg-muted'}"
-						>
-							{node.shortLabel}{#if node.weight}{" "}<span class="t-meta text-fg-subtle">· {node.weight.label}</span>{/if}
-						</span>
-					</div>
-					<!-- ⭐ THE CHIP BUDGET, ROUND 2 (2026-10-08, coordinator
-					     review): "one fact, once" — a FAILED row's circle is
-					     already red and its name is now red too, so a `FAILED`
-					     chip repeated beside them was a third mark for one
-					     fact. Only a stage that is still LIVE (running/paused)
-					     or at its starting point keeps a chip; done and failed
-					     are both legible from glyph + ink alone. -->
-					{#if node.status !== 'done' && node.status !== 'failed'}
-						<span
-							class="chip t-label chip-wide flex-shrink-0 {pillClasses(
-								node.status
-							)}"
-						>
-							{node.statusLabel}
-						</span>
-					{/if}
-				</div>
-			</button>
+			<span aria-hidden="true" class="dpc-bar absolute inset-y-0 left-0 w-0.5 {leftEdgeAccent(node.status, isSelected)}"></span>
+			<span class="relative z-[1] inline-flex">{#key node.status}<PipeMark state={markOf(node)} label={node.statusLabel} pop={popIds.has(node.id)} />{/key}</span>
+			<span class="t-body min-w-0 flex-1 {node.status === 'failed' ? 'text-danger' : 'text-fg'}" data-step-label
+				>{node.shortLabel}{#if node.weight}<span class="t-meta text-fg-subtle">{' · '}{node.weight.label}</span>{:else if node.detail}<span class="t-meta text-fg-subtle">{' · '}{node.detail}</span>{/if}</span
+			>
+		</button>
+		{#if mobile && isSelected}
+			<div class="pb-5 pl-12 pr-4 pt-1">{@render detailPanel(node, true)}</div>
+		{/if}
 	</li>
 {/snippet}
 
-{#snippet progressLine(live: boolean, pct: number, text: string, held = false)}
-	<!-- ⭐ A SLOT, NOT AN ARRIVAL. While a deploy is in flight this line is laid out from the first frame and
-	     simply drawn invisible until its bar has something to measure (`pipelineSlots`), so the rows below it
-	     do not drop a line when the check window opens. `bar-progress-active`: see app.css — the width is a
-	     true, $now-derived percentage; the stripe is the mark that this is still a live process. -->
-	<div class="mt-2 pl-5" class:invisible={!live} aria-hidden={!live}>
-		<div class="h-1.5 w-full overflow-hidden rounded-full bg-line">
-			<div
-				class="h-full rounded-full transition-[width] duration-500 {held ? 'bg-held-solid' : 'bg-progress-solid bar-progress-active'}"
-				style="width: {pct}%"
-			></div>
-		</div>
-		<p class="t-meta mt-1 text-fg-subtle">{text}</p>
+{#snippet bar(pct: number, ink: string, live = true)}
+	<!-- the film's quiet 4px track: the width is the true figure; nothing stripes or pulses -->
+	<div class="h-1 w-full overflow-hidden rounded-full bg-line" class:invisible={!live} aria-hidden={!live}>
+		<div class="h-full rounded-full {ink} {liveCard.on ? 'transition-[width] duration-500' : ''}" style="width: {Math.max(0, Math.min(100, pct))}%"></div>
 	</div>
 {/snippet}
 
-{#snippet subRow(
-	title: string,
-	status: NodeStatus,
-	label: string,
-	extra: 'tests' | 'bake' | 'hc' | 'timer' | null,
-	sd: NonNullable<StageNode['stageData']> | null
-)}
-	<div class="px-4 py-3">
-		<div class="flex items-center gap-3">
-			<span
-				aria-hidden="true"
-				class="h-3 w-3 flex-shrink-0 rounded-full {subDotBg(status, !(extra === 'tests' && !sd?.hasTests))} {status === 'running'
-					? 'animate-pulse'
-					: ''}"
-			></span>
-			<span class="t-card-title flex min-w-0 flex-1 items-center gap-1.5 text-fg">
-				<span class="truncate">{title}</span>
-				{#if extra === 'tests' && sd?.hasTests}
-					<span
-						class="t-ui-sm inline-flex h-4 min-w-[1.125rem] flex-shrink-0 items-center justify-center rounded-full bg-selected px-1 leading-none text-fg-muted tabular-nums"
+{#snippet testList(sd: NonNullable<StageNode['stageData']>)}
+	<ul class="flex flex-col" data-testid="stage-tests">
+		{#each sd.stepTests as test}
+			{#if test.metadata}
+				{@const phase = test.status?.phase || 'Unknown'}
+				{@const retryCount = test.status?.retryCount || 0}
+				{@const testLinks = mergeTestLinks(
+					test.metadata.annotations,
+					extractDatadogInfoFromContainers(test.spec?.jobTemplate?.template?.spec?.containers || []),
+					getDisplayVersion(latestEntry.version)
+				)}
+				<li class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 py-1.5" data-test-row={phase}>
+					<span class="t-meta min-w-0 flex-1 text-fg-muted [overflow-wrap:anywhere]"
+						>{test.metadata.name}{#if retryCount > 0}<span class="text-fg-subtle tabular-nums">{' · '}{retryCount} {retryCount === 1 ? 'retry' : 'retries'}</span>{/if}</span
 					>
-						{sd.stepTests.length}
-					</span>
-				{/if}
-			</span>
-			<!-- ⭐ ONE FACT, ONCE, ROUND 2 (2026-10-08): a failed sub-row's dot
-			     and title are already red; a `FAILED` chip beside them was a
-			     third mark. Every other state keeps its chip. -->
-			<!-- ONE ATOM IN THIS COLUMN: the bare word in its state's ink (failed red, pending and checking in the Health checks card's progress
-			     ink, paused held, rolling active); the chip form is the step header's, never a sub-row's. -->
-			<span class="t-meta flex-shrink-0 {subWordInk(status, extra === 'tests' && !sd?.hasTests)}" data-sub-word={status}>{label}</span>
-		</div>
-
-		{#if extra === 'hc' && status === 'failed' && !hcCardShowsEvidence && recordedFailedCheckNames.length > 0}
-			<!-- The history's own snapshot names what failed, so it survives an unreadable live list. -->
-			<p class="t-meta mt-1 pl-5 text-fg-subtle">{recordedFailedCheckNames.join(', ')}</p>
-		{/if}
-
-		{#if extra === 'tests' && sd}
-			{#if sd.hasTests}
-				<ul class="mt-2 space-y-1.5 pl-5">
-					{#each sd.stepTests as test}
-						{#if test.metadata}
-							{@const phase = test.status?.phase || 'Unknown'}
-							{@const retryCount = test.status?.retryCount || 0}
-							{@const testLinks = mergeTestLinks(
-								test.metadata.annotations,
-								extractDatadogInfoFromContainers(
-									test.spec?.jobTemplate?.template?.spec?.containers || []
-								),
-								getDisplayVersion(latestEntry.version)
-							)}
-							<li class="t-meta flex flex-wrap items-center gap-x-3 gap-y-1">
-								{#if canHover.current}
-									<Tooltip class="z-50" placement="top" triggeredBy={'#pipe-test-' + test.metadata.name}>
-										{phase}
-									</Tooltip>
-								{/if}
-								<span id={'pipe-test-' + test.metadata.name} class="inline-flex items-center gap-1.5">
-									{#if phase === 'Running'}
-										<Spinner size="4" color="blue" />
-									{:else if phase === 'Succeeded'}
-										<CheckCircleSolid class="h-4 w-4 {testIconColor(phase)}" />
-									{:else if phase === 'Failed'}
-										<ExclamationCircleSolid class="h-4 w-4 {testIconColor(phase)}" />
-									{:else if phase === 'Cancelled'}
-										<CircleMinusSolid class="h-4 w-4 {testIconColor(phase)}" />
-									{:else if phase === 'Skipped'}
-										<CircleMinusSolid class="h-4 w-4 {testIconColor(phase)}" />
-									{:else if phase === 'Pending'}
-										<ClockArrowOutline class="h-3 w-3 {testIconColor(phase)}" />
-									{:else}
-										<ClockSolid class="h-4 w-4 {testIconColor(phase)}" />
-									{/if}
-									<span class="t-code-sm text-fg-muted">
-										{test.metadata.name}
-									</span>
-									{#if retryCount > 0}
-										<span
-											class="chip t-label gap-0.5 border-line text-fg-subtle tabular-nums"
-											title="{retryCount} retr{retryCount === 1 ? 'y' : 'ies'}"
-										>
-											<RefreshOutline class="h-3 w-3" />
-											{retryCount}
-										</span>
-									{/if}
-								</span>
-								{#if phase === 'Failed'}
-									<a
-										href={href(`/rollouts/${cluster}/${namespace}/${name}/logs?tab=tests`)}
-										class="t-ui-sm inline-flex items-center gap-0.5 text-accent-text hover:underline"
-									>
-										Logs<ArrowUpRightFromSquareOutline class="h-3 w-3" />
-									</a>
-								{/if}
-								{#each testLinks as link}
-									{@const Mark = TEST_LINK_MARK[link.kind]}
-									<a
-										href={link.url}
-										target="_blank"
-										rel="noopener noreferrer"
-										title={link.vendor ? `${link.label} in ${link.vendor}` : link.label}
-										aria-label={link.vendor ? `${link.label} in ${link.vendor}` : undefined}
-										class="t-ui-sm inline-flex items-center gap-1 text-accent-text hover:underline"
-									>
-										<Mark class="h-3 w-3 shrink-0" />{link.label}<ArrowUpRightFromSquareOutline
-											class="h-3 w-3"
-										/>
-									</a>
-								{/each}
-							</li>
-						{/if}
+					{#if phase === 'Failed'}
+						<a href={href(`/rollouts/${cluster}/${namespace}/${name}/logs?tab=tests`)} class="t-ui-sm inline-flex items-center gap-0.5 text-accent-text hover:underline"
+							>Logs<ArrowUpRightFromSquareOutline class="h-3 w-3" /></a
+						>
+					{/if}
+					{#each testLinks as link}
+						{@const Mark = TEST_LINK_MARK[link.kind]}
+						<a
+							href={link.url}
+							target="_blank"
+							rel="noopener noreferrer"
+							title={link.vendor ? `${link.label} in ${link.vendor}` : link.label}
+							aria-label={link.vendor ? `${link.label} in ${link.vendor}` : undefined}
+							class="t-ui-sm inline-flex items-center gap-1 text-accent-text hover:underline"
+						>
+							<Mark class="h-3 w-3 shrink-0" />{link.label}<ArrowUpRightFromSquareOutline class="h-3 w-3" />
+						</a>
 					{/each}
-				</ul>
+					<span class="t-meta {testInk(phase)}" data-test-word>{testWord(phase)}</span>
+				</li>
+			{/if}
+		{/each}
+	</ul>
+{/snippet}
+
+{#snippet timerRow(mark: 'done' | 'checking' | 'held' | 'failed' | 'pending', title: string, elapsedMs: number, totalMs: number, ink: string, live: boolean)}
+	<div data-testid="check-timer" data-timer-state={mark}>
+		<div class="flex items-center gap-3">
+			<PipeMark state={mark} />
+			<span class="t-body min-w-0 flex-1 text-fg">{title}</span>
+			{#if totalMs > 0}
+				<span class="t-code-sm whitespace-nowrap tabular-nums text-fg"
+					>{live || mark === 'done' || mark === 'failed' ? formatShortDuration(elapsedMs) : '0s'}<span class="text-fg-subtle">{' / '}{wholeSpan(totalMs)}</span></span
+				>
 			{:else}
-				<p class="t-meta mt-2 pl-5 text-fg-subtle">
-					No tests configured
-				</p>
+				<span class="t-meta {subWordInk(finalBakeTimerStatus.status)}">{finalBakeTimerStatus.label}</span>
 			{/if}
-		{/if}
-
-		{#if extra === 'bake' && sd}
-			{@const ann = sd.kr.kruiseRollout?.metadata?.annotations || {}}
-			{@const stepBakeTime = ann[`rollout.kuberik.io/step-${sd.stepNum}-bake-time`]}
-			{@const stepReadyAt = ann[`internal.rollout.kuberik.io/step-${sd.stepNum}-ready-at`]}
-			{@const bakeTimeMs = stepBakeTime ? parseDuration(stepBakeTime) : 0}
-			{@const live = sd.bakingNow && !!stepReadyAt && bakeTimeMs > 0}
-			{@const elapsed = live ? $now.getTime() - new Date(stepReadyAt).getTime() : 0}
-			{@const remainingBake = live ? Math.max(0, bakeTimeMs - elapsed) : 0}
-			{#if live || pipelineSlots({ deployInFlight, canUpdate, stageCheckConfigured: bakeTimeMs > 0, timerConfigured: false, stageOpen: !sd.isPastStep }).checkLine}
-				{@render progressLine(
-					live,
-					live ? Math.min(100, (elapsed / bakeTimeMs) * 100) : 0,
-					live
-						? remainingBake > 0
-							? formatShortDuration(remainingBake) + ' remaining'
-							: 'Ready to continue'
-						: '0s remaining'
-				)}
-			{/if}
-		{/if}
-
-		<!-- ⛔ THE FAILED-CHECK PILLS NO LONGER REPEAT HERE (design language,
-		     2026-10-08, "one fact, once"). The same check was named by the
-		     banner, this sub-row's pill AND the rail's Health checks card. The
-		     rail card is the authority on checks; this sub-row keeps its own
-		     status line and stops there. -->
-
-		{#if extra === 'timer' && rollout.spec?.bakeTime}
-			{@const live = bakeIsInProgress && !!latestEntry.bakeStartTime}
-			{@const totalMs = parseDuration(rollout.spec.bakeTime)}
-			{@const elapsedMs = live ? bakeElapsedMs(latestEntry, $now) : 0}
-			{@const paused = live && bakePaused(latestEntry)}
-			{#if live || pipelineSlots({ deployInFlight, canUpdate, stageCheckConfigured: false, timerConfigured: totalMs > 0 }).timerLine}
-				{@render progressLine(
-					live,
-					live && totalMs > 0 ? Math.min(100, Math.max(0, (elapsedMs / totalMs) * 100)) : 0,
-					live ? (elapsedMs < totalMs || paused ? wholeSpan(elapsedMs) + ' of ' + wholeSpan(totalMs) : 'Finishing…') : '0s remaining',
-					paused
-				)}
-			{/if}
+		</div>
+		{#if totalMs > 0}
+			<div class="mt-2 pl-7">{@render bar(totalMs > 0 ? (elapsedMs / totalMs) * 100 : 0, ink)}</div>
 		{/if}
 	</div>
 {/snippet}
 
 {#snippet detailPanel(node: StageNode, hideHeader = false)}
-	<div class="space-y-4">
+	<div class="space-y-4" data-pane={node.kind}>
 		{#if !hideHeader}
-			<!-- Detail header: title + status + meta -->
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 				<h3 class="t-heading text-fg">
-					{node.longLabel}
+					{node.longLabel}{#if node.weight}{' · '}{node.weight.label}{/if}
 				</h3>
 				{#if hasMultipleKRs && node.krName}
-					<span
-						class="inline-flex items-center gap-1 rounded-xs bg-subtle px-1.5 py-0.5 text-fg-muted"
-					>
+					<span class="t-meta inline-flex items-center gap-1 rounded-xs bg-subtle px-1.5 py-0.5 text-fg-muted">
 						<ArrowsRepeatOutline class="h-3 w-3" />
 						{node.krName}
 					</span>
 				{/if}
-				<!-- ⭐ ONE FACT, ONCE, ROUND 2 (2026-10-08): a failed detail
-				     header already carries the red heading ink (above); a
-				     `FAILED` chip beside it restated the same fact a third
-				     time (circle, ink, chip). Every other state keeps its
-				     chip — this header has no DONE suppression elsewhere, so
-				     only `failed` is special-cased. -->
-				{#if node.status === 'pending'}
-					<!-- Only a WAITING step earns a chip: the page header's pill and
-					     the stage's own glyph already say running / checking (one
-					     fact, once). DONE is the norm: the green glyph already says it (design
-					     review 2026-10-08). Only an in-flight or waiting state earns
-					     a chip, and only here — the sub-rows below stay chip-free. -->
-					<span
-						class="chip t-label chip-wide flex-shrink-0 {pillClasses(
-							node.status
-						)}"
-					>
-						{node.statusLabel}
-					</span>
-				{/if}
-
 				{#if node.kind === 'started' && latestEntry.timestamp}
-					<span class="t-meta text-fg-subtle" title={formatDate(latestEntry.timestamp)}>
-						{formatTimeAgoCompact(latestEntry.timestamp, $now)}
-					</span>
-				{:else if node.kind === 'bake' && bakeIsSucceeded && latestEntry.bakeEndTime}
-					<!-- ⛔ U-34 — ONE DURATION FORMAT, NOT TWO ON ONE LINE.
-					     (2026-10-08.) This printed `formatTimeAgoCompact` ("1h", the
-					     compact form every other timestamp on this card uses) next to
-					     `formatDuration` ("1 minute", the long-form word this card
-					     uses nowhere else) for two DIFFERENT spans — time since the
-					     check finished, and how long the check took. Both now use the
-					     same compact unit the rest of the card already prints
-					     (`formatShortDuration`, see the remaining-time bars above). -->
-					<span class="t-meta text-fg-subtle" title={formatDate(latestEntry.bakeEndTime)}>
-						{formatTimeAgoCompact(latestEntry.bakeEndTime, $now)} ·
-						{formatShortDuration(
-							new Date(latestEntry.bakeEndTime).getTime() -
-								new Date(latestEntry.bakeStartTime || latestEntry.timestamp).getTime()
-						)}
-					</span>
+					<span class="t-meta text-fg-subtle" title={formatDate(latestEntry.timestamp)}>{formatTimeAgoCompact(latestEntry.timestamp, $now)}</span>
 				{:else if node.kind === 'bake' && bakeIsFailed && latestEntry.bakeEndTime}
-					<span class="t-meta text-fg-subtle" title={formatDate(latestEntry.bakeEndTime)}>
-						{formatTimeAgoCompact(latestEntry.bakeEndTime, $now)}
-					</span>
+					<span class="t-meta text-fg-subtle" title={formatDate(latestEntry.bakeEndTime)}>{formatTimeAgoCompact(latestEntry.bakeEndTime, $now)}</span>
 				{:else if node.kind === 'bake' && !bakeIsSucceeded && !bakeIsFailed && rollout.spec?.deployTimeout && !bakeIsDeploying && !bakeIsInProgress}
 					<span class="t-meta text-fg-subtle">
 						{(() => {
 							const deploymentTime = new Date(latestEntry.timestamp).getTime();
 							const timeoutMs = parseDuration(rollout.spec.deployTimeout);
 							const timeUntilTimeout = deploymentTime + timeoutMs - $now.getTime();
-							return timeUntilTimeout > 0
-								? `Timeout in ${formatShortDuration(timeUntilTimeout)}`
-								: 'Timed out';
+							return timeUntilTimeout > 0 ? `Timeout in ${formatShortDuration(timeUntilTimeout)}` : 'Timed out';
 						})()}
 					</span>
 				{/if}
 			</div>
 		{/if}
 
-		<!-- Started content -->
 		{#if node.kind === 'started'}
 			<div class="space-y-3">
 				{#if latestEntry.message}
-					<div
-						class="rounded bg-subtle px-3 py-2"
-					>
-						<p class="t-body text-fg-muted">
-							{latestEntry.message}
-						</p>
-					</div>
+					<p class="t-body text-fg-muted">{latestEntry.message}</p>
 				{/if}
 				{#if latestEntry.triggeredBy}
 					<div class="t-meta inline-flex items-center gap-1.5 text-fg-subtle">
 						{#if latestEntry.triggeredBy.kind === 'User'}
 							<UserSolid class="h-4 w-4 flex-shrink-0" />
-							<span>
-								Triggered by
-								<span class="t-ui-sm text-fg-muted">
-									{latestEntry.triggeredBy.name}
-								</span>
-							</span>
+							<span>Triggered by <span class="t-ui-sm text-fg-muted">{latestEntry.triggeredBy.name}</span></span>
 						{:else}
 							<CogSolid class="h-4 w-4 flex-shrink-0" />
 							<span>Triggered by System</span>
@@ -1071,68 +902,54 @@
 				{/if}
 				{#if !latestEntry.message && !latestEntry.triggeredBy}
 					<p class="t-body text-fg-subtle">
-						Deployment initiated{#if latestEntry.timestamp}
-							{' '}at {formatTimestamp(latestEntry.timestamp)}{/if}.
+						Deployment initiated{#if latestEntry.timestamp}{' '}at {formatTimestamp(latestEntry.timestamp)}{/if}.
 					</p>
 				{/if}
 			</div>
 		{/if}
 
-		<!-- Stage content -->
+		{#if node.kind === 'test' && node.stageData}
+			{@render testList(node.stageData)}
+		{/if}
+
 		{#if node.kind === 'stage' && node.stageData}
 			{@const sd = node.stageData}
-			{@const rolloutSub = rolloutSubStatus(sd)}
-			{@const testsSub = testsSubStatus(sd)}
-			{@const bakeSub = stageBakeSubStatus(sd)}
-
-			<!-- Split meter: how much traffic this stage sends to the new build. New by design: no reference
-			     region draws a share of one thing; it borrows the Check progress bar's 6px track and the
-			     subtle/line tokens, and is present for every weighted stage so selecting another stage
-			     changes words, never height. -->
-			{#if sd.kr.canarySteps && stageWeight(sd.kr.canarySteps[sd.stepNum - 1])}
-				{@const w = stageWeight(sd.kr.canarySteps[sd.stepNum - 1])!}
-				<div class="space-y-1.5" data-testid="stage-split">
-					<div class="t-meta text-fg-muted">
-						{stageSplitText(
-							w,
-							sd.isPastStep || sd.stageAllDone ? 'past' : sd.isCurrentStep ? 'current' : 'pending',
-							getDisplayVersion(latestEntry.version)
-						)}
+			{@const w = sd.kr.canarySteps ? stageWeight(sd.kr.canarySteps[sd.stepNum - 1]) : null}
+			{@const current = sd.isCurrentStep && !sd.isPastStep && !sd.stageAllDone}
+			{#if w}
+				<!-- the film's traffic row: what this stage sends, as a label and a figure over one quiet track -->
+				<div class="space-y-2" data-testid="stage-split" title={stageSplitText(w, sd.isPastStep || sd.stageAllDone ? 'past' : sd.isCurrentStep ? 'current' : 'pending', getDisplayVersion(latestEntry.version))}>
+					<div class="flex items-baseline justify-between gap-3">
+						<span class="t-meta text-fg-muted">Traffic on {getDisplayVersion(latestEntry.version)}</span>
+						<span class="t-ui-sm text-fg tabular-nums">{w.label}</span>
 					</div>
-					<div
-						class="h-1.5 w-full overflow-hidden rounded-full bg-line"
-						role="img"
-						aria-label="{w.label} of traffic on the new version"
-					>
-						<div
-							class="h-full rounded-full {sd.isCurrentStep && !sd.isPastStep && node.status !== 'failed' ? 'bg-progress-solid' : 'bg-fg-subtle'}"
-							style="width: {w.pct}%"
-						></div>
+					<div role="img" aria-label="{w.label} of traffic on the new version">
+						{@render bar(w.pct, node.status === 'failed' ? 'bg-danger-solid' : current ? 'bg-active-solid' : node.status === 'pending' ? 'bg-line-strong' : 'bg-fg-subtle')}
 					</div>
 				</div>
 			{/if}
-
-			<div
-				class="overflow-hidden rounded-md border border-line bg-subtle"
-			>
-				{@render subRow('Rollout', rolloutSub.status, rolloutSub.label, null, sd)}
-				{#if !sd.isLastStep}
-					<div class="border-t border-line"></div>
-					{@render subRow('Tests', testsSub.status, testsSub.label, 'tests', sd)}
-					<div class="border-t border-line"></div>
-					{@render subRow('Check', bakeSub.status, bakeSub.label, 'bake', sd)}
+			{#if sd.hasTests && !sd.isLastStep}
+				{@render testList(sd)}
+			{/if}
+			{#if !sd.isLastStep}
+				{@const ann = sd.kr.kruiseRollout?.metadata?.annotations || {}}
+				{@const stepBakeTime = ann[`rollout.kuberik.io/step-${sd.stepNum}-bake-time`]}
+				{@const stepReadyAt = ann[`internal.rollout.kuberik.io/step-${sd.stepNum}-ready-at`]}
+				{@const bakeTimeMs = stepBakeTime ? parseDuration(stepBakeTime) : 0}
+				{@const live = sd.bakingNow && !!stepReadyAt && bakeTimeMs > 0}
+				{#if live || (bakeTimeMs > 0 && sd.isPastStep)}
+					{@const elapsed = live ? $now.getTime() - new Date(stepReadyAt).getTime() : bakeTimeMs}
+					{@render timerRow(sd.bakeFailed ? 'failed' : live ? 'checking' : 'done', 'Check', Math.min(elapsed, bakeTimeMs), bakeTimeMs, sd.bakeFailed ? 'bg-danger-solid' : live ? 'bg-progress-solid' : 'bg-success-solid', true)}
 				{/if}
-				{#if sd.isLastStep && sd.hasTests}
-					<div class="border-t border-line"></div>
-					<div class="t-meta flex items-center gap-1.5 px-3 py-2 text-warning">
-						<ExclamationCircleSolid class="h-4 w-4 shrink-0" />
-						Tests on last step won't run — rollout completes without pausing.
-					</div>
-				{/if}
-			</div>
-
+			{/if}
+			{#if sd.isLastStep && sd.hasTests}
+				<p class="t-meta flex items-center gap-1.5 text-warning">
+					<ExclamationCircleSolid class="h-4 w-4 shrink-0" />
+					Tests on the last step do not run.
+				</p>
+			{/if}
 			{@const advLive = sd.isCurrentStep && !sd.isPastStep && sd.isStepPaused && canUpdate}
-			{#if advLive || pipelineSlots({ deployInFlight, canUpdate, stageCheckConfigured: false, timerConfigured: false, stageOpen: !sd.isPastStep, lastStep: sd.isLastStep }).advance}
+			{#if advLive}
 				{@const adv = stageAdvance(
 					{
 						stepNum: sd.stepNum,
@@ -1144,148 +961,31 @@
 					},
 					$now
 				)}
-				<!--
-					⛔ THIS BUTTON USED TO SAY `Continue to next stage` AND FIRE
-					INSTANTLY. A live UX critique pressed it and moved a PRODUCTION
-					canary 1/9 → 2/9, skipping 13 seconds of remaining bake, with no
-					dialog — on the same page where deploying one listed version made
-					you type the sha. The friction was inverted.
-
-					Two changes, and deliberately not "a modal everywhere":
-
-					1. THE LABEL AND A CAPTION NOW SAY WHAT WILL HAPPEN — which stage,
-					   what share of traffic, which track when there is more than one,
-					   and how much bake is being cut short. The caption is visible AT
-					   REST, which is the part that also works on a touch screen where
-					   a tooltip does not exist.
-					2. ONE CONFIRMATION CLICK, NO TYPING. This moves live traffic and
-					   pressing it again cannot undo it, so it earns a dialog — but it
-					   is a decision a reader can verify from the sentence in front of
-					   them, so it does not earn a transcription exercise.
-				-->
-				<!-- ⭐ A SLOT, NOT AN ARRIVAL (owner 2026-11-12; landing film AD P1-2). While a deploy is in flight the
-				     action's place is laid out from the first frame and drawn invisible and inert until the stage
-				     pauses, and the caption is sized for its longest form (`consequenceReserve`: one line grows to
-				     two when the check window opens), so nothing below it drops. The button is `primary` only when
-				     nothing else advances the stage; with a check window running the controller continues by itself
-				     and this is an override, so it is offered, not pushed (AD P3-3). -->
-				<div class="flex flex-col gap-1.5" class:invisible={!advLive} inert={!advLive} aria-hidden={!advLive}>
+				<!-- ONE CONFIRMATION, NO TYPING: moving live traffic earns a dialog; the caption says what will happen at rest -->
+				<div class="flex flex-col gap-1.5">
 					<div>
-						<button
-							type="button"
-							class="btn {adv.emphasis === 'primary' ? 'btn-primary' : 'btn-secondary'} btn-sm"
-							title={adv.consequence}
-							onclick={() => askAdvance(adv, sd)}
-						>
+						<button type="button" class="btn {adv.emphasis === 'primary' ? 'btn-primary' : 'btn-secondary'} btn-sm" title={adv.consequence} onclick={() => askAdvance(adv, sd)}>
 							<PlaySolid />
 							{adv.label}
 						</button>
 					</div>
-					<div class="grid max-w-md">
-						<p class="t-meta invisible col-start-1 row-start-1 text-fg-subtle" aria-hidden="true">{adv.consequenceReserve}</p>
-						<p class="t-meta col-start-1 row-start-1 text-fg-subtle">{adv.consequence}</p>
-					</div>
+					<p class="t-meta max-w-md text-fg-subtle">{adv.consequence}</p>
 				</div>
 			{/if}
 		{/if}
 
-		<!-- Final bake content -->
 		{#if node.kind === 'bake'}
-			<!--
-				⛔ U-34 / D-P1 — THE EXPLAINER IS FOR WHILE YOU ARE WAITING, SO IT
-				LEAVES ONCE YOU ARE NOT. (2026-10-08.) This used to render
-				unconditionally, including after the check had finished — a
-				sentence whose whole subject is "health checks are watched before
-				the deploy counts as done" sitting under a node that already reads
-				`Checked · Done`, the done fact restated as if it were still in
-				question. `Leaving` (not `{#if}`) so the SAME promote that collapses
-				the sub-rows below it (see the box after this one) also eases this
-				text out instead of both vanishing in one frame — the phone film's
-				promote beat found both cuts on the same frame. -->
-			<Leaving value={!bakeIsSucceeded && !bakeIsFailed}>
-				{#snippet children()}
-					<div class="t-meta flex items-start gap-2 text-fg-subtle">
-						<!-- Was a bare `span[tabindex=0]` (flowbite's `Tooltip` adds the
-						     tabindex): a focus stop on rollout detail with no role and no
-						     name, which a screen reader announced as nothing at all. A
-						     `button` in a flex row is blockified exactly like the span was,
-						     and Tailwind's preflight strips its chrome — measured
-						     pixel-identical in both themes. -->
-						<button
-							type="button"
-							id="bake-help-icon"
-							aria-label="What the final check window means"
-							class="btn btn-ghost btn-icon btn-xs shrink-0 cursor-help"
-						>
-							<QuestionCircleOutline class="h-3 w-3 flex-shrink-0" aria-hidden="true" />
-						</button>
-						<Tooltip
-							triggeredBy="#bake-help-icon"
-							trigger={canHover.current ? 'hover' : 'click'}
-							placement="top"
-							class="t-meta max-w-xs"
-						>
-							After it is deployed, the new version runs live for a configured period while its health
-							checks are watched. If every check holds for the whole window, the deploy is marked
-							successful.
-						</Tooltip>
-						<span>
-							Final check window. The new version is already live; health checks are watched before the
-							deploy counts as done.
-						</span>
-					</div>
-				{/snippet}
-			</Leaving>
-
-			<!-- ⚠️ THE CONTROLLER'S OWN SENTENCE, AND ON SUCCESS IT SAYS NOTHING
-			     THIS CARD HAS NOT. `Bake time completed successfully (no errors
-			     within bake time)` was the LAST `bake` left on rollout detail
-			     after the rename, sitting directly under a node reading
-			     `Checked · Done` and the elapsed time — the exact two-vocabulary
-			     split the rename exists to close. It is not rewritten (it is the
-			     cluster's text, not ours); it is shown only when it CARRIES
-			     something — a failure, a cancellation, a stall. -->
-			<!-- Leaves with its last words rather than vanishing — see `Leaving`. -->
-			<Leaving value={!bakeIsSucceeded && !hcCardShowsEvidence && latestEntry.bakeStatusMessage}>
+			<Leaving value={(bakeIsFailed || bakeHeld) && !hcCardShowsEvidence && latestEntry.bakeStatusMessage}>
 				{#snippet children(message)}
-					<div class="rounded bg-subtle px-3 py-2">
-						<p class="t-body text-fg-muted">
-							{message}
-						</p>
-					</div>
+					<p class="t-meta text-fg-muted">{message}</p>
 				{/snippet}
 			</Leaving>
-
-			<!--
-				⛔ D-P1 — THE SUB-ROWS LEAVE, THEY DO NOT VANISH. (2026-10-08, phone
-				film, promote beat.) This box used to be a plain `{#if}`: the moment
-				the deploy finished, `bakeIsDeploying`/`bakeIsInProgress`/`bakeIsFailed`
-				all went false in the same tick and the health-checks + check-timer
-				rows (together ~60px at 390) disappeared in one frame, with nothing
-				below them to glide into the gap. `Leaving` renders the LAST sub-row
-				state while it collapses, so the rows beneath ease up over 300ms
-				instead of jumping. -->
-			<!-- A finished check keeps its two rows too (AD round 1: the detail pane
-			     was a title floating in an empty box once the check had passed). -->
-			<Leaving value={bakeIsDeploying || bakeIsInProgress || bakeIsFailed || bakeIsSucceeded}>
-				{#snippet children()}
-					<div
-						class="overflow-hidden rounded-md border border-line"
-					>
-						{#if hasHCSelector}
-							{@render subRow('Health checks', finalHCStatus.status, finalHCStatus.label, 'hc', null)}
-							<div class="border-t border-line"></div>
-						{/if}
-						{@render subRow(
-							'Check timer',
-							finalBakeTimerStatus.status,
-							finalBakeTimerStatus.label,
-							'timer',
-							null
-						)}
-					</div>
-				{/snippet}
-			</Leaving>
+			{@const totalMs = rollout.spec?.bakeTime ? parseDuration(rollout.spec.bakeTime) : 0}
+			{@const live = bakeIsInProgress && !!latestEntry.bakeStartTime}
+			{@const doneMs = latestEntry.bakeEndTime && latestEntry.bakeStartTime ? new Date(latestEntry.bakeEndTime).getTime() - new Date(latestEntry.bakeStartTime).getTime() : totalMs}
+			{@const elapsedMs = live ? bakeElapsedMs(latestEntry, $now) : bakeIsSucceeded ? totalMs : bakeIsFailed ? Math.min(doneMs, totalMs) : 0}
+			{@const mk = bakeIsFailed ? 'failed' : bakeIsSucceeded ? 'done' : bakeHeld ? 'held' : bakeIsInProgress ? 'checking' : 'pending'}
+			{@render timerRow(mk, 'Check timer', Math.min(elapsedMs, totalMs || elapsedMs), totalMs, bakeIsFailed ? 'bg-danger-solid' : bakeIsSucceeded ? 'bg-success-solid' : bakeHeld ? 'bg-held-solid' : 'bg-progress-solid', live || bakeIsSucceeded || bakeIsFailed || deployInFlight)}
 		{/if}
 	</div>
 {/snippet}
@@ -1345,17 +1045,17 @@
 				<!-- the place's failure is over (a health check failed and every one is OK again): the recovered ring, as the page's other marks draw it. Header only: the step marks below keep the step history. -->
 				<span class="inline-grid shrink-0" data-header-mark="recovered"><StatusMark state="failed" recovered /></span>
 			{:else if summary.failed > 0}
-				<ExclamationCircleSolid class="h-4 w-4 text-danger" data-header-mark="failed" />
+				<span class="inline-grid shrink-0" data-header-mark="failed"><PipeMark state="failed" /></span>
 			{:else if summary.running > 0}
 				<!-- The in-flight tone follows WHAT is in flight: deploying is
 				     blue (active), checking/baking is yellow (progress). -->
-				<StatusSpinner size="4" color={inflightIsDeploy ? 'blue' : 'yellow'} />
+				<span class="inline-grid shrink-0" data-header-mark={inflightIsDeploy ? 'deploying' : 'checking'}><PipeMark state={inflightIsDeploy ? 'deploying' : 'checking'} /></span>
 			{:else if summary.checking > 0}
 				<!-- ITEM 9: the active steps are all `paused` (checking) — same
 				     yellow spin as `pillClasses`' own `paused` chip, never blue. -->
-				<StatusSpinner size="4" color="yellow" />
+				<span class="inline-grid shrink-0" data-header-mark="checking"><PipeMark state={bakeHeld ? 'held' : 'checking'} /></span>
 			{:else if summary.done === summary.total}
-				<CheckCircleSolid class="h-4 w-4 text-success" />
+				<span class="inline-grid shrink-0" data-header-mark="done"><PipeMark state="done" /></span>
 			{:else}
 				<CodePullRequestSolid class="h-4 w-4 text-fg-subtle" />
 			{/if}
@@ -1363,23 +1063,7 @@
 		</div>
 		<div class="flex items-center gap-3">
 			{#if !isAutoSelected}
-				<button
-					type="button"
-					onclick={jumpToActive}
-					class="pill"
-				>
-					{#if jumpButton.active}
-						<span class="relative flex h-1.5 w-1.5">
-							{#if inflightIsDeploy}
-								<span
-									class="absolute inline-flex h-full w-full animate-ping rounded-full bg-active-solid opacity-70"
-								></span>
-							{/if}
-							<span class="relative inline-flex h-1.5 w-1.5 rounded-full {inflightIsDeploy ? 'bg-active-solid' : 'bg-progress-solid'}"></span>
-						</span>
-					{/if}
-					{jumpButton.label}
-				</button>
+				<button type="button" onclick={jumpToActive} class="pill">{jumpButton.label}</button>
 			{/if}
 			<!--
 				⛔ U-19 — `STEPS DONE`, NOT THE BARE WORD `done`. (2026-10-08.) Home's
@@ -1417,27 +1101,7 @@
 			     word "checking" is the step's own, not repeated here, so the
 			     header holds 47px at 360); all
 			     done = success. -->
-			{#if summary.failed > 0}
-				<span class="t-ui-sm whitespace-nowrap tabular-nums text-fg-subtle">
-					{summary.done}/{summary.total} steps
-				</span>
-			{:else if summary.running > 0}
-				<span class="t-ui-sm whitespace-nowrap tabular-nums {inflightIsDeploy ? 'text-active' : 'text-progress'}">
-					{summary.done}/{summary.total} steps
-				</span>
-			{:else if summary.checking > 0}
-				<span class="t-ui-sm whitespace-nowrap tabular-nums text-progress">
-					{summary.done}/{summary.total} steps
-				</span>
-			{:else if summary.done === summary.total}
-				<span class="t-ui-sm whitespace-nowrap tabular-nums text-success">
-					{summary.total}/{summary.total} steps
-				</span>
-			{:else}
-				<span class="t-ui-sm whitespace-nowrap tabular-nums text-fg-subtle">
-					{summary.done}/{summary.total} steps
-				</span>
-			{/if}
+			<span class="t-ui-sm whitespace-nowrap tabular-nums text-fg-subtle" data-pipeline-rollup>{summary.done}/{summary.total} steps</span>
 		</div>
 	</div>
 	</div>
@@ -1467,18 +1131,18 @@
 			class="border-r border-line"
 			aria-label="Pipeline stages"
 		>
-			<ol class="py-2">
+			<ol>
 				{#each nodes as node, idx}
 					{#if node.groupHeader}
 						{@render groupHeader(node.groupHeader)}
 					{/if}
-					{@render navRow(node, shouldShowLineAbove(node, idx), shouldShowLineBelow(node, idx))}
+					{@render navRow(node, idx)}
 				{/each}
 			</ol>
 		</nav>
 
 		<!-- Right detail -->
-		<div class="p-5 sm:p-6">
+		<div class="px-6 py-5">
 			{#each selectedNodes as node, idx (node.id)}
 				{#if idx > 0}
 					<div class="my-5 border-t border-line"></div>
@@ -1490,88 +1154,12 @@
 
 	<!-- Mobile (card under 600px): vertical stepper with inline detail -->
 	<div class="dpc-mobile">
-		<ol class="py-2">
+		<ol>
 			{#each nodes as node, idx}
-				{@const isSelected = selectedIds.includes(node.id)}
 				{#if node.groupHeader}
 					{@render groupHeader(node.groupHeader)}
 				{/if}
-				<li class="relative">
-					<!-- connector line pieces -->
-					{#if shouldShowLineAbove(node, idx)}
-						<div
-							aria-hidden="true"
-							class="absolute left-[29px] top-0 h-2 w-0.5 bg-line-strong"
-						></div>
-					{/if}
-					{#if shouldShowLineBelow(node, idx)}
-						<!-- Line below: spans from circle bottom to li bottom. When selected, li height
-						     expands to include the inline detail panel, so the line continues through it. -->
-						<div
-							aria-hidden="true"
-							class="absolute left-[29px] top-9 bottom-0 w-0.5 bg-line-strong"
-						></div>
-					{/if}
-
-					<button
-						type="button"
-						onclick={() => select(node.id)}
-						aria-current={isSelected ? 'step' : undefined}
-						class="group relative flex w-full items-center gap-3 py-2 pl-4 pr-4 text-left transition-colors hover:bg-hover {isSelected
-							? 'bg-selected'
-							: nodeAccentRow(node)}"
-					>
-						<span
-							aria-hidden="true"
-							class="absolute inset-y-0 left-0 w-0.5 {leftEdgeAccent(node.status, isSelected)}"
-						></span>
-
-						<!-- `isolate`: the disc's z-10 only has to beat its own ping ring and
-			     connector; without a stacking context here it also beat the sticky
-			     tab strip (z-10 too) and rode over it while scrolling (2026-09-04). -->
-			<div class="relative isolate flex-shrink-0">
-							{#if node.isActive && node.status === 'running'}
-								<span
-									aria-hidden="true"
-									class="absolute inset-0 animate-ping rounded-full opacity-40 {subDotBg(
-										node.status
-									)}"
-								></span>
-							{/if}
-							<StepDisc state={nodeTone(node.status)} class="relative z-10 h-7 w-7" />
-						</div>
-
-						<div class="flex min-w-0 flex-1 items-center justify-between gap-2">
-							<div class="flex min-w-0 items-center gap-1.5">
-								<span
-									class="truncate {node.status === 'failed'
-										? 't-card-title text-danger'
-										: isSelected
-											? 't-card-title text-fg'
-											: 't-body text-fg-muted'}"
-								>
-									{node.shortLabel}{#if node.weight}{" "}<span class="t-meta text-fg-subtle">· {node.weight.label}</span>{/if}
-								</span>
-							</div>
-							<!-- Chip budget, round 2 — see `navRow`'s identical note above. -->
-							{#if node.status !== 'done' && node.status !== 'failed'}
-								<span
-									class="chip t-label chip-wide flex-shrink-0 {pillClasses(
-										node.status
-									)}"
-								>
-									{node.statusLabel}
-								</span>
-							{/if}
-						</div>
-					</button>
-
-					{#if isSelected}
-						<div class="pl-[54px] pr-4 pb-5 pt-1">
-							{@render detailPanel(node, true)}
-						</div>
-					{/if}
-				</li>
+				{@render navRow(node, idx, true)}
 			{/each}
 		</ol>
 	</div>
@@ -1606,10 +1194,35 @@
 		display: block;
 	}
 
+	/* the connector: 2px through the mark column's centre (20px inset + 8px), stopping 8px short of each mark */
+	.dpc-line {
+		position: absolute;
+		left: 27px;
+		width: 2px;
+		background-color: var(--k-line);
+		pointer-events: none;
+	}
+	.dpc-line-above {
+		top: 0;
+		height: calc(50% - 8px);
+	}
+	.dpc-mobile .dpc-line-above {
+		height: 16px;
+	}
+	.dpc-line-below {
+		top: calc(50% + 8px);
+		bottom: 0;
+	}
+	.dpc-mobile .dpc-line-below {
+		top: 32px;
+	}
+	.dpc-line-done {
+		background-color: color-mix(in oklab, var(--k-success-solid) 75%, var(--k-surface));
+	}
 	@container (min-width: 600px) {
 		.dpc-desktop {
 			display: grid;
-			grid-template-columns: minmax(260px, 300px) 1fr;
+			grid-template-columns: minmax(240px, 46%) 1fr;
 		}
 
 		.dpc-mobile {

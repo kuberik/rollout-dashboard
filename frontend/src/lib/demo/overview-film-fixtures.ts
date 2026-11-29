@@ -13,7 +13,7 @@
  *
  * Every time is relative to the read (`restamp`), so a capture at any moment reads the same ages.
  */
-import { registerExtraApps, curated, OWNER, type AppFixture } from './github-data';
+import { registerExtraApps, registeredExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures, setExtraOverview } from './extra-fixtures';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
@@ -115,5 +115,6 @@ export function install(on = true): void {
 	}
 	setExtraFixtures('overview-film', { environments: () => environmentsOf(BASKET), rollouts, restamp });
 	setExtraOverview({ managed, healthChecks });
-	registerExtraApps(GH, MERGE);
+	const had = registeredExtraApps(); // auto-rollback registered first: add to it, never replace it
+	registerExtraApps({ ...had.apps, ...GH }, { ...had.merge, ...MERGE });
 }

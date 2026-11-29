@@ -40,7 +40,8 @@
 		sites = false,
 		reserve = false,
 		recovered,
-		failedSince
+		failedSince,
+		film = false
 	}: {
 		lane: Lane;
 		/** Restrict / order the boxes; defaults to this lane's own tiers. */
@@ -73,6 +74,9 @@
 		recovered?: (n: LaneNode) => boolean;
 		/** when a failed place's failure began (ISO), the age its box prints instead of the deploy's; null/unknown falls back to the deploy's */
 		failedSince?: (n: LaneNode) => string | null;
+		/** exp/overview-film, the rollout Overview only: the hero film's strip. The box this page is about says ITS OWN place's word (never the
+		 *  tier's worst), no box prints a lag, and EnvRow draws the film look (raised current box, longer joins). Every other caller is untouched. */
+		film?: boolean;
 	} = $props();
 	const size = $derived<'L' | 'M'>(fill ?? 'L');
 	const linked = $derived(!fill);
@@ -199,6 +203,7 @@
 		const worst = ns.reduce((b, n) => (severityRank(n.state) < severityRank(b.state) ? n : b), ns[0]);
 		const base = cellOf(worst);
 		const many = ns.length > 1;
+		const cur = youAreHere ? ns.find(isCurrent) : undefined;
 		return {
 			...base,
 			key: worst.tier === 'prod' ? 'prod' : worst.env,
@@ -209,7 +214,8 @@
 			current: youAreHere && ns.some(isCurrent),
 			style: ns[0].card.theme ? getEnvironmentThemeStyle(ns[0].card.theme) : undefined,
 			region: undefined,
-			fact: many ? undefined : base.fact,
+			fact: film || many ? undefined : base.fact,
+			...(film && cur ? { word: stripWord(cur) || undefined, wordInk: stripInk(cur) } : {}),
 			sites: sitesOf(ns)
 		};
 	}
@@ -224,4 +230,4 @@
 	);
 </script>
 
-<EnvRow {cells} {size} />
+<EnvRow {cells} {size} variant={film ? 'film' : undefined} />

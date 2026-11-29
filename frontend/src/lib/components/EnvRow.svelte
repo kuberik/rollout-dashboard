@@ -99,6 +99,7 @@
 		lanes = undefined,
 		lane = 'row',
 		size = 'L',
+		variant = undefined,
 		class: className = ''
 	}: {
 		cells?: EnvCell[];
@@ -107,6 +108,8 @@
 		/** the row's key for data-stage-* hooks (single row) */
 		lane?: string;
 		size?: 'L' | 'M';
+		/** exp/overview-film (the rollout Overview's strip only): the hero film's look; unset everywhere else */
+		variant?: 'film';
 		class?: string;
 	} = $props();
 
@@ -233,7 +236,7 @@
 			{/each}
 		</div>
 	{:else}
-		<div class="env-row env-row--{size.toLowerCase()}">
+		<div class="env-row env-row--{size.toLowerCase()}" class:env-row--film={variant === 'film'}>
 			{#each cells as c (c.key)}
 				<div class="env-cell env-cell--flow" class:env-cell--hang={!!c.hang} data-tier={c.key} data-stage-col={c.sites ? `${lane}|${c.key}` : undefined}>
 					{@render boxOf(c, lane)}
@@ -442,6 +445,26 @@
 	.env-box--sites:focus-visible {
 		outline: 2px solid var(--k-focus, var(--k-line-strong));
 		outline-offset: 1px;
+	}
+	/* exp/overview-film: the hero film's strip. Boxes sit on their fill with no edge, joined by a longer hairline; the box this page is about is
+	   raised (surface, a strong neutral edge, a 1px shadow) and keeps its state dot: no ring round the mark, no tier tint, never faint. */
+	.env-row--film {
+		--env-gap: 32px;
+	}
+	:global(html:not(.dark)) .env-row--film .env-box--sites:not(.env-box--current) {
+		border-color: transparent;
+	}
+	.env-row--film .env-box--current,
+	:global(.dark) .env-row--film .env-box--current {
+		background-color: var(--k-surface);
+		border-color: var(--k-line-strong);
+		box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent);
+	}
+	.env-row--film .env-site--here {
+		box-shadow: none;
+	}
+	.env-row--film .env-box--current .env-name {
+		color: var(--k-fg);
 	}
 	.env-grid {
 		display: grid;

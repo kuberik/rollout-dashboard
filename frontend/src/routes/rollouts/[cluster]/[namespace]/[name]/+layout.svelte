@@ -9,7 +9,10 @@
 		ShareNodesOutline
 	} from 'flowbite-svelte-icons';
 	import { type Snippet } from 'svelte';
-	import { createQuery } from '@tanstack/svelte-query';
+	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { afterNavigate } from '$app/navigation';
+	import { onMount } from 'svelte';
+	import { initSettle, holdSettle } from '$lib/watched.svelte';
 	import {
 		rolloutQueryOptions,
 		rolloutsListQueryOptions,
@@ -20,6 +23,11 @@
 	import { appPath } from '$lib/paths';
 	import { rolloutTabs } from '$lib/view-models/rollout-tabs';
 	import SectionTabs from '$lib/components/SectionTabs.svelte';
+
+	/* MOTION ONLY ON LIVE CHANGES (exp/overview-film, `$lib/watched.svelte`): first data and every navigation draw the settled state */
+	const settleClient = useQueryClient();
+	onMount(() => initSettle(settleClient));
+	afterNavigate(() => holdSettle());
 
 	let { children }: { children: Snippet } = $props();
 
