@@ -19,93 +19,105 @@ describe('DeploymentPipelineCard auto selection', () => {
 	});
 });
 
-/* batch4: a failed health-checks load is UNKNOWN. The step row must not say Healthy. */
-describe('DeploymentPipelineCard Health checks row on a failed load', () => {
+/* exp/overview-film: the Check pane is the film's one timer row. The checks are the rail card's (one fact, once), so the pane never
+   restates them, and in particular never says "Healthy" for a list it could not read (batch4). A terminal bake wins the timer. */
+describe('DeploymentPipelineCard Check pane', () => {
 	const base = (extra: object) => ({
 		rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { healthCheckSelector: { matchLabels: { a: 'b' } } }, status: { history: [{ bakeStatus: 'Succeeded' }] } } as any,
 		latestEntry: { bakeStatus: 'Succeeded', timestamp: new Date().toISOString(), version: { tag: 't' } },
 		pipelineValidRollouts: [], pipelineValidTests: [], healthChecks: [], canUpdate: false, namespace: 'ns', name: 'r', onContinue: () => {},
 		...extra
 	});
-	test('positive control: an empty, loaded list reads Healthy', () => {
-		const { container } = render(DeploymentPipelineCard, { props: base({}) as any });
-		expect(container.textContent).toContain('Healthy');
-	});
-	test('healthChecksUnavailable reads Unavailable, never Healthy', () => {
-		const { container } = render(DeploymentPipelineCard, { props: base({ healthChecksUnavailable: true }) as any });
-		expect(container.textContent).toContain('Health checks');
-		expect(container.textContent).toContain('Unavailable');
-		expect(container.textContent).not.toContain('Healthy');
-	});
-	test('a failed load PLUS a failed bake reads Failed and names the recorded checks', () => {
-		const failedEntry = { bakeStatus: 'Failed', timestamp: new Date().toISOString(), version: { tag: 't' }, failedHealthChecks: [{ name: 'error-rate' }, { name: 'p99-latency' }] };
-		const { container } = render(DeploymentPipelineCard, {
-			props: base({ healthChecksUnavailable: true, latestEntry: failedEntry, rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { healthCheckSelector: { matchLabels: { a: 'b' } } }, status: { history: [failedEntry] } } }) as any
-		});
-		expect(container.textContent).not.toContain('Unavailable');
-		expect(container.textContent).toContain('Failed');
-		expect(container.textContent).toContain('error-rate, p99-latency');
-	});
-
-	const failedBake = (names: string[]) => {
+	const failedBake = (names: string[], spec: object = {}) => {
 		const e = { bakeStatus: 'Failed', timestamp: new Date().toISOString(), version: { tag: 't' }, failedHealthChecks: names.map((name) => ({ name })) };
-		return { healthChecksUnavailable: true, latestEntry: e, rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { healthCheckSelector: { matchLabels: { a: 'b' } } }, status: { history: [e] } } };
+		return { healthChecksUnavailable: true, latestEntry: e, rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { healthCheckSelector: { matchLabels: { a: 'b' } }, ...spec }, status: { history: [e] } } };
 	};
-	/** The state word of one sub-row, read directly (no count comparison). */
-	const rowText = (c: HTMLElement, title: string) =>
-		(Array.from(c.querySelectorAll('span.truncate')).find((e) => e.textContent?.trim() === title)
-			?.closest('.px-4.py-3')?.textContent ?? '')
-			.replace(/\s+/g, ' ')
-			.trim();
-	const pendingList = (names: string[]) => {
-		const { healthChecksUnavailable: _u, ...rest } = failedBake(names);
-		return { ...rest, healthChecksPending: true };
-	};
-	test('timer: failed load + failed bake, NO snapshot: the timer says Failed, never Pending', () => {
+	const timer = (c: HTMLElement) => c.querySelector('[data-pane="bake"] [data-testid="check-timer"]') as HTMLElement | null;
+	test('the pane draws no Health checks row: an unreadable list is never "Healthy" here', () => {
+		const { container } = render(DeploymentPipelineCard, { props: base({ healthChecksUnavailable: true }) as any });
+		expect(container.textContent).not.toContain('Healthy');
+		expect(container.textContent).not.toContain('Health checks');
+	});
+	test('a finished check: the timer is done and says so', () => {
+		const { container } = render(DeploymentPipelineCard, { props: base({}) as any });
+		expect(timer(container)?.dataset.timerState).toBe('done');
+		expect(timer(container)?.textContent).toContain('Done');
+	});
+	test('a failed bake, no bake time: the timer reads Failed in danger ink, never Pending', () => {
 		const { container } = render(DeploymentPipelineCard, { props: base(failedBake([])) as any });
-		expect(rowText(container, 'Check timer')).toBe('Check timer Failed');
+		expect(timer(container)?.dataset.timerState).toBe('failed');
+		const word = Array.from(timer(container)!.querySelectorAll('span')).find((e) => e.textContent === 'Failed');
+		expect(word?.className).toContain('text-danger');
+		expect(timer(container)?.textContent).not.toContain('Pending');
 	});
-	test('timer: failed load + failed bake WITH a snapshot: the timer says Failed (a terminal bake wins)', () => {
-		const { container } = render(DeploymentPipelineCard, { props: base(failedBake(['error-rate'])) as any });
-		expect(rowText(container, 'Check timer')).toBe('Check timer Failed');
-		expect(rowText(container, 'Health checks')).toContain('Failed');
-	});
-	test('timer: loading list + failed bake, NO snapshot: Failed, not Pending', () => {
-		const { container } = render(DeploymentPipelineCard, { props: base(pendingList([])) as any });
-		expect(rowText(container, 'Check timer')).toBe('Check timer Failed');
-	});
-	test('loading list + failed bake WITH a snapshot: the row reads Failed and names the checks; the timer is Failed', () => {
-		const { container } = render(DeploymentPipelineCard, { props: base(pendingList(['error-rate'])) as any });
-		expect(rowText(container, 'Health checks')).toContain('Failed');
-		expect(rowText(container, 'Health checks')).toContain('error-rate');
-		expect(rowText(container, 'Check timer')).toBe('Check timer Failed');
-	});
-	test('loading list, bake not failed: the Health checks row is never Healthy', () => {
-		const { container } = render(DeploymentPipelineCard, { props: base({ healthChecksPending: true }) as any });
-		expect(rowText(container, 'Health checks')).not.toContain('Healthy');
-		expect(rowText(container, 'Health checks')).not.toContain('Failed');
-	});
-	test('a failed bake whose hold fields are still set reads the timer Failed, never Paused or Pending', () => {
+	test('a failed bake whose hold fields are still set: the timer is failed, never held or pending', () => {
 		const e = { bakeStatus: 'Failed', timestamp: new Date().toISOString(), version: { tag: 't' }, bakeStartTime: new Date(Date.now() - 600_000).toISOString(), bakeHoldStartTime: new Date(Date.now() - 300_000).toISOString(), failedHealthChecks: [{ name: 'error-rate' }] };
 		const { container } = render(DeploymentPipelineCard, {
-			props: base({ healthChecksUnavailable: false, latestEntry: e, rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { bakeTime: '15m', healthCheckSelector: { matchLabels: { a: 'b' } } }, status: { history: [e] } } }) as any
+			props: base({ latestEntry: e, rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { bakeTime: '15m' }, status: { history: [e] } } }) as any
 		});
-		expect(rowText(container, 'Check timer')).toBe('Check timer Failed');
+		expect(timer(container)?.dataset.timerState).toBe('failed');
+		expect(timer(container)?.textContent).toContain('/ 15m');
 	});
-	test('one atom in the status column: bare words in state ink, no chips, no fill', () => {
-		const { container } = render(DeploymentPipelineCard, { props: base(failedBake(['error-rate'])) as any });
-		const words = Array.from(container.querySelectorAll('[data-sub-word]'));
-		expect(words.length).toBeGreaterThan(0);
-		for (const w of words) {
-			expect(w.className).not.toMatch(/\bchip\b|\bbg-/);
-			expect(w.className).toMatch(/text-(danger|progress|held|active|fg-subtle)/);
-		}
-		expect(words.find((w) => w.textContent === 'Failed')?.className).toContain('text-danger');
-	});
-	test('a loaded, genuinely healthy list with a failed bake and no snapshot still reads the timer Failed (control)', () => {
+	test('a check in its window: the film timer, elapsed over total', () => {
+		const e = { bakeStatus: 'InProgress', timestamp: new Date().toISOString(), version: { tag: 't' }, bakeStartTime: new Date(Date.now() - 120_000).toISOString() };
 		const { container } = render(DeploymentPipelineCard, {
-			props: base({ ...failedBake([]), healthChecksUnavailable: false }) as any
+			props: base({ latestEntry: e, rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { bakeTime: '5m' }, status: { history: [e] } } }) as any
 		});
-		expect(rowText(container, 'Check timer')).toBe('Check timer Failed');
+		expect(timer(container)?.dataset.timerState).toBe('checking');
+		expect(timer(container)?.textContent?.replace(/\s+/g, ' ')).toMatch(/Check timer (1m 5\ds|2m \ds) \/ 5m/);
+	});
+});
+
+/* exp/overview-film: the film's step list. Started, each stage with its traffic, the stage's test as its own step, Check. */
+describe('DeploymentPipelineCard step list', () => {
+	const steps3 = [{ traffic: '10%', pause: {} }, { traffic: '50%', pause: {} }, { traffic: '100%' }];
+	const kr3 = { metadata: { name: 'kr', namespace: 'ns' }, spec: { strategy: { canary: { steps: steps3 } } }, status: {} } as any;
+	const test1 = { metadata: { name: 'smoke-test' }, spec: { rolloutName: 'kr', stepIndex: 1 }, status: { phase: 'Succeeded' } } as any;
+	const at = (currentStepIndex: number, currentStepState: string, bakeStatus = 'Deploying', isCompleted = false) => ({
+		rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { bakeTime: '5m' }, status: { history: [{ bakeStatus }] } } as any,
+		latestEntry: { bakeStatus, timestamp: new Date().toISOString(), version: { tag: '4.46.0' } },
+		pipelineValidRollouts: [{ rolloutResource: { name: 'kr', namespace: 'ns' }, kruiseRollout: kr3, rolloutData: { currentStepIndex, currentStepState }, canarySteps: steps3, isCompleted }],
+		pipelineValidTests: [test1], healthChecks: [], canUpdate: false, namespace: 'ns', name: 'r', onContinue: () => {}
+	});
+	const rows = (c: HTMLElement) =>
+		Array.from(c.querySelectorAll('.dpc-desktop [data-step]')).map((b) => ({
+			label: b.querySelector('[data-step-label]')?.textContent?.replace(/\s+/g, ' ').trim(),
+			state: (b as HTMLElement).dataset.stepState,
+			mark: (b.querySelector('[data-pipe-mark]') as HTMLElement | null)?.dataset.pipeMark
+		}));
+	test('a canary on stage 2 draws every step with its state, the test as its own step', () => {
+		const { container } = render(DeploymentPipelineCard, { props: at(2, 'StepUpgrade') as any });
+		expect(rows(container)).toEqual([
+			{ label: 'Started', state: 'done', mark: 'done' },
+			{ label: 'Stage 1 · 10%', state: 'done', mark: 'done' },
+			{ label: 'Test · smoke-test', state: 'done', mark: 'done' },
+			{ label: 'Stage 2 · 50%', state: 'running', mark: 'deploying' },
+			{ label: 'Stage 3 · 100%', state: 'pending', mark: 'pending' },
+			{ label: 'Check', state: 'pending', mark: 'pending' }
+		]);
+		expect(container.querySelector('[data-pipeline-rollup]')?.textContent).toBe('3/6 steps');
+		/* the active step is selected; its pane is the film's traffic row */
+		expect(container.querySelector('.dpc-desktop [aria-current="step"] [data-step-label]')?.textContent).toContain('Stage 2');
+		expect(container.querySelector('[data-testid="stage-split"]')?.textContent?.replace(/\s+/g, ' ')).toContain('Traffic on 4.46.0 50%');
+	});
+	test('every stage done, the check window open: Check is the live step and reads checking', () => {
+		const { container } = render(DeploymentPipelineCard, { props: at(3, 'Completed', 'InProgress', true) as any });
+		const r = rows(container);
+		expect(r.slice(0, 5).every((x) => x.state === 'done')).toBe(true);
+		expect(r[5]).toEqual({ label: 'Check', state: 'paused', mark: 'checking' });
+	});
+	test('a held stage (paused between steps) never reads as Deployed or done', () => {
+		const { container } = render(DeploymentPipelineCard, { props: at(2, 'StepPaused') as any });
+		const s2 = rows(container)[3];
+		expect(s2.state).not.toBe('done');
+		expect(s2.mark).not.toBe('done');
+		expect(container.textContent).not.toMatch(/Deployed/);
+	});
+	test('no motion on first render: no entrance pop, no ping, no striped bar', () => {
+		const { container } = render(DeploymentPipelineCard, { props: at(2, 'StepUpgrade') as any });
+		expect(container.querySelector('.pm-pop')).toBeNull();
+		expect(container.querySelector('.animate-ping')).toBeNull();
+		expect(container.querySelector('.bar-progress-active')).toBeNull();
+		expect(container.querySelector('[class*="transition-[width]"]')).toBeNull();
 	});
 });

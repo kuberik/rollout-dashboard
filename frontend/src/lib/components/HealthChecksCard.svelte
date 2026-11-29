@@ -300,7 +300,7 @@
 				<li data-testid="hc-row" data-hc-state={state} class="hc-row" class:hc-row--failing={failing}>
 					<div class="hc-line" title={state === 'pending' ? pendingRowText(hc, $now) : (v.message ?? undefined)}>
 						{#if state === 'recovered'}<CheckStateMark verdict={state} />{:else}<PipeMark state={MARK[state]} />{/if}
-						<span class="t-body min-w-0 text-fg [overflow-wrap:anywhere]">{displayName(hc)}</span>
+						<span class="t-body min-w-0 text-fg [overflow-wrap:anywhere]" data-hc-name>{displayName(hc)}</span>
 						<span class="t-meta min-w-0 text-fg-muted" data-hc-kind>{kindOf(hc)}</span>
 						<span data-testid="hc-sub" class="t-meta whitespace-nowrap {WORD_INK[state]}">{WORD[state]}</span>
 					</div>

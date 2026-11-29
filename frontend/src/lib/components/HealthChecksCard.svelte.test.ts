@@ -8,13 +8,13 @@ import type { HealthCheck } from '../../types';
  *  row's own `data-testid`, since no row carries a status chip. */
 function rowNames(): string[] {
 	return Array.from(document.querySelectorAll<HTMLElement>('[data-testid="hc-row"]')).map(
-		(row) => row.querySelector('span')?.textContent?.trim() ?? ''
+		(row) => row.querySelector('[data-hc-name]')?.textContent?.trim() ?? ''
 	);
 }
 
 /**
- * One row grammar for every state: glyph, name, and "state · age" under the
- * name. No row draws a state chip; the specs below assert that on the class
+ * exp/overview-film: the film's check list. One row grammar for every state on ONE line: mark, name, kind, and the state word right in its
+ * ink (Healthy / Pending / Failing / Recovered). The age and the provider's pending message are the row's title, not a second line. No row draws a state chip; the specs below assert that on the class
  * list, because a words-only check would pass with a chip back in the row.
  */
 
@@ -33,12 +33,10 @@ function stateMarks(): HTMLElement[] {
 	return Array.from(document.querySelectorAll<HTMLElement>('.chip.t-label'));
 }
 
-/** The red "failing · <time>" text for a failing row, found by its row. */
+/** The state word of a row (the film's right column). */
 function failingWord(rowIndex = 0): HTMLElement | undefined {
 	const row = document.querySelectorAll<HTMLElement>('[data-testid="hc-row"]')[rowIndex];
-	return Array.from(row?.querySelectorAll('span') ?? []).find((s) =>
-		(s.textContent ?? '').trim().startsWith('failing')
-	);
+	return row?.querySelector<HTMLElement>('[data-testid="hc-sub"]') ?? undefined;
 }
 
 describe('HealthChecksCard — one status grammar', () => {
@@ -56,7 +54,7 @@ describe('HealthChecksCard — one status grammar', () => {
 		const word = failingWord();
 		expect(word).not.toBeUndefined();
 		expect(word!.className).toContain('text-danger');
-		expect(word!.textContent).toContain('failing');
+		expect(word!.textContent).toBe('Failing');
 	});
 
 	test('no row draws a state chip: every state is glyph + name + "state · age"', () => {
@@ -80,8 +78,8 @@ describe('HealthChecksCard — one status grammar', () => {
 			props: { healthChecks: [hc('probe', 'Pending', { lastErrorTime: '2026-09-13T09:30:00Z' })], windowStart: WINDOW_START }
 		});
 		const sub = document.querySelector('[data-testid="hc-sub"]')!;
-		expect(sub.textContent).toContain('pending');
-		expect(sub.getAttribute('title')).toBe('Pending');
+		expect(sub.textContent).toBe('Pending');
+		expect(sub.className).toContain('text-progress');
 	});
 
 	test('a pending row never prints the controller message as a verdict (batch4 #6)', () => {
@@ -94,7 +92,7 @@ describe('HealthChecksCard — one status grammar', () => {
 		});
 		const row = document.querySelector('[data-testid="hc-row"]')!;
 		expect(row.textContent).not.toMatch(/No alerts firing/);
-		expect(row.textContent).toContain('Not evaluated yet');
+		expect(row.querySelector('.hc-line')!.getAttribute('title')).toContain('Not evaluated yet');
 	});
 
 	test('a pending row keeps a message that is real information (alert about to fire)', () => {
@@ -105,9 +103,7 @@ describe('HealthChecksCard — one status grammar', () => {
 				]
 			}
 		});
-		expect(document.querySelector('[data-testid="hc-row"]')!.textContent).toContain(
-			'fires after 5m'
-		);
+		expect(document.querySelector('[data-testid="hc-row"] .hc-line')!.getAttribute('title')).toContain('fires after 5m');
 	});
 
 	test('the pending word reads in progress ink', () => {
@@ -143,7 +139,7 @@ describe('HealthChecksCard — one status grammar', () => {
 		// The glyph itself keeps the raw status as its accessible/title detail
 		// in the row; the visible word is the card's own ("failing"), never
 		// the raw CRD enum ("Failed", "Unknown").
-		expect(failingWord()?.textContent).not.toContain('Failed');
+		expect(failingWord()?.textContent).toBe('Failing');
 	});
 
 	test('the card renders nothing when there are no checks', () => {
@@ -216,70 +212,60 @@ describe('HealthChecksCard — row order holds through a status change', () => {
 	});
 });
 
-describe('HealthChecksCard — row height does not depend on state', () => {
-	const states: Array<[string, HealthCheck]> = [
-		['pending', hc('a', 'Pending')],
-		['passing', hc('a', 'Healthy')],
-		['failing', hc('a', 'Failed', { message: 'x'.repeat(400) })],
-		[
-			'recovered',
-			hc('a', 'Healthy', {
-				lastErrorTime: '2026-09-13T09:30:00Z',
-				message: 'back in SLO '.repeat(30)
-			})
-		]
+describe('HealthChecksCard — one line per row, whatever the state', () => {
+	const states: Array<[string, HealthCheck, string]> = [
+		['pending', hc('a', 'Pending'), 'Pending'],
+		['passing', hc('a', 'Healthy'), 'Healthy'],
+		['failing', hc('a', 'Failed', { message: 'x'.repeat(400) }), 'Failing'],
+		['recovered', hc('a', 'Healthy', { lastErrorTime: '2026-09-13T09:30:00Z', message: 'back in SLO '.repeat(30) }), 'Recovered']
 	];
-
-	test.each(states)('%s row is name + exactly one single-line fact', (_n, check) => {
+	test.each(states)('%s row: mark, name, kind and ONE state word', (_n, check, word) => {
 		render(HealthChecksCard, { props: { healthChecks: [check], windowStart: WINDOW_START } });
 		const row = document.querySelector<HTMLElement>('[data-testid="hc-row"]')!;
 		const subs = row.querySelectorAll<HTMLElement>('[data-testid="hc-sub"]');
 		expect(subs).toHaveLength(1);
-		expect(subs[0].className).toContain('truncate');
-		// no extra block under the name: no message paragraph, no show-more button
-		expect(row.querySelectorAll('p')).toHaveLength(subs[0].tagName === 'P' ? 1 : 0);
+		expect(subs[0].textContent).toBe(word);
+		expect(row.querySelector('[data-hc-kind]')).not.toBeNull();
 		expect(row.textContent).not.toContain('Show more');
 	});
-
-	test('a passing row states a fact, so it is as tall as a pending one', () => {
-		render(HealthChecksCard, {
-			props: {
-				healthChecks: [hc('a', 'Healthy', { lastChangeTime: '2026-09-13T09:30:00Z' })],
-				windowStart: null
-			}
-		});
-		expect(screen.getByTestId('hc-sub').textContent).toMatch(/^\s*passing/);
+	test('a failing reason is never truncated', () => {
+		render(HealthChecksCard, { props: { healthChecks: [hc('a', 'Failed', { message: 'p99 over SLO for 12 minutes' })] } });
+		const p = document.querySelector('[data-testid="hc-row"] p')!;
+		expect(p.textContent).toBe('p99 over SLO for 12 minutes');
+		expect(p.className).not.toMatch(/truncate|line-clamp/);
+	});
+	test('the kind is the check class, named', () => {
+		render(HealthChecksCard, { props: { healthChecks: [{ ...hc('alert', 'Healthy'), spec: { class: 'prometheus-alert' } } as HealthCheck] } });
+		expect(document.querySelector('[data-hc-kind]')?.textContent).toBe('Prometheus alert');
 	});
 });
-
 describe('state words and rollup ink', () => {
-	test('a waiting pending check says "pending" under its name, and no chip follows the name', () => {
+	test('a pending check says Pending in progress ink, and nothing follows the name', () => {
 		render(HealthChecksCard, {
 			props: { healthChecks: [hc('probe', 'Pending', { message: 'evaluating', lastChangeTime: '2026-09-13T09:30:00Z' })] }
 		});
-		const sub = document.querySelector('[data-testid="hc-sub"]');
-		expect(sub?.textContent?.trim()).toMatch(/^pending\s*\u00b7/);
-		expect(sub?.textContent).not.toMatch(/waiting/);
-		const nameLine = document.querySelector('[data-testid="hc-row"] .flex.min-w-0.items-center');
-		expect(nameLine?.textContent?.trim()).toBe('probe');
+		expect(document.querySelector('[data-testid="hc-sub"]')?.textContent).toBe('Pending');
+		expect(document.querySelector('[data-hc-name]')?.textContent?.trim()).toBe('probe');
 	});
-
 	test('only the failing part of the rollup is in danger ink', () => {
 		render(HealthChecksCard, {
 			props: { healthChecks: [hc('a', 'Failed', { message: 'x' }), hc('b', 'Pending', { message: 'y' }), hc('c', 'Healthy')] }
 		});
-		const parts = Array.from(document.querySelectorAll('span')).filter((s) => /^\d+ (failing|pending|passing)$/.test(s.textContent ?? '') && s.children.length === 0);
+		const parts = Array.from(document.querySelectorAll('span')).filter((s) => /^\d+ (failing|pending|healthy)$/.test(s.textContent ?? '') && s.children.length === 0);
 		const ink = Object.fromEntries(parts.map((s) => [s.textContent!.split(' ')[1], s.className]));
 		expect(ink.failing).toContain('text-danger');
 		expect(ink.pending).not.toContain('text-danger');
-		expect(ink.pending).not.toContain('text-progress');
-		expect(ink.passing).not.toContain('text-danger');
+		expect(ink.healthy).not.toContain('text-danger');
+	});
+	test('no pending mark spins on load: the pending check is the still amber clock', () => {
+		render(HealthChecksCard, { props: { healthChecks: [hc('probe', 'Pending')] } });
+		expect(document.querySelector('[data-testid="hc-row"] [data-pipe-mark="checking"]')).not.toBeNull();
+		expect(document.querySelector('[data-testid="hc-row"] .animate-spin')).toBeNull();
 	});
 });
-
 describe('evidence wrapper', () => {
 	test('a row with no evidence draws no empty wrapper', () => {
 		render(HealthChecksCard, { props: { healthChecks: [hc('quiet', 'Healthy')] } });
-		expect(document.querySelectorAll('[data-testid="hc-row"] .pl-7')).toHaveLength(0);
+		expect(document.querySelectorAll('[data-testid="hc-row"] .pl-11')).toHaveLength(0);
 	});
 });
