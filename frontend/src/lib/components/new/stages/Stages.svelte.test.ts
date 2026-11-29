@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { render, fireEvent } from '@testing-library/svelte';
 import Stages from './Stages.svelte';
 import { filmScale, FILM, type Stages as TStages, type StagePlace, type RailItem } from './stages-model';
@@ -88,5 +89,27 @@ describe('the film scale: decided by width and column count only', () => {
 	});
 	it('the graph gives way to the stacked list below the minimum scale', () => {
 		expect(filmScale(need * (FILM.minScale - 0.01), 5, 2, 2)).toBeLessThan(FILM.minScale);
+	});
+});
+
+describe('the gate rings once when a hold arrives live, never at rest', () => {
+	it('no pulse on first render, even with the gate holding', () => {
+		const { container } = render(Stages, { stages: stages('held'), rail });
+		expect(container.querySelector('[data-stage-gate]')).toBeTruthy();
+		expect(container.querySelector('[data-gate-pulse]')).toBeNull();
+	});
+	it('one pulse when the hold arrives on a watched page; a gate that clears forgets it', async () => {
+		const { container, rerender } = render(Stages, { stages: stages('checking'), rail });
+		expect(container.querySelector('[data-stage-gate]')).toBeNull();
+		await rerender({ stages: stages('held'), rail });
+		expect(container.querySelectorAll('[data-gate-pulse]').length).toBe(1);
+		await rerender({ stages: stages('checking'), rail });
+		expect(container.querySelector('[data-stage-gate]')).toBeNull();
+	});
+	it('the ring runs once and is off under reduced motion', () => {
+		const src = readFileSync('src/lib/components/new/stages/Stages.svelte', 'utf8');
+		expect(src).toMatch(/\.stg-gate-pulse::after \{[^}]*animation: stg-gate-ring 900ms ease-out 1 both;/);
+		expect(src).toContain('@media (prefers-reduced-motion: reduce) { .stg-gate-pulse::after { animation: none; } }');
+		expect(src).not.toMatch(/\.stg-gate \{[^}]*box-shadow/);
 	});
 });

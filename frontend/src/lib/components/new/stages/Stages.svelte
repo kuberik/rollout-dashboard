@@ -95,6 +95,21 @@
 	const tailOf = (p: StagePlace) => (p.state === 'notreached' && !/^(Checking|Paused|Deploying)$/.test(p.word) ? null : p.build);
 	/* the row's mark: the film's tick disc for a deployed place, StatusMark's discs for every state in flight or held, a small ring for one not reached */
 	const markOf = (p: StagePlace): 'ok' | 'wait' | 'held' | 'paused' | 'deploying' | 'checking' | 'failed' | 'approval' => (p.state === 'deployed' ? 'ok' : p.state === 'notreached' || p.state === 'notaffected' || p.state === 'replaced' ? 'wait' : p.state);
+	/* THE GATE'S ONE PULSE (landing thread, 2026-11-29): no ring at rest, on load or on navigation; a hold that ARRIVES while the page is
+	   watched rings once (one 900ms ring, `.stg-gate-pulse`), then the gate is still. Keyed by column; a gate that clears forgets its pulse, so
+	   a later hold rings again. Off under prefers-reduced-motion (CSS). */
+	const gateKeys = $derived(stages.lanes.length === 1 ? stages.columns.map((_, i) => i).filter((i) => gateAt(stages.lanes[0].cells, i)).map(colKey) : []);
+	let pulse = $state(new Set<string>());
+	let seenGates: Set<string> | null = null;
+	$effect(() => {
+		const now = new Set(gateKeys);
+		const prev = seenGates;
+		seenGates = now;
+		if (!prev) return;
+		const next = new Set([...pulse].filter((k) => now.has(k)));
+		for (const k of now) if (!prev.has(k)) next.add(k);
+		if (next.size !== pulse.size || [...next].some((k) => !pulse.has(k))) pulse = next;
+	});
 	/* THE LIST'S CONNECTOR: the distance from the tile above to this one (the tier gap, the chip row and the wave row when they stand between) */
 	const L = { tierGap: 24, chip: 20, gap: 6, wave: 16 };
 	const upOf = (firstOfTier: boolean, multi: boolean) => (firstOfTier ? L.tierGap + L.chip + L.gap : L.gap) + (multi ? L.wave + 4 : 0);
@@ -146,8 +161,8 @@
 	</a>
 {/snippet}
 
-{#snippet gate()}
-	<span class="stg-gate" data-stage-gate="held" role="img" aria-label="Held by a rule"><span class="stg-gate-m"><StatusMark state="held" /></span></span>
+{#snippet gate(key: string)}
+	<span class="stg-gate {pulse.has(key) ? 'stg-gate-pulse' : ''}" data-stage-gate="held" data-gate-pulse={pulse.has(key) ? '' : undefined} role="img" aria-label="Held by a rule"><span class="stg-gate-m"><StatusMark state="held" /></span></span>
 {/snippet}
 
 {#snippet tile(li: number, ci: number)}
@@ -156,7 +171,7 @@
 	{#if cell}
 		<div class="stg-tile {hasPrev(cells, ci) ? (horizontal ? 'stg-link' : multiApp ? '' : 'stg-vlink') : ''} {okIn(cells, ci) ? 'stg-ok-in' : ''} {cell.places.some((p) => p.live) ? 'is-live' : ''} {cell.places.every((p) => p.state === 'notreached') ? 'stg-quiet' : ''} min-w-0" style="--g: {px(gapBefore(ci))}" data-stage-tile="{stages.lanes[li].app}|{colKey(ci)}" style:grid-column={horizontal ? track(ci) : undefined} style:grid-row={horizontal ? laneRow(li) : undefined}>
 			{#if horizontal && ci === cells.findIndex(Boolean)}<span class="stg-entry" aria-hidden="true"></span>{/if}
-			{#if horizontal && gateAt(cells, ci)}{@render gate()}{/if}
+			{#if horizontal && gateAt(cells, ci)}{@render gate(colKey(ci))}{/if}
 			{#each cell.places as p, pi (p.href)}
 				{@render row(p, pi > 0, false)}
 			{/each}
@@ -214,7 +229,7 @@
 			<div class="stg-list flex flex-col">
 				{#each groups as g (g.tier)}
 					<div class="stg-ltier flex flex-col">
-						{#if !multiApp && gateAt(stages.lanes[0].cells, g.first)}{@render gate()}{/if}
+						{#if !multiApp && gateAt(stages.lanes[0].cells, g.first)}{@render gate(colKey(g.first))}{/if}
 						{@render tierHead(g)}
 						{#each stages.columns as _, i (i)}{#if i >= g.first && i <= g.last}
 							<div class="stg-lstage" style="--up: {upOf(i === g.first, g.multi)}px">
@@ -305,7 +320,10 @@
 	.stg-pass::before { left: calc(-1 * var(--g)); right: calc(-1 * var(--gr)); }
 	.stg-entry { left: calc(-28px * var(--s) - 1px); width: calc(28px * var(--s)); }
 	/* THE GATE: a surface disc on the connector into a held tier (the film's 36px node), the held mark at its centre (scaled StatusMark) */
-	.stg-gate { position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center; border: 1px solid var(--k-held-line); border-radius: 9999px; background: var(--k-surface); box-shadow: 0 0 0 calc(4px * var(--s)) color-mix(in oklab, var(--k-held-tint) 70%, transparent); }
+	.stg-gate { position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center; border: 1px solid var(--k-held-line); border-radius: 9999px; background: var(--k-surface); }
+	.stg-gate-pulse::after { content: ''; position: absolute; inset: -1px; border-radius: 9999px; border: 1.5px solid var(--k-held-solid); opacity: 0; pointer-events: none; animation: stg-gate-ring 900ms ease-out 1 both; }
+	@keyframes stg-gate-ring { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+	@media (prefers-reduced-motion: reduce) { .stg-gate-pulse::after { animation: none; } }
 	.stg-h .stg-gate { width: calc(36px * var(--s)); height: calc(36px * var(--s)); top: calc(50px * var(--s)); left: calc(-1 * var(--g) / 2 - 1px); transform: translate(-50%, -50%); }
 	.stg-h .stg-gate-m { transform: scale(calc(1.6 * var(--s))); display: flex; }
 
