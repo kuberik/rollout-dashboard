@@ -50,3 +50,13 @@ export const extraHelmDetail = (ns: string, name: string): Obj | undefined => he
 export const extraHelmResources = (ns: string, name: string): Obj | undefined => helmHooks?.resources(ns, name);
 export const extraHelmChildren = (ns: string, name: string): Obj | undefined => helmHooks?.children(ns, name);
 export const extraHelmHealthChecks = (ns: string, name: string): Obj | undefined => helmHooks?.healthChecks(ns, name);
+/**
+ * opt-in rollout Overview answers (`MOCK_FIXTURES=auto-rollback`, overview-film-fixtures.ts): a Kustomization's managed resources
+ * (the KruiseRollout and RolloutTests the Deployment pipeline draws) and the rollout's health checks, keyed by the rollout's
+ * namespace. Each returns undefined for a namespace the fixture does not own, so every other route answers as before.
+ */
+type OverviewHooks = { managed: (ns: string) => Obj[] | undefined; healthChecks: (ns: string) => Obj | undefined };
+let overviewHooks: OverviewHooks | null = null;
+export const setExtraOverview = (h: OverviewHooks | null): void => void (overviewHooks = h);
+export const extraManaged = (ns: string): Obj[] | undefined => overviewHooks?.managed(ns);
+export const extraOverviewHealthChecks = (ns: string): Obj | undefined => overviewHooks?.healthChecks(ns);

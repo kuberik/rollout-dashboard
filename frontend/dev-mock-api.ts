@@ -86,6 +86,8 @@ export async function mockApiPlugin(): Promise<Plugin> {
 	/** `MOCK_SCENARIO=auto-rollback` (or `MOCK_FIXTURES=auto-rollback`) adds cart-service, catalog-sync and payments-gateway: an automatic rollback, a failed bake that is not rolled back, a force-deployed failure (auto-rollback-fixtures.ts). */
 	if (process.env.MOCK_SCENARIO === 'auto-rollback' || fixtureFlags.includes('auto-rollback')) {
 		(await import('./src/lib/demo/auto-rollback-fixtures')).install(true);
+		/* exp/overview-film: basket-api, the rollout Overview's canary and checking states (overview-film-fixtures.ts) */
+		(await import('./src/lib/demo/overview-film-fixtures')).install(true);
 		resetDemoState();
 	}
 	/** `MOCK_SCENARIO=rollback-deps` (or `MOCK_FIXTURES=rollback-deps`) adds provider/consumer pairs for every rollback-dependency state: blocked, constrained, previewed, now safe, allowed, protected, and a manual rollback that breaks a consumer (rollback-deps-fixtures.ts). */

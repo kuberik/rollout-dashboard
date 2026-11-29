@@ -86,7 +86,7 @@ import {
 	type DepsStep
 } from './deps-story';
 import { mkHwEnvironment } from './mock-promote';
-import { extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks } from './extra-fixtures';
+import { extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraOverviewHealthChecks } from './extra-fixtures';
 import { WAVES_STEPS, wavesStoryStep, type WavesStep } from './waves-story';
 
 /** the detail response, in the served shape and stamped with its source cluster like the list items */
@@ -947,6 +947,8 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 			if (hh) return json(hh);
 			const hf = extraHealthChecks(m[1], m[2]); // opt-in MOCK_SCENARIO=health-failures
 			if (hf) return json(hf);
+			const ho = extraOverviewHealthChecks(m[1]); // opt-in overview-film (MOCK_FIXTURES=auto-rollback)
+			if (ho) return json(ho);
 			if (hasFixture(m[1], m[2])) return json(getHealthChecks(m[1], m[2]));
 			const listRollout = findListRollout(m[1], m[2]);
 			if (listRollout) return json(deriveGenericHealthChecks(listRollout));
@@ -1620,7 +1622,7 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 	{
 		const m = reqPath.match(/^\/api\/kustomizations\/([^/]+)\/([^/]+)\/managed-resources$/);
 		if (m) {
-			const resources = getManagedResources(m[1], m[2]);
+			const resources = extraManaged(m[1]) ?? getManagedResources(m[1], m[2]); // overview-film first (opt-in)
 			if (resources) return json({ managedResources: resources });
 		}
 	}
