@@ -551,7 +551,7 @@ import { heldHereGates } from '$lib/view-models/held';
 				<AlertPanel
 					severity="pinned"
 					title={`${heldN} rollout${heldN === 1 ? ' is' : 's are'} held by another deploy`}
-					message={`Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}.`}
+					message={`Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}${topBlocker.frees.length === heldN ? '' : `, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}`}.`}
 					footnote={lanes.oldestSince ? `Oldest hold ${ageOf(lanes.oldestSince, now)}, newest ${ageOf(lanes.newestSince, now)} ago. ${lanes.heldLinks} of ${lanes.totalLinks} links held.` : undefined}
 				>
 					{#snippet actions()}

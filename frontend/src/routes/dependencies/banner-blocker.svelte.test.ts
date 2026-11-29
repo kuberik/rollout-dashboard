@@ -57,7 +57,10 @@ async function renderAt(url: string) {
 		const { container } = render(WithQueryClient, { props: { component: Dependencies as any } });
 		await waitFor(() => expect(container.querySelector('[data-action="open-top"]')).not.toBeNull(), { timeout: 15000 });
 		const text = container.textContent ?? '';
-		const m = /Unblocks the most: (\S+) in (\S+), freeing (\d+) rollouts?\./.exec(text);
+		// "freeing N" is said only when N is not already the headline's count (one fact, once)
+		const m = /Unblocks the most: (\S+) in ([^\s,.]+)(?:, freeing (\d+) rollouts?)?\./.exec(text);
+		const held = Number(/(\d+) rollouts? (?:is|are) held by another deploy/.exec(text)?.[1]);
+		if (m && m[3] === undefined) m[3] = String(held);
 		const link = container.querySelector<HTMLAnchorElement>('[data-action="open-top"]')!;
 		return { m, link };
 	} finally {

@@ -290,39 +290,50 @@
 		glideTo({ k, x: size.w / 2 - (b.x + b.w / 2) * k, y: size.h / 2 - (b.y + b.h / 2) * k });
 	}
 
-	// ---- the gate chips: a held contract is the CONSUMER's gate (the RolloutGate sits on it), so its chip sits at the consumer's door,
-	// on the wire it sends out, naming the range its held build asks (`^6.0.0`, the film's pill). Every wire leaving a consumer starts at
-	// one gate point, so the chip is drawn there once per range and the held wire itself runs amber to the dependency it waits for.
+	// ---- the gate chips: one per contract wire, at the dependency's door (AD r2: a block of pills at the consumer's gate could not say
+	// which wire each labels). A held one names the range its held build asks (`^1.12.0`) and its wire runs amber.
 	// A SATISFIED contract whose consumer's deployed release declares a range (`requires[contract]`) gets the same pill in the success
 	// hue with a check: the range it asked and got (film 42.7 s: `^6.0.0` once payments-svc ships 6.0.0). Held pills stack first.
 	type Chip = { id: string; x: number; y: number; w: number; h: number; text: string; consumer: string; providers: string[]; ok: boolean };
 	const chips = $derived.by((): Chip[] => {
 		const out: Chip[] = [];
-		const byKey = new Map<string, Chip>();
-		const queued = new Map<string, number>();
+		const h = phone ? CHIP_H_PHONE : CHIP_H;
+		const b = layout.bounds;
+		/** never outside the drawing (a phone fits the drawing's width exactly), never on top of another pill */
+		const overlaps = (c: Chip) => out.some((o) => Math.abs(o.x - c.x) < (o.w + c.w) / 2 + 4 && Math.abs(o.y - c.y) < (o.h + c.h) / 2 + 4);
+		const place = (c: Chip) => {
+			const clamp = () => (c.x = Math.max(b.x + c.w / 2 + 4, Math.min(b.x + b.w - c.w / 2 - 4, c.x)));
+			clamp();
+			for (let i = 0; i < 6 && overlaps(c); i++) {
+				if (phone) c.x += c.w + 6;
+				else c.y += h + 6;
+				clamp();
+			}
+			out.push(c);
+		};
+		// one pill per wire, at the DEPENDENCY's door, where that one wire arrives (the film: ^1.12.0 just before shipping-svc, ^6.0.0 just
+		// before payments-svc). Held pills place first, so a satisfied one gives way to a held one, never the reverse.
 		const pills = [...folded.model.edges.filter((e) => e.held), ...folded.model.edges.filter((e) => !e.held && e.range)];
 		for (const e of pills) {
-			const g = layout.gates.get(e.consumer);
-			if (!g) continue;
+			const q = layout.nodes.get(e.provider);
+			if (!q) continue;
 			const ok = !e.held;
 			const text = ok ? e.range! : (e.need ?? e.contract ?? 'held');
-			const key = `${e.consumer}|${ok ? 'ok' : 'held'}|${text}`;
-			const had = byKey.get(key);
-			if (had) {
-				had.providers.push(e.provider);
-				continue;
-			}
 			const w = chipWidth(text, phone);
-			const h = phone ? CHIP_H_PHONE : CHIP_H;
-			const n = queued.get(e.consumer) ?? 0;
-			queued.set(e.consumer, n + 1);
 			const c: Chip = phone
-				? { id: e.id, x: g.x + (n ? (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (w + 6) : 0), y: g.y + 8 + h / 2, w, h, text, consumer: e.consumer, providers: [e.provider], ok }
-				: { id: e.id, x: g.x + 12 + w / 2, y: g.y + n * (h + 6), w, h, text, consumer: e.consumer, providers: [e.provider], ok };
-			byKey.set(key, c);
-			out.push(c);
+				? { id: e.id, x: q.x + q.w / 2, y: q.y - 8 - h / 2, w, h, text, consumer: e.consumer, providers: [e.provider], ok }
+				: { id: e.id, x: q.x - 16 - w / 2, y: q.y + q.h / 2, w, h, text, consumer: e.consumer, providers: [e.provider], ok };
+			place(c);
 		}
 		return out;
+	});
+
+	/** nothing transitions until the map has measured itself and landed its first fit (a settled load does not move) */
+	let settled = $state(false);
+	$effect(() => {
+		if (settled || !size.w) return;
+		const t = setTimeout(() => (settled = true), 800);
+		return () => clearTimeout(t);
 	});
 
 	const heldCount = $derived(model.heldRollouts ?? 0);
@@ -332,7 +343,7 @@
 	const H = $derived(layout.bounds.y + layout.bounds.h + 40);
 </script>
 
-<div class="dm-host" bind:this={host} data-map-orient={phone ? 'tb' : 'lr'} data-map-folded={folded.clusters.size} data-map-held={heldCount}>
+<div class="dm-host" class:dm-settling={!settled} bind:this={host} data-map-orient={phone ? 'tb' : 'lr'} data-map-folded={folded.clusters.size} data-map-held={heldCount}>
 	{#if model.nodes.length}
 	<Viewport bind:camera bind:size glide={pressGlide} limits={LIM} height={phoneH} onuser={() => ((userHold = true), (pressGlide = false))} onbackground={() => (sel = null)} onescape={() => (sel = null)}>
 		<svg class="dm-wires" class:dm-away={wiresAway} width={W} height={H} aria-hidden="true">
@@ -438,6 +449,9 @@
 	.dm-host {
 		position: relative;
 		height: 100%;
+	}
+	.dm-settling :global(*) {
+		transition: none !important;
 	}
 	.dm-slot {
 		position: absolute;
@@ -569,15 +583,19 @@
 		width: 240px;
 		height: 32px;
 		margin-right: 4px;
-		border: 1px solid var(--k-line);
 		border-radius: 999px;
 		background: var(--k-surface);
-		box-shadow: var(--k-shadow-overlay);
+		/* the hairline is drawn inside (an inset ring), so the field itself is the full 32 / 44px, the buttons' height */
+		box-shadow:
+			inset 0 0 0 1px var(--k-line),
+			var(--k-shadow-overlay);
 		color: var(--k-fg-subtle);
 		cursor: text;
 	}
 	.dm-search:focus-within {
-		border-color: var(--k-fg-subtle);
+		box-shadow:
+			inset 0 0 0 1px var(--k-fg-subtle),
+			var(--k-shadow-overlay);
 	}
 	.dm-search :global(.dm-search-ic) {
 		position: absolute;

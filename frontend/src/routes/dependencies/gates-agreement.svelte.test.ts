@@ -75,7 +75,7 @@ describe('/dependencies agrees with the Gates tab and its own banner', () => {
 
 			// 2. the banner names the top blocker; that blocker is a card on the map
 			const banner = container.textContent ?? '';
-			const m = /Unblocks the most: (\S+) in (\S+), freeing (\d+) rollouts?/.exec(banner);
+			const m = /Unblocks the most: (\S+) in ([^\s,.]+)/.exec(banner);
 			expect(m).not.toBeNull();
 			expect(container.querySelector(`[data-map-node="${m![1]}"]`)).not.toBeNull();
 
