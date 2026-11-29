@@ -10,7 +10,7 @@
 	import { bakeElapsedMs, bakePaused } from '$lib/bake-hold';
 	import { formatShortDuration } from '$lib/view-models/stage-advance';
 	import StatusSpinner from './StatusSpinner.svelte';
-	import { TONE } from '$lib/view-models/state-tone';
+	import { TONE, hueInk, hueSolid, type ToneHue } from '$lib/view-models/state-tone';
 	import { smoothHeight } from '$lib/smooth-height';
 	import { steadyHeight } from '$lib/steady-height';
 	import { deployKey, isDeployInFlight, pipelineSlots } from '$lib/view-models/pipeline-card';
@@ -547,7 +547,9 @@
 
 	/** a test's state word and ink (the film's "smoke-test … Passed") */
 	const testWord = (phase: string) => (({ Succeeded: 'Passed', Failed: 'Failed', Running: 'Running', Pending: 'Pending', Skipped: 'Skipped', Cancelled: 'Cancelled' }) as Record<string, string>)[phase] ?? 'Pending';
-	const testInk = (phase: string) => (phase === 'Succeeded' ? 'text-success' : phase === 'Failed' ? 'text-danger' : phase === 'Running' ? 'text-active' : phase === 'Pending' || phase === 'Unknown' ? 'text-progress' : 'text-fg-subtle');
+	/* the ink comes from the one table (state-tone.ts); this only names the hue a test phase speaks in */
+	const TEST_HUE: Record<string, ToneHue> = { Succeeded: 'success', Failed: 'danger', Running: 'active', Pending: 'progress', Unknown: 'progress' };
+	const testInk = (phase: string) => hueInk(TEST_HUE[phase] ?? 'subtle');
 
 	const nodeTone = (status: NodeStatus) => (({ done: 'done', running: 'deploying', paused: 'checking', held: 'held', failed: 'failed', pending: 'notreached' }) as const)[status];
 
@@ -924,7 +926,7 @@
 						<span class="t-ui-sm text-fg tabular-nums">{w.label}</span>
 					</div>
 					<div role="img" aria-label="{w.label} of traffic on the new version">
-						{@render bar(w.pct, node.status === 'failed' ? 'bg-danger-solid' : current ? 'bg-active-solid' : node.status === 'pending' ? 'bg-line-strong' : 'bg-fg-subtle')}
+						{@render bar(w.pct, node.status === 'failed' ? hueSolid('danger') : current ? hueSolid('active') : node.status === 'pending' ? 'bg-line-strong' : 'bg-fg-subtle')}
 					</div>
 				</div>
 			{/if}
@@ -939,7 +941,7 @@
 				{@const live = sd.bakingNow && !!stepReadyAt && bakeTimeMs > 0}
 				{#if live || (bakeTimeMs > 0 && sd.isPastStep)}
 					{@const elapsed = live ? $now.getTime() - new Date(stepReadyAt).getTime() : bakeTimeMs}
-					{@render timerRow(sd.bakeFailed ? 'failed' : live ? 'checking' : 'done', 'Check', Math.min(elapsed, bakeTimeMs), bakeTimeMs, sd.bakeFailed ? 'bg-danger-solid' : live ? 'bg-progress-solid' : 'bg-success-solid', true)}
+					{@render timerRow(sd.bakeFailed ? 'failed' : live ? 'checking' : 'done', 'Check', Math.min(elapsed, bakeTimeMs), bakeTimeMs, hueSolid(sd.bakeFailed ? 'danger' : live ? 'progress' : 'success'), true)}
 				{/if}
 			{/if}
 			{#if sd.isLastStep && sd.hasTests}
@@ -985,7 +987,7 @@
 			{@const doneMs = latestEntry.bakeEndTime && latestEntry.bakeStartTime ? new Date(latestEntry.bakeEndTime).getTime() - new Date(latestEntry.bakeStartTime).getTime() : totalMs}
 			{@const elapsedMs = live ? bakeElapsedMs(latestEntry, $now) : bakeIsSucceeded ? totalMs : bakeIsFailed ? Math.min(doneMs, totalMs) : 0}
 			{@const mk = bakeIsFailed ? 'failed' : bakeIsSucceeded ? 'done' : bakeHeld ? 'held' : bakeIsInProgress ? 'checking' : 'pending'}
-			{@render timerRow(mk, 'Check timer', Math.min(elapsedMs, totalMs || elapsedMs), totalMs, bakeIsFailed ? 'bg-danger-solid' : bakeIsSucceeded ? 'bg-success-solid' : bakeHeld ? 'bg-held-solid' : 'bg-progress-solid', live || bakeIsSucceeded || bakeIsFailed || deployInFlight)}
+			{@render timerRow(mk, 'Check timer', Math.min(elapsedMs, totalMs || elapsedMs), totalMs, hueSolid(bakeIsFailed ? 'danger' : bakeIsSucceeded ? 'success' : bakeHeld ? 'held' : 'progress'), live || bakeIsSucceeded || bakeIsFailed || deployInFlight)}
 		{/if}
 	</div>
 {/snippet}

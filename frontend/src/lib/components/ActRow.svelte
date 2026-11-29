@@ -63,6 +63,8 @@
 	 * /envs/<name>).
 	 */
 
+	import OverflowMenu from './OverflowMenu.svelte';
+
 	let {
 		primary,
 		secondary = [],
@@ -110,28 +112,8 @@
 	});
 	const menu = $derived([...items.filter((i) => i.phone === 'menu'), ...more.map((act) => ({ act }))]);
 	const btnSize = $derived(size === 'md' ? '' : 'btn-sm');
-
-	let menuOpen = $state(false);
 	let root: HTMLElement | undefined = $state();
-	function away(e: Event) {
-		if (menuOpen && root && !root.contains(e.target as Node)) menuOpen = false;
-	}
-	function pick(a: Act) {
-		menuOpen = false;
-		a.onclick?.();
-	}
 </script>
-
-<svelte:window
-	onclick={away}
-	onkeydown={(e) => {
-		if (e.key === 'Escape' && menuOpen) {
-			// Esc closes the menu and nothing else (a failure toast must not go with it)
-			e.preventDefault();
-			menuOpen = false;
-		}
-	}}
-/>
 
 {#snippet face(a: Act, variant: Item['variant'])}
 	{#if a.icon && !a.iconAfter}{@const I = a.icon}<I class={a.iconClass ?? 'h-4 w-4'} aria-hidden="true" />{/if}<span class="ar-label{a.shortLabel ? ' ar-long' : ''}">{a.label}</span>{#if a.shortLabel}<span class="ar-label ar-short" aria-hidden="true">{a.shortLabel}</span>{/if}{#if a.icon && a.iconAfter}{@const I = a.icon}<I class="{a.iconClass ?? 'h-4 w-4'} transition-transform {a.iconTurn ? 'rotate-180' : ''}" aria-hidden="true" />{/if}{#if a.href && !a.icon}<span aria-hidden="true" class="shrink-0">{a.external ? '↗' : '›'}</span>{/if}
@@ -148,20 +130,8 @@
 	{/each}
 	{#if menu.length}
 		<div class="ar-more relative shrink-0" class:ar-more-always={more.length > 0}>
-			<button type="button" class="btn btn-secondary {btnSize} ar-more-btn relative z-[1] min-w-11 !px-0" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)} data-action="more">
-				<svg viewBox="0 0 16 16" class="h-4 w-4" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" /></svg>
-			</button>
-			{#if menuOpen}
-				<div role="menu" class="absolute right-0 top-full z-30 mt-1 flex min-w-40 flex-col rounded-md border border-line bg-surface p-1 text-fg shadow-lg">
-					{#each menu as { act } (act.key ?? act.label)}
-						{#if act.href}
-							<a role="menuitem" href={act.href} class="t-ui flex min-h-11 items-center gap-2 rounded px-3 hover:bg-hover" onclick={() => (menuOpen = false)}>{act.label}<span aria-hidden="true">{act.external ? '↗' : '›'}</span></a>
-						{:else}
-							<button role="menuitem" type="button" class="t-ui flex min-h-11 items-center gap-2 rounded px-3 text-left hover:bg-hover disabled:opacity-50" disabled={act.busy || act.disabled} onclick={() => pick(act)}>{act.label}</button>
-						{/if}
-					{/each}
-				</div>
-			{/if}
+			<!-- the one "⋯" menu (OverflowMenu): the same look, plus the keyboard a menu owes -->
+			<OverflowMenu items={menu.map((m) => ({ ...m.act, icon: undefined }))} triggerClass="btn btn-secondary {btnSize} ar-more-btn" />
 		</div>
 	{/if}
 </div>
@@ -231,7 +201,7 @@
 		.ar-more {
 			display: block;
 		}
-		.ar-more-btn {
+		.ar-more :global(.ar-more-btn) {
 			min-height: 44px;
 		}
 		.ar :global(.ar-long) {

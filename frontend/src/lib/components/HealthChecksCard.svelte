@@ -6,6 +6,7 @@
 	import type { HealthCheck } from '../../types';
 	import CheckStateMark from './CheckStateMark.svelte';
 	import PipeMark from './PipeMark.svelte';
+	import { hueInk, type ToneHue } from '$lib/view-models/state-tone';
 	import Card from './Card.svelte';
 	import UnavailableCard from './UnavailableCard.svelte';
 	import { CheckCircleSolid, ExclamationCircleSolid, ClockSolid, ClockArrowOutline } from 'flowbite-svelte-icons';
@@ -216,7 +217,9 @@
 	/** the film's small filled marks (PipeMark): a pending check is the still amber clock, never a spinner on load */
 	const MARK = { failing: 'failed', pending: 'checking', passing: 'done' } as const;
 	const WORD: Record<CheckVerdict, string> = { failing: 'Failing', pending: 'Pending', recovered: 'Recovered', passing: 'Healthy' };
-	const WORD_INK: Record<CheckVerdict, string> = { failing: 'text-danger', pending: 'text-progress', recovered: 'text-fg-muted', passing: 'text-success' };
+	/* the ink comes from the one table (state-tone.ts `hueInk`): only the hue is named here */
+	const WORD_HUE: Record<CheckVerdict, ToneHue | null> = { failing: 'danger', pending: 'progress', recovered: null, passing: 'success' };
+	const wordInk = (v: CheckVerdict) => hueInk(WORD_HUE[v]);
 	/** what KIND of check it is (the film's middle column): the HealthCheck's `spec.class`, named */
 	const KIND: Record<string, string> = {
 		kustomization: 'Kustomization',
@@ -302,7 +305,7 @@
 						{#if state === 'recovered'}<CheckStateMark verdict={state} />{:else}<PipeMark state={MARK[state]} />{/if}
 						<span class="t-body min-w-0 text-fg [overflow-wrap:anywhere]" data-hc-name>{displayName(hc)}</span>
 						<span class="t-meta min-w-0 text-fg-muted" data-hc-kind>{kindOf(hc)}</span>
-						<span data-testid="hc-sub" class="t-meta whitespace-nowrap {WORD_INK[state]}">{WORD[state]}</span>
+						<span data-testid="hc-sub" class="t-meta whitespace-nowrap {wordInk(state)}">{WORD[state]}</span>
 					</div>
 					{#if failing && !hasRows && v.message}
 						<p class="t-meta text-fg-muted pb-3 pl-11 pr-4 break-words">{v.message}</p>
