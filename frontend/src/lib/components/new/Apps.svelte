@@ -3,7 +3,8 @@
 	/**
 	 * SHIP LANE "apps" (2026-11-30, owner: "go much bolder"): every app is the film's calm card (AppCard: badge + name, the env strip with small
 	 * marks, ONE state word); the lead tile, its banner, actions, commits and people moved behind the card's link (the app page). No rail.
-	 * The grouping below is unchanged (Attention, In flight, At rest; each app once).
+	 * Sections follow the card's own word (Attention: Failing/Failed/Stuck/Waiting · Held · In flight: Deploying/Checking · At rest), so a
+	 * section never contradicts its cards: a Held app used to sit under At rest or Attention. Each app once.
 	 * APPS (r39 build, 2026-11-08; mock .work/home-r34/direction/r39/apps.html, FINAL.md "Apps", LANGUAGE.md "Exceptions": Apps' attention items are
 	 * APP TILES in their attention state, not the shared Attention card). The operator's question: "which app needs attention first, what runs where".
 	 * Composition (the base's, owner 2026-11-08): section header on the PAGE SURFACE (no band card) "Attention" -> the LEAD tile (a framed Facia, the
@@ -187,5 +188,4 @@
 	section { scroll-margin-top: 16px; }
 	/* the film's calm cards, 16px apart (the page's card gap) */
 	.ap-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-rows: auto; align-items: stretch; min-width: 0; }
-	@media (max-width: 639.98px) { .ap-grid { gap: 12px; } }
 </style>

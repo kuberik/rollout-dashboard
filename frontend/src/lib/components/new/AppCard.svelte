@@ -74,7 +74,7 @@
 		<span class="apc-row apc-foot">
 			<span class="apc-strip" aria-hidden="true">
 				{#each envs as e, i (e.key)}
-					<span class="apc-env" title={e.sites.length > 1 ? e.sites.map((s) => s.name).join(', ') : undefined}>
+					<span class="apc-env" class:apc-env-many={e.sites.length > 3} title={e.sites.length > 1 ? e.sites.map((s) => s.name).join(', ') : undefined}>
 						{#if i}<span class="apc-wire"></span>{/if}
 						<span class="apc-env-name">{e.label}</span>
 						<span class="apc-marks">{#each e.sites as s (s.key)}<SiteMark state={s.state} recovered={s.recovered} />{/each}</span>
@@ -92,7 +92,8 @@
 		flex: 1 1 auto;
 		min-width: 0;
 		display: grid;
-		grid-template-rows: 44px minmax(44px, auto);
+		grid-template-rows: 44px auto;
+		align-content: start;
 		padding: 0 16px;
 		border: 1px solid var(--k-line);
 		border-radius: 8px;
@@ -108,15 +109,20 @@
 	.apc-head { position: relative; }
 	.apc-head::after { content: ''; position: absolute; left: -16px; right: -16px; bottom: 0; border-top: 1px solid var(--k-line); }
 	.apc-name { min-width: 0; font-size: 16px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
-	.apc-foot { justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; }
+	/* the strip's first line and the word sit on one line at the same y on every card (a wrap adds height BELOW it) */
+	.apc-foot { justify-content: space-between; align-items: flex-start; gap: 16px; padding: 14px 0; }
 	/* never clipped: a long strip (four environments, a nine-region prod) wraps between environments and the card grows */
-	.apc-strip { display: flex; align-items: center; min-width: 0; flex-wrap: wrap; row-gap: 8px; }
-	.apc-env { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-	.apc-env-name { font-size: 13px; line-height: 1; font-weight: 500; color: var(--k-fg-muted); }
-	.apc-marks { display: inline-flex; align-items: center; flex-wrap: wrap; }
-	/* the site marks sit 12px apart (the mark's own 16px slot, tightened), so a nine-region prod stays one short run */
-	.apc-marks > :global(span) { width: 12px; }
+	.apc-strip { display: flex; align-items: flex-start; min-width: 0; flex-wrap: wrap; row-gap: 8px; }
+	/* an environment wraps INSIDE its marks first (a twelve-region prod runs on under itself), so no environment is left alone on a line */
+	.apc-env { display: inline-flex; align-items: flex-start; gap: 4px; flex: 0 1 auto; min-width: 0; }
+	/* a many-site environment takes the line's remaining room (flex-basis 72px: a flex line breaks on the basis, so it stays beside its
+	   neighbours and its marks wrap under themselves instead of the whole environment dropping to a line of its own) */
+	.apc-env-many { flex: 1 1 72px; }
+	.apc-env-name { flex: none; font-size: 13px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); }
+	.apc-marks { display: inline-flex; align-items: center; flex-wrap: wrap; min-width: 0; row-gap: 4px; }
+	/* the site marks on a 14px pitch: 4px between two dots, separate sites rather than a bead chain */
+	.apc-marks > :global(span) { width: 14px; height: 16px; }
 	/* the film strip's wire between two environments; it leads its environment, so a wrapped line starts on a wire (a continuation), never ends on one */
-	.apc-wire { flex: none; width: 12px; height: 1px; margin: 0 2px 0 6px; background: var(--k-line-strong); }
-	.apc-word { flex: none; align-self: center; font-size: 13px; line-height: 1; font-weight: 500; }
+	.apc-wire { flex: none; width: 12px; height: 1px; margin: 8px 2px 0 6px; background: var(--k-line-strong); }
+	.apc-word { flex: none; font-size: 13px; line-height: 16px; font-weight: 500; }
 </style>
