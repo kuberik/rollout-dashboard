@@ -83,7 +83,7 @@
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
 	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, placesInPillState, placesPhrase, tierRank } from './app-model';
 
-	let { state: scenario, name, tab = 'overview', release: wanted = null }: { state: HomeState; name: string; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' } = $props();
+	let { state: scenario, name, tab = 'overview', release: wanted = null, lean = false }: { state: HomeState; name: string; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): no Holding card for the one hold the banner already names */ lean?: boolean; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' } = $props();
 	const pipeline = $derived(tab === 'progress');
 	const pipe = $derived(pipeline ? stagesOf({ kind: 'app', app: name, release: wanted }, scenario) : null);
 	const release = $derived(pipe?.release ? releaseLine(name, scenario, pipe.release) : null);
@@ -417,6 +417,8 @@
 		modalCluster = pl.href.split('/').filter(Boolean)[1] || clusterQuery.data?.name || undefined;
 		modalOpen = true;
 	}
+	/** the wait / held statement above the ledger is showing (it names the hold) */
+	const waitBanner = $derived(!!item && !failRow && item.group !== 'quiet' && !!parts[0] && (waitsOnApproval || /^(Waits|Pinned|Held)/.test(String(parts[0]))));
 </script>
 
 {#if !item}
@@ -452,7 +454,7 @@
 		{#if noReleases?.kind === 'no-source'}<ReleaseSourceNotice app text={noReleases.message} legacyPolicy={item?.placeList.map((p) => legacyPolicyAt(p.href)).find(Boolean) ?? null} class="mt-6 mb-4" />{/if}
 
 		<div class="mt-4 flex flex-col gap-4">
-			{#if !failRow && item.group !== 'quiet' && parts[0] && (waitsOnApproval || /^(Waits|Pinned|Held)/.test(parts[0]))}
+			{#if waitBanner}
 				<!-- AA4: the wait is a statement in the tab's own box: the gate sentence, the one Approve the viewer can give (the tab's destination), Open rollout -->
 				<div data-ad-statement data-ad-wait>
 					<StatementBanner severity={checkingNow ? 'checking' : waitsOnApproval ? 'approval' : bannerSeverityOf(appKey)} title={checkingNow ? 'Checking' : waitsOnApproval ? approvalIn(!!stateRow?.needsYou, stateRow ? rowPlaceName(stateRow) : null) : (heldHeadline ?? partsC[0])} message={waitMessage ?? undefined}
@@ -472,14 +474,15 @@
 				<!-- Progress tab: ONE card, full width: the release rail (2+ in flight) beside the canvas of the selected release -->
 				<Stages stages={pipe} {release} {rail} class="min-w-0" />
 			{:else}
-			<!-- r5 sidebars (Luka 2026-11-30): the ledger, and beside it a FLUID side column (2fr / 1fr, grows with the screen, never a fixed track) with
+			<!-- r5 sidebars (Luka 2026-11-30): the ledger, and beside it a FLUID side column (3fr / 2fr, grows with the screen, never a fixed track) with
 			     DIFFERENT content: what holds, the week, the recent events. Below a ~1100px body the side column follows the ledger. -->
 			<div class="app-body"><div class="app-split" data-layout="aside-fluid" data-layout-reason="app context: holds, the week, recent events beside the ledger">
 				<div id="regions" class="app-places min-w-0 scroll-mt-16" class:app-owned={!!failRow}>
 					<AppBuilds {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
 				</div>
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
-					{#if gateRows.length}<AppGates rows={gateRows} />{/if}
+					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
+					{#if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} />{/if}
 					{#if deploys7d > 0}<AppPulse deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} />{/if}
 					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} />
 				</aside>
@@ -500,12 +503,12 @@
 {/if}
 
 <style>
-	/* r5 sidebars: ledger + fluid side column from a ~1100px body (1440 viewport); the side is 1fr of 3 (33%), so it grows with the screen */
+	/* r5 sidebars: ledger + fluid side column from a ~1100px body (1440 viewport); the side is 2fr of 5 (the rollout tab's own split), so it grows with the screen */
 	.app-body { container: appbody / inline-size; min-width: 0; }
 	/* the Places card's own width decides its pane layout (it is 2fr of the body beside the side column) */
 	.app-places { container-type: inline-size; }
 	.app-split { display: flex; flex-direction: column; gap: 16px; }
-	@container appbody (min-width: 1080px) { .app-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } .app-side { position: sticky; top: 24px; } }
+	@container appbody (min-width: 1080px) { .app-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } .app-side { position: sticky; top: 24px; } }
 	/* the strip is the page's drawing: it takes the row (the bare lane keeps natural width on the Overview; here it stretches) */
 	@media (min-width: 640px) { .app-strip :global(.lane--bare .lane-chain) { width: 100%; } }
 	/* apps-11 AS7: the opened place's facts span the pane — a wide pane (the 1920 Places card is ~1150px) lays the two fact lists side by side (the tab's facts grid), never a 400px column in a 800px void */

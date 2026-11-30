@@ -134,13 +134,13 @@
 <style>
 	.plb-all { display: flex; flex-direction: column; gap: 12px; min-width: 0; container: plball / inline-size; }
 	.plb-filter { min-width: 0; }
-	/* the filter ends on In flight's right edge (the 2fr track) when Landed sits beside it */
-	@container plball (min-width: 1080px) { .plb-filter { width: calc((100% - 16px) * 2 / 3); } .plb-filter > :global(.qb) { max-width: none !important; } }
-	/* r5 sidebars (Luka 2026-11-30, the side column was good): from a ~1080px body Landed is a FLUID side column beside In flight (2fr / 1fr,
+	/* the filter ends on In flight's right edge (the 3fr track) when Landed sits beside it */
+	@container plball (min-width: 1080px) { .plb-filter { width: calc((100% - 16px) * 3 / 5); } .plb-filter > :global(.qb) { max-width: none !important; } }
+	/* r5 sidebars (Luka 2026-11-30, the side column was good): from a ~1080px body Landed is a FLUID side column beside In flight (3fr / 2fr,
 	   it grows with the screen; never a fixed track). Below that it follows In flight. Two different lists, each one column. */
 	.plb-wrap { container: plbwrap / inline-size; min-width: 0; }
 	.plb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-	@container plbwrap (min-width: 1080px) { .plb { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+	@container plbwrap (min-width: 1080px) { .plb { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 	.plb-cq { container-type: inline-size; min-width: 0; }
 	.plb-route { list-style: none; margin: 0; padding: 4px 0 8px; position: relative; }
 	.plb-route::before { content: ''; position: absolute; left: 23.5px; top: 26px; bottom: 30px; width: 1px; background: var(--k-line); }

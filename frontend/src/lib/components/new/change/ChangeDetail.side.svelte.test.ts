@@ -9,13 +9,17 @@ import { hueInk } from '$lib/view-models/state-tone';
 describe('ChangeDetail side column', () => {
 	const list = () => (changes('incident') as unknown as { items: { title: string }[] }).items;
 	const nav = () => list().find((x) => x.title === 'Improve accessibility of nav menu')!;
-	it('marks the History + side split as a fluid aside and keeps the Summary in it', () => {
+	it('marks the History + side split as a fluid aside and keeps the Summary in it, and its lean option', () => {
 		const { container } = render(ChangeDetail, { props: { change: nav(), scenario: 'incident' } as never });
 		const split = container.querySelector('[data-layout="aside-fluid"]');
 		expect(split).not.toBeNull();
 		expect(split!.getAttribute('data-layout-reason')).toBeTruthy();
 		const aside = split!.querySelector('aside');
+		expect(aside?.textContent).toContain('Summary');
+		/* default = main's Summary (Luka liked it); ?opt=lean (AD r5, needs his OK) drops the two counts the strip already draws */
 		expect(aside?.querySelector('[data-summary-places]')).not.toBeNull();
+		const lean = render(ChangeDetail, { props: { change: nav(), scenario: 'incident', lean: true } as never }).container;
+		expect(lean.querySelector('aside [data-summary-places]')).toBeNull();
 	});
 	it('inks "failing" in the production row like the places count, with a neutral separator', () => {
 		const { container } = render(ChangeDetail, { props: { change: nav(), scenario: 'incident' } as never });

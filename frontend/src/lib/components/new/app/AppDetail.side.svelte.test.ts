@@ -8,7 +8,7 @@ import { resetDemoState } from '../../../demo/state';
 import { installLiveSource, type FleetSource } from '$lib/components/home/sketch/fleet-source.svelte';
 
 /** r5 sidebars (Luka 2026-11-30: "app overview had some sidebar before which was actually good"): the ledger and a FLUID side column
- *  (data-layout="aside-fluid", 2fr / 1fr, never a fixed track) with Recent activity; Holding only while something holds. */
+ *  (data-layout="aside-fluid", 3fr / 2fr, never a fixed track) with Recent activity; Holding only while something holds. */
 const mount = (app: string) => {
 	resetDemoState('calm');
 	const l = JSON.parse(respond('GET', '/api/rollouts').body ?? '{}');
@@ -32,7 +32,7 @@ describe('AppDetail side column', { timeout: 20_000 }, () => {
 	});
 	it('the split is an fr share, never a fixed track', () => {
 		const src = readFileSync('src/lib/components/new/app/AppDetail.svelte', 'utf8');
-		expect(src).toContain('grid-template-columns: minmax(0, 2fr) minmax(0, 1fr)');
+		expect(src).toContain('grid-template-columns: minmax(0, 3fr) minmax(0, 2fr)');
 		const cols = [...src.matchAll(/\.app-split \{[^}]*grid-template-columns:([^;]+);/g)].map((x) => x[1]);
 		expect(cols.length).toBeGreaterThan(0);
 		for (const c of cols) expect(c).not.toMatch(/\d(px|rem)/);
