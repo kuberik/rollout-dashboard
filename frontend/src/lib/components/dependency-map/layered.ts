@@ -682,15 +682,15 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 			prevV = v;
 		}
 	}
+	/** held wires (their edges carry `held`) and their waypoints */
+	const heldIds = new Set((m.edges as readonly { id: string; held?: boolean }[]).filter((e) => e.held).map((e) => e.id));
+	const heldWays = new Set([...chain].filter(([id]) => heldIds.has(id)).flatMap(([, c]) => c.filter((v) => isWay.has(v))));
 	// slots (top-down phones): every card takes one of `n` fixed columns and every wire that passes a tier runs in a gutter between them
 	const slots = o.slots && Math.max(...layers.map((l) => l.filter((v) => !isWay.has(v)).reduce((a, v) => a + spanOf(v), 0))) <= o.slots.n ? o.slots : null;
 	if (slots) {
 		const { n: C, gutter: g } = slots;
 		/** R3-AD3-1: passing-wire lanes an inner gap holds on a phone (2px apart, 2px off each card) */
 		const LANES = Math.max(1, Math.floor((g - 4) / 2) + 1);
-		/** the waypoints of held wires (their edges carry `held`) */
-		const heldIds = new Set((m.edges as readonly { id: string; held?: boolean }[]).filter((e) => e.held).map((e) => e.id));
-		const heldWays = new Set([...chain].filter(([id]) => heldIds.has(id)).flatMap(([, c]) => c.filter((v) => isWay.has(v))));
 		const P = H + g;
 		// the outer gutters are half width (they carry the wires that run down the sides), so the cards take as much of the width as they can
 		// 3/4 of a gutter at each side (it was 1/2): the wires that only pass by run here, and they need room to spread into lanes
@@ -760,8 +760,10 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 					const step = o.spanOf ? Math.min(8, (room - 4) / Math.max(1, ws.length - 1)) : Math.max(2.5, Math.min(8, (room - 8) / Math.max(1, ws.length)));
 					// hug the card side of a wide gap so the wire stays in a gutter line (outer gaps: the outer gutter; inner: the middle)
 					const c = k === 0 ? Math.min((a + b) / 2, b - g / 4) : k === cards.length ? Math.max((a + b) / 2, a + g / 4) : (a + b) / 2;
+					// R3-AD4-1 (phones): a held wire sits on the gap's true centre (4px off each card in an 8px gap); the others 2px either side
+					const hj = o.spanOf && k > 0 && k < cards.length ? ws.findIndex((w) => heldWays.has(w)) : -1;
 					ws.forEach((v, j) => {
-						const y = c + (j - (ws.length - 1) / 2) * step;
+						const y = hj >= 0 ? (j === hj ? c : c + Math.sign(j - hj) * Math.min(2, step) * (Math.abs(j - hj) > 1 ? 1.5 : 1)) : c + (j - (ws.length - 1) / 2) * step;
 						top.set(v, y);
 						mid.set(v, y);
 					});
@@ -836,9 +838,27 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		const all = [...downs, ...ups];
 		const x0 = colX[t] + colW[t];
 		const span = colGap - 2 * (R + 8);
+		const xs = all.map((_, i) => x0 + R + 8 + (all.length === 1 ? span / 2 : (span * i) / (all.length - 1)));
+		// R3-AD4-1 (phones): a held wire turns on the gap's midline between the two rows' cards (~60px from each), never beside a card
+		if (o.slots && o.spanOf) {
+			const cardsT = layers[t].filter((v) => !isWay.has(v));
+			const midline = (colX[t] + (cardsT.length ? Math.max(...cardsT.map(wOf)) : 0) + colX[t + 1]) / 2;
+			// every held group takes the channels nearest the midline (in their own order); the rest keep theirs (in theirs)
+			const held = all.filter((g) => g.list.some((s) => heldIds.has(s.eid)));
+			if (held.length) {
+				const rest = all.filter((g) => !held.includes(g));
+				const byNear = xs.map((x, i) => i).sort((i, j) => Math.abs(xs[i] - midline) - Math.abs(xs[j] - midline));
+				const hIdx = byNear.slice(0, held.length).sort((i, j) => i - j);
+				const rIdx = xs.map((_, i) => i).filter((i) => !hIdx.includes(i));
+				hIdx.forEach((i, j) => (all[i] = held[j]));
+				rIdx.forEach((i, j) => (all[i] = rest[j]));
+				// the held channels centre on the midline, a lane apart when there are several
+				const lane = held.length > 1 ? Math.min(12, span / Math.max(1, xs.length - 1)) : 0;
+				hIdx.forEach((i, j) => (xs[i] = midline + (j - (held.length - 1) / 2) * lane));
+			}
+		}
 		all.forEach((g, i) => {
-			const xm = x0 + R + 8 + (all.length === 1 ? span / 2 : (span * i) / (all.length - 1));
-			for (const s of g.list) chanX.set(`${s.eid}|${t}`, Math.round(xm * 2) / 2);
+			for (const s of g.list) chanX.set(`${s.eid}|${t}`, Math.round(xs[i] * 2) / 2);
 		});
 	}
 	const routes = new Map<string, Route>();
