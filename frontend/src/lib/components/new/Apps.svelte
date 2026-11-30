@@ -14,13 +14,19 @@
 	 * All grouping lives in apps-page.ts (unit-tested); this file composes the data.
 	 */
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
-	import { InboxOutline, ClockOutline, CheckOutline, PauseOutline } from 'flowbite-svelte-icons';
+	import { InboxOutline, ClockOutline, CheckOutline } from 'flowbite-svelte-icons';
 	import { attentionRollup, attentionTier } from './apps-page';
-	import AppCard, { cardEnvs, cardWord } from './AppCard.svelte';
+	import { cardEnvs, cardWord } from './AppCard.svelte';
 	import { maskLane as masked, nodeHref, NOISY } from './apps-lane';
 	import { laneOf, approvalOf } from './Footprint.svelte';
 	import { apps, tabPill, fleetCounts, failureRecovered, rolledBackAt, type TApp, type TRow } from './data';
-	import { runwayRow, rowAction } from './rollout-view';
+	import { runwayRow, rowAction, actionHref, actionLabel } from './rollout-view';
+	import AppTile, { type TileLine, type TileFailure, type TileAction } from './apps/AppTile.svelte';
+	import { bandApps, keyOfWord, primaryRollbackIndex, dropWhere } from './apps/apps-index';
+	import type { CardWord, CardEnv } from './AppCard.svelte';
+	import { page } from '$app/state';
+	import { formatTimeAgoCompact } from '$lib/utils';
+	import type { Component } from 'svelte';
 	import type { PageProps } from './pages';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { rolloutsListQueryOptions } from '$lib/api/rollouts';
@@ -135,57 +141,127 @@
 		return { ...lane, byTier, stages, prod, lead, state: lead?.state ?? lane.state };
 	}
 	const laneFor = (a: TApp, attention = false) => { const l = realLanes.get(a.app); return refocus(l ? masked(a, l) : built.get(a.app)!.lane, a.group === 'quiet' && !/^Ready to promote/.test(a.fact) ? null : focusHref(a, attention)); };
-	/** the page's own width (the sidebar eats 232px from 640 up, so viewport breakpoints lie) */
-	let W = $state(0);
-	/** ONE column rule for every grid on the page: the film's calm cards (~360px and up) as many as fit, a short last row stays short */
-	const cols = $derived(W < 640 ? 1 : W < 1000 ? 2 : W < 1500 ? 3 : W < 2100 ? 4 : W < 2700 ? 5 : 6);
 	const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+	type Rollup = (string | { text: string; ink?: 'danger' | 'held'; fold?: boolean })[];
+
+	/* ── apps-v2: the page by state. ?opt=1 and ?opt=2 are the two alternatives (all cards; a project grid) ── */
+	const opt = $derived(page.url.searchParams.get('opt') ?? '0');
+	type Tile = { a: TApp; word: CardWord; lane: Lane; envs: CardEnv[]; line: TileLine | null; failure: TileFailure | null; action: TileAction | null; build: string | null; ago: string | null };
+	/** the build a calm app runs: its production place's, else its furthest place's */
+	const runsOf = (a: TApp) => (a.placeList.find((p) => p.tier === 'prod' && p.version) ?? [...a.placeList].reverse().find((p) => p.version))?.version ?? a.newest;
+	/** the card's one content line: the build moving and where to; a hold's cause rides after the state word (AppTile) */
+	function lineOf(a: TApp, w: string): TileLine | null {
+		const k = keyOfWord(w), r = a.row;
+		if (k === 'rolledBack') {
+			const p = a.placeList.find((x) => x.rolledBack);
+			return p ? { build: p.version, where: p.label || p.env, struck: a.newest && a.newest !== p.version ? a.newest : null } : null;
+		}
+		if (!r) return null;
+		if (k === 'held' || k === 'approval') {
+			const cause = dropWhere(a.factCause, r.where);
+			const lead = typeof cause[0] === 'string' && cause[0].startsWith(w + ' ') ? [cause[0].slice(w.length + 1), ...cause.slice(1)] : null;
+			return { build: a.newest ?? r.version, where: r.where, cause: lead };
+		}
+		return { build: r.version, where: r.where };
+	}
+	function failureOf(a: TApp): TileFailure | null {
+		const r = a.row, f = r?.failure;
+		if (!r || !f) return null;
+		const msg = f.check && r.cause?.startsWith(f.check + ': ') ? r.cause.slice(f.check.length + 2) : (f.message?.split(/;\s/)[0] ?? null);
+		return { check: f.check, message: msg, since: r.since };
+	}
+	const bands = $derived.by(() => {
+		const order = [...attention, ...A.items.filter((a) => !attention.some((x) => x.app === a.app))];
+		const b = bandApps(order, wordOf);
+		const mk = (a: TApp): Tile => {
+			const c = cardOf.get(a.app)!;
+			const w = c.word.word;
+			const act = a.row && keyOfWord(w) === 'failed' ? rowAction(a.row) : null;
+			const last = built.get(a.app)?.last;
+			return { a, word: c.word, envs: c.envs, lane: laneFor(a, needs.some((n) => n.app === a.app)), line: lineOf(a, w), failure: keyOfWord(w) === 'failed' ? failureOf(a) : null,
+				action: act?.kind === 'rollback' ? { href: actionHref(act), label: actionLabel(act), primary: false } : null, build: runsOf(a), ago: last ? formatTimeAgoCompact(last) + ' ago' : null };
+		};
+		const failing = b.failing.map(mk);
+		const p = primaryRollbackIndex(failing);
+		if (p >= 0) failing[p] = { ...failing[p], action: { ...failing[p].action!, primary: true } };
+		return { failing, active: b.active.map(mk), rest: b.rest.map(mk) };
+	});
+	/** the Failing header counts only what it holds (waiting apps sit in the next section, which counts them) */
+	const failRollup = $derived(attentionRollup({ failing, recovered: recoveredN, approval: 0, yours: new Set(A.R.rows.filter((r) => r.needsYou && bands.failing.some((t) => t.a.app === r.app)).map((r) => r.app)).size }));
 </script>
 
 {#snippet mapLink()}<a href="/dependencies" class="nav-link" data-service-map-link aria-label="Service map"><span class="sm:hidden">Map</span><span class="hidden sm:inline">Service map</span> ›</a>{/snippet}
 
-{#snippet tile(a: TApp)}
-	{@const c = cardOf.get(a.app)}
-	{#if c}<AppCard app={a.app} href="/apps/{encodeURIComponent(a.app)}" envs={c.envs} word={c.word} />{/if}
+{#snippet tile(t: Tile, kind: 'lead' | 'card' | 'row' | 'tile' | 'preview', wide = false)}
+	<AppTile {kind} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} lane={t.lane} envs={t.envs} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} line={t.line} failure={t.failure} action={t.action} build={t.build} ago={t.ago} {wide} />
 {/snippet}
 
-<div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" bind:clientWidth={W} data-page="apps" data-truth-page="apps">
+{#snippet head(title: string, icon: Component, rollup: Rollup, first: boolean)}
+	<SectionHeader {title} {icon} {rollup}>{#snippet action()}{#if first}{@render mapLink()}{/if}{/snippet}</SectionHeader>
+{/snippet}
+
+<div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" data-page="apps" data-truth-page="apps" data-apps-opt={opt}>
 	<h1 class="sr-only">Apps</h1>
-	<div class="flex min-w-0 flex-col gap-8" data-apps-page>
-		{#if attention.length}
-			<section id="attention" data-section="attention" data-band="needs">
-				<SectionHeader title="Attention" icon={InboxOutline} {rollup}>{#snippet action()}{@render mapLink()}{/snippet}</SectionHeader>
-				<ul class="ap-grid" style="--cols:{cols}">{#each attention as a (a.app)}{@render tile(a)}{/each}</ul>
-			</section>
-		{:else}
-			<p class="t-meta text-fg-subtle" data-band="calm">Nothing needs attention.</p>
-		{/if}
-
-		{#if held.length}
-			<section id="held" data-section="held" data-band="held">
-				<SectionHeader title="Held" icon={PauseOutline} rollup={[plural(held.length, 'app')]}>{#snippet action()}{#if !attention.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
-				<ul class="ap-grid" style="--cols:{cols}">{#each held as a (a.app)}{@render tile(a)}{/each}</ul>
-			</section>
-		{/if}
-
-		{#if byState.inFlight.length}
-			<section id="in-flight" data-section="in-flight" data-band="in-flight">
-				<SectionHeader title="In flight" icon={ClockOutline} rollup={[plural(byState.inFlight.length, 'app')]}>{#snippet action()}{#if !attention.length && !held.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
-				<ul class="ap-grid" style="--cols:{cols}">{#each byState.inFlight as a (a.app)}{@render tile(a)}{/each}</ul>
-			</section>
-		{/if}
-
-		{#if byState.atRest.length}
-			<section id="at-rest" data-section="at-rest" data-band="at-rest">
-				<SectionHeader title="At rest" icon={CheckOutline} rollup={[plural(byState.atRest.length, 'app')]}>{#snippet action()}{#if !attention.length && !held.length && !byState.inFlight.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
-				<ul class="ap-grid" style="--cols:{cols}">{#each byState.atRest as a (a.app)}{@render tile(a)}{/each}</ul>
-			</section>
-		{/if}
-	</div>
+	{#if opt === '2'}
+		<!-- opt2: a project grid. Every app is a project card with its strip drawn on a quiet canvas; the grid is ordered by state, a failing app spans two tracks -->
+		<div class="flex min-w-0 flex-col gap-6" data-apps-page>
+			{@render head('Apps', InboxOutline, rollup.length ? rollup : [plural(A.items.length, 'app')], true)}
+			<ul class="ap-grid ap-grid-preview" data-layout="grid" data-layout-reason="project cards: one card per app, as many tracks as the width holds" data-band="all">
+				{#each [...bands.failing, ...bands.active, ...bands.rest] as t (t.a.app)}{@render tile(t, 'preview', bands.failing.includes(t))}{/each}
+			</ul>
+		</div>
+	{:else}
+		<div class="ap-page min-w-0" data-apps-page>
+			<div class="ap-col flex min-w-0 flex-col gap-8">
+				{#if bands.failing.length}
+					<section id="attention" data-section="attention" data-band="needs" data-apps-band="failing">
+						{@render head('Failing', InboxOutline, failRollup, true)}
+						<ul class="ap-grid ap-grid-lead" data-layout="grid" data-layout-reason="lead cards: failing apps, as many as fit a row">{#each bands.failing as t (t.a.app)}{@render tile(t, 'lead')}{/each}</ul>
+					</section>
+				{:else}
+					<p class="t-meta text-fg-subtle" data-band="calm">Nothing is failing.</p>
+				{/if}
+				{#if bands.active.length}
+					<section id="in-flight" data-section="in-flight" data-band="active" data-apps-band="active">
+						{@render head('Held and in flight', ClockOutline, [...attentionRollup({ failing: 0, approval: waiting, yours: 0 }), plural(bands.active.length, 'app')], !bands.failing.length)}
+						<ul class="ap-grid ap-grid-card" class:ap-big={opt === '1'} data-layout="grid" data-layout-reason="cards: held and moving apps, as many as fit a row">{#each bands.active as t (t.a.app)}{@render tile(t, 'card')}{/each}</ul>
+					</section>
+				{/if}
+			</div>
+			{#if bands.rest.length}
+				<section id="at-rest" class="ap-rest min-w-0" data-section="at-rest" data-band="at-rest" data-apps-band="rest">
+					{@render head('At rest', CheckOutline, [plural(bands.rest.length, 'app')], !bands.failing.length && !bands.active.length)}
+					{#if opt === '1'}
+						<ul class="ap-grid ap-grid-tile" data-layout="grid" data-layout-reason="compact tiles: calm apps, a denser grid">{#each bands.rest as t (t.a.app)}{@render tile(t, 'tile')}{/each}</ul>
+					{:else}
+						<ul class="ap-list" data-layout="list" data-at-rest-list>{#each bands.rest as t (t.a.app)}{@render tile(t, 'row')}{/each}</ul>
+					{/if}
+				</section>
+			{/if}
+		</div>
+	{/if}
 </div>
+
 
 <style>
 	section { scroll-margin-top: 16px; }
-	/* the film's calm cards, 16px apart (the page's card gap) */
-	.ap-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-rows: auto; align-items: stretch; min-width: 0; }
+	.ap-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; align-items: stretch; min-width: 0; }
+	/* the grids scale with the page: the track floor is the card's comfortable width, the count is what the width holds (no fixed widths) */
+	.ap-grid-lead { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+	.ap-grid-card { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+	/* opt1: failing and held cards are the large objects, the calm apps a dense grid of tiles */
+	.ap-grid-card.ap-big { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+	.ap-grid-tile { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+	.ap-grid-preview { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 20px; }
+	.ap-grid-preview { grid-auto-flow: row dense; }
+	@container (min-width: 760px) { .ap-grid-preview > :global(.apt-wide) { grid-column: span 2; } }
+	/* the at-rest list: ONE column, full width, no box */
+	.ap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+	.ap-list > :global(li + li) { border-top: 1px solid color-mix(in oklab, var(--k-line) 55%, transparent); }
+	.ap-page { display: flex; flex-direction: column; gap: 32px; }
+	/* very wide pages: the two SECTIONS sit side by side as equal fluid columns (the list itself stays one column) */
+	@container (min-width: 2200px) {
+		.ap-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
+	}
 </style>
+
