@@ -40,7 +40,8 @@
 		</div>
 	{:else}
 		<div class="canvas-dots pipe-canvas" data-pipeline data-across={across} data-waves={P.waves}>
-			<ol class="pipe" class:pipe-across={across} style="--tracks:{tracks}">
+			<!-- data-layout="sections": each column is its own environment (a section), sharing the width fluidly; no list is split -->
+			<ol class="pipe" class:pipe-across={across} data-layout="sections" style="--tracks:{tracks}">
 				{#each P.stages as st, i (st.tier)}
 					<li class="stage" style="--span:{st.cols.length}" data-stage={st.tier}>
 						<div class="stage-h" class:stage-last={i === P.stages.length - 1}>
@@ -87,7 +88,9 @@
 	.pipe-across .col-box { grid-row: 3; }
 	/* the stage line: the chip, then a hairline to the next stage (it runs across the 24px gap, as the Progress canvas joins its stages) */
 	.stage-h { display: flex; align-items: center; gap: 12px; min-width: 0; padding-bottom: 8px; }
-	.stage-chip { display: inline-flex; border-radius: 4px; }
+	.stage-chip { position: relative; display: inline-flex; border-radius: 4px; }
+	/* the 20px chip keeps its size; its link reaches 44px tall */
+	.stage-chip::after { content: ''; position: absolute; inset: -12px -8px; }
 	.stage-chip:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 	.stage-rule { flex: 1 1 auto; height: 1px; background: var(--k-line); }
 	.pipe-across .stage-h:not(.stage-last) .stage-rule { margin-right: -24px; }
