@@ -11,6 +11,12 @@
  *   prod eu-west-1     wave 2, one build behind (not reached)
  *   dev, staging       on the newest build
  *
+ * A second app, `invoice-api` (exp/mock-invoice), is a 4-stage canary in a DIFFERENT state, for pipeline previews:
+ *
+ *   place              state
+ *   prod eu-west-1     canary PAUSED at Stage 3 (manual continue, no timer): Stage 1-2 done, Stage 4 and Check to go
+ *   dev, staging       on the newest build
+ *
  * Every time is relative to the read (`restamp`), so a capture at any moment reads the same ages.
  */
 import { registerExtraApps, registeredExtraApps, curated, OWNER, type AppFixture } from './github-data';
@@ -26,25 +32,33 @@ const BASKET = build(APP, 'bk', (n) => `4.${n}.0`, 42, 46, [
 	{ tier: 'prod', site: 'us-east-2', wave: 1, cluster: 'prod', at: 46, bake: 'InProgress' },
 	{ tier: 'prod', site: 'eu-west-1', wave: 2, cluster: 'prod', at: 45, bake: 'Succeeded' }
 ]);
+const INV = 'invoice-api';
+const INVOICE = build(INV, 'iv', (n) => `2.${n}.0`, 30, 34, [
+	{ tier: 'dev', site: 'default', wave: 1, cluster: 'dev', at: 34, bake: 'Succeeded' },
+	{ tier: 'staging', site: 'default', wave: 1, cluster: 'dev', at: 34, bake: 'Succeeded' },
+	{ tier: 'prod', site: 'eu-west-1', wave: 1, cluster: 'prod', at: 34, bake: 'Deploying' }
+]);
+const PAUSED_NS = `${INV}-prod-eu-west-1`;
 const CANARY_NS = `${APP}-prod-us-east-1`;
 const CHECK_NS = `${APP}-prod-us-east-2`;
-export const OVERVIEW_FILM_ROUTES = { canary: `/rollouts/prod/${CANARY_NS}/${APP}`, checking: `/rollouts/prod/${CHECK_NS}/${APP}` };
+export const OVERVIEW_FILM_ROUTES = { paused: `/rollouts/prod/${PAUSED_NS}/${INV}`, canary: `/rollouts/prod/${CANARY_NS}/${APP}`, checking: `/rollouts/prod/${CHECK_NS}/${APP}` };
 
 const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
-const ours = (ns: string) => ns === CANARY_NS || ns === CHECK_NS;
+const ours = (ns: string) => ns === CANARY_NS || ns === CHECK_NS || ns === PAUSED_NS;
+const appOf = (ns: string) => (ns === PAUSED_NS ? INV : APP);
 
 function shape(r: Obj): Obj {
 	const m = r.metadata as { namespace: string };
 	if (!ours(m.namespace)) return r;
-	return { ...r, spec: { ...(r.spec as Obj), bakeTime: '5m', healthCheckSelector: { matchLabels: { app: APP } } } };
+	return { ...r, spec: { ...(r.spec as Obj), bakeTime: '5m', healthCheckSelector: { matchLabels: { app: appOf(m.namespace) } } } };
 }
-const rollouts = (): Obj[] => rolloutsOf(BASKET).map((r) => shape(r as Obj));
+const rollouts = (): Obj[] => [...rolloutsOf(BASKET), ...rolloutsOf(INVOICE)].map((r) => shape(r as Obj));
 
 /** head ages: the canary started 4m ago, the checking place's window opened 2m ago */
-const HEAD_AGE: Record<string, { at: number; bake?: number }> = { [CANARY_NS]: { at: 4 }, [CHECK_NS]: { at: 9, bake: 2 } };
+const HEAD_AGE: Record<string, { at: number; bake?: number }> = { [CANARY_NS]: { at: 4 }, [CHECK_NS]: { at: 9, bake: 2 }, [PAUSED_NS]: { at: 14 } };
 function restamp(r: Obj): void {
 	const m = r.metadata as { namespace?: string; name?: string } | undefined;
-	const want = m?.namespace && m.name === APP ? HEAD_AGE[m.namespace] : undefined;
+	const want = m?.namespace && m.name === appOf(m.namespace) ? HEAD_AGE[m.namespace] : undefined;
 	const head = (r.status as { history?: Obj[] } | undefined)?.history?.[0];
 	if (!want || !head) return;
 	head.timestamp = ago(want.at);
@@ -55,6 +69,7 @@ function restamp(r: Obj): void {
 /** the KruiseRollout and the stage-1 RolloutTest, as the Kustomization's managed resources */
 function managed(ns: string): Obj[] | undefined {
 	if (!ours(ns)) return undefined;
+	if (ns === PAUSED_NS) return pausedManaged();
 	const canary = ns === CANARY_NS;
 	const steps = [{ traffic: '10%', pause: {} }, { traffic: '50%', pause: {} }, { traffic: '100%' }];
 	const kr = {
@@ -81,10 +96,42 @@ function managed(ns: string): Obj[] | undefined {
 	return [res(kr, 'rollouts.kruise.io/v1beta1/Rollout'), res(test, 'rollout.kuberik.com/v1alpha1/RolloutTest')];
 }
 
+/**
+ * invoice-api prod: a 4-stage canary (10% / 25% / 50% / 100%) PAUSED at Stage 3 with no timer: the Kruise `pause: {}` that waits for
+ * a person. Same shapes DeploymentPipelineCard reads: `currentStepIndex` 3 (1-based), `currentStepState: 'StepPaused'`; the stage tests
+ * for stages 1 and 2 passed (tests sit on the step before the stage they gate), so the pipeline reads
+ * Started > Stage 1 Done > Stage 2 Done > Stage 3 paused (Continue to stage 4 of 4) > Stage 4 Pending > Check Pending.
+ */
+function pausedManaged(): Obj[] {
+	const ns = PAUSED_NS;
+	const steps = [{ traffic: '10%', pause: {} }, { traffic: '25%', pause: {} }, { traffic: '50%', pause: {} }, { traffic: '100%' }];
+	const kr = {
+		apiVersion: 'rollouts.kruise.io/v1beta1',
+		kind: 'Rollout',
+		metadata: { name: INV, namespace: ns },
+		spec: { workloadRef: { apiVersion: 'apps/v1', kind: 'Deployment', name: INV }, strategy: { canary: { steps } } },
+		status: {
+			phase: 'Progressing',
+			canaryStatus: { currentStepIndex: 3, currentStepState: 'StepPaused', lastUpdateTime: new Date().toISOString() },
+			conditions: [{ type: 'Progressing', status: 'True', reason: 'InRolling' }]
+		}
+	};
+	const test = (name: string, stepIndex: number) => ({
+		apiVersion: 'rollout.kuberik.com/v1alpha1',
+		kind: 'RolloutTest',
+		metadata: { name, namespace: ns },
+		spec: { rolloutName: INV, stepIndex, jobTemplate: { template: { spec: { containers: [] } } } },
+		status: { phase: 'Succeeded' }
+	});
+	const res = (o: Obj, gvk: string) => ({ groupVersionKind: gvk, name: (o.metadata as Obj).name, namespace: ns, status: 'Current', message: '', lastModified: ago(1), object: o });
+	return [res(kr, 'rollouts.kruise.io/v1beta1/Rollout'), res(test('smoke-test', 1), 'rollout.kuberik.com/v1alpha1/RolloutTest'), res(test('ledger-contract-test', 2), 'rollout.kuberik.com/v1alpha1/RolloutTest')];
+}
+
 /** the film's three checks: the Kustomization, two Prometheus alerts; on the checking place one alert is still pending */
 function healthChecks(ns: string): Obj | undefined {
 	if (!ours(ns)) return undefined;
-	const canary = ns === CANARY_NS;
+	const APP = appOf(ns); // eslint-disable-line @typescript-eslint/no-shadow
+	const canary = ns !== CHECK_NS; // every place but the checking one is still in its canary
 	const hc = (name: string, display: string, cls: string, status: string, message: string) => ({
 		apiVersion: 'kuberik.com/v1alpha1',
 		kind: 'HealthCheck',
@@ -102,9 +149,10 @@ function healthChecks(ns: string): Obj | undefined {
 }
 
 const GH: Record<string, AppFixture> = {
+	[INV]: curated(OWNER, INV, INVOICE.releases.map((r) => r.tag), ['Round invoice totals per line item', 'Add the VAT breakdown to the PDF', 'Retry the ledger post once on conflict', 'Stream the invoice export'], undefined, `Initial ${INV} release`),
 	[APP]: curated(OWNER, APP, BASKET.releases.map((r) => r.tag), ['Batch basket writes per session', 'Retry inventory reads once on timeout', 'Show the saved-for-later count', 'Trim the basket payload for mobile'], undefined, `Initial ${APP} release`)
 };
-const MERGE: Record<string, number> = Object.fromEntries(BASKET.releases.map((r, k) => [r.tag, (BASKET.releases.length - k) * 150 + 20] as const));
+const MERGE: Record<string, number> = Object.fromEntries([BASKET, INVOICE].flatMap((f) => f.releases.map((r, k) => [r.tag, (f.releases.length - k) * 150 + 20] as const)));
 
 /** OPT-IN, called from dev-mock-api.ts with the auto-rollback set. `install(false)` takes the app out. */
 export function install(on = true): void {
@@ -113,7 +161,7 @@ export function install(on = true): void {
 		setExtraOverview(null);
 		return;
 	}
-	setExtraFixtures('overview-film', { environments: () => environmentsOf(BASKET), rollouts, restamp });
+	setExtraFixtures('overview-film', { environments: () => [...environmentsOf(BASKET), ...environmentsOf(INVOICE)], rollouts, restamp });
 	setExtraOverview({ managed, healthChecks });
 	const had = registeredExtraApps(); // auto-rollback registered first: add to it, never replace it
 	registerExtraApps({ ...had.apps, ...GH }, { ...had.merge, ...MERGE });
