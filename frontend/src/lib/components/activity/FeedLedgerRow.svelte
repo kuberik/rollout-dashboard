@@ -208,7 +208,7 @@
 	/* WIDE: one row of tracks. mark | app | state | env | change (title over build → build) | person | time | chevron */
 	@container (min-width: 1040px) {
 		.flr-in {
-			grid-template-columns: 16px 12rem 6rem 7rem minmax(0, 1fr) 10rem 2.75rem 32px;
+			grid-template-columns: 16px 12rem 6rem 9rem minmax(0, 1fr) 10rem 2.75rem 32px;
 			grid-template-areas: 'mk id word env change who age ch';
 			column-gap: 16px;
 			min-height: 56px;
@@ -227,6 +227,6 @@
 		.flr-detail { padding-left: 32px; }
 	}
 	@media (pointer: coarse) {
-		@container (min-width: 1040px) { .flr-in { grid-template-columns: 16px 12rem 6rem 7rem minmax(0, 1fr) 10rem 2.75rem 44px; } }
+		@container (min-width: 1040px) { .flr-in { grid-template-columns: 16px 12rem 6rem 9rem minmax(0, 1fr) 10rem 2.75rem 44px; } }
 	}
 </style>
