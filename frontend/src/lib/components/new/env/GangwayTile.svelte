@@ -22,20 +22,26 @@
 <li class="fp-tile tap-zone flex min-w-0 flex-col gap-5 rounded-[8px] border border-line bg-surface p-5 transition-colors hover:bg-hover max-sm:p-4 sm:max-[1279px]:p-4" data-gangway-tile data-truth-kind="app" data-truth-app={tile.app} data-truth-group={tile.hold ?? 'ready'} data-truth-href={tile.href}>
 	<div class="flex min-w-0 items-center gap-x-3">
 		<AppGlyph name={tile.app} size={32} />
-		<a href={tile.href} class="tap-link t-card-title min-w-0 truncate text-fg hover:underline" aria-label={tile.count ? `${tile.app}: ${tile.count} on the way` : tile.app}>{tile.app}</a>
+		<a href={tile.href} class="gw-nm tap-link min-w-0 text-fg hover:underline" aria-label={tile.count ? `${tile.app}: ${tile.count} on the way` : tile.app}>{tile.app}</a>
 		<span class="t-meta ml-auto shrink-0 tabular-nums text-fg-subtle" data-gangway-count>{#if tile.count}{tile.count}{:else}<span data-held-pending aria-hidden="true"><SkeletonBar width="w-12" height="h-3.5" /></span>{/if}</span>
 	</div>
 	<EnvRow cells={tile.cells} size="M" class="pointer-events-none" />
-	<div class="mt-auto flex min-w-0 items-center gap-2 border-t border-line-subtle pt-4 t-meta text-fg-muted" data-gangway-foot>
-		<CodeBranchOutline class="h-4 w-4 shrink-0 text-fg-disabled" aria-hidden="true" />
+	<div class="gw-ft mt-auto border-t border-line-subtle pt-4 t-meta text-fg-muted" data-gangway-foot>
+		<CodeBranchOutline class="mt-0.5 h-4 w-4 text-fg-disabled" aria-hidden="true" />
 		{#if tile.foot.title}
-			<span class="min-w-0 truncate" title={tile.foot.title}>{tile.foot.title}</span>
-			<span class="t-code-sm shrink-0 text-fg-subtle">{tile.foot.ref}</span>
-			<span class="ml-auto shrink-0 whitespace-nowrap pl-2 tabular-nums text-fg-subtle" title={tile.foot.ageTitle}>{tile.foot.ageLabel} {tile.foot.age}</span>
+			<span class="min-w-0 [overflow-wrap:anywhere]">{tile.foot.title}{' '}<span class="t-code-sm whitespace-nowrap text-fg-subtle">{tile.foot.ref}</span></span>
+			<span class="whitespace-nowrap tabular-nums text-fg-subtle" title={tile.foot.ageTitle}>{tile.foot.ageLabel} {tile.foot.age}</span>
 		{:else}
-			<span class="min-w-0 truncate">Build</span>
-			<span class="t-code-sm shrink-0 text-fg-subtle">{tile.foot.ref}</span>
-			{#if tile.foot.from}<span class="ml-auto shrink-0 whitespace-nowrap pl-2 text-fg-subtle">from {tile.foot.from}</span>{/if}
+			<span class="min-w-0">Build <span class="t-code-sm text-fg-subtle">{tile.foot.ref}</span></span>
+			{#if tile.foot.from}<span class="whitespace-nowrap text-fg-subtle">from {tile.foot.from}</span>{/if}
 		{/if}
 	</div>
 </li>
+
+<style>
+	/* film treatment (ship-envs 2026-11-30): the app's name at the film's place-name size, 21/600, wrapping rather than truncating */
+	.gw-nm { font-size: 21px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+	/* the footer: commit mark · the title (wraps, never truncates) with its ref · the age on the right */
+	.gw-ft { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; column-gap: 8px; min-width: 0; }
+	@media (max-width: 639.98px) { .gw-nm { font-size: 18px; line-height: 24px; } }
+</style>

@@ -53,6 +53,7 @@
 		openHref,
 		openLabel = 'Open rollout',
 		note,
+		quiet = false,
 		class: className = ''
 	}: {
 		model: AttentionModel;
@@ -78,6 +79,8 @@
 		openLabel?: string;
 		/** one quiet line under the fact: what else is true of this app here (a Failing card's newer build waiting upstream) */
 		note?: string;
+		/** the page already spends its one primary (a page-level banner above the band): Roll back draws outlined here (ship-envs 2026-11-30, FILM-READY #4) */
+		quiet?: boolean;
 		class?: string;
 	} = $props();
 	/* a failure's age counts against the live clock, the banners' rule: one failure, one age */
@@ -129,9 +132,9 @@
 					<ApproveButton target={approve} fallbackHref={approveFallbackHref} class="btn btn-primary" icon />
 				{:else if a.key === 'rollback'}
 					{#if ownedReason}
-						<button type="button" disabled title={ownedReason} class="btn {a.primary ? 'btn-primary' : 'btn-secondary'}" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</button>
+						<button type="button" disabled title={ownedReason} class="btn {a.primary && !quiet ? 'btn-primary' : 'btn-secondary'}" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</button>
 					{:else}
-						<a href={rollbackHref} class="btn {a.primary ? 'btn-primary' : 'btn-secondary'}" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</a>
+						<a href={rollbackHref} class="btn {a.primary && !quiet ? 'btn-primary' : 'btn-secondary'}" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</a>
 					{/if}
 				{:else if a.key === 'retry'}
 					<a href={retryActionHref(retryHref ?? href)} class="btn btn-secondary" data-action="retry"><PlaySolid class="h-4 w-4" aria-hidden="true" />Retry</a>
