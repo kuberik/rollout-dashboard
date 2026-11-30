@@ -9,6 +9,10 @@ import { test, expect, type Page } from '@playwright/test';
  *   2. NO NEWSPAPER. A feed or list (`ul`, `ol`, `[role=list]`, `[data-feed]`) of 4+ item rows (each 240px+ wide) is ONE column: all its items share one left edge.
  *   3. THE PAGE SCALES. The widest block of `main` takes 85%+ of `main` at every width (no max-w on a page body).
  *
+ * Clarified 2026-11-30 (Luka, on Home): different SECTIONS may sit side by side as equal, fluid columns that grow with the screen; ONE list or feed is never split
+ * into columns; there is never a fixed-width rail. A container of side-by-side sections is marked `data-layout="sections"`: its children must each GROW between 1920 and
+ * 3840 (a fixed child fails) and everything inside them is still checked (a list inside a section stays one column).
+ *
  * A legitimate canvas or card grid opts out in MARKUP: `data-layout="canvas"` (a drawing with its own geometry: graph, timeline, log pane) or
  * `data-layout="grid"` (a grid of independent cards, each its own object, not one list split in two), with a comment saying why.
  * Everything inside such an element is skipped.
@@ -18,12 +22,12 @@ import { test, expect, type Page } from '@playwright/test';
 const WIDTHS = [1920, 2560, 3840] as const;
 
 type Col = { key: string; w: number; cw: number; tag: string; label: string };
-type Measure = { cols: Col[]; split: { key: string; label: string; lefts: number[]; n: number }[]; mainW: number; contentW: number };
+type Measure = { sections: Col[]; cols: Col[]; split: { key: string; label: string; lefts: number[]; n: number }[]; mainW: number; contentW: number };
 
 async function measure(page: Page): Promise<Measure> {
 	return page.evaluate(() => {
 		const main = (document.querySelector('main') ?? document.body) as HTMLElement;
-		const opted = (el: Element) => !!el.closest('[data-layout]');
+		const opted = (el: Element) => !!el.closest('[data-layout=canvas], [data-layout=grid]');
 		const visible = (el: Element) => {
 			const r = el.getBoundingClientRect();
 			const cs = getComputedStyle(el);
@@ -38,6 +42,12 @@ async function measure(page: Page): Promise<Measure> {
 			return parts.reverse().join('>');
 		};
 		const labelOf = (el: Element) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof (el as HTMLElement).className === 'string' && (el as HTMLElement).className ? '.' + (el as HTMLElement).className.trim().split(/\s+/).slice(0, 3).join('.') : ''}`;
+		const sections: Col[] = [];
+		for (const el of Array.from(main.querySelectorAll('[data-layout=sections]'))) {
+			if (!visible(el)) continue;
+			const cw = el.getBoundingClientRect().width;
+			for (const k of Array.from(el.children)) if (visible(k)) sections.push({ key: keyOf(k), w: k.getBoundingClientRect().width, cw, tag: k.tagName.toLowerCase(), label: labelOf(k) });
+		}
 		const cols: Col[] = [];
 		for (const el of Array.from(main.querySelectorAll('*'))) {
 			if (opted(el) || !visible(el)) continue;
@@ -73,7 +83,7 @@ async function measure(page: Page): Promise<Measure> {
 			const r = el.getBoundingClientRect();
 			if (r.height > 60) contentW = Math.max(contentW, r.width);
 		}
-		return { cols, split, mainW, contentW };
+		return { sections, cols, split, mainW, contentW };
 	});
 }
 
@@ -90,6 +100,63 @@ const first = async (page: Page, from: string, sel: string, not?: RegExp) => {
 	const hrefs = await page.locator(sel).evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute('href') ?? ''));
 	return hrefs.find((h) => h && (!not || !not.test(h))) ?? null;
 };
+
+/** the three rules over the measurements at 1920 / 2560 / 3840 */
+function violations(m: Map<number, Measure>): string[] {
+	const failures: string[] = [];
+	const a = m.get(1920)!;
+	const b = m.get(3840)!;
+	// 1. no fixed side column
+	const at = new Map(a.cols.map((c) => [c.key, c]));
+	for (const c of b.cols) {
+		const o = at.get(c.key);
+		if (o && c.cw >= o.cw * 1.25 && Math.abs(c.w - o.w) <= 3) failures.push(`fixed-width column ${c.label} is ${Math.round(c.w)}px at 1920 and 3840`);
+	}
+	// 1b. sections side by side must all grow
+	const sat = new Map(a.sections.map((c) => [c.key, c]));
+	for (const c of b.sections) {
+		const o = sat.get(c.key);
+		if (o && c.cw >= o.cw * 1.25 && c.w < o.w * 1.2) failures.push(`section ${c.label} does not grow: ${Math.round(o.w)}px at 1920, ${Math.round(c.w)}px at 3840`);
+	}
+	// 2. no newspaper
+	for (const w of WIDTHS) for (const s of m.get(w)!.split) failures.push(`list ${s.label} (${s.n} items) splits into ${s.lefts.length} columns at ${w}`);
+	// 3. the page scales
+	for (const w of WIDTHS) {
+		const x = m.get(w)!;
+		if (x.contentW < x.mainW * 0.85) failures.push(`page body is ${Math.round(x.contentW)}px of ${Math.round(x.mainW)}px main at ${w}`);
+	}
+	return Array.from(new Set(failures));
+}
+
+async function fixture(page: Page, html: string): Promise<string[]> {
+	const m = new Map<number, Measure>();
+	for (const w of WIDTHS) {
+		await page.setViewportSize({ width: w, height: 1080 });
+		await page.setContent(`<style>*{box-sizing:border-box}body{margin:0}main{padding:16px}.box{min-height:200px;border:1px solid #888}</style><main>${html}</main>`);
+		m.set(w, await measure(page));
+	}
+	return violations(m);
+}
+
+const rows = (n: number) => Array.from({ length: n }, (_, i) => `<li style="height:48px">row ${i}</li>`).join('');
+
+test('fixture (pass): fluid equal sections, each one column inside', async ({ page }) => {
+	const html = `<div data-layout="sections" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+		<section class="box"><ul style="list-style:none;margin:0;padding:0">${rows(5)}</ul></section><section class="box"><ul style="list-style:none;margin:0;padding:0">${rows(5)}</ul></section></div>`;
+	expect(await fixture(page, html)).toEqual([]);
+});
+test('fixture (fail): a fixed-width aside beside a main column', async ({ page }) => {
+	const html = `<div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px"><div class="box"></div><aside class="box"></aside></div>`;
+	expect((await fixture(page, html)).join('\n')).toMatch(/fixed-width column/);
+});
+test('fixture (fail): sections marked data-layout="sections" with one fixed child', async ({ page }) => {
+	const html = `<div data-layout="sections" style="display:grid;grid-template-columns:1fr 400px;gap:16px"><section class="box"></section><section class="box"></section></div>`;
+	expect((await fixture(page, html)).join('\n')).toMatch(/does not grow/);
+});
+test('fixture (fail): one list split into columns', async ({ page }) => {
+	const html = `<ul style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr">${rows(8)}</ul>`;
+	expect((await fixture(page, html)).join('\n')).toMatch(/splits into 2 columns/);
+});
 
 type Spec = { name: string; owner?: string; url: (page: Page) => Promise<string | null> };
 const fixed = (name: string, url: string, owner?: string): Spec => ({ name, owner, url: async () => url });
@@ -141,7 +208,6 @@ for (const spec of SPECS) {
 		await page.setViewportSize({ width: 1920, height: 1080 });
 		const url = await spec.url(page);
 		expect(url, `the mock server must give a link for ${spec.name}`).toBeTruthy();
-		const failures: string[] = [];
 		const m = new Map<number, Measure>();
 		for (const w of WIDTHS) {
 			await page.setViewportSize({ width: w, height: 1080 });
@@ -149,21 +215,7 @@ for (const spec of SPECS) {
 			await settle(page);
 			m.set(w, await measure(page));
 		}
-		const a = m.get(1920)!;
-		const b = m.get(3840)!;
-		// 1. no fixed side column
-		const at = new Map(a.cols.map((c) => [c.key, c]));
-		for (const c of b.cols) {
-			const o = at.get(c.key);
-			if (o && c.cw >= o.cw * 1.25 && Math.abs(c.w - o.w) <= 3) failures.push(`fixed-width column ${c.label} is ${Math.round(c.w)}px at 1920 and 3840`);
-		}
-		// 2. no newspaper
-		for (const w of WIDTHS) for (const s of m.get(w)!.split) failures.push(`list ${s.label} (${s.n} items) splits into ${s.lefts.length} columns at ${w}`);
-		// 3. the page scales
-		for (const w of WIDTHS) {
-			const x = m.get(w)!;
-			if (x.contentW < x.mainW * 0.85) failures.push(`page body is ${Math.round(x.contentW)}px of ${Math.round(x.mainW)}px main at ${w}`);
-		}
+		const failures = violations(m);
 		expect(Array.from(new Set(failures)), `${spec.name} (${url}): layout rule violations (opt out a real canvas/card grid with data-layout in markup)`).toEqual([]);
 	});
 }
