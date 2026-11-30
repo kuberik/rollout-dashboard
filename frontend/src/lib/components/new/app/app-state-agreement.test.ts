@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { apps, placeHolds, heldCauses, appHolds, rollouts, tabPill, rolledBackAt, type PlaceHold } from '../data';
 import { installLiveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { source, resetHomeModel, NOW } from '$lib/components/home/sketch/home-data';
+import { sentenceParts } from '../rollouts-page';
+import { markOf } from '../rollout-view';
 import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
 import { stepPausedOf } from '$lib/pipeline';
 import { rolledBackFresh } from '$lib/view-models/auto-rollback';
@@ -135,7 +137,9 @@ describe('invoice-api, paused at a canary step, reads Paused on every surface (n
 		expect(pillOf(dev, 'incident')?.word, 'the app header pill').toBe('PAUSED');
 		expect(placesInPillState(dev, dev[0].deployedBuild ?? '', 'PAUSED').map((p) => p.place), 'the places beside the pill').toEqual(dev.map((p) => p.place));
 		const row = rollouts('incident').rows.find((r) => r.app === 'invoice-api' && r.href === dev[0].href)!;
-		expect(row.word, 'the /rollouts row').toBe('Paused');
+		expect(row.word, 'the /rollouts row data').toBe('Paused');
+		expect(sentenceParts(row, 'incident')[0].join(''), 'the /rollouts row as drawn').toBe('Paused');
+		expect(markOf(row), 'its mark is the held one, not the deploying sweep').toBe('held');
 		expect(tabPill(row).word, 'the tab pill').toBe('PAUSED');
 		/* the rollout page: the same krs the managed-resources query hands it */
 		const s = source() as Obj;

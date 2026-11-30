@@ -111,7 +111,7 @@ export function sentenceParts(r: TRow, hs: HomeState, o: { clockInSentence?: boo
 	if (r.state === 'deploying') {
 		const cur = r.steps.find((s) => s.state === 'active');
 		const stage = cur && /^Stage/.test(cur.name) ? cur.name : '';
-		return [['Deploying'], [stage, title].filter(Boolean).join(' · ')];
+		return [[r.paused ? 'Paused' : 'Deploying'], [stage, title].filter(Boolean).join(' · ')];
 	}
 	return [[r.paused ? 'Paused' : 'Checking'], title];
 }
