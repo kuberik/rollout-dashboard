@@ -2961,7 +2961,7 @@
 					{@const hdrHistoryHref = hdrLatestKey
 						? `${rolloutPath(cluster, namespace, name, 'history')}?${DEPLOY_PARAM}=${encodeURIComponent(hdrLatestKey)}`
 						: rolloutPath(cluster, namespace, name, 'history')}
-					<StarToggle app={rollout.metadata?.name ?? name} class="self-center" />
+					<StarToggle app={rollout.metadata?.name ?? name} class="self-center" hit44 />
 					<!-- The separator travels with the build: one nowrap group, so a
 					     wrap at 390 moves "/ 2.66.0-66" together and no line ends on
 					     a bare slash. -->
@@ -4816,7 +4816,7 @@
 				     Change version on the title line), so the first deploy is one
 				     press away and the page keeps its shape when it lands. -->
 				<PageHeader title={rollout.metadata?.name ?? ''} class="mb-6">
-					{#snippet titleAfter()}<StarToggle app={rollout.metadata?.name ?? name} class="self-center" />{/snippet}
+					{#snippet titleAfter()}<StarToggle app={rollout.metadata?.name ?? name} class="self-center" hit44 />{/snippet}
 					{#snippet identity()}
 						{#if rolloutTheme}
 							<Chip

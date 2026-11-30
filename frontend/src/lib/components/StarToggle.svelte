@@ -56,21 +56,27 @@
 	 */
 	import { isStarred, toggleStar } from '$lib/stores/stars.svelte';
 	import * as m from '$lib/paraglide/messages';
+	import { STAR_HIT, STAR_HIT_SHIFT, STAR_HIT_SHIFT_Y } from './star-hit';
 
-	let { app, class: className = '' }: { app: string; class?: string } = $props();
+	/**
+	 * `hit44`: the rollout header's star. Same 16px glyph, a 44px touch target (star-hit.ts) drawn by an
+	 * invisible `::before`, at every width. Off for Home's rows, which keep `.hit-32`.
+	 */
+	let { app, class: className = '', hit44 = false }: { app: string; class?: string; hit44?: boolean } = $props();
 
 	const on = $derived(isStarred(app));
 </script>
 
 <button
 	type="button"
-	class="star-toggle hit-32 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] {on
+	class="star-toggle {hit44 ? 'star-hit' : 'hit-32'} inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] {on
 		? 'text-inverse'
 		: 'text-fg-subtle hover:text-fg-muted'} {className}"
 	aria-pressed={on}
 	aria-label={m.star_star({ app })}
 	title={on ? m.star_unstar({ app }) : m.star_star({ app })}
 	data-starred={on ? 'true' : 'false'}
+	style={hit44 ? `--star-hit:${STAR_HIT.size}px;--star-hit-dx:${STAR_HIT_SHIFT}px;--star-hit-dy:${STAR_HIT_SHIFT_Y}px` : undefined}
 	onclick={() => toggleStar(app)}
 >
 	<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" class="block">
@@ -83,3 +89,18 @@
 		/>
 	</svg>
 </button>
+
+<style>
+	.star-hit {
+		position: relative;
+	}
+	.star-hit::before {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: var(--star-hit);
+		height: var(--star-hit);
+		transform: translate(calc(-50% + var(--star-hit-dx)), calc(-50% + var(--star-hit-dy)));
+	}
+</style>
