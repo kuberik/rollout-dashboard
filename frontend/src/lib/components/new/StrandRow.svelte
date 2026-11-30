@@ -149,8 +149,8 @@
 	.lr.q .lr-sn { color: var(--k-fg-subtle); }
 	.lr-code { color: var(--k-fg-subtle); margin-left: 8px; }
 	.lr-code.first { margin-left: 0; margin-right: 8px; }
-	/* RICH rows (?opt=1, the default) from the 1440 card (~1145px) up: the author of the change gets its own column before the age */
-	@container (min-width: 1100px) {
+	/* RICH rows (?opt=1, the default) on a BIG screen (card >= 1280px, viewport ~1575+; at the 1440 card the column made titles wrap, AD r5 #4 measured): the author of the change gets its own column before the age */
+	@container (min-width: 1280px) {
 		.lr.rich .lr-in { grid-template-columns: 16px minmax(0, 1.4fr) minmax(14rem, 0.8fr) var(--lr-strand, 120px) minmax(0, 1.6fr) minmax(8rem, 0.5fr) 2.5rem; grid-template-areas: 'mk ch id dr sn who age' '. cl cl . . . .'; }
 		.lr.rich .lr-who { display: flex; }
 		.lr.rich .lr-ref { display: inline; }
