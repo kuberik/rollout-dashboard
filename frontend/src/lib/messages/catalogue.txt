@@ -514,10 +514,8 @@ lib/components/filter/QueryBar.svelte	aria-label	Remove … filter
 lib/components/filter/QueryBar.svelte	code	Search and filter
 lib/components/filter/QueryBar.svelte	code	Search or filter
 lib/components/filter/QueryBar.svelte	code	Tip: type …:… or -…:name
-lib/components/FleetCard.svelte	code	… failed
-lib/components/FleetCard.svelte	code	… failing
-lib/components/FleetCard.svelte	text	All rollouts ›
-lib/components/FleetCard.svelte	title	Failing elsewhere
+lib/components/FleetCard.svelte	text	all apps
+lib/components/FleetCard.svelte	text	All healthy elsewhere
 lib/components/GateLabel.svelte	text	… from
 lib/components/GateLabel.svelte	aria-label	Open …
 lib/components/GateLines.svelte	title	… serves … …
