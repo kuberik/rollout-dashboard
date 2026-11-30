@@ -67,17 +67,19 @@
 	import type { Rollout } from '../../../../types';
 	import { lagFit } from './lag-fit';
 	import AppBuilds, { type PlaceView } from './AppBuilds.svelte';
+	import AppGates from './AppGates.svelte';
+	import AppActivity from './AppActivity.svelte';
 	import Stages from '../stages/Stages.svelte';
 	import { stagesOf, releaseLine, releasesInFlight } from '../stages/stages-model';
 	import { laneOf, approvalOf } from '../Footprint.svelte';
-	import { rollbackOwnedReason, liveHealthChecks, failureRecovered, failureSinceAt, apps, heldHere, ago, approvalTarget, appHolds, heldBanner, avatarSrc, deployedBuild, tabPill, heldCauses, shortBuild, urgencyClass, checkClock, placeHolds, pinSinceOfHref, legacyPolicyAt, rowsOf, stepsOf, type HomeState, type TRow, type PlaceHold } from '../data';
+	import { rollbackOwnedReason, liveHealthChecks, failureRecovered, failureSinceAt, apps, heldHere, ago, approvalTarget, appHolds, heldBanner, avatarSrc, deployedBuild, tabPill, heldCauses, shortBuild, urgencyClass, checkClock, placeHolds, pinSinceOfHref, legacyPolicyAt, gatesOf, rowsOf, stepsOf, type HomeState, type TRow, type PlaceHold } from '../data';
 	import { rowAction, plural, actionHref, VIEWER, tabEnv, envTheme, byFailRank } from '../rollout-view';
 	import FailureDetails from '$lib/components/FailureDetails.svelte';
 	import { bannerEvidence } from '$lib/view-models/health-failures';
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { approvalIn, rowPlaceName } from '../state-words';
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
-	import { approvalMessage, behindOfPlace, pillOf, buildsOf, ledgerOf, pinnedPlaces, causeLineOf, newerThan, placesInPillState, placesPhrase, tierRank } from './app-model';
+	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, placesInPillState, placesPhrase, tierRank } from './app-model';
 
 	let { state: scenario, name, tab = 'overview', release: wanted = null }: { state: HomeState; name: string; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' } = $props();
 	const pipeline = $derived(tab === 'progress');
@@ -102,6 +104,7 @@
 		combine: (results) => ({ items: results.map((r) => ({ data: r.data })) })
 	}));
 	$effect(() => { gateQueries.items.forEach((q, i) => { const h = heldPlaces[i]?.href; const key = h ? heldKeyOfHref(h) : null; if (!q.data || !key) return; const [, , cluster, ns] = (h as string).split('/'); publishGatePretty(cluster, ns, prettyMapOf(q.data.rolloutGates)); publishHeldHere(key, heldHereOfDetail(q.data as never)); }); });
+	const gates = $derived(gatesOf(name, scenario));
 	const rowFor = (p: PlaceHold): TRow => {
 		const un = rowsOf(scenario, p.tier, p.label).find((r) => r.app === name);
 		if (un) {
@@ -256,6 +259,8 @@
 		const act = rowAction(r);
 		return { row: r, pinned: pins.has(p.place), approve, slipAction: r.group === 'failed' || act?.kind === 'approve' ? null : act, toggle: r.group === 'rest' ? null : () => flip(r.key), open: r.key === openKey };
 	};
+	/* the rail's Holding rows (1920 and up only): the holds the banner already states, each with its held builds */
+	const gateRows = $derived(holdRows(gates, places, only, name, pins, pinnedVersion(item?.holds ?? [])).filter((r) => r.holding && (r.kind === 'pin' || r.kind === 'paused' || r.held.length > 0)));
 	const current = $derived.by(() => { const h = (focus?.href ?? '').split('/').filter(Boolean); return h[0] === 'rollouts' ? { ns: h[2], name: h[3] } : null; });
 
 	/* the wait line (a waiting or held app): the Facia lead's words, from the same helpers */
@@ -451,10 +456,17 @@
 				<!-- Progress tab: ONE card, full width: the release rail (2+ in flight) beside the canvas of the selected release -->
 				<Stages stages={pipe} {release} {rail} class="min-w-0" />
 			{:else}
-			<!-- ship lane "apps" (2026-11-30, owner: no sidebars): ONE focal column, the ledger. The rail's Holding card is the banner above (a real
-			     hold or incident is stated there), Recent activity and the 7-day pulse are dropped (the ledger lists every build and where it runs). -->
-			<div id="regions" class="app-places min-w-0 scroll-mt-16" class:app-owned={!!failRow}>
-				<AppBuilds {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
+			<!-- ship lane "apps" (2026-11-30, owner: no sidebars; refined 11:50): ONE focal column, the ledger, below the 1920 rail breakpoint. The
+			     banner states a real hold or incident; each place row carries its time in state. From 1920 (`rail:`, --breakpoint-rail) a trimmed
+			     rail returns beside it: Holding (only while something holds) and Recent activity. The 7-day Summary is dropped (zeros at rest). -->
+			<div class="flex flex-col gap-4 rail:grid rail:grid-cols-[minmax(0,1fr)_452px] rail:items-start">
+				<div id="regions" class="app-places min-w-0 scroll-mt-16" class:app-owned={!!failRow}>
+					<AppBuilds {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
+				</div>
+				<aside class="hidden min-w-0 flex-col gap-4 rail:flex rail:sticky rail:top-6 rail:self-start" aria-label="{item.app} context" data-app-rail>
+					{#if gateRows.length}<AppGates rows={gateRows} />{/if}
+					<AppActivity rollouts={live} {environments} limit={6} />
+				</aside>
 			</div>
 			{/if}
 		</div>
