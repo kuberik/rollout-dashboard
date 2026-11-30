@@ -89,21 +89,22 @@ describe('History: the outcome word follows failing vs failed', { timeout: 30_00
 	});
 });
 
-describe('History: the Summary Failed count follows failing vs failed', { timeout: 30_000 }, () => {
+// Ship lane tabs (2026-11-30): the Summary rail is gone; the Deploys card rollup carries the failed count, with the same ink rule.
+describe('History: the Deploys rollup failed count follows failing vs failed', { timeout: 30_000 }, () => {
 	const count = async (): Promise<HTMLElement> => {
 		await headOutcome();
 		let el: HTMLElement | null = null;
-		await waitFor(() => { el = document.querySelector('[data-summary-failed]'); expect(el).not.toBeNull(); }, { timeout: 10_000 });
+		await waitFor(() => { el = document.querySelector('[data-deploys-failed]'); expect(el).not.toBeNull(); }, { timeout: 10_000 });
 		await new Promise((r) => setTimeout(r, 1000));
 		return el!;
 	};
 	test('a recovered head deploy: the count is not in danger ink', async () => {
 		open('catalog-api');
-		expect((await count()).className).not.toContain('text-danger');
+		expect((await count()).querySelector('.text-danger')).toBeNull();
 	});
 	test('a head deploy failing now: the count is in danger ink', async () => {
 		open('orders-hub');
-		expect((await count()).className).toContain('text-danger');
+		expect((await count()).querySelector('.text-danger')).not.toBeNull();
 	});
 });
 
@@ -118,5 +119,18 @@ describe('History: the head row glyph follows failing vs failed', { timeout: 30_
 		await headOutcome();
 		await new Promise((r) => setTimeout(r, 1000));
 		expect(document.querySelector('[data-head-recovered]')).toBeNull();
+	});
+});
+
+// Ship lane tabs (2026-11-30): History is one focal column; commit titles wrap, never truncate.
+describe('History: one column, titles never truncate', { timeout: 30_000 }, () => {
+	test('no Summary or Recent events rail; row titles carry no truncate', async () => {
+		open('orders-hub');
+		await headOutcome();
+		expect(document.querySelectorAll('.deploy-ledger .deploy-row').length).toBeGreaterThan(0);
+		expect(document.querySelectorAll('.deploy-ledger .t-body.truncate').length).toBe(0);
+		const cardTitles = [...document.querySelectorAll('h2, h3')].map((h) => h.textContent?.trim());
+		expect(cardTitles).not.toContain('Summary');
+		expect(cardTitles).not.toContain('Recent events');
 	});
 });
