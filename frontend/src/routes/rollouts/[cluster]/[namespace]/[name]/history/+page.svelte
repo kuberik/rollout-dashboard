@@ -1906,10 +1906,11 @@
 															{/if}
 														</div>
 
-														<!-- Version -->
-														<div class="min-w-0 flex-1">
-															<div class="flex items-start justify-between gap-2">
-																<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+														<!-- Version. Ship lane tabs (AD r1 DES-1): from lg the details line runs inline after the title, so a row is one
+														     line and the width the rail gave back carries facts; below lg it stays the second line. -->
+														<div class="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
+															<div class="flex items-start justify-between gap-2 max-sm:flex-wrap max-sm:items-center lg:max-w-full lg:flex-none">
+																<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:contents">
 																	<!-- No `stopPropagation` any more: the tap zone raises this
 											     anchor above the expand button's overlay, so a click on
 											     it is a click on IT and never on the row. The build is
@@ -2014,7 +2015,7 @@
 											-->
 																	{#if commitTitle}
 																		<!-- Ship lane tabs: the title never truncates; it wraps, and on a phone it takes its own line under the build. -->
-																		<span class="t-body text-fg-muted min-w-0 [overflow-wrap:anywhere] max-sm:basis-full sm:flex-1" data-history-title>
+																		<span class="t-body text-fg-muted min-w-0 [overflow-wrap:anywhere] max-sm:order-2 max-sm:basis-full sm:flex-1 lg:flex-none" data-history-title>
 																			{commitTitle}
 																		</span>
 																	{/if}
@@ -2025,7 +2026,7 @@
 										     twin of it — no icon, short relative form, the exact
 										     clock on `title`. -->
 																<span
-																	class="t-meta text-fg-subtle mt-0.5 shrink-0 tabular-nums sm:hidden"
+																	class="t-meta text-fg-subtle shrink-0 tabular-nums max-sm:order-1 max-sm:ml-auto sm:hidden"
 																	title={formatDate(entry.timestamp)}
 																>
 																	{formatTimeAgoCompact(entry.timestamp, $now)}
@@ -2072,7 +2073,7 @@
 										     "Triggered by" line, so nothing is lost, only an
 										     empty-looking line. -->
 															{#if liveWait || wait || actPrints || note || approved || skipped}
-																<div class="dot-list mt-1 min-w-0">
+																<div class="dot-list mt-1 min-w-0 lg:mt-0 lg:flex-1">
 																	<div
 																		class="dot-list-row t-meta text-fg-subtle flex min-w-0 flex-wrap items-center gap-y-0.5"
 																		use:wrapCompact
@@ -2112,7 +2113,7 @@
 																				class="text-fg-muted min-w-0"
 																				title={historySkippedTail(entry) ? `${act.sentence}; ${historySkippedTail(entry)}` : act.sentence}
 																			>
-																				<UndoOutline class="mr-1 inline h-3 w-3 shrink-0 align-[-1px]" aria-hidden="true" />{entry.deployKind === 'AutoRollback' && !historySkippedBuilds(entry) ? 'Rolled back automatically from' : 'Rolled back from'}
+																				<UndoOutline class="mr-1 inline h-3 w-3 shrink-0 align-[-1px]" aria-hidden="true" />{'from'}
 																				<span class="t-code-sm text-fg-muted">{act.from}</span>{#if historySkippedBuilds(entry)}{@const sk = historySkippedBuilds(entry)}<span data-history-rollback-skipped>, skipped {#each sk?.builds ?? [] as b, k (k)}{k > 0 ? ', ' : ''}<span class="t-code-sm text-fg-muted">{b}</span>{/each}{#if (sk?.rest ?? 0) > 0}{' '}and {sk?.rest} more{/if}</span>{/if}
 																			</span>
 																		{:else if act && act.kind === 'forward' && act.by > 1}
@@ -2163,7 +2164,7 @@
 																		{#if rolledBackAuto}
 																			<span class="text-fg-muted inline-flex items-center gap-1" data-history-rolled-back-auto title="The controller put the previous build back after this one failed its bake.">
 																				<UndoOutline class="h-3 w-3 shrink-0" aria-hidden="true" />
-																				Rolled back automatically
+																				Rolled back
 																			</span>
 																		{/if}
 																		{#if skipped}
@@ -2182,7 +2183,7 @@
 												     this file's <style>); `Avatar` carries the full name
 												     as `title` and `aria-label`, so nothing accessible is
 												     lost. -->
-																			<span class="inline-flex min-w-0 items-center gap-1 {actor.kind === 'controller' && !skipped && (actPrints || rolledBackAuto) ? 'trigger-auto' : ''}">
+																			<span class="inline-flex min-w-0 items-center gap-1 {actor.kind === 'controller' && !skipped && (act?.kind === 'rollback' || rolledBackAuto) ? '!hidden' : actor.kind === 'controller' && !skipped && actPrints ? 'trigger-auto' : ''}">
 																				{#if approved && actor.kind !== 'controller'}<span class="shrink-0 text-fg-muted">deployed by</span>{/if}
 																				<!-- ⭐ `actorFrom` (shared adapter, `lib/actor.ts`) + `Avatar`:
 													     identity before reading — a person's monogram or
@@ -2295,19 +2296,15 @@
 														</div>
 																	{/if}
 
-														<div class="hidden shrink-0 text-right sm:block">
-															<div
-																class="t-meta text-fg-muted tabular-nums"
-																title={formatDate(entry.timestamp)}
-															>
-																{clockTime(entry.timestamp)}
-															</div>
+														<div class="hidden shrink-0 text-right sm:block" title={formatDate(entry.timestamp)}>
+															<!-- Ship lane tabs (AD r1 DES-4): the age alone, as at 390; the exact clock is the tooltip
+															     (line 2's "Healthy at" already prints one clock). -->
 															<!-- ⛔ THE ACTOR MOVED TO THE RECORD LINE, so this column is
 										     purely temporal now: the exact clock, then how long ago.
 										     Who did it is a fact ABOUT the deploy and belongs with
 										     the other facts about it, not stacked under a timestamp. -->
 															<div
-																class="t-meta text-fg-subtle mt-0.5 flex items-center justify-end gap-1"
+																class="t-meta text-fg-subtle flex items-center justify-end gap-1 tabular-nums"
 															>
 																<span>{formatTimeAgoCompact(entry.timestamp, $now)} ago</span>
 															</div>
