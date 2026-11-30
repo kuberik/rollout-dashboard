@@ -77,15 +77,15 @@ describe("Progress card: the film's canvas", () => {
 
 describe('the film scale: decided by width and column count only', () => {
 	const need = 5 * FILM.tile + 2 * FILM.gapTier + 2 * FILM.gapWave + 2 * FILM.pad;
-	it('is 1 where the film block fits, and never above 1', () => {
-		expect(filmScale(need, 5, 2, 2)).toBe(1);
-		expect(filmScale(2 * need, 5, 2, 2)).toBe(1);
+	it('is the shown film scale where the block fits, and never above it', () => {
+		expect(filmScale(need, 5, 2, 2)).toBe(FILM.maxScale);
+		expect(filmScale(2 * need, 5, 2, 2)).toBe(FILM.maxScale);
 	});
 	it('shrinks every size by one factor below that', () => {
-		expect(filmScale(need * 0.8, 5, 2, 2)).toBeCloseTo(0.8, 5);
+		expect(filmScale(need * 0.7, 5, 2, 2)).toBeCloseTo(0.7, 5);
 	});
 	it('fewer columns fit the film size in a narrower canvas', () => {
-		expect(filmScale(need * 0.8, 3, 2, 0)).toBe(1);
+		expect(filmScale(need * 0.8, 3, 2, 0)).toBe(FILM.maxScale);
 	});
 	it('the graph gives way to the stacked list below the minimum scale', () => {
 		expect(filmScale(need * (FILM.minScale - 0.01), 5, 2, 2)).toBeLessThan(FILM.minScale);

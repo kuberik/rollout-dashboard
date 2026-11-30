@@ -85,6 +85,13 @@ describe('respond.ts — routing for the demo mode mutations', () => {
 		expect(new Date(now.anchor).toString()).not.toBe('Invalid Date');
 	});
 
+	it('a Kustomization no fixture wrote an inventory for still manages a Deployment, a Service and a ConfigMap (round 5: every Overview shows Resources)', () => {
+		const res = respond('GET', '/api/kustomizations/orders-api-dev/orders-api/managed-resources');
+		const rows = (bodyOf(res) as { managedResources: { groupVersionKind: string; status: string }[] }).managedResources;
+		expect(rows.map((r) => r.groupVersionKind)).toEqual(['apps/v1/Deployment', 'v1/Service', 'v1/ConfigMap']);
+		expect(rows.every((r) => r.status === 'Current')).toBe(true);
+	});
+
 	it('health-checks, events and managed-resources all answer for the live fixtures', () => {
 		for (const [ns, name] of [
 			[NAMESPACE, ROLLOUT_NAME],
