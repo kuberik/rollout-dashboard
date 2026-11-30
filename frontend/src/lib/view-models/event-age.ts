@@ -118,15 +118,26 @@ export function lastFailureMs(histories: ReadonlyArray<ReadonlyArray<(NonNullabl
  * its earliest failing check began failing (`healthFailureSince`, the banner's own age), so the card and the banner give one age for one
  * failure; with no such entry it is `lastFailureMs`. Several rollouts: the newest of their heads.
  */
-export function lastFailureMsWithHeads(histories: Parameters<typeof lastFailureMs>[0], from = -Infinity, to = Infinity): number | null {
+export function lastFailureMsWithHeads(histories: Parameters<typeof lastFailureMs>[0], from = -Infinity, to = Infinity, liveHeads?: ReadonlyArray<string | null | undefined>): number | null {
 	let head: number | null = null;
-	for (const hist of histories) {
+	histories.forEach((hist, i) => {
 		const h = hist[0] as (NonNullable<HistoryEntryLike> & { bakeStatus?: string | null; failedHealthChecks?: unknown }) | null | undefined;
-		if (h?.bakeStatus !== 'Failed') continue;
-		const t = Date.parse(healthFailureSince(h as FailedChecksEntry) ?? '');
+		if (h?.bakeStatus !== 'Failed') return;
+		/* the place's live failure age first (`failureSinceAt`, what its ledger row and banner print), the entry's snapshot otherwise */
+		const t = Date.parse(liveHeads?.[i] ?? healthFailureSince(h as FailedChecksEntry) ?? '');
 		if (Number.isFinite(t) && (head === null || t > head)) head = t;
-	}
+	});
 	return head ?? lastFailureMs(histories, from, to);
+}
+
+/**
+ * THE ONE "failing since" of a failed head entry, for a surface that has no live check age: the snapshot's earliest failing observation,
+ * else the entry's own failure instant (bake end). Never the deploy's start: a failed place's ledger age and the app Summary's
+ * "Last failure" read this same fallback, so one failure has one age (r5, payments-gateway printed 18m and 5m).
+ */
+export function failedHeadSince(h: (HistoryEntryLike & FailedChecksEntry) | null | undefined): string | null {
+	if (!h) return null;
+	return healthFailureSince(h as FailedChecksEntry) ?? historyEntrySince(h);
 }
 
 /** "31m ago" for the last failure of `histories` (see lastFailureMs), or null when none failed: the History tab's Summary prints it */
