@@ -1086,7 +1086,7 @@
 
 	/** The five busiest rollouts of the window, each a link that filters the feed to it. */
 	const topApps = $derived.by(() => {
-		const by = new Map<string, { key: string; name: string; rollout: string; count: number }>();
+		const by = new Map<string, { key: string; name: string; count: number }>();
 		for (const e of windowed) {
 			const key = e.displayName;
 			const cur = by.get(key) ?? { key, name: e.displayName, count: 0 };
