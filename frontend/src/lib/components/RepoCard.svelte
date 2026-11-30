@@ -19,7 +19,8 @@
 	import RepoCells from '$lib/components/RepoCells.svelte';
 	import type { RepoCardModel } from '$lib/view-models/repo-card';
 
-	let { model, href, shell = 'card', team = false, class: className = '' }: { model: RepoCardModel; href: string; shell?: 'card' | 'item'; team?: boolean; class?: string } = $props();
+	/** `detail` (r5-home options): the repo's newest change in flight, a third column of a wide item row (a row narrower than 52rem leaves it out) */
+	let { model, href, shell = 'card', team = false, detail = null, class: className = '' }: { model: RepoCardModel; href: string; shell?: 'card' | 'item'; team?: boolean; detail?: { ref: string; title: string; age: string } | null; class?: string } = $props();
 	/** a repo that deploys several apps says which, once, quietly under the title: "deploys a, b +2" (two names, the full list in the title attribute); single-app repos print nothing */
 	const deploys = $derived((model.apps?.length ?? 0) > 1 && shell === 'card' ? { text: `deploys ${model.apps!.slice(0, 2).join(', ')}${model.apps!.length > 2 ? ` +${model.apps!.length - 2}` : ''}`, full: model.apps!.join(', ') } : null);
 </script>
@@ -43,6 +44,7 @@
 				</div>
 			</div>
 			<div class="rc-cells pointer-events-none relative z-[1] min-w-0"><RepoCells cells={model.cells} /></div>
+			{#if detail}<p class="rc-detail t-meta pointer-events-none relative z-[1] m-0 min-w-0 text-fg-subtle [overflow-wrap:anywhere]" data-repo-latest><span class="mr-1 font-mono text-fg-muted">{detail.ref}</span>{detail.title}{#if detail.age}<span class="px-1 text-fg-disabled" aria-hidden="true">·</span><span class="whitespace-nowrap tabular-nums">{detail.age} ago</span>{/if}</p>{/if}
 		</div>
 	</li>
 {:else}
@@ -69,4 +71,9 @@
 	.rc-item { container-type: inline-size; }
 	.rc-in { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; row-gap: 8px; column-gap: 16px; }
 	@container (min-width: 36rem) { .rc-in { grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr); } }
+	.rc-detail { display: none; }
+	@container (min-width: 52rem) {
+		.rc-in:has(.rc-detail) { grid-template-columns: minmax(11rem, 14rem) minmax(0, 24rem) minmax(0, 1fr); }
+		.rc-detail { display: block; }
+	}
 </style>

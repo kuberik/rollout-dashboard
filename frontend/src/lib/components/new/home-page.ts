@@ -45,7 +45,7 @@ export type FleetFailing = { live: number; apps: { app: string; href: string; ti
 export type HomePage = {
 	asks: AskItem[];
 	asksRollup: Rollup;
-	repos: { repo: string; href: string; card: RepoCardModel }[];
+	repos: { repo: string; href: string; card: RepoCardModel; /** r5-home options: the repo's newest change in flight (its ref, title, merged how long ago), the row's third column on a wide row */ latest?: { ref: string; title: string; age: string } | null }[];
 	landedToday: { count: number; title: string; href: string } | null;
 	fleet: { trouble: FleetTrouble[]; deploys: FleetDeploy[] };
 	/** ship-home 2026-11-30 (no rail): the fleet's failing apps that are not the viewer's (the last card of the one column); null when none */
@@ -145,7 +145,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	const live = mineP.filter((p) => p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)));
 	const landedAll = mineP.filter((p) => p.state === 'landed');
 	const groups = groupByRepo(live).map((g): RepoGroup => ({ ...g, landed: landedAll.filter((l) => l.c.repo === g.repo) }));
-	const repos = groups.map((g) => ({ repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed])) }));
+	const repos = groups.map((g) => { const n = g.changes[g.changes.length - 1]; return { repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed])), latest: n ? { ref: n.ref, title: n.c.title, age: ago(n.c.mergedAt) } : null }; });
 
 	const today = NOW.toISOString().slice(0, 10);
 	const landedTodayP = landedAll.filter((p) => (p.ride.since ?? p.c.since ?? '').slice(0, 10) === today);
