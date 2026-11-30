@@ -8,11 +8,10 @@
 	 * `ActivitySentence` rows. Replaced the 25-lane environment dot strip
 	 * and the one-pill-per-region filter row.
 	 */
-	import { tick } from 'svelte';
-	import QueryBar from '$lib/components/filter/QueryBar.svelte';
+		import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import FilterChip from '$lib/components/FilterChip.svelte';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
-	import { applyQuery, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, setValues, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
+	import { applyQuery, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import { displayTimeZone } from '$lib/timezone.svelte';
 	import { formatClockTime } from '$lib/display-time';
@@ -22,8 +21,6 @@
 	import { rolloutsListQueryOptions, clusterInfoQueryOptions } from '$lib/api/rollouts';
 	import { rolloutMatchesEnvironment, sourceClusterName, rolloutPath } from '$lib/source-dashboard';
 	import {
-		formatTimeAgoCompact,
-		formatTimeAgo,
 		getDisplayVersion,
 		shortenVersion
 	} from '$lib/utils';
@@ -31,33 +28,25 @@
 	import { activityVerb, type ActivityKind } from '$lib/view-models/activity-verb';
 	import {
 		getRolloutEnvironmentTheme,
-		getEnvironmentThemeStyle,
 		shortEnvLabel
 	} from '$lib/environment-theme';
 	import { compareEnvironmentNames, getEnvironmentRank } from '$lib/env-order';
 	import { activityKindOf } from '$lib/view-models/activity-kind';
 	import { bakePaused } from '$lib/bake-hold';
-	import { now } from '$lib/stores/time';
 	import {
 		ClockOutline,
 		CalendarMonthOutline,
-		ChartOutline,
-		ExclamationCircleSolid,
-		RocketSolid,
-		UndoOutline,
-		ArrowsRepeatOutline
+		ChartOutline
 	} from 'flowbite-svelte-icons';
 	import { deployActs, type DeployAct } from '$lib/history-marks';
 	import { historyEntrySince } from '$lib/view-models/event-age';
 	import { entryKey } from '$lib/activity-deeplink';
-	import { tierOf, TIER_ORDER, type Tier } from '$lib/view-models/promotion-lanes';
-	import { canonicalTier } from '$lib/view-models/sites-waves';
+	import { tierOf } from '$lib/view-models/promotion-lanes';
 	import {
 		groupActivityEntries,
 		type GroupableEntry,
 		type ActivityGroup,
-		deploysRollupParts,
-		failedRollupParts,
+			failedRollupParts,
 	rowIsLive,
 	rowIsRecovered
 	} from '$lib/view-models/activity-groups';
@@ -65,27 +54,23 @@
 	import { healthCheckKey } from '$lib/health-check-key';
 	import { headRecovered } from '$lib/view-models/health-failures';
 	import { failedParts } from '$lib/components/new/state-words';
-	import { bucketize, type DeployBucket, type DeployMarker } from '$lib/view-models/deploy-bars';
+	import { bucketize, type DeployBucket } from '$lib/view-models/deploy-bars';
 	import { pickDefaultRange } from '$lib/view-models/activity-range';
 	import { deployReason, deployMark } from '$lib/view-models/activity-note';
-	import { inFlightFacts, inFlightRollouts, isInFlightEntry } from '$lib/view-models/activity-figures';
+	import { isInFlightEntry } from '$lib/view-models/activity-figures';
 	import { medianTimeToProdMs as medianTimeToProdMsOf } from '$lib/view-models/activity-time-to-prod';
-	import { reachedProdTimestamps } from '$lib/view-models/reached-prod';
 
 	/** The one member of `DeployAct` this page ever attaches to a row. */
 	type RollbackAct = Extract<DeployAct, { kind: 'rollback' }>;
-	import DeployBars from '$lib/components/charts/DeployBars.svelte';
-	import DeployLegend from '$lib/components/charts/DeployLegend.svelte';
+	import ActivityChart, { type ActivityBucket } from '$lib/components/charts/ActivityChart.svelte';
 	import FeedRow from '$lib/components/activity/FeedRow.svelte';
 	import ListCard from '$lib/components/new/ListCard.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import ChangeList from '$lib/components/ChangeList.svelte';
-	import Banner from '$lib/components/Banner.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import PartialDataNotice from '$lib/components/PartialDataNotice.svelte';
 	import StillTryingNotice from '$lib/components/StillTryingNotice.svelte';
-	import KpiTile, { type KpiDelta } from '$lib/components/KpiTile.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { Environment } from '../../types';
@@ -373,10 +358,7 @@
 	];
 
 	/** every filter, no time window */
-	const unresolvedOnly = $derived(clauseOf(query, 'kind')?.op === 'is' && clauseOf(query, 'kind')?.values.join() === 'failed' && page.url.searchParams.get('unresolved') === '1');
-	/** the failures the banner counts (the rollout's newest entry is the failed one), read off the unfiltered window so the filter cannot feed back into itself */
-	const unresolvedKeys = $derived(new Set(allEntries.filter((e) => inRange(e.timestamp) && isFailed(e) && e.isLive).map((e) => e.key)));
-	const scoped = $derived(applyQuery(allEntries, query, facetDefs, activityText).filter((e) => !unresolvedOnly || unresolvedKeys.has(e.key)));
+	const scoped = $derived(applyQuery(allEntries, query, facetDefs, activityText));
 
 	// ── THE WINDOW ──────────────────────────────────────────────────────────
 	/**
@@ -432,17 +414,6 @@
 		if (timelineRange === 'all') return true;
 		return t >= Date.now() - (RANGE_MS[timelineRange] ?? Number.POSITIVE_INFINITY);
 	}
-	const rangeLabel = $derived(
-		timelineRange === 'all'
-			? 'all time'
-			: ({
-					'1h': 'the last hour',
-					'6h': 'the last 6 hours',
-					'1d': 'the last day',
-					'7d': 'the last 7 days',
-					'30d': 'the last 30 days'
-				}[timelineRange] ?? '')
-	);
 
 	// UNCAPPED — the chart card's own rollup (below) has to answer for the
 	// whole window, not just the sixty rows the list renders. `feed` stays
@@ -530,37 +501,19 @@
 		const count = Math.max(1, Math.ceil((boundedEnd - start) / bucketWidthFor(timelineRange, span)));
 		return { start, end: boundedEnd, count };
 	});
-	/**
-	 * ⭐ REACHED-PROD DEPTH (round 7 review, 2026-10-10): Home's own bucket
-	 * grid marks the bar a build first reached a prod-tier environment in,
-	 * drawn darker by the shared `DeployBars` — this chart draws it too now.
-	 * Pure logic lives in `$lib/view-models/reached-prod`, tested in
-	 * isolation; this just finds which bucket each timestamp falls in and
-	 * flips `emphasis`, the same grid `volumeBuckets` itself is built on.
-	 */
-	const volumeBuckets = $derived.by<DeployBucket[]>(() => {
-		const buckets = bucketize(
-			scoped.map((e) => new Date(e.timestamp).getTime()),
-			chartWindow.start,
-			chartWindow.end,
-			chartWindow.count
-		);
-		if (buckets.length === 0) return buckets;
-		const reached = reachedProdTimestamps(
-			scoped.map((e) => ({
-				releaseKey: `${e.displayName}::${e.version}`,
-				timestampMs: new Date(e.timestamp).getTime(),
-				isProd: tierOf(e.envKey || e.envLabel) === 'prod',
-				isRollback: isRolledBack(e)
-			}))
-		);
-		const width = (chartWindow.end - chartWindow.start) / buckets.length;
-		for (const ts of reached) {
-			if (ts < chartWindow.start || ts >= chartWindow.end) continue;
-			const idx = Math.min(buckets.length - 1, Math.floor((ts - chartWindow.start) / width));
-			buckets[idx].emphasis = true;
-		}
-		return buckets;
+	/** The window's bars on `bucketize`'s grid, each with how many of its deploys failed / rolled back (the chart draws those as segments inside the bar). */
+	const volumeBuckets = $derived.by<ActivityBucket[]>(() => {
+		const grid = (pick: (e: ActivityEntry) => boolean) =>
+			bucketize(
+				scoped.filter(pick).map((e) => new Date(e.timestamp).getTime()),
+				chartWindow.start,
+				chartWindow.end,
+				chartWindow.count
+			);
+		const all = grid(() => true);
+		const failed = grid(isFailed);
+		const rolled = grid((e) => !isFailed(e) && isRolledBack(e));
+		return all.map((b, i) => ({ ...b, failed: failed[i].count, rolledBack: rolled[i].count }));
 	});
 
 	/**
@@ -585,61 +538,6 @@
 		return bucketize(timestamps, start, end, chartWindow.count);
 	});
 
-	/**
-	 * ⭐ FAILURE/ROLLBACK MARKERS — labelled dotted lines on the time axis
-	 * (round 2 addendum, craft study D4: PlanetScale's `#1369` deploy
-	 * marker). `DeployBars`' own `placeMarkerLabels` handles crowding (drops
-	 * a colliding label, keeps its dotted line), so this just supplies every
-	 * marker in the window rather than pre-capping them.
-	 */
-	const chartMarkers = $derived.by<DeployMarker[]>(() => {
-		const out: DeployMarker[] = [];
-		for (const e of windowed) {
-			const where = e.envLabel ? ` in ${e.envLabel}` : '';
-			const clock = formatClockTime(e.timestamp);
-			if (isFailed(e)) {
-				out.push({
-					key: e.key,
-					tsMs: new Date(e.timestamp).getTime(),
-					// ⭐ THE APP NAMES ITSELF ON THE AXIS (round 6 review,
-					// 2026-10-09): a sha means nothing at a glance — the app
-					// is what a reader needs to spot a marker's story. The
-					// sha stays, in the hover title, for whoever needs it.
-					label: e.displayName,
-					tone: 'failed',
-					// ⭐ ENV + TIME IN THE PILL ITSELF (round 7 review,
-					// 2026-10-10, AD finding 5: "markers lack env + time" —
-					// matching Home's "checkout-worker failed in staging ·
-					// 12:05"). `DeployBars`' own `markerText()` already
-					// builds this exact sentence from `where`/`when`; just
-					// supplying them, not reinventing the format. `font:
-					// 'sans'` matches Home too (round 7 lead message,
-					// 2026-10-10) — the label is a NAME here, not a sha.
-					where: e.envLabel || undefined,
-					when: clock,
-					resolved: !e.isLive,
-					recovered: e.isLive && checksKnown && isHeadRecovered(e),
-					font: 'sans',
-					href: e.href,
-					title: `${e.displayName}${where} failed on ${e.version}`
-				});
-			} else if (isRolledBack(e)) {
-				out.push({
-					key: e.key,
-					tsMs: new Date(e.timestamp).getTime(),
-					label: e.displayName,
-					tone: 'rolledBack',
-					where: e.envLabel || undefined,
-					when: clock,
-					resolved: !e.isLive,
-					font: 'sans',
-					href: e.href,
-					title: `${e.displayName}${where} rolled back to ${e.version}`
-				});
-			}
-		}
-		return out;
-	});
 
 	/** A clicked bar narrows the FEED to its bucket — a removable pill above
 	 *  the list, not a second time-range control. Cleared whenever the
@@ -1083,23 +981,9 @@
 	 * this page already computes correctly — rather than a fabricated
 	 * duration.
 	 */
-	/** QA #21: in flight is counted in ROLLOUTS (what Home and /rollouts count), not in history rows. */
-	const inFlight = $derived(
-		inFlightRollouts(
-			windowed.filter(isInFlight).map((e) => ({ rolloutKey: `${e.rolloutNamespace}/${e.rolloutName}`, bakeStatus: e.bakeStatus ?? '', bakePaused: e.bakePaused }))
-		)
-	);
-	const flyingCount = $derived(inFlight.total);
-	/** The In flight tile's own subline — the SAME split the feed's own rows
-	 *  already name ("is checking" / "is deploying"), round 9 review,
-	 *  2026-10-10: "give In flight a subline". */
-	const inFlightParts = $derived(flyingCount === 0 ? [] : inFlightFacts(inFlight));
 	// ⛔ COUNTS THE WINDOW, NOT THE 60-ROW CAP. (operator walk, 2026-09-07) The
 	// band said "60 deploys · 16 rollouts" over a chart saying 69 and a home
 	// rail saying 69: `feed` is `windowed.slice(0, 60)`.
-	const appCount = $derived(
-		new Set(windowed.map((e) => `${e.rolloutNamespace}/${e.rolloutName}`)).size
-	);
 
 	/**
 	 * ⭐ THE PAGE HEADER'S SUMMARY, CAPPED AT THREE FACTS. (round 2 review,
@@ -1135,9 +1019,6 @@
 	 * when something actually needs a person, ONE adverse sentence in
 	 * danger ink — never a list of three counts.
 	 */
-	const summaryScope = $derived(
-		`${rangeLabel}${appCount > 0 ? ` · ${appCount} rollout${appCount === 1 ? '' : 's'}` : ''}`
-	);
 
 	/**
 	 * ⭐ THE CHART CARD'S HEADLINE FIGURE (round 2 review, 2026-10-09): the
@@ -1146,23 +1027,6 @@
 	 * (nothing to compare an unbounded window to) and when the previous
 	 * window is empty (a `+∞%` claim is not a fact).
 	 */
-	const windowSpanMs = $derived(timelineRange === 'all' ? null : RANGE_MS[timelineRange]);
-	const previousWindowCount = $derived.by<number | null>(() => {
-		const span = windowSpanMs;
-		if (!span) return null;
-		const end = Date.now() - span;
-		const start = end - span;
-		return scoped.filter((e) => {
-			const t = new Date(e.timestamp).getTime();
-			return t >= start && t < end;
-		}).length;
-	});
-	const windowDeltaPct = $derived.by<number | null>(() => {
-		if (previousWindowCount === null || previousWindowCount === 0) return null;
-		return Math.round(((windowed.length - previousWindowCount) / previousWindowCount) * 100);
-	});
-	/** The Deploys tile's own delta, Home's form ("↑ 7.7×" / "↑ 12%"), always
-	 *  neutral ink — more or fewer deploys is not itself good or bad. */
 	/** "vs 3" names what it's against (round 7 review, 2026-10-10, AD
 	 *  nitpick: "'vs 3' at 30d has no noun") — the SAME span the chart's own
 	 *  ghost bars are drawn against, in Home's "the 7 days before" words. */
@@ -1174,20 +1038,6 @@
 		'30d': 'the 30 days before',
 		all: ''
 	};
-	const deploysDelta = $derived.by<KpiDelta | null>(() => {
-		if (windowDeltaPct === null || previousWindowCount === null) return null;
-		const dir: 'up' | 'down' = windowDeltaPct >= 0 ? 'up' : 'down';
-		const noun = previousSpanNoun[timelineRange];
-		if (previousWindowCount < 5) {
-			const text = noun ? `vs ${previousWindowCount} ${noun}` : `vs ${previousWindowCount}`;
-			return { text, tone: 'neutral', dir };
-		}
-		if (Math.abs(windowDeltaPct) > 300) {
-			const mult = Math.round((windowed.length / previousWindowCount) * 10) / 10;
-			return { text: `${mult}×`, tone: 'neutral', dir };
-		}
-		return { text: `${Math.abs(windowDeltaPct)}%`, tone: 'neutral', dir };
-	});
 	/**
 	 * ⭐ WHAT THE CHART DOESN'T SHOW (round 4 review, 2026-10-09, "one fact,
 	 * once"): the rail used to repeat the filter pills' own Failed/In
@@ -1233,65 +1083,38 @@
 	const medianTimeToProdParts = $derived(
 		medianTimeToProdMs !== null ? durationParts(medianTimeToProdMs) : null
 	);
-	/** The Deploys section's rollup: the window's count, then the one adverse fact in its ink (only an unresolved failure is red). */
-	const deploysRollup = $derived(deploysRollupParts(windowed.length, unresolvedFailedCount > 0 ? 0 : unresolvedFailedCount, unresolvedFailedCount > 0 ? 0 : unresolvedFailures.filter(isHeadRecovered).length, checksKnown));
 
-	// ── THE PAGE'S ONE BLOCKING FACT ───────────────────────────────────────
-	// A deploy that failed will not clear itself. Nothing else on this page
-	// qualifies: a deploy in flight resolves on its own, and a succeeded one
-	// is the norm.
-	/**
-	 * ⭐ THE HEADLINE SAID THREE AND THE BODY NAMED ONE. (2026-09-13)
-	 *
-	 * `3 deploys failed` over `checkout-worker in staging failed 10 minutes
-	 * ago, on a02f1c4.` is the loudest object on the page disagreeing with
-	 * itself: a reader who trusts the count then has to go and find the other
-	 * two, and the only pointer they got was a footnote telling them to press
-	 * a filter — *"showing a problem without offering the action is an
-	 * unfinished design"*, answered with an instruction. All of them are named
-	 * and linked now, newest first, each one its own destination.
-	 *
-	 * THREE IS THE CAP, and it is not arbitrary: a banner is the page's ONE
-	 * blocking fact, not its list, and three short items still fit one line at
-	 * 1440. Past three the count is the fact and the footnote's `Press Failed`
-	 * is the right answer again — so that sentence survives, scoped to the
-	 * case it is actually true of.
-	 */
-	const NAMED_FAILURES = 3;
-	/** the feed's kind=failed filter is on: the banner's several-failures action toggles it */
-	/** the banner's action on the SET: the feed shows exactly the unresolved failures it counts (`?kind=failed&unresolved=1`); pressed again it clears both */
+	/** The five busiest rollouts of the window, each a link that filters the feed to it. */
+	const topApps = $derived.by(() => {
+		const by = new Map<string, { key: string; name: string; rollout: string; count: number }>();
+		for (const e of windowed) {
+			const key = e.displayName;
+			const cur = by.get(key) ?? { key, name: e.displayName, count: 0 };
+			cur.count++;
+			by.set(key, cur);
+		}
+		return [...by.values()]
+			.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+			.slice(0, 5)
+			.map((a) => {
+				const params = new URLSearchParams(page.url.searchParams);
+				params.delete('q');
+				params.set('q', a.name);
+				return { ...a, href: queryString(params) || '?' };
+			});
+	});
+
+	// ── THE FAILED FILTER ───────────────────────────────────────────────────
+	// /activity draws no failure banner (Home and Rollouts own the alert): the KPI row's Failed figure is the filter. Failed rows keep their red mark.
+	/** the feed shows only failed deploys (`?kind=failed`) */
+	const failedOnly = $derived(clauseOf(query, 'kind')?.op === 'is' && clauseOf(query, 'kind')?.values.join() === 'failed');
 	const toggleFailedFilter = () => {
 		const params = new URLSearchParams(page.url.searchParams);
-		if (unresolvedOnly) { params.delete('kind'); params.delete('unresolved'); }
-		else { params.set('kind', 'failed'); params.set('unresolved', '1'); params.delete('kind!'); }
+		if (failedOnly) { params.delete('kind'); }
+		else { params.set('kind', 'failed'); params.delete('kind!'); }
+		params.delete('unresolved');
 		goto(queryString(params) || '?', { replaceState: true, noScroll: true, keepFocus: true });
-		// below 1024 the feed is under the fold: bring it to the reader, once, on the click
-		if (typeof window !== 'undefined' && window.innerWidth < 1024) tick().then(() => controlStripEl?.scrollIntoView({ block: 'start', behavior: 'instant' }));
 	};
-	const blocker = $derived.by(() => {
-		const worst = unresolvedFailures[0];
-		if (!worst) return null;
-		const where = worst.envLabel ? ` in ${worst.envLabel}` : '';
-		const several = unresolvedFailedCount > 1;
-		return {
-			/* one failure names its service; several count themselves and draw each one as a chip */
-			title: several ? `${unresolvedFailedCount} deploys failed` : `${worst.displayName}${where} failed`,
-			/* one failure: age and version; several: the chips and Details carry the set */
-			line: several ? undefined : `${formatTimeAgo(worst.timestamp, $now)}, on ${shortenVersion(worst.version)}.`,
-			several,
-			/* chips: each failed rollout by name and place, its own link; the rest fold into `+N more` */
-			chips: several ? unresolvedFailures.slice(0, NAMED_FAILURES).map((e) => ({ key: e.key, app: e.displayName, env: e.envLabel, href: e.href })) : [],
-			more: Math.max(0, unresolvedFailedCount - NAMED_FAILURES),
-			/* the full set, behind Details */
-			rows: several
-				? unresolvedFailures.map((e) => {
-						const place = e.envLabel ? `${e.envLabel} · ` : '';
-						return { key: e.key, name: e.displayName, text: `${place}${formatTimeAgoCompact(e.timestamp, $now)} ago · ${shortenVersion(e.version)}`, href: e.href };
-					})
-				: [],
-			href: worst.href
-		};
-	});
 
 	/** `ActivitySentence`'s `kind` for a GROUPED row — `$lib/view-models/
 	 *  activity-kind`'s `activityKindOf`, the one classifier shared with
@@ -1320,12 +1143,6 @@
 <svelte:head>
 	<title>{pageTitle('Activity')}</title>
 </svelte:head>
-
-<!-- THE BANNER'S FAILURE LIST, DISCLOSED NOT PRINTED (kept from round 4): only reachable under `Details`; the AlertPanel's own ink, no colour spelled here. -->
-{#snippet inFlightSub()}
-	<!-- one fact per "count noun" (no-break space inside), joined by the shared dot list: a wrap never splits a fact or leaves a separator at a line edge -->
-	<span class="dot-list block"><span class="dot-list-row flex flex-wrap">{#each inFlightParts as f (f)}<span>{f}</span>{/each}</span></span>
-{/snippet}
 
 {#snippet rangeControl(cls: string, fill = false)}
 	<!-- ONE window control, single-select, in the first section header's action slot (controls sit on a section header's right).
@@ -1382,25 +1199,6 @@
 <div class="w-full px-4 py-6 sm:px-6" data-page="activity">
 	<h1 class="sr-only">Activity</h1>
 	<div class="flex min-w-0 flex-col gap-8">
-		{#if blocker}
-			<Banner severity="critical" title={blocker.title} line={blocker.line} rows={blocker.rows} dataTour="deploys-failed" class="">
-				{#snippet shape()}
-					{#each blocker.chips as c (c.key)}
-						<a href={c.href} class="bn-ent nav-link" data-failed-chip>{c.app}{#if c.env}<span class="text-fg-muted">{c.env}</span>{/if}</a>
-					{/each}
-					{#if blocker.more > 0}<span class="t-ui-sm text-fg-muted" data-failed-more>+{blocker.more} more</span>{/if}
-				{/snippet}
-				{#snippet actions()}
-					{#if !blocker.several}
-						<a href={blocker.href} class="btn btn-secondary" data-action="open">Open rollout ›</a>
-					{:else}
-						<!-- several failures: the action is on the SET, never one of them -->
-						<button type="button" class="btn btn-secondary" data-action="show-failed" aria-pressed={unresolvedOnly} onclick={toggleFailedFilter}>{unresolvedOnly ? 'Show all' : 'Show failed'}</button>
-					{/if}
-				{/snippet}
-			</Banner>
-		{/if}
-
 		<div class="flex min-w-0 flex-col gap-8">
 			<div class="flex min-w-0 flex-col gap-8">
 				<!-- ══ DEPLOYS ═════════════════════════════════════════════════════ -->
@@ -1412,66 +1210,55 @@
 					</section>
 				{:else if allEntries.length > 0}
 					<section id="deploys" data-section="deploys" data-tour="activity-chart">
-						<SectionHeader title="Deploys" icon={ChartOutline} rollup={deploysRollup}>
+						<SectionHeader title="Deploys" icon={ChartOutline}>
 							{#snippet action()}{@render rangeControl('hidden sm:block')}{/snippet}
 						</SectionHeader>
-						<div class="act-chart rounded-md border border-line bg-surface p-4 lg:px-3.5">
-							<!-- KPI head: Home's KpiTile, flat inside the card. Phone: a 2×2 grid (every figure at full size, none clipped);
-							     ≥640: one row of four with hairline dividers. -->
-							<!-- phone: the window control leaves the header (it would squeeze the rollup out) and sits as six equal buttons at the top of the card -->
-							{@render rangeControl('mb-4 sm:hidden', true)}
-							<div class="act-kpis mb-4" role="group" aria-label="Deploy stats">
-								<div class="min-w-0 pr-4">
-									<KpiTile
-										icon={ExclamationCircleSolid}
-										iconClass={unresolvedFailedCount > 0 ? 'text-danger' : 'text-fg-subtle'}
-										label="Failed"
-										value={failedCount}
-										valueClass={unresolvedFailedCount > 0 ? 'text-danger' : 'text-fg'}
-										resolved={failedCount > 0 && unresolvedFailedCount === 0}
-										sub={unresolvedFailedCount > 0 && unresolvedFailedCount !== failedCount ? `${unresolvedFailedCount} unresolved` : undefined}
-										href={failedCount > 0 ? '?kind=failed' : undefined}
-									/>
-								</div>
-								<div class="min-w-0 border-l border-line-subtle pl-4 sm:px-4">
-									<KpiTile icon={RocketSolid} label="Deploys" value={windowed.length} delta={deploysDelta} />
-								</div>
-								<div class="min-w-0 pr-4 sm:border-l sm:border-line-subtle sm:px-4">
-									<KpiTile
-										icon={ClockOutline}
-										label="Median to prod"
-										parts={medianTimeToProdParts ?? undefined}
-										value={medianTimeToProdParts ? undefined : '—'}
-									/>
-								</div>
-								<div class="min-w-0 border-l border-line-subtle pl-4">
-									{#if rolledBackCount > 0}
-										<KpiTile icon={UndoOutline} label="Rolled back" value={rolledBackCount} valueClass="text-fg" />
-									{:else}
-										<KpiTile icon={ArrowsRepeatOutline} label="In flight" value={flyingCount} sub={inFlightParts.length ? inFlightSub : undefined} />
+						<div class="act-chart rounded-md border border-line bg-surface">
+							<!-- ONE quiet row in the card-header style: facts, no big numbers. Colour only on failed and rolled back. The Failed fact is the feed's failure filter. -->
+							<div class="act-facts t-ui-sm flex min-h-[47px] items-center border-b border-line px-4 py-2 text-fg-muted" role="group" aria-label="Deploy stats" data-act-facts>
+								<span class="dot-list block"><span class="dot-list-row flex flex-wrap">
+									<span><span class="text-fg">{windowed.length}</span> deploys</span>
+									{#if failedCount > 0}
+										<button
+											type="button"
+											class="act-failed {unresolvedFailedCount > 0 ? 'text-danger' : ''}"
+											data-action="filter-failed"
+											aria-pressed={failedOnly}
+											title={failedOnly ? 'Show every deploy' : 'Show only failed deploys'}
+											onclick={toggleFailedFilter}
+										>{failedCount} failed{#if unresolvedFailedCount > 0 && unresolvedFailedCount !== failedCount}&nbsp;({unresolvedFailedCount} unresolved){/if}</button>
 									{/if}
-								</div>
+									{#if medianTimeToProdParts}
+										<span><span class="text-fg">{medianTimeToProdParts.map((p) => p.v + p.u).join(' ')}</span> median to prod</span>
+									{/if}
+									{#if rolledBackCount > 0}
+										<span class="text-warning">{rolledBackCount} rolled back</span>
+									{/if}
+								</span></span>
 							</div>
-							<DeployBars
-								buckets={volumeBuckets}
-								previous={previousVolumeBuckets}
-								previousLabel={previousSpanNoun[timelineRange] || 'the period before'}
-								emphasisLabel="Reached prod"
-								observedFromMs={oldestScopedMs}
-								markers={chartMarkers}
-								startMs={chartWindow.start}
-								endMs={chartWindow.end}
-								selected={selectedBucket}
-								onBucketClick={handleBucketClick}
-								ariaLabel="Deploy volume — one bar per time bucket, newest to the right"
-							/>
-							<div class="mt-3 flex justify-end">
-								<DeployLegend
+							<div class="p-4 pb-3">
+								{@render rangeControl('mb-4 sm:hidden', true)}
+								<ActivityChart
 									buckets={volumeBuckets}
 									previous={previousVolumeBuckets}
 									previousLabel={previousSpanNoun[timelineRange] || 'the period before'}
+									observedFromMs={oldestScopedMs}
+									startMs={chartWindow.start}
+									endMs={chartWindow.end}
+									selected={selectedBucket}
+									onBucketClick={handleBucketClick}
+									ariaLabel="Deploy volume, one bar per time bucket, newest to the right"
 								/>
 							</div>
+							{#if topApps.length > 0}
+								<!-- the busiest rollouts of the window: ONE row of chips (name · count), each a filter link. Replaces the old "This window / Most active" side card. -->
+								<div class="flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-line px-4 py-3" data-top-apps>
+									<span class="t-meta text-fg-subtle">Most active</span>
+									{#each topApps as a (a.key)}
+										<a href={a.href} class="top-app t-ui-sm inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-fg no-underline hover:bg-hover" data-top-app>{a.name}<span class="text-fg-muted tabular-nums">{a.count}</span></a>
+									{/each}
+								</div>
+							{/if}
 						</div>
 					</section>
 				{/if}
@@ -1667,26 +1454,8 @@
 </div>
 
 <style>
-	/* The KPI head's columns follow the CARD's width, not the viewport: 2x2 until the card holds four figures side by side (>= 32rem), then one row of four.
-	   Scoped CSS + a container query, so the layout cannot depend on a utility (`sm:grid-cols-4`) being present where the page is embedded, and a half-width card at 1024 gets the right count too. */
-	.act-chart { container-type: inline-size; }
-	.act-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 1rem; }
-	@container (min-width: 32rem) {
-		.act-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-	}
-	/* The KPI tiles are flat inside the chart card: `KpiTile` is shared and keeps its own internals; this page only disowns the .tile shell. */
-	.act-kpis :global(.tile.kpi) {
-		border: none;
-		border-radius: 0;
-		background: transparent;
-		padding: 0;
-	}
-
-	/* Chart annotations: colour = state on the line and the words only. The shared kit draws each failed marker as a red-outlined box
-	   (chart-marks.css, also used by Home); on this page the pill keeps its neutral outline and the red stays on the dotted line and text. */
-	:global(.act-chart .db-m-failed .db-pill) {
-		stroke: var(--k-line);
-	}
+	.act-failed { cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+	.act-failed:hover, .act-failed[aria-pressed='true'] { text-decoration-color: currentColor; }
 
 	/* the control strip's remembered min-height (per breakpoint) so a chip row never moves after first paint */
 	[data-activity-strip] {
