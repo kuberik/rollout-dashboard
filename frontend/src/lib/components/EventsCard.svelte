@@ -16,7 +16,12 @@
 	 * detail's `errorCutoff` already anchor to. `null` (no deploy on record)
 	 * keeps the older, honestly-unanchored sentence.
 	 */
-	let { events, deployedAt = null }: { events: any[]; deployedAt?: Date | null } = $props();
+	let {
+		events,
+		deployedAt = null,
+		max = 5,
+		allHref = null
+	}: { events: any[]; deployedAt?: Date | null; max?: number; allHref?: string | null } = $props();
 
 	let showAllEvents = $state(false);
 	/**
@@ -32,7 +37,7 @@
 		return Number.isNaN(t) ? -Infinity : t;
 	};
 	const sortedEvents = $derived([...events].sort((a, b) => eventTime(b) - eventTime(a)));
-	const visibleEvents = $derived(showAllEvents ? sortedEvents : sortedEvents.slice(0, 5));
+	const visibleEvents = $derived(showAllEvents ? sortedEvents : sortedEvents.slice(0, max));
 
 	/**
 	 * ⭐ THE IDENTIFIER WRAP. (2026-09-03, design pass 7, finding #2)
@@ -117,7 +122,14 @@
 				</div>
 			{/each}
 		</div>
-		{#if events.length > 5}
+		{#if allHref && events.length > 0}
+			<a
+				href={allHref}
+				data-all-events
+				class="t-ui-sm block border-t border-line-subtle px-4 py-3 text-accent-text hover:bg-hover"
+				>All events ›</a
+			>
+		{:else if events.length > max}
 			<button
 				onclick={() => { showAllEvents = !showAllEvents; }}
 				class="t-ui-sm w-full border-t border-line-subtle px-4 py-2 text-accent-text hover:bg-hover"
