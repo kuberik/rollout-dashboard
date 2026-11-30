@@ -144,7 +144,7 @@ describe('the page heals when the server comes back', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /try again/i }));
 
 		/* 2026-11-09: the page is /apps now (the old rollout list is deleted); an empty-history rollout draws no row there, so healing is the failure replaced by the page's own calm line */
-		await waitFor(() => expect(screen.getByText(/Nothing needs attention|recovered-app/)).toBeInTheDocument());
+		await waitFor(() => expect(screen.getByText(/Nothing is failing|recovered-app/)).toBeInTheDocument());
 		expect(screen.queryByText('Cannot reach the dashboard server')).not.toBeInTheDocument();
 	});
 });
