@@ -25,7 +25,9 @@ function stub(opts: { hold?: boolean; fail?: boolean } = {}) {
 const rollups = () => [...document.querySelectorAll('[data-rollup]')].map((e) => e.textContent!.replace(/\s+/g, ' ').trim());
 
 const part = (rollup: Element, re: RegExp) => [...rollup.children].find((c) => re.test(c.textContent ?? ''))!;
-const failedVerbs = () => [...document.querySelectorAll('.fr-v')].filter((v) => v.textContent === 'failed its health check');
+/* round 5: the word is neutral ("Failed"); the mark (data-mark) carries failing / recovered / resolved */
+const failedRows = () => [...document.querySelectorAll('[data-feed-row]')].filter((r) => r.querySelector('[data-feed-word]')?.textContent === 'Failed');
+const markOf = (app: string) => failedRows().filter((r) => r.querySelector('.flr-nm')?.textContent === app).map((r) => r.getAttribute('data-mark'));
 const loaded = async () => waitFor(() => expect(rollups().some((t) => /deploys?/.test(t))).toBe(true), { timeout: 10_000 });
 
 describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
@@ -41,17 +43,17 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 			expect(part(r, /\d+ failed/).className).not.toContain('text-danger');
 		}
 	});
-	test('day-card rows for a recovered failure read neutral, a failure failing now stays danger', async () => {
+	test('day-card rows: a failure no longer failing takes a quiet mark, a failure failing now the danger disc; the word never colours', async () => {
 		stub();
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
 		await waitFor(() => expect(rollups()[0]).toContain('failed'), { timeout: 10_000 });
-		const verb = (app: string) => [...document.querySelectorAll('.fr-in')].filter((r) => r.querySelector('.fr-nm')?.textContent === app).map((r) => r.querySelector('.fr-v')!).find((v) => v.textContent === 'failed its health check');
 		for (const app of ['catalog-api', 'search-indexer']) {
-			expect(verb(app)).toBeTruthy();
-			expect(verb(app)?.className).not.toContain('text-danger');
+			expect(markOf(app).length).toBeGreaterThan(0);
+			expect(markOf(app)[0]).not.toBe('failed');
 		}
-		for (const app of ['orders-hub', 'checkout-gateway']) { expect(verb(app)).toBeTruthy(); expect(verb(app)?.className).toContain('text-danger'); }
+		for (const app of ['orders-hub', 'checkout-gateway']) expect(markOf(app)[0]).toBe('failed');
+		for (const w of document.querySelectorAll('[data-feed-word]')) expect(w.className).not.toMatch(/danger|warning|success|accent/);
 	});
 	test('before the fleet health checks answer, the rollups show only the count', async () => {
 		stub({ hold: true });
@@ -62,14 +64,14 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		expect(document.querySelector('[data-act-facts]')?.textContent?.replace(/\s+/g, ' ')).toMatch(/^ ?214 deploys/);
 		expect(rollups()[0]).toBe('47 deploys');
 	});
-	test('before the fleet health checks answer, failed rows stay neutral instead of turning red and back', async () => {
+	test('before the fleet health checks answer, a current failure stays the solid disc (never a ring that later turns red)', async () => {
 		stub({ hold: true });
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
 		await new Promise((r) => setTimeout(r, 1000));
-		const rows = failedVerbs();
-		expect(rows.length).toBeGreaterThan(0);
-		for (const v of rows) expect(v.className).not.toContain('text-danger');
+		expect(failedRows().length).toBeGreaterThan(0);
+		expect(failedRows().some((r) => r.getAttribute('data-mark') === 'recovered')).toBe(false);
+		expect(markOf('catalog-api')[0]).toBe('failed');
 	});
 	test('when the health-check query fails, the history snapshot answers: failed rows read failing, the rollup counts them failing', async () => {
 		stub({ fail: true });
@@ -77,21 +79,16 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		await loaded();
 		await waitFor(() => expect(rollups()[0]).toContain('failing'), { timeout: 10_000 });
 		expect(rollups()[0]).not.toContain(' failed');
-		const rows = failedVerbs();
-		expect(rows.length).toBeGreaterThan(0);
-		for (const v of rows) expect(v.className).toContain('text-danger');
+		expect(markOf('catalog-api')[0]).toBe('failed');
+		expect(markOf('orders-hub')[0]).toBe('failed');
 	});
-	test('a recovered current failure draws the ring, a failing one the solid disc; the recovered words go neutral', async () => {
+	test('a recovered current failure draws the ring, a failing one the solid disc', async () => {
 		stub();
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
 		await waitFor(() => expect(rollups()[0]).toContain('failed'), { timeout: 10_000 });
-		const chipOf = (app: string) => {
-			const row = [...document.querySelectorAll('.fr-in')].find((r) => r.querySelector('.fr-nm')?.textContent === app && r.querySelector('.fr-v')?.textContent === 'failed its health check')!;
-			return row.querySelector('.fr-mk span.rounded-full')!.className;
-		};
-		expect(chipOf('catalog-api')).toContain('ring-[1.5px]');
-		expect(chipOf('catalog-api')).not.toContain('bg-danger-solid');
-		expect(chipOf('orders-hub')).toContain('bg-danger-solid');
+		const kinds = (app: string) => failedRows().find((r) => r.querySelector('.flr-nm')?.textContent === app)!.querySelector('[data-wave-mark]')!.getAttribute('data-kinds');
+		expect(kinds('catalog-api')).toBe('recovered');
+		expect(kinds('orders-hub')).toBe('failed');
 	});
 });

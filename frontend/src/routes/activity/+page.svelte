@@ -25,7 +25,7 @@
 		shortenVersion
 	} from '$lib/utils';
 	import { actorFrom, type Actor } from '$lib/actor';
-	import { activityVerb, type ActivityKind } from '$lib/view-models/activity-verb';
+	import type { ActivityKind } from '$lib/view-models/activity-verb';
 	import {
 		getRolloutEnvironmentTheme,
 		shortEnvLabel
@@ -47,7 +47,6 @@
 		type GroupableEntry,
 		type ActivityGroup,
 			failedRollupParts,
-	rowIsLive,
 	rowIsRecovered
 	} from '$lib/view-models/activity-groups';
 	import { fleetHealthChecksQuery, rolloutHealthChecks, healthChecksByRollout } from '$lib/api/health-checks';
@@ -56,14 +55,17 @@
 	import { failedParts } from '$lib/components/new/state-words';
 	import { bucketize, type DeployBucket } from '$lib/view-models/deploy-bars';
 	import { pickDefaultRange } from '$lib/view-models/activity-range';
-	import { deployReason, deployMark } from '$lib/view-models/activity-note';
+	import { deployReason } from '$lib/view-models/activity-note';
 	import { isInFlightEntry } from '$lib/view-models/activity-figures';
 	import { medianTimeToProdMs as medianTimeToProdMsOf } from '$lib/view-models/activity-time-to-prod';
 
 	/** The one member of `DeployAct` this page ever attaches to a row. */
 	type RollbackAct = Extract<DeployAct, { kind: 'rollback' }>;
 	import ActivityChart, { type ActivityBucket } from '$lib/components/charts/ActivityChart.svelte';
-	import FeedRow from '$lib/components/activity/FeedRow.svelte';
+	import FeedLedgerRow from '$lib/components/activity/FeedLedgerRow.svelte';
+	import { feedWord, feedMark, feedMarkLabel } from '$lib/view-models/feed-row-state';
+	import { githubOwnerRepo, repoKeyFor } from '$lib/version-utils';
+	import { fetchGithubStatus, githubStatusQueryKey } from '$lib/api/github';
 	import ListCard from '$lib/components/new/ListCard.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
@@ -98,6 +100,15 @@
 	const checksByRollout = $derived(healthChecksByRollout(rolloutHealthChecks(hcQuery.data)));
 	/** the failed deploy's rollout has recovered its health checks (it reads `failed`, not `failing`) */
 	const isHeadRecovered = (e: ActivityEntry) => headRecovered(checksByRollout.get(healthCheckKey(sourceClusterName(e.rollout), e.rolloutNamespace, e.rolloutName)) ?? [], e.rollout.status?.history?.[0] as never);
+
+	/* the change title on each row is GitHub's answer for the build's own sha (the History tab's single-sha lookup) */
+	const githubStatusQuery = createQuery(() => ({ queryKey: githubStatusQueryKey, queryFn: fetchGithubStatus, staleTime: 300_000, refetchInterval: false as const }));
+	const githubConnected = $derived(githubStatusQuery.data?.connected ?? false);
+	function commitOf(e: ActivityEntry): { owner: string; repo: string; sha: string; cluster?: string } | null {
+		if (!e.revision || !e.source) return null;
+		const or = githubOwnerRepo(repoKeyFor(e.rollout, e.rolloutName));
+		return or ? { ...or, sha: e.revision, cluster: e.cluster } : null;
+	}
 
 	const clusterQuery = createQuery(() => clusterInfoQueryOptions());
 	const localClusterName = $derived<string>(clusterQuery.data?.name || '');
@@ -1407,32 +1418,30 @@
 												{@const lead = group.members[0]}
 												{@const actor = actorFrom({ kind: lead.actorKind, name: lead.actor })}
 												{@const kind = activityKindForGroup(group, actor)}
-												{@const vb = activityVerb(kind)}
 												{@const single = group.members.length === 1}
-												<FeedRow
+												{@const markLive = group.members.some((m) => m.isLive)}
+												<FeedLedgerRow
 													app={group.displayName}
 													href={group.href}
-													verb={vb.appVerb}
-													tone={vb.tone}
-													live={checksKnown && rowIsLive(group.members, isHeadRecovered)}
-													markLive={group.members.some((m) => m.isLive)}
-													markRecovered={checksKnown && rowIsRecovered(group.members, isHeadRecovered)}
+													word={feedWord(kind)}
+													mark={feedMark(kind, { markLive, recovered: checksKnown && rowIsRecovered(group.members, isHeadRecovered) })}
+													markLabel={feedMarkLabel(kind)}
 													chip={single ? group.envText || null : null}
 													theme={single ? lead.theme : null}
 													envText={single ? null : group.envText || null}
 													from={group.previousVersion}
 													to={group.version ? shortenVersion(group.version) : null}
+													commit={commitOf(lead)}
+													{githubConnected}
 													actor={actor.kind === 'person' ? actor : null}
 													age={clockOf(group.timestamp)}
 													expandable={groupHasDetails(group)}
 													open={detailsOpen.has(group.key)}
 													ontoggle={() => toggleDetails(group.key)}
 													toggleLabel={group.members.length > 1 ? `Show ${group.members.length} environments` : 'Show details'}
-													outcome={kind === 'deployed' ? 'deploy succeeded' : null}
-													mark={deployMark({ actorKind: actor.kind })}
 												>
 													{@render dayRowDetails(group)}
-												</FeedRow>
+												</FeedLedgerRow>
 											{/each}
 										</ul>
 										<!-- never a one-row fold: `groupRows` folds the hidden count up by one when exactly one group would hide -->
