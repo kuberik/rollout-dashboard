@@ -4,19 +4,19 @@
  * the filter UI draws; this file decides which rows are kept. Rules: empty
  * query = everything (no "All"); `is` = any of, `not` = none of, across properties AND; search matches name, namespace and version, case-insensitive.
  * Filters narrow the "All rollouts" list ONLY: the banner and Attention never pass through here.
- * URL: `?q=&state=progress,waiting,held,rest&env=prod,dev&ns=a,b&ns!=c` (the old ?state values; only `failing` still redirects to #attention, see +page.ts).
+ * URL: `?q=&state=progress,waiting,held,rest&env=prod,dev&ns=a,b&ns!=c` (the old ?state values; `failing` is the list's Also failing group since the ship lane dropped Attention).
  */
 import type { RolloutsPage, StrandRow, RestRow, GroupKey } from './rollouts-page';
 import { parseQuery, queryParams, matches, rankBy, type FacetDef, type FilterQuery } from '../filter/filter-model';
 
 export { isFiltered, EMPTY_QUERY } from '../filter/filter-model';
-export type StateKey = 'progress' | 'waiting' | 'held' | 'rest';
-export const STATE_KEYS: StateKey[] = ['progress', 'waiting', 'held', 'rest'];
-export const STATE_WORD: Record<StateKey, string> = { progress: 'In flight', waiting: 'Waiting', held: 'Held', rest: 'At rest' };
-const GROUP_STATE: Record<GroupKey, StateKey> = { moving: 'progress', waiting: 'waiting', held: 'held' };
+export type StateKey = 'failing' | 'progress' | 'waiting' | 'held' | 'rest';
+export const STATE_KEYS: StateKey[] = ['failing', 'progress', 'waiting', 'held', 'rest'];
+export const STATE_WORD: Record<StateKey, string> = { failing: 'Failing', progress: 'In flight', waiting: 'Waiting', held: 'Held', rest: 'At rest' };
+const GROUP_STATE: Record<GroupKey, StateKey> = { failing: 'failing', moving: 'progress', waiting: 'waiting', held: 'held' };
 /** the tiers in the order the product lists environments (prod first, as the rank order everywhere else) */
 const TIER_ORDER = ['prod', 'staging', 'test', 'dev'];
-const STATE_SLUG: Record<StateKey, string> = { progress: 'in-flight', waiting: 'waiting', held: 'held', rest: 'at-rest' };
+const STATE_SLUG: Record<StateKey, string> = { failing: 'failing', progress: 'in-flight', waiting: 'waiting', held: 'held', rest: 'at-rest' };
 
 /** path segment i of a rollout path /rollouts/<cluster>/<ns>/<name> ('' for anything else) */
 const seg = (href: string, i: number): string => { const p = href.split(/[?#]/)[0]!.split('/').filter(Boolean); return p[0] === 'rollouts' ? (p[i] ?? '') : ''; };
@@ -46,7 +46,7 @@ export function rolloutDefs(rows: Entry[] = []): FacetDef<Entry>[] {
 /** what the URL can spell (cluster always parses: a link into a two-cluster fleet stays valid while the list is momentarily empty) */
 const URL_DEFS: FacetDef<Entry>[] = [...rolloutDefs(), CLUSTER];
 
-/** the query a URL spells; unknown `state` words (incl. `failing`, which has no group here) are dropped, env is lower-cased */
+/** the query a URL spells; unknown `state` words are dropped, env is lower-cased */
 export function parseFilter(params: URLSearchParams): FilterQuery {
 	const q = parseQuery(params, URL_DEFS);
 	return { ...q, clauses: q.clauses.map((c) => (c.key === 'env' ? { ...c, values: c.values.map((v) => v.toLowerCase()) } : c)) };
@@ -64,5 +64,5 @@ export function filterList(P: Pick<RolloutsPage, 'groups' | 'rest' | 'counts' | 
 	const groups = P.groups.map((g) => ({ ...g, rows: g.rows.filter((r) => keep(entryOfRow(r, GROUP_STATE[g.key]))) })).filter((g) => g.rows.length);
 	const rest = P.rest.filter((r) => keep(entryOfRest(r)));
 	const n = (k: GroupKey) => groups.find((g) => g.key === k)?.rows.length ?? 0;
-	return { groups, rest, restApps: new Set(rest.map((r) => r.app)).size, counts: { moving: n('moving'), waiting: n('waiting'), held: n('held'), rest: rest.length }, shown: groups.reduce((a, g) => a + g.rows.length, 0) + rest.length };
+	return { groups, rest, restApps: new Set(rest.map((r) => r.app)).size, counts: { moving: n('moving'), waiting: n('waiting'), held: n('held'), rest: rest.length, ...(P.counts.failing !== undefined ? { failing: n('failing') } : {}) }, shown: groups.reduce((a, g) => a + g.rows.length, 0) + rest.length };
 }

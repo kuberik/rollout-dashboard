@@ -11,10 +11,10 @@
 import { attentionRank } from '$lib/view-models/failure-actions';
 import { newestFirst } from '$lib/instant';
 import {
-	rollouts, stepsOf, pinOnlyPlaces, pinRow, placeCause, placesOf, placeBehind, regionStates, noReleasesAt, ago, buildOf, buildIdentity, deployedBuild, buildInQuestionFacts, holdSince, pinSinceOfHref, waitClock, gateName, isViewer, personOf, avatarSrc,
+	rollouts, rollbackOwnedReason, stepsOf, pinOnlyPlaces, pinRow, placeCause, placesOf, placeBehind, regionStates, noReleasesAt, ago, buildOf, buildIdentity, deployedBuild, buildInQuestionFacts, holdSince, pinSinceOfHref, waitClock, gateName, isViewer, personOf, avatarSrc,
 	type TRow, type HomeState
 } from './data';
-import { markOf, markRecoveredOf, tabEnv, rowAction, actionHref, runwayRow, byFailRank, type MarkState } from './rollout-view';
+import { markOf, markRecoveredOf, tabEnv, rowAction, actionHref, runwayRow, byFailRank, retryActionHref, type MarkState } from './rollout-view';
 import { nodesOfSteps, type MiniNode } from './mini-pipeline';
 import { holdWordParts } from './rollout-view';
 import { approvalWord, attentionRollupOf } from './state-words';
@@ -55,10 +55,13 @@ export function changeLineOf(r: TRow): ChangeLine | null {
 export type BannerMeta = { since: string | null; /** the instant `since` counts from: the banner ages it against the live clock (`agoOf`), the same call the rollout Overview's banner makes */ sinceAt?: string | null; build: string | null };
 export type BannerModel = { /** the Overview banner's own evidence (observation figure, check line + class glyph, "n health checks failing" / "Recovered at 14:05", Details); null without observations */ evidence?: BannerEvidence | null; row: TRow; title: string; check: { name: string; message: string; cls?: string } | null; line: string | null; change: ChangeLine | null; openHref: string; rollbackHref: string | null; recovered?: boolean; meta: BannerMeta };
 export type AttentionItem = { key: string; row: TRow; model: AttentionModel; app: string; href: string; rollbackHref: string | null; openHref: string; yours: boolean };
-export type StrandRow = { key: string; row: TRow; app: string; href: string; tier: string; place: string | null; mark: MarkState; nodes: MiniNode[]; /** the state word / cause, typed (`CauseText` draws a promotion label by kind); `causeText(lead)` is its plain form */ lead: Cause; rest: string; age: string; yours: boolean; };
+/** a list row's ONE in-place action (ship lane 2026-11-30: a failing row other than the banner's lead offers its Roll back quietly, the banner holds the page's one primary) */
+export type RowAct = { key: 'rollback' | 'retry'; label: string; href: string | null; /** another controller owns the wanted version: drawn, disabled, with this reason */ title?: string };
+export type StrandRow = { key: string; row: TRow; app: string; href: string; tier: string; place: string | null; mark: MarkState; nodes: MiniNode[]; /** the state word / cause, typed (`CauseText` draws a promotion label by kind); `causeText(lead)` is its plain form */ lead: Cause; rest: string; age: string; yours: boolean; /** a failing row: the failed check's name, printed in the code face before `rest` */ check?: string | null; /** a failing row's quiet action */ act?: RowAct | null };
 export type RestRow = { key: string; app: string; href: string; place: string; rep: boolean; /** the place's step strand (same path as the active rows'), so every row of the list draws its dots */ nodes?: MiniNode[]; sentence: string; code: string; age: string; tier: string; /** the quiet row prints the build code before the sentence (Changes' At rest) */ codeFirst?: boolean; /** r42 atoms (opt-in, /design/atoms): the landed change's lead bar */ lead?: { hops: import('$lib/components/atoms/LeadBar.svelte').Hop[]; origin?: number; scale: number; total: string } | null };
-export type GroupKey = 'moving' | 'waiting' | 'held';
-export const GROUP_WORD: Record<GroupKey, string> = { moving: 'In flight', waiting: 'Waiting', held: 'Held' };
+export type GroupKey = 'failing' | 'moving' | 'waiting' | 'held';
+/** "Also failing": the banner above states the lead failure, so the list's failing group holds the OTHERS and says so */
+export const GROUP_WORD: Record<GroupKey, string> = { failing: 'Also failing', moving: 'In flight', waiting: 'Waiting', held: 'Held' };
 
 export type RolloutsPage = {
 	banner: BannerModel | null;
@@ -67,7 +70,7 @@ export type RolloutsPage = {
 	failing: number; recovered: number; toApprove: number;
 	groups: { key: GroupKey; word: string; rows: StrandRow[] }[];
 	rest: RestRow[]; restApps: number;
-	counts: { moving: number; waiting: number; held: number; rest: number };
+	counts: { moving: number; waiting: number; held: number; rest: number; /** rolloutsList only: the failing rows the list holds (the banner's lead is not one) */ failing?: number };
 	empty: boolean;
 };
 
@@ -231,4 +234,33 @@ export function rolloutsPage(hs: HomeState, o: { settled?: boolean } = {}): Roll
 /** The Attention header's rollup. Its words are the cards' own: a failure whose checks recovered reads `Failed` on its card, so the rollup counts it as `failed`; `failing` is a check failing right now. */
 export function attentionRollup(P: { failing: number; recovered: number; toApprove: number }): (string | { text: string; ink: 'danger' | 'held' })[] {
 	return attentionRollupOf(P.failing, P.recovered, P.toApprove ? { text: `${P.toApprove} to approve`, ink: 'held' as const } : null);
+}
+
+/**
+ * THE /rollouts LIST (ship lane, owner 2026-11-30: "/rollouts doesn't need attention cards"; no rail). The page is the banner, then ONE list:
+ *   Also failing   the failing rollouts other than the banner's lead (attention rank), each with a quiet Roll back (Retry once its checks recovered)
+ *   In flight · Waiting (the viewer's own approvals first) · Held · At rest, as `rolloutsPage` groups them.
+ * The banner keeps the page's one primary Roll back; the lead is not repeated in the list (one fact, once).
+ */
+export function rolloutsList(hs: HomeState, o: { settled?: boolean } = {}): RolloutsPage {
+	const P = rolloutsPage(hs, o);
+	const failing = P.attention.filter((a) => a.row.group === 'failed').map((a) => failingRow(a.row, hs));
+	const yours = P.attention.filter((a) => a.row.group !== 'failed').map((a) => strandRow(a.row, hs));
+	const by = new Map(P.groups.map((g) => [g.key, g.rows] as const));
+	const waiting = [...yours, ...(by.get('waiting') ?? [])];
+	const groups = ([['failing', failing], ['moving', by.get('moving') ?? []], ['waiting', waiting], ['held', by.get('held') ?? []]] as [GroupKey, StrandRow[]][])
+		.filter(([, g]) => g.length).map(([key, g]) => ({ key, word: GROUP_WORD[key], rows: g }));
+	return { ...P, attention: [], groups, counts: { ...P.counts, waiting: waiting.length, failing: failing.length } };
+}
+/** a failing rollout as a list row: "Failing" (or "Failed" once every check is OK again) · the check · its message, and its one quiet action */
+export function failingRow(r: TRow, hs: HomeState): StrandRow {
+	const sr = strandRow(r, hs);
+	const recovered = !!r.failure?.recovered;
+	const a = rowAction(r);
+	const rb = a?.kind === 'rollback' ? actionHref(a) : null;
+	const owned = rollbackOwnedReason(rb);
+	const act: RowAct | null = recovered
+		? { key: 'retry', label: 'Retry', href: retryActionHref(r.href) }
+		: rb ? { key: 'rollback', label: 'Roll back', href: owned ? null : rb, ...(owned ? { title: owned } : {}) } : null;
+	return { ...sr, lead: [recovered ? 'Failed' : 'Failing'], check: r.failure?.check ?? null, rest: r.failure?.message || r.failure?.line || '', age: ago(r.failure?.since ?? r.since), act };
 }

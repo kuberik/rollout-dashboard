@@ -13,35 +13,35 @@
 	 * narrows the list only. Below `lg` the rail stacks under the list. Every row, At rest included, draws its step strand. References: StatementBanner via FailureBanner (the tab's banner, `change` line), SectionHeader (icon · 16/600 · rollup), AttentionBand/Card, the
 	 * StrandRow list card (kit `.lc` / `.lr`). A rollout in the banner or in Attention is not repeated in the groups; the header counts say so.
 	 * All composition lives in rollouts-page.ts (unit-tested); this file draws.
+	 * SHIP LANE (owner 2026-11-30: "/rollouts doesn't need attention cards"; "most pages don't need sidebars"): Attention and the rail are gone.
+	 * The page is ONE focal column: the banner states the lead failure and holds the page's one primary Roll back; below it ONE list
+	 * (rolloutsList): Also failing (each with a quiet Roll back, shown on hover / focus with a pointer, always on touch) · In flight · Waiting
+	 * (your approvals first) · Held · At rest. Recent deploys lives on /activity; cadence was not a question this page answers.
 	 */
-	import { InboxOutline, GridOutline, ListOutline } from 'flowbite-svelte-icons';
+	import { GridOutline, ListOutline } from 'flowbite-svelte-icons';
 	import FailureBanner from './FailureBanner.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
-	import AttentionBand from '$lib/components/AttentionBand.svelte';
-	import AttentionCard from '$lib/components/AttentionCard.svelte';
 	import StrandRow from './StrandRow.svelte';
 	import ListCard from './ListCard.svelte';
-	import { approvalTarget, truthAttrs, heldCauses } from './data';
+	import { truthAttrs, heldCauses } from './data';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import { heldChain, fleetGraph } from './held-chain';
-	import { actionHref, rowAction } from './rollout-view';
-	import { rolloutsPage, attentionRollup } from './rollouts-page';
+	import { rolloutsList } from './rollouts-page';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import RolloutFilters from './rollouts/RolloutFilters.svelte';
-	import RolloutsRail from './rollouts/RolloutsRail.svelte';
 	import { parseFilter, filterParams, filterList, EMPTY_QUERY } from './rollouts-filter';
 	import type { FilterQuery } from '$lib/components/filter/filter-model';
 	import type { PageProps } from './pages';
 
 	let { state: hs }: PageProps = $props();
-	const P = $derived(rolloutsPage(hs));
+	const P = $derived(rolloutsList(hs));
 	/* An old /rollouts?state=held link redirects to /rollouts#held, but the sections render once the fleet has answered, after the browser
 	   already tried the anchor and found nothing: scroll to the section the hash names as soon as it exists (once per hash, so a person who
 	   scrolls away is not pulled back by the next fleet update). */
 	let scrolledTo = '';
 	$effect(() => {
-		void P.groups.length; void P.rest.length; void P.attention.length;
+		void P.groups.length; void P.rest.length;
 		const id = typeof location === 'undefined' ? '' : decodeURIComponent(location.hash.slice(1));
 		if (!id || id === scrolledTo) return;
 		const el = document.getElementById(id);
@@ -49,7 +49,6 @@
 		scrolledTo = id;
 		el.scrollIntoView({ block: 'start' });
 	});
-	const attRollup = $derived(attentionRollup(P));
 	/* the filter lives in the URL (?q=&state=&env=&ns=). `f` is what the page reads; typing updates it at once and the URL follows (replaceState, focus kept).
 	   An address that changes from outside (a palette link, back/forward) is adopted, but never the echo of the address this page just wrote itself. */
 	let f = $state<FilterQuery>(parseFilter(page.url.searchParams));
@@ -69,7 +68,7 @@
 	/* zero terms are dropped everywhere; a rollup is never empty ("0 rollouts" when nothing matches) */
 	const allRollup = $derived.by(() => {
 		/* waiting and held fold on a phone (the group headers below repeat them), so "38 at rest" never wraps alone onto a second line */
-		const parts: (string | { text: string; fold?: boolean })[] = [
+		const parts: (string | { text: string; fold?: boolean; ink?: 'danger' })[] = [
 			...(F.counts.moving ? [`${F.counts.moving} moving`] : []),
 			...(F.counts.waiting ? [{ text: `${F.counts.waiting} waiting`, fold: true }] : []),
 			...(F.counts.held ? [{ text: `${F.counts.held} held`, fold: true }] : []),
@@ -77,7 +76,6 @@
 		];
 		return parts.length ? parts : ['0 rollouts'];
 	});
-	const src = $derived(liveSource());
 	const b = $derived(P.banner);
 	/** a holder that is itself held (dependency chain): one quiet line under the Held group; none when there is no chain */
 	const chain = $derived(heldChain(heldCauses(hs), fleetGraph(liveSource())));
@@ -91,22 +89,6 @@
 			</div>
 		{/if}
 
-		{#if P.attention.length}
-			<section id="attention" data-section="attention">
-				<SectionHeader title="Attention" icon={InboxOutline} rollup={attRollup} />
-				<AttentionBand count={P.attention.length} cols={3}>
-					{#each P.attention as a (a.key)}
-						{@const act = a.yours ? rowAction(a.row) : null}
-						<div class="contents" data-truth-kind="attention" data-truth-app={a.app} data-truth-href={a.href} data-truth-group={a.row.group} {...truthAttrs(a.row)}>
-						<AttentionCard model={a.model} compact href={a.href} id={{ name: a.app }} rollbackHref={a.rollbackHref ?? undefined} retryHref={a.href} openHref={a.openHref}
-							approve={a.yours ? approvalTarget(a.row, hs) : null} approveFallbackHref={act ? actionHref(act) : undefined} />
-						</div>
-					{/each}
-				</AttentionBand>
-			</section>
-		{/if}
-
-		<div class="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:items-start lg:gap-x-4" data-rollouts-split>
 		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list>
 			<SectionHeader title="All rollouts" icon={GridOutline} rollup={allRollup} />
 			{#if P.groups.length || P.rest.length}
@@ -149,14 +131,10 @@
 				</div>
 			{/if}
 		</section>
-		{#if src}<aside class="rail-side min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto" aria-label="Recent deploys and cadence" data-rollouts-side><RolloutsRail rollouts={src.rollouts} environments={src.environments} /></aside>{/if}
-		</div>
 	</div>
 </div>
 
 <style>
-	/* the rail is sticky at every height it exists (lg+; 6.5rem = the 53px top bar + 24px above and below): taller than the viewport it scrolls inside itself, with a quiet scrollbar, so the right track is never empty beside the list */
-	.rail-side { scrollbar-width: thin; scrollbar-color: var(--k-line) transparent; overscroll-behavior: contain; }
 	section { scroll-margin-top: 16px; }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
