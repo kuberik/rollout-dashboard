@@ -9,16 +9,18 @@
 import { failedInkParts } from '$lib/components/new/state-words';
 import { bakePaused, type BakeHoldFields } from '$lib/bake-hold';
 import { lagWord } from '$lib/components/new/app/app-model';
+import { currentRowPaused } from './app-state-word';
 import { rolloutStateChip, type StateChipRole } from './rollout-state-chip';
 
 export type CurrentRowChip = { role: StateChipRole | 'count'; label: string };
 
 /** null = no chip (an unknown or Cancelled status, or a healthy row whose currency the fleet has not answered yet) */
+/** `stepPaused`: a canary step of THIS (newest) deploy waits for a person, so a Deploying row reads Paused (older rows never pass it) */
 /** `failingNow`: the same input the tab header's pill takes (a check of the head deploy fails right now), so the row and the header say the same word */
-export function currentRowChip(bakeStatus: string | null | undefined, behind: number | null, hold?: BakeHoldFields | null, failingNow = false): CurrentRowChip | null {
+export function currentRowChip(bakeStatus: string | null | undefined, behind: number | null, hold?: BakeHoldFields | null, failingNow = false, stepPaused = false): CurrentRowChip | null {
 	if (bakeStatus === 'Succeeded') return behind === null ? null : { role: 'count', label: lagWord(behind) };
 	if (bakeStatus === 'Failed' || bakeStatus === 'InProgress' || bakeStatus === 'BakeTimeRetrying' || bakeStatus === 'Deploying') {
-		const { role, label } = rolloutStateChip(bakeStatus, hold, failingNow);
+		const { role, label } = rolloutStateChip(bakeStatus, hold, failingNow, currentRowPaused(bakeStatus, stepPaused));
 		return { role, label };
 	}
 	return null;

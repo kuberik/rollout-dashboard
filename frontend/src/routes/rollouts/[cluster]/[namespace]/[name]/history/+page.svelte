@@ -73,6 +73,8 @@
 	 * it was a byte-identical local copy of `getBakeStatusColor`.
 	 */
 	import { bakeWord, bakeTitle, getBakeStatusColor } from '$lib/bake-status';
+	import { stepPausedAt } from '$lib/components/new/data';
+	import { rolloutPath } from '$lib/source-dashboard';
 	import { gateRuleLabels, skippedFact, skippedRulesOf, withoutSkipClause } from '$lib/view-models/skip-rule';
 	import {
 		deployActs,
@@ -131,6 +133,8 @@
 	const cluster = $derived(get(page).params.cluster as string);
 	const namespace = $derived(get(page).params.namespace as string);
 	const name = $derived(get(page).params.name as string);
+	/** a canary step of the NEWEST deploy waits for a person: its row reads Paused, as the tab header does (`stepPausedAt`); older rows never read it */
+	const stepPaused = $derived(stepPausedAt(rolloutPath(cluster, namespace, name)));
 
 	// ⭐ CLUSTER-AWARE — this rollout's own cluster, not the app-wide default's
 	// fleet-wide "every cluster up" gate (this used to inherit that default
@@ -1993,7 +1997,7 @@
 												same role and word (`rolloutStateChip`, visual audit #3,
 												2026-11-13): a grey FAILING under a red FAILED drew the
 												tab's most adverse fact in its quietest chip. -->
-																	{#if isCurrent}{@const rowChip = currentRowChip(entry.bakeStatus, currencyBehind, entry, headState.failingNow)}{#if rowChip}
+																	{#if isCurrent}{@const rowChip = currentRowChip(entry.bakeStatus, currencyBehind, entry, headState.failingNow, stepPaused)}{#if rowChip}
 																		<Chip role={rowChip.role} wide label={rowChip.label} />
 																	{/if}{/if}
 																	<!--
