@@ -74,7 +74,7 @@ describe('the failed-deploy banner only fires while the failure is unresolved', 
 			timeout: 5000
 		});
 		await vi.advanceTimersByTimeAsync(300);
-		expect(screen.queryByText('A deploy failed')).toBeNull();
+		expect(document.querySelector('[data-banner-title]')).toBeNull();
 	});
 
 	test('the banner fires when the failed entry is the rollout\'s current state', async () => {
@@ -92,7 +92,7 @@ describe('the failed-deploy banner only fires while the failure is unresolved', 
 			timeout: 5000
 		});
 		await vi.advanceTimersByTimeAsync(300);
-		expect(screen.getByText('A deploy failed')).toBeTruthy();
+		expect(document.querySelector('[data-banner-title]')?.textContent).toMatch(/^checkout-worker.* failed$/);
 	});
 
 	/**
@@ -117,11 +117,11 @@ describe('the failed-deploy banner only fires while the failure is unresolved', 
 		];
 		vi.stubGlobal('fetch', vi.fn(respond(payloadFor(history))));
 		render(WithQueryClient, { props: { component: Activity as any } });
-		await waitFor(() => expect(screen.getByText('A deploy failed')).toBeTruthy(), { timeout: 5000 });
+		await waitFor(() => expect(document.querySelector('[data-banner-title]')).toBeTruthy(), { timeout: 5000 });
 		// 12:00 system time minus the 11:58 bakeEndTime is 2 minutes; minus
 		// the 11:17 timestamp (the deploy's start) would read 43 minutes —
 		// the exact "43m vs 8m vs 7m" disagreement this module exists to end.
-		expect(screen.getByText(/failed 2 minutes ago/i)).toBeTruthy();
-		expect(screen.queryByText(/failed 43 minutes ago/i)).toBeNull();
+		expect(screen.getByText(/2 minutes ago/i)).toBeTruthy();
+		expect(screen.queryByText(/43 minutes ago/i)).toBeNull();
 	});
 });

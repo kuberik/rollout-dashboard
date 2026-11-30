@@ -11,7 +11,7 @@
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import FilterChip from '$lib/components/FilterChip.svelte';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
-	import { applyQuery, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, type FilterQuery } from '$lib/components/filter/filter-model';
+	import { applyQuery, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, setValues, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import { displayTimeZone } from '$lib/timezone.svelte';
 	import { formatClockTime } from '$lib/display-time';
@@ -42,7 +42,6 @@
 		CalendarMonthOutline,
 		ChartOutline,
 		ExclamationCircleSolid,
-		ListOutline,
 		RocketSolid,
 		UndoOutline,
 		ArrowsRepeatOutline
@@ -68,7 +67,7 @@
 	import { bucketize, type DeployBucket, type DeployMarker } from '$lib/view-models/deploy-bars';
 	import { pickDefaultRange } from '$lib/view-models/activity-range';
 	import { deployReason, deployMark } from '$lib/view-models/activity-note';
-	import { inFlightFacts, inFlightRollouts, deployRateSub, isInFlightEntry } from '$lib/view-models/activity-figures';
+	import { inFlightFacts, inFlightRollouts, isInFlightEntry } from '$lib/view-models/activity-figures';
 	import { medianTimeToProdMs as medianTimeToProdMsOf } from '$lib/view-models/activity-time-to-prod';
 	import { reachedProdTimestamps } from '$lib/view-models/reached-prod';
 
@@ -79,16 +78,13 @@
 	import FeedRow from '$lib/components/activity/FeedRow.svelte';
 	import ListCard from '$lib/components/new/ListCard.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
-	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import ChangeList from '$lib/components/ChangeList.svelte';
-	import AlertPanel from '$lib/components/AlertPanel.svelte';
+	import Banner from '$lib/components/Banner.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import PartialDataNotice from '$lib/components/PartialDataNotice.svelte';
 	import StillTryingNotice from '$lib/components/StillTryingNotice.svelte';
-	import Card from '$lib/components/Card.svelte';
 	import KpiTile, { type KpiDelta } from '$lib/components/KpiTile.svelte';
-	import CardSkeleton from '$lib/components/skeleton/CardSkeleton.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { Environment } from '../../types';
@@ -1231,115 +1227,8 @@
 	const medianTimeToProdParts = $derived(
 		medianTimeToProdMs !== null ? durationParts(medianTimeToProdMs) : null
 	);
-	/** Apps counted in `medianTimeToProdMs` — the same release set, just
-	 *  counted by app instead of reduced to a median, for the tile's own
-	 *  "median trip · N apps" subline (Home's exact grammar). */
-	const appsToProdCount = $derived(
-		new Set(
-			windowed
-				.filter((e) => tierOf(e.envKey || e.envLabel) === 'prod')
-				.map((e) => e.displayName)
-		).size
-	);
-	/** One decimal, like Home's own CFR tile ("1.2%"), not a rounded integer. */
-	const changeFailureRatePct = $derived.by<number | null>(() => {
-		if (windowed.length === 0) return null;
-		return Math.round((failedCount / windowed.length) * 1000) / 10;
-	});
-	/**
-	 * ⭐ CFR FOLDS INTO THE FAILED TILE'S SUBLINE, HOME'S OWN GRAMMAR (round 7
-	 * review, 2026-10-10, AD finding 2: "two red 32px figures for one fact" —
-	 * CFR painted danger even in the calm scenario's 0.8%, alarming over a
-	 * healthy rate. Home never gives CFR its own tile; it is the Failed
-	 * tile's caption, "1.2% of deploys · last 7 days", always neutral ink
-	 * (the figure already carries the alarm). `resolved` detail folds in
-	 * alongside it rather than replacing it — the figure's own `resolved`
-	 * prop (below) handles the "resolved" word and the ink; this only adds
-	 * the unresolved COUNT when it's a partial one. */
-	/** ⭐ ONE FACT, NEVER THE WINDOW (round 8 review, 2026-10-10): the header
-	 *  already states the range ("the last 30 days") — repeating it on every
-	 *  tile's own subline was the SAME fact four times, just smaller. Partial
-	 *  unresolved is the more urgent fact when it's true (someone needs to
-	 *  look at exactly those N); CFR otherwise, the tile's steady-state
-	 *  caption. */
-	const failedSub = $derived.by(() => {
-		if (unresolvedFailedCount > 0 && unresolvedFailedCount !== failedCount) {
-			return `${unresolvedFailedCount} of ${failedCount} unresolved`;
-		}
-		return changeFailureRatePct !== null ? `${changeFailureRatePct}% of deploys` : undefined;
-	});
 	/** The Deploys section's rollup: the window's count, then the one adverse fact in its ink (only an unresolved failure is red). */
 	const deploysRollup = $derived(deploysRollupParts(windowed.length, unresolvedFailedCount, unresolvedFailures.filter(isHeadRecovered).length, checksKnown));
-	/** Deploys tile subline — a rate, not the range (round 8). */
-	/** ⭐ NOT A TAUTOLOGY AT 1D (round 9 review, 2026-10-10): "103 a day" at
-	 *  the 1d range IS the figure above it restated, since the window and
-	 *  the rate denominator are the same day. Below a day of span this
-	 *  switches to an HOURLY rate instead — a genuinely different number
-	 *  from the headline count at every range short enough for the daily
-	 *  one to degenerate into it. */
-	const deploysPerDaySub = $derived.by(() => {
-		return deployRateSub(windowed.length, windowSpanMs, oldestScopedMs, Date.now());
-	});
-
-	/**
-	 * ⭐ THE RAIL'S "MOST ACTIVE" LIST — top APPS by event count in the SAME
-	 * scoped-and-windowed set `windowRollup` answers for (round 6 review,
-	 * 2026-10-09: "repeats the app once per environment" — `checkout-worker`
-	 * showed up to three times, once per env, burying the actual ranking).
-	 * Grouped by app now; the envs it fired in join inline on the same row
-	 * ("staging, prod"), newest/most-active env first. Over the window, not
-	 * the 60-row `feed` cap, for the same reason `failedCount`/`flyingCount`/
-	 * `appCount` read `windowed`. Capped at 5 — a rail card, not a second feed.
-	 */
-	const mostActive = $derived.by(() => {
-		const apps = new Map<
-			string,
-			{ name: string; href: string; count: number; envs: Set<string> }
-		>();
-		for (const e of windowed) {
-			// ⭐ APP, NOT ROLLOUT CR (round 6 fix, 2026-10-10): this product
-			// names one Rollout CR per environment ("checkout-edge" in the
-			// dev/staging/prod namespaces are THREE objects sharing one
-			// `displayName`) — grouping by `${namespace}/${rolloutName}` was
-			// still one row per env, the exact bug this round set out to
-			// fix. `displayName` alone is the app's shared identity.
-			const key = e.displayName;
-			let cur = apps.get(key);
-			if (!cur) {
-				cur = { name: e.displayName, href: e.href, count: 0, envs: new Set() };
-				apps.set(key, cur);
-			}
-			cur.count++;
-			if (e.envLabel) cur.envs.add(e.envLabel);
-		}
-		return [...apps.values()]
-			.sort((a, b) => b.count - a.count)
-			.slice(0, 5)
-			.map((a) => ({
-				name: a.name,
-				href: a.href,
-				count: a.count,
-				// ⭐ TIER-COLLAPSED, SAME GRAMMAR AS THE FEED'S OWN GROUP ROWS
-				// (`groupActivityEntries`'s `envText`, round 6 fix: the
-				// `wide` scenario's 13-region app overflowed this row and
-				// overlapped the count when every label was joined raw).
-				// 3+ envs in a tier collapse to "N prod regions"; fewer list
-				// by name.
-				envLabel: tierCountText(a.envs)
-			}));
-	});
-	/** ⭐ A TIER COUNT, NOT A LIST AT ALL (round 8 review, 2026-10-10): round
-	 *  7's tier-collapsed join ("dev · staging · 5 prod") still truncated at
-	 *  the rail's own 280px width once a few tiers were in play — any list
-	 *  long enough to be interesting is also long enough to ellipsize in a
-	 *  sidebar. "N tiers" never wraps or truncates at any width and still
-	 *  answers the only question this row needs to: how WIDE did this app's
-	 *  activity spread, not which exact regions. */
-	function tierCountText(envs: Set<string>): string {
-		const tiers = new Set<Tier>();
-		for (const label of envs) tiers.add(tierOf(label));
-		return `${tiers.size} tier${tiers.size === 1 ? '' : 's'}`;
-	}
 
 	// ── THE PAGE'S ONE BLOCKING FACT ───────────────────────────────────────
 	// A deploy that failed will not clear itself. Nothing else on this page
@@ -1363,99 +1252,31 @@
 	 * case it is actually true of.
 	 */
 	const NAMED_FAILURES = 3;
+	/** the feed's kind=failed filter is on: the banner's several-failures action toggles it */
+	const failedFilterOn = $derived(clauseOf(query, 'kind')?.op === 'is' && clauseOf(query, 'kind')?.values.join() === 'failed');
+	const toggleFailedFilter = () => setQuery(failedFilterOn ? removeClause(query, 'kind') : setValues(query, 'kind', ['failed'], 'is'));
 	const blocker = $derived.by(() => {
 		const worst = unresolvedFailures[0];
 		if (!worst) return null;
 		const where = worst.envLabel ? ` in ${worst.envLabel}` : '';
-		/**
-		 * ⭐ ONE SENTENCE, EVEN FOR MANY FAILURES (round 4 review, 2026-10-09,
-		 * §3.12). This used to leave `message` empty past one failure and
-		 * print the set as an always-visible `messageBody` list instead — a
-		 * banner with three styled rows, links and all, which is a LIST at
-		 * banner scale, not a sentence. §3.12 is explicit: one sentence
-		 * printed, the rest under `Details`. The subjects (up to
-		 * `NAMED_FAILURES`, "and N more" past that) now join into the ONE
-		 * message sentence; the per-item list with its links/sha/time moves
-		 * into `footnoteBody`, disclosed — same split `FailurePanel` already
-		 * uses for its own per-check list.
-		 */
-		const multiSubjects = unresolvedFailures.slice(0, NAMED_FAILURES).map((e) => {
-			const place = e.envLabel ? ` in ${e.envLabel}` : '';
-			return `${e.displayName}${place}`;
-		});
-		const multiMore =
-			unresolvedFailedCount > NAMED_FAILURES
-				? `, and ${unresolvedFailedCount - NAMED_FAILURES} more`
-				: '';
+		const several = unresolvedFailedCount > 1;
 		return {
-			title:
-				unresolvedFailedCount === 1 ? 'A deploy failed' : `${unresolvedFailedCount} deploys failed`,
-			/**
-			 * ONE failure keeps the printed sentence, unchanged — a banner with
-			 * a single subject reads as prose, not as a list of one.
-			 */
-			// ⭐ THE BODY DOESN'T RESTATE THE HEADLINE (round 7 review,
-			// 2026-10-10, AD nitpick: the wide scenario's body read "2
-			// deploys failed: checkout-worker in staging, ..." directly
-			// under a title that already says "2 deploys failed" — the
-			// same four words twice in two lines. The title states the
-			// COUNT; the body just names WHO, without re-counting.
-			message:
-				unresolvedFailedCount === 1
-					? `${worst.displayName}${where} failed ${formatTimeAgo(worst.timestamp, $now)}, on ${worst.version}.`
-					: `${multiSubjects.join(', ')}${multiMore}.`,
-			/** The disclosed set: `footnoteBody`'s own list, below — never
-			    printed at banner scale past one failure. */
-			list:
-				unresolvedFailedCount === 1
-					? []
-					: unresolvedFailures.slice(0, NAMED_FAILURES).map((e) => {
-							/**
-							 * ⚠️ THE PLACE AND THE CLOCK ARE ONE STRING, BUILT HERE, IN
-							 * TWO STEPS.
-							 *
-							 * ONE string because Svelte trims literal whitespace at a
-							 * block's edge: `{#if f.env}<span> in {f.env}</span>{/if}`
-							 * rendered `checkout-workerin staging` on the live page —
-							 * the identical trap this file's head band already carries
-							 * a note about. A string an expression returns is not
-							 * template whitespace and survives.
-							 *
-							 * TWO steps because `lib/messages/scan.ts` cannot read a
-							 * NESTED template literal: spelled inline, the census came
-							 * back holding `${e.envLabel ?` and `: ''} · … ago` — two
-							 * entries nobody can read, for a message that does not
-							 * exist. `lib/CLAUDE.md` states the rule ("Build the parts
-							 * first"); this is it being followed.
-							 */
-							const place = e.envLabel ? ` in ${e.envLabel}` : '';
-							const ago = formatTimeAgoCompact(e.timestamp, $now);
-							return {
-								key: e.key,
-								app: e.displayName,
-								meta: `${place} · ${ago} ago`,
-								sha: shortenVersion(e.version),
-								shaTitle: e.version,
-								href: e.href
-							};
-						}),
-			footnote:
-				unresolvedFailedCount > NAMED_FAILURES
-					? `Press Failed below to see all ${unresolvedFailedCount}.`
-					: undefined,
-			href: worst.href,
-			app: worst.displayName,
-			/**
-			 * ⭐ THE BANNER CARRIES THE RELATIVE VERSION TOO, and only when it
-			 * can. The message names the sha the deploy failed ON; what it did
-			 * not say is where that leaves the place — `newest` (the failure is
-			 * the head, nothing newer to try) reads completely differently from
-			 * `12 behind` (the environment has been stuck behind this for a
-			 * while). `null` on a superseded row, because the failed deploy is
-			 * then not what is running and a rank on it would be a claim about
-			 * a build. Same fence as the feed.
-			 */
-			entry: worst.isLive ? worst : null
+			/* one failure names its service; several count themselves and draw each one as a chip */
+			title: several ? `${unresolvedFailedCount} deploys failed` : `${worst.displayName}${where} failed`,
+			/* one failure: age and version; several: the chips and Details carry the set */
+			line: several ? undefined : `${formatTimeAgo(worst.timestamp, $now)}, on ${shortenVersion(worst.version)}.`,
+			several,
+			/* chips: each failed rollout by name and place, its own link; the rest fold into `+N more` */
+			chips: several ? unresolvedFailures.slice(0, NAMED_FAILURES).map((e) => ({ key: e.key, app: e.displayName, env: e.envLabel, href: e.href })) : [],
+			more: Math.max(0, unresolvedFailedCount - NAMED_FAILURES),
+			/* the full set, behind Details */
+			rows: several
+				? unresolvedFailures.map((e) => {
+						const place = e.envLabel ? `${e.envLabel} · ` : '';
+						return { key: e.key, name: e.displayName, text: `${place}${formatTimeAgoCompact(e.timestamp, $now)} ago · ${shortenVersion(e.version)}`, href: e.href };
+					})
+				: [],
+			href: worst.href
 		};
 	});
 
@@ -1491,27 +1312,6 @@
 {#snippet inFlightSub()}
 	<!-- one fact per "count noun" (no-break space inside), joined by the shared dot list: a wrap never splits a fact or leaves a separator at a line edge -->
 	<span class="dot-list block"><span class="dot-list-row flex flex-wrap">{#each inFlightParts as f (f)}<span>{f}</span>{/each}</span></span>
-{/snippet}
-
-{#snippet failureFootnote()}
-	<ul class="list-disc space-y-0.5 pl-4">
-		{#each blocker?.list ?? [] as f (f.key)}
-			<li class="break-words">
-				<!-- `text-fg-muted`, not `opacity-80` (round 5 review,
-				     2026-10-09): measured 4.44:1 in light, under 4.5:1. A
-				     token ink clears the floor in both themes; a flat alpha
-				     over whatever's behind it does not. -->
-				<a href={f.href} class="hit-32 text-fg underline-offset-2 hover:underline">{f.app}</a
-				><span class="text-fg-muted">{f.meta}</span><span
-					class="t-code-sm ml-1.5 text-fg-muted"
-					title={f.shaTitle}>{f.sha}</span
-				>
-			</li>
-		{/each}
-	</ul>
-	{#if blocker?.footnote}
-		<p class="mt-1">{blocker.footnote}</p>
-	{/if}
 {/snippet}
 
 {#snippet rangeControl(cls: string, fill = false)}
@@ -1570,22 +1370,25 @@
 	<h1 class="sr-only">Activity</h1>
 	<div class="flex min-w-0 flex-col gap-8">
 		{#if blocker}
-			<AlertPanel
-				severity="error"
-				title={blocker.title}
-				message={blocker.message}
-				footnoteLabel="Details"
-				footnoteBody={blocker.list.length > 0 ? failureFootnote : undefined}
-				dataTour="deploys-failed"
-				class=""
-			>
-				{#snippet actions()}
-					<a href={blocker.href} class="btn btn-secondary" data-action="open">Open rollout ›</a>
+			<Banner severity="critical" title={blocker.title} line={blocker.line} rows={blocker.rows} dataTour="deploys-failed" class="">
+				{#snippet shape()}
+					{#each blocker.chips as c (c.key)}
+						<a href={c.href} class="bn-ent nav-link" data-failed-chip>{c.app}{#if c.env}<span class="text-fg-muted">{c.env}</span>{/if}</a>
+					{/each}
+					{#if blocker.more > 0}<span class="t-ui-sm text-fg-muted" data-failed-more>+{blocker.more} more</span>{/if}
 				{/snippet}
-			</AlertPanel>
+				{#snippet actions()}
+					{#if !blocker.several}
+						<a href={blocker.href} class="btn btn-secondary" data-action="open">Open rollout ›</a>
+					{:else}
+						<!-- several failures: the action is on the SET, never one of them -->
+						<button type="button" class="btn btn-secondary" data-action="show-failed" aria-pressed={failedFilterOn} onclick={toggleFailedFilter}>{failedFilterOn ? 'Show all ›' : 'Show failed ›'}</button>
+					{/if}
+				{/snippet}
+			</Banner>
 		{/if}
 
-		<div class="flex min-w-0 flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:items-start lg:gap-x-6">
+		<div class="flex min-w-0 flex-col gap-8">
 			<div class="flex min-w-0 flex-col gap-8">
 				<!-- ══ DEPLOYS ═════════════════════════════════════════════════════ -->
 				{#if rolloutsQuery.isLoading}
@@ -1613,12 +1416,12 @@
 										value={failedCount}
 										valueClass={unresolvedFailedCount > 0 ? 'text-danger' : 'text-fg'}
 										resolved={failedCount > 0 && unresolvedFailedCount === 0}
-										sub={failedSub}
+										sub={unresolvedFailedCount > 0 && unresolvedFailedCount !== failedCount ? `${unresolvedFailedCount} unresolved` : undefined}
 										href={failedCount > 0 ? '?kind=failed' : undefined}
 									/>
 								</div>
 								<div class="min-w-0 border-l border-line-subtle pl-4 sm:px-4">
-									<KpiTile icon={RocketSolid} label="Deploys" value={windowed.length} delta={deploysDelta} sub={deploysPerDaySub} />
+									<KpiTile icon={RocketSolid} label="Deploys" value={windowed.length} delta={deploysDelta} />
 								</div>
 								<div class="min-w-0 pr-4 sm:border-l sm:border-line-subtle sm:px-4">
 									<KpiTile
@@ -1626,7 +1429,6 @@
 										label="Median to prod"
 										parts={medianTimeToProdParts ?? undefined}
 										value={medianTimeToProdParts ? undefined : '—'}
-										sub={medianTimeToProdParts ? `${appsToProdCount} app${appsToProdCount === 1 ? '' : 's'}` : undefined}
 									/>
 								</div>
 								<div class="min-w-0 border-l border-line-subtle pl-4">
@@ -1847,30 +1649,6 @@
 				</div>
 			</div>
 
-			<!-- NEW BY DESIGN: "This window". ROLE: the side column's one summary card, who is busiest in the SAME scoped-and-windowed set the main column
-			     shows. Why not HowItsGoing: three of its five rows need per-step timing this page never parses and `Furthest behind` is a rank this page
-			     dropped. Borrows the Card's 47px header and the Home Fleet card's row (glyph · name · meta ... count). Sticky under the 52px top bar. -->
-			<div class="min-w-0 lg:sticky lg:top-[68px]">
-				{#if rolloutsQuery.isLoading}
-					<CardSkeleton titleWidth="w-28" rollupWidth="w-20" rows={4} rowHeight={32} />
-				{:else}
-					<Card icon={ListOutline} title="This window" verdict={rangeLabel}>
-						{#if mostActive.length > 0}
-							<p class="t-label mb-2 text-fg-subtle">Most active</p>
-							<ul class="flex flex-col">
-								{#each mostActive as m (m.href)}
-									<li class="flex min-h-8 items-center gap-2 py-1">
-										<AppGlyph name={m.name} size={20} />
-										<a href={m.href} class="tap-link t-card-title min-w-0 shrink truncate text-fg">{m.name}</a>
-										{#if m.envLabel}<span class="t-meta min-w-0 flex-1 truncate text-fg-subtle">{m.envLabel}</span>{:else}<span class="flex-1"></span>{/if}
-										<span class="t-meta shrink-0 tabular-nums text-fg-subtle">{m.count} deploy{m.count === 1 ? '' : 's'}</span>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</Card>
-				{/if}
-			</div>
 		</div>
 	</div>
 </div>
