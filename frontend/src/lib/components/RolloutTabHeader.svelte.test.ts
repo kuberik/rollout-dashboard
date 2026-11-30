@@ -34,6 +34,8 @@ const state = vi.hoisted(() => ({
 	}
 }));
 vi.mock('$app/state', () => state);
+const paused = vi.hoisted(() => ({ on: false }));
+vi.mock('$lib/components/new/data', async (orig) => ({ ...(await orig<Record<string, unknown>>()), stepPausedAt: () => paused.on }));
 
 const failed = {
 	metadata: { name: 'checkout-worker', namespace: 'checkout-worker-staging' },
@@ -230,5 +232,23 @@ describe('RolloutTabHeader: a disabled quiet Roll back prints its reason', () =>
 	test('owned by the dashboard: no reason line', () => {
 		const { container } = render(RolloutTabHeader, { props: { name: 'checkout-worker', rollout: calm('rollout-dashboard'), quietRollback: true } });
 		expect(container.querySelector('[data-owned-reason]')).toBeNull();
+	});
+});
+
+describe('RolloutTabHeader: one state word on every tab', () => {
+	const deploying = { ...(failed as object), status: { history: [{ bakeStatus: 'Deploying', version: { tag: 'a02f1c4' }, timestamp: '2026-10-11T10:00:00Z' }] } } as never;
+	const pill = (c: HTMLElement) => c.querySelector('.dot-list-row, [data-chip], span')?.closest('div')?.textContent ?? '';
+	test('a Deploying rollout whose canary step waits for a person reads "paused", as the Overview does', () => {
+		paused.on = true;
+		const { container } = render(RolloutTabHeader, { props: { name: 'invoice-api', rollout: deploying } });
+		expect(container.textContent).toMatch(/paused/i);
+		expect(container.textContent).not.toMatch(/deploying/i);
+		paused.on = false;
+	});
+	test('without a paused step it still reads "deploying"', () => {
+		paused.on = false;
+		const { container } = render(RolloutTabHeader, { props: { name: 'invoice-api', rollout: deploying } });
+		expect(container.textContent).toMatch(/deploying/i);
+		expect(pill(container)).toBeDefined();
 	});
 });

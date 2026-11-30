@@ -41,6 +41,7 @@
 		reserve = false,
 		recovered,
 		failedSince,
+		rolledBack,
 		film = false
 	}: {
 		lane: Lane;
@@ -74,6 +75,8 @@
 		recovered?: (n: LaneNode) => boolean;
 		/** when a failed place's failure began (ISO), the age its box prints instead of the deploy's; null/unknown falls back to the deploy's */
 		failedSince?: (n: LaneNode) => string | null;
+		/** the controller rolled this place back inside the last 24h (`rolledBackAt`, the banner's own `rolledBackFresh`): a calm box says "Rolled back" in amber, as the app card, its pill and the /rollouts row do, never a quiet "Deployed" */
+		rolledBack?: (n: LaneNode) => boolean;
 		/** exp/overview-film, the rollout Overview only: the hero film's strip. The box this page is about says ITS OWN place's word (never the
 		 *  tier's worst), no box prints a lag, and EnvRow draws the film look (raised current box, longer joins). Every other caller is untouched. */
 		film?: boolean;
@@ -94,17 +97,19 @@
 	const wordOf = (n: LaneNode) => (n.state === 'held' && n.card.heldCause === 'person' ? (words ? approvalWord(mine(n)) : 'Waiting') : n.state === 'failed' ? failedWord(recovered?.(n) ?? false) : WORD[n.state]);
 	/** nothing moves as state changes: every strip box reserves the width of the widest word IT can say (EnvRow `wordSlot`). The strip's approval
 	 *  word is always the short one ("Waiting"); "Needs your approval" stays in the title, the picker and the ask banner. */
-	const WORD_SLOT = [...new Set([...Object.values(WORD), 'Failed', 'Waiting', 'Deployed'].filter(Boolean))];
+	const WORD_SLOT = [...new Set([...Object.values(WORD), 'Failed', 'Waiting', 'Rolled back', 'Deployed'].filter(Boolean))];
 	/** the title says the full approval word the box shortens */
 	const longWord = (n: LaneNode) => (wordOf(n) === stripWord(n) ? '' : ' · ' + wordOf(n));
-	const stripWord = (n: LaneNode) => (n.state === 'held' && n.card.heldCause === 'person' ? 'Waiting' : n.state === 'failed' ? wordOf(n) : WORD[n.state] || (n.state === 'none' ? '' : 'Deployed'));
+	/** a calm place the controller rolled back less than a day ago (a place that is failing, held or in flight says that instead) */
+	const rolledBackNow = (n: LaneNode) => (n.state === 'behind' || n.state === 'newest') && !!rolledBack?.(n);
+	const stripWord = (n: LaneNode) => (rolledBackNow(n) ? 'Rolled back' : n.state === 'held' && n.card.heldCause === 'person' ? 'Waiting' : n.state === 'failed' ? wordOf(n) : WORD[n.state] || (n.state === 'none' ? '' : 'Deployed'));
 	/** a healthy box says "Deployed" quietly (the picker's word) so the reserved slot is not an empty tail */
 	/** a recovered failure (failed, every check OK again) says "Failed" in neutral ink beside its ring; failing now keeps the danger ink */
 	const inkOf = (n: LaneNode) => toneInk(n.state === 'failed' && !!recovered?.(n) ? 'recovered' : n.state);
-	const stripInk = (n: LaneNode) => (WORD[n.state] ? inkOf(n) : 'text-fg-subtle');
+	const stripInk = (n: LaneNode) => (rolledBackNow(n) ? toneInk('held') : WORD[n.state] ? inkOf(n) : 'text-fg-subtle');
 	const MARKED = new Set<NodeState>(['failed', 'stuck', 'held', 'deploying', 'checking', 'paused']);
 	const markOf = (n: LaneNode): EnvCell['mark'] =>
-		n.state === 'held' && n.card.heldCause === 'person' && mine(n) ? { state: 'approval-yours' } : MARKED.has(n.state) ? { state: (n.state === 'paused' ? 'held' : n.state) as 'failed' | 'stuck' | 'held' | 'deploying' | 'checking', recovered: n.state === 'failed' && !!recovered?.(n) } : undefined;
+		rolledBackNow(n) ? { state: 'held' } : n.state === 'held' && n.card.heldCause === 'person' && mine(n) ? { state: 'approval-yours' } : MARKED.has(n.state) ? { state: (n.state === 'paused' ? 'held' : n.state) as 'failed' | 'stuck' | 'held' | 'deploying' | 'checking', recovered: n.state === 'failed' && !!recovered?.(n) } : undefined;
 	const prodWorst = $derived(lane.prod.reduce<LaneNode | null>((b, n) => (!b || severityRank(n.state) < severityRank(b.state) ? n : b), null));
 
 	const STATE_NOUN: Record<NodeState, string> = { failed: 'failing', stuck: 'stuck', deploying: 'deploying', checking: 'checking', paused: 'paused', held: 'held', behind: '', newest: '', none: '' };
@@ -173,7 +178,7 @@
 	const SITE_STATE: Record<NodeState, SiteState> = { failed: 'failed', stuck: 'stuck', deploying: 'deploying', checking: 'checking', paused: 'held', held: 'held', behind: 'done', newest: 'done', none: 'notaffected' };
 	const siteName = (n: LaneNode) => (n.card.site && n.card.site !== 'default' ? n.card.site : n.tier === 'prod' ? (splitEnvName(n.env).place ?? n.env) : n.env);
 	/* the picker row speaks as the Change page's does: the state word, then the currency ("Deployed · 2 builds behind") */
-	const siteWord = (n: LaneNode) => wordOf(n) || (noRel(n) ? 'No releases' : 'Deployed');
+	const siteWord = (n: LaneNode) => wordOf(n) || (rolledBackNow(n) ? 'Rolled back' : noRel(n) ? 'No releases' : 'Deployed');
 	const siteDetail = (n: LaneNode) => (noRel(n) || n.state === 'deploying' || n.state === 'checking' || n.state === 'paused' ? undefined : n.behind > 0 ? lagLabel({ builds: n.behind }) : 'Up to date');
 	/** the age a box prints: a failed place's is when its failure began, every other state's the deploy's */
 	const asideOf = (n: LaneNode): string | undefined => {

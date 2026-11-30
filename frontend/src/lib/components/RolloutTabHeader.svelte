@@ -38,7 +38,7 @@
 	import { href } from '$lib/paths';
 	import { UndoOutline, PlaySolid } from 'flowbite-svelte-icons';
 	import RolloutHeaderFlows from './RolloutHeaderFlows.svelte';
-	import { failureRecovered } from '$lib/components/new/data';
+	import { failureRecovered, stepPausedAt } from '$lib/components/new/data';
 	import { rolloutPath } from '$lib/source-dashboard';
 	import { changePathForRollout } from '$lib/version-utils';
 	import { rolloutStateChip, type StateChipRole } from '$lib/view-models/rollout-state-chip';
@@ -115,8 +115,12 @@
 
 	const latest = $derived(rollout?.status?.history?.[0]);
 	const build = $derived(latest ? getDisplayVersion(latest.version) : null);
+	/** a canary step waits for a person: the pill reads Paused on every tab, as on the Overview (`stepPausedOf`, read from the fleet source: no fetch per tab) */
+	const stepPaused = $derived(
+		!!rollout && latest?.bakeStatus === 'Deploying' && stepPausedAt(rolloutPath(page.params.cluster ?? '', page.params.namespace ?? '', page.params.name ?? name))
+	);
 	const chip = $derived(
-		chipOverride !== undefined ? chipOverride : latest ? rolloutStateChip(latest.bakeStatus, latest, failingNow) : null
+		chipOverride !== undefined ? chipOverride : latest ? rolloutStateChip(latest.bakeStatus, latest, failingNow, stepPaused) : null
 	);
 	const stuck = $derived(detectStuck(rollout, { now: $now }));
 	/**
