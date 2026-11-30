@@ -33,10 +33,10 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		stub();
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
-		await waitFor(() => expect(rollups()[1]).toContain('failed'), { timeout: 10_000 });
-		// the banner owns the adverse count: the Deploys header says only the count, the day card inks the failing part
-		expect(rollups()[0]).toBe('214 deploys');
-		for (const r of [...document.querySelectorAll('[data-rollup]')].slice(1, 2)) {
+		await waitFor(() => expect(rollups()[0]).toContain('failed'), { timeout: 10_000 });
+		// the facts row states the count (colour only on failed), the day card inks the failing part
+		expect(document.querySelector('[data-act-facts]')?.textContent?.replace(/\s+/g, ' ')).toMatch(/^ ?214 deploys/);
+		for (const r of [...document.querySelectorAll('[data-rollup]')].slice(0, 1)) {
 			expect(part(r, /\d+ failing/).className).toContain('text-danger');
 			expect(part(r, /\d+ failed/).className).not.toContain('text-danger');
 		}
@@ -45,7 +45,7 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		stub();
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
-		await waitFor(() => expect(rollups()[1]).toContain('failed'), { timeout: 10_000 });
+		await waitFor(() => expect(rollups()[0]).toContain('failed'), { timeout: 10_000 });
 		const verb = (app: string) => [...document.querySelectorAll('.fr-in')].filter((r) => r.querySelector('.fr-nm')?.textContent === app).map((r) => r.querySelector('.fr-v')!).find((v) => v.textContent === 'failed its health check');
 		for (const app of ['catalog-api', 'search-indexer']) {
 			expect(verb(app)).toBeTruthy();
@@ -59,8 +59,8 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		await loaded();
 		await new Promise((r) => setTimeout(r, 1000));
 		/* 214: search-indexer carries one build newer than its failed prod head (live in dev and staging), two more deploys in the window */
-		expect(rollups()[0]).toBe('214 deploys');
-		expect(rollups()[1]).toBe('47 deploys');
+		expect(document.querySelector('[data-act-facts]')?.textContent?.replace(/\s+/g, ' ')).toMatch(/^ ?214 deploys/);
+		expect(rollups()[0]).toBe('47 deploys');
 	});
 	test('before the fleet health checks answer, failed rows stay neutral instead of turning red and back', async () => {
 		stub({ hold: true });
@@ -75,8 +75,8 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		stub({ fail: true });
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
-		await waitFor(() => expect(rollups()[1]).toContain('failing'), { timeout: 10_000 });
-		expect(rollups()[1]).not.toContain(' failed');
+		await waitFor(() => expect(rollups()[0]).toContain('failing'), { timeout: 10_000 });
+		expect(rollups()[0]).not.toContain(' failed');
 		const rows = failedVerbs();
 		expect(rows.length).toBeGreaterThan(0);
 		for (const v of rows) expect(v.className).toContain('text-danger');
@@ -85,7 +85,7 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		stub();
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
-		await waitFor(() => expect(rollups()[1]).toContain('failed'), { timeout: 10_000 });
+		await waitFor(() => expect(rollups()[0]).toContain('failed'), { timeout: 10_000 });
 		const chipOf = (app: string) => {
 			const row = [...document.querySelectorAll('.fr-in')].find((r) => r.querySelector('.fr-nm')?.textContent === app && r.querySelector('.fr-v')?.textContent === 'failed its health check')!;
 			return row.querySelector('.fr-mk span.rounded-full')!.className;

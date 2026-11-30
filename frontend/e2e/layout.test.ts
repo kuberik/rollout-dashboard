@@ -8,6 +8,9 @@ import { test, expect, type Page } from '@playwright/test';
  *      A column (a `main` descendant at least 200 x 150 beside a sibling) whose width is unchanged while its container grew 25%+ fails.
  *   2. NO NEWSPAPER. A feed or list (`ul`, `ol`, `[role=list]`, `[data-feed]`) of 4+ item rows (each 240px+ wide) is ONE column: all its items share one left edge.
  *   3. THE PAGE SCALES. The widest block of `main` takes 85%+ of `main` at every width (no max-w on a page body).
+ *   4. NO RAIL AT 1440 (2026-11-30, /activity showed a 3fr/2fr side card at 1440 that rules 1-3 missed: a fr-based rail grows with the screen, so it passes the
+ *      1920 vs 3840 comparison). At 1440 there is no `aside`, and no two columns of UNEQUAL width side by side (the narrower under 75% of the wider). Equal fluid
+ *      columns are fine; so are `data-layout=sections|grid|canvas`.
  *
  * Clarified 2026-11-30 (Luka, on Home): different SECTIONS may sit side by side as equal, fluid columns that grow with the screen; ONE list or feed is never split
  * into columns; there is never a fixed-width rail. A container of side-by-side sections is marked `data-layout="sections"`: its children must each GROW between 1920 and
@@ -19,10 +22,10 @@ import { test, expect, type Page } from '@playwright/test';
  *
  * Routes come from the mock server's own links, so a renamed mock app does not break the test. `owner` marks a page another lane is rebuilding.
  */
-const WIDTHS = [1920, 2560, 3840] as const;
+const WIDTHS = [1440, 1920, 2560, 3840] as const;
 
-type Col = { key: string; w: number; cw: number; tag: string; label: string };
-type Measure = { sections: Col[]; cols: Col[]; split: { key: string; label: string; lefts: number[]; n: number }[]; mainW: number; contentW: number };
+type Col = { key: string; w: number; cw: number; tag: string; label: string; inSections?: boolean };
+type Measure = { sections: Col[]; cols: Col[]; asides: string[]; siblingsW: { label: string; widths: number[] }[]; split: { key: string; label: string; lefts: number[]; n: number }[]; mainW: number; contentW: number };
 
 async function measure(page: Page): Promise<Measure> {
 	return page.evaluate(() => {
@@ -49,6 +52,8 @@ async function measure(page: Page): Promise<Measure> {
 			for (const k of Array.from(el.children)) if (visible(k)) sections.push({ key: keyOf(k), w: k.getBoundingClientRect().width, cw, tag: k.tagName.toLowerCase(), label: labelOf(k) });
 		}
 		const cols: Col[] = [];
+		const siblingsW: { label: string; widths: number[] }[] = [];
+		const asides = Array.from(main.querySelectorAll('aside')).filter((el) => !opted(el) && visible(el) && el.getBoundingClientRect().width >= 200).map(labelOf);
 		for (const el of Array.from(main.querySelectorAll('*'))) {
 			if (opted(el) || !visible(el)) continue;
 			const cs = getComputedStyle(el);
@@ -66,6 +71,7 @@ async function measure(page: Page): Promise<Measure> {
 			if (!side) continue;
 			const cw = el.getBoundingClientRect().width;
 			big.forEach((k, i) => cols.push({ key: keyOf(k), w: rects[i].width, cw, tag: k.tagName.toLowerCase(), label: labelOf(k) }));
+			if (!el.closest('[data-layout=sections]')) siblingsW.push({ label: labelOf(el), widths: rects.map((r) => r.width) });
 		}
 		const split: Measure['split'] = [];
 		for (const el of Array.from(main.querySelectorAll('ul, ol, [role=list], [data-feed]'))) {
@@ -83,7 +89,7 @@ async function measure(page: Page): Promise<Measure> {
 			const r = el.getBoundingClientRect();
 			if (r.height > 60) contentW = Math.max(contentW, r.width);
 		}
-		return { sections, cols, split, mainW, contentW };
+		return { sections, cols, asides, siblingsW, split, mainW, contentW };
 	});
 }
 
@@ -120,6 +126,15 @@ function violations(m: Map<number, Measure>): string[] {
 	}
 	// 2. no newspaper
 	for (const w of WIDTHS) for (const s of m.get(w)!.split) failures.push(`list ${s.label} (${s.n} items) splits into ${s.lefts.length} columns at ${w}`);
+	// 4. no rail at 1440: an aside, or two unequal columns side by side
+	const small = m.get(1440);
+	if (small) {
+		for (const a of small.asides) failures.push(`aside ${a} at 1440: below 1920 a page is ONE column (no side rail)`);
+		for (const s of small.siblingsW) {
+			const lo = Math.min(...s.widths), hi = Math.max(...s.widths);
+			if (lo < hi * 0.75) failures.push(`side column at 1440 in ${s.label}: ${s.widths.map(Math.round).join(' / ')}px (a rail; equal fluid columns only)`);
+		}
+	}
 	// 3. the page scales
 	for (const w of WIDTHS) {
 		const x = m.get(w)!;
@@ -152,6 +167,20 @@ test('fixture (fail): a fixed-width aside beside a main column', async ({ page }
 test('fixture (fail): sections marked data-layout="sections" with one fixed child', async ({ page }) => {
 	const html = `<div data-layout="sections" style="display:grid;grid-template-columns:1fr 400px;gap:16px"><section class="box"></section><section class="box"></section></div>`;
 	expect((await fixture(page, html)).join('\n')).toMatch(/does not grow/);
+});
+test('fixture (fail): a fr-based 3fr/2fr rail passes the 1920-vs-3840 rule but fails at 1440 (the /activity case)', async ({ page }) => {
+	const html = `<div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px"><div class="box"></div><div class="box"></div></div>`;
+	const out = (await fixture(page, html)).join('\n');
+	expect(out).toMatch(/side column at 1440/);
+	expect(out).not.toMatch(/fixed-width column/);
+});
+test('fixture (fail): an aside at 1440', async ({ page }) => {
+	const html = `<div class="box">main</div><aside class="box" style="min-height:200px"></aside>`;
+	expect((await fixture(page, html)).join('\n')).toMatch(/aside .* at 1440/);
+});
+test('fixture (pass): two equal columns at 1440', async ({ page }) => {
+	const html = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="box"></div><div class="box"></div></div>`;
+	expect(await fixture(page, html)).toEqual([]);
 });
 test('fixture (fail): one list split into columns', async ({ page }) => {
 	const html = `<ul style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr">${rows(8)}</ul>`;
