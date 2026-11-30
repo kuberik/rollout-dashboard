@@ -1078,9 +1078,10 @@ lib/components/new/rollouts-page.ts	code	Roll back
 lib/components/new/rollouts-page.ts	code	Rolled back
 lib/components/new/Rollouts.svelte	text	… app …
 lib/components/new/Rollouts.svelte	code	… at rest
+lib/components/new/Rollouts.svelte	code	… failing
 lib/components/new/Rollouts.svelte	code	… held
+lib/components/new/Rollouts.svelte	code	… in flight
 lib/components/new/Rollouts.svelte	text	… is itself waiting on …
-lib/components/new/Rollouts.svelte	code	… moving
 lib/components/new/Rollouts.svelte	code	… waiting
 lib/components/new/Rollouts.svelte	code	0 rollouts
 lib/components/new/Rollouts.svelte	title	All rollouts

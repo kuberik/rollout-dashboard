@@ -248,7 +248,9 @@ export function rolloutsList(hs: HomeState, o: { settled?: boolean } = {}): Roll
 	const yours = P.attention.filter((a) => a.row.group !== 'failed').map((a) => strandRow(a.row, hs));
 	const by = new Map(P.groups.map((g) => [g.key, g.rows] as const));
 	const waiting = [...yours, ...(by.get('waiting') ?? [])];
-	const groups = ([['failing', failing], ['moving', by.get('moving') ?? []], ['waiting', waiting], ['held', by.get('held') ?? []]] as [GroupKey, StrandRow[]][])
+	/* a held row names what holds it; the release condition is the gate's detail (Gates tab), not repeated row after row here (AD ship r1: 5 of 7 rows said it) */
+	const held = (by.get('held') ?? []).map((r) => ({ ...r, rest: '' }));
+	const groups = ([['failing', failing], ['moving', by.get('moving') ?? []], ['waiting', waiting], ['held', held]] as [GroupKey, StrandRow[]][])
 		.filter(([, g]) => g.length).map(([key, g]) => ({ key, word: GROUP_WORD[key], rows: g }));
 	return { ...P, attention: [], groups, counts: { ...P.counts, waiting: waiting.length, failing: failing.length } };
 }

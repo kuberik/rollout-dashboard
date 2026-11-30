@@ -66,12 +66,20 @@
 	});
 	const F = $derived(filterList(P, f));
 	/* zero terms are dropped everywhere; a rollup is never empty ("0 rollouts" when nothing matches) */
+	const nFailing = $derived((F.counts.failing ?? 0) + (P.banner ? 1 : 0));
+	/* the strand track is as wide as the longest strand on the page (MiniPipeline xs: (n - 1) x 22 + 10, folded past 10 nodes), so the sentence follows the strand */
+	const strandW = $derived.by(() => {
+		const n = Math.min(10, Math.max(2, ...P.groups.flatMap((g) => g.rows.map((r) => r.nodes.length)), ...P.rest.map((r) => r.nodes?.length ?? 0)));
+		return (n - 1) * 22 + 10;
+	});
 	const allRollup = $derived.by(() => {
-		/* waiting and held fold on a phone (the group headers below repeat them), so "38 at rest" never wraps alone onto a second line */
 		const parts: (string | { text: string; fold?: boolean; ink?: 'danger' })[] = [
-			...(F.counts.moving ? [`${F.counts.moving} moving`] : []),
+			/* the banner's lead counts with the list's Also failing rows; the rollup speaks the group words; a phone keeps failing, held and at rest
+			   (in flight and waiting fold there: their group headers sit just below; SectionHeader never folds the last part) */
+			...(nFailing ? [{ text: `${nFailing} failing`, ink: 'danger' as const }] : []),
+			...(F.counts.moving ? [{ text: `${F.counts.moving} in flight`, fold: true }] : []),
 			...(F.counts.waiting ? [{ text: `${F.counts.waiting} waiting`, fold: true }] : []),
-			...(F.counts.held ? [{ text: `${F.counts.held} held`, fold: true }] : []),
+			...(F.counts.held ? [`${F.counts.held} held`] : []),
 			...(F.counts.rest ? [`${F.counts.rest} at rest`] : [])
 		];
 		return parts.length ? parts : ['0 rollouts'];
@@ -89,7 +97,7 @@
 			</div>
 		{/if}
 
-		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list>
+		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list style:--lr-strand="{strandW}px">
 			<SectionHeader title="All rollouts" icon={GridOutline} rollup={allRollup} />
 			{#if P.groups.length || P.rest.length}
 				<div class="mb-4"><RolloutFilters {P} filter={f} onchange={setFilter} /></div>
