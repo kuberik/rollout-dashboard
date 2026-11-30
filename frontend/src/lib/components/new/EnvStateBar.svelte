@@ -16,7 +16,7 @@
 	const FILL: Record<string, string | undefined> = { f: TONE.failed.solid, w: TONE.held.solid, m: TONE.deploying.solid };
 </script>
 
-<p class="et-state t-meta">
+<p class="et-state">
 	<span class="et-mk">
 		{#if tile.mark === 'rest'}<StatusMark state="newest" />
 		{:else if tile.mark === 'approval-yours'}<StatusMark state="approval" tone="held" />
@@ -32,8 +32,9 @@
 </div>
 
 <style>
-	.et-state { display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; min-width: 0; line-height: 20px; color: var(--k-fg-muted); }
-	.et-mk { width: 16px; height: 20px; display: inline-grid; place-items: center; flex: none; }
+	/* film treatment (ship-envs 2026-11-30): the state counts at the film's state-word size, 16px, on the 16px mark column */
+	.et-state { display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; min-width: 0; font-size: 16px; line-height: 24px; color: var(--k-fg-muted); }
+	.et-mk { width: 16px; height: 24px; display: inline-grid; place-items: center; flex: none; }
 	.et-lead { font-weight: 500; }
 	.et-rest { min-width: 0; }
 	.et-bar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--k-subtle); }

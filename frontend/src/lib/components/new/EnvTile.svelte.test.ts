@@ -11,14 +11,15 @@ const tile = (places: number, apps: number) =>
 		regions: { cells: [], healthy: 0, held: null }
 	}) as unknown as Tile;
 
+/* ship-envs 2026-11-30 (film treatment): the tile header counts apps only; the state line under it counts places */
 describe('environment tile header count', () => {
-	test('one place and one app read in the singular', () => {
+	test('one app reads in the singular', () => {
 		const { container } = render(EnvTile, { tile: tile(1, 1) });
 		const t = container.querySelector('.et-cnt')?.textContent ?? '';
-		expect(t).toBe('1 place · 1 app');
+		expect(t).toBe('1 app');
 	});
-	test('several read in the plural', () => {
+	test('several apps read in the plural', () => {
 		const { container } = render(EnvTile, { tile: tile(3, 2) });
-		expect(container.querySelector('.et-cnt')?.textContent).toBe('3 places · 2 apps');
+		expect(container.querySelector('.et-cnt')?.textContent).toBe('2 apps');
 	});
 });

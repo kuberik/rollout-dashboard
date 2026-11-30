@@ -45,7 +45,7 @@ export function stateLine(t: { places: number; failing: number; /** of the faile
 	if (t.failing) return { lead: { text: failedInkParts(t.failing, recovered)[0].text, ink: live ? (TONE.failed.hue as Ink) : 'muted' }, parts, mark: 'failed', ...(live ? {} : { recovered: true }) };
 	if (t.waiting) return { lead: { ...parts.shift()!, ink: TONE.held.hue as Ink }, parts, mark: t.yours ? 'approval-yours' : 'approval' };
 	if (t.moving) return { lead: { ...parts.shift()!, ink: TONE[mv].hue as Ink }, parts, mark: mv }; /* the word's ink is the mark's tone: "2 checking" is progress yellow beside the yellow clock, "2 deploying" active blue */
-	return { lead: { text: `All ${t.places} healthy`, ink: 'muted' }, parts: [], mark: 'rest' };
+	return { lead: { text: t.places === 1 ? '1 healthy' : `All ${t.places} healthy`, ink: 'muted' }, parts: [], mark: 'rest' };
 }
 
 /** a proportional bar's segments, in order (failing · waiting · deploying · healthy); zero segments are dropped */

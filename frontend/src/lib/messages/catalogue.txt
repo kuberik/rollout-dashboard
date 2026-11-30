@@ -957,6 +957,7 @@ lib/components/new/environments-page.ts	code	… held · … failed the bake
 lib/components/new/environments-page.ts	code	… waiting
 lib/components/new/environments-page.ts	code	… waiting for …
 lib/components/new/environments-page.ts	code	…: …, … waiting, … …, … healthy
+lib/components/new/environments-page.ts	code	1 healthy
 lib/components/new/environments-page.ts	code	All … healthy
 lib/components/new/environments-page.ts	code	in progress
 lib/components/new/environments-page.ts	code	rolled back
@@ -994,7 +995,6 @@ lib/components/new/EnvTile.svelte	text	… healthy
 lib/components/new/EnvTile.svelte	text	… held
 lib/components/new/EnvTile.svelte	text	Last deploy
 lib/components/new/EnvTile.svelte	text	No deploys yet
-lib/components/new/EnvTile.svelte	text	Nothing arriving
 lib/components/new/Facia.svelte	code	… is … build… behind the newest
 lib/components/new/Facia.svelte	code	… of … prod regions
 lib/components/new/Facia.svelte	code	… of … regions

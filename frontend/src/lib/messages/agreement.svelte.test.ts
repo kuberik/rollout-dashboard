@@ -36,7 +36,7 @@ const PAGES: Array<[string, unknown]> = [
 async function mount(Comp: unknown, payload = fleet()) {
 	vi.stubGlobal('fetch', vi.fn(respond(payload)));
 	const r = render(WithQueryClient, { props: { component: Comp as any } });
-	await waitFor(() => expect(screen.getAllByText(/alpha-app|r1aaaaa|invoice-api|checkout-edge|\d+ places? · \d+ apps?/i).length).toBeGreaterThan(0), {
+	await waitFor(() => expect(screen.getAllByText(/alpha-app|r1aaaaa|invoice-api|checkout-edge|\d+ places? · \d+ apps?|^\d+ apps?$/i).length).toBeGreaterThan(0), {
 		timeout: 5000
 	});
 	return r;

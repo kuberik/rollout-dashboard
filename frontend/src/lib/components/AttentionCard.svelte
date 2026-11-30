@@ -54,6 +54,8 @@
 		openHref,
 		openLabel = 'Open rollout',
 		note,
+		quiet = false,
+		appLead = false,
 		class: className = ''
 	}: {
 		model: AttentionModel;
@@ -83,6 +85,11 @@
 		openLabel?: string;
 		/** one quiet line under the fact: what else is true of this app here (a Failing card's newer build waiting upstream) */
 		note?: string;
+		/** the page already spends its one primary (a page-level banner above the band): Roll back draws outlined here (ship-envs 2026-11-30, FILM-READY #4) */
+		quiet?: boolean;
+		/** a page of one environment, where several cards can share one commit title: the card leads with the APP at the film's name size (21/600)
+		 * and the commit title drops to the line under it, wrapping (ship-envs AD r1 #1, 2026-11-30). Off everywhere else. */
+		appLead?: boolean;
 		class?: string;
 	} = $props();
 	/* a failure's age counts against the live clock, the banners' rule: one failure, one age */
@@ -134,9 +141,9 @@
 					<ApproveButton target={approve} fallbackHref={approveFallbackHref} class="btn btn-primary" icon />
 				{:else if a.key === 'rollback'}
 					{#if ownedReason}
-						<button type="button" disabled title={ownedReason} class="btn {a.primary ? 'btn-primary' : 'btn-secondary'}" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</button>
+						<button type="button" disabled title={ownedReason} class="btn {a.primary && !quiet ? 'btn-primary' : 'btn-secondary'}" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</button>
 					{:else}
-						<a href={rollbackHref} class="btn {a.primary ? 'btn-primary' : 'btn-secondary'}" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</a>
+						<a href={rollbackHref} class="btn {a.primary && !quiet ? 'btn-primary' : 'btn-secondary'}" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</a>
 					{/if}
 				{:else if a.key === 'retry'}
 					<a href={retryActionHref(retryHref ?? href)} class="btn btn-secondary" data-action="retry"><PlaySolid class="h-4 w-4" aria-hidden="true" />Retry</a>
@@ -235,8 +242,13 @@
 	{:else}
 		<div class="flex flex-1 flex-col {compact ? 'gap-2.5 p-4' : 'gap-3.5 p-4 sm:p-5'}">
 			{@render status()}
-			{#if model.title}<h3 class="ac-title text-fg">{model.title}</h3>{/if}
-			{#if !compact}
+			{#if appLead}
+				<h3 class="ac-app flex min-w-0 items-center gap-3 text-fg" data-app-lead><AppGlyph name={id.name} size={24} class="shrink-0" /><span class="min-w-0 [overflow-wrap:anywhere]">{id.name}</span></h3>
+				{#if model.title || (id.person && !id.you)}
+					<p class="t-meta min-w-0 text-fg-muted">{#if model.title}<span class="[overflow-wrap:anywhere]">{model.title}</span>{/if}{#if id.ref}{' '}<span class="t-code">{id.ref}</span>{/if}{#if id.person && !id.you}<span class="text-fg-subtle">{model.title ? ' · ' : ''}{id.person}</span>{/if}</p>
+				{/if}
+			{:else if model.title}<h3 class="ac-title text-fg">{model.title}</h3>{/if}
+			{#if !compact && !appLead}
 				<div class="t-meta flex min-w-0 items-center gap-2 text-fg-subtle">
 					<AppGlyph name={id.name} size={20} class="shrink-0" /><b class="truncate font-medium text-fg-muted">{id.name}</b>{#if id.ref}<span class="t-code shrink-0">{id.ref}</span>{/if}{#if id.person && !id.you}<span aria-hidden="true">·</span><span class="inline-flex min-w-0 items-center gap-1.5"><Avatar name={id.person} size={16} /><span class="truncate">{id.person}</span></span>{/if}
 				</div>
@@ -268,8 +280,9 @@
 	.ac-fig { font-size: 32px; line-height: 40px; }
 	.ac-fig--lead { font-size: 40px; line-height: 48px; }
 	.ac-title { font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -0.012em; }
+	.ac-app { font-size: 21px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 	@media (max-width: 639px) {
-		.ac-title { font-size: 17px; line-height: 24px; }
+		.ac-title { font-size: 17px; line-height: 24px; } .ac-app { font-size: 18px; line-height: 24px; }
 		.ac-fig, .ac-fig--lead { font-size: 32px; line-height: 36px; }
 		.ac-act { width: 100%; }
 		.ac-act :global(.btn) { flex: 1; height: 44px; }

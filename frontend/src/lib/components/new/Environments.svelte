@@ -44,7 +44,7 @@
 							{#each P.arrivals as a (a.key)}
 								<a class="arrtile" href={a.href} data-truth-kind="arrival" data-truth-app={a.app}>
 									<AppGlyph name={a.app} size={24} class="shrink-0" />
-									<span class="at-nm"><span class="at-app t-ui truncate">{a.app}</span><span class="at-sub t-meta truncate">{#if a.build}<span class="t-code-sm">{a.build}</span>{#if a.place}{' · '}{/if}{/if}{a.place}</span></span>
+									<span class="at-nm"><span class="at-app t-ui">{a.app}</span><span class="at-sub t-meta truncate">{#if a.build}<span class="t-code-sm">{a.build}</span>{#if a.place}{' · '}{/if}{/if}{a.place}</span></span>
 									<span class="at-age t-meta tabular-nums">{a.age}</span>
 								</a>
 							{/each}
@@ -60,7 +60,7 @@
 	.ev { container-type: inline-size; }
 	section { scroll-margin-top: 16px; }
 	/* the tile grid: Dev · Test · Staging in a row, Production full width under them (the wide tile spans every column) */
-	.envgrid { display: grid; gap: 16px; align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.envgrid { display: grid; gap: 16px; align-items: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.envgrid > :global(.wide) { grid-column: 1 / -1; }
 	/* QA #24: never a column more than there are tiles (two tiles fill the row; they do not leave an empty third column) */
 	.envgrid[data-n='1'] { grid-template-columns: minmax(0, 1fr); }
@@ -71,7 +71,7 @@
 	.arrtile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); }
 	.arrtile:hover { background: var(--k-hover); }
 	.at-nm { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
-	.at-app { color: var(--k-fg); font-weight: 500; }
+	.at-app { color: var(--k-fg); font-weight: 500; overflow-wrap: anywhere; }
 	.at-sub { color: var(--k-fg-subtle); }
 	.at-age { flex: none; color: var(--k-fg-subtle); }
 	.arrgrid[data-n='1'] { grid-template-columns: minmax(0, 1fr); }
@@ -86,5 +86,6 @@
 	@container (min-width: 1500px) { .arrgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 	@container (min-width: 2100px) { .arrgrid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 	@container (max-width: 899px) { .envgrid, .envgrid[data-n] { grid-template-columns: repeat(2, minmax(0, 1fr)); } .arrgrid, .arrgrid[data-n] { grid-template-columns: repeat(3, minmax(0, 1fr)); } .envgrid[data-n='1'], .arrgrid[data-n='1'] { grid-template-columns: minmax(0, 1fr); } .arrgrid[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-	@container (max-width: 599px) { .envgrid, .envgrid[data-n], .arrgrid, .arrgrid[data-n] { grid-template-columns: minmax(0, 1fr); } .arrcard { padding: 12px; } .arrtile { padding: 12px; } }
+	@container (max-width: 599px) { .envgrid, .envgrid[data-n], .arrgrid, .arrgrid[data-n] { grid-template-columns: minmax(0, 1fr); } .arrcard { padding: 0 16px; } .arrgrid { gap: 0; } .arrtile { padding: 12px 0; border: 0; border-radius: 0; background: none; } .arrtile + .arrtile { border-top: 1px solid var(--k-line-subtle); } }
+	/* ship-envs 2026-11-30: on a phone the arrivals are rows in the one card, not a stack of cards inside a card */
 </style>
