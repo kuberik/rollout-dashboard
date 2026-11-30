@@ -2411,7 +2411,8 @@ routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	deploy â€
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	deployed by
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	title	Deployment timeline
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	First deploy
-routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	code	Keeps up to â€¦
+routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	Healthy in
+routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	Last failure
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	code	no deploys
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	No deploys in this time range
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	no note recorded

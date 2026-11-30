@@ -1691,3 +1691,27 @@ describe('podValueLabel — the pod value is its distinguishing suffix (LOGOPEN 
 		expect(podValueLabel('odd-')).toBe('odd-');
 	});
 });
+
+// Ship lane tabs (coordinator follow-up, 2026-11-30): a short log is not a viewport-tall empty well.
+describe('LogsViewer: the pane fits its rows', () => {
+	test('a 3-line stream gets chrome + the 4-row floor, not the full console', async () => {
+		const { fitPaneHeight } = await import('./LogsViewer.svelte');
+		expect(fitPaneHeight(700, 120, 60, 80)).toBe(200);
+	});
+	test('rows taller than the floor size the well exactly', async () => {
+		const { fitPaneHeight } = await import('./LogsViewer.svelte');
+		expect(fitPaneHeight(700, 120, 300, 80)).toBe(420);
+	});
+	test('a long stream is capped at the full console (it scrolls and follows the tail there)', async () => {
+		const { fitPaneHeight } = await import('./LogsViewer.svelte');
+		expect(fitPaneHeight(700, 120, 13440, 80)).toBe(700);
+	});
+	test('rows read from the top of the well, not its bottom edge', async () => {
+		const { readFileSync } = await import('node:fs');
+		const { resolve } = await import('node:path');
+		const src = readFileSync(resolve(__dirname, 'LogsViewer.svelte'), 'utf8');
+		const open = src.slice(src.lastIndexOf('<div', src.indexOf('data-log-rows')), src.indexOf('data-log-rows'));
+		expect(open).toContain('justify-start');
+		expect(open).not.toContain('justify-end');
+	});
+});
