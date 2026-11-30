@@ -32,6 +32,16 @@ export const nodeHref = (n: LaneNode) => {
 	};
 	return c.href ?? rolloutPath(c.sourceCluster || '', c.ns, c.name);
 };
+/** a lane whose in-flight places with a paused canary step read `paused` (the product's word for a step waiting on a person), so the rollout page's own strip says what the /apps card, the app pill and its header chip say */
+export function pauseLane(lane: Lane, isPaused: (n: LaneNode) => boolean): Lane {
+	const fix = (n: LaneNode): LaneNode => (n.state === 'deploying' && isPaused(n) ? { ...n, state: 'paused' } : n);
+	const byTier: Lane['byTier'] = {};
+	for (const [t, ns] of Object.entries(lane.byTier)) byTier[t as Tier] = ns!.map(fix);
+	const stages = lane.stages.map(fix);
+	const prod = lane.prod.map(fix);
+	const lead = [...stages, ...prod].reduce<LaneNode | null>((b, n) => (!b || severityRank(n.state) < severityRank(b.state) ? n : b), null);
+	return { ...lane, byTier, stages, prod, lead, state: lead?.state ?? 'none' };
+}
 export function maskLane(a: TApp, lane: Lane): Lane {
 	const byHref = new Map(a.placeList.map((p) => [p.href, p]));
 	const fix = (n: LaneNode): LaneNode => {

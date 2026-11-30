@@ -687,6 +687,7 @@ lib/components/new/app/app-model.ts	code	On the newest build
 lib/components/new/app/app-model.ts	code	Pinned to …
 lib/components/new/app/app-model.ts	code	Releases when the pin is cleared
 lib/components/new/app/app-model.ts	code	Rolled back
+lib/components/new/app/app-model.ts	code	ROLLED BACK
 lib/components/new/app/app-model.ts	code	The bake clock restarts when the check is Healthy again
 lib/components/new/app/app-model.ts	code	Then … more … follow….
 lib/components/new/app/app-model.ts	code	Up to date
@@ -745,6 +746,7 @@ lib/components/new/apps-page.ts	code	… yours
 lib/components/new/Apps.svelte	title	At rest
 lib/components/new/Apps.svelte	title	In flight
 lib/components/new/Apps.svelte	text	Nothing needs attention.
+lib/components/new/Apps.svelte	code	Rolled back
 lib/components/new/Apps.svelte	aria-label	Service map
 lib/components/new/Apps.svelte	text	Service map
 lib/components/new/change-cards.ts	code	… of … regions
@@ -1401,6 +1403,7 @@ lib/view-models/activity-verb.ts	code	Rolled back
 lib/view-models/activity-verb.ts	code	was approved
 lib/view-models/activity-verb.ts	code	was pinned
 lib/view-models/activity-verb.ts	code	was promoted
+lib/view-models/app-state-word.ts	code	Rolled back
 lib/view-models/attention.ts	code	Needs your approval
 lib/view-models/attention.ts	code	of …${o.unit ?
 lib/view-models/attention.ts	code	over a … budget
@@ -2047,6 +2050,7 @@ lib/view-models/rollout-gates.ts	code	Pinned to … by …
 lib/view-models/rollout-gates.ts	code	starts …
 lib/view-models/rollout-gates.ts	code	to … until the pin is cleared
 lib/view-models/rollout-gates.ts	code	until …
+lib/view-models/rollout-state-chip.ts	code	A canary step waits for a person to continue
 lib/view-models/rollout-state-chip.ts	code	The new version is live; the bake clock is stopped while a health check is not healthy
 lib/view-models/skip-rule.ts	code	… lets
 lib/view-models/skip-rule.ts	code	… lets each rollout's held build through once.

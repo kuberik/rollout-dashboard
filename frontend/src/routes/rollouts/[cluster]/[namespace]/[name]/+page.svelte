@@ -14,7 +14,8 @@
 	import { heldChipLead, heldChipPhrase } from '$lib/view-models/held-chip';
 	import { approvalsQueryOptions } from '$lib/api/approvals';
 	import { approvedFactOf } from '$lib/view-models/history-approval';
-	import { kruiseStatusIsPreviousDeploy, freshestKruise, stepPausedOf } from '$lib/pipeline';
+	import { kruiseStatusIsPreviousDeploy, freshestKruise, stepPausedOf, kruiseRolloutsForRollout } from '$lib/pipeline';
+	import { pauseLane } from '$lib/components/new/apps-lane';
 	import { sourceDashboardURL } from '$lib/source-dashboard';
 	import PartialDataNotice from '$lib/components/PartialDataNotice.svelte';
 	import ReleaseSourceNotice from '$lib/components/ReleaseSourceNotice.svelte';
@@ -485,7 +486,10 @@
 			gateContext,
 			(r) => contractHoldsForRollout(providerNetwork, r)
 		);
-		return buildLanes(cards)[0] ?? null;
+		const lane = buildLanes(cards)[0] ?? null;
+		const ks = (data.kustomizations?.items ?? []) as Kustomization[];
+		const krs = (data.kruiseRollouts?.items ?? []) as KruiseRollout[];
+		return lane && krs.length ? pauseLane(lane, (n) => !!n.card.rollout && stepPausedOf(n.card.rollout, kruiseRolloutsForRollout(n.card.rollout, ks, krs))) : lane;
 	});
 	/* the viewer's ring on the strip is only drawn where the viewer may approve: the per-rollout permission the Approve button uses (`permissions.approve === false` = no ring); unknown while loading keeps the ring (the fleet predicate already says an approval waits) */
 	const laneNodes = $derived(appLane ? [...appLane.stages, ...appLane.prod] : []);

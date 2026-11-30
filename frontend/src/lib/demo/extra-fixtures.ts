@@ -63,8 +63,10 @@ export const extraHelmHealthChecks = (ns: string, name: string): Obj | undefined
  * (the KruiseRollout and RolloutTests the Deployment pipeline draws) and the rollout's health checks, keyed by the rollout's
  * namespace. Each returns undefined for a namespace the fixture does not own, so every other route answers as before.
  */
-type OverviewHooks = { managed: (ns: string) => Obj[] | undefined; healthChecks: (ns: string) => Obj | undefined };
+type OverviewHooks = { managed: (ns: string) => Obj[] | undefined; healthChecks: (ns: string) => Obj | undefined; /** the fleet list's `kustomizations` + `kruiseRollouts` for the namespaces the fixture owns (what the hub serves, so /apps, /rollouts and the rollout page read one KruiseRollout) */ list?: () => { kustomizations: Obj[]; kruiseRollouts: Obj[] } };
 let overviewHooks: OverviewHooks | null = null;
 export const setExtraOverview = (h: OverviewHooks | null): void => void (overviewHooks = h);
+export const extraListKustomizations = (): Obj[] => overviewHooks?.list?.().kustomizations ?? [];
+export const extraListKruise = (): Obj[] => overviewHooks?.list?.().kruiseRollouts ?? [];
 export const extraManaged = (ns: string): Obj[] | undefined => overviewHooks?.managed(ns);
 export const extraOverviewHealthChecks = (ns: string): Obj | undefined => overviewHooks?.healthChecks(ns);

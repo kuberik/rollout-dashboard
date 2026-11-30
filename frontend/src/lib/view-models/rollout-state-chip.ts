@@ -27,7 +27,7 @@ export function rolloutStateChip(bakeStatus: string | null | undefined, hold?: B
 	const s = bakeStatus ?? undefined;
 	if (s === 'InProgress' && bakePaused(hold)) return { role: 'held', label: 'paused', title: 'The new version is live; the bake clock is stopped while a health check is not healthy' };
 	/* a Kruise canary step waiting for a person while the deploy is in flight: the product's own word for it is Paused */
-	if (s === 'Deploying' && stepPaused) return { role: 'held', label: 'paused', title: 'A canary step is paused, waiting for a person to continue' };
+	if (s === 'Deploying' && stepPaused) return { role: 'held', label: 'paused', title: 'A canary step waits for a person to continue' };
 	const role: StateChipRole =
 		s === 'Succeeded'
 			? 'ready'
