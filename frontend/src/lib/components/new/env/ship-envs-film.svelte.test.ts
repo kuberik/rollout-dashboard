@@ -52,12 +52,13 @@ describe('environments review fixes (ship-envs AD r1)', () => {
 		mark: 'rest', lead: { text: 'All 2 healthy', ink: 'muted' }, parts: [], calm: true, label: 'prod', arriving: { builds: 0, apps: [] },
 		last: { app: 'a-very-long-application-name-that-must-wrap', build: 'abc', age: '4m', word: null, you: false, author: null, href: '/x' },
 		regions: { cells: [], healthy: 12, held: null, waiting: { regions: 4, because: 'waiting for us-east-1' } } } as unknown as Tile;
-	it('the waiting fold comes before the healthy fold, and the footer keeps its label', () => {
+	it('the waiting fold comes before the healthy fold, and the footer names itself to a reader only', () => {
 		const { container } = render(EnvTile, { tile });
 		const folds = [...container.querySelectorAll('.et-region.more')].map((e) => e.textContent ?? '');
 		expect(folds[0]).toContain('waiting');
 		expect(folds[1]).toContain('healthy');
-		expect(container.querySelector('.et-lbl')?.textContent).toBe('Last deploy');
+		expect(container.querySelector('.et-ft .sr-only')?.textContent).toBe('Last deploy');
+		expect(container.querySelector('.et-ft [aria-hidden="true"]')).not.toBeNull();
 	});
 });
 

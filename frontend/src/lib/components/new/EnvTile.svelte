@@ -15,7 +15,7 @@
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import EnvStateBar from './EnvStateBar.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
-	import { ArrowRightOutline } from 'flowbite-svelte-icons';
+	import { ArrowRightOutline, ClockOutline } from 'flowbite-svelte-icons';
 	import { envTheme } from './rollout-view';
 	import { regionCellParts, regionRecovered, type EnvTile } from './environments-page';
 	import { plural } from './envs-model';
@@ -61,7 +61,7 @@
 	<footer class="et-ft">
 		{#if tile.last}
 			<span class="et-ftl t-meta">
-				<span class="et-lbl text-fg-subtle shrink-0">Last deploy</span><AppGlyph name={tile.last.app} size={20} class="shrink-0" /><span class="et-lapp text-fg-muted">{tile.last.app}</span>
+				<ClockOutline class="et-lbl h-4 w-4 shrink-0 text-fg-disabled" aria-hidden="true" /><span class="sr-only">Last deploy</span><AppGlyph name={tile.last.app} size={20} class="shrink-0" /><span class="et-lapp text-fg-muted">{tile.last.app}</span>
 				<span class="text-fg-subtle tabular-nums whitespace-nowrap">{tile.last.word ? `${tile.last.word} ` : ''}{tile.last.age}</span>
 			</span>
 		{:else}<span class="et-ftl t-meta text-fg-subtle">No deploys yet</span>{/if}
