@@ -289,6 +289,13 @@ lib/components/ChangeVersionModal.svelte	code	Why are you overriding the rules?
 lib/components/ChangeVersionModal.svelte	code	Why are you rolling back?
 lib/components/ChangeVersionModal.svelte	code	Why deploy this now?
 lib/components/ChangeVersionModal.svelte	text	You don't have access to this repository on GitHub.
+lib/components/charts/ActivityChart.svelte	text	… deploy …
+lib/components/charts/ActivityChart.svelte	text	… failed
+lib/components/charts/ActivityChart.svelte	text	… rolled back
+lib/components/charts/ActivityChart.svelte	aria-label	…: … deploy…{b.failed ? `, $… failed` : ''}{b.rolledBack ? `, $… rolled back` : ''}
+lib/components/charts/ActivityChart.svelte	aria-label	…. Use the arrow keys to read each bucket.
+lib/components/charts/ActivityChart.svelte	code	M…,…V…Q…,… …,…H…Q…,… …,…V…Z
+lib/components/charts/ActivityChart.svelte	code	the period before
 lib/components/charts/DeployBars.svelte	aria-label	…: … deploy…{ms.length ? `, $… marked` : ''}
 lib/components/charts/DeployBars.svelte	aria-label	…. Use the arrow keys to read each bucket.
 lib/components/charts/DeployBars.svelte	text	deploy … …
@@ -2102,25 +2109,17 @@ routes/activity/+page.svelte	code	… · … rolled back
 routes/activity/+page.svelte	code	… · … still going
 routes/activity/+page.svelte	code	… · all fine
 routes/activity/+page.svelte	code	… deploy…
-routes/activity/+page.svelte	code	… deploys failed
-routes/activity/+page.svelte	code	…, on ….
-routes/activity/+page.svelte	code	…… ago · …
-routes/activity/+page.svelte	code	…… failed
-routes/activity/+page.svelte	code	…… failed on …
-routes/activity/+page.svelte	code	…… rolled back to …
-routes/activity/+page.svelte	text	+ … more
-routes/activity/+page.svelte	code	all time
+routes/activity/+page.svelte	text	… failed … &nbsp;( … unresolved) …
+routes/activity/+page.svelte	text	… rolled back
 routes/activity/+page.svelte	code	at least … deploy…
 routes/activity/+page.svelte	text	Clear “ … ”
 routes/activity/+page.svelte	text	Clear all filters
 routes/activity/+page.svelte	aria-label	Deploy stats
 routes/activity/+page.svelte	text	Every version a rollout puts live shows up here, newest first.
-routes/activity/+page.svelte	label	In flight
 routes/activity/+page.svelte	code	In the last hour
-routes/activity/+page.svelte	label	Median to prod
+routes/activity/+page.svelte	text	median to prod
+routes/activity/+page.svelte	text	Most active
 routes/activity/+page.svelte	text	Nothing has deployed yet
-routes/activity/+page.svelte	text	Open rollout ›
-routes/activity/+page.svelte	label	Rolled back
 routes/activity/+page.svelte	label	Search deploys
 routes/activity/+page.svelte	placeholder	Search deploys or filter
 routes/activity/+page.svelte	text	Show … more
@@ -2130,14 +2129,8 @@ routes/activity/+page.svelte	code	the 6 hours before
 routes/activity/+page.svelte	code	the 7 days before
 routes/activity/+page.svelte	code	the day before
 routes/activity/+page.svelte	code	the hour before
-routes/activity/+page.svelte	code	the last 30 days
-routes/activity/+page.svelte	code	the last 6 hours
-routes/activity/+page.svelte	code	the last 7 days
-routes/activity/+page.svelte	code	the last day
-routes/activity/+page.svelte	code	the last hour
 routes/activity/+page.svelte	label	Time range
 routes/activity/+page.svelte	text	Try widening the window, or clearing one filter at a time.
-routes/activity/+page.svelte	code	vs … …
 routes/activity/+page.svelte	text	Widen to 30 days
 routes/activity/+page.svelte	text	Widen to all time
 routes/apps/[name]/+layout.svelte	label	App sections

@@ -69,9 +69,8 @@ describe('two history entries in the same second', () => {
 			window.removeEventListener('error', onError);
 		}
 		expect(errors.map(String).filter((s) => /each_key_duplicate|duplicate key/i.test(s))).toEqual([]);
-		// The chart drew, and each of the two failures has its own marker line.
-		expect(document.querySelector('.db svg')).not.toBeNull();
-		const markers = [...document.querySelectorAll('.db svg .db-marker')];
-		expect(markers.length).toBeGreaterThanOrEqual(2);
+		// The chart drew, and the failures are red segments inside their bar.
+		expect(document.querySelector('[data-activity-chart] svg')).not.toBeNull();
+		expect(document.querySelectorAll('[data-activity-chart] [data-seg="failed"]').length).toBeGreaterThanOrEqual(1);
 	});
 });
