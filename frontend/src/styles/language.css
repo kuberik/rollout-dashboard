@@ -50,6 +50,14 @@
 }
 
 @theme {
+	/* ── ONE RAIL BREAKPOINT (2026-11-30, Luka). Below 1920px viewport width
+	   (every MacBook, incl. 1728 on a 16") a page is one focal column with no
+	   sidebar. At 1920px and up a page MAY show a secondary rail of trimmed
+	   context, via the `rail:` variant (`hidden rail:block`, `rail:grid-cols-…`).
+	   Nothing important lives only in the rail. Never write a per-page media
+	   query for this; use `rail:`. */
+	--breakpoint-rail: 120rem;
+
 	--font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
