@@ -8,7 +8,7 @@
 	 * invented), the columns joined by one line as the Progress canvas (:1438 /apps/<app>/progress) joins its nodes. A column lists only the apps
 	 * that need a look there (failing, held with its cause, in progress); its healthy apps fold to "N healthy", which opens in place. A column
 	 * with nothing to look at is a compact node on the line, not an empty card.
-	 * Width: every column with rows gets at least 220px per unit of its weight (AD r5 E2); below that the line wraps once before Prod (r5: Prod's waves side by side on a second row), then every column stacks in flow order.
+	 * Width: every column with rows gets at least 180px per unit of its weight (AD r5 E2; 180, not 220, so the line wraps only below ~1700px of canvas: a wrapped row hands Dev/Staging the whole width, which would make them WIDER at 1920 than at 3840); below that the line wraps once before Prod (r5: Prod's waves side by side on a second row), then every column stacks in flow order.
 	 * Wide screens share the width (rows go one-line from 400px of column). No title: the top bar names the page (CLAUDE.md "a page title that
 	 * repeats the navbar is a duplicate"); the card header is the page's head. Composition is pipeline.ts (unit-tested).
 	 */
@@ -25,7 +25,7 @@
 	let { state: hs }: PageProps = $props();
 	const P = $derived(environmentsPipeline(hs));
 	const INK = { danger: 'text-danger', held: 'text-held' } as const;
-	const MIN = 220, NODE = 136, GAP = 24;
+	const MIN = 180, NODE = 136, GAP = 24;
 	/** AD r5 E2: a column's share of its row: 1 for up to two rows, growing to 2 at eight, so the long column gets the width to run its rows
 	    on one line and a short one stops being a wide empty box */
 	const weight = (n: number) => 1 + Math.min(1, Math.max(0, n - 2) / 6);
