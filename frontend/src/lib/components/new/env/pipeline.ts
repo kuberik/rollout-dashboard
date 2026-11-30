@@ -1,0 +1,201 @@
+/**
+ * THE ENVIRONMENTS PIPELINE (ship-envs-v2, 2026-11-30). Luka: "the page should be rethought: what it shows and how".
+ *
+ * The operator's question on /environments: "where along the line does something need a look?". On /envs/<name>: "what in THIS
+ * environment needs a look, and why?". Both pages answer with the same object: a column per environment in flow order (Dev → Test →
+ * Staging → Prod, Prod split into its real waves), listing only the apps that need a look there; the healthy ones fold to a count.
+ *
+ * Truth sources (nothing here keeps its own table):
+ *   - places, versions, waves  `placeHolds()` (data.ts): each place's tier, site label, state and `wave` (`buildTopology`, sites-waves.ts,
+ *                              the controller's Environment wave/leader fields). A wave column exists only when some app's prod topology has
+ *                              more than one wave (`wave.multi`); waves are never invented. A one-site prod app is wave 1 of its own topology.
+ *   - state word and tone      `app-state-word.ts` (`appKeyOf` / `STATE_WORD`), the word the /apps card and the app header print.
+ *   - hold cause               `heldCauses()` (data.ts), the Rollouts page's grouping, worded by `heldBy()` ("Held by payments-svc").
+ * Pure, so it is unit-tested (pipeline.test.ts); the .svelte files only draw.
+ */
+import { appKeyOf, stateKeyOf, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
+import { heldBy } from '$lib/view-models/window-words';
+import { siteKey } from '$lib/view-models/regions';
+import type { MarkSiteState } from '$lib/view-models/wave-mark';
+import { failedWord, approvalWord } from '../state-words';
+import { apps, placeHolds, heldCauses, failureRecoveredNow, environments, rollouts, rowsOf, TIERS, TIER_NAME, type HomeState, type TierKey, type PlaceHold, type TRow } from '../data';
+import { bannerOf, type BannerModel } from '../rollouts-page';
+import { byFailRank, runwayRow } from '../rollout-view';
+import { plural } from '../envs-model';
+
+/** what a row needs from the reader: `failing` (failed, stuck), `held` (held, waiting, rolled back), `moving` (deploying, checking, paused), `healthy` */
+export type Look = 'failing' | 'held' | 'moving' | 'healthy';
+export const LOOK_OF: Record<StateKey, Look> = { failed: 'failing', stuck: 'failing', approval: 'held', held: 'held', rolledBack: 'held', deploying: 'moving', paused: 'moving', checking: 'moving', rest: 'healthy' };
+/** StatusMark's state for a key (a rule hold, a paused bake and a fresh rollback share the held pause; an approval is the person mark) */
+export const MARK_OF: Record<StateKey, 'failed' | 'stuck' | 'approval' | 'held' | 'deploying' | 'checking' | 'newest'> = { failed: 'failed', stuck: 'stuck', approval: 'approval', held: 'held', rolledBack: 'held', paused: 'held', deploying: 'deploying', checking: 'checking', rest: 'newest' };
+const SITE_OF: Record<StateKey, MarkSiteState> = { failed: 'failed', stuck: 'stuck', approval: 'approval', held: 'held', rolledBack: 'held', paused: 'held', deploying: 'deploying', checking: 'checking', rest: 'done' };
+
+export type Site = { label: string; key: StateKey; state: MarkSiteState; recovered: boolean };
+export type AppLine = {
+	app: string;
+	/** the rollout of the place that sets the row's state (where the operator acts), else the app page */
+	href: string;
+	key: StateKey; look: Look;
+	/** ONE word from app-state-word ("Failing", "Held", "Waiting", "Deploying"…); a failure whose checks are OK again reads "Failed" */
+	word: string;
+	/** the hold, in the product's words ("Held by payments-svc", "Held by Business Hours Only", "Waiting for approval"); null otherwise */
+	cause: string | null;
+	version: string | null;
+	recovered: boolean;
+	/** the app's named sites here (only when it runs in more than one), each with its own mark */
+	sites: Site[];
+};
+
+const keyOfPlace = (p: PlaceHold): StateKey => stateKeyOf(p.state, p.bakePaused, p.rolledBack);
+const RANK: StateKey[] = ['failed', 'stuck', 'approval', 'held', 'rolledBack', 'deploying', 'paused', 'checking', 'rest'];
+const LOOK_RANK: Look[] = ['failing', 'held', 'moving', 'healthy'];
+
+/** the hold cause of each place, keyed `app|tier|site`, from the Rollouts page's own grouping */
+export function causeIndex(hs: HomeState): Map<string, string> {
+	const m = new Map<string, string>();
+	for (const h of heldCauses(hs)) {
+		const word = h.cause === 'Waiting for approval' ? approvalWord(false) : heldBy(h.cause);
+		for (const r of h.rows) for (const g of r.regions?.length ? r.regions : [r.where ?? r.tier]) m.set(`${r.app}|${r.tier}|${g}`, word);
+	}
+	return m;
+}
+
+/** one app's line from its places in one column (an environment, a wave, or one region) */
+export function appLine(app: string, places: PlaceHold[], causes: Map<string, string>): AppLine {
+	const key = appKeyOf(places);
+	const lead = [...places].sort((a, b) => RANK.indexOf(keyOfPlace(a)) - RANK.indexOf(keyOfPlace(b)))[0];
+	const recovered = (key === 'failed') && places.filter((p) => keyOfPlace(p) === 'failed').every((p) => failureRecoveredNow(p.href));
+	const word = key === 'rest' ? 'Deployed' : key === 'failed' ? failedWord(recovered) : STATE_WORD[key];
+	const cause = key === 'held' || key === 'approval' ? (places.filter((p) => keyOfPlace(p) === key).map((p) => causes.get(`${app}|${p.tier}|${p.label}`)).find(Boolean) ?? null) : null;
+	const named = places.filter((p) => siteKey(p.label) !== 'default');
+	const sites = named.length > 1 ? named.map((p) => { const k = keyOfPlace(p); return { label: p.label, key: k, state: SITE_OF[k], recovered: k === 'failed' && failureRecoveredNow(p.href) }; }) : [];
+	return { app, href: lead?.href ?? `/apps/${app}`, key, look: LOOK_OF[key], word, cause, version: lead?.deployedBuild ?? null, recovered, sites };
+}
+
+/** needs-a-look first (failing, held, moving), each by state then name */
+export const byLook = (a: AppLine, b: AppLine): number => LOOK_RANK.indexOf(a.look) - LOOK_RANK.indexOf(b.look) || RANK.indexOf(a.key) - RANK.indexOf(b.key) || a.app.localeCompare(b.app);
+
+export type CountPart = { text: string; ink: 'danger' | 'held' | null };
+/** "3 failing · 4 held · 2 deploying · 42 healthy": apps, by what they need; only the failing and held parts carry ink */
+export function countParts(lines: readonly AppLine[]): CountPart[] {
+	const n = (l: Look) => lines.filter((x) => x.look === l).length;
+	const live = lines.filter((x) => x.look === 'failing' && !x.recovered).length, rec = n('failing') - live;
+	const moving = lines.filter((x) => x.look === 'moving');
+	const kinds = new Set(moving.map((x) => x.key));
+	const mv = kinds.size === 1 ? STATE_WORD[[...kinds][0] as 'deploying'].toLowerCase() : 'in progress';
+	const out: CountPart[] = [];
+	if (live) out.push({ text: `${live} ${failedWord(false).toLowerCase()}`, ink: 'danger' });
+	if (rec) out.push({ text: `${rec} ${failedWord(true).toLowerCase()}`, ink: null });
+	if (n('held')) out.push({ text: `${n('held')} held`, ink: 'held' });
+	if (moving.length) out.push({ text: `${moving.length} ${mv}`, ink: null });
+	if (n('healthy')) out.push({ text: `${n('healthy')} healthy`, ink: null });
+	return out;
+}
+
+export type Column = {
+	key: string; tier: TierKey;
+	/** the wave number, only when the estate's prod has more than one wave */
+	wave: number | null;
+	counts: CountPart[];
+	/** apps that need a look here, worst first */
+	look: AppLine[];
+	healthy: number;
+	/** the environment page's healthy section */
+	healthyHref: string;
+};
+export type Stage = { tier: TierKey; href: string; cols: Column[] };
+export type Pipeline = { stages: Stage[]; waves: number; empty: boolean };
+
+/** every app's places, read once */
+function allPlaces(hs: HomeState): { app: string; places: PlaceHold[] }[] {
+	return apps(hs).items.map((a) => ({ app: a.app, places: placeHolds(a.app, hs) }));
+}
+/** the estate's prod waves: the highest wave of any app whose prod topology has more than one wave; 0 = no waves (Prod is one column) */
+export function prodWaves(places: readonly PlaceHold[]): number {
+	return Math.max(0, ...places.filter((p) => p.tier === 'prod' && p.wave?.multi).map((p) => p.wave!.wave));
+}
+
+function column(tier: TierKey, wave: number | null, rows: { app: string; places: PlaceHold[] }[], causes: Map<string, string>): Column {
+	const lines = rows.filter((r) => r.places.length).map((r) => appLine(r.app, r.places, causes)).sort(byLook);
+	const look = lines.filter((l) => l.look !== 'healthy');
+	return { key: wave ? `${tier}-w${wave}` : tier, tier, wave, counts: countParts(lines), look, healthy: lines.length - look.length, healthyHref: `/envs/${tier}#healthy` };
+}
+
+export function environmentsPipeline(hs: HomeState): Pipeline {
+	const all = allPlaces(hs), causes = causeIndex(hs);
+	const waves = prodWaves(all.flatMap((a) => a.places));
+	const stages: Stage[] = [];
+	for (const tier of TIERS as readonly TierKey[]) {
+		const here = all.map((a) => ({ app: a.app, places: a.places.filter((p) => p.tier === tier) })).filter((a) => a.places.length);
+		if (!here.length) continue;
+		const cols = tier === 'prod' && waves > 1
+			? Array.from({ length: waves }, (_, i) => column(tier, i + 1, here.map((a) => ({ app: a.app, places: a.places.filter((p) => (p.wave?.wave ?? 1) === i + 1) })), causes))
+			: [column(tier, null, here, causes)];
+		stages.push({ tier, href: `/envs/${tier}`, cols });
+	}
+	return { stages, waves: waves > 1 ? waves : 0, empty: !stages.length };
+}
+
+export type HeldGroup = { cause: string; lines: AppLine[] };
+export type EnvSections = {
+	counts: CountPart[];
+	failing: AppLine[];
+	/** held apps grouped by cause ("Held by Business Hours Only · 3 apps"), the largest group first */
+	held: HeldGroup[];
+	moving: AppLine[];
+	healthy: AppLine[];
+	total: number;
+};
+/** one environment (a tier) or one region of prod, opened up: the same lines as its pipeline column, in sections */
+export function envSections(hs: HomeState, tier: TierKey, region: string | null = null): EnvSections {
+	const causes = causeIndex(hs);
+	const lines = allPlaces(hs)
+		.map((a) => ({ app: a.app, places: a.places.filter((p) => p.tier === tier && (!region || p.label === region)) }))
+		.filter((a) => a.places.length)
+		.map((a) => appLine(a.app, a.places, causes))
+		.sort(byLook);
+	const groups = new Map<string, AppLine[]>();
+	for (const l of lines.filter((x) => x.look === 'held')) {
+		const c = l.cause ?? l.word;
+		groups.set(c, [...(groups.get(c) ?? []), l]);
+	}
+	return {
+		counts: countParts(lines),
+		failing: lines.filter((l) => l.look === 'failing'),
+		held: [...groups.entries()].map(([cause, ls]) => ({ cause, lines: ls })).sort((a, b) => b.lines.length - a.lines.length || a.cause.localeCompare(b.cause)),
+		moving: lines.filter((l) => l.look === 'moving'),
+		healthy: lines.filter((l) => l.look === 'healthy'),
+		total: lines.length
+	};
+}
+export const appsCount = (n: number) => plural(n, 'app');
+
+export type EnvTarget = { kind: 'tier'; tier: TierKey } | { kind: 'region'; label: string };
+/** `/envs/<name>` -> a target, or null (NotFound). Tier keys are the pipeline's stage links; `prod-<region>` one production region. */
+export function resolveEnv(name: string, hs: HomeState): EnvTarget | null {
+	if ((TIERS as readonly string[]).includes(name)) return { kind: 'tier', tier: name as TierKey };
+	const m = /^prod-(.+)$/.exec(name);
+	if (m && environments(hs).regions.some((r) => r.label === m[1])) return { kind: 'region', label: m[1] };
+	return null;
+}
+/** `/envs/eu-west` is not a page, `/envs/prod-eu-west` is: the near match for NotFound */
+export function suggestEnv(name: string, hs: HomeState): string | null {
+	const n = name.toLowerCase();
+	if (!n) return null;
+	const names = [...(TIERS as readonly string[]), ...environments(hs).regions.map((r) => `prod-${r.label}`)];
+	return names.find((x) => x !== n && (x.endsWith(`-${n}`) || x.startsWith(n) || n.startsWith(x))) ?? null;
+}
+
+export type EnvView = { name: string; title: string; tier: TierKey; region: string | null; banner: BannerModel | null; leadApp: string | null; s: EnvSections };
+/** the environment page: its sections, and the #217 banner for the lead failure here (Rollouts' `bannerOf`, the rollout runway's pick) */
+export function envView(hs: HomeState, name: string): EnvView | null {
+	const t = resolveEnv(name, hs);
+	if (!t) return null;
+	const tier: TierKey = t.kind === 'tier' ? t.tier : 'prod';
+	const region = t.kind === 'region' ? t.label : null;
+	const s = envSections(hs, tier, region);
+	if (!s.total && t.kind === 'tier' && !environments(hs).tiers.some((x) => x.key === tier)) return null;
+	const rows: TRow[] = region ? rowsOf(hs, 'prod', region) : rollouts(hs).rows.filter((r) => r.tier === tier);
+	const lead = runwayRow(byFailRank(rows.filter((r) => r.group === 'failed')));
+	return { name, title: region ? `prod-${region}` : (TIER_NAME[tier] ?? tier), tier, region, banner: lead ? bannerOf(lead) : null, leadApp: lead?.app ?? null, s };
+}
