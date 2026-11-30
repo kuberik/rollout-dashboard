@@ -59,7 +59,7 @@ import { displayVersionForTag, shortRevisionOrNull, shortRevision } from '$lib/v
 import { TIERS as TIER_LIST, TIER_RANK as TIER_RANKS } from '$lib/view-models/sites-waves';
 import { gatePrettyOf } from '$lib/view-models/gate-pretty.svelte';
 import { githubAbsenceSentence } from '$lib/api/github';
-import { formatTransitionAt } from '$lib/api/schedules';
+import { formatWhen } from '$lib/display-time';
 import { deployReason, deployMark } from '$lib/view-models/activity-note';
 import { avatarForLogin } from '$lib/github-avatar';
 import { respondGithub } from '$lib/demo/github-data';
@@ -1814,9 +1814,9 @@ export function arrivals(state: HomeState): TArrival[] {
 export function windowCause(w: { label: string; opensAt: string | null } | undefined): string {
 	return windowHeld(w?.label);
 }
-/** "opens Mon 09:00 UTC" (`formatTransitionAt`, as every schedule prints its instant); null with no published transition */
+/** "opens 14:00" (`formatWhen(...).clock`); null with no published transition */
 export function windowOpens(w: { label: string; opensAt: string | null } | undefined, now: Date = new Date()): string | null {
-	return windowOpensClause(w?.opensAt ? formatTransitionAt(w.opensAt, now) : null);
+	return windowOpensClause(w?.opensAt ? formatWhen(w.opensAt, now).clock || null : null);
 }
 export type HeldCause = { key: string; cause: string; /** the cause typed (a promotion hold carries its label, drawn by kind); `cause` is `causeText(parts)`, the key and every plain sink */ parts: Cause; /** the needs-you reason behind the cause (dependency, check, clock, pinned), when the model gave one */ reason?: string; places: string[]; rows: TRow[]; /** set when a deploy window holds these places: the clause that says when it opens ("opens Mon 09:00 UTC"), null with no published transition */ window?: { opens: string | null } };
 /** One entry per hold cause, from the model's needsYou facts: "Waiting for approval", "Waiting on payments-svc", "Waiting on Integration tests" (a check is named as the Gates tab prints its gate). */

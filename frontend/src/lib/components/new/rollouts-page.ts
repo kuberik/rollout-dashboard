@@ -11,7 +11,7 @@
 import { attentionRank } from '$lib/view-models/failure-actions';
 import { newestFirst } from '$lib/instant';
 import {
-	rollouts, rollbackOwnedReason, stepsOf, pinOnlyPlaces, pinRow, placeCause, placesOf, placeBehind, regionStates, noReleasesAt, ago, buildOf, buildIdentity, deployedBuild, buildInQuestionFacts, holdSince, pinSinceOfHref, waitClock, gateName, isViewer, personOf, avatarSrc,
+	heldCauses, rollouts, rollbackOwnedReason, stepsOf, pinOnlyPlaces, pinRow, placeCause, placesOf, placeBehind, regionStates, noReleasesAt, ago, buildOf, buildIdentity, deployedBuild, buildInQuestionFacts, holdSince, pinSinceOfHref, waitClock, gateName, isViewer, personOf, avatarSrc,
 	type TRow, type HomeState
 } from './data';
 import { markOf, markRecoveredOf, tabEnv, rowAction, actionHref, runwayRow, byFailRank, retryActionHref, type MarkState } from './rollout-view';
@@ -105,7 +105,7 @@ export function sentenceParts(r: TRow, hs: HomeState, o: { clockInSentence?: boo
 	}
 	if (r.group === 'held') {
 		const g = gateName(r, hs);
-		return [joinCause(placeCause(r.href, r.app, r.key, hs) ?? holdWordParts(r, hs) ?? (g ? ['Held by ', labelPart(g.label)] : r.word), r.alsoApproval ? ` · also needs ${r.alsoApproval.yours ? 'your ' : ''}approval` : ''), g?.sentence ?? ''];
+		return [joinCause(placeCause(r.href, r.app, r.key, hs) ?? holdWordParts(r, hs) ?? (g ? ['Held by ', labelPart(g.label)] : r.word), (() => { const o = heldCauses(hs).find((h) => h.window?.opens && h.rows.some((x) => x.key === r.key))?.window?.opens; return o ? ` · ${o}` : ''; })(), r.alsoApproval ? ` · also needs ${r.alsoApproval.yours ? 'your ' : ''}approval` : ''), g?.sentence ?? ''];
 	}
 	const title = buildIdentity(buildOf(r), r.href)?.title ?? deployedBuild(r).title ?? '';
 	if (r.state === 'deploying') {
