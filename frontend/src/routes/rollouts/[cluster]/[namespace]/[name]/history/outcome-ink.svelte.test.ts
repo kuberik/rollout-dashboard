@@ -123,14 +123,18 @@ describe('History: the head row glyph follows failing vs failed', { timeout: 30_
 });
 
 // Ship lane tabs (2026-11-30): History is one focal column; commit titles wrap, never truncate.
-describe('History: one column, titles never truncate', { timeout: 30_000 }, () => {
+describe('History: one column below 1920, titles never truncate', { timeout: 30_000 }, () => {
 	test('no Summary or Recent events rail; row titles carry no truncate', async () => {
 		open('orders-hub');
 		await headOutcome();
 		expect(document.querySelectorAll('.deploy-ledger .deploy-row').length).toBeGreaterThan(0);
 		expect(document.querySelectorAll('.deploy-ledger .t-body.truncate').length).toBe(0);
-		const cardTitles = [...document.querySelectorAll('h2, h3')].map((h) => h.textContent?.trim());
-		expect(cardTitles).not.toContain('Summary');
-		expect(cardTitles).not.toContain('Recent events');
+		// Rail rule (2026-11-30 11:50): the Summary may appear only in the 1920+ rail, hidden below it; Recent events never.
+		const rail = document.querySelector<HTMLElement>('[data-history-rail]');
+		expect(rail?.className).toMatch(/(^|\s)hidden(\s|$)/);
+		expect(rail?.className).toContain('rail:flex');
+		const outside = [...document.querySelectorAll('h2, h3')].filter((h) => !rail?.contains(h)).map((h) => h.textContent?.trim());
+		expect(outside).not.toContain('Summary');
+		expect(document.body.textContent).not.toMatch(/Recent events/);
 	});
 });

@@ -5,6 +5,8 @@
 	import { headDeployedAt } from '$lib/view-models/head-age';
 	import { toneInk } from '$lib/view-models/state-tone';
 	import { failedAfterRest } from '$lib/view-models/diff-page-title';
+	import { lastFailureAgoOf } from '$lib/view-models/event-age';
+	import HistorySummaryCard from '$lib/components/HistorySummaryCard.svelte';
 	import NotFound from '$lib/components/NotFound.svelte';
 	import { currentRowChip, liveStatusVerb, pausedRollup, deploysFailedParts } from '$lib/view-models/history-current-chip';
 	import { behindWhenSettled, fleetSettled } from '$lib/view-models/behind';
@@ -810,6 +812,39 @@
 	 */
 	const rollbackNow = $derived(rollbackTarget(rollout));
 	const rangeWord = $derived({ '1d': '1d', '7d': '7d', '30d': '30d', all: 'all' }[cadenceRange]);
+	const medianHealthyMs = $derived.by(() => {
+		const durations = filteredHistory
+			.map(({ e }) => {
+				if (e.bakeStatus !== 'Succeeded' || !e.bakeEndTime) return null;
+				const start = new Date(e.timestamp).getTime();
+				const end = new Date(e.bakeEndTime).getTime();
+				return Number.isFinite(start) && Number.isFinite(end) && end > start ? end - start : null;
+			})
+			.filter((n): n is number => n !== null)
+			.sort((a, b) => a - b);
+		if (durations.length === 0) return null;
+		const mid = Math.floor(durations.length / 2);
+		return durations.length % 2 === 0 ? (durations[mid - 1] + durations[mid]) / 2 : durations[mid];
+	});
+	const lastFailureAgo = $derived.by(() => {
+		const head = rollout?.status?.history?.[0];
+		const headSince = head && filteredHistory[0]?.e === head ? failureSince(historyPool((head.failedHealthChecks ?? []) as { name: string }[], liveChecks, deployWindowStart(rollout))) : null;
+		return lastFailureAgoOf([filteredHistory.map(({ e }) => e)], $now, headSince);
+	});
+	/**
+	 * ⭐ "Keeps up to N", ONLY WHEN AT THE LIMIT (round 3, item 5, squad
+	 * lead, 2026-10-09). "last 40 deploys" while only 11 exist read as a
+	 * contradiction — this is the RETENTION CEILING, not a count of what is
+	 * actually on screen (`Deploys`, two tiles over, already states that).
+	 * `atLimit` (`historyAtLimit`) is the same predicate the header's own
+	 * "(retention limit)" aside already gates on, so the two never disagree
+	 * about whether the ceiling is relevant right now.
+	 */
+	const keptLabel = $derived.by(() => {
+		const limit = rollout?.spec?.versionHistoryLimit;
+		return limit && atLimit ? `Keeps up to ${limit}` : null;
+	});
+
 	/**
 	 * The card header's right-aligned rollup — the composition grammar's one
 	 * most transferable move: a reader takes the card's answer without reading
@@ -1673,8 +1708,10 @@
 			     correct for Home/`/changes` and is not this page's to
 			     redefine) rather than the fleet-index shell. -->
 			<div class="hist-split-cq">
-				<!-- Ship lane tabs (2026-11-30): one focal column. The Summary and Recent events rail is gone: the header and the Deploys rollup already state failed / rolled back, and raw k8s events live on Overview's Details. -->
-				<div class="hist-split flex flex-col gap-4">
+				<!-- Ship lane tabs (2026-11-30): one focal column. The Summary and Recent events rail is gone: the header and the Deploys rollup already state failed / rolled back, and raw k8s events live on Overview's Details.
+			     Rail rule (2026-11-30 11:50): from 1920 (`rail:`) a secondary rail returns with the Summary alone (median to healthy, last
+			     failure: facts nothing else on the page states); below 1920 nothing lives only there. -->
+				<div class="hist-split flex flex-col gap-4 rail:grid rail:grid-cols-[minmax(0,1fr)_452px] rail:items-start">
 					<div class="min-w-0">
 						<!-- ⭐ COMPARE MODE ONLY NOW. (2026-10-09, Lane H, spec §1.) The
 			     cadence strip in the header's `below` slot is this rollout's
@@ -3058,6 +3095,24 @@
 								{/if}
 							{/if}
 						</Card>
+					</div>
+					<div class="hidden min-w-0 flex-col gap-4 rail:flex" data-history-rail>
+						<HistorySummaryCard
+							rangeLabel={{
+								'1d': 'last 24 hours',
+								'7d': 'last 7 days',
+								'30d': 'last 30 days',
+								all: 'all time'
+							}[cadenceRange]}
+							failed={filteredHistory.filter(({ e }) => e.bakeStatus === 'Failed').length}
+							failedOpen={openFailed && !headState.recovered}
+							rolledBack={filteredHistory.filter(({ i }) => acts[i]?.kind === 'rollback').length}
+							{medianHealthyMs}
+							{lastFailureAgo}
+							kept={keptLabel}
+							compact={totalDeploys < 2}
+							scoped={cadenceRange !== 'all'}
+						/>
 					</div>
 
 				</div>
