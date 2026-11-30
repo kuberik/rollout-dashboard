@@ -6,7 +6,7 @@
 	import { toneInk, TONE } from '$lib/view-models/state-tone';
 	import type { Snippet } from 'svelte';
 	import { displayTimeZone } from '$lib/timezone.svelte';
-	import { formatTimestamp } from '$lib/display-time';
+	import { formatWhen } from '$lib/display-time';
 	import { BAKE_WORD } from '$lib/bake-status';
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import {
@@ -79,7 +79,7 @@
 						: (e.bakeStatus ?? 'unknown outcome').toLowerCase();
 		const when = (() => {
 			const t = new Date(e.timestamp);
-			return isNaN(t.getTime()) ? '' : `, ${formatTimestamp(t)}`;
+			return isNaN(t.getTime()) ? '' : `, ${formatWhen(t).full}`;
 		})();
 		const subject = e.subject ? `${e.subject} in ` : '';
 		const act = e.mark === 'rollback' ? ', rolled back' : '';

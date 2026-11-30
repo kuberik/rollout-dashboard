@@ -15,7 +15,7 @@
 	import { steadyHeight } from '$lib/steady-height';
 	import { deployKey, isDeployInFlight, pipelineSlots } from '$lib/view-models/pipeline-card';
 	import { canHover } from '$lib/can-hover.svelte';
-	import { formatTimestamp } from '$lib/display-time';
+	import { formatWhen } from '$lib/display-time';
 	import { Modal, Spinner, Tooltip } from 'flowbite-svelte';
 	import {
 		CheckCircleSolid,
@@ -42,8 +42,8 @@
 		formatTimeAgoCompact,
 		getDisplayVersion,
 		mergeTestLinks,
-		extractDatadogInfoFromContainers,
-		formatDate } from '$lib/utils';
+		extractDatadogInfoFromContainers
+	} from '$lib/utils';
 	import { now } from '$lib/stores/time';
 	import { HEALTH_CHECKS_UNAVAILABLE, classifyCheck, deployWindowStart } from '$lib/view-models/health-witness';
 	import { stageAdvance, type StageAdvance } from '$lib/view-models/stage-advance';
@@ -869,10 +869,8 @@
 						{node.krName}
 					</span>
 				{/if}
-				{#if node.kind === 'started' && latestEntry.timestamp}
-					<span class="t-meta text-fg-subtle" title={formatDate(latestEntry.timestamp)}>{formatTimeAgoCompact(latestEntry.timestamp, $now)}</span>
-				{:else if node.kind === 'bake' && bakeIsFailed && latestEntry.bakeEndTime}
-					<span class="t-meta text-fg-subtle" title={formatDate(latestEntry.bakeEndTime)}>{formatTimeAgoCompact(latestEntry.bakeEndTime, $now)}</span>
+				{#if node.kind === 'bake' && bakeIsFailed && latestEntry.bakeEndTime}
+					<span class="t-meta text-fg-subtle" title={formatWhen(latestEntry.bakeEndTime, $now).full}>{formatTimeAgoCompact(latestEntry.bakeEndTime, $now)}</span>
 				{:else if node.kind === 'bake' && !bakeIsSucceeded && !bakeIsFailed && rollout.spec?.deployTimeout && !bakeIsDeploying && !bakeIsInProgress}
 					<span class="t-meta text-fg-subtle">
 						{(() => {
@@ -888,6 +886,11 @@
 
 		{#if node.kind === 'started'}
 			<div class="space-y-3">
+				<!-- ONE muted line (Luka, 2026-11-30): `Started 44m ago · 12:10`; the full date, time and zone sit in the tooltip. Replaces the header's bare age and the "Deployment initiated at <numeric date>." sentence. -->
+				{#if latestEntry.timestamp}
+					{@const when = formatWhen(latestEntry.timestamp, $now)}
+					<p class="t-meta text-fg-subtle" title={when.full} data-started-line>Started {when.line}</p>
+				{/if}
 				{#if latestEntry.message}
 					<p class="t-body text-fg-muted">{latestEntry.message}</p>
 				{/if}
@@ -901,11 +904,6 @@
 							<span>Triggered by System</span>
 						{/if}
 					</div>
-				{/if}
-				{#if !latestEntry.message && !latestEntry.triggeredBy}
-					<p class="t-body text-fg-subtle">
-						Deployment initiated{#if latestEntry.timestamp}{' '}at {formatTimestamp(latestEntry.timestamp)}{/if}.
-					</p>
 				{/if}
 			</div>
 		{/if}
@@ -1066,8 +1064,8 @@
 			<h2 class="t-card-title text-fg">Deployment pipeline</h2>
 		</div>
 		<div class="flex items-center gap-3">
-			{#if !isAutoSelected}
-				<!-- AD r4-1: inside the 47px header; on a phone the active mark is the way back -->
+			{#if !isAutoSelected && summary.done !== summary.total}
+				<!-- Hidden once the pipeline is complete (2/2): nothing left to jump to. AD r4-1: inside the 47px header; on a phone the active mark is the way back -->
 				<button type="button" onclick={jumpToActive} class="pill -my-1 whitespace-nowrap max-sm:hidden" data-jump-active>{jumpButton.label}</button>
 			{/if}
 			<!--

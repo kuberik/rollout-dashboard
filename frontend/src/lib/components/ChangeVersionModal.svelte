@@ -5,7 +5,7 @@
 	import { availableReleases } from '$lib/releases/registry.svelte';
 	import HeldGlyph from './HeldGlyph.svelte';
 	import Avatar from './Avatar.svelte';
-	import { formatTimestamp } from '$lib/display-time';
+	import { formatWhen } from '$lib/display-time';
 	import type { Rollout, Environment, RolloutDependency } from '../../types';
 	import { Modal, Toggle } from 'flowbite-svelte';
 	import Toast from './Toast.svelte';
@@ -3669,7 +3669,7 @@
 															{#if commit.commitDate}
 																<span
 																	class="whitespace-nowrap"
-																	title={formatTimestamp(commit.commitDate)}
+																	title={formatWhen(commit.commitDate).full}
 																>
 																	committed {formatTimeAgo(commit.commitDate)}
 																</span>
