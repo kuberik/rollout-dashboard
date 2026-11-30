@@ -214,7 +214,7 @@
 	}
 	/* rollouts-8 V5: the two panes need ~800px; a half-width card (650px at 1440) stacks the steps above the pane instead of leaving a 300x300 void under them */
 	@container (min-width: 800px) {
-:global(.pc-body) { display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+:global(.pc-body) { display: grid; grid-template-columns: max(300px, 22%) minmax(0, 1fr); }
 		.sw-pane { order: 0; grid-template-areas: 'info' 'b1' 'b2' 'act'; }
 		:global(.pc-rail) { order: 0; border-top: 0; border-bottom: 0; border-right: 1px solid var(--k-line-subtle); }
 		.sw-actions { margin-right: -8px; } /* the pane pads 24; Roll back ends on the card's 16 like a row's */
@@ -252,7 +252,7 @@
 	/* rollouts-11 W23/W24: from a 560px card the steps sit BESIDE the step's detail (rail | state + check / health inset), and the facts hang under both, full width, in two columns from 960px;
 	   the actions end the card. Nothing is stacked beside a shorter neighbour: the only surface under the steps is the tab's own rail surface (the divider runs to the facts). */
 	@container (min-width: 560px) {
-:global(.sw:not(.sw-compact)) :global(.pc-body) { display: grid; grid-template-columns: min(300px, 40%) minmax(0, 1fr); grid-template-areas: 'rail info' 'facts facts' 'act act'; }
+:global(.sw:not(.sw-compact)) :global(.pc-body) { display: grid; grid-template-columns: min(40%, max(300px, 22%)) minmax(0, 1fr); grid-template-areas: 'rail info' 'facts facts' 'act act'; }
 		:global(.sw:not(.sw-compact)) .sw-pane { display: contents; }
 		:global(.sw:not(.sw-compact)) .sw-pane::before { content: none; }
 		:global(.sw:not(.sw-compact)) .sw-pane { border-left: 0; }
@@ -264,12 +264,12 @@
 	}
 	@container (min-width: 960px) {
 		/* rollouts-12 W33: the two lists are capped and left-aligned, so at 1920 their columns are never ~500px apart */
-:global(.sw:not(.sw-compact)) .sw-facts { grid-template-columns: minmax(0, 420px) minmax(0, 520px); column-gap: 48px; justify-content: start; }
+:global(.sw:not(.sw-compact)) .sw-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; }
 	}
 	/* 2026-11-10 (landing audit): a compact pane (/apps/<name>, /envs/<name>) put its facts INSIDE the pane beside the rail, so the pane out-grew the 2-3 steps and left a tall empty rail under them.
 	   From the same 640px the compact card now hangs its facts under BOTH columns, as the lead and the Overview's card do: rail | step detail, then the facts full width, then the actions. */
 	@container (min-width: 640px) {
-:global(.sw-compact) :global(.pc-body) { display: grid; grid-template-columns: min(300px, 40%) minmax(0, 1fr); grid-template-areas: 'rail info' 'facts facts' 'act act'; }
+:global(.sw-compact) :global(.pc-body) { display: grid; grid-template-columns: min(40%, max(300px, 22%)) minmax(0, 1fr); grid-template-areas: 'rail info' 'facts facts' 'act act'; }
 		:global(.sw-compact) :global(.pc-pane), :global(.sw-compact) .sw-pane { display: contents; }
 		:global(.sw-compact) .sw-pane::before { content: none; }
 		:global(.sw-compact) :global(.pc-rail) { grid-area: rail; order: 0; align-self: stretch; border-top: 0; border-bottom: 0; border-right: 1px solid var(--k-line-subtle); }
@@ -280,7 +280,7 @@
 		:global(.sw-compact) .sw-actions:not(:has(*)) { display: none; }
 	}
 	@container (min-width: 960px) {
-:global(.sw-compact) .sw-facts { grid-template-columns: minmax(0, 420px) minmax(0, 520px); column-gap: 48px; justify-content: start; }
+:global(.sw-compact) .sw-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; }
 	}
 	/* rollouts-8 V4: on a phone the lead's STEPS come straight after the check line (the page's drawn object is in the first screen), then the actions, then the facts */
 	@media (max-width: 639px) {

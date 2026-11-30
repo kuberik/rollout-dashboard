@@ -9,15 +9,14 @@
 	 * (one list card: In flight / Waiting / Held groups of strand rows, then the At rest group of quiet rows). No page title, no header facts.
 	 * 2026-11-21 (owner, R1-R7): from `lg` the list sits in the tab Overview's split (3fr main | 22rem+ rail): main = "All rollouts" header, the filter bar
 	 * (ONE query bar, filter/QueryBar.svelte: key:value tokens + free words, rollouts-filter.ts, URL-held) and ONE list card (never two columns, at any width); the rail =
-	 * Recent deploys + Deploy cadence (RolloutsRail). The banner and Attention stay full width ABOVE the split and are never filtered away; the filter
+	 * Recent deploys + Deploy cadence (a rail, since removed). The banner and Attention stay full width ABOVE the split and are never filtered away; the filter
 	 * narrows the list only. Below `lg` the rail stacks under the list. Every row, At rest included, draws its step strand. References: StatementBanner via FailureBanner (the tab's banner, `change` line), SectionHeader (icon · 16/600 · rollup), AttentionBand/Card, the
 	 * StrandRow list card (kit `.lc` / `.lr`). A rollout in the banner or in Attention is not repeated in the groups; the header counts say so.
 	 * All composition lives in rollouts-page.ts (unit-tested); this file draws.
 	 * SHIP LANE (owner 2026-11-30: "/rollouts doesn't need attention cards"; "most pages don't need sidebars"): Attention and the rail are gone.
 	 * The page is ONE focal column: the banner states the lead failure and holds the page's one primary Roll back; below it ONE list
 	 * (rolloutsList): Also failing (each with a quiet Roll back, shown on hover / focus with a pointer, always on touch) · In flight · Waiting
-	 * (your approvals first) · Held · At rest. From the rail breakpoint (>= 1920px) a secondary rail shows Recent deploys (owner refinement, same day);
-	 * the page is complete without it (/activity holds the feed). Deploy cadence is dropped.
+	 * (your approvals first) · Held · At rest. No rail at any width (Luka 2026-11-30: "on big screens the sidebar is fixed, which is weird"): Recent deploys live on /activity; Deploy cadence is dropped.
 	 */
 	import { GridOutline, ListOutline } from 'flowbite-svelte-icons';
 	import FailureBanner from './FailureBanner.svelte';
@@ -28,7 +27,6 @@
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import { heldChain, fleetGraph } from './held-chain';
 	import { rolloutsList } from './rollouts-page';
-	import RolloutsRail from './rollouts/RolloutsRail.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import RolloutFilters from './rollouts/RolloutFilters.svelte';
@@ -88,7 +86,6 @@
 	});
 	const b = $derived(P.banner);
 	/** a holder that is itself held (dependency chain): one quiet line under the Held group; none when there is no chain */
-	const src = $derived(liveSource());
 	const chain = $derived(heldChain(heldCauses(hs), fleetGraph(liveSource())));
 </script>
 
@@ -100,14 +97,14 @@
 			</div>
 		{/if}
 
-		<div class="flex min-w-0 flex-col rail:grid rail:grid-cols-[minmax(0,1fr)_26rem] rail:items-start rail:gap-x-4" data-rollouts-split>
+		<div class="flex min-w-0 flex-col" data-rollouts-split>
 		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list style:--lr-strand="{strandW}px">
 			<SectionHeader title="All rollouts" icon={GridOutline} rollup={allRollup} />
 			{#if P.groups.length || P.rest.length}
 				<div class="mb-4"><RolloutFilters {P} filter={f} onchange={setFilter} /></div>
 			{/if}
 			{#if F.groups.length || F.rest.length}
-				<ListCard columns={1}>
+				<ListCard>
 					{#each F.groups as g (g.key)}
 						<section class="lc-g" id={g.key === 'moving' ? 'in-flight' : g.key} data-group={g.word}>
 							<div class="lc-gh"><span class="lc-gt">{g.word}</span><span class="lc-gn">{g.rows.length}</span></div>
@@ -143,8 +140,6 @@
 				</div>
 			{/if}
 		</section>
-		<!-- RAIL (owner 2026-11-30, refined): only at the rail breakpoint (>= 1920px viewport), Recent deploys only; nothing in it lives only here (/activity holds the full feed) -->
-		{#if src}<aside class="hidden min-w-0 rail:sticky rail:top-6 rail:block" aria-label="Recent deploys" data-rollouts-side><RolloutsRail rollouts={src.rollouts} environments={src.environments} cadence={false} /></aside>{/if}
 		</div>
 	</div>
 </div>

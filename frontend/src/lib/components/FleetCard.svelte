@@ -3,33 +3,46 @@
 <script lang="ts">
 	import { TONE } from '$lib/view-models/state-tone';
 	/**
-	 * THE FLEET CARD, cut to "Failing elsewhere" (ship-home 2026-11-30; was Home's rail card). Role: the last card of Home's one column — the
-	 * fleet's failing apps that are NOT the viewer's (their own failures are Attention rows), one 40px row per app: mark · app · tier badge ……
-	 * the failing check. The rollup is the count in the danger ink and the way to /rollouts. Held / moving rows live on /rollouts and the
-	 * recent deploys on /activity: dropped here. Owner: rails are distraction; a fleet fact is not the page's headline, so this is a card, not
-	 * a banner (one design review, 2026-11-30: a red banner above the ask outranked Approve). The model is home-page.ts `elsewhere` (unit-tested).
+	 * THE FLEET CARD (r39 kit parts/repocard.js `fleetCard`), a SECTION of Home beside Attention (ship-rails 2026-11-30: fluid columns, no rail). "Is anything wrong or moving elsewhere." It carries
+	 * every row the rail's Fleet card did (failing, held, waiting, checking, deploying: mark · app · place chips …… state word) and the "Failing elsewhere" rows folded into it (a failing app keeps its failing check as a second line); Recent deploys live on /activity.
+	 * Role: the fleet-context card. WHY NOTHING EXISTING FITS: HomeRail/FleetRow draw every app as a lane (a spreadsheet of cells beside an Attention
+	 * band that already carries the asks); this card names only the trouble that is NOT the viewer's (failing / held rollouts), one row per app +
+	 * state, then the last deploys, so the reader sees the fleet without a second copy of their own work. PROPORTIONS: the Card shell with its 47px
+	 * header and the 40px quiet row of the list cards (Rollouts' At rest, Environments' Recent deploys). Marks are StatusMark (failed / held), a
+	 * quiet 6px dot for a clean deploy, the tier chip family for the place. The whole row is one link (`.tap-zone` + `.tap-link`).
+	 * The model is home-page.ts `fleet` (unit-tested); nothing is decided here.
 	 */
-	import { GridOutline } from 'flowbite-svelte-icons';
+	import { GridOutline, CheckOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { envTheme } from '$lib/components/new/rollout-view';
-	import type { FleetFailing } from '$lib/components/new/home-page';
+	import type { FleetTrouble } from '$lib/components/new/home-page';
 
-	let { failing }: { failing: FleetFailing } = $props();
-	const word = $derived(failing.live ? `${failing.live} failing` : `${failing.apps.length} failed`);
+	let { trouble }: { trouble: FleetTrouble[] } = $props();
+	const label = (tier: string, place: string) => (!place ? tier : /^(\d+ of )?\d+ regions?$/.test(place) ? place.replace(/ (regions?)$/, ` ${tier} $1`) : `${tier}-${place}`);
 </script>
 
-<Card icon={GridOutline} title="Failing elsewhere" padded={false} class="fleet-card">
-	{#snippet rollup()}<span class="t-meta flex items-center gap-x-1.5 tabular-nums"><span class="font-medium {failing.live ? TONE.failed.ink : 'text-fg-muted'}" data-fleet-count>{word}</span><span class="text-fg-disabled" aria-hidden="true">·</span><a href="/rollouts" class="hit-32 relative z-[1] text-fg-subtle hover:text-fg hover:underline">All rollouts ›</a></span>{/snippet}
-	<ul class="m-0 list-none divide-y divide-line-subtle p-0" data-fleet>
-		{#each failing.apps as t (t.app)}
-			<li class="fl tap-zone relative flex min-h-10 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 hover:bg-hover max-sm:px-3" data-fleet-row="trouble" data-truth-app={t.app}>
-				<span class="inline-grid h-4 w-4 shrink-0 place-items-center"><StatusMark state="failed" recovered={t.recovered} /></span>
-				<a href={t.href} class="tap-link t-body shrink-0 font-medium text-fg">{t.app}</a>
-				{#if t.tier}<Chip role="env" theme={envTheme(t.tier)} label={t.tier} />{/if}
-				{#if t.reason}<span class="t-meta min-w-0 text-fg-muted [overflow-wrap:anywhere] sm:ml-auto max-sm:basis-full max-sm:pl-6" data-fleet-reason>{t.reason}</span>{/if}
-			</li>
-		{/each}
-	</ul>
+<Card icon={GridOutline} title="Fleet" padded={false} class="fleet-card">
+	{#snippet rollup()}<a href="/apps" class="t-meta relative z-[1] text-fg-subtle hover:text-fg hover:underline">all apps</a>{/snippet}
+	<div data-fleet>
+		{#if !trouble.some((t) => t.mark !== 'deploying' && t.mark !== 'checking')}
+			<p class="t-body m-0 flex min-h-10 items-center gap-2 px-4 text-fg-muted" data-fleet-calm><span class="inline-grid h-4 w-4 shrink-0 place-items-center"><CheckOutline class="h-4 w-4 text-success" aria-hidden="true" /></span>All healthy elsewhere</p>
+		{/if}
+		{#if trouble.length}
+			<ul class="m-0 list-none p-0" data-fleet-trouble>
+				{#each trouble as t (t.key)}
+					<li class="fl tap-zone relative flex min-h-10 min-w-0 items-center gap-2 px-4 py-1 hover:bg-hover" data-fleet-row="trouble" data-truth-app={t.app}>
+						<span class="inline-grid h-4 w-4 shrink-0 place-items-center">{#if t.mark === 'held'}<!-- the /rollouts held mark (held ink on the held tint), for Held and Paused alike: not a second, neutral pause --><StatusMark state="held" label={t.word} />{:else}<StatusMark state={t.mark} tone="neutral" recovered={t.mark === 'failed' && t.recovered} />{/if}</span>
+						<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+							<a href={t.href} class="tap-link t-body min-w-0 max-w-full shrink-0 truncate text-fg">{t.app}</a>
+							<span class="flex shrink-0 items-center gap-1">{#each t.places as p, pi (p.tier + p.place + '#' + pi)}<Chip role="env" theme={envTheme(p.tier)} label={label(p.tier, p.place)} wide />{/each}</span>
+							<span class="t-meta ml-auto shrink-0 tabular-nums {t.mark === 'failed' && !t.recovered ? TONE.failed.ink : 'text-fg-muted'}" data-fleet-word>{t.word}</span>
+							{#if t.reason}<span class="t-meta basis-full text-fg-muted [overflow-wrap:anywhere]" data-fleet-reason>{t.reason}</span>{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
 </Card>

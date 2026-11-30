@@ -52,3 +52,11 @@ it('a failed head whose checks have recovered reads "failed" on the row, as on t
 	expect(rolloutStateChip('Failed', null, false)).toMatchObject({ role: 'failing', label: 'failed' });
 	expect(currentRowChip('Failed', 0, null, false)).toEqual({ role: 'failing', label: 'failed' });
 });
+
+it('a Deploying head whose canary step waits for a person reads "paused" on the row; without the signal it stays "deploying"', () => {
+	expect(currentRowChip('Deploying', null, null, false, true)).toEqual({ role: 'held', label: 'paused' });
+	expect(currentRowChip('Deploying', null, null, false, false)).toMatchObject({ label: 'deploying' });
+	/* the signal only touches a Deploying row: a failed or succeeded head ignores it */
+	expect(currentRowChip('Failed', 0, null, false, true)).toEqual({ role: 'failing', label: 'failed' });
+	expect(currentRowChip('Succeeded', 0, null, false, true)).toMatchObject({ role: 'count' });
+});

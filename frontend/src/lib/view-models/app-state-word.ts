@@ -48,3 +48,10 @@ export function pillOverride(key: StateKey): { word: string; role: StateRole } |
 export function bannerSeverityOf(key: StateKey): BannerSeverity {
 	return key === 'held' || key === 'paused' || key === 'rolledBack' ? 'held' : key === 'approval' ? 'approval' : key === 'checking' ? 'checking' : 'info';
 }
+
+/**
+ * the word of the History tab's CURRENT row while it is in flight: a deploy whose canary step waits for a person reads Paused, not Deploying.
+ * `stepPaused` is `stepPausedAt(href)` (the tab header's own signal) and is meant for the row of the deploy that is paused RIGHT NOW (history[0]); older rows never pass it.
+ */
+export const currentRowPaused = (bakeStatus: string | null | undefined, stepPaused: boolean): boolean =>
+	bakeStatus === 'Deploying' && stateKeyOf('deploying', stepPaused) === 'paused';

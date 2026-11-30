@@ -118,7 +118,7 @@
 	.lr-code.first { margin-left: 0; margin-right: 8px; }
 	.lr.dn .lr-in { grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) auto; }
 	.lr.dn .lr-mk, .lr.dn .lr-dr { display: none; }
-	/* the list card is the container: 2 columns of rows from 1700px of card, 3 from 3200 (the page's own grid, see Rollouts.svelte) */
+	/* the list card is the container; its rows are ONE column at every width */
 	/* MID (601-880px of card: /rollouts next to its rail at 1440): an active row's sentence takes its own line under name and strand, so a hold's gate name is not
 	   cut to 150px; a quiet row (one short sentence) and a dense row stay on one line */
 	@container (min-width: 601px) and (max-width: 880px) {

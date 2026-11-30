@@ -68,7 +68,7 @@
 			<QueryBar {rows} defs={changeDefs} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository' }} />
 		</div>
 	{/if}
-	<div class="plb-wrap"><div class="plb grid-cols-1 rail:grid-cols-[minmax(0,1fr)_28rem]">
+	<div class="plb-wrap"><div class="plb grid-cols-1">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			<Card icon={RocketOutline} title="In flight" padded={false}>
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${P.total} of ${all.total} changes` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/snippet}
@@ -111,7 +111,7 @@
 				</div>
 			</Card>
 		</div>
-		<section class="plb-side rail:sticky rail:top-4" id="landed" data-group="Landed">
+		<section class="plb-side" id="landed" data-group="Landed">
 			<Card icon={CheckOutline} title="Landed" padded={false}>
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{P.landed.length} {P.landed.length === 1 ? 'change' : 'changes'}</span>{/snippet}
 				{#if P.landed.length}
@@ -136,11 +136,9 @@
 <style>
 	.plb-all { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 	.plb-filter { min-width: 0; }
-	/* main + side column once the body can hold both: the rollout tab's 3fr / minmax(22rem, 2fr); below that the side follows the main card */
+	/* ONE column at every width: Landed follows In flight (no side column, Luka 2026-11-30) */
 	.plb-wrap { container-type: inline-size; min-width: 0; }
 	.plb { display: grid; gap: 16px; align-items: start; }
-	/* ship-feeds 2026-11-30 (owner: no sidebars below 1920): ONE column, Landed follows In flight; from the shared rail breakpoint (120rem) Landed
-	   is the secondary rail beside In flight (owner 11:50 refinement). Nothing lives only there: below it, Landed is the second card of the column. */
 	.plb-cq { container-type: inline-size; min-width: 0; }
 	.plb-route { list-style: none; margin: 0; padding: 4px 0 8px; position: relative; }
 	.plb-route::before { content: ''; position: absolute; left: 23.5px; top: 26px; bottom: 30px; width: 1px; background: var(--k-line); }
