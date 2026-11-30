@@ -44,7 +44,7 @@
 							{#each P.arrivals as a (a.key)}
 								<a class="arrtile" href={a.href} data-truth-kind="arrival" data-truth-app={a.app}>
 									<AppGlyph name={a.app} size={24} class="shrink-0" />
-									<span class="at-nm"><span class="at-app t-ui truncate">{a.app}</span><span class="at-sub t-meta truncate">{#if a.build}<span class="t-code-sm">{a.build}</span>{#if a.place}{' · '}{/if}{/if}{a.place}</span></span>
+									<span class="at-nm"><span class="at-app t-ui">{a.app}</span><span class="at-sub t-meta truncate">{#if a.build}<span class="t-code-sm">{a.build}</span>{#if a.place}{' · '}{/if}{/if}{a.place}</span></span>
 									<span class="at-age t-meta tabular-nums">{a.age}</span>
 								</a>
 							{/each}
@@ -71,7 +71,7 @@
 	.arrtile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); }
 	.arrtile:hover { background: var(--k-hover); }
 	.at-nm { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
-	.at-app { color: var(--k-fg); font-weight: 500; }
+	.at-app { color: var(--k-fg); font-weight: 500; overflow-wrap: anywhere; }
 	.at-sub { color: var(--k-fg-subtle); }
 	.at-age { flex: none; color: var(--k-fg-subtle); }
 	.arrgrid[data-n='1'] { grid-template-columns: minmax(0, 1fr); }

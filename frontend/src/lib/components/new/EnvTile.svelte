@@ -44,8 +44,8 @@
 					</span>
 				</a>
 			{/each}
-			{#if tile.regions.healthy}<span class="et-region more">{plural(tile.regions.healthy, 'region')} healthy</span>{/if}
 			{#if tile.regions.held}<span class="et-region more" data-wave-held><span><span class="text-held">{plural(tile.regions.held.regions, 'region')} held</span>{' · '}{tile.regions.held.because}</span></span>{/if}{#if tile.regions.waiting}<span class="et-region more" data-wave-waiting><span>{plural(tile.regions.waiting.regions, 'region')} {tile.regions.waiting.because}</span></span>{/if}
+			{#if tile.regions.healthy}<span class="et-region more">{plural(tile.regions.healthy, 'region')} healthy</span>{/if}
 		</div>
 	{/if}
 
@@ -92,7 +92,6 @@
 	.et-region.more[data-wave-waiting] { grid-column: span 2; }
 	/* the regions size against the TILE (the page may have a rail or not): container queries on the wide tile */
 	.et { container-type: inline-size; }
-	@container (max-width: 400px) { .et-lbl { display: none; } }
 	@container (min-width: 1500px) { .et-regions { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 	@container (min-width: 2100px) { .et-regions { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
 	@container (max-width: 1023px) { .et-regions { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
