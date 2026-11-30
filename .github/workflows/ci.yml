@@ -59,6 +59,46 @@ jobs:
         working-directory: frontend
         run: pnpm exec svelte-check --tsconfig ./tsconfig.json --threshold error
 
+  # Layout rules (frontend/e2e/layout.test.ts): every top-level route at 1920/2560/3840 on the MOCK_API dev server. Fails on a fixed-width side column,
+  # a list split into columns, or a page body that stops growing. See frontend/src/lib/CLAUDE.md, "Design hard rules".
+  frontend-layout:
+    name: frontend-layout
+    runs-on: ubuntu-latest
+    env:
+      CI: "true"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 10
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Compile paraglide
+        working-directory: frontend
+        run: pnpm exec paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
+
+      - name: Install Chromium
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Layout test
+        working-directory: frontend
+        run: pnpm run test:layout
+
   test:
     runs-on: ubuntu-latest
 

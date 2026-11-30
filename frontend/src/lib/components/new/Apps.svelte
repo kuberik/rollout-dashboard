@@ -151,11 +151,12 @@
 
 <div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" bind:clientWidth={W} data-page="apps" data-truth-page="apps">
 	<h1 class="sr-only">Apps</h1>
+			<!-- data-layout="grid" (below): a grid of independent app tiles, each its own object; it gains columns with the viewport, it is not one list split in two -->
 	<div class="flex min-w-0 flex-col gap-8" data-apps-page>
 		{#if attention.length}
 			<section id="attention" data-section="attention" data-band="needs">
 				<SectionHeader title="Attention" icon={InboxOutline} {rollup}>{#snippet action()}{@render mapLink()}{/snippet}</SectionHeader>
-				<ul class="ap-grid" style="--cols:{cols}">{#each attention as a (a.app)}{@render tile(a)}{/each}</ul>
+				<ul class="ap-grid" data-layout="grid" style="--cols:{cols}">{#each attention as a (a.app)}{@render tile(a)}{/each}</ul>
 			</section>
 		{:else}
 			<p class="t-meta text-fg-subtle" data-band="calm">Nothing needs attention.</p>
@@ -164,21 +165,21 @@
 		{#if held.length}
 			<section id="held" data-section="held" data-band="held">
 				<SectionHeader title="Held" icon={PauseOutline} rollup={[plural(held.length, 'app')]}>{#snippet action()}{#if !attention.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
-				<ul class="ap-grid" style="--cols:{cols}">{#each held as a (a.app)}{@render tile(a)}{/each}</ul>
+				<ul class="ap-grid" data-layout="grid" style="--cols:{cols}">{#each held as a (a.app)}{@render tile(a)}{/each}</ul>
 			</section>
 		{/if}
 
 		{#if byState.inFlight.length}
 			<section id="in-flight" data-section="in-flight" data-band="in-flight">
 				<SectionHeader title="In flight" icon={ClockOutline} rollup={[plural(byState.inFlight.length, 'app')]}>{#snippet action()}{#if !attention.length && !held.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
-				<ul class="ap-grid" style="--cols:{cols}">{#each byState.inFlight as a (a.app)}{@render tile(a)}{/each}</ul>
+				<ul class="ap-grid" data-layout="grid" style="--cols:{cols}">{#each byState.inFlight as a (a.app)}{@render tile(a)}{/each}</ul>
 			</section>
 		{/if}
 
 		{#if byState.atRest.length}
 			<section id="at-rest" data-section="at-rest" data-band="at-rest">
 				<SectionHeader title="At rest" icon={CheckOutline} rollup={[plural(byState.atRest.length, 'app')]}>{#snippet action()}{#if !attention.length && !held.length && !byState.inFlight.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
-				<ul class="ap-grid" style="--cols:{cols}">{#each byState.atRest as a (a.app)}{@render tile(a)}{/each}</ul>
+				<ul class="ap-grid" data-layout="grid" style="--cols:{cols}">{#each byState.atRest as a (a.app)}{@render tile(a)}{/each}</ul>
 			</section>
 		{/if}
 	</div>
