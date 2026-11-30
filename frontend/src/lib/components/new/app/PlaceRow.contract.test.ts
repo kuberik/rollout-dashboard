@@ -15,7 +15,8 @@ describe('PlaceRow never clips', () => {
 		expect(src).not.toContain('text-overflow: ellipsis');
 		expect(src).not.toMatch(/pl-word[^"]*truncate/);
 		expect(src).toContain('168px minmax(200px, max-content) minmax(0, 1fr)');
-		expect(src).toContain('284px minmax(200px, max-content) minmax(0, 1fr)');
+		/* ship lane "apps" 2026-11-30: from a 760px card the word's track starts at the card's midpoint (never under 284px) */
+		expect(src).toContain('max(284px, calc(50cqw - 76px)) minmax(200px, max-content) minmax(0, 1fr)');
 	});
 	it('the place note (the tab disagrees with the build row) shows on a phone, on its own line, and only when it carries a note', () => {
 		expect(src).toContain('.pl-note { grid-column: 1 / -1; white-space: normal; text-align: right; }');

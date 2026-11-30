@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { oldestFirst, newestFirst } from '$lib/instant';
 	/**
+	 * SHIP LANE "apps" (2026-11-30, owner: "go much bolder"): every app is the film's calm card (AppCard: badge + name, the env strip with small
+	 * marks, ONE state word); the lead tile, its banner, actions, commits and people moved behind the card's link (the app page). No rail.
+	 * Sections follow the card's own word (Attention: Failing/Failed/Stuck/Waiting · Held · In flight: Deploying/Checking · At rest), so a
+	 * section never contradicts its cards: a Held app used to sit under At rest or Attention. Each app once.
 	 * APPS (r39 build, 2026-11-08; mock .work/home-r34/direction/r39/apps.html, FINAL.md "Apps", LANGUAGE.md "Exceptions": Apps' attention items are
 	 * APP TILES in their attention state, not the shared Attention card). The operator's question: "which app needs attention first, what runs where".
 	 * Composition (the base's, owner 2026-11-08): section header on the PAGE SURFACE (no band card) "Attention" -> the LEAD tile (a framed Facia, the
@@ -10,12 +14,12 @@
 	 * All grouping lives in apps-page.ts (unit-tested); this file composes the data.
 	 */
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
-	import { InboxOutline, ClockOutline, CheckOutline } from 'flowbite-svelte-icons';
-	import { groupByState, attentionRollup, attentionTier } from './apps-page';
-	import Facia from './Facia.svelte';
+	import { InboxOutline, ClockOutline, CheckOutline, PauseOutline } from 'flowbite-svelte-icons';
+	import { attentionRollup, attentionTier } from './apps-page';
+	import AppCard, { cardEnvs, cardWord } from './AppCard.svelte';
 	import { maskLane as masked, nodeHref, NOISY } from './apps-lane';
 	import { laneOf, approvalOf } from './Footprint.svelte';
-	import { apps, changes, tabPill, fleetCounts, type TApp, type TRow } from './data';
+	import { apps, tabPill, fleetCounts, failureRecovered, type TApp, type TRow } from './data';
 	import { runwayRow, rowAction } from './rollout-view';
 	import type { PageProps } from './pages';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -32,13 +36,6 @@
 	let { state: scenario }: PageProps = $props();
 
 	const A = $derived(apps(scenario));
-	/** each app's merged changes, newest first (the tile footer's last change and who ships to the app): data.ts changes(), nothing typed here */
-	const changesOf = $derived.by(() => {
-		const m = new Map<string, ReturnType<typeof changes>['items']>();
-		for (const c of changes(scenario).items) for (const a of c.apps) m.set(a, [...(m.get(a) ?? []), c]);
-		for (const [a, l] of m) m.set(a, [...l].sort((x, y) => newestFirst(x.mergedAt, y.mergedAt)));
-		return m;
-	});
 	const built = $derived(new Map(A.items.map((a) => [a.app, laneOf(a, A.R.c.m as never, A.R.c.events as never)])));
 	const byLast = (list: TApp[]) => [...list].sort((a, b) => (built.get(b.app)?.last ?? '').localeCompare(built.get(a.app)?.last ?? '') || a.app.localeCompare(b.app));
 	/**
@@ -73,24 +70,25 @@
 	/* apps-12 AT2: 'approval' = a cell of the app says Waiting (its place is awaiting a person's approval); an approval queued behind a check is 'checking' */
 	const waitsCell = (a: TApp) => a.placeList.some((p) => p.state === 'awaiting-approval');
 	const worst = (a: TApp) => (a.glyph === 'failed' && a.group === 'needs' ? 'failed' : waitsCell(a) ? 'approval' : approvalOf(a, approvals) || a.group === 'needs' ? 'checking' : 'other');
-	const failing = $derived(needs.filter((a) => worst(a) === 'failed').length);
 	/* of those, the apps whose failure has recovered (their card reads Failed) */
-	const recoveredN = $derived(needs.filter((a) => worst(a) === 'failed' && !!a.row?.failure?.recovered).length);
-	const waiting = $derived(needs.filter((a) => worst(a) === 'approval').length);
 	/** r34 truth-5: the header's approval fact is PLACES, fleetCounts().places.approval, the one number /rollouts, /environments and /envs/prod print (a place that is checking AND gated counts here and is not a second "checking") */
 	const waitingPlaces = $derived(fleetCounts(scenario).places.approval);
 	const rowWordOf = (a: TApp) => { const r = approvalOf(a, approvals)?.row ?? a.row; return r ? tabPill({ href: r.href }).word : ''; };
 	const checking = $derived(needs.filter((a) => worst(a) === 'checking' && rowWordOf(a) === 'CHECKING').length);
-	const calm = $derived(scenario !== 'incident' && !failing);
 	/** r6 P8 — the nav badge counts the places that need the VIEWER (Rollouts rows with needsYou); the band says how many of its apps those are, so the two numbers reconcile */
-	const yours = $derived(new Set(A.R.rows.filter((r) => r.needsYou && needs.some((a) => a.app === r.app)).map((r) => r.app)).size);
-	const claimed = $derived(new Set(needs.map((a) => a.app)));
+	const yours = $derived(new Set(A.R.rows.filter((r) => r.needsYou && attention.some((a) => a.app === r.app)).map((r) => r.app)).size);
+	/** ship lane "apps": the card's ONE word decides its section, so a section never says one thing while its card says another (a Held app is never At rest) */
+	const cardOf = $derived(new Map(A.items.map((a) => { const lane = laneFor(a, needs.some((n) => n.app === a.app)); const rec = (n: LaneNode) => failureRecovered(nodeHref(n)); return [a.app, { envs: cardEnvs(lane, rec, nodeHref), word: cardWord(lane, rec) }]; })));
+	const wordOf = (a: TApp) => cardOf.get(a.app)?.word.word ?? '';
+	const ATTN = new Set(['Failing', 'Failed', 'Stuck', 'Waiting']), HELD = new Set(['Held', 'Paused']), MOVING = new Set(['Deploying', 'Checking']);
+	const attention = $derived([...needs.filter((a) => ATTN.has(wordOf(a))), ...byLast(A.items.filter((a) => ATTN.has(wordOf(a)) && !needs.some((n) => n.app === a.app)))]);
+	const held = $derived(byLast(A.items.filter((a) => HELD.has(wordOf(a)))));
+	const byState = $derived({ inFlight: byLast(A.items.filter((a) => MOVING.has(wordOf(a)))), atRest: byLast(A.items.filter((a) => !ATTN.has(wordOf(a)) && !HELD.has(wordOf(a)) && !MOVING.has(wordOf(a)))) });
+	const failing = $derived(attention.filter((a) => wordOf(a) === 'Failing' || wordOf(a) === 'Failed').length);
+	const recoveredN = $derived(attention.filter((a) => wordOf(a) === 'Failed').length);
+	const waiting = $derived(attention.filter((a) => wordOf(a) === 'Waiting').length);
+	const calm = $derived(scenario !== 'incident' && !failing);
 	/** every app the Attention section does not claim, split by state: In flight, then At rest (newest activity first) */
-	const rest = $derived(A.items.filter((a) => !claimed.has(a.app)));
-	const byState = $derived(groupByState(byLast(rest)));
-	/** the lead tile: the first failing app (its banner is the page's one alert); calm pages have none */
-	const lead = $derived(needs.length && worst(needs[0]) === 'failed' ? needs[0] : null);
-	const attn = $derived(lead ? needs.slice(1) : needs);
 	const rollup = $derived(attentionRollup({ failing, recovered: recoveredN, approval: waiting, yours }));
 	/**
 	 * L1 — the strip IS the tab's: the same fleet list the rollout Overview reads (`rolloutsListQueryOptions`), the same
@@ -139,47 +137,47 @@
 	const laneFor = (a: TApp, attention = false) => { const l = realLanes.get(a.app); return refocus(l ? masked(a, l) : built.get(a.app)!.lane, a.group === 'quiet' && !/^Ready to promote/.test(a.fact) ? null : focusHref(a, attention)); };
 	/** the page's own width (the sidebar eats 232px from 640 up, so viewport breakpoints lie) */
 	let W = $state(0);
-	/** ONE column rule for every grid on the page (kit .apgrid): 1 on a phone, 2, 3 from a 1700px main, 4 from 2400px; a short last row stays short */
-	const cols = $derived(W < 640 ? 1 : W < 1650 ? 2 : W < 2350 ? 3 : 4);
-	/** apps-8 AP5: a band's last tile alone in its row (n % cols === 1, n > 1) spans the row, never a lone tile beside empty slots */
-	/** r2 apps: a band's LAST tile takes the tracks its row leaves empty (n tiles in c columns: c − ((n − 1) mod c)), so no band ends beside a hole; 1 = no span */
-	const leftover = (_i: number, _n: number, _c: number) => 1; // owner 2026-11-08: no tile spans a row; a short last row stays short
+	/** ONE column rule for every grid on the page: the film's calm cards (~360px and up) as many as fit, a short last row stays short */
+	const cols = $derived(W < 640 ? 1 : W < 1000 ? 2 : W < 1500 ? 3 : W < 2100 ? 4 : W < 2700 ? 5 : 6);
 	const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 </script>
 
 {#snippet mapLink()}<a href="/dependencies" class="nav-link" data-service-map-link aria-label="Service map"><span class="sm:hidden">Map</span><span class="hidden sm:inline">Service map</span> ›</a>{/snippet}
 
-{#snippet tile(a: TApp, o: { lead?: boolean; attention?: boolean; span?: number } = {})}
-	<Facia span={o.span ?? 1} framed={!!o.lead} recent={changesOf.get(a.app) ?? []} item={a} lane={laneFor(a, !!o.attention)} {approvals} {scenario} {calm} lead={!!o.lead} attention={!!o.attention} last={built.get(a.app)?.last ?? null} />
+{#snippet tile(a: TApp)}
+	{@const c = cardOf.get(a.app)}
+	{#if c}<AppCard app={a.app} href="/apps/{encodeURIComponent(a.app)}" envs={c.envs} word={c.word} />{/if}
 {/snippet}
 
 <div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" bind:clientWidth={W} data-page="apps" data-truth-page="apps">
 	<h1 class="sr-only">Apps</h1>
 	<div class="flex min-w-0 flex-col gap-8" data-apps-page>
-		{#if needs.length}
+		{#if attention.length}
 			<section id="attention" data-section="attention" data-band="needs">
 				<SectionHeader title="Attention" icon={InboxOutline} {rollup}>{#snippet action()}{@render mapLink()}{/snippet}</SectionHeader>
-				<div class="ap-stack">
-					{#if lead}<ul class="ap-lead">{@render tile(lead, { lead: true, attention: true })}</ul>{/if}
-					{#if attn.length}<ul class="ap-grid" style="--cols:{cols}">
-						{#each attn as a, i (a.app)}{@render tile(a, { attention: true, span: leftover(i, attn.length, cols) })}{/each}
-					</ul>{/if}
-				</div>
+				<ul class="ap-grid" style="--cols:{cols}">{#each attention as a (a.app)}{@render tile(a)}{/each}</ul>
 			</section>
 		{:else}
 			<p class="t-meta text-fg-subtle" data-band="calm">Nothing needs attention.</p>
 		{/if}
 
+		{#if held.length}
+			<section id="held" data-section="held" data-band="held">
+				<SectionHeader title="Held" icon={PauseOutline} rollup={[plural(held.length, 'app')]}>{#snippet action()}{#if !attention.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
+				<ul class="ap-grid" style="--cols:{cols}">{#each held as a (a.app)}{@render tile(a)}{/each}</ul>
+			</section>
+		{/if}
+
 		{#if byState.inFlight.length}
 			<section id="in-flight" data-section="in-flight" data-band="in-flight">
-				<SectionHeader title="In flight" icon={ClockOutline} rollup={[plural(byState.inFlight.length, 'app')]}>{#snippet action()}{#if !needs.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
+				<SectionHeader title="In flight" icon={ClockOutline} rollup={[plural(byState.inFlight.length, 'app')]}>{#snippet action()}{#if !attention.length && !held.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
 				<ul class="ap-grid" style="--cols:{cols}">{#each byState.inFlight as a (a.app)}{@render tile(a)}{/each}</ul>
 			</section>
 		{/if}
 
 		{#if byState.atRest.length}
 			<section id="at-rest" data-section="at-rest" data-band="at-rest">
-				<SectionHeader title="At rest" icon={CheckOutline} rollup={[plural(byState.atRest.length, 'app')]}>{#snippet action()}{#if !needs.length && !byState.inFlight.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
+				<SectionHeader title="At rest" icon={CheckOutline} rollup={[plural(byState.atRest.length, 'app')]}>{#snippet action()}{#if !attention.length && !held.length && !byState.inFlight.length}{@render mapLink()}{/if}{/snippet}</SectionHeader>
 				<ul class="ap-grid" style="--cols:{cols}">{#each byState.atRest as a (a.app)}{@render tile(a)}{/each}</ul>
 			</section>
 		{/if}
@@ -188,10 +186,6 @@
 
 <style>
 	section { scroll-margin-top: 16px; }
-	/* kit .apstack / .apgrid: tiles are 16px apart everywhere (the page's card gap); repo groups are 8px further apart */
-	.ap-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-	.ap-lead { list-style: none; margin: 0; padding: 0; display: flex; min-width: 0; }
-	.ap-lead > :global(li) { flex: 1 1 0; }
+	/* the film's calm cards, 16px apart (the page's card gap) */
 	.ap-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-rows: auto; align-items: stretch; min-width: 0; }
-	@media (max-width: 639.98px) { .ap-grid { gap: 12px; } .ap-stack { gap: 12px; } }
 </style>

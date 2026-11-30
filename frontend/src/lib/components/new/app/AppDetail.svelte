@@ -35,7 +35,7 @@
 	 * v2 r2 (AD): the statement is the Apps tile's own (AlertPanel + FailedCheckLine + Retry · Roll back · Open rollout), the strip is the
 	 * tab's at 156px tiles with "All environments ›", Places = ONE row per place (RolloutRow subject="app", healthy ones closed) under a
 	 * band of production region cells (RegionBand), Builds says where a build runs and offers ONE Deploy per place, the rail's Holding lists
-	 * this app's own gates incl. approvals (AppGates). Every hold sentence comes from app-model.ts over data.ts placeHolds/gatesOf.
+	 * this app's own gates incl. approvals (AppGates; rail retired 2026-11-30, the banner states a real hold). Every hold sentence comes from app-model.ts over data.ts placeHolds/gatesOf.
 	 * r34 builds-lag (B): Places + Builds are ONE card, the Sounding ledger (AppBuilds): the app's build sequence with every place standing once on the build it runs; the lag is the place's position in it. Approve is the statement's on the phone and a btn-xs on the place row from sm up.
 	 * ONE PRIMARY: Roll back, in the statement; the opened row keeps Open rollout only.
 	 */
@@ -68,10 +68,9 @@
 	import { lagFit } from './lag-fit';
 	import AppBuilds, { type PlaceView } from './AppBuilds.svelte';
 	import AppGates from './AppGates.svelte';
+	import AppActivity from './AppActivity.svelte';
 	import Stages from '../stages/Stages.svelte';
 	import { stagesOf, releaseLine, releasesInFlight } from '../stages/stages-model';
-	import AppPulse from './AppPulse.svelte';
-	import AppActivity from './AppActivity.svelte';
 	import { laneOf, approvalOf } from '../Footprint.svelte';
 	import { rollbackOwnedReason, liveHealthChecks, failureRecovered, failureSinceAt, apps, heldHere, ago, approvalTarget, appHolds, heldBanner, avatarSrc, deployedBuild, tabPill, heldCauses, shortBuild, urgencyClass, checkClock, placeHolds, pinSinceOfHref, legacyPolicyAt, gatesOf, rowsOf, stepsOf, type HomeState, type TRow, type PlaceHold } from '../data';
 	import { rowAction, plural, actionHref, VIEWER, tabEnv, envTheme, byFailRank } from '../rollout-view';
@@ -97,11 +96,6 @@
 
 	/* ── one row per PLACE: the model's row where the place has one (unfolded per region), else a closed healthy place ── */
 	const places = $derived(placeHolds(name, scenario));
-	/** a rollout's place has a current failure whose checks are all OK again (the recovered ring; its words read neutral) */
-	const rolloutRecovered = (r: Rollout): boolean => {
-		const p = places.find((x) => x.href.endsWith(`/${encodeURIComponent(r.metadata?.namespace ?? '')}/${encodeURIComponent(r.metadata?.name ?? '')}`));
-		return !!p && failureRecovered(p.href);
-	};
 	/* round 2 B4: the held places' gate objects (the Gates tab's own source, same query key) give the pretty names the fleet list lacks */
 	const heldPlaces = $derived(places.filter((p) => p.holdReason === 'approval' || p.holdReason === 'rule'));
 	const gateQueries = createQueries(() => ({
@@ -265,6 +259,7 @@
 		const act = rowAction(r);
 		return { row: r, pinned: pins.has(p.place), approve, slipAction: r.group === 'failed' || act?.kind === 'approve' ? null : act, toggle: r.group === 'rest' ? null : () => flip(r.key), open: r.key === openKey };
 	};
+	/* the rail's Holding rows (1920 and up only): the holds the banner already states, each with its held builds */
 	const gateRows = $derived(holdRows(gates, places, only, name, pins, pinnedVersion(item?.holds ?? [])).filter((r) => r.holding && (r.kind === 'pin' || r.kind === 'paused' || r.held.length > 0)));
 	const current = $derived.by(() => { const h = (focus?.href ?? '').split('/').filter(Boolean); return h[0] === 'rollouts' ? { ns: h[2], name: h[3] } : null; });
 
@@ -389,13 +384,6 @@
 		if (retryDecision.level === 'none') { void postRetry(r); return; }
 		showRetryConfirm = true;
 	}
-	const SPARK_DAYS = 7;
-	const deploys7d = $derived.by(() => {
-		const end = $now.getTime(), start = end - SPARK_DAYS * 86_400_000;
-		let n = 0;
-		for (const r of live) for (const h of r.status?.history ?? []) { const t = h.timestamp ? new Date(h.timestamp).getTime() : NaN; if (t >= start && t <= end) n++; }
-		return n;
-	});
 
 	/* ── Deploy (ChangeVersionModal, as the product offers it) ── */
 	let modalOpen = $state(false);
@@ -468,19 +456,16 @@
 				<!-- Progress tab: ONE card, full width: the release rail (2+ in flight) beside the canvas of the selected release -->
 				<Stages stages={pipe} {release} {rail} class="min-w-0" />
 			{:else}
-			<div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start xl:grid-cols-[minmax(0,1fr)_452px]">
-				<div class="flex min-w-0 flex-col gap-4">
-					<div id="regions" class="app-places scroll-mt-16" class:app-owned={!!failRow}>
-						<AppBuilds {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
-					</div>
+			<!-- ship lane "apps" (2026-11-30, owner: no sidebars; refined 11:50): ONE focal column, the ledger, below the 1920 rail breakpoint. The
+			     banner states a real hold or incident; each place row carries its time in state. From 1920 (`rail:`, --breakpoint-rail) a trimmed
+			     rail returns beside it: Holding (only while something holds) and Recent activity. The 7-day Summary is dropped (zeros at rest). -->
+			<div class="flex flex-col gap-4 rail:grid rail:grid-cols-[minmax(0,1fr)_452px] rail:items-start">
+				<div id="regions" class="app-places min-w-0 scroll-mt-16" class:app-owned={!!failRow}>
+					<AppBuilds {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
 				</div>
-
-				<aside class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start" aria-label="{item.app} context">
-					<AppGates rows={gateRows} />
-					{#if deploys7d > 0}
-						<AppPulse deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} />
-					{/if}
-					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={builds.length ? 6 : 4} />
+				<aside class="hidden min-w-0 flex-col gap-4 rail:flex rail:sticky rail:top-6 rail:self-start" aria-label="{item.app} context" data-app-rail>
+					{#if gateRows.length}<AppGates rows={gateRows} />{/if}
+					<AppActivity rollouts={live} {environments} limit={6} />
 				</aside>
 			</div>
 			{/if}

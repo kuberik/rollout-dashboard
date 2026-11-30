@@ -105,8 +105,10 @@
 	.s-id { color: var(--k-fg); font-weight: 500; }
 	.stop.empty:not(.newest) .s-id { color: var(--k-fg-subtle); }
 	.s-lag { color: var(--k-fg-subtle); white-space: nowrap; }
-	/* phone: the title is one tap away (the disclosure prints it), as the film's phone draws the row */
-	.s-ttl { display: none; }
+	/* phone (ship lane "apps", 2026-11-30: a title is never hidden): the title wraps on a second line under the id, at the id's left edge;
+	   its NEW chip stays on the id line */
+	.s-ttl { display: block; grid-column: 2; grid-row: 2; min-width: 0; color: var(--k-fg-muted); overflow-wrap: anywhere; padding-bottom: 4px; }
+	@container (max-width: 559.98px) { .s-ttl > :global(:not(:first-child)) { display: none; } }
 	.stop.empty:not(.newest) .s-ttl { color: var(--k-fg-subtle); }
 	.stop :global(.s-cv) { grid-column: 3; grid-row: 1; color: var(--k-fg-subtle); opacity: 0; transition: opacity 120ms; }
 	.stop:hover :global(.s-cv), .stop:focus-visible :global(.s-cv), .stop[aria-expanded='true'] :global(.s-cv) { opacity: 1; }
@@ -120,7 +122,7 @@
 		.s-main { display: contents; }
 		.s-id { grid-column: 2; grid-row: 1; margin-left: 4px; }
 		.s-lag { grid-column: 3; grid-row: 1; }
-		.s-ttl { display: flex; align-items: center; gap: 10px; grid-column: 3; grid-row: 1; min-width: 0; color: var(--k-fg); overflow-wrap: anywhere; }
+		.s-ttl { display: flex; align-items: center; gap: 10px; grid-column: 3; grid-row: 1; min-width: 0; color: var(--k-fg); overflow-wrap: anywhere; padding-bottom: 0; }
 		.stop:has(.s-ttl) .s-new { display: none; }
 		.s-new { grid-column: 3; grid-row: 1; display: flex; }
 		.stop :global(.s-cv) { grid-column: 4; }
