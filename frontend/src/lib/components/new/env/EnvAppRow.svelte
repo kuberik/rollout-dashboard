@@ -5,7 +5,7 @@
 	 * ONE APP IN ONE ENVIRONMENT (ship-envs-v2, 2026-11-30). Role: a row of the Environments pipeline's columns and of the environment page's
 	 * sections, the same object at every width: the 16px status mark, the app's name, ONE state word from `app-state-word.ts` (a hold says its
 	 * cause instead: "Held by payments-svc", never truncated) and the running build; `sites` adds prod's regions as small marks, each named.
-	 * The row reads its CONTAINER (`envrows`, set by the box that holds it): under 400px it stacks (name, then word · build); from 400px it is
+	 * The row reads its CONTAINER (`envrows`, set by the box that holds it): under 520px it stacks (name, then word · build); from 520px (r5: was 400, where a cause wrapped in 3 of 4 rows) it is
 	 * one line on fixed tracks, so builds share one left edge in every section.
 	 * Marks: StatusMark for every state it owns; Paused is a neutral pause (it is not held by anyone) and Rolled back the rollback glyph in the
 	 * warning tone (the #217 Banner's rollback ink), so a held count never sits beside a mark of another state.
@@ -17,6 +17,7 @@
 	import SiteMark from '$lib/components/SiteMark.svelte';
 	import { href as hrefOf } from '$lib/paths';
 	import { MARK_OF, type AppLine } from './pipeline';
+	import HoldKindMark from '../HoldKindMark.svelte';
 
 	let { line, quiet = false, sites = false }: { line: AppLine; /** the section or group header already says the state ("Failing", "Held by Business hours"): the row drops its word, the mark keeps it */ quiet?: boolean; /** draw prod's regions (the environment page) */ sites?: boolean } = $props();
 	const INK: Record<AppLine['look'], string> = { failing: 'text-danger', held: 'text-held', moving: 'text-fg-muted', healthy: 'text-fg-subtle' };
@@ -31,7 +32,7 @@
 			{:else}<StatusMark state={MARK_OF[line.key]} recovered={line.recovered} label={line.word} />{/if}
 		</span>
 		<span class="ear-name t-ui">{line.app}</span>
-		<span class="ear-word t-ui-sm {ink}" class:ear-blank={quiet} data-word>{quiet ? '' : (line.cause ?? line.word)}</span>
+		<span class="ear-word t-ui-sm {ink}" class:ear-blank={quiet} data-word data-hold-kind={!quiet && line.cause && line.causeKind ? line.causeKind : undefined}>{#if !quiet && line.cause && line.causeKind}<HoldKindMark kind={line.causeKind} />{/if}{quiet ? '' : (line.cause ?? line.word)}</span>
 		<span class="ear-ver t-code-sm text-fg-subtle" class:ear-blank={!line.version}>{line.version ?? ''}</span>
 		{#if sites && line.sites.length}
 			<span class="ear-sites" data-sites>
@@ -44,7 +45,7 @@
 <style>
 	.ear { list-style: none; }
 	.ear + .ear { border-top: 1px solid var(--k-line-subtle); }
-	/* stacked (under 400px of box): name on line one; word · build · sites wrap on line two */
+	/* stacked (under 520px of box): name on line one; word · build · sites wrap on line two */
 	.ear-a { display: grid; grid-template-columns: 16px auto auto 1fr; grid-template-areas: 'mark name name name' '. word ver sites'; column-gap: 8px; row-gap: 2px; align-items: center; justify-items: start; padding: 12px; min-height: 44px; color: var(--k-fg); }
 	.ear-a:hover { background: var(--k-hover); }
 	.ear-a:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
@@ -58,13 +59,21 @@
 	.ear-sites { grid-area: sites; display: inline-flex; flex-wrap: wrap; gap: 4px; }
 	.ear-site { display: inline-flex; }
 	/* one line on fixed tracks: mark · name · word · build (· sites), so every build starts at one x */
-	@container envrows (min-width: 400px) {
-		.ear-a, .ear-q .ear-a { grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1fr) 96px; grid-template-areas: 'mark name word ver'; column-gap: 12px; }
+	@container envrows (min-width: 520px) {
+		.ear-a, .ear-q .ear-a { grid-template-columns: 16px minmax(0, 1fr) minmax(0, max-content) 96px; grid-template-areas: 'mark name word ver'; column-gap: 12px; }
+		/* AD r5 E5: the cause takes the width it needs (a hold's cause no longer wraps beside a short name), the name the rest; the rows of one
+		   list share those tracks (subgrid on the list), so every word starts at one x. The edge tracks carry the row's 12px padding. */
+		:global(ul:has(> .ear):not(:has(> :not(.ear)))) { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, max-content) 108px; column-gap: 12px; }
+		:global(ul:has(> .ear):not(:has(> :not(.ear)))) > .ear { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+		:global(ul:has(> .ear):not(:has(> :not(.ear)))) > .ear > .ear-a { grid-column: 1 / -1; grid-template-columns: subgrid; }
 		.ear-blank { display: block; }
 		.ear-sites { grid-column: 2 / -1; grid-row: 2; }
 	}
 	@container envrows (min-width: 760px) {
 		.ear-a, .ear-q .ear-a { grid-template-columns: 16px 224px 256px 96px minmax(0, 1fr); grid-template-areas: 'mark name word ver sites'; padding: 12px 16px; }
+		/* fixed tracks from 760px: the list stops being a grid (each row's own tracks already line up) */
+		:global(ul:has(> .ear):not(:has(> :not(.ear)))) { display: block; }
+		:global(ul:has(> .ear):not(:has(> :not(.ear)))) > .ear > .ear-a { grid-template-columns: 16px 224px 256px 96px minmax(0, 1fr); }
 		.ear-sites { grid-column: auto; grid-row: auto; justify-self: start; }
 	}
 	/* the marks StatusMark does not own: the same 16px circle, a 1px line and a 10px glyph */

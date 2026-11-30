@@ -8,7 +8,7 @@
 	 * invented), the columns joined by one line as the Progress canvas (:1438 /apps/<app>/progress) joins its nodes. A column lists only the apps
 	 * that need a look there (failing, held with its cause, in progress); its healthy apps fold to "N healthy", which opens in place. A column
 	 * with nothing to look at is a compact node on the line, not an empty card.
-	 * Width: every column with rows gets at least 240px; below that the line wraps once before Prod (r5: Prod's waves side by side on a second row), then every column stacks in flow order.
+	 * Width: every column with rows gets at least 220px per unit of its weight (AD r5 E2); below that the line wraps once before Prod (r5: Prod's waves side by side on a second row), then every column stacks in flow order.
 	 * Wide screens share the width (rows go one-line from 400px of column). No title: the top bar names the page (CLAUDE.md "a page title that
 	 * repeats the navbar is a duplicate"); the card header is the page's head. Composition is pipeline.ts (unit-tested).
 	 */
@@ -19,16 +19,19 @@
 	import { href } from '$lib/paths';
 	import { envTheme } from './rollout-view';
 	import EnvAppRow from './env/EnvAppRow.svelte';
-	import { environmentsPipeline, capLook } from './env/pipeline';
+	import { environmentsPipeline, capLook, rowCaps, LOOK_CAP } from './env/pipeline';
 	import type { PageProps } from './pages';
 
 	let { state: hs }: PageProps = $props();
 	const P = $derived(environmentsPipeline(hs));
 	const INK = { danger: 'text-danger', held: 'text-held' } as const;
-	const MIN = 240, NODE = 136, GAP = 24;
+	const MIN = 220, NODE = 136, GAP = 24;
+	/** AD r5 E2: a column's share of its row: 1 for up to two rows, growing to 2 at eight, so the long column gets the width to run its rows
+	    on one line and a short one stops being a wide empty box */
+	const weight = (n: number) => 1 + Math.min(1, Math.max(0, n - 2) / 6);
 	/** the card body's own width (the sidebar eats part of the viewport): the layout steps on it, not on the viewport */
 	let W = $state(0);
-	const need = (cols: { look: unknown[] }[]) => cols.reduce((n, c) => n + (c.look.length ? MIN : NODE), 0) + (cols.length - 1) * GAP + 48;
+	const need = (cols: { look: unknown[] }[]) => cols.reduce((n, c) => n + (c.look.length ? MIN * weight(c.look.length) : NODE), 0) + (cols.length - 1) * GAP + 48;
 	const allCols = $derived(P.stages.flatMap((s) => s.cols));
 	/**
 	 * 'across' every column side by side · 'wrap' (r5-envs-apps) the line breaks once, before Prod: Dev → Test → Staging on the first row,
@@ -44,9 +47,13 @@
 	});
 	/** the rows of the line: one row, or (wrap) the stages before Prod and Prod */
 	const rows = $derived(mode === 'wrap' ? [lead, prod] : [P.stages]);
-	const track = (looks: boolean) => (looks ? 'minmax(0, 1fr)' : 'max-content');
-	const tracksOf = (stages: typeof P.stages) => stages.flatMap((st) => st.cols.map((c) => track(!!c.look.length))).join(' ');
-	/** "+N more" opened, per column */
+	/** a column that lists apps takes its `weight` of the free width; one with nothing to list is a node as wide as its words */
+	const track = (n: number) => (n ? `minmax(0, ${weight(n).toFixed(2)}fr)` : 'max-content');
+	const tracksOf = (stages: typeof P.stages) => stages.flatMap((st) => st.cols.map((c) => track(c.look.length))).join(' ');
+	/** AD r5 E2: each column folds its in-progress rows to about its tallest neighbour's height on the same row of the line (stack: LOOK_CAP) */
+	const caps = $derived(rowCaps(rows.map((r) => r.flatMap((s) => s.cols))));
+	const capOf = (key: string) => (mode === 'stack' ? LOOK_CAP : (caps.get(key) ?? LOOK_CAP));
+	/** "+N in progress" opened, per column */
 	let more = $state<Record<string, boolean>>({});
 	let open = $state<Record<string, boolean>>({});
 </script>
@@ -81,7 +88,7 @@
 							</div>
 							<div class="stage-cols">
 								{#each st.cols as c, ci (c.key)}
-									{@const cap = capLook(c.look)}
+									{@const cap = capLook(c.look, capOf(c.key))}
 									<section class="col" class:col-first={i === 0 && ci === 0} id="col-{c.key}" data-col={c.key} aria-label={c.wave ? `${st.tier} wave ${c.wave}` : st.tier}>
 										<p class="col-wave t-ui-sm text-fg-muted">{#if c.wave}Wave {c.wave}{/if}</p>
 										<div class="col-box" class:col-node={!c.look.length}>
@@ -92,17 +99,26 @@
 											{/if}
 											{#if c.look.length}<ul class="col-rows">{#each more[c.key] ? c.look : cap.shown as l (l.app)}<EnvAppRow line={l} />{/each}</ul>{/if}
 											{#if cap.more.length && !more[c.key]}
-												<button type="button" class="col-foot col-more t-ui-sm" onclick={() => (more[c.key] = true)} data-look-more={cap.more.length}>
-													<span class="tabular-nums">+{cap.more.length} more</span>
-													<ChevronRightOutline class="h-3 w-3" aria-hidden="true" />
-												</button>
-											{/if}
-											{#if c.healthy.length}
+												<!-- AD r5 E4: ONE footer: the folded in-progress rows, then the healthy fold, the first word on the names' x -->
+												<div class="col-foot col-foot-pair t-ui-sm" data-col-foot>
+													<button type="button" class="foot-btn foot-more" onclick={() => (more[c.key] = true)} data-look-more={cap.more.length}><span class="tabular-nums">{cap.moreWord}</span></button>
+													{#if c.healthy.length}
+														<span class="text-fg-subtle" aria-hidden="true">·</span>
+														<button type="button" class="foot-btn" aria-expanded={!!open[c.key]} onclick={() => (open[c.key] = !open[c.key])} data-healthy-fold={c.healthy.length}>
+															<StatusMark state="newest" />
+															<span class="tabular-nums">{c.healthy.length} healthy</span>
+															<ChevronRightOutline class="fold-chev h-3 w-3" aria-hidden="true" />
+														</button>
+													{/if}
+												</div>
+											{:else if c.healthy.length}
 												<button type="button" class="col-foot t-ui-sm" class:col-foot-only={!c.look.length} aria-expanded={!!open[c.key]} onclick={() => (open[c.key] = !open[c.key])} data-healthy-fold={c.healthy.length}>
 													<StatusMark state="newest" />
 													<span class="tabular-nums">{c.healthy.length} healthy</span>
 													<ChevronRightOutline class="fold-chev h-3 w-3" aria-hidden="true" />
 												</button>
+											{/if}
+											{#if c.healthy.length}
 												{#if open[c.key]}<ul class="col-rows col-healthy">{#each c.healthy as l (l.app)}<EnvAppRow line={l} quiet />{/each}</ul>{/if}
 											{/if}
 										</div>
@@ -125,6 +141,11 @@
 	.pipe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 	/* wrap: the line's two rows, 32px apart (a section step) */
 	.pipe-wrap + .pipe-wrap { margin-top: 32px; }
+	/* AD r5 E1: the line continues: Staging's rule runs on to the canvas edge, and Prod's row opens with the same 1px rule from that edge
+	   into its chip, ending in a small arrowhead, so the two rows read as one line that wrapped (as text does), not two pipelines */
+	.pipe-wrap + .pipe-wrap .stage:first-child .stage-h::before { content: ''; position: absolute; left: -24px; top: 10px; width: 18px; height: 1px; background: var(--k-line); }
+	.pipe-wrap + .pipe-wrap .stage:first-child .stage-h::after { content: ''; position: absolute; left: -7px; top: 6.5px; width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid var(--k-line-strong, var(--k-line)); }
+	.pipe-wrap + .pipe-wrap .stage:first-child .stage-h { position: relative; }
 	.stage { display: flex; flex-direction: column; min-width: 0; }
 	.stage-cols { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 	/* across / wrap: one grid of columns per row; each stage spans its columns (subgrid), so every box starts at one y and the line runs on one row */
@@ -138,10 +159,10 @@
 	.stage-h { display: flex; align-items: center; gap: 12px; min-width: 0; padding-bottom: 8px; }
 	.stage-chip { position: relative; display: inline-flex; border-radius: 4px; }
 	/* the 20px chip keeps its size; its link reaches 44px tall */
-	.stage-chip::after { content: ''; position: absolute; inset: -12px -8px; }
+	.stage-chip::after { content: ''; position: absolute; inset: -14px -8px; z-index: 1; }
 	.stage-chip:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 	.stage-rule { flex: 1 1 auto; height: 1px; background: var(--k-line); }
-	.pipe-across .stage-h:not(.stage-last) .stage-rule, .pipe-wrap .stage-h:not(.stage-last):not(.stage-row-end) .stage-rule { margin-right: -24px; }
+	.pipe-across .stage-h:not(.stage-last) .stage-rule, .pipe-wrap .stage-h:not(.stage-last) .stage-rule { margin-right: -24px; }
 	.col { min-width: 0; }
 	.col-wave { margin: 0; padding-bottom: 8px; }
 	.col-wave:empty { display: none; }
@@ -157,8 +178,14 @@
 	.col-healthy { border-top: 1px solid var(--k-line); }
 	.col-foot { display: flex; align-items: center; gap: 8px; width: 100%; white-space: nowrap; min-height: 44px; padding: 0 12px; border-top: 1px solid var(--k-line); color: var(--k-fg-muted); text-align: left; }
 	.col-foot-only { border-top: 0; }
-	/* "+N more": the folded tail of the needs-a-look rows; quiet like the healthy fold, no mark (its rows carry their own) */
-	.col-more { padding-left: 36px; }
+	/* AD r5 E4: the one footer when in-progress rows are folded: "+3 in progress · ● 13 healthy", its first word on the names' x (12 + 16 + 8) */
+	.col-foot-pair { gap: 8px; padding-left: 36px; }
+	.col-foot-pair:hover { background: transparent; }
+	.foot-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--k-fg-muted); white-space: nowrap; }
+	.foot-btn:hover { color: var(--k-fg); text-decoration: underline; text-underline-offset: 3px; }
+	.foot-btn:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; border-radius: 4px; }
+	.foot-btn :global(.fold-chev) { transition: transform 120ms; }
+	.foot-btn[aria-expanded='true'] :global(.fold-chev) { transform: rotate(90deg); }
 	.col-foot:hover { background: var(--k-hover); color: var(--k-fg); }
 	.col-foot:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 	.col-foot :global(.fold-chev) { transition: transform 120ms; }
