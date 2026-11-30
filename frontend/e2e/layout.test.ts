@@ -80,7 +80,8 @@ async function measure(page: Page): Promise<Measure> {
 async function settle(page: Page) {
 	await page.waitForSelector('main', { state: 'visible', timeout: 30_000 });
 	await expect(page.locator('[data-fleet-loading]')).toHaveCount(0, { timeout: 30_000 });
-	await page.waitForTimeout(1000);
+	await page.waitForFunction(() => Array.from(document.querySelectorAll('main *')).some((e) => e.getBoundingClientRect().height > 60 && e.getBoundingClientRect().width > 200), undefined, { timeout: 30_000 });
+	await page.waitForTimeout(1200);
 }
 
 const first = async (page: Page, from: string, sel: string, not?: RegExp) => {
