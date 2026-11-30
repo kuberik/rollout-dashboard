@@ -212,8 +212,15 @@ function restamp(r: Obj): void {
 	if (c?.lastTransitionTime) c.lastTransitionTime = shift(c.lastTransitionTime);
 }
 
+/** r5 rollouts lane (MOCK ONLY): each app's own change titles. /rollouts now leads every row with its change, and four apps sharing one title read as one
+ *  change shipped four times. cart-service keeps the original list (its builds are the ones the auto-rollback story was written around). */
+const HEADLINES: Record<string, string[]> = {
+	'catalog-sync': ['Page through the supplier feed in batches', 'Retry a failed SKU import once', 'Skip discontinued items on import', 'Map supplier colours to catalog swatches'],
+	'payments-gateway': ['Rotate the acquirer API key on a schedule', 'Time out card authorisations after 8 seconds', 'Retry soft declines once', 'Log the acquirer response code on failure'],
+	'search-indexer': ['Index product tags as keywords', 'Rebuild the synonym list nightly', 'Boost in-stock items in results', 'Drop stop words from the title field']
+};
 const GH: Record<string, AppFixture> = Object.fromEntries(
-	FIXTURES.map((f) => [f.app, curated(OWNER, f.app, f.releases.map((r) => r.tag), ['Tune connection pool sizes', 'Add retry budget to outbound calls', 'Fix stale totals after a coupon is removed', 'Cache price lookups for 30 seconds'], undefined, `Initial ${f.app} release`)])
+	FIXTURES.map((f) => [f.app, curated(OWNER, f.app, f.releases.map((r) => r.tag), HEADLINES[f.app] ?? ['Tune connection pool sizes', 'Add retry budget to outbound calls', 'Fix stale totals after a coupon is removed', 'Cache price lookups for 30 seconds'], undefined, `Initial ${f.app} release`)])
 );
 const MERGE: Record<string, number> = Object.fromEntries(FIXTURES.flatMap((f) => f.releases.map((r, k) => [r.tag, (f.releases.length - k) * 150 + 20] as const)));
 

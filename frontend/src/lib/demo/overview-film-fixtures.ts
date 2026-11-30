@@ -148,11 +148,15 @@ function healthChecks(ns: string): Obj | undefined {
 	};
 }
 
+/** two PRs merged between 4.45.0 and 4.46.0 that were never released on their own (MOCK ONLY, r5 rollouts lane) */
+const BASKET_UNRELEASED = ['bk-45a', 'bk-45b'];
 const GH: Record<string, AppFixture> = {
 	[INV]: curated(OWNER, INV, INVOICE.releases.map((r) => r.tag), ['Round invoice totals per line item', 'Add the VAT breakdown to the PDF', 'Retry the ledger post once on conflict', 'Stream the invoice export'], undefined, `Initial ${INV} release`),
-	[APP]: curated(OWNER, APP, BASKET.releases.map((r) => r.tag), ['Batch basket writes per session', 'Retry inventory reads once on timeout', 'Show the saved-for-later count', 'Trim the basket payload for mobile'], undefined, `Initial ${APP} release`)
+	/* r5 rollouts lane (Luka: "what happens when it's rolling out more than one change?"): 4.46.0 carries THREE merged PRs, two of them never released
+	   on their own (`unreleased`), so the canary and the checking place each roll out 3 changes at once. */
+	[APP]: { ...curated(OWNER, APP, [...BASKET.releases.slice(0, -1).map((r) => r.tag), ...BASKET_UNRELEASED, BASKET.releases[BASKET.releases.length - 1].tag], ['Batch basket writes per session', 'Retry inventory reads once on timeout', 'Show the saved-for-later count', 'Drop unused fields from the basket response', 'Cache basket totals per session', 'Trim the basket payload for mobile'], undefined, `Initial ${APP} release`), unreleased: BASKET_UNRELEASED }
 };
-const MERGE: Record<string, number> = Object.fromEntries([BASKET, INVOICE].flatMap((f) => f.releases.map((r, k) => [r.tag, (f.releases.length - k) * 150 + 20] as const)));
+const MERGE: Record<string, number> = { ...Object.fromEntries([BASKET, INVOICE].flatMap((f) => f.releases.map((r, k) => [r.tag, (f.releases.length - k) * 150 + 20] as const))), [BASKET_UNRELEASED[0]]: 270, [BASKET_UNRELEASED[1]]: 220 };
 
 /** the fleet list's copy of the paused canary: the Kustomization that owns the KruiseRollout (linked to the Rollout by the substitute annotation) and the KruiseRollout itself */
 function list(): { kustomizations: Obj[]; kruiseRollouts: Obj[] } {
