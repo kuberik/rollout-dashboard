@@ -27,6 +27,7 @@
 	import LeadBar from '$lib/components/atoms/LeadBar.svelte';
 	import { UndoOutline, PlaySolid, ChevronRightOutline } from 'flowbite-svelte-icons';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import ChangeItems from './rollouts/ChangeItems.svelte';
 
 	let { row = null, rest = null, dense = false, rich = false }: { row?: StrandRow | null; rest?: RestRow | null; /** the quiet flow (Changes' At rest): no mark / drawing tracks, the age auto-wide */ dense?: boolean; /** r5 ?opt=1 (default): a wide card adds the change's author (and its PR when the row carries one change) */ rich?: boolean } = $props();
 	const href = $derived(row?.href ?? rest?.href ?? '#');
@@ -80,17 +81,7 @@
 			</span>
 		{/if}
 		<span class="lr-age t-meta">{row?.age ?? rest?.age ?? ''}</span>
-		{#if many && open}
-			<ul class="lr-cl" id="chg-{uid}" data-change-list>
-				{#each chg?.items ?? [] as c (c.key)}
-					<li class="lr-c">
-						<span class="lr-cr t-code-sm" class:sha={!c.pr}>{c.ref}</span>
-						{#if c.href}<a class="lr-ct" href={c.href}>{c.title}</a>{:else}<span class="lr-ct">{c.title}</span>{/if}
-						<span class="lr-cp t-meta">{#if c.person}<Avatar name={c.person} src={c.src} size={16} />{c.person}{/if}</span>
-					</li>
-				{/each}
-			</ul>
-		{/if}
+		{#if many && open}<div class="lr-cl"><ChangeItems items={chg?.items ?? []} id="chg-{uid}" /></div>{/if}
 	</div>
 </li>
 
@@ -132,13 +123,7 @@
 	.lr-whon { overflow-wrap: anywhere; white-space: normal; }
 	.lr-more { color: var(--k-fg-subtle); }
 	/* the open change list: under the title and the place (never across the state column), one line per change (ref · title · person), the refs and people each in one column */
-	.lr-cl { grid-area: cl; list-style: none; margin: 6px 0 2px; padding: 0 0 0 12px; border-left: 1px solid var(--k-line); display: grid; grid-template-columns: auto minmax(0, max-content) auto; justify-content: start; column-gap: 16px; row-gap: 2px; }
-	/* one grid for the whole list (subgrid): refs, titles and people each share one x */
-	.lr-c { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 28px; }
-	.lr-cr { color: var(--k-fg-subtle); }
-	.lr-ct { font-size: 13px; line-height: 18px; color: var(--k-fg-muted); min-width: 0; overflow-wrap: anywhere; position: relative; }
-	a.lr-ct:hover { color: var(--k-fg); text-decoration: underline; }
-	.lr-cp { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-subtle); white-space: nowrap; }
+	.lr-cl { grid-area: cl; min-width: 0; }
 	/* the landed change's lead bar (atoms, opt-in): under the state */
 	.lr-ldw { grid-column: sn; grid-row: 2; display: flex; align-items: center; gap: 8px; }
 	.lr-lead-t { color: var(--k-fg-muted); white-space: nowrap; }
@@ -183,8 +168,6 @@
 		.lr-mk { align-self: start; padding-top: 2px; }
 		.lr-dr { justify-self: end; }
 		.lr.q .lr-in { grid-template-areas: 'mk ch dr age' '. sn sn sn'; }
-		.lr-cl { grid-template-columns: auto minmax(0, 1fr); }
-		.lr-cp { grid-column: 2; }
 		.lr.ha .lr-in { padding-bottom: 12px; }
 		@media (hover: hover) and (pointer: fine) { .lr-act { grid-row: 1; grid-column: ch-start / age-end; height: 20px; align-items: center; } }
 		@media (hover: none), (pointer: coarse) { .lr-act { grid-row: 5; grid-column: ch-start / age-end; } }

@@ -87,6 +87,7 @@
 	import { href } from '$lib/paths';
 	import RolloutAsk from '$lib/components/new/RolloutAsk.svelte';
 	import FleetGate from '$lib/components/new/FleetGate.svelte';
+	import HeaderChanges from '$lib/components/new/rollouts/HeaderChanges.svelte';
 	import { canApproveAt, failureRecovered, failureSinceAt, rolledBackAt } from '$lib/components/new/data';
 	import BlockedActions from '$lib/components/new/BlockedActions.svelte';
 	import { askView } from '$lib/components/new/state-words';
@@ -3069,6 +3070,12 @@
 									hideWhenEmpty
 									class="hover:bg-hover -mx-1.5 rounded px-1.5 py-0.5 transition-colors max-sm:min-w-0 max-sm:flex-1"
 								/>
+								<!-- r5 rollouts lane: a release with several changes says how many and opens the /rollouts row's own list (one model, one count) -->
+								<FleetGate bare>
+									{#snippet children(ready)}
+										<HeaderChanges {ready} href={rolloutPath(cluster, namespace, name)} app={name} version={latestEntry.version?.version ?? latestEntry.version?.tag ?? ''} />
+									{/snippet}
+								</FleetGate>
 								<a href={historyHref} class="nav-link t-ui-sm !py-0 max-sm:min-h-11 max-sm:shrink-0 max-sm:items-center" data-header-history>History<ChevronRightOutline class="h-3 w-3" /></a>
 							{:else}
 								<p class="t-meta text-fg-subtle">

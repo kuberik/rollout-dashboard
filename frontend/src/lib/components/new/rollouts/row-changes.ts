@@ -24,6 +24,8 @@ export type RowChange = {
 	/** the change page, when the change resolves to one */
 	href: string | null;
 };
+/** a place's row, or just the place (the rollout Overview's header: no group = the build it runs now) */
+export type Place = Pick<TRow, 'href' | 'app' | 'version'> & { group?: TRow['group']; stillChecking?: boolean };
 export type RowChanges = { title: string | null; head: RowChange | null; items: RowChange[]; n: number };
 
 const OWNER_OF = (href: string | null): string | null => (href ? /github\.com\/([^/]+)\//.exec(href)?.[1] ?? null : null);
@@ -47,13 +49,13 @@ function changeOf(c: { sha: string; title: string; author: string | null }, href
 }
 
 /** the row's lead change title: a held / waiting place leads with the build that waits (the build in question), every other place with the build it runs */
-export function rowTitle(r: TRow): string | null {
+export function rowTitle(r: Place): string | null {
 	if ((r.group === 'held' || r.group === 'approval') && !r.stillChecking) return buildInQuestionFacts(r)?.title ?? null;
 	return buildIdentity(buildOf(r), r.href)?.title ?? deployedBuild(r).title ?? null;
 }
 
-/** the changes of one list row, newest first; `n` counts them (1 when only the title is known) */
-export function rowChanges(r: TRow): RowChanges {
+/** the changes of one list row (or one place, for the Overview header), lead change first; `n` counts them (1 when only the title is known) */
+export function rowChanges(r: Place): RowChanges {
 	const title = rowTitle(r);
 	const commits = (r.group === 'held' || r.group === 'approval') && r.stillChecking ? rowCommits({ ...r, group: 'moving' }) : rowCommits(r);
 	const items = (commits ?? []).map((c) => changeOf(c, r.href)).reverse();
