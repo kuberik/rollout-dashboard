@@ -15,10 +15,8 @@
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import EnvStateBar from './EnvStateBar.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
 	import { ArrowRightOutline } from 'flowbite-svelte-icons';
 	import { envTheme } from './rollout-view';
-	import { avatarSrc } from './data';
 	import { regionCellParts, regionRecovered, type EnvTile } from './environments-page';
 	import { plural } from './envs-model';
 
@@ -30,8 +28,8 @@
 <section class="et tap-zone" class:wide data-env-tile={tile.key} data-truth-kind="env-tile" data-truth-tier={tile.key} data-truth-places={tile.places} data-truth-failing={tile.failing} data-truth-waiting={tile.waiting} data-truth-moving={tile.moving}>
 	<header class="et-id">
 		<Chip role="env" theme={envTheme(tile.key)} label={tile.key} wide />
-		<h3 class="et-nm t-ui"><a href={tile.href} class="tap-link">{tile.name}</a></h3>
-		<span class="et-cnt t-meta tabular-nums">{plural(tile.places, 'place')} · {plural(tile.apps, 'app')}</span>
+		<h3 class="et-nm"><a href={tile.href} class="tap-link">{tile.name}</a></h3>
+		<span class="et-cnt t-meta tabular-nums">{plural(tile.apps, 'app')}</span>
 	</header>
 
 	<EnvStateBar {tile} />
@@ -40,34 +38,32 @@
 		<div class="et-regions" data-regions>
 			{#each tile.regions.cells as r (r.key)}
 				<a class="et-region" href={r.href} data-truth-kind="region" data-truth-region={r.label}>
-					<span class="et-rtop"><StatusMark state={regionMark(r.mark)} recovered={regionRecovered(r)} /><span class="et-rnm t-meta font-medium truncate">{r.label}</span></span>
-					<span class="et-rst t-meta">
+					<span class="et-rtop"><StatusMark state={regionMark(r.mark)} recovered={regionRecovered(r)} /><span class="et-rnm">{r.label}</span></span>
+					<span class="et-rst">
 						<span class="dot-list block"><span class="dot-list-row flex flex-wrap">{#each regionCellParts(r) as w (w.text)}<span class="whitespace-nowrap {w.ink ? hueInk(w.ink) : ''}">{w.text}</span>{/each}</span></span>
 					</span>
 				</a>
 			{/each}
-			{#if tile.regions.healthy}<span class="et-region more t-meta">{plural(tile.regions.healthy, 'region')} healthy</span>{/if}
-			{#if tile.regions.held}<span class="et-region more t-meta" data-wave-held><span><span class="text-held">{plural(tile.regions.held.regions, 'region')} held</span>{' · '}{tile.regions.held.because}</span></span>{/if}{#if tile.regions.waiting}<span class="et-region more t-meta" data-wave-waiting><span>{plural(tile.regions.waiting.regions, 'region')} {tile.regions.waiting.because}</span></span>{/if}
+			{#if tile.regions.healthy}<span class="et-region more">{plural(tile.regions.healthy, 'region')} healthy</span>{/if}
+			{#if tile.regions.held}<span class="et-region more" data-wave-held><span><span class="text-held">{plural(tile.regions.held.regions, 'region')} held</span>{' · '}{tile.regions.held.because}</span></span>{/if}{#if tile.regions.waiting}<span class="et-region more" data-wave-waiting><span>{plural(tile.regions.waiting.regions, 'region')} {tile.regions.waiting.because}</span></span>{/if}
 		</div>
 	{/if}
 
-	<p class="et-arr t-meta">
-		{#if tile.arriving.builds}
+	{#if tile.arriving.builds}
+		<p class="et-arr t-meta" data-arriving>
 			<ArrowRightOutline class="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
-			<span>{plural(tile.arriving.builds, 'build')} arriving</span>
+			<span>{tile.arriving.builds} arriving</span>
 			<span class="et-glyphs" title={tile.arriving.apps.join(', ')}>{#each shown as a (a)}<AppGlyph name={a} size={20} />{/each}</span>
 			{#if tile.arriving.apps.length > shown.length}<span class="text-fg-subtle">+{tile.arriving.apps.length - shown.length}</span>{/if}
-		{:else}<span class="text-fg-subtle">Nothing arriving</span>{/if}
-	</p>
+		</p>
+	{/if}
 
 	<footer class="et-ft">
 		{#if tile.last}
 			<span class="et-ftl t-meta">
-				<span class="et-lbl text-fg-subtle shrink-0">Last deploy</span><AppGlyph name={tile.last.app} size={20} class="shrink-0" /><span class="truncate text-fg-muted">{tile.last.app}</span>
-				<span class="t-code-sm text-fg-subtle whitespace-nowrap">{tile.last.build}</span><span class="text-fg-subtle tabular-nums whitespace-nowrap">{tile.last.word ? `${tile.last.word} ` : ''}{tile.last.age}</span>
+				<span class="et-lbl text-fg-subtle shrink-0">Last deploy</span><AppGlyph name={tile.last.app} size={20} class="shrink-0" /><span class="et-lapp text-fg-muted">{tile.last.app}</span>
+				<span class="text-fg-subtle tabular-nums whitespace-nowrap">{tile.last.word ? `${tile.last.word} ` : ''}{tile.last.age}</span>
 			</span>
-			{#if tile.last.you}<span class="t-meta text-fg-muted">you</span>
-			{:else if tile.last.author}<Avatar name={tile.last.author} src={avatarSrc(tile.last.author)} size={20} />{/if}
 		{:else}<span class="et-ftl t-meta text-fg-subtle">No deploys yet</span>{/if}
 	</footer>
 </section>
@@ -76,21 +72,24 @@
 	.et { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); }
 	.et:hover { background: var(--k-hover); }
 	.et-id { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 32px; }
-	.et-nm { min-width: 0; color: var(--k-fg); font-weight: 500; }
+	.et-nm { min-width: 0; color: var(--k-fg); font-size: 21px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 	.et-nm a { color: inherit; }
 	.et-cnt { margin-left: auto; flex: none; color: var(--k-fg-subtle); white-space: nowrap; }
 	.et-arr { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 20px; color: var(--k-fg-muted); }
 	.et-glyphs { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
-	.et-ft { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding-top: 12px; border-top: 1px solid var(--k-line-subtle); }
+	.et-ft { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; column-gap: 12px; padding-top: 12px; border-top: 1px solid var(--k-line-subtle); }
 	.et-ftl { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--k-fg-muted); }
 	.et-regions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 	.et-region { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--k-line-subtle); border-radius: 6px; background: var(--k-ground); }
 	.et-region:hover { background: var(--k-hover); }
 	.et-rtop { display: flex; align-items: center; gap: 8px; min-width: 0; }
-	.et-rnm { color: var(--k-fg); }
-	.et-rst { color: var(--k-fg-subtle); padding-left: 24px; }
-	.et-region.more { justify-content: center; color: var(--k-fg-subtle); border-style: dashed; }
+	.et-rnm { min-width: 0; color: var(--k-fg); font-size: 16px; line-height: 24px; font-weight: 500; overflow-wrap: anywhere; }
+	.et-rst { color: var(--k-fg-subtle); padding-left: 24px; font-size: 14px; line-height: 20px; }
+	.et-lapp { min-width: 0; overflow-wrap: anywhere; }
+	.et-region.more { justify-content: center; color: var(--k-fg-subtle); border-style: dashed; font-size: 14px; line-height: 20px; }
 	.et-region.more:hover { background: var(--k-ground); }
+	/* the waiting fold names its places: two cells wide so a place name never breaks at its hyphen */
+	.et-region.more[data-wave-waiting] { grid-column: span 2; }
 	/* the regions size against the TILE (the page may have a rail or not): container queries on the wide tile */
 	.et { container-type: inline-size; }
 	@container (max-width: 400px) { .et-lbl { display: none; } }

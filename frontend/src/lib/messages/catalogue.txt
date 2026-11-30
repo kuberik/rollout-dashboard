@@ -997,7 +997,6 @@ lib/components/new/EnvTile.svelte	text	… healthy
 lib/components/new/EnvTile.svelte	text	… held
 lib/components/new/EnvTile.svelte	text	Last deploy
 lib/components/new/EnvTile.svelte	text	No deploys yet
-lib/components/new/EnvTile.svelte	text	Nothing arriving
 lib/components/new/Facia.svelte	code	… is … build… behind the newest
 lib/components/new/Facia.svelte	code	… of … prod regions
 lib/components/new/Facia.svelte	code	… of … regions

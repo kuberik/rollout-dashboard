@@ -60,7 +60,7 @@
 	.ev { container-type: inline-size; }
 	section { scroll-margin-top: 16px; }
 	/* the tile grid: Dev · Test · Staging in a row, Production full width under them (the wide tile spans every column) */
-	.envgrid { display: grid; gap: 16px; align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.envgrid { display: grid; gap: 16px; align-items: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.envgrid > :global(.wide) { grid-column: 1 / -1; }
 	/* QA #24: never a column more than there are tiles (two tiles fill the row; they do not leave an empty third column) */
 	.envgrid[data-n='1'] { grid-template-columns: minmax(0, 1fr); }
@@ -86,5 +86,6 @@
 	@container (min-width: 1500px) { .arrgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 	@container (min-width: 2100px) { .arrgrid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 	@container (max-width: 899px) { .envgrid, .envgrid[data-n] { grid-template-columns: repeat(2, minmax(0, 1fr)); } .arrgrid, .arrgrid[data-n] { grid-template-columns: repeat(3, minmax(0, 1fr)); } .envgrid[data-n='1'], .arrgrid[data-n='1'] { grid-template-columns: minmax(0, 1fr); } .arrgrid[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-	@container (max-width: 599px) { .envgrid, .envgrid[data-n], .arrgrid, .arrgrid[data-n] { grid-template-columns: minmax(0, 1fr); } .arrcard { padding: 12px; } .arrtile { padding: 12px; } }
+	@container (max-width: 599px) { .envgrid, .envgrid[data-n], .arrgrid, .arrgrid[data-n] { grid-template-columns: minmax(0, 1fr); } .arrcard { padding: 0 16px; } .arrgrid { gap: 0; } .arrtile { padding: 12px 0; border: 0; border-radius: 0; background: none; } .arrtile + .arrtile { border-top: 1px solid var(--k-line-subtle); } }
+	/* ship-envs 2026-11-30: on a phone the arrivals are rows in the one card, not a stack of cards inside a card */
 </style>
