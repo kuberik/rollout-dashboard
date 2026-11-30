@@ -705,7 +705,6 @@ lib/components/new/app/AppBuilds.svelte	aria-label	Deploy … to …
 lib/components/new/app/AppBuilds.svelte	text	No details recorded for this build
 lib/components/new/app/AppBuilds.svelte	text	No place runs this app yet
 lib/components/new/app/AppDetail.svelte	code	… · Check restarted
-lib/components/new/app/AppDetail.svelte	aria-label	… context
 lib/components/new/app/AppDetail.svelte	code	(max-width: 639px)
 lib/components/new/app/AppDetail.svelte	text	All environments
 lib/components/new/app/AppDetail.svelte	code	Deploy … to ….
@@ -1078,16 +1077,10 @@ lib/components/new/Rollouts.svelte	text	Clear filters
 lib/components/new/Rollouts.svelte	text	No rollouts match
 lib/components/new/Rollouts.svelte	text	No rollouts yet
 lib/components/new/Rollouts.svelte	text	Nothing in the list fits this search and these filters.
-lib/components/new/Rollouts.svelte	aria-label	Recent deploys
 lib/components/new/Rollouts.svelte	text	Rollouts appear here as soon as one is deployed.
 lib/components/new/rollouts/RolloutFilters.svelte	code	In flight, Waiting, Held, At rest
 lib/components/new/rollouts/RolloutFilters.svelte	label	Search and filter rollouts
 lib/components/new/rollouts/RolloutFilters.svelte	placeholder	Search rollouts, or filter by state, environment, namespace
-lib/components/new/rollouts/RolloutsRail.svelte	aria-label	… deploys in the last … days
-lib/components/new/rollouts/RolloutsRail.svelte	text	All activity
-lib/components/new/rollouts/RolloutsRail.svelte	title	Deploy cadence
-lib/components/new/rollouts/RolloutsRail.svelte	text	last … days
-lib/components/new/rollouts/RolloutsRail.svelte	title	Recent deploys
 lib/components/new/Slipway.svelte	code	… animate-pulse
 lib/components/new/Slipway.svelte	code	…… ago
 lib/components/new/Slipway.svelte	code	…${n.hold && !n.holdC ?
