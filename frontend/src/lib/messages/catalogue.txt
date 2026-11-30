@@ -420,7 +420,6 @@ lib/components/DeploymentChildren.svelte	code	Not Ready
 lib/components/DeploymentPipelineCard.svelte	text	… / … steps
 lib/components/DeploymentPipelineCard.svelte	aria-label	… of traffic on the new version
 lib/components/DeploymentPipelineCard.svelte	aria-label	…{node.weight ? ` $…` : node.detail ? ` $…` : ''}: …
-lib/components/DeploymentPipelineCard.svelte	text	Deployment initiated … … at … … .
 lib/components/DeploymentPipelineCard.svelte	text	Deployment pipeline
 lib/components/DeploymentPipelineCard.svelte	code	Deployment started
 lib/components/DeploymentPipelineCard.svelte	code	Final check
@@ -431,6 +430,7 @@ lib/components/DeploymentPipelineCard.svelte	title	Parallel rollouts progress in
 lib/components/DeploymentPipelineCard.svelte	aria-label	Pipeline stages
 lib/components/DeploymentPipelineCard.svelte	code	Reset view
 lib/components/DeploymentPipelineCard.svelte	code	Stage …
+lib/components/DeploymentPipelineCard.svelte	text	Started …
 lib/components/DeploymentPipelineCard.svelte	text	Tests on the last step do not run.
 lib/components/DeploymentPipelineCard.svelte	text	track … / …
 lib/components/DeploymentPipelineCard.svelte	text	Traffic on …
@@ -469,6 +469,7 @@ lib/components/ErrorState.svelte	code	this page
 lib/components/ErrorState.svelte	title	Where to look
 lib/components/EventsCard.svelte	text	… event …
 lib/components/EventsCard.svelte	text	… Nothing since the deploy started · … … No recent events …
+lib/components/EventsCard.svelte	text	All events ›
 lib/components/EventsCard.svelte	title	Recent events
 lib/components/FailurePanel.svelte	code	` recovered
 lib/components/FailurePanel.svelte	text	+ … more
