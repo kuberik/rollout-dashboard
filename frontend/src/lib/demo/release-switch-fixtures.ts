@@ -28,7 +28,7 @@ import {
 	waveStatusFor,
 	type WSite
 } from './mock-data';
-import { registerExtraApps, curated, OWNER, type AppFixture } from './github-data';
+import { registerExtraApps, addExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures } from './extra-fixtures';
 
 /** `head` is merged onto the newest history entry and `spec` onto the Rollout spec (health-failures-fixtures.ts uses both). */
@@ -168,5 +168,8 @@ export const MERGE_MIN_AGO: Readonly<Record<string, number>> = Object.fromEntrie
  */
 export function install(on = true): void {
 	setExtraFixtures('release-switch', on ? { environments: () => RELEASE_SWITCH_FIXTURES.flatMap(environmentsOf), rollouts: () => RELEASE_SWITCH_FIXTURES.flatMap(rolloutsOf) } : null);
-	registerExtraApps(on ? GH : {}, on ? MERGE_MIN_AGO : {});
+	/* ADD to the registry, never replace it: film-app's install calls this one last (0e7b5a48e), and a replace wiped every app the auto-rollback and
+	   overview-film fixtures had registered (basket-api's header read "Release commit for build b4622b6", its rows lost their change count). */
+	if (on) addExtraApps(GH, MERGE_MIN_AGO);
+	else registerExtraApps({}, {});
 }
