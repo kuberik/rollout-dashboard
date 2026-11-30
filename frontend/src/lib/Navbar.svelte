@@ -233,7 +233,10 @@
 	     rollout page. The environment is named by the neutral env chip in the
 	     breadcrumb and the page header. -->
 	<div class="flex min-h-[52px] w-full flex-wrap items-center justify-between px-2 py-2 sm:px-6">
-		<div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 {isRolloutPage ? 'max-sm:min-w-fit' : ''}">
+		<!-- ship-feeds 2026-11-30: below sm an ITEM crumb (app, env, namespace…) takes its own full-width second row, so a long name wraps
+		     at the bar's width, never squeezed beside the controls and never truncated: this group becomes `contents` there and the crumb
+		     row is ordered last at basis-full. -->
+		<div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 {isRolloutPage ? 'max-sm:min-w-fit' : ''} {detailContext?.kind === 'item' ? 'max-sm:contents' : ''}">
 			<a href={href('/')} class="flex shrink-0 items-center space-x-2 sm:hidden rtl:space-x-reverse">
 				<div class="flex h-7 w-7 items-center justify-center sm:h-8 sm:w-8">
 					<div
@@ -256,7 +259,7 @@
 				     (the logo is the home affordance only on the phone). -->
 				<span class="t-ui hidden px-2 text-fg sm:inline">Home</span>
 			{:else}
-			<div class="flex min-w-0 items-center gap-1">
+			<div class="flex min-w-0 items-center gap-1 {detailContext?.kind === 'item' ? 'max-sm:order-last max-sm:basis-full max-sm:-mx-0' : ''}" data-crumbs>
 				
 				<!-- Below `sm` the SECTION word yields to the ITEM when there is one.
 				     (operator walk, 2026-09-03) At 390 the two crumbs split ~100px
@@ -266,7 +269,7 @@
 				     one thing only this bar can say, so it gets the width. -->
 				<a
 					href={currentSection.href}
-					class="truncate rounded px-2 py-1 t-ui text-fg transition-colors hover:bg-hover {detailContext
+					class="whitespace-nowrap rounded px-2 py-1 t-ui text-fg transition-colors hover:bg-hover {detailContext
 						? 'hidden sm:inline'
 						: ''}"
 				>{currentSection.label}</a>
@@ -280,7 +283,7 @@
 					     button below keeps the rest: namespace, the joined env chip, ⌘K. -->
 					<a
 						href={href(`/apps/${encodeURIComponent(rollout.metadata?.name ?? '')}`)}
-						class="min-w-0 truncate rounded px-2 py-1 t-ui text-fg transition-colors hover:bg-hover max-sm:hidden"
+						class="min-w-0 [overflow-wrap:anywhere] rounded px-2 py-1 t-ui text-fg transition-colors hover:bg-hover max-sm:hidden"
 						title="Open app {rollout.metadata?.name}"
 					>{rollout.metadata?.name}</a>
 					<span class="t-body hidden select-none text-fg-disabled sm:inline" aria-hidden="true">/</span>
@@ -294,7 +297,7 @@
 						title={isMac ? 'Switch rollout (⌘K)' : 'Switch rollout (Ctrl K)'}
 					>
 						<span class="flex min-w-0 items-center gap-1.5">
-							<span class="t-body hidden max-w-[28ch] truncate text-fg-subtle sm:inline">
+							<span class="t-body hidden min-w-0 text-left [overflow-wrap:anywhere] text-fg-subtle sm:inline">
 								{rollout.metadata?.namespace}
 							</span>
 							{#if rolloutTheme}
@@ -329,7 +332,9 @@
 						aria-expanded={itemScope ? switcherOpen : undefined}
 						aria-label={itemScope ? `Switch ${currentSection.label.toLowerCase()}` : undefined}
 					>
-						<span class="truncate text-fg {detailContext.mono ? 't-code' : 't-ui'}" title={detailContext.item}>
+						<!-- ship-feeds 2026-11-30: the object name WRAPS, never truncates (owner rule); the bar is min-h-[52px] and grows, and the
+						     phone header group re-measures --header-h live -->
+						<span class="min-w-0 text-left [overflow-wrap:anywhere] text-fg {detailContext.mono ? 't-code' : 't-ui'}" data-crumb-item>
 							{detailContext.item}
 						</span>
 						{#if itemScope}

@@ -53,6 +53,7 @@
 	import { pageTitle } from '$lib/page-title';
 	import { rolloutIdentity } from '$lib/rollout-identity';
 	import { nsRowWord, reasonsOf } from './ns-row';
+	import { failurePhrase } from '$lib/utils';
 	import FleetGate from '$lib/components/new/FleetGate.svelte';
 	import CauseText from '$lib/components/CauseText.svelte';
 	import { scenarioOf } from '$lib/components/new/scenario';
@@ -134,7 +135,7 @@
 	const verdict = $derived.by(() => {
 		if (failedCount > 0) return { text: `${failedCount} failing`, ink: 'text-danger' };
 		const held = apps.filter((a) => promotionBlock(a.rollout).blocked).length;
-		if (held > 0) return { text: `${held} held`, ink: 'text-fg-muted' };
+		if (held > 0) return { text: `${held} held`, ink: nsRowWord('Succeeded', { held: true, rolledBack: false, pinned: false, hasVersion: true }).ink /* the row word's own ink: one state, one colour */ };
 		if (activeCount > 0) return { text: `${activeCount} deploying`, ink: 'text-fg-muted' };
 		return { text: 'All deployed', ink: 'text-fg-muted' };
 	});
@@ -197,14 +198,17 @@
 
 				<Card icon={RocketSolid} title="Rollouts" padded={false} class="min-w-0">
 					{#snippet rollup()}
-						<span class="t-ui-sm whitespace-nowrap {verdict.ink}">{verdict.text}</span>
-						<a href={activityHref} class="nav-link">Activity <ChevronRightOutline class="h-3.5 w-3.5" /></a>
+						<span class="flex items-baseline gap-4">
+							<span class="t-ui-sm whitespace-nowrap {verdict.ink}">{verdict.text}</span>
+							<a href={activityHref} class="nav-link">Activity <ChevronRightOutline class="h-3.5 w-3.5" /></a>
+						</span>
 					{/snippet}
-					<ul class="divide-y divide-line-subtle">
+					<ul class="divide-y divide-line-subtle" style="--nsr-env: {visibleApps.some((x) => x.theme) ? '9rem' : '0px'}">
 						{#each visibleApps as a (rolloutIdentity(a.rollout))}
 							{@const latest = a.rollout.status?.history?.[0]}
 							{@const status = latest?.bakeStatus || 'None'}
 							{@const ver = latest?.version ? getDisplayVersion(latest.version) : null}
+							{@const prevVer = status === 'Failed' && a.rollout.status?.history?.[1]?.version ? getDisplayVersion(a.rollout.status.history[1].version) : null}
 							{@const stuck = detectStuck(a.rollout, { now: $now })}
 							{@const appName = a.rollout.metadata?.name || ''}
 							{@const block = promotionBlock(a.rollout)}
@@ -261,15 +265,16 @@
 									</span>
 									<span class="nsr-br" aria-hidden="true"></span>
 									<span class="nsr-word t-ui {sw.ink}" data-state-word>{sw.word}</span>
-									<span class="nsr-ver t-code-sm break-all text-fg-subtle">{ver ?? ''}</span>
+									<span class="nsr-ver t-code-sm break-all text-fg-subtle" data-ns-ver>{prevVer && ver ? `${prevVer} → ${ver}` : (ver ?? '')}</span>
 									<span class="nsr-age t-meta text-fg-subtle" title={latest?.timestamp ? formatDate(latest.timestamp) : undefined}>
 										{latest?.timestamp ? formatStatusTime(status, latest.timestamp, $now) : ''}
 									</span>
 									{#if reason?.failure}
-										<span class="nsr-why t-meta text-fg-subtle">{reason.failure}</span>
+										<!-- the words /rollouts and /activity use for the same failure (activity-kind.ts: failedHealthChecks, else failurePhrase of the bake message); the check's own line stays on hover -->
+										<span class="nsr-why t-meta text-fg-subtle" title={reason.failure} data-ns-why>{(() => { const w = failurePhrase(latest?.bakeStatusMessage, { healthCheck: !!latest?.failedHealthChecks?.length }); return w[0].toUpperCase() + w.slice(1); })()}</span>
 									{:else if reason?.held}
 										<span class="nsr-why t-meta text-fg-subtle"
-											><CauseText parts={reason.held.lead} />{reason.held.rest ? ' · ' + reason.held.rest : ''}</span
+											><CauseText parts={reason.held.lead} />{reason.held.rest && /\d/.test(reason.held.rest) ? ' · ' + reason.held.rest : ''}</span
 										>
 									{/if}
 								</div>
@@ -313,7 +318,9 @@
 	@media (min-width: 640px) {
 		.nsr {
 			display: grid;
-			grid-template-columns: 16px minmax(8rem, 14rem) 9rem 7.5rem minmax(0, 1fr) auto;
+			/* ship-feeds AD r2: the env track collapses when no row has an env; version and age are packed after the word, the slack is the last track */
+			grid-template-columns: 16px minmax(8rem, 14rem) var(--nsr-env, 9rem) 7.5rem auto auto minmax(0, 1fr);
+			column-gap: 16px;
 		}
 		.nsr-br {
 			display: none;
@@ -323,7 +330,6 @@
 		}
 		.nsr-age {
 			margin-left: 0;
-			text-align: right;
 		}
 		.nsr-why {
 			grid-column: 2 / -1;
