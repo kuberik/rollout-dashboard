@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
  */
 const src = readFileSync(resolve(__dirname, '+page.svelte'), 'utf8');
 const slotAt = src.indexOf('data-row-actions');
-const timeAt = src.indexOf('<div class="hidden shrink-0 text-right sm:block">');
+const timeAt = src.indexOf('<div class="hidden shrink-0 text-right sm:block" title={formatDate(entry.timestamp)}>');
 const slot = src.slice(slotAt, timeAt);
 const time = src.slice(timeAt, src.indexOf('Expand affordance', timeAt));
 
@@ -30,8 +30,10 @@ describe('History deploy row: the actions have their own column, nothing slides 
 		expect(slot).toMatch(/\bopacity-0\b/);
 		expect(slot).toMatch(/lg:group-hover:opacity-100/);
 	});
-	test('the time column holds only the clock and the age', () => {
-		expect(time).toContain('clockTime(entry.timestamp)');
+	// Ship lane tabs (AD r1 DES-4): the column holds the age alone; the exact clock is its tooltip.
+	test('the time column holds only the age, the clock is its tooltip', () => {
+		expect(time).toContain('formatTimeAgoCompact(entry.timestamp, $now)');
+		expect(time).not.toContain('clockTime(entry.timestamp)');
 		expect(time).not.toContain('btn');
 	});
 	test('the column fits the pair: Roll back (92px) and an icon-only View diff (34px) with their gap, no wider', () => {

@@ -76,3 +76,13 @@ describe('diff page: Roll back on an owned rollout', { timeout: 40_000 }, () => 
 		}
 	});
 });
+
+// Ship lane tabs (2026-11-30): the diff page is one column; the "This deploy" rail is gone and the commit sits in the header.
+describe('diff page: one column', { timeout: 40_000 }, () => {
+	test('no This deploy rail; the commit is in the header meta', async () => {
+		open(Diff, 'orders-hub', `diff/${head('orders-hub')}`, head('orders-hub'));
+		await waitFor(() => expect(rollbacks().length).toBeGreaterThan(0), { timeout: 20_000 });
+		expect(document.body.textContent).not.toMatch(/This deploy/);
+		expect(document.body.textContent).not.toMatch(/Failed checks/);
+	});
+});

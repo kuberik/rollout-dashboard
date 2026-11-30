@@ -4,8 +4,9 @@
 	import { siteOf } from '$lib/view-models/sites-waves';
 	import { headDeployedAt } from '$lib/view-models/head-age';
 	import { toneInk } from '$lib/view-models/state-tone';
-	import { lastFailureAgoOf } from '$lib/view-models/event-age';
 	import { failedAfterRest } from '$lib/view-models/diff-page-title';
+	import { lastFailureAgoOf } from '$lib/view-models/event-age';
+	import HistorySummaryCard from '$lib/components/HistorySummaryCard.svelte';
 	import NotFound from '$lib/components/NotFound.svelte';
 	import { currentRowChip, liveStatusVerb, pausedRollup, deploysFailedParts } from '$lib/view-models/history-current-chip';
 	import { behindWhenSettled, fleetSettled } from '$lib/view-models/behind';
@@ -104,13 +105,11 @@
 	import AlertPanel from '$lib/components/AlertPanel.svelte';
 	import FactList from '$lib/components/FactList.svelte';
 	import CardSkeleton from '$lib/components/skeleton/CardSkeleton.svelte';
-	import EventsCard from '$lib/components/EventsCard.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import CadenceStrip from '$lib/components/CadenceStrip.svelte';
 	import { ledgerSpine } from '$lib/ledger-spine';
 	import { wrapCompact } from '$lib/wrap-compact';
-	import HistorySummaryCard from '$lib/components/HistorySummaryCard.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { actorFrom } from '$lib/actor';
 
@@ -198,35 +197,6 @@
 	const loading = $derived(outage.loading);
 	const error = $derived(outage.error);
 
-	/**
-	 * ⭐ D-22 — THE RAIL, REUSING THE OVERVIEW TAB'S OWN REGION. (2026-10-08,
-	 * design reviewer.) This tab was a single full-width column at 1440 and
-	 * 1920 — the one shape `lib/CLAUDE.md`'s consistency rule singles out
-	 * ("a page ≥1024 is main plus rail"). The Overview tab, one click away,
-	 * already pairs its own main content with a rail carrying `Resources`
-	 * and `Recent events` (same object: this rollout, same `/events`
-	 * endpoint) — so rather than inventing a new rail object for History,
-	 * this reuses THAT one, verbatim, same component and same query shape.
-	 * `Resources` is not duplicated here — it is current runtime state,
-	 * which a deploy-HISTORY tab has no reason to restate — but the event
-	 * log is exactly as relevant to "what happened on this rollout" here as
-	 * it is on Overview.
-	 */
-	const eventsQuery = createQuery(() => ({
-		queryKey: ['events', namespace, name, cluster],
-		queryFn: async () => {
-			const res = await fetch(apiPath(cluster, `/rollouts/${namespace}/${name}/events`));
-			if (!res.ok) return { events: [] };
-			return res.json();
-		},
-		refetchInterval: pollWhenHealthy(5000, 300_000, cluster)
-	}));
-	const events = $derived(eventsQuery.data?.events ?? []);
-	/** Same anchor Overview's own `EventsCard` uses for its honest empty row
-	 *  — the CURRENT deploy's own start, not this page's filtered window. */
-	const eventsDeployedAt = $derived<Date | null>(
-		rollout?.status?.history?.[0]?.timestamp ? new Date(rollout.status.history[0].timestamp) : null
-	);
 
 	// Environment data (shipped with rollout query response)
 	const environment = $derived(rolloutQuery.data?.environment);
@@ -1738,7 +1708,10 @@
 			     correct for Home/`/changes` and is not this page's to
 			     redefine) rather than the fleet-index shell. -->
 			<div class="hist-split-cq">
-				<div class="hist-split flex flex-col gap-4">
+				<!-- Ship lane tabs (2026-11-30): one focal column. The Summary and Recent events rail is gone: the header and the Deploys rollup already state failed / rolled back, and raw k8s events live on Overview's Details.
+			     Rail rule (2026-11-30 11:50): from 1920 (`rail:`) a secondary rail returns with the Summary alone (median to healthy, last
+			     failure: facts nothing else on the page states); below 1920 nothing lives only there. -->
+				<div class="hist-split flex flex-col gap-4 rail:grid rail:grid-cols-[minmax(0,1fr)_452px] rail:items-start">
 					<div class="min-w-0">
 						<!-- ⭐ COMPARE MODE ONLY NOW. (2026-10-09, Lane H, spec §1.) The
 			     cadence strip in the header's `below` slot is this rollout's
@@ -1806,7 +1779,7 @@
 						<Card icon={ListOutline} title="Deploys" padded={false}>
 							{#snippet rollup()}
 								{#if rangeFailed > 0}
-									<span class="t-ui-sm tabular-nums">{#each deploysFailedParts(rangeFailed, headState) as part, i (part.text)}{#if i > 0}<span class="text-fg-muted">{' \u00b7 '}</span>{/if}<span class={part.ink}>{part.text}</span>{/each}{#if !openFailed}<span class="text-fg-muted">{' · resolved'}</span>{/if}</span>
+									<span class="t-ui-sm tabular-nums" data-deploys-failed>{#each deploysFailedParts(rangeFailed, headState) as part, i (part.text)}{#if i > 0}<span class="text-fg-muted">{' \u00b7 '}</span>{/if}<span class={part.ink}>{part.text}</span>{/each}{#if !openFailed}<span class="text-fg-muted">{' · resolved'}</span>{/if}</span>
 								{:else if rangeRolledBack > 0}
 									<span class="t-ui-sm text-fg-subtle tabular-nums"
 										>{rangeRolledBack} rolled back</span
@@ -1970,10 +1943,11 @@
 															{/if}
 														</div>
 
-														<!-- Version -->
-														<div class="min-w-0 flex-1">
-															<div class="flex items-center justify-between gap-2">
-																<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+														<!-- Version. Ship lane tabs (AD r1 DES-1): from lg the details line runs inline after the title, so a row is one
+														     line and the width the rail gave back carries facts; below lg it stays the second line. -->
+														<div class="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
+															<div class="flex items-start justify-between gap-2 max-sm:flex-wrap max-sm:items-center lg:max-w-full lg:flex-none">
+																<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:contents">
 																	<!-- No `stopPropagation` any more: the tap zone raises this
 											     anchor above the expand button's overlay, so a click on
 											     it is a click on IT and never on the row. The build is
@@ -2077,7 +2051,8 @@
 												a second line.
 											-->
 																	{#if commitTitle}
-																		<span class="t-body text-fg-muted min-w-0 flex-1 truncate">
+																		<!-- Ship lane tabs: the title never truncates; it wraps, and on a phone it takes its own line under the build. -->
+																		<span class="t-body text-fg-muted min-w-0 [overflow-wrap:anywhere] max-sm:order-2 max-sm:basis-full sm:flex-1 lg:flex-none" data-history-title>
 																			{commitTitle}
 																		</span>
 																	{/if}
@@ -2088,7 +2063,7 @@
 										     twin of it — no icon, short relative form, the exact
 										     clock on `title`. -->
 																<span
-																	class="t-meta text-fg-subtle shrink-0 tabular-nums sm:hidden"
+																	class="t-meta text-fg-subtle shrink-0 tabular-nums max-sm:order-1 max-sm:ml-auto sm:hidden"
 																	title={formatDate(entry.timestamp)}
 																>
 																	{formatTimeAgoCompact(entry.timestamp, $now)}
@@ -2135,7 +2110,7 @@
 										     "Triggered by" line, so nothing is lost, only an
 										     empty-looking line. -->
 															{#if liveWait || wait || actPrints || note || approved || skipped}
-																<div class="dot-list mt-1 min-w-0">
+																<div class="dot-list mt-1 min-w-0 lg:mt-0 lg:flex-1">
 																	<div
 																		class="dot-list-row t-meta text-fg-subtle flex min-w-0 flex-wrap items-center gap-y-0.5"
 																		use:wrapCompact
@@ -2175,7 +2150,7 @@
 																				class="text-fg-muted min-w-0"
 																				title={historySkippedTail(entry) ? `${act.sentence}; ${historySkippedTail(entry)}` : act.sentence}
 																			>
-																				<UndoOutline class="mr-1 inline h-3 w-3 shrink-0 align-[-1px]" aria-hidden="true" />{entry.deployKind === 'AutoRollback' && !historySkippedBuilds(entry) ? 'Rolled back automatically from' : 'Rolled back from'}
+																				<UndoOutline class="mr-1 inline h-3 w-3 shrink-0 align-[-1px]" aria-hidden="true" />{'from'}
 																				<span class="t-code-sm text-fg-muted">{act.from}</span>{#if historySkippedBuilds(entry)}{@const sk = historySkippedBuilds(entry)}<span data-history-rollback-skipped>, skipped {#each sk?.builds ?? [] as b, k (k)}{k > 0 ? ', ' : ''}<span class="t-code-sm text-fg-muted">{b}</span>{/each}{#if (sk?.rest ?? 0) > 0}{' '}and {sk?.rest} more{/if}</span>{/if}
 																			</span>
 																		{:else if act && act.kind === 'forward' && act.by > 1}
@@ -2226,7 +2201,7 @@
 																		{#if rolledBackAuto}
 																			<span class="text-fg-muted inline-flex items-center gap-1" data-history-rolled-back-auto title="The controller put the previous build back after this one failed its bake.">
 																				<UndoOutline class="h-3 w-3 shrink-0" aria-hidden="true" />
-																				Rolled back automatically
+																				Rolled back
 																			</span>
 																		{/if}
 																		{#if skipped}
@@ -2245,7 +2220,7 @@
 												     this file's <style>); `Avatar` carries the full name
 												     as `title` and `aria-label`, so nothing accessible is
 												     lost. -->
-																			<span class="inline-flex min-w-0 items-center gap-1">
+																			<span class="inline-flex min-w-0 items-center gap-1 {actor.kind === 'controller' && !skipped && (act?.kind === 'rollback' || rolledBackAuto) ? '!hidden' : actor.kind === 'controller' && !skipped && actPrints ? 'trigger-auto' : ''}">
 																				{#if approved && actor.kind !== 'controller'}<span class="shrink-0 text-fg-muted">deployed by</span>{/if}
 																				<!-- ⭐ `actorFrom` (shared adapter, `lib/actor.ts`) + `Avatar`:
 													     identity before reading — a person's monogram or
@@ -2358,19 +2333,15 @@
 														</div>
 																	{/if}
 
-														<div class="hidden shrink-0 text-right sm:block">
-															<div
-																class="t-meta text-fg-muted tabular-nums"
-																title={formatDate(entry.timestamp)}
-															>
-																{clockTime(entry.timestamp)}
-															</div>
+														<div class="hidden shrink-0 text-right sm:block" title={formatDate(entry.timestamp)}>
+															<!-- Ship lane tabs (AD r1 DES-4): the age alone, as at 390; the exact clock is the tooltip
+															     (line 2's "Healthy at" already prints one clock). -->
 															<!-- ⛔ THE ACTOR MOVED TO THE RECORD LINE, so this column is
 										     purely temporal now: the exact clock, then how long ago.
 										     Who did it is a fact ABOUT the deploy and belongs with
 										     the other facts about it, not stacked under a timestamp. -->
 															<div
-																class="t-meta text-fg-subtle mt-0.5 flex items-center justify-end gap-1"
+																class="t-meta text-fg-subtle flex items-center justify-end gap-1 tabular-nums"
 															>
 																<span>{formatTimeAgoCompact(entry.timestamp, $now)} ago</span>
 															</div>
@@ -3125,13 +3096,7 @@
 							{/if}
 						</Card>
 					</div>
-
-					<div class="flex min-w-0 flex-col gap-4">
-						<!-- ⭐ THE RAIL'S OWN "Summary" (spec §1) — new component,
-				     `HistorySummaryCard`; see its own doc comment for why it
-				     is new and what it borrows. Scoped to the SAME range the
-				     ledger and the cadence strip show, so its rollup names
-				     that range rather than the rollout's whole lifetime. -->
+					<div class="hidden min-w-0 flex-col gap-4 rail:flex" data-history-rail>
 						<HistorySummaryCard
 							rangeLabel={{
 								'1d': 'last 24 hours',
@@ -3148,8 +3113,8 @@
 							compact={totalDeploys < 2}
 							scoped={cadenceRange !== 'all'}
 						/>
-						<EventsCard {events} deployedAt={eventsDeployedAt} />
 					</div>
+
 				</div>
 			</div>
 		</div>
@@ -3230,6 +3195,12 @@
 	:global(.wrap-compact) .trigger-name {
 		display: none;
 	}
+	/* Ship lane tabs (2026-11-30): when the details wrap and the row already says what the
+	   controller did ("Rolled back automatically"), the kuberik avatar is the same fact again
+	   and was left alone on a third line at 390. It goes, the avatar's word goes with it. */
+	:global(.wrap-compact) .trigger-auto {
+		display: none;
+	}
 
 	@media (max-width: 639.98px) {
 		.hist-row-actions :global(.btn) {
@@ -3243,13 +3214,6 @@
 		}
 	}
 
-	@container (min-width: 1080px) {
-		.hist-split {
-			display: grid;
-			grid-template-columns: 3fr minmax(22rem, 2fr);
-			align-items: start;
-		}
-	}
 
 	/*
 	 * ⭐ THE SPINE, ONE LINE ON THE LIST (round 4, 2026-10-10; AD rounds 1-3:

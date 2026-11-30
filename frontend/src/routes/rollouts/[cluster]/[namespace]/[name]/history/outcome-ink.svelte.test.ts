@@ -89,21 +89,22 @@ describe('History: the outcome word follows failing vs failed', { timeout: 30_00
 	});
 });
 
-describe('History: the Summary Failed count follows failing vs failed', { timeout: 30_000 }, () => {
+// Ship lane tabs (2026-11-30): the Summary rail is gone; the Deploys card rollup carries the failed count, with the same ink rule.
+describe('History: the Deploys rollup failed count follows failing vs failed', { timeout: 30_000 }, () => {
 	const count = async (): Promise<HTMLElement> => {
 		await headOutcome();
 		let el: HTMLElement | null = null;
-		await waitFor(() => { el = document.querySelector('[data-summary-failed]'); expect(el).not.toBeNull(); }, { timeout: 10_000 });
+		await waitFor(() => { el = document.querySelector('[data-deploys-failed]'); expect(el).not.toBeNull(); }, { timeout: 10_000 });
 		await new Promise((r) => setTimeout(r, 1000));
 		return el!;
 	};
 	test('a recovered head deploy: the count is not in danger ink', async () => {
 		open('catalog-api');
-		expect((await count()).className).not.toContain('text-danger');
+		expect((await count()).querySelector('.text-danger')).toBeNull();
 	});
 	test('a head deploy failing now: the count is in danger ink', async () => {
 		open('orders-hub');
-		expect((await count()).className).toContain('text-danger');
+		expect((await count()).querySelector('.text-danger')).not.toBeNull();
 	});
 });
 
@@ -118,5 +119,22 @@ describe('History: the head row glyph follows failing vs failed', { timeout: 30_
 		await headOutcome();
 		await new Promise((r) => setTimeout(r, 1000));
 		expect(document.querySelector('[data-head-recovered]')).toBeNull();
+	});
+});
+
+// Ship lane tabs (2026-11-30): History is one focal column; commit titles wrap, never truncate.
+describe('History: one column below 1920, titles never truncate', { timeout: 30_000 }, () => {
+	test('no Summary or Recent events rail; row titles carry no truncate', async () => {
+		open('orders-hub');
+		await headOutcome();
+		expect(document.querySelectorAll('.deploy-ledger .deploy-row').length).toBeGreaterThan(0);
+		expect(document.querySelectorAll('.deploy-ledger .t-body.truncate').length).toBe(0);
+		// Rail rule (2026-11-30 11:50): the Summary may appear only in the 1920+ rail, hidden below it; Recent events never.
+		const rail = document.querySelector<HTMLElement>('[data-history-rail]');
+		expect(rail?.className).toMatch(/(^|\s)hidden(\s|$)/);
+		expect(rail?.className).toContain('rail:flex');
+		const outside = [...document.querySelectorAll('h2, h3')].filter((h) => !rail?.contains(h)).map((h) => h.textContent?.trim());
+		expect(outside).not.toContain('Summary');
+		expect(document.body.textContent).not.toMatch(/Recent events/);
 	});
 });

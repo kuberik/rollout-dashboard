@@ -78,6 +78,9 @@
 	import CardSkeleton from '$lib/components/skeleton/CardSkeleton.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import GitHubViewButton from '$lib/components/GitHubViewButton.svelte';
+	import FailedCheckLine from '$lib/components/FailedCheckLine.svelte';
+	import { gitRef } from '$lib/git-ref';
+	import { sourceTreeUrl } from '$lib/source-url';
 	import ManifestDiff from '$lib/components/ManifestDiff.svelte';
 	import { dashboardManagesWantedVersion, WANTED_VERSION_OWNED_REASON } from '$lib/view-models/pin-hold';
 
@@ -124,6 +127,21 @@
 		enabled: Boolean(rollout?.spec?.healthCheckSelector),
 		refetchInterval: pollWhenHealthy(5000, 60000, cluster)
 	}));
+	const commitHref = $derived.by(() => {
+		if (!entry || !source) return null;
+		const tree = sourceTreeUrl(source, gitRef(entry.version.revision, entry.version.tag));
+		return tree ? tree.replace(/\/tree\/([^/]+)$/, '/commit/$1') : null;
+	});
+	/** lg+ carries the commit in the header meta; below lg the meta row is one nowrap line, so it gets its own line. Read at
+	 *  construction (client-only page), so nothing moves after first paint. */
+	const lgQuery = typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)') : null;
+	let isLg = $state(lgQuery?.matches ?? true);
+	$effect(() => {
+		if (!lgQuery) return;
+		const on = () => (isLg = lgQuery.matches);
+		lgQuery.addEventListener('change', on);
+		return () => lgQuery.removeEventListener('change', on);
+	});
 	const failingNow = $derived(headFailingNow(healthChecksQuery.data?.healthChecks ?? [], history[0] as never));
 	const outcome = $derived(
 		entry ? deployOutcome(entry, { live: isLive, now: $now.getTime() }) : null
@@ -331,7 +349,7 @@
 				if (noManifestFor.length === 0) return null;
 				return {
 					headline: `No manifest recorded for ${noManifestFor.join(' or ')}`,
-					next: 'The registry no longer holds that build’s manifests, so its changes cannot be shown. Its code change is on GitHub.'
+					next: 'The registry no longer holds these manifests.'
 				};
 		}
 	});
@@ -355,6 +373,27 @@
 <svelte:head>
 	<title>{pageTitle(tabTitle)}</title>
 </svelte:head>
+
+{#snippet failedChecks()}
+	{#if commitTitle && !isLg}
+		<p class="t-meta text-fg-muted mb-2 flex min-w-0 items-start gap-1.5 [overflow-wrap:anywhere]" data-diff-commit>
+			{#if commit?.author}<span class="shrink-0"><Avatar name={commit.author} src={avatarForLogin(commit.author)} size={20} /></span>{/if}
+			<span class="min-w-0">{commitTitle}</span>
+		</p>
+		{#if commitHref}
+			<!-- Phone (AD r1 DES-1/7): Open commit is a quiet link with the commit, not a second 44px button beside Roll back. -->
+			<a class="nav-link mb-2 -mt-1 inline-flex min-h-11 items-center" href={commitHref} target="_blank" rel="noopener" data-diff-commit-link>Open commit ›</a>
+		{/if}
+	{/if}
+	<!-- Ship lane tabs: the failed checks moved here from the rail, one shared line each; danger while this build reads FAILED, as its chip does. -->
+	{#if entry?.failedHealthChecks && entry.failedHealthChecks.length > 0}
+		<ul class="flex flex-col gap-1" data-diff-failed-checks>
+			{#each entry.failedHealthChecks as check (check.name)}
+				<li><FailedCheckLine {check} danger={entry?.bakeStatus === 'Failed'} /></li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
 
 {#snippet diffTitle()}
 	<!-- The title names the deploy this page shows. One nowrap group (History's
@@ -446,8 +485,17 @@
 			chip={outcome?.chip}
 			{failingNow}
 			inlineRollback={false}
+			below={(entry?.failedHealthChecks && entry.failedHealthChecks.length > 0) || (commitTitle && !isLg) ? failedChecks : undefined}
 		>
 			{#snippet meta()}
+				{#if commitTitle && isLg}
+					<!-- Ship lane tabs: the commit moved here from the "This deploy" rail; the title never truncates.
+					     Below lg the meta row is one nowrap line, so the commit takes its own line under it (`failedChecks`). -->
+					<span class="text-fg-muted inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere] max-lg:basis-full" data-diff-commit>
+						{#if commit?.author}<Avatar name={commit.author} src={avatarForLogin(commit.author)} size={20} />{/if}
+						<span class="min-w-0">{commitTitle}</span>
+					</span>
+				{/if}
 				{#if subject?.kind === 'change' && subject.rollback}
 					<span>Rollback</span>
 				{:else if subject?.kind === 'first'}
@@ -495,6 +543,15 @@
 				{/if}
 			{/snippet}
 			{#snippet actions()}
+				{#if entry && source && isLg}
+					<GitHubViewButton
+						sourceUrl={source}
+						version={entry.version.tag}
+						revision={entry.version.revision}
+						size="md"
+						mode="commit"
+					/>
+				{/if}
 				{#if action}
 					<!-- sm+ only; below sm the action ends the meta line, the same
 					     phone header every rollout tab draws (LOGOPEN r9, item 2). -->
@@ -518,18 +575,18 @@
 			{/snippet}
 		</RolloutTabHeader>
 
-		<div class="ov-split-cq">
-			<div class="ov-split flex flex-col gap-4">
+		<div>
+			<div class="flex flex-col gap-4">
 				<!-- MAIN -->
 				<div class="flex min-w-0 flex-col gap-4">
 					{#if phase === 'loading'}
 						<CardSkeleton titleWidth="w-48" bodyHeight={280} />
 					{:else if empty}
 						<Card icon={FileCodeOutline} title="Changes in the cluster">
-							<div class="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
-								<FileCodeOutline class="text-fg-disabled h-5 w-5" aria-hidden="true" />
+							<!-- Ship lane tabs (AD r1 DES-4): one compact track, headline + one short sentence. -->
+							<div class="flex flex-col gap-1 px-4 py-3" data-diff-empty>
 								<p class="t-ui text-fg">{empty.headline}</p>
-								<p class="t-meta text-fg-subtle max-w-[320px]">{empty.next}</p>
+								<p class="t-meta text-fg-subtle">{empty.next}</p>
 								{#if subject?.kind === 'missing'}
 									<a
 										class="nav-link mt-2"
@@ -549,8 +606,10 @@
 							</div>
 						</Card>
 					{:else}
-						<!-- Phone / narrow: the changed resources first, as a compact index. -->
-						<div class="diff-index-narrow">
+						<!-- The changed resources as a compact index, only where it navigates (AD r1 DES-3): below lg, or 4+ changed
+						     resources. Two cards on a wide screen are their own index (their headers carry the same +N −M). -->
+						{#if !isLg || changed.length >= 4}
+						<div>
 							<Card icon={ListOutline} title="Changed resources" padded={false}>
 								{#snippet rollup()}
 									<span class="t-ui-sm text-fg-subtle tabular-nums"
@@ -560,6 +619,7 @@
 								{@render resourceIndex()}
 							</Card>
 						</div>
+						{/if}
 						{#each changed as r (r.file)}
 							<div id={r.anchor} class="scroll-mt-20">
 								<!-- Title = the resource name only, so it shares its 47px header with
@@ -636,116 +696,13 @@
 					{/if}
 				</div>
 
-				<!-- RAIL: this deploy's context. -->
-				<div class="min-w-0">
-					{#if phase === 'loading'}
-						<CardSkeleton titleWidth="w-28" bodyHeight={200} />
-					{:else if entry}
-						<Card
-							icon={ListOutline}
-							title="This deploy"
-							verdict={outcome?.sentence ?? null}
-							verdictTone={outcome?.tone === 'neutral' ? 'neutral' : outcome?.tone}
-							padded={false}
-						>
-							<div class="divide-line-subtle divide-y">
-								<!-- The commit -->
-								<section class="flex flex-col gap-2 px-4 py-3">
-									<h3 class="t-label text-fg-subtle">Commit</h3>
-									{#if commitTitle}
-										<p class="t-card-title text-fg break-words">{commitTitle}</p>
-									{/if}
-									<div class="t-meta text-fg-subtle flex flex-wrap items-center gap-x-3 gap-y-1">
-										{#if commit?.author}
-											<span class="text-fg-muted inline-flex items-center gap-1.5">
-												<Avatar
-													name={commit.author}
-													src={avatarForLogin(commit.author)}
-													size={16}
-												/>
-												{commit.author}
-											</span>
-										{/if}
-										<span class="t-code-sm text-fg-muted">{getDisplayVersion(entry.version)}</span>
-										{#if source}
-											<span class="ml-auto">
-												<GitHubViewButton
-													sourceUrl={source}
-													version={entry.version.tag}
-													revision={entry.version.revision}
-													size="xs"
-													mode="commit"
-												/>
-											</span>
-										{/if}
-									</div>
-								</section>
-								<!-- The failed checks -->
-								{#if entry.failedHealthChecks && entry.failedHealthChecks.length > 0}
-									<section class="flex flex-col gap-2 px-4 py-3">
-										<h3 class="t-label text-fg-subtle">Failed checks</h3>
-										<ul class="flex flex-col gap-2">
-											{#each entry.failedHealthChecks as check (check.name)}
-												<li class="t-meta flex items-start gap-2">
-													<ExclamationCircleSolid
-														class="text-danger h-4 w-4 shrink-0"
-														aria-hidden="true"
-													/>
-													<span class="min-w-0">
-														<span class="t-ui-sm text-fg block break-words">{check.name}</span>
-														<span class="text-danger block break-words">{check.message}</span>
-													</span>
-												</li>
-											{/each}
-										</ul>
-									</section>
-								{/if}
-								<!-- The resources (wide only: on a phone the index leads main) -->
-								{#if changed.length > 0 || unchanged.length > 0}
-									<section class="diff-index-wide flex flex-col pt-3">
-										<h3 class="t-label text-fg-subtle px-4 pb-1">
-											Resources · {changed.length} changed{unchanged.length
-												? ` · ${unchanged.length} unchanged`
-												: ''}
-										</h3>
-										{@render resourceIndex()}
-									</section>
-								{/if}
-							</div>
-						</Card>
-					{/if}
-				</div>
 			</div>
 		</div>
 	</div>
 {/if}
 
 <style>
-	/* The Overview's own split (`.ov-split`, rollout Overview <style>):
-	   rail floors at 22rem, threshold 1080px of container. */
-	.ov-split-cq {
-		container: diffsplit / inline-size;
-	}
-	@container diffsplit (min-width: 1080px) {
-		.ov-split {
-			display: grid;
-			grid-template-columns: 3fr minmax(22rem, 2fr);
-			align-items: start;
-		}
-	}
-	/* One resource index per layout: the compact Card leads main below the
-	   split, the rail section carries it beside it. */
-	.diff-index-wide {
-		display: none;
-	}
-	@container diffsplit (min-width: 1080px) {
-		.diff-index-narrow {
-			display: none;
-		}
-		.diff-index-wide {
-			display: flex;
-		}
-	}
+	/* Ship lane tabs (2026-11-30): one column, no rail. The resource index leads main at every width. */
 	.hl-value {
 		min-width: 0;
 		overflow-wrap: anywhere;
