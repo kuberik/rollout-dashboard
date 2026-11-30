@@ -406,10 +406,8 @@
 	import AlertPanel from '$lib/components/AlertPanel.svelte';
 	import StatusSpinner from '$lib/components/StatusSpinner.svelte';
 	import CopyButton from '$lib/components/CopyButton.svelte';
-	import FactList from '$lib/components/FactList.svelte';
 	import LogHistogram, { type HistogramEntry } from '$lib/components/LogHistogram.svelte';
 	import type { Rollout } from '../../types';
-	import { releaseSourceImage } from '$lib/releases/registry.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import { clauseOf, setValues, type FilterQuery } from '$lib/components/filter/filter-model';
 	import { effective, logDefs, logOptions, LEVELS, type LogLevel } from '$lib/components/logs-filter';
@@ -1085,35 +1083,6 @@
 			.sort((a, b) => a.name.localeCompare(b.name))
 	);
 
-	/**
-	 * ⭐ "This build" — THE SOURCES PANE'S OWN FACTS BLOCK (art director
-	 * round 1, must-fix #6, 2026-10-09 re-review). `image` is the registry
-	 * path of the rollout's ReleaseSource (`spec.oci.image`) plus the
-	 * running build's own tag — honest about what is
-	 * actually on the wire rather than inventing a field. `started` reads
-	 * the SAME `bakeStartTime`/`timestamp` fallback `+page.svelte`'s own
-	 * header meta already uses, in the SAME `formatTimeAgoCompact` format
-	 * (art director must-fix #10). `replicas ready N/M` is DELIBERATELY
-	 * OMITTED — this component has no managed-resources query (that is
-	 * the Overview tab's own fetch), and the coordinator's own brief says
-	 * to omit the row rather than invent a number this page cannot back
-	 * up.
-	 */
-	const buildFacts = $derived.by((): { label: string; value: string; handle?: boolean }[] => {
-		if (!rollout) return [];
-		const latest = rollout.status?.history?.[0];
-		const facts: { label: string; value: string; handle?: boolean }[] = [];
-		const image = releaseSourceImage(rollout);
-		const tag = latest?.version?.tag;
-		if (image) {
-			facts.push({ label: 'Image', value: tag ? `${image}:${tag}` : image, handle: true });
-		}
-		const since = latest?.bakeStartTime || latest?.timestamp;
-		if (since) {
-			facts.push({ label: 'Started', value: `${formatTimeAgoCompact(since, $now)} ago` });
-		}
-		return facts;
-	});
 
 	// Derived state from query
 	const logs = $derived(logsQuery.data || []);
@@ -3003,130 +2972,9 @@
 		     auto')`, first match wins); this element sitting earlier in
 		     the DOM with that same class already broke every row-rendering
 		     test once before (logs round 2) for exactly this reason. -->
-		<aside
-			class="hidden max-h-full w-60 shrink-0 flex-col overflow-y-scroll border-r border-line py-2 lg:flex lg:self-start"
-		>
-			<div class="px-3 pt-1 pb-1">
-				<span class="t-label text-fg-subtle">Pods</span>
-			</div>
-			<!-- ⭐ THE SELECTED MARKER IS `border-l-2`, FLUSH WITH THE ROW'S
-			     OWN LEFT EDGE (squad-rollout coordinator review, 2026-10-09:
-			     "the 'All pods' selected marker should be the 2px square
-			     marker at the row's left edge, flush, not an inset bar"). A
-			     transparent 2px border at rest (not `border-l-0`) keeps every
-			     row's text starting at the same x whether or not it is
-			     selected — only the colour changes, never the layout. -->
-			<button
-				type="button"
-				class="flex min-h-[32px] w-full items-center gap-2 border-l-2 py-1 pr-3 pl-2.5 text-left {filterType ===
-					'pod' && selectedPods.size === 0
-					? 'border-l-fg bg-selected'
-					: 'border-l-transparent hover:bg-hover'}"
-				onclick={() => {
-					onSelectView?.('pod');
-					setPods([]);
-				}}
-			>
-				<span class="t-ui-sm truncate text-fg">All pods</span>
-			</button>
-			{#each podSidebarRows as pod}
-				{@const selected = filterType === 'pod' && selectedPods.has(pod.name)}
-				{@const podParts = podNameParts(pod.name)}
-				<!-- ⭐ "12m · 0 restarts" WHEN THE PAYLOAD HAS IT (AD round 2,
-				     "also" bullets) — `ageSeconds`/`restarts` are optional,
-				     additive fields on `PodInfo` (see that type's own doc);
-				     the live backend does not send them today, so this is
-				     `null` on every real pod right now and the row falls
-				     back to showing only the age it CAN know (none, in that
-				     case — no age fabricated either). -->
-				<!-- LOGOPEN, item 7: the age ticks (`startedAt` is stamped on
-				     arrival, see `discoveredPods`) and every source row, pod
-				     or test, is one format: dot · name (flex) · "age · fact". -->
-				{@const podAge =
-					pod.startedAt != null
-						? formatTimeAgoCompact(new Date(pod.startedAt).toISOString(), $now)
-						: null}
-				{@const restarts = pod.restarts ?? 0}
-				<button
-					type="button"
-					class="flex min-h-[32px] w-full items-center gap-2 border-l-2 py-1 pr-3 pl-2.5 text-left {selected
-						? 'border-l-fg bg-selected'
-						: 'border-l-transparent hover:bg-hover'}"
-					title={pod.name}
-					onclick={() => {
-						onSelectView?.('pod');
-						setPods([pod.name]);
-					}}
-				>
-					<!-- ⭐ A REST DOT, NOT A GUESS — AND NOT A HUE (AD round 3,
-					     item 3: "Pod source dots are neutral at rest"). This
-					     used to be `bg-success-solid`, which is a CLAIM
-					     ("healthy") this dot has no evidence for — there is
-					     no readiness signal on the wire. `fg-disabled` (the
-					     ramp's own "nothing to report" step, DESIGN-
-					     LANGUAGE.md §2.4) marks presence without asserting a
-					     status this view cannot actually see; it never
-					     claims crash-looping or deploying either, in either
-					     direction. -->
-					<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-fg-disabled" aria-hidden="true"
-					></span>
-					<!-- ⭐ SUFFIX ONLY (coordinator review: "the pod rows
-					     truncate to 'checkout-worker-a02f1c4-5d…'. Show the
-					     suffix as the row name"), same differentiator
-					     `podNameParts` already gives the log rows; the full name
-					     is still in `title`. -->
-					<span class="t-ui-sm min-w-0 flex-1 truncate text-fg-subtle">{podParts.suffix}</span>
-					{#if podAge}
-						<span class="t-meta shrink-0 tabular-nums text-fg-subtle"
-							>{podAge} · <span class={restarts > 0 ? 'text-danger' : ''}
-								>{restarts} restart{restarts === 1 ? '' : 's'}</span
-							></span
-						>
-					{/if}
-				</button>
-			{/each}
-			{#if testRuns.length > 0}
-				<div class="mt-2 border-t border-line-subtle px-3 pt-3 pb-1">
-					<span class="t-label text-fg-subtle">Tests</span>
-				</div>
-				{#each testRuns as t (t.key)}
-					<button
-						type="button"
-						class="flex min-h-[32px] w-full items-center gap-2 border-l-2 py-1 pr-3 pl-2.5 text-left {filterType ===
-						'test'
-							? 'border-l-fg bg-selected'
-							: 'border-l-transparent hover:bg-hover'}"
-						title={t.name}
-						onclick={() => onSelectView?.('test')}
-					>
-						<span
-							class="h-1.5 w-1.5 shrink-0 rounded-full {t.phase === 'Failed' ? hueSolid('danger') : t.phase === 'Succeeded' ? hueSolid('success') : hueSolid('subtle')}"
-							aria-hidden="true"
-						></span>
-						<span class="t-ui-sm min-w-0 flex-1 truncate text-fg-subtle"
-							>{truncateMiddle(t.name, 14)}</span
-						>
-						<span class="t-meta shrink-0 tabular-nums text-fg-subtle"
-							>{t.ageLabel} · <span class={t.phase === 'Failed' ? 'text-danger' : ''}
-								>{t.phase === 'Succeeded' ? 'passed' : t.phase === 'Failed' ? 'failed' : t.phase === 'Cancelled' ? 'cancelled' : 'running'}</span
-							></span
-						>
-					</button>
-				{/each}
-			{/if}
-			{#if buildFacts.length > 0}
-				<!-- ⭐ "This build" (art director round 1, must-fix #6). The one
-				     thing in this pane that is NOT a row to click — a record,
-				     so `FactList` (the product's one component for exactly
-				     this), not another button list. -->
-				<div class="mt-2 border-t border-line-subtle px-3 pt-3 pb-1">
-					<span class="t-label text-fg-subtle">This build</span>
-				</div>
-				<div class="px-3 pb-1">
-					<FactList facts={buildFacts} />
-				</div>
-			{/if}
-		</aside>
+		<!-- Ship lane tabs (2026-11-30): the Sources pane (Pods / Tests / This build) is gone; the console is the one object.
+		     The Pods/Tests switch below now shows at every width, the pod filter lives in the QueryBar (2+ pods), and a failed
+		     latest test run marks the Tests button with the one red dot. Image/started were the header's age again. -->
 
 		<div class="flex min-h-0 flex-1 flex-col">
 		<!--
@@ -3224,7 +3072,7 @@
 					     row's three items (itself, search, Filters) without
 					     reserving a whole line for it. -->
 					<div
-						class="flex shrink-0 items-center gap-1 max-sm:order-1 max-sm:self-start lg:hidden"
+						class="flex shrink-0 items-center gap-1 max-sm:order-1 max-sm:self-start"
 						role="group"
 						aria-label="Log source"
 					>
@@ -3241,7 +3089,9 @@
 							class="btn btn-ghost btn-xs max-sm:h-11 max-sm:px-3"
 							aria-pressed={filterType === 'test'}
 							onclick={() => onSelectView?.('test')}
+							title={testRuns[0]?.phase === 'Failed' ? 'Latest test run failed' : undefined}
 						>
+							{#if testRuns[0]?.phase === 'Failed'}<span class="h-1.5 w-1.5 shrink-0 rounded-full {hueSolid('danger')}" aria-hidden="true" data-logs-tests-failed></span>{/if}
 							Tests
 						</button>
 					</div>

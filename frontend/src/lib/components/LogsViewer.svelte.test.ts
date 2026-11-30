@@ -292,6 +292,19 @@ describe('LogsViewer: a null pods payload does not crash the Tests tab, and does
 		expect(sentence.textContent).toMatch(/hello-python-test/);
 	});
 
+	// Ship lane tabs (2026-11-30): no Sources pane; the Pods/Tests switch carries a failed latest test run as one red dot.
+	test('one console: no sources pane, and a failed latest test run marks the Tests switch', async () => {
+		rolloutTestsResponse = {
+			rolloutTests: { items: [{ metadata: { name: 'cart-smoke-test', namespace: 'cart-prod' }, status: { phase: 'Failed', jobName: 'cart-smoke-test', conditions: [] } }] }
+		} as unknown as RolloutTestsResponse;
+		const { container } = render(WithQueryClient, {
+			props: { component: LogsViewer as never, props: { namespace: 'cart-prod', name: 'cart-service', filterType: 'pod', onSelectView: () => {} } }
+		});
+		await waitFor(() => expect(container.querySelector('[data-logs-tests-failed]')).not.toBeNull(), { timeout: 3000 });
+		expect(container.querySelector('aside')).toBeNull();
+		expect(container.textContent).not.toMatch(/This build/);
+	});
+
 	test('the Tests view empty state stays honest when no completed run is known', async () => {
 		render(WithQueryClient, {
 			props: {
