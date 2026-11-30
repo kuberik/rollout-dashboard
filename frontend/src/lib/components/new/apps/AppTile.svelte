@@ -32,7 +32,7 @@
 	import PromotionLane from '$lib/components/PromotionLane.svelte';
 	import CauseText from '$lib/components/CauseText.svelte';
 	import { UndoOutline } from 'flowbite-svelte-icons';
-	import { gateMark, gateKindWord } from '$lib/components/GateRecord.svelte';
+	import HoldKindMark from '../HoldKindMark.svelte';
 	import type { Lane, LaneNode } from '$lib/view-models/promotion-lanes';
 	import type { CardWord } from '../AppCard.svelte';
 	import { toneInk } from '$lib/view-models/state-tone';
@@ -101,7 +101,7 @@
 			{/if}
 			{#if line.cause?.length}
 				<span class="apt-cause {ink}" data-apt-cause data-hold-kind={line.causeKind ?? undefined}>
-					{#if line.causeKind}{@const g = { kind: line.causeKind, clears: line.causeKind === 'schedule' ? 'clock' : line.causeKind === 'dependency' ? 'upstream' : 'check', pending: false } as const}{@const Mark = gateMark(g)}<Mark class="apt-kind h-3.5 w-3.5" aria-hidden="true" /><span class="sr-only">{gateKindWord(g)}:</span>{/if}<CauseText parts={line.cause} />
+					{#if line.causeKind}<HoldKindMark kind={line.causeKind} />{/if}<CauseText parts={line.cause} />
 				</span>
 			{/if}
 		</p>
@@ -135,6 +135,34 @@
 			{#if action}<a href={action.href} class="btn btn-sm {action.primary ? 'btn-primary' : 'btn-secondary'} apt-act" data-action="rollback" data-primary={action.primary ? '' : undefined}><UndoOutline class="h-4 w-4" aria-hidden="true" />{action.label}</a>{/if}
 		</div>
 	</li>
+{:else if hero && failure}
+	<!-- AD r5 A1: the lead failing app is ONE full-width row: who and why on the left, its strip on the right on the same band, the change and
+	     the page's one primary Roll back underneath (was: a two-row card whose strip floated on ~260px of dotted ground) -->
+	<li class="apt apt-box apt-lead apt-hero tap-zone apt-hot" data-app-card={app} data-app-word={word.word} data-apt-kind="lead">
+		<div class="apt-hero-main">
+			<div class="apt-hero-facts">
+				<span class="apt-id"><AppGlyph name={app} size={32} />{@render name('apt-name-lead')}<span class="apt-word apt-word-lead {ink}" data-app-card-word>{word.word}</span></span>
+				<p class="apt-fail" data-apt-failure style="flex-direction: column-reverse">
+					{#if failure.check}<span class="apt-check" title={failure.check}>{failure.check.startsWith(app + '-') ? failure.check.slice(app.length + 1) : failure.check}</span>{/if}
+					{#if failure.message || since}<span class="apt-msg">{failure.message ?? ''}{#if since}<span class="apt-since">{failure.message ? ' · ' : ''}for {since}</span>{/if}</span>{/if}
+				</p>
+			</div>
+			{@render strip()}
+		</div>
+		{#if failure.change?.title || action}
+			<div class="apt-hero-foot">
+				{#if failure.change?.title}
+					<p class="apt-change" data-apt-change>
+						{#if failure.change.build}<span class="apt-build">{failure.change.build}</span>{/if}
+						<span class="apt-change-title">{failure.change.title}</span>
+						{#if failure.change.ref}<span class="apt-ref">{failure.change.ref}</span>{/if}
+						{#if failure.change.who}<span class="apt-who"><Avatar name={failure.change.who} size={16} />{failure.change.who}</span>{/if}
+					</p>
+				{/if}
+				{#if action}<a href={action.href} class="btn btn-sm {action.primary ? 'btn-primary' : 'btn-secondary'} apt-act" data-action="rollback" data-primary={action.primary ? '' : undefined}><UndoOutline class="h-4 w-4" aria-hidden="true" />{action.label}</a>{/if}
+			</div>
+		{/if}
+	</li>
 {:else}
 	<li class="apt apt-box apt-{kind} tap-zone" class:apt-hero={hero} class:apt-hot={word.state === 'failed' && !word.recovered} data-app-card={app} data-app-word={word.word} data-apt-kind={kind}>
 		<div class="apt-head">
@@ -149,26 +177,10 @@
 		{:else}
 			{@render theLine()}
 		{/if}
-		{#if hero}
-			<!-- r5: the hero's strip on its own quiet canvas, which takes the height the hero spans (was ~200px of empty card between the facts and the foot) -->
-			<div class="apt-canvas apt-hero-canvas" data-apt-hero-canvas>{@render strip()}</div>
-			<div class="apt-hero-foot">
-				{#if failure?.change?.title}
-					<p class="apt-change" data-apt-change>
-						{#if failure.change.build}<span class="apt-build">{failure.change.build}</span>{/if}
-						<span class="apt-change-title">{failure.change.title}</span>
-						{#if failure.change.ref}<span class="apt-ref">{failure.change.ref}</span>{/if}
-						{#if failure.change.who}<span class="apt-who"><Avatar name={failure.change.who} size={16} />{failure.change.who}</span>{/if}
-					</p>
-				{/if}
-				{#if action}<a href={action.href} class="btn btn-sm {action.primary ? 'btn-primary' : 'btn-secondary'} apt-act" data-action="rollback" data-primary={action.primary ? '' : undefined}><UndoOutline class="h-4 w-4" aria-hidden="true" />{action.label}</a>{/if}
-			</div>
-		{:else}
 			<div class="apt-bottom">
 				{@render strip()}
 				{#if action}<a href={action.href} class="btn btn-sm {action.primary ? 'btn-primary' : 'btn-secondary'} apt-act" data-action="rollback" data-primary={action.primary ? '' : undefined}><UndoOutline class="h-4 w-4" aria-hidden="true" />{action.label}</a>{/if}
 			</div>
-		{/if}
 	</li>
 {/if}
 
@@ -214,8 +226,6 @@
 	.apt-struck { color: var(--k-fg-subtle); text-decoration: line-through; }
 	.apt-arrow { color: var(--k-fg-subtle); }
 	.apt-cause { font-weight: 500; }
-	/* r5: the hold's kind (a window's calendar, a provider's node mark): the same marks the Gates tab spends on the same kinds */
-	.apt-cause :global(.apt-kind) { display: inline-block; vertical-align: -2px; margin-right: 4px; }
 	.apt-act { flex: none; gap: 8px; }
 
 	/* the quiet list: one 40px row per app, no box, hairlines between rows */
@@ -233,6 +243,10 @@
 	.apt-row:hover { background: color-mix(in oklab, var(--k-subtle) 70%, transparent); }
 	.apt-run { font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 	@media (max-width: 639.98px) {
+		/* AD r5 X1: 44px touch targets on the phone: Roll back is 44 tall; a strip pill's link reaches 44 (its 28px box keeps its size) */
+		.apt-act { min-height: 44px; }
+		.apt-strip :global(.env-box--link) { position: relative; }
+		.apt-strip :global(.env-box--link)::after { content: ''; position: absolute; inset: -9px -2px; z-index: 1; }
 		.apt-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; padding: 8px 4px; }
 		.apt-row .apt-strip { grid-column: 1 / -1; grid-row: 2; }
 		.apt-lead { padding: 20px; }
@@ -280,9 +294,16 @@
 	.apt-hero .apt-word-lead { font-size: 16px; }
 	:global(.dark) .apt-hero { background: color-mix(in oklab, var(--k-danger-solid) 8%, var(--k-surface)); }
 	/* the hero's facts sit at its top, the change that brought the failing build and the strip at its foot: air between, not a gap after */
-	/* r5: the hero's strip sits on the danger-tinted dotted canvas (opt2's project-card ground), edge to edge; it grows to the height the hero spans */
-	.apt-canvas.apt-hero-canvas { flex: 1 1 auto; min-height: 88px; margin: 0 -28px; padding: 20px 28px; border-top: 1px solid color-mix(in oklab, var(--k-danger-solid) 18%, transparent); border-bottom: 1px solid color-mix(in oklab, var(--k-danger-solid) 18%, transparent); background-color: color-mix(in oklab, var(--k-danger-solid) 4%, var(--k-ground)); }
-	.apt-hero-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+	/* AD r5 A1: the hero is one band: facts left, strip right (vertically centred on the facts), the change + Roll back foot below a hairline */
+	.apt-hero-main { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; min-width: 0; }
+	.apt-hero-facts { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+	/* the strip is size-contained (no intrinsic width): it gets a basis, and draws from the right edge */
+	.apt-hero-main .apt-strip { flex: 0 1 26rem; }
+	.apt-hero-main .apt-strip :global(.env-row) { justify-content: flex-end; }
+	@media (max-width: 639.98px) { .apt-hero-main .apt-strip { flex-basis: 100%; } .apt-hero-main .apt-strip :global(.env-row) { justify-content: flex-start; } }
+	.apt-hero .apt-id { flex-wrap: wrap; row-gap: 4px; }
+	.apt-hero .apt-id .apt-word { margin-left: 4px; }
+	.apt-hero-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid color-mix(in oklab, var(--k-danger-solid) 18%, transparent); }
 	.apt-hero-foot .apt-act { margin-left: auto; }
 	.apt-change { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; margin: 0; min-width: 0; font-size: 14px; line-height: 20px; }
 	.apt-change-title { color: var(--k-fg); font-weight: 500; }

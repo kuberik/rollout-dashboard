@@ -41,7 +41,7 @@ describe.each(['calm', 'incident', 'wide'] as const)('/apps by state — %s', (s
 			const k = e.getAttribute('data-hold-kind');
 			const t = e.textContent ?? '';
 			if (/deploy window|Business hours/i.test(t)) expect(k).toBe('schedule');
-			if (k) expect(e.querySelector('svg.apt-kind')).toBeTruthy();
+			if (k) { expect(e.querySelector('svg.hkm')).toBeTruthy(); expect(e.querySelector('svg.hkm')!.closest('[data-apt-cause]')).toBe(e); }
 		}
 		const kinds = new Set(causes.map((e) => e.getAttribute('data-hold-kind')).filter(Boolean));
 		if (scenario === 'wide') expect(kinds.size).toBeGreaterThan(0);
