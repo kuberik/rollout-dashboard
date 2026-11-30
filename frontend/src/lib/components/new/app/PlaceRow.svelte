@@ -39,6 +39,7 @@
 			<span class="pl-word t-ui-sm min-w-0 text-fg" class:font-medium={adverse} title={age ? `${word} · ${age}` : undefined} data-place-word>{#if wait && !pinned}Waiting for <span class="whitespace-nowrap">{wait.on}</span>{:else if noReleases}<span class="whitespace-nowrap">{word}{' '}<span class="t-meta text-fg-subtle" data-place-no-releases>· {noReleases}</span></span>{:else}{word}{/if}{#if waveFact}{' '}<span class="t-meta text-fg-subtle {wait && !pinned ? 'whitespace-nowrap' : ''}" data-place-wave>{wait && !pinned ? waveFact : waveClause(waveFact)}</span>{/if}</span>
 			<span class="pl-note t-meta min-w-0 truncate text-fg-subtle" data-place-currency={note ? '' : undefined}>{note ?? ''}</span>
 		</span>
+		<span class="pl-age t-meta tabular-nums text-fg-subtle" data-place-age>{age}</span>
 		<span class="pl-act">{#if approve}<ApproveButton target={approvalTarget(row, hs)} fallbackHref={actionHref(approve)} icon class="btn btn-secondary btn-xs gap-2 max-sm:hidden" />{/if}</span>
 		{#if toggle}<button type="button" class="pl-tog relative z-[1] flex h-7 w-7 items-center justify-center rounded-md text-fg-subtle hover:bg-hover hover:text-fg max-sm:h-11" aria-expanded={open} aria-label="{open ? 'Hide' : 'Show'} the deployment pipeline of {row.app} in {label}" onclick={toggle}><ChevronDownOutline class="h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" /></button>{:else}<span class="pl-tog"></span>{/if}
 	</div>
@@ -60,6 +61,9 @@
 	.pl-note { grid-column: 1 / -1; white-space: normal; text-align: right; }
 	.pl-note:empty { display: none; }
 	.pl-mark { grid-column: 1; } .pl-mid { grid-column: 2; } .pl-act { grid-column: 3; display: flex; justify-content: flex-end; } .pl-tog { grid-column: 4; justify-self: end; margin-block: 0; margin-right: -6px; } /* 44px tall on phones (max-sm:h-11) inside the 44px row: it never reaches into the next row */
+	/* ship lane "apps" (2026-11-30, rail retired): time in state is the ledger's right track from a 760px card (the page's one line of
+	   latest activity, and what anchors a full-width row); a phone keeps it in the word's tooltip */
+	.pl-age { display: none; }
 	.pl-tog:empty { display: none; }
 	@container (min-width: 560px) {
 		.pl { grid-template-columns: 16px minmax(0, 1fr) auto auto; column-gap: 8px; padding-block: 2px; min-height: 32px; padding-left: 44px; padding-right: 16px; }
@@ -70,7 +74,15 @@
 		.pl-tog { margin-block: 0; margin-right: -6px; }
 	}
 	/* the film's word column: x 360 from the card's edge (chip track 284) where the main column is wide enough */
+	/* ship lane "apps": with the rail gone the card is the full column, so the state word takes the card's midpoint (50cqw: the mark at 44,
+	   the chip track from 68) — its own track past the build titles (x 150), never one that crosses them — and time in state the right edge.
+	   The chevron follows the build row's rule: it shows on hover, focus and while open. */
 	@container (min-width: 760px) {
-		.pl-mid { grid-template-columns: 284px minmax(200px, max-content) minmax(0, 1fr); }
+		.pl { grid-template-columns: 16px minmax(0, 1fr) 72px auto 28px; }
+		.pl-mid { grid-template-columns: max(284px, calc(50cqw - 76px)) minmax(200px, max-content) minmax(0, 1fr); }
+		.pl-age { display: block; grid-column: 3; text-align: right; white-space: nowrap; }
+		.pl-act { grid-column: 4; } .pl-tog { grid-column: 5; }
+		.pl-tog { opacity: 0; transition: opacity 120ms; }
+		.pl:hover .pl-tog, .pl-tog:focus-visible, .pl-tog[aria-expanded='true'] { opacity: 1; }
 	}
 </style>
