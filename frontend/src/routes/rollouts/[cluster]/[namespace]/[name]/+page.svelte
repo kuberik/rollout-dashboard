@@ -2961,7 +2961,7 @@
 					{@const hdrHistoryHref = hdrLatestKey
 						? `${rolloutPath(cluster, namespace, name, 'history')}?${DEPLOY_PARAM}=${encodeURIComponent(hdrLatestKey)}`
 						: rolloutPath(cluster, namespace, name, 'history')}
-					<StarToggle app={rollout.metadata?.name ?? name} class="self-center" />
+					<StarToggle app={rollout.metadata?.name ?? name} class="self-center" hit44 />
 					<!-- The separator travels with the build: one nowrap group, so a
 					     wrap at 390 moves "/ 2.66.0-66" together and no line ends on
 					     a bare slash. -->
@@ -3014,7 +3014,7 @@
 						{@const latestKey = deployKey(latestEntry)}
 						<!-- r34 tabs-nb r2 (#9): the slot's height is RESERVED before the commit data arrives — two
 						     lines below 640 (title, then stats), one from there up — so the content under it never moves. -->
-						<div class="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1 {githubConnected ? 'min-h-[2.5rem] sm:min-h-[1.25rem]' : ''}" data-header-commit>
+						<div class="flex min-w-0 basis-full items-center gap-x-3 gap-y-1 sm:flex-wrap {githubConnected ? 'min-h-[2.5rem] sm:min-h-[1.25rem]' : ''}" data-header-commit>
 							<!--
 														⭐ P11: THE ROLLUP NAMES WHY IT HAS NOTHING TO SAY,
 														RATHER THAN SAYING NOTHING. See `githubStatus`'s own
@@ -3037,9 +3037,9 @@
 									headline
 									bind:headPullNumber={hdrPullNumber}
 									hideWhenEmpty
-									class="hover:bg-hover -mx-1.5 rounded px-1.5 py-0.5 transition-colors"
+									class="hover:bg-hover -mx-1.5 rounded px-1.5 py-0.5 transition-colors max-sm:min-w-0 max-sm:flex-1"
 								/>
-								<a href={historyHref} class="nav-link t-ui-sm !py-0 max-sm:min-h-11 max-sm:items-center" data-header-history>History<ChevronRightOutline class="h-3 w-3" /></a>
+								<a href={historyHref} class="nav-link t-ui-sm !py-0 max-sm:min-h-11 max-sm:shrink-0 max-sm:items-center" data-header-history>History<ChevronRightOutline class="h-3 w-3" /></a>
 							{:else}
 								<p class="t-meta text-fg-subtle">
 									Commit message and author need GitHub. {githubAbsenceSentence(githubStatus.data)}
@@ -3155,7 +3155,7 @@
 					app={rollout.metadata?.name ?? null}
 					titleAfter={heroTitleAfter}
 					metaSeparated
-					class="mb-6"
+					class="mb-6 max-lg:mb-4 max-lg:gap-y-2"
 				>
 					{#snippet actions()}
 						{#if canModify || !permissionsKnown || rollout?.status?.source || rollout?.status?.artifactType === 'application/vnd.cncf.flux.config.v1+json'}{@render heroActions()}{/if}
@@ -3227,7 +3227,7 @@
 							     drops to its own line: sharing 390px with the link left the
 							     lane's (scrollbar-less) strip clipping "staging 1 beh…" with
 							     nothing to say it scrolls. -->
-							<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 pb-1">
+							<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pb-1 sm:gap-x-4 sm:gap-y-2" data-ph-lane-row>
 								<div class="min-w-0 basis-full sm:flex-1 sm:basis-0">
 									<!-- the viewer's ring on a place whose approval they can give: the ONE predicate (data.ts canApproveAt), the fleet source installed by the bare gate -->
 									<FleetGate bare>
@@ -3248,7 +3248,7 @@
 										{/snippet}
 									</FleetGate>
 								</div>
-								<a href={href(`/apps/${rollout.metadata?.name}`)} class="nav-link t-ui-sm !py-0 max-sm:min-h-11 max-sm:items-center"
+								<a href={href(`/apps/${rollout.metadata?.name}`)} class="nav-link t-ui-sm !py-0 max-sm:-my-2 max-sm:min-h-11 max-sm:items-center"
 									>All environments<ChevronRightOutline class="h-3 w-3" /></a
 								>
 							</div>
@@ -4816,7 +4816,7 @@
 				     Change version on the title line), so the first deploy is one
 				     press away and the page keeps its shape when it lands. -->
 				<PageHeader title={rollout.metadata?.name ?? ''} class="mb-6">
-					{#snippet titleAfter()}<StarToggle app={rollout.metadata?.name ?? name} class="self-center" />{/snippet}
+					{#snippet titleAfter()}<StarToggle app={rollout.metadata?.name ?? name} class="self-center" hit44 />{/snippet}
 					{#snippet identity()}
 						{#if rolloutTheme}
 							<Chip
