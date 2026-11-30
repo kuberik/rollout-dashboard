@@ -77,7 +77,8 @@
 	/* ship lane "apps": with the rail gone the card is the full column, so the state word takes the card's midpoint (50cqw: the mark at 44,
 	   the chip track from 68) — its own track past the build titles (x 150), never one that crosses them — and time in state the right edge.
 	   The chevron follows the build row's rule: it shows on hover, focus and while open. */
-	@container (min-width: 760px) {
+	/* r5 sidebars: 640, not 760, so the 3fr ledger beside the side column at 1440 (677px) keeps time in state */
+	@container (min-width: 640px) {
 		.pl { grid-template-columns: 16px minmax(0, 1fr) 72px auto 28px; }
 		.pl-mid { grid-template-columns: max(284px, calc(50cqw - 76px)) minmax(200px, max-content) minmax(0, 1fr); }
 		.pl-age { display: block; grid-column: 3; text-align: right; white-space: nowrap; }

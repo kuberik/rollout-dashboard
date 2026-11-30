@@ -10,13 +10,19 @@ import { test, expect, type Page } from '@playwright/test';
  *   3. THE PAGE SCALES. The widest block of `main` takes 85%+ of `main` at every width (no max-w on a page body).
  *   4. NO RAIL AT 1440 (2026-11-30, /activity showed a 3fr/2fr side card at 1440 that rules 1-3 missed: a fr-based rail grows with the screen, so it passes the
  *      1920 vs 3840 comparison). At 1440 there is no `aside`, and no two columns of UNEQUAL width side by side (the narrower under 75% of the wider). Equal fluid
- *      columns are fine; so are `data-layout=sections|grid|canvas`.
+ *      columns are fine; so are `data-layout=sections|grid|canvas` and a marked `data-layout=aside-fluid` (checked by its own rule below).
  *
  * Clarified 2026-11-30 (Luka, on Home): different SECTIONS may sit side by side as equal, fluid columns that grow with the screen; ONE list or feed is never split
  * into columns; there is never a fixed-width rail. A container of side-by-side sections is marked `data-layout="sections"`: its children must each GROW between 1920 and
  * 3840 (a fixed child fails) and everything inside them is still checked (a list inside a section stays one column).
  *
  * A legitimate canvas or card grid opts out in MARKUP: `data-layout="canvas"` (a drawing with its own geometry: graph, timeline, log pane) or
+ * r5 (Luka 2026-11-30, "app overview had some sidebar before which was actually good and you removed it. change page the same"): a FLUID SIDE COLUMN
+ * holding DIFFERENT content (an app's holds/week/recent events beside its ledger; a change's Summary beside its History; Landed beside In flight) is
+ * allowed where it earns its place. Its container is marked `data-layout="aside-fluid"` with a `data-layout-reason`; the LAST child is the side column.
+ * The test requires: the side column GROWS between 1920 and 3840, and it stays under 40% of the container at every width. Rule 4 does not flag a
+ * marked aside-fluid split (nor an `aside` inside one); an unmarked aside or unequal split at 1440 still fails. Everything inside is still checked.
+ *
  * A compact node inside a sections container (e.g. a pipeline stage with nothing to list) is marked `data-layout-node` and is not required to grow;
  * the other sections still are.
  * `data-layout="grid"` (a grid of independent cards, each its own object, not one list split in two), with a comment saying why.
@@ -27,7 +33,8 @@ import { test, expect, type Page } from '@playwright/test';
 const WIDTHS = [1440, 1920, 2560, 3840] as const;
 
 type Col = { key: string; w: number; cw: number; tag: string; label: string; inSections?: boolean };
-type Measure = { sections: Col[]; cols: Col[]; asides: string[]; siblingsW: { label: string; widths: number[] }[]; split: { key: string; label: string; lefts: number[]; n: number }[]; mainW: number; contentW: number };
+type Fluid = { key: string; label: string; cw: number; side: number; beside: boolean; reason: string };
+type Measure = { fluid: Fluid[]; sections: Col[]; cols: Col[]; asides: string[]; siblingsW: { label: string; widths: number[] }[]; split: { key: string; label: string; lefts: number[]; n: number }[]; mainW: number; contentW: number };
 
 async function measure(page: Page): Promise<Measure> {
 	return page.evaluate(() => {
@@ -53,9 +60,17 @@ async function measure(page: Page): Promise<Measure> {
 			const cw = el.getBoundingClientRect().width;
 			for (const k of Array.from(el.children)) if (visible(k) && !k.hasAttribute('data-layout-node')) sections.push({ key: keyOf(k), w: k.getBoundingClientRect().width, cw, tag: k.tagName.toLowerCase(), label: labelOf(k) });
 		}
+		const fluid: Fluid[] = [];
+		for (const el of Array.from(main.querySelectorAll('[data-layout=aside-fluid]'))) {
+			if (!visible(el)) continue;
+			const kids = Array.from(el.children).filter(visible);
+			if (kids.length < 2) continue;
+			const m0 = kids[0].getBoundingClientRect(), s0 = kids[kids.length - 1].getBoundingClientRect();
+			fluid.push({ key: keyOf(el), label: labelOf(el), cw: el.getBoundingClientRect().width, side: s0.width, beside: s0.left > m0.left + 40, reason: el.getAttribute('data-layout-reason') ?? '' });
+		}
 		const cols: Col[] = [];
 		const siblingsW: { label: string; widths: number[] }[] = [];
-		const asides = Array.from(main.querySelectorAll('aside')).filter((el) => !opted(el) && visible(el) && el.getBoundingClientRect().width >= 200).map(labelOf);
+		const asides = Array.from(main.querySelectorAll('aside')).filter((el) => !opted(el) && !el.closest('[data-layout=aside-fluid]') && visible(el) && el.getBoundingClientRect().width >= 200).map(labelOf);
 		for (const el of Array.from(main.querySelectorAll('*'))) {
 			if (opted(el) || !visible(el)) continue;
 			const cs = getComputedStyle(el);
@@ -73,7 +88,7 @@ async function measure(page: Page): Promise<Measure> {
 			if (!side) continue;
 			const cw = el.getBoundingClientRect().width;
 			big.forEach((k, i) => cols.push({ key: keyOf(k), w: rects[i].width, cw, tag: k.tagName.toLowerCase(), label: labelOf(k) }));
-			if (!el.closest('[data-layout=sections]')) siblingsW.push({ label: labelOf(el), widths: rects.map((r) => r.width) });
+			if (!el.closest('[data-layout=sections]') && el.getAttribute('data-layout') !== 'aside-fluid') siblingsW.push({ label: labelOf(el), widths: rects.map((r) => r.width) });
 		}
 		const split: Measure['split'] = [];
 		for (const el of Array.from(main.querySelectorAll('ul, ol, [role=list], [data-feed]'))) {
@@ -91,7 +106,7 @@ async function measure(page: Page): Promise<Measure> {
 			const r = el.getBoundingClientRect();
 			if (r.height > 60) contentW = Math.max(contentW, r.width);
 		}
-		return { sections, cols, asides, siblingsW, split, mainW, contentW };
+		return { fluid, sections, cols, asides, siblingsW, split, mainW, contentW };
 	});
 }
 
@@ -125,6 +140,16 @@ function violations(m: Map<number, Measure>): string[] {
 	for (const c of b.sections) {
 		const o = sat.get(c.key);
 		if (o && c.cw >= o.cw * 1.25 && c.w < o.w * 1.2) failures.push(`section ${c.label} does not grow: ${Math.round(o.w)}px at 1920, ${Math.round(c.w)}px at 3840`);
+	}
+	// 1c. a marked fluid side column: it grows with the screen and stays under 40% of its split; it says why it is there
+	const fat = new Map(a.fluid.map((f) => [f.key, f]));
+	for (const f of b.fluid) {
+		const o = fat.get(f.key);
+		if (o && o.beside && f.beside && f.cw >= o.cw * 1.25 && f.side < o.side * 1.2) failures.push(`fluid aside ${f.label} does not grow: ${Math.round(o.side)}px at 1920, ${Math.round(f.side)}px at 3840`);
+	}
+	for (const w of WIDTHS) for (const f of m.get(w)!.fluid) {
+		if (f.beside && f.side > f.cw * 0.4) failures.push(`fluid aside ${f.label} is ${Math.round((f.side / f.cw) * 100)}% of its split at ${w} (max 40%)`);
+		if (!f.reason) failures.push(`fluid aside ${f.label} has no data-layout-reason`);
 	}
 	// 2. no newspaper
 	for (const w of WIDTHS) for (const s of m.get(w)!.split) failures.push(`list ${s.label} (${s.n} items) splits into ${s.lefts.length} columns at ${w}`);
@@ -183,6 +208,22 @@ test('fixture (fail): an aside at 1440', async ({ page }) => {
 test('fixture (pass): two equal columns at 1440', async ({ page }) => {
 	const html = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="box"></div><div class="box"></div></div>`;
 	expect(await fixture(page, html)).toEqual([]);
+});
+test('fixture (pass): a marked fluid aside (2fr / 1fr) with different content, also at 1440', async ({ page }) => {
+	const html = `<div data-layout="aside-fluid" data-layout-reason="test" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px"><div class="box"></div><aside class="box"></aside></div>`;
+	expect(await fixture(page, html)).toEqual([]);
+});
+test('fixture (fail): a marked aside-fluid whose side column is a fixed track', async ({ page }) => {
+	const html = `<div data-layout="aside-fluid" data-layout-reason="test" style="display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px"><div class="box"></div><aside class="box"></aside></div>`;
+	expect((await fixture(page, html)).join('\n')).toMatch(/fluid aside .* does not grow/);
+});
+test('fixture (fail): a marked aside-fluid wider than 40%', async ({ page }) => {
+	const html = `<div data-layout="aside-fluid" data-layout-reason="test" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px"><div class="box"></div><aside class="box"></aside></div>`;
+	expect((await fixture(page, html)).join('\n')).toMatch(/fluid aside .* \(max 40%\)/);
+});
+test('fixture (fail): a marked aside-fluid without a reason', async ({ page }) => {
+	const html = `<div data-layout="aside-fluid" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px"><div class="box"></div><aside class="box"></aside></div>`;
+	expect((await fixture(page, html)).join('\n')).toMatch(/no data-layout-reason/);
 });
 test('fixture (fail): one list split into columns', async ({ page }) => {
 	const html = `<ul style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr">${rows(8)}</ul>`;

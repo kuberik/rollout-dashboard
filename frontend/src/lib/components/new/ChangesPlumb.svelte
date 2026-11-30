@@ -68,7 +68,7 @@
 			<QueryBar {rows} defs={changeDefs} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository' }} />
 		</div>
 	{/if}
-	<div class="plb-wrap"><div class="plb grid-cols-1">
+	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			<Card icon={RocketOutline} title="In flight" padded={false}>
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${P.total} of ${all.total} changes` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/snippet}
@@ -98,11 +98,9 @@
 										<span class="plb-mark"><StatusMark {...mark(it.state, it.col, !!it.recovered)} /></span>
 										<span class="plb-glyph"><AppGlyph name={it.repo} size={20} /></span>
 										<a href={it.href} class="plb-title tap-link t-ui text-fg">{it.title}</a>
+										<span class="plb-word"><span class="t-ui-sm {w[1]}">{w[0]}</span></span>
+										<span class="plb-sub t-meta text-fg-subtle"><span class="text-fg-muted">{it.repo}</span> <span class="t-code-sm">{it.ref}</span>{#if sv}<span class="plb-svcs-n" data-services-count title={servicesByUrgency(sv).map((x) => `${x.app} ${serviceWord(x).toLowerCase()}`).join(', ')}>{' · '}{sv.length} services</span>{/if}{#if it.worst}<span class="plb-worst" data-worst>{' · '}{it.worst}</span>{/if}</span>
 										<span class="plb-age t-meta tabular-nums text-fg-subtle" title="at this stop">{it.age}</span>
-										<span class="plb-line2">
-											<span class="plb-sub t-meta text-fg-subtle"><span class="text-fg-muted">{it.repo}</span> <span class="t-code-sm">{it.ref}</span>{#if sv}<span class="plb-svcs-n" data-services-count title={servicesByUrgency(sv).map((x) => `${x.app} ${serviceWord(x).toLowerCase()}`).join(', ')}>{' · '}{sv.length} services</span>{/if}{#if it.worst}<span class="plb-worst" data-worst>{' · '}{it.worst}</span>{/if}</span>
-											<span class="plb-word"><span class="t-ui-sm {w[1]}">{w[0]}</span></span>
-										</span>
 									</div>
 								{/each}
 							</li>
@@ -134,11 +132,15 @@
 </div>
 
 <style>
-	.plb-all { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+	.plb-all { display: flex; flex-direction: column; gap: 12px; min-width: 0; container: plball / inline-size; }
 	.plb-filter { min-width: 0; }
-	/* ONE column at every width: Landed follows In flight (no side column, Luka 2026-11-30) */
-	.plb-wrap { container-type: inline-size; min-width: 0; }
-	.plb { display: grid; gap: 16px; align-items: start; }
+	/* the filter ends on In flight's right edge (the 3fr track) when Landed sits beside it */
+	@container plball (min-width: 1080px) { .plb-filter { width: calc((100% - 16px) * 3 / 5); } .plb-filter > :global(.qb) { max-width: none !important; } }
+	/* r5 sidebars (Luka 2026-11-30, the side column was good): from a ~1080px body Landed is a FLUID side column beside In flight (3fr / 2fr,
+	   it grows with the screen; never a fixed track). Below that it follows In flight. Two different lists, each one column. */
+	.plb-wrap { container: plbwrap / inline-size; min-width: 0; }
+	.plb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+	@container plbwrap (min-width: 1080px) { .plb { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 	.plb-cq { container-type: inline-size; min-width: 0; }
 	.plb-route { list-style: none; margin: 0; padding: 4px 0 8px; position: relative; }
 	.plb-route::before { content: ''; position: absolute; left: 23.5px; top: 26px; bottom: 30px; width: 1px; background: var(--k-line); }
@@ -147,19 +149,17 @@
 	.plb-node { position: absolute; left: 20px; top: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--k-fg-muted); box-shadow: 0 0 0 4px var(--k-surface); }
 	.plb-stop.empty .plb-head { min-height: 24px; padding-top: 4px; padding-bottom: 0; }
 	.plb-stop.empty .plb-node { top: 10px; background: var(--k-surface); box-shadow: inset 0 0 0 1.5px var(--k-fg-disabled), 0 0 0 4px var(--k-surface); }
-	.plb-row { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, 40rem) minmax(8rem, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 8px 16px 8px 44px; min-height: 56px; }
+	/* r5 changes (scan): two tracks per row. Left: title over repo #ref. Right: the state word over its age, both right-aligned on the card's
+	   edge, so every row's answer sits on ONE x (it used to float mid-row, 300-1100px from the title at 1440-2560). */
+	.plb-row { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 8px 16px 8px 44px; min-height: 56px; }
 	.plb-row:hover { background: var(--k-hover); }
 	.plb-mark { display: inline-flex; }
 	.plb-row > .plb-mark, .plb-glyph { grid-row: 1 / span 2; display: inline-flex; }
 	.plb-title { grid-column: 3; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
-	.plb-age { grid-column: 5; grid-row: 1 / span 2; text-align: right; }
-	/* ship-feeds: the state word is its own column beside the title (one x for every row), not pushed to the card's far edge */
-	.plb-line2 { display: contents; }
-	.plb-sub { grid-column: 3; grid-row: 2; line-height: 16px; }
-	.plb-word { grid-column: 4; grid-row: 1 / span 2; }
-	.plb-sub { min-width: 0; overflow-wrap: anywhere; }
+	.plb-sub { grid-column: 3; grid-row: 2; line-height: 16px; min-width: 0; overflow-wrap: anywhere; }
+	.plb-word { grid-column: 4; grid-row: 1; justify-self: end; display: inline-flex; white-space: nowrap; }
+	.plb-age { grid-column: 4; grid-row: 2; justify-self: end; line-height: 16px; }
 	.plb-svcs-n { white-space: nowrap; }
-	.plb-word { flex: none; display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
 	.plb-landed { list-style: none; margin: 0; padding: 4px 0; }
 	.plb-l { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 8px 16px; min-height: 56px; }
@@ -175,9 +175,8 @@
 		.plb-row { grid-template-columns: 16px minmax(0, 1fr) auto; padding: 10px 12px 10px 36px; row-gap: 4px; }
 		.plb-glyph { display: none !important; }
 		.plb-row > .plb-mark { grid-row: 1; align-self: start; padding-top: 2px; }
-		.plb-title { grid-column: 2; }
-		.plb-age { grid-column: 3; grid-row: 1; align-self: start; padding-top: 2px; }
-		.plb-line2 { grid-column: 2 / span 2; grid-row: 2; display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 16px; min-width: 0; }
-		.plb-sub, .plb-word { grid-column: auto; grid-row: auto; }
+		.plb-title, .plb-sub { grid-column: 2; }
+		.plb-word { grid-column: 3; grid-row: 1; align-self: start; }
+		.plb-age { grid-column: 3; grid-row: 2; }
 	}
 </style>

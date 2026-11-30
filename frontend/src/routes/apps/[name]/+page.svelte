@@ -16,4 +16,4 @@
 </script>
 
 <svelte:head><title>{pageTitle(appName)}</title></svelte:head>
-<FleetGate><AppDetail {state} name={appName} /></FleetGate>
+<FleetGate><AppDetail {state} name={appName} lean={page.url.searchParams.get('opt') === 'lean'} /></FleetGate>
