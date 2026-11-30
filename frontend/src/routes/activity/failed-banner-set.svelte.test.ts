@@ -37,13 +37,13 @@ const rollout = (name: string) => ({
 	}
 });
 
-async function mount(n: number) {
+async function mount(n: number, extra: any[] = []) {
 	const names = Array.from({ length: n }, (_, i) => `svc-${i + 1}`);
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(
 			respond({
-				rollouts: { items: names.map(rollout) },
+				rollouts: { items: [...names.map(rollout), ...extra] },
 				environments: { items: [] },
 				rolloutDependencies: { items: [] },
 				clusters: [{ name: 'rollout-a', url: 'https://rollout-a' }],
@@ -97,10 +97,26 @@ describe('failure banner: the action acts on the whole set', () => {
 		expect(btn().getAttribute('aria-pressed')).toBe('false');
 		await fireEvent.click(btn());
 		expect(gotoCalls.at(-1)).toContain('kind=failed');
+		expect(gotoCalls.at(-1)).toContain('unresolved=1');
 		await waitFor(() => expect(btn().getAttribute('aria-pressed')).toBe('true'));
 		expect(btn().textContent).toMatch(/Show all/);
 		await fireEvent.click(btn());
 		expect(gotoCalls.at(-1)).not.toContain('kind');
 		await waitFor(() => expect(btn().getAttribute('aria-pressed')).toBe('false'));
+	});
+
+	test('Show failed shows exactly the failures the banner counts: a recovered failure leaves the feed', async () => {
+		const recovered = rollout('svc-rec');
+		recovered.status.history = [
+			{ id: 2, version: { tag: 'v2', version: 'v2' }, timestamp: '2026-09-02T11:30:00Z', bakeStatus: 'Succeeded' },
+			{ id: 1, version: { tag: 'v1', version: 'v1' }, timestamp: '2026-09-02T11:00:00Z', bakeStatus: 'Failed' }
+		];
+		await mount(3, [recovered]);
+		const feed = () => document.querySelector('[data-section="day"]')?.textContent ?? '';
+		await waitFor(() => expect(feed()).toContain('svc-rec'));
+		await fireEvent.click(banner().querySelector('[data-action="show-failed"]')!);
+		await waitFor(() => expect(feed()).not.toContain('svc-rec'));
+		expect(feed()).toContain('svc-1');
+		expect(banner().querySelector('[data-action="show-failed"]')?.textContent).toBe('Show all');
 	});
 });

@@ -8,6 +8,7 @@
 	 * `ActivitySentence` rows. Replaced the 25-lane environment dot strip
 	 * and the one-pill-per-region filter row.
 	 */
+	import { tick } from 'svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import FilterChip from '$lib/components/FilterChip.svelte';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
@@ -356,6 +357,8 @@
 		if (!isFiltered(next) && isFiltered(query)) selectedBucket = null;
 		const params = queryParams(page.url.searchParams, next, facetDefs);
 		for (const old of ['tier', 'kind'] as const) if (!next.clauses.some((c) => c.key === old)) params.delete(old);
+		// `unresolved` only narrows a Failed filter: it leaves with it
+		if (!next.clauses.some((c) => c.key === 'kind' && c.values.join() === 'failed')) params.delete('unresolved');
 		goto(queryString(params) || '?', { replaceState: true, noScroll: true, keepFocus: true });
 	}
 
@@ -370,7 +373,10 @@
 	];
 
 	/** every filter, no time window */
-	const scoped = $derived(applyQuery(allEntries, query, facetDefs, activityText));
+	const unresolvedOnly = $derived(clauseOf(query, 'kind')?.op === 'is' && clauseOf(query, 'kind')?.values.join() === 'failed' && page.url.searchParams.get('unresolved') === '1');
+	/** the failures the banner counts (the rollout's newest entry is the failed one), read off the unfiltered window so the filter cannot feed back into itself */
+	const unresolvedKeys = $derived(new Set(allEntries.filter((e) => inRange(e.timestamp) && isFailed(e) && e.isLive).map((e) => e.key)));
+	const scoped = $derived(applyQuery(allEntries, query, facetDefs, activityText).filter((e) => !unresolvedOnly || unresolvedKeys.has(e.key)));
 
 	// ── THE WINDOW ──────────────────────────────────────────────────────────
 	/**
@@ -1228,7 +1234,7 @@
 		medianTimeToProdMs !== null ? durationParts(medianTimeToProdMs) : null
 	);
 	/** The Deploys section's rollup: the window's count, then the one adverse fact in its ink (only an unresolved failure is red). */
-	const deploysRollup = $derived(deploysRollupParts(windowed.length, unresolvedFailedCount, unresolvedFailures.filter(isHeadRecovered).length, checksKnown));
+	const deploysRollup = $derived(deploysRollupParts(windowed.length, unresolvedFailedCount > 0 ? 0 : unresolvedFailedCount, unresolvedFailedCount > 0 ? 0 : unresolvedFailures.filter(isHeadRecovered).length, checksKnown));
 
 	// ── THE PAGE'S ONE BLOCKING FACT ───────────────────────────────────────
 	// A deploy that failed will not clear itself. Nothing else on this page
@@ -1253,8 +1259,15 @@
 	 */
 	const NAMED_FAILURES = 3;
 	/** the feed's kind=failed filter is on: the banner's several-failures action toggles it */
-	const failedFilterOn = $derived(clauseOf(query, 'kind')?.op === 'is' && clauseOf(query, 'kind')?.values.join() === 'failed');
-	const toggleFailedFilter = () => setQuery(failedFilterOn ? removeClause(query, 'kind') : setValues(query, 'kind', ['failed'], 'is'));
+	/** the banner's action on the SET: the feed shows exactly the unresolved failures it counts (`?kind=failed&unresolved=1`); pressed again it clears both */
+	const toggleFailedFilter = () => {
+		const params = new URLSearchParams(page.url.searchParams);
+		if (unresolvedOnly) { params.delete('kind'); params.delete('unresolved'); }
+		else { params.set('kind', 'failed'); params.set('unresolved', '1'); params.delete('kind!'); }
+		goto(queryString(params) || '?', { replaceState: true, noScroll: true, keepFocus: true });
+		// below 1024 the feed is under the fold: bring it to the reader, once, on the click
+		if (typeof window !== 'undefined' && window.innerWidth < 1024) tick().then(() => controlStripEl?.scrollIntoView({ block: 'start', behavior: 'instant' }));
+	};
 	const blocker = $derived.by(() => {
 		const worst = unresolvedFailures[0];
 		if (!worst) return null;
@@ -1363,9 +1376,9 @@
 {/snippet}
 
 <!-- /activity, detail pass (2026-11-08): the page template the list pages use. No page title and no headline count (LANGUAGE §1): alert band
-     (the failed deploys in the window, AlertPanel as on /changes) → Deploys (section header + the KPI/chart card; the window control sits on the
-     header's right) → the feed, one section per day (SectionHeader + ONE list card of FeedRows) with the filter chips above it → on ≥1024 the
-     tab's 3fr / minmax(22rem, 2fr) split with "This window" in the side column. Full width, no max-w. -->
+     (the failed deploys in the window, `Banner`) → Deploys (section header + the KPI/chart card; the window control sits on the
+     header's right) → the feed, one section per day (SectionHeader + ONE list card of FeedRows) with the filter chips above it. ONE full-width
+     column, no side rail (2026-11-30); no max-w. -->
 <div class="w-full px-4 py-6 sm:px-6" data-page="activity">
 	<h1 class="sr-only">Activity</h1>
 	<div class="flex min-w-0 flex-col gap-8">
@@ -1382,7 +1395,7 @@
 						<a href={blocker.href} class="btn btn-secondary" data-action="open">Open rollout ›</a>
 					{:else}
 						<!-- several failures: the action is on the SET, never one of them -->
-						<button type="button" class="btn btn-secondary" data-action="show-failed" aria-pressed={failedFilterOn} onclick={toggleFailedFilter}>{failedFilterOn ? 'Show all ›' : 'Show failed ›'}</button>
+						<button type="button" class="btn btn-secondary" data-action="show-failed" aria-pressed={unresolvedOnly} onclick={toggleFailedFilter}>{unresolvedOnly ? 'Show all' : 'Show failed'}</button>
 					{/if}
 				{/snippet}
 			</Banner>
@@ -1468,7 +1481,7 @@
 					<div
 						bind:this={controlStripEl}
 						class="mb-4"
-						style="--activity-strip-min-h: {shapeHint?.controlStripHMobile ?? 0}px; --activity-strip-min-h-sm: {shapeHint?.controlStripHDesktop ?? 0}px"
+						style="scroll-margin-top: 68px; --activity-strip-min-h: {shapeHint?.controlStripHMobile ?? 0}px; --activity-strip-min-h-sm: {shapeHint?.controlStripHDesktop ?? 0}px"
 						data-activity-strip
 					>
 						<!-- the chart-bucket selection is a day/hour of the chart, not a property: QueryBar has no fixed-item slot, so it stays today's removable chip beside the bar -->
