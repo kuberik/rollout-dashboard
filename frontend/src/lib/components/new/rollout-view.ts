@@ -18,7 +18,7 @@ export const envTheme = (tier: string) => getRolloutEnvironmentTheme(null, TIER_
 /** the one mark of a row (StatusMark state) */
 export type MarkState = 'failed' | 'approval' | 'held' | 'deploying' | 'checking';
 export function markOf(row: TRow): MarkState {
-	return row.group === 'failed' ? 'failed' : row.group === 'approval' ? (row.stillChecking ? 'checking' : 'approval') : row.group === 'held' ? 'held' : row.state === 'checking' ? (row.paused ? 'held' : 'checking') : 'deploying';
+	return row.group === 'failed' ? 'failed' : row.group === 'approval' ? (row.stillChecking ? 'checking' : 'approval') : row.group === 'held' ? 'held' : row.paused ? 'held' : row.state === 'checking' ? 'checking' : 'deploying';
 }
 
 /** the row is a failed place whose checks are all OK again: its mark is the ring (a positive flag only; "not known yet" stays the solid disc) */

@@ -21,7 +21,7 @@ describe('a closed deploy window says the window', () => {
 			installLiveSource({ ...fixtureSource(), schedules: window_('2026-11-16T09:00:00Z') } as never);
 			const c = orders(heldCauses('incident'));
 			expect(c?.cause).toBe('Held by Business hours');
-			expect(c?.window?.opens).toMatch(/^opens \w{3} \d{2}:\d{2}/);
+			expect(c?.window?.opens).toMatch(/^opens (\w{3} \d+, )?\d{2}:\d{2}$/);
 			expect(c?.cause).not.toMatch(/check|Gate|Integration/);
 		} finally {
 			vi.useRealTimers();
@@ -41,7 +41,7 @@ describe('windowCause', () => {
 		expect(windowCause({ label: 'Gate', opensAt: null })).toBe('Held by the deploy window');
 		expect(windowCause({ label: 'deploy window', opensAt: null })).toBe('Held by the deploy window');
 		expect(windowCause(undefined)).toBe('Held by the deploy window');
-		expect(windowOpens({ label: 'x', opensAt: '2026-11-16T09:00:00Z' }, new Date('2026-11-14T00:00:00Z'))).toMatch(/^opens \w{3} \d{2}:\d{2}/);
+		expect(windowOpens({ label: 'x', opensAt: '2026-11-16T09:00:00Z' }, new Date('2026-11-14T00:00:00Z'))).toMatch(/^opens (\w{3} \d+, )?\d{2}:\d{2}$/);
 		expect(windowOpens(undefined)).toBeNull();
 	});
 });

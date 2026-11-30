@@ -295,7 +295,7 @@ describe('one classification for the toast, the row, the Holding card and the bu
 			const t = approvalTarget(row('payments-core')!, 'incident')!;
 			expect(t.waitsOn, 'the toast waits on the rule').toBeTruthy();
 			expect(doneWords(t).detail).toBe(`payments-core: ${causeText(t.cause!)} · ${t.where}`);
-			expect(sentenceOf(prodRow(), 'incident')[0], 'the row names the rule, and the approval too').toBe(`Held by ${t.waitsOn} · also needs your approval`);
+			expect(sentenceOf(prodRow(), 'incident')[0], 'the row names the rule, and the approval too').toMatch(new RegExp(`^Held by ${t.waitsOn}( · opens (\\w{3} \\d+, )?\\d{2}:\\d{2})? · also needs your approval$`));
 			const ask = inbox('incident').items.find((i) => i.row.app === 'payments-core' && i.row.tier === 'prod');
 			expect(ask?.reason, 'Home keeps the ask and names the other hold').toMatch(ask_);
 			expect(compass('incident').v.approvals.some((a) => a.app === 'payments-core' && ask_.test(a.note ?? ''))).toBe(true);

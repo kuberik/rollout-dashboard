@@ -14,7 +14,8 @@
 	import { heldChipLead, heldChipPhrase } from '$lib/view-models/held-chip';
 	import { approvalsQueryOptions } from '$lib/api/approvals';
 	import { approvedFactOf } from '$lib/view-models/history-approval';
-	import { kruiseStatusIsPreviousDeploy, freshestKruise } from '$lib/pipeline';
+	import { kruiseStatusIsPreviousDeploy, freshestKruise, stepPausedOf, kruiseRolloutsForRollout } from '$lib/pipeline';
+	import { pauseLane } from '$lib/components/new/apps-lane';
 	import { sourceDashboardURL } from '$lib/source-dashboard';
 	import PartialDataNotice from '$lib/components/PartialDataNotice.svelte';
 	import ReleaseSourceNotice from '$lib/components/ReleaseSourceNotice.svelte';
@@ -111,7 +112,7 @@
 	import { ledgerSpine } from '$lib/ledger-spine';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import FailurePanel from '$lib/components/FailurePanel.svelte';
-	import { autoRollbackView, failedBakeHeld, triggerSentence, verdictDetailRows } from '$lib/view-models/auto-rollback';
+	import { autoRollbackView, ROLLBACK_FRESH_MS, failedBakeHeld, triggerSentence, verdictDetailRows } from '$lib/view-models/auto-rollback';
 	import Banner from '$lib/components/Banner.svelte';
 	import OverflowMenu from '$lib/components/OverflowMenu.svelte';
 	import type { Act as HeaderAct } from '$lib/components/ActRow.svelte';
@@ -485,7 +486,10 @@
 			gateContext,
 			(r) => contractHoldsForRollout(providerNetwork, r)
 		);
-		return buildLanes(cards)[0] ?? null;
+		const lane = buildLanes(cards)[0] ?? null;
+		const ks = (data.kustomizations?.items ?? []) as Kustomization[];
+		const krs = (data.kruiseRollouts?.items ?? []) as KruiseRollout[];
+		return lane && krs.length ? pauseLane(lane, (n) => !!n.card.rollout && stepPausedOf(n.card.rollout, kruiseRolloutsForRollout(n.card.rollout, ks, krs))) : lane;
 	});
 	/* the viewer's ring on the strip is only drawn where the viewer may approve: the per-rollout permission the Approve button uses (`permissions.approve === false` = no ring); unknown while loading keeps the ring (the fleet predicate already says an approval waits) */
 	const laneNodes = $derived(appLane ? [...appLane.stages, ...appLane.prod] : []);
@@ -794,7 +798,7 @@
 		if (!ts) return 0;
 		return $now.getTime() - new Date(ts).getTime();
 	});
-	const rollbackIsStale = $derived(rollbackAgeMs > 24 * 60 * 60 * 1000);
+	const rollbackIsStale = $derived(rollbackAgeMs > ROLLBACK_FRESH_MS);
 	/** the controller rolled this back (and the banner says so): the rollback already happened, so the header offers no second Roll back */
 	const autoRolledJustNow = $derived(!!rolledBack && !rollbackIsStale && autoRollbackView(rollout)?.state === 'rolled-back');
 
@@ -1127,6 +1131,16 @@
 		managedResourcesQuery.data ?? {}
 	);
 
+	/** a canary step waits for a person: the header chip reads Paused, as the card, the pill and the /rollouts row do (`stepPausedOf`) */
+	const stepPaused = $derived(
+		stepPausedOf(
+			rollout,
+			Object.values(managedResources)
+				.flat()
+				.filter((r) => r.groupVersionKind === 'rollouts.kruise.io/v1beta1/Rollout')
+				.map((r) => r.object as KruiseRollout)
+		)
+	);
 	// the first stalled kruise rollout, for Retry (one reader, view-models/retry-context.ts, shared with the tab headers)
 	const stalledKruiseRollout = $derived(stalledKruise(managedResources));
 
@@ -2978,7 +2992,7 @@
 					</span>
 				{/snippet}
 				{#snippet heroIdentity()}
-					{@const stateChip = rolloutStateChip(latestEntry.bakeStatus, latestEntry, headFailingNow(healthChecks, latestEntry as never))}
+					{@const stateChip = rolloutStateChip(latestEntry.bakeStatus, latestEntry, headFailingNow(healthChecks, latestEntry as never), stepPaused)}
 					<Chip role={stateChip.role} label={stateChip.label} title={stateChip.title} />
 					{#if stuckReason}
 						<StuckBadge reason={stuckReason} />

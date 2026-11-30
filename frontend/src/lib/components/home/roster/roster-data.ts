@@ -126,7 +126,7 @@ export function rollouts(state: HomeState, starred: ReadonlySet<string> = stars.
 				prov: st === 'held-by-rule' ? providerOf(a.app, e.env) : null, app: a.app, env: e.env, label: e.label, tier, state: st, version: shortVersion(e.version),
 				/* craft r7 (nit): a failing place's age is the failure's (the change's failed entry), not the deploy's */
 				since: (e.state === 'awaiting-approval' || e.state === 'held-by-rule' ? e.heldSince : null) ?? (e.state === 'failed' ? e.myChanges.find((ch) => ch.state === 'failed')?.since : null) ?? e.arrivedAt,
-				href: e.href, stillChecking: !!e.stillChecking, paused: !!e.bakePaused && st === 'checking', also: st === 'held-by-rule' ? (e.alsoApproval ?? null) : null, mine: my ? { ref: my.ref, title: my.title, who: pretty(viewerLogin()), mine: true } : null, pipeline: e.pipeline ?? null
+				href: e.href, stillChecking: !!e.stillChecking, paused: !!e.bakePaused && (st === 'checking' || st === 'deploying'), also: st === 'held-by-rule' ? (e.alsoApproval ?? null) : null, mine: my ? { ref: my.ref, title: my.title, who: pretty(viewerLogin()), mine: true } : null, pipeline: e.pipeline ?? null
 			});
 		}
 
@@ -160,7 +160,7 @@ export function rollouts(state: HomeState, starred: ReadonlySet<string> = stars.
 			p.state === 'failed' ? 'Failing'
 			: p.state === 'awaiting-approval' ? (ap ? 'Waits for your approval' : 'Waits for approval')
 			: p.state === 'held-by-rule' ? (p.prov ? `Held by ${p.prov}` : ny?.status?.startsWith('Waits on a dependency') ? 'Held by a dependency' : 'Held by a rule')
-			: p.state === 'deploying' ? 'Deploying' : p.paused ? 'Paused' : 'Checking';
+			: p.paused ? 'Paused' : p.state === 'deploying' ? 'Deploying' : 'Checking';
 		const cause = isLead && L?.check ? `${L.check.name} ${L.check.message}` : nyEntry?.phrase ?? null;
 		rows.push({
 			key: `${p.app}@${p.env}`, app: p.app, tier: p.tier,

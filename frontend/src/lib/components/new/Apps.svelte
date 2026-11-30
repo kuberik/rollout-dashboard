@@ -19,7 +19,7 @@
 	import AppCard, { cardEnvs, cardWord } from './AppCard.svelte';
 	import { maskLane as masked, nodeHref, NOISY } from './apps-lane';
 	import { laneOf, approvalOf } from './Footprint.svelte';
-	import { apps, tabPill, fleetCounts, failureRecovered, type TApp, type TRow } from './data';
+	import { apps, tabPill, fleetCounts, failureRecovered, rolledBackAt, type TApp, type TRow } from './data';
 	import { runwayRow, rowAction } from './rollout-view';
 	import type { PageProps } from './pages';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -73,14 +73,14 @@
 	/* of those, the apps whose failure has recovered (their card reads Failed) */
 	/** r34 truth-5: the header's approval fact is PLACES, fleetCounts().places.approval, the one number /rollouts, /environments and /envs/prod print (a place that is checking AND gated counts here and is not a second "checking") */
 	const waitingPlaces = $derived(fleetCounts(scenario).places.approval);
-	const rowWordOf = (a: TApp) => { const r = approvalOf(a, approvals)?.row ?? a.row; return r ? tabPill({ href: r.href }).word : ''; };
+	const rowWordOf = (a: TApp) => { const r = approvalOf(a, approvals)?.row ?? a.row; return r ? tabPill(r).word : ''; };
 	const checking = $derived(needs.filter((a) => worst(a) === 'checking' && rowWordOf(a) === 'CHECKING').length);
 	/** r6 P8 — the nav badge counts the places that need the VIEWER (Rollouts rows with needsYou); the band says how many of its apps those are, so the two numbers reconcile */
 	const yours = $derived(new Set(A.R.rows.filter((r) => r.needsYou && attention.some((a) => a.app === r.app)).map((r) => r.app)).size);
 	/** ship lane "apps": the card's ONE word decides its section, so a section never says one thing while its card says another (a Held app is never At rest) */
-	const cardOf = $derived(new Map(A.items.map((a) => { const lane = laneFor(a, needs.some((n) => n.app === a.app)); const rec = (n: LaneNode) => failureRecovered(nodeHref(n)); return [a.app, { envs: cardEnvs(lane, rec, nodeHref), word: cardWord(lane, rec) }]; })));
+	const cardOf = $derived(new Map(A.items.map((a) => { const lane = laneFor(a, needs.some((n) => n.app === a.app)); const rec = (n: LaneNode) => failureRecovered(nodeHref(n)); return [a.app, { envs: cardEnvs(lane, rec, nodeHref), word: cardWord(lane, rec, (n) => rolledBackAt(nodeHref(n))) }]; })));
 	const wordOf = (a: TApp) => cardOf.get(a.app)?.word.word ?? '';
-	const ATTN = new Set(['Failing', 'Failed', 'Stuck', 'Waiting']), HELD = new Set(['Held', 'Paused']), MOVING = new Set(['Deploying', 'Checking']);
+	const ATTN = new Set(['Failing', 'Failed', 'Stuck', 'Waiting']), HELD = new Set(['Held', 'Paused', 'Rolled back']), MOVING = new Set(['Deploying', 'Checking']);
 	const attention = $derived([...needs.filter((a) => ATTN.has(wordOf(a))), ...byLast(A.items.filter((a) => ATTN.has(wordOf(a)) && !needs.some((n) => n.app === a.app)))]);
 	const held = $derived(byLast(A.items.filter((a) => HELD.has(wordOf(a)))));
 	const byState = $derived({ inFlight: byLast(A.items.filter((a) => MOVING.has(wordOf(a)))), atRest: byLast(A.items.filter((a) => !ATTN.has(wordOf(a)) && !HELD.has(wordOf(a)) && !MOVING.has(wordOf(a)))) });

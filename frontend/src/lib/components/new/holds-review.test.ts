@@ -38,9 +38,9 @@ describe('a held, named deploy window says when it opens, in the banner', () => 
 		resetHomeModel();
 		try {
 			
-			expect(heldCauses('incident').some((c) => c.window?.opens === 'opens Mon 09:00 UTC'), 'the held cause carries the clause').toBe(true);
+			expect(heldCauses('incident').some((c) => /^opens (\w{3} \d+, )?\d{2}:\d{2}$/.test(c.window?.opens ?? '')), 'the held cause carries the clause').toBe(true);
 			const h = appHolds({ app: 'payments-core', holdCauses: [] }, 'incident').find((x) => x.text.startsWith('Held by Business Hours Only in '));
-			expect(h?.text).toMatch(/^Held by Business Hours Only in .+ · opens Mon 09:00 UTC$/);
+			expect(h?.text).toMatch(/^Held by Business Hours Only in .+ · opens (\w{3} \d+, )?\d{2}:\d{2}$/);
 		} finally { rs.forEach((r) => { r.status.gates = r.status.gates!.filter((g) => (g as { name: string }).name !== gate.name); }); }
 	});
 });

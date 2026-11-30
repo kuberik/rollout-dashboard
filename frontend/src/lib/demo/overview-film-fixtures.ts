@@ -154,6 +154,15 @@ const GH: Record<string, AppFixture> = {
 };
 const MERGE: Record<string, number> = Object.fromEntries([BASKET, INVOICE].flatMap((f) => f.releases.map((r, k) => [r.tag, (f.releases.length - k) * 150 + 20] as const)));
 
+/** the fleet list's copy of the paused canary: the Kustomization that owns the KruiseRollout (linked to the Rollout by the substitute annotation) and the KruiseRollout itself */
+function list(): { kustomizations: Obj[]; kruiseRollouts: Obj[] } {
+	const kr = (pausedManaged()[0].object as Obj);
+	return {
+		kruiseRollouts: [kr],
+		kustomizations: [{ apiVersion: 'kustomize.toolkit.fluxcd.io/v1', kind: 'Kustomization', metadata: { name: `${INV}-prod`, namespace: PAUSED_NS, annotations: { 'rollout.kuberik.com/substitute.INVOICE_API_VERSION.from': INV } }, status: { inventory: { entries: [{ id: `${PAUSED_NS}_${INV}_rollouts.kruise.io_Rollout`, v: 'v1beta1' }] } } }]
+	};
+}
+
 /** OPT-IN, called from dev-mock-api.ts with the auto-rollback set. `install(false)` takes the app out. */
 export function install(on = true): void {
 	if (!on) {
@@ -162,7 +171,7 @@ export function install(on = true): void {
 		return;
 	}
 	setExtraFixtures('overview-film', { environments: () => [...environmentsOf(BASKET), ...environmentsOf(INVOICE)], rollouts, restamp });
-	setExtraOverview({ managed, healthChecks });
+	setExtraOverview({ managed, healthChecks, list });
 	const had = registeredExtraApps(); // auto-rollback registered first: add to it, never replace it
 	registerExtraApps({ ...had.apps, ...GH }, { ...had.merge, ...MERGE });
 }

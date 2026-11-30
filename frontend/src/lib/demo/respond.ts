@@ -86,7 +86,7 @@ import {
 	type DepsStep
 } from './deps-story';
 import { mkHwEnvironment } from './mock-promote';
-import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraOverviewHealthChecks } from './extra-fixtures';
+import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraListKustomizations, extraListKruise, extraOverviewHealthChecks } from './extra-fixtures';
 import { WAVES_STEPS, wavesStoryStep, type WavesStep } from './waves-story';
 
 /** the detail response, in the served shape and stamped with its source cluster like the list items */
@@ -529,8 +529,8 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 			// for what each entry is there to exercise.
 			// Live copies: `/api/demo/deps?step=` (deps-story.ts) moves them.
 			rolloutDependencies: { items: getStoryDependencies().filter(inOnly) },
-			kustomizations: { items: [] },
-			kruiseRollouts: { items: [] },
+			kustomizations: { items: extraListKustomizations().map((x) => stampSourceCluster(x as never)) },
+			kruiseRollouts: { items: extraListKruise().map((x) => stampSourceCluster(x as never)) },
 			clusters: opts.partial ? mockClusters.slice(0, 2) : mockClusters,
 			clusterErrors: opts.stale
 				? staleClusterErrors(opts.stale)

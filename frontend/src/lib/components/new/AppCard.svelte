@@ -34,10 +34,13 @@
 	const WORD = (s: NodeState): string => { const k = stateKeyOf(s); return k === 'rest' ? (s === 'none' ? 'Not deployed' : 'Deployed') : STATE_WORD[k]; };
 	/** the card's word: the most urgent place's state, in the strip's own words ("Waiting" for an approval, "Failed" once a failure's checks recovered).
 	 *  Held is never "Deployed": a held place outranks every healthy one. */
-	export function cardWord(lane: Lane, recovered: (n: LaneNode) => boolean): CardWord {
+	export function cardWord(lane: Lane, recovered: (n: LaneNode) => boolean, rolledBack: (n: LaneNode) => boolean = () => false): CardWord {
 		const all = [...lane.stages, ...lane.prod];
-		const wk = appKeyOf(all);
-		const worst = all.filter((n) => stateKeyOf(n.state) === wk).reduce<LaneNode | null>((b, n) => (!b || severityRank(n.state) < severityRank(b.state) ? n : b), null);
+		const rb = (n: LaneNode) => rolledBack(n);
+		const wk = appKeyOf(all.map((n) => ({ state: n.state, rolledBack: rb(n) })));
+		/* a settled app the controller rolled back inside the last day reads "Rolled back" (amber), never "Deployed" */
+		if (wk === 'rolledBack') return { word: STATE_WORD.rolledBack, state: 'held', recovered: false };
+		const worst = all.filter((n) => stateKeyOf(n.state, false, rb(n)) === wk).reduce<LaneNode | null>((b, n) => (!b || severityRank(n.state) < severityRank(b.state) ? n : b), null);
 		if (!worst) return { word: 'Not deployed', state: 'none', recovered: false };
 		if (isAsk(worst)) return { word: 'Waiting', state: 'approval', recovered: false };
 		const rec = worst.state === 'failed' && recovered(worst);
