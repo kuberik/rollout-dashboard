@@ -16,7 +16,8 @@
 	 * SHIP LANE (owner 2026-11-30: "/rollouts doesn't need attention cards"; "most pages don't need sidebars"): Attention and the rail are gone.
 	 * The page is ONE focal column: the banner states the lead failure and holds the page's one primary Roll back; below it ONE list
 	 * (rolloutsList): Also failing (each with a quiet Roll back, shown on hover / focus with a pointer, always on touch) · In flight · Waiting
-	 * (your approvals first) · Held · At rest. Recent deploys lives on /activity; cadence was not a question this page answers.
+	 * (your approvals first) · Held · At rest. From the rail breakpoint (>= 1920px) a secondary rail shows Recent deploys (owner refinement, same day);
+	 * the page is complete without it (/activity holds the feed). Deploy cadence is dropped.
 	 */
 	import { GridOutline, ListOutline } from 'flowbite-svelte-icons';
 	import FailureBanner from './FailureBanner.svelte';
@@ -27,6 +28,7 @@
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import { heldChain, fleetGraph } from './held-chain';
 	import { rolloutsList } from './rollouts-page';
+	import RolloutsRail from './rollouts/RolloutsRail.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import RolloutFilters from './rollouts/RolloutFilters.svelte';
@@ -86,6 +88,7 @@
 	});
 	const b = $derived(P.banner);
 	/** a holder that is itself held (dependency chain): one quiet line under the Held group; none when there is no chain */
+	const src = $derived(liveSource());
 	const chain = $derived(heldChain(heldCauses(hs), fleetGraph(liveSource())));
 </script>
 
@@ -97,6 +100,7 @@
 			</div>
 		{/if}
 
+		<div class="flex min-w-0 flex-col rail:grid rail:grid-cols-[minmax(0,1fr)_26rem] rail:items-start rail:gap-x-4" data-rollouts-split>
 		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list style:--lr-strand="{strandW}px">
 			<SectionHeader title="All rollouts" icon={GridOutline} rollup={allRollup} />
 			{#if P.groups.length || P.rest.length}
@@ -139,6 +143,9 @@
 				</div>
 			{/if}
 		</section>
+		<!-- RAIL (owner 2026-11-30, refined): only at the rail breakpoint (>= 1920px viewport), Recent deploys only; nothing in it lives only here (/activity holds the full feed) -->
+		{#if src}<aside class="hidden min-w-0 rail:sticky rail:top-6 rail:block" aria-label="Recent deploys" data-rollouts-side><RolloutsRail rollouts={src.rollouts} environments={src.environments} cadence={false} /></aside>{/if}
+		</div>
 	</div>
 </div>
 

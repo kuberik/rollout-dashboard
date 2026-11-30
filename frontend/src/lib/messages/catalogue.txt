@@ -1089,6 +1089,7 @@ lib/components/new/Rollouts.svelte	text	Clear filters
 lib/components/new/Rollouts.svelte	text	No rollouts match
 lib/components/new/Rollouts.svelte	text	No rollouts yet
 lib/components/new/Rollouts.svelte	text	Nothing in the list fits this search and these filters.
+lib/components/new/Rollouts.svelte	aria-label	Recent deploys
 lib/components/new/Rollouts.svelte	text	Rollouts appear here as soon as one is deployed.
 lib/components/new/rollouts/RolloutFilters.svelte	code	In flight, Waiting, Held, At rest
 lib/components/new/rollouts/RolloutFilters.svelte	label	Search and filter rollouts
