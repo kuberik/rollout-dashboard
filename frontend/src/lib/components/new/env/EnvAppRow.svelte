@@ -23,7 +23,7 @@
 	const ink = $derived(line.key === 'rolledBack' ? 'text-warning' : line.look === 'failing' && line.recovered ? 'text-fg-muted' : INK[line.look]);
 </script>
 
-<li class="ear" data-env-app={line.app} data-look={line.look} data-state-key={line.key}>
+<li class="ear" class:ear-q={quiet} data-env-app={line.app} data-look={line.look} data-state-key={line.key}>
 	<a class="ear-a" href={hrefOf(line.href)}>
 		<span class="ear-mark" title={line.word}>
 			{#if line.key === 'paused'}<span class="own own-paused" role="img" aria-label={line.word}><PauseOutline class="h-3 w-3" aria-hidden="true" /></span>
@@ -52,17 +52,19 @@
 	.ear-name { grid-area: name; min-width: 0; overflow-wrap: anywhere; }
 	.ear-word { grid-area: word; overflow-wrap: anywhere; }
 	.ear-blank { display: none; }
+	/* no word on this row: the build takes the word's slot, so it starts under the name */
+	.ear-q .ear-a { grid-template-areas: 'mark name name name' '. ver sites sites'; }
 	.ear-ver { grid-area: ver; white-space: nowrap; }
 	.ear-sites { grid-area: sites; display: inline-flex; flex-wrap: wrap; gap: 4px; }
 	.ear-site { display: inline-flex; }
 	/* one line on fixed tracks: mark · name · word · build (· sites), so every build starts at one x */
 	@container envrows (min-width: 400px) {
-		.ear-a { grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1fr) 96px; grid-template-areas: 'mark name word ver'; column-gap: 12px; }
+		.ear-a, .ear-q .ear-a { grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1fr) 96px; grid-template-areas: 'mark name word ver'; column-gap: 12px; }
 		.ear-blank { display: block; }
 		.ear-sites { grid-column: 2 / -1; grid-row: 2; }
 	}
 	@container envrows (min-width: 760px) {
-		.ear-a { grid-template-columns: 16px 224px 256px 96px minmax(0, 1fr); grid-template-areas: 'mark name word ver sites'; padding: 12px 16px; }
+		.ear-a, .ear-q .ear-a { grid-template-columns: 16px 224px 256px 96px minmax(0, 1fr); grid-template-areas: 'mark name word ver sites'; padding: 12px 16px; }
 		.ear-sites { grid-column: auto; grid-row: auto; justify-self: start; }
 	}
 	/* the marks StatusMark does not own: the same 16px circle, a 1px line and a 10px glyph */
