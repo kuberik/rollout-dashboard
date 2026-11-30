@@ -23,6 +23,7 @@ import {
 	noReleasesAt,
 	deployedBuild,
 	failureSinceAt,
+	failedHeadAt,
 	waitClock,
 	type HomeState,
 	ago,
@@ -767,7 +768,7 @@ export const pinnedPlaces = (holds: string[]): Set<string> =>
  */
 export type WeekHistory = { timestamp?: string; bakeStatus?: string; bakeEndTime?: string };
 /** `recovered`: the place's newest failure has every check OK again; it still counts as a failure, but is not open (not failing now) */
-export type WeekRollout = { history: WeekHistory[]; rolledBack: boolean[]; recovered?: boolean };
+export type WeekRollout = { history: WeekHistory[]; rolledBack: boolean[]; recovered?: boolean; /** the place's live failure age (`failureSinceAt`), the one its ledger row prints */ failureSince?: string | null };
 export function weekSummary(
 	rollouts: WeekRollout[],
 	days: number,
@@ -820,7 +821,8 @@ export function weekSummary(
 		lastFailureMs: lastFailureMsWithHeads(
 			rollouts.map((r) => r.history),
 			from,
-			nowMs
+			nowMs,
+			rollouts.map((r) => r.failureSince)
 		),
 		daysWithData: day.size,
 		openFailure: open
@@ -873,7 +875,7 @@ export const approvalMessage = (
 /** the time-in-state a PlaceRow prints. A place that WAITS (approval / rule) prints the one clock of a wait, `waitClock` (the figure the /rollouts row prints);
  *  a failed place (the state word Failing / Failed) dates from when its check began failing, the age the banner and Summary print; every other place prints since its deployed build landed. The waiting build's own age is not this row's to say. */
 export const placeAge = (row: TRow, hs: HomeState = 'incident'): string =>
-	ago((row.group === 'approval' || row.group === 'held') && !row.stillChecking ? waitClock(row, hs) : row.group === 'failed' ? (failureSinceAt(row.href) ?? deployedBuild(row)?.at ?? row.since) : (deployedBuild(row)?.at ?? row.since));
+	ago((row.group === 'approval' || row.group === 'held') && !row.stillChecking ? waitClock(row, hs) : row.group === 'failed' ? (failureSinceAt(row.href) ?? failedHeadAt(row.href) ?? deployedBuild(row)?.at ?? row.since) : (deployedBuild(row)?.at ?? row.since));
 
 /** The banner message of a single-cause app: the parts after the lead, minus any that repeats the lead (the held cause and the app's own fact can both carry the hold's sentence). Null when nothing is left. */
 /** `causeLine` over typed causes: what the banner's message adds beyond its lead, a promotion label kept as a label */

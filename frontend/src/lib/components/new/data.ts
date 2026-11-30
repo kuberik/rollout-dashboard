@@ -80,6 +80,7 @@ import { stateWord as sharedWord, severity, failedWord } from './state-words';
 import type { EnvPipeline, EnvState } from '$lib/view-models/home-model';
 import { buildTopology, deployNameOf, siteNodeOf, upstreamOf, type AppTopology } from '$lib/view-models/sites-waves';
 import type { Environment, HealthObservation, HealthCheck } from '../../../types';
+import { failedHeadSince } from '../../view-models/event-age';
 import { evidenceLine, failingNowList, worstOf, failureSince, poolOf, checkView, clock, type SnapCheck, type CheckView } from '../../view-models/health-failures';
 import type { Rollout } from '$lib/../types';
 import { stepPausedOf, kruiseRolloutsForRollout } from '$lib/pipeline';
@@ -264,6 +265,8 @@ export const failingNowAt = (href: string): boolean => !!failureReason({ group: 
 /** the recovered flag of a place that is STILL failed (its newest deploy failed): history of an earlier failure is never "recovered" by the place's later health */
 export const failureRecoveredNow = (href: string): boolean => rawOf(href)?.status.history?.[0]?.bakeStatus === 'Failed' && failureRecovered(href);
 export const failureSinceAt = (href: string): string | null => failureReason({ group: 'failed', href })?.since ?? null;
+/** a failed place's age when no live check carries one: its head entry's failure (snapshot observation, else bake end), never the deploy start */
+export const failedHeadAt = (href: string): string | null => { const h = rawOf(href)?.status.history?.[0]; return h?.bakeStatus === 'Failed' ? failedHeadSince(h as never) : null; };
 
 /* ═══ places (defect 5) ═══ */
 /* the one place word lives in view-models/regions.ts (Home reads it too); re-exported for every surface that imported it from here */
