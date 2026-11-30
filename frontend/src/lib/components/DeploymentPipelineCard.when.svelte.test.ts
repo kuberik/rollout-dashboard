@@ -34,6 +34,8 @@ describe('DeploymentPipelineCard Started pane time', () => {
 		expect(pane.textContent).not.toMatch(/initiated/i);
 		expect(pane.textContent).not.toMatch(/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}/);
 		expect(pane.textContent).not.toMatch(/\d{1,2}:\d{2}:\d{2}/);
+		expect(pane.querySelector("h3")).toBeNull();
+		expect(pane.textContent).not.toMatch(/Deployment started/);
 	});
 
 	test('Jump to check is hidden once the pipeline is complete (2/2)', async () => {

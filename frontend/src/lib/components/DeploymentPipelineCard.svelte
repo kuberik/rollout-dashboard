@@ -858,7 +858,8 @@
 
 {#snippet detailPanel(node: StageNode, hideHeader = false)}
 	<div class="space-y-4" data-pane={node.kind}>
-		{#if !hideHeader}
+		<!-- The Started pane has no heading: its one line ("Started 6m ago · 12:07") already says it (owner, 2026-11-30). -->
+		{#if !hideHeader && node.kind !== 'started'}
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 				<h3 class="t-heading text-fg">
 					{node.longLabel}{#if node.weight}{' · '}{node.weight.label}{/if}
