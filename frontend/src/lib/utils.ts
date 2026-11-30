@@ -255,8 +255,9 @@ export function categorizeFailure(msg: string | null | undefined): string | null
  * strings below are the ONLY place they may appear in `frontend/src` outside
  * a test or the message catalogue — see `failure-phrase.test.ts`'s guard.
  */
-export function failurePhrase(message: string | null | undefined): string {
-    return failureKind(message) === 'healthcheck' ? 'failed its health check' : 'failed to deploy';
+export function failurePhrase(message: string | null | undefined, o: { healthCheck?: boolean } = {}): string {
+    /* `healthCheck`: the entry recorded failed health checks (activity-kind.ts's own rule), whatever the message says */
+    return o.healthCheck || failureKind(message) === 'healthcheck' ? 'failed its health check' : 'failed to deploy';
 }
 
 /**

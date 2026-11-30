@@ -271,7 +271,7 @@
 									</span>
 									{#if reason?.failure}
 										<!-- the words /rollouts and /activity use for the same failure (activity-kind.ts: failedHealthChecks, else failurePhrase of the bake message); the check's own line stays on hover -->
-										<span class="nsr-why t-meta text-fg-subtle" title={reason.failure} data-ns-why>{(() => { const w = latest?.failedHealthChecks?.length ? 'failed its health check' : failurePhrase(latest?.bakeStatusMessage); return w[0].toUpperCase() + w.slice(1); })()}</span>
+										<span class="nsr-why t-meta text-fg-subtle" title={reason.failure} data-ns-why>{(() => { const w = failurePhrase(latest?.bakeStatusMessage, { healthCheck: !!latest?.failedHealthChecks?.length }); return w[0].toUpperCase() + w.slice(1); })()}</span>
 									{:else if reason?.held}
 										<span class="nsr-why t-meta text-fg-subtle"
 											><CauseText parts={reason.held.lead} />{reason.held.rest && /\d/.test(reason.held.rest) ? ' · ' + reason.held.rest : ''}</span
