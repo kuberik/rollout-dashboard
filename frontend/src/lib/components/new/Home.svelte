@@ -4,17 +4,16 @@
 	/**
 	 * HOME (r39 build, 2026-11-08; ship-home 2026-11-30: one focal column, the film's card grammar). Route "/".
 	 * The operator's question: "does anything need me, and where are my changes". Owner 2026-11-30: no right rail ("rails are distraction").
-	 * ONE column, full width: the fleet's failing apps (not the viewer's) as the page's one Banner (headline + app chips, the checks behind
-	 * Details) -> "Attention", a titled Card of ask ROWS (AttentionCard `row`: mark · change title · app / person / tier / word · the fact,
+	 * ONE column, full width: "Attention", a titled Card of ask ROWS (AttentionCard `row`: mark · change title · app / person / tier / word · the fact,
 	 * Approve the one blue) -> "Your changes", a titled Card of repo rows (RepoCard `shell="item"`: name on a fixed track, the env strip,
-	 * the rollup at the end). The rail's held / moving rows live on /rollouts and its Recent deploys on /activity; both dropped here.
+	 * the rollup after the strips) -> "Failing elsewhere" (FleetCard cut to the fleet's failing apps that are not the viewer's: app, tier, the
+	 * failing check). A red banner for those outranked the Approve ask (design review 2026-11-30), so they are the last card. The rail's held / moving rows live on /rollouts and its Recent deploys on /activity; both dropped here.
 	 * Calm (nothing needs you) drops the Attention card and keeps the rest; it is never a hero.
 	 * Composition lives in home-page.ts (tested).
 	 */
 	import { InboxOutline, CodeBranchOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
-	import Banner from '$lib/components/Banner.svelte';
-	import AppGlyph from '$lib/components/AppGlyph.svelte';
+	import FleetCard from '$lib/components/FleetCard.svelte';
 	import AttentionCard from '$lib/components/AttentionCard.svelte';
 	import RepoList from '$lib/components/RepoList.svelte';
 	import RepoCard from '$lib/components/RepoCard.svelte';
@@ -29,24 +28,13 @@
 	let { state: hs }: PageProps = $props();
 	const ab = $derived(githubAbsence());
 	const P = $derived(homePage(hs));
-	const B = $derived(P.banner);
-	const appsWord = (n: number) => `${n} app${n === 1 ? '' : 's'}`;
+	const E = $derived(P.elsewhere);
 </script>
 
 
 <div class="w-full px-4 py-6 max-sm:pt-4 sm:px-6" data-page="home" data-truth-page="home">
 	<h1 class="sr-only">Home</h1>
 	<div class="hm flex min-w-0 flex-col gap-4" data-home-page data-calm={P.calm ? '' : undefined}>
-		{#if B}
-			<Banner class="" severity={B.live ? 'critical' : 'warning'} title={B.live ? `${appsWord(B.live)} failing` : `${appsWord(B.apps.length)} failed`} line={B.live ? undefined : 'Checks OK again'}
-				rows={B.apps.map((a) => ({ key: a.app, name: a.app, href: a.href, tag: a.recovered ? 'Failed' : 'Failing', tone: a.recovered ? 'muted' : 'danger', text: [a.tier, a.reason].filter(Boolean).join(' · ') }))}
-				secondary={{ label: 'Open rollouts', href: '/rollouts', key: 'open-rollouts' }}>
-				{#snippet shape()}
-					{#each B.apps as a (a.app)}<a href={a.href} class="hm-app t-ui-sm relative inline-flex items-center gap-1.5 text-fg hover:underline" data-banner-app={a.app}><AppGlyph name={a.app} size={16} class="shrink-0" />{a.app}</a>{/each}
-				{/snippet}
-			</Banner>
-		{/if}
-
 		{#if P.asks.length}
 			<section id="attention" data-section="attention">
 				<Card icon={InboxOutline} title="Attention" padded={false}>
@@ -66,7 +54,7 @@
 
 		<section id="your-changes" data-section="mine">
 			<Card icon={CodeBranchOutline} title="Your changes" padded={false}>
-				{#snippet rollup()}{#if P.landedToday}<a href={P.landedToday.href} class="t-meta relative z-[1] tabular-nums text-fg-subtle hover:text-fg hover:underline" title={P.landedToday.title} data-landed-today>{P.landedToday.count} landed today ›</a>{/if}{/snippet}
+				{#snippet rollup()}{#if P.landedToday}<a href={P.landedToday.href} class="hit-32 t-meta relative z-[1] tabular-nums text-fg-subtle hover:text-fg hover:underline" title={P.landedToday.title} data-landed-today>{P.landedToday.count} landed today ›</a>{/if}{/snippet}
 				{#if P.repos.length}
 					<RepoList>
 						{#each P.repos as r (r.repo)}<RepoCard model={r.card} href={r.href} shell="item" />{/each}
@@ -88,12 +76,13 @@
 				{/if}
 			</Card>
 		</section>
+
+		{#if E}<section id="elsewhere" data-section="elsewhere"><FleetCard failing={E} /></section>{/if}
 	</div>
 </div>
 
 <style>
 	section { scroll-margin-top: 16px; }
-	.hm-app:not(:last-child) { margin-right: 12px; }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; }
 	.empty p { margin: 0; }
 </style>

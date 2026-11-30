@@ -195,12 +195,12 @@
 		<div class="flex min-w-0 flex-col gap-1.5">
 			<h3 class="ac-title [overflow-wrap:anywhere] text-fg">{model.title || id.title || id.name}</h3>
 			<div class="t-meta flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-fg-muted" data-identity>
-				<span class="inline-flex items-center gap-1.5"><AppGlyph name={id.name} size={16} class="shrink-0" /><b class="font-medium text-fg">{id.name}</b></span>
+				<span class="inline-flex items-center gap-1.5"><AppGlyph name={id.name} size={20} class="shrink-0" /><b class="font-medium text-fg">{id.name}</b></span>
 				{#if id.ref}<span class="t-code text-fg-subtle">{id.ref}</span>{/if}
-				{#if id.person && !id.you}<span class="inline-flex items-center gap-1.5"><Avatar name={id.person} size={16} /><span>{id.person}</span></span>{/if}
 				{#if model.tier}<Chip role="env" theme={envTheme(model.tier)} label={tierLabel} wide />{/if}
 				<!-- the state word is the mark's and the Card rollup's ("1 to approve", "1 failing"): said once; the row keeps only its age -->
 				{#if forAge}<span class="whitespace-nowrap tabular-nums text-fg-subtle" data-age>{forAge}</span>{/if}
+				{#if id.person && !id.you}<span class="inline-flex items-center gap-1.5"><Avatar name={id.person} size={16} /><span>{id.person}</span></span>{/if}
 			</div>
 			{@render factLine('t-body flex items-baseline gap-2 text-fg-muted')}
 			{@render noteLine()}
@@ -263,7 +263,7 @@
 	.ac-row .ac-act { margin-top: 0; flex-direction: row-reverse; justify-content: flex-start; }
 	@container (max-width: 560px) {
 		.ac-r { grid-template-columns: 16px minmax(0, 1fr); }
-		.ac-row .ac-act { grid-column: 2 / -1; flex-direction: row; }
+		.ac-row .ac-act { grid-column: 2 / -1; }
 	}
 	.ac-fig { font-size: 32px; line-height: 40px; }
 	.ac-fig--lead { font-size: 40px; line-height: 48px; }

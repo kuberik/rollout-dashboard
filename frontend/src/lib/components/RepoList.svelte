@@ -6,4 +6,4 @@
 	let { class: className = '', children }: { class?: string; children: Snippet } = $props();
 </script>
 
-<ul class="m-0 list-none divide-y divide-line-subtle p-0 {className}">{@render children()}</ul>
+<ul class="rl m-0 list-none divide-y divide-line-subtle p-0 {className}">{@render children()}</ul>
