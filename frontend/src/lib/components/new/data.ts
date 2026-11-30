@@ -1261,6 +1261,22 @@ export function deployedCommit(row: Pick<RolloutRow, 'href'>): { title: string; 
 }
 /** the commit range of one build of a place's rollout (the build vs the release listed just before it): title, author, diffstat, commits. The tabs' own range (app-pipeline: "In this release"). */
 export const rangeOfBuild = (href: string, tag: string) => tabRange(href, tag);
+/** r5 rollouts lane: the commits a /rollouts row is ABOUT, oldest first, read through the tabs' own release ranges (`tabRange`), so the row and the
+ *  Overview's "N commits" agree. A place that moves or fails is about the build it runs now (`buildRange`); a held or waiting place is about every release
+ *  after the one it runs, up to the build in question (what would roll out if the gate let it). null when nothing is known. */
+export function rowCommits(row: Pick<RolloutRow, 'href' | 'app'> & { group?: string }): { sha: string; title: string; author: string | null }[] | null {
+	if (row.group !== 'held' && row.group !== 'approval') return buildRange(row)?.commits ?? null;
+	const rel = relsOf(rawOf(row.href)) ?? [];
+	const q = buildInQuestion({ href: row.href, app: row.app });
+	const qi = rel.findIndex((x) => x.tag === q || x.version === q);
+	if (qi < 0) return null;
+	const dep = rawOf(row.href)?.status.history?.[0]?.version;
+	const di = dep ? rel.findIndex((x) => (dep.tag && x.tag === dep.tag) || (dep.version && x.version === dep.version) || (!!dep.revision && x.revision === dep.revision)) : -1;
+	const from = di >= 0 && di < qi ? di + 1 : qi;
+	const out: { sha: string; title: string; author: string | null }[] = [];
+	for (let i = from; i <= qi; i++) out.push(...(tabRange(row.href, rel[i].tag ?? rel[i].version ?? '')?.commits ?? []));
+	return out.length ? out : null;
+}
 /** r5 R1: the LIVE phase of the place's deployed entry as the tab reads it (its bakeStatus), falling back to the row's state: 'deploying' (Deploying) · 'checking' (InProgress bake)
  *  · 'failed' · 'done' (Succeeded). A held/approval row whose own deploy is still baking is 'checking' (checkout-edge production: the tab pill says CHECKING). */
 function livePhase(row: Pick<RolloutRow, 'state' | 'href' | 'group'>): 'deploying' | 'checking' | 'failed' | 'done' {

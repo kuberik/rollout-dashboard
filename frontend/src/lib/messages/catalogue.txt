@@ -1050,10 +1050,13 @@ lib/components/new/Rollouts.svelte	text	Clear filters
 lib/components/new/Rollouts.svelte	text	No rollouts match
 lib/components/new/Rollouts.svelte	text	No rollouts yet
 lib/components/new/Rollouts.svelte	text	Nothing in the list fits this search and these filters.
+lib/components/new/Rollouts.svelte	aria-label	Recent deploys
 lib/components/new/Rollouts.svelte	text	Rollouts appear here as soon as one is deployed.
 lib/components/new/rollouts/RolloutFilters.svelte	code	In flight, Waiting, Held, At rest
 lib/components/new/rollouts/RolloutFilters.svelte	label	Search and filter rollouts
 lib/components/new/rollouts/RolloutFilters.svelte	placeholder	Search rollouts, or filter by state, environment, namespace
+lib/components/new/rollouts/RolloutsSide.svelte	text	All activity
+lib/components/new/rollouts/RolloutsSide.svelte	title	Recent deploys
 lib/components/new/Slipway.svelte	code	… animate-pulse
 lib/components/new/Slipway.svelte	code	…… ago
 lib/components/new/Slipway.svelte	code	…${n.hold && !n.holdC ?
@@ -1102,6 +1105,8 @@ lib/components/new/state-words.ts	code	… … approval
 lib/components/new/state-words.ts	code	Needs your approval
 lib/components/new/state-words.ts	code	Recovered${at ?
 lib/components/new/state-words.ts	code	Waiting for approval
+lib/components/new/StrandRow.svelte	text	… changes
+lib/components/new/StrandRow.svelte	code	… in …
 lib/components/new/StrandRow.svelte	label	… steps
 lib/components/new/StrandRow.svelte	text	to prod
 lib/components/new/TraySteps.svelte	code	In progress

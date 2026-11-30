@@ -436,6 +436,12 @@ export type AppFixture = {
 	/** Every ladder step lands via a PR (hello-waves: the stepped story's change needs a stable PR number). */
 	allPr?: boolean;
 	/**
+	 * (r5 rollouts lane, 2026-11-30, MOCK ONLY) Ladder steps that are MERGED PRs but never a release of their own: the next release's range carries
+	 * them (one release, several changes). Unlike a skipped release step (the AD round 8 note in `buildRange`), such a commit is listed with its own
+	 * sha, so its PR identity resolves, and it always lands via a PR.
+	 */
+	unreleased?: string[];
+	/**
 	 * (squad-rollout diff, AD round 7, 2026-10-11) Caps how old any ladder
 	 * step AFTER the root may be. `ladderCommitDateMs` spreads a long ladder
 	 * over 45 days, but checkout-edge's scaffold (`ladder[0]`) was first
@@ -1222,7 +1228,7 @@ function buildRange(
 		// description of what that step changed) but gets a synthetic sha,
 		// the same `synthSha` the filler commits above already use — never
 		// collidable with a real ladder tag.
-		const stepSha = i === hiIdx ? toSha : synthSha(`${seed}-step`);
+		const stepSha = i === hiIdx || app.unreleased?.includes(toSha) ? toSha : synthSha(`${seed}-step`);
 		commits.push(makeCommit(app.owner, app.repo, app.headline(i), stepSha, thisDateMs));
 		const stat = transitionStat(seed);
 		additions += stat.add;
@@ -1353,7 +1359,7 @@ function landmarkChanges(app: AppFixture): ChangeRecord[] {
 	for (let i = 1; i <= lastIdx; i++) {
 		const sha = app.ladder[i];
 		const seed = `${app.repo}-${sha}`;
-		const isPr = app.allPr || hashStr(seed + 'kind') % 10 < 7; // ~70% land via a PR (allPr: every step)
+		const isPr = app.allPr || !!app.unreleased?.includes(sha) || hashStr(seed + 'kind') % 10 < 7; // ~70% land via a PR (allPr: every step; an unreleased step always)
 		const author = authorForSha(sha, seed + 'a2');
 		const mergedAtMs = ladderCommitDateMs(app, i);
 		const stat = transitionStat(seed);
