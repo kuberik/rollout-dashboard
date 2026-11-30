@@ -23,7 +23,8 @@
 
 	const SHOWN = 8;
 	const DAYS = 14;
-	let { rollouts, environments }: { rollouts: Rollout[]; environments: Environment[] } = $props();
+	/** `cadence: false` (ship lane, 2026-11-30): /rollouts shows only Recent deploys, and only at the rail breakpoint (>= 1920px) */
+	let { rollouts, environments, cadence: showCadence = true }: { rollouts: Rollout[]; environments: Environment[]; cadence?: boolean } = $props();
 	const clusterQuery = createQuery(() => clusterInfoQueryOptions());
 	const cadence = $derived(deployCadence(rollouts, $now.getTime(), DAYS));
 	let all = $state(false);
@@ -46,7 +47,7 @@
 		</div>
 	</Card>
 
-	{#if cadence.length}
+	{#if showCadence && cadence.length}
 		<Card icon={ChartOutline} title="Deploy cadence" padded={false} class="rail-cadence">
 			{#snippet rollup()}<span class="t-meta text-fg-subtle">last {DAYS} days</span>{/snippet}
 			<ul class="m-0 list-none p-0" data-rail-cadence>

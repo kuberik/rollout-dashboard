@@ -50,8 +50,8 @@ describe('url', () => {
 		expect(parseFilter(out)).toEqual({ ...q, clauses: [q.clauses[0], q.clauses[2], q.clauses[1]].map((c) => c!) .sort((a, b) => ['state', 'env', 'ns'].indexOf(a.key) - ['state', 'env', 'ns'].indexOf(b.key)) });
 		expect(filterParams(out, EMPTY_QUERY).toString()).toBe('scenario=incident');
 	});
-	it('drops unknown state words (failing has no group), lowercases env', () => {
-		expect(parseFilter(new URLSearchParams('state=failing,held,bogus&env=PROD')).clauses).toEqual([{ key: 'state', op: 'is', values: ['held'] }, { key: 'env', op: 'is', values: ['prod'] }]);
+	it('drops unknown state words (failing is the Also failing group since the ship lane), lowercases env', () => {
+		expect(parseFilter(new URLSearchParams('state=failing,held,bogus&env=PROD')).clauses).toEqual([{ key: 'state', op: 'is', values: ['failing', 'held'] }, { key: 'env', op: 'is', values: ['prod'] }]);
 		expect(parseFilter(new URLSearchParams(''))).toEqual(EMPTY_QUERY);
 	});
 	it('nsOfHref', () => {

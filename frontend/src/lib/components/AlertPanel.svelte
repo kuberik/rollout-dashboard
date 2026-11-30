@@ -832,7 +832,7 @@
 								<span class="-ml-[17px] flex w-[calc(100%+17px)] min-w-0 flex-wrap items-center gap-y-0.5">
 									<span class="flex min-w-0 max-w-full items-center gap-2 pl-[17px]">
 										{#if change.build}<span class="t-code shrink-0 whitespace-nowrap text-fg-muted" data-ap-build>{change.build}</span><span class="shrink-0" aria-hidden="true">{'\u00b7'}</span>{/if}
-										<span class="min-w-0 [overflow-wrap:anywhere]" data-ap-title>{change.title}</span>
+										<span class="min-w-0 [overflow-wrap:anywhere]" data-ap-title data-ap-change-title>{change.title}</span>
 										{#if change.ref}<span class="t-code-sm shrink-0">{change.ref}</span>{/if}
 									</span>
 									{#if change.person}

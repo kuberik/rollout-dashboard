@@ -1066,16 +1066,19 @@ lib/components/new/rollouts-page.ts	code	… of … regions
 lib/components/new/rollouts-page.ts	code	… regions
 lib/components/new/rollouts-page.ts	code	… to approve
 lib/components/new/rollouts-page.ts	code	· also needs …approval
+lib/components/new/rollouts-page.ts	code	Also failing
 lib/components/new/rollouts-page.ts	code	check still running
 lib/components/new/rollouts-page.ts	code	Held by
 lib/components/new/rollouts-page.ts	code	In flight
 lib/components/new/rollouts-page.ts	code	On the newest
+lib/components/new/rollouts-page.ts	code	Roll back
 lib/components/new/rollouts-page.ts	code	Rolled back
 lib/components/new/Rollouts.svelte	text	… app …
 lib/components/new/Rollouts.svelte	code	… at rest
+lib/components/new/Rollouts.svelte	code	… failing
 lib/components/new/Rollouts.svelte	code	… held
+lib/components/new/Rollouts.svelte	code	… in flight
 lib/components/new/Rollouts.svelte	text	… is itself waiting on …
-lib/components/new/Rollouts.svelte	code	… moving
 lib/components/new/Rollouts.svelte	code	… waiting
 lib/components/new/Rollouts.svelte	code	0 rollouts
 lib/components/new/Rollouts.svelte	title	All rollouts
@@ -1084,7 +1087,7 @@ lib/components/new/Rollouts.svelte	text	Clear filters
 lib/components/new/Rollouts.svelte	text	No rollouts match
 lib/components/new/Rollouts.svelte	text	No rollouts yet
 lib/components/new/Rollouts.svelte	text	Nothing in the list fits this search and these filters.
-lib/components/new/Rollouts.svelte	aria-label	Recent deploys and cadence
+lib/components/new/Rollouts.svelte	aria-label	Recent deploys
 lib/components/new/Rollouts.svelte	text	Rollouts appear here as soon as one is deployed.
 lib/components/new/rollouts/RolloutFilters.svelte	code	In flight, Waiting, Held, At rest
 lib/components/new/rollouts/RolloutFilters.svelte	label	Search and filter rollouts
