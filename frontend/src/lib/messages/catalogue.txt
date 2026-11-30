@@ -931,7 +931,7 @@ lib/components/new/env/pipeline.ts	code	Waiting for approval
 lib/components/new/Environments.svelte	text	… healthy
 lib/components/new/Environments.svelte	text	… Wave … …
 lib/components/new/Environments.svelte	text	A rollout deployed to an environment shows up here.
-lib/components/new/Environments.svelte	code	minmax(0, 1fr)
+lib/components/new/Environments.svelte	code	minmax(0, …fr)
 lib/components/new/Environments.svelte	text	No environments yet
 lib/components/new/Environments.svelte	aria-label	Open …
 lib/components/new/envs-model.ts	code	… … held

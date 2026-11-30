@@ -1,4 +1,4 @@
-import { describe, test, expect } from 'vitest';
+import { describe, test, it, expect } from 'vitest';
 import { bandApps, bandOf, keyOfWord, rankOfWord, primaryRollbackIndex, dropWhere } from './apps-index';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 
@@ -45,5 +45,18 @@ describe('dropWhere', () => {
 	test('drops the place the line already names, keeps any other sentence', () => {
 		expect(dropWhere(['Held by Business hours in production'], 'production')).toEqual(['Held by Business hours']);
 		expect(dropWhere(['Held by payments-svc in staging'], 'production')).toEqual(['Held by payments-svc in staging']);
+	});
+});
+
+describe('r5: a hold names its kind', () => {
+	it('a window is schedule, a provider is dependency, a check is check; approval gets no mark', async () => {
+		const { holdKindIndex } = await import('./apps-index');
+		const m = holdKindIndex([
+			{ window: { opens: null }, rows: [{ href: '/a' }] },
+			{ reason: 'dependency', rows: [{ href: '/b', hrefs: ['/b2'] }] },
+			{ reason: 'check', rows: [{ href: '/c' }] },
+			{ rows: [{ href: '/d' }] }
+		]);
+		expect([m.get('/a'), m.get('/b'), m.get('/b2'), m.get('/c'), m.get('/d')]).toEqual(['schedule', 'dependency', 'dependency', 'check', undefined]);
 	});
 });

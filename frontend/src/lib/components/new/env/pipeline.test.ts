@@ -1,6 +1,6 @@
 /** ship-envs-v2: the Environments pipeline and the environment page read one model (pipeline.ts). */
 import { describe, it, expect } from 'vitest';
-import { environmentsPipeline, envSections, prodWaves, appLine, countParts, LOOK_OF, type AppLine } from './pipeline';
+import { environmentsPipeline, envSections, prodWaves, appLine, countParts, LOOK_OF, capLook, rowCaps, LOOK_CAP, type AppLine, type Column } from './pipeline';
 import { apps, placeHolds, type HomeState, type PlaceHold } from '../data';
 import { appKeyOf, STATE_WORD } from '$lib/view-models/app-state-word';
 
@@ -84,5 +84,33 @@ describe('state words come from app-state-word', () => {
 			if (k !== 'rest' && k !== 'failed') expect(l.word).toBe(STATE_WORD[k]);
 			if (k === 'failed') expect(['Failing', 'Failed']).toContain(l.word);
 		}
+	});
+});
+
+describe('r5: a column folds only in-progress rows, capped by its neighbours', () => {
+	const line = (app: string, look: AppLine['look'], key?: AppLine['key']): AppLine => ({ app, href: '', key: key ?? (look === 'failing' ? 'failed' : look === 'held' ? 'held' : 'deploying'), look, word: '', cause: null, version: null, recovered: false, sites: [] });
+	it('never folds failing, held or rolled-back rows; folds the in-progress tail with its word', () => {
+		const look = [line('a', 'failing'), line('b', 'held'), line('rb', 'held', 'rolledBack'), line('x', 'moving'), line('y', 'moving'), line('z', 'moving')];
+		const r = capLook(look, 2);
+		expect(r.shown.map((l) => l.app)).toEqual(['a', 'b', 'rb']);
+		expect(r.more.map((l) => l.app)).toEqual(['x', 'y', 'z']);
+		expect(r.moreWord).toBe('+3 deploying');
+	});
+	it('mixed in-progress states read "in progress"; a single extra row is shown, not folded', () => {
+		const r = capLook([line('x', 'moving'), line('y', 'moving', 'checking'), line('z', 'moving')], 0);
+		expect(r.moreWord).toBe('+3 in progress');
+		expect(capLook([line('a', 'held'), line('x', 'moving')], 1).more).toEqual([]);
+	});
+	it('the cap follows the tallest neighbour on the same row (2..LOOK_CAP)', () => {
+		const col = (key: string, n: number) => ({ key, look: Array.from({ length: n }, (_, i) => line(key + i, 'moving')) }) as unknown as Column;
+		const caps = rowCaps([[col('a', 10), col('b', 1), col('c', 0)], [col('d', 9), col('e', 20)]]);
+		expect([caps.get('a'), caps.get('b'), caps.get('d'), caps.get('e')]).toEqual([2, 10 > LOOK_CAP ? LOOK_CAP : 10, LOOK_CAP, LOOK_CAP]);
+	});
+	for (const hs of STATES) it(`${hs}: no failing, held or rolled-back app is ever folded on the page`, () => {
+		for (const st of environmentsPipeline(hs).stages) for (const c of st.cols) expect(capLook(c.look, 0).more.every((l) => l.look === 'moving')).toBe(true);
+	});
+	for (const hs of STATES) it(`${hs}: a held row carries its hold kind when the cause has one`, () => {
+		const rows = environmentsPipeline(hs).stages.flatMap((s) => s.cols.flatMap((c) => c.look));
+		for (const l of rows) if (/deploy window|Business hours/i.test(l.cause ?? '')) expect(l.causeKind).toBe('schedule');
 	});
 });

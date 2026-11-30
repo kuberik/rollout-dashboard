@@ -23,6 +23,7 @@ import { bannerOf, type BannerModel } from '../rollouts-page';
 import { byFailRank, runwayRow } from '../rollout-view';
 import { plural } from '../envs-model';
 import { waveHold } from '../app/app-model';
+import type { HoldKind } from '../apps/apps-index';
 
 /** what a row needs from the reader: `failing` (failed, stuck), `held` (held, waiting, rolled back), `moving` (deploying, checking, paused), `healthy` */
 export type Look = 'failing' | 'held' | 'moving' | 'healthy';
@@ -41,6 +42,8 @@ export type AppLine = {
 	word: string;
 	/** the hold, in the product's words ("Held by payments-svc", "Held by Business Hours Only", "Waiting for approval"); null otherwise */
 	cause: string | null;
+	/** r5: what kind of thing holds it (a window, a provider, a check), drawn as its Gates-tab mark beside the cause; null otherwise */
+	causeKind?: HoldKind | null;
 	version: string | null;
 	recovered: boolean;
 	/** the app's named sites here (only when it runs in more than one), each with its own mark */
@@ -53,11 +56,18 @@ const RANK: StateKey[] = ['failed', 'stuck', 'approval', 'held', 'deploying', 'p
 const LOOK_RANK: Look[] = ['failing', 'held', 'moving', 'healthy'];
 
 /** the hold cause of each place, keyed `app|tier|site`, from the Rollouts page's own grouping */
-export function causeIndex(hs: HomeState): Map<string, string> {
-	const m = new Map<string, string>();
+/** the hold causes, keyed `app|tier|site`; `kinds` (r5) carries each one's kind for the mark beside it */
+export type Causes = Map<string, string> & { kinds?: Map<string, HoldKind> };
+export function causeIndex(hs: HomeState): Causes {
+	const m: Causes = new Map<string, string>();
+	m.kinds = new Map();
 	for (const h of heldCauses(hs)) {
 		const word = h.cause === 'Waiting for approval' ? approvalWord(false) : heldBy(h.cause);
-		for (const r of h.rows) for (const g of r.regions?.length ? r.regions : [r.where ?? r.tier]) m.set(`${r.app}|${r.tier}|${g}`, word);
+		const kind: HoldKind | null = h.window ? 'schedule' : h.reason === 'dependency' ? 'dependency' : h.reason === 'check' ? 'check' : null;
+		for (const r of h.rows) for (const g of r.regions?.length ? r.regions : [r.where ?? r.tier]) {
+			m.set(`${r.app}|${r.tier}|${g}`, word);
+			if (kind) m.kinds.set(`${r.app}|${r.tier}|${g}`, kind);
+		}
 	}
 	return m;
 }
@@ -75,17 +85,19 @@ function placeKey(p: PlaceHold, all: PlaceHold[]): { key: StateKey; waveCause: s
 }
 
 /** one app's line from its places in one column (an environment, a wave, or one region); `all` = every place of the app (the wave chain) */
-export function appLine(app: string, places: PlaceHold[], causes: Map<string, string>, all: PlaceHold[] = places): AppLine {
+export function appLine(app: string, places: PlaceHold[], causes: Causes, all: PlaceHold[] = places): AppLine {
 	const keyed = places.map((p) => ({ p, ...placeKey(p, all) }));
 	/* app-state-word's own precedence over these places (a wave-held place enters as `held`) */
 	const key = appKeyOf(keyed.map((x) => ({ state: x.waveCause ? 'held' : x.p.state, bakePaused: x.p.bakePaused, rolledBack: x.p.rolledBack })));
 	const lead = [...keyed].sort((a, b) => RANK.indexOf(a.key) - RANK.indexOf(b.key))[0]?.p;
 	const recovered = key === 'failed' && keyed.filter((x) => x.key === 'failed').every((x) => failureRecoveredNow(x.p.href));
 	const word = key === 'rest' ? 'Deployed' : key === 'failed' ? failedWord(recovered) : STATE_WORD[key];
-	const cause = key === 'held' || key === 'approval' ? (keyed.filter((x) => x.key === key).map((x) => causes.get(`${app}|${x.p.tier}|${x.p.label}`) ?? x.waveCause).find(Boolean) ?? null) : null;
+	const holder = key === 'held' || key === 'approval' ? keyed.filter((x) => x.key === key).find((x) => causes.get(`${app}|${x.p.tier}|${x.p.label}`) ?? x.waveCause) : undefined;
+	const cause = holder ? (causes.get(`${app}|${holder.p.tier}|${holder.p.label}`) ?? holder.waveCause) : null;
+	const causeKind = holder && causes.has(`${app}|${holder.p.tier}|${holder.p.label}`) ? (causes.kinds?.get(`${app}|${holder.p.tier}|${holder.p.label}`) ?? null) : null;
 	const named = keyed.filter((x) => siteKey(x.p.label) !== 'default');
 	const sites = named.length > 1 ? named.map((x) => ({ label: x.p.label, key: x.key, state: SITE_OF[x.key], recovered: x.key === 'failed' && failureRecoveredNow(x.p.href) })) : [];
-	return { app, href: lead?.href ?? `/apps/${app}`, key, look: LOOK_OF[key], word, cause, version: lead?.deployedBuild ?? null, recovered, sites };
+	return { app, href: lead?.href ?? `/apps/${app}`, key, look: LOOK_OF[key], word, cause, causeKind, version: lead?.deployedBuild ?? null, recovered, sites };
 }
 
 /** needs-a-look first (failing, held, moving), each by state then name */
@@ -135,7 +147,7 @@ export function prodWaves(places: readonly PlaceHold[]): number {
 	return Math.max(0, ...places.filter((p) => p.tier === 'prod' && p.wave?.multi).map((p) => p.wave!.wave));
 }
 
-function column(tier: TierKey, wave: number | null, rows: { app: string; places: PlaceHold[]; all: PlaceHold[] }[], causes: Map<string, string>): Column {
+function column(tier: TierKey, wave: number | null, rows: { app: string; places: PlaceHold[]; all: PlaceHold[] }[], causes: Causes): Column {
 	const lines = rows.filter((r) => r.places.length).map((r) => appLine(r.app, r.places, causes, r.all)).sort(byLook);
 	const look = lines.filter((l) => l.look !== 'healthy');
 	return { key: wave ? `${tier}-w${wave}` : tier, tier, wave, counts: countParts(lines), look, healthy: lines.filter((l) => l.look === 'healthy'), healthyHref: `/envs/${tier}#healthy` };
@@ -220,4 +232,29 @@ export function envView(hs: HomeState, name: string): EnvView | null {
 	const rows: TRow[] = region ? rowsOf(hs, 'prod', region) : rollouts(hs).rows.filter((r) => r.tier === tier);
 	const lead = runwayRow(byFailRank(rows.filter((r) => r.group === 'failed')));
 	return { name, title: region ? `prod-${region}` : (TIER_NAME[tier] ?? tier), tier, region, banner: lead ? (({ ...b }) => ({ ...b, title: b.title.replace(` in ${region ? `prod-${region}` : tier}`, '').replace(` in ${tier}`, '') }))(bannerOf(lead)) : null, leadApp: lead?.app ?? null, s };
+}
+
+/**
+ * r5-envs-apps (Luka 2026-11-30: "environments are ok but they create a weird disbalance on the screen"; AD r5 E2/E3). A column folds
+ * only its IN-PROGRESS rows (deploying, checking, paused) behind "+N in progress", which opens in place. Failing, held and rolled-back
+ * rows always show. `cap` is how many rows the column aims for (`rowCaps`: about as tall as its neighbours on the same row of the line).
+ */
+export const LOOK_CAP = 6;
+export function capLook(look: readonly AppLine[], cap = LOOK_CAP): { shown: AppLine[]; more: AppLine[]; moreWord: string } {
+	const fixed = look.filter((l) => l.look !== 'moving'), moving = look.filter((l) => l.look === 'moving');
+	const keep = Math.max(0, cap - fixed.length);
+	/* folding one row behind a "+1" line saves nothing: show it */
+	if (moving.length <= keep + 1) return { shown: [...look], more: [], moreWord: '' };
+	const more = moving.slice(keep);
+	const shownSet = new Set([...fixed, ...moving.slice(0, keep)]);
+	return { shown: look.filter((l) => shownSet.has(l)), more, moreWord: `+${more.length} ${movingWord(more).toLowerCase()}` };
+}
+/** each column's cap from the OTHER columns on its row of the line: as many rows as its tallest neighbour lists (at least 2, at most LOOK_CAP) */
+export function rowCaps(rows: readonly (readonly Column[])[]): Map<string, number> {
+	const m = new Map<string, number>();
+	for (const row of rows) for (const c of row) {
+		const nb = Math.max(0, ...row.filter((o) => o !== c).map((o) => o.look.length));
+		m.set(c.key, Math.min(LOOK_CAP, Math.max(2, nb)));
+	}
+	return m;
 }

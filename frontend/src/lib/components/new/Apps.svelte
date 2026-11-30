@@ -19,10 +19,10 @@
 	import { cardEnvs, cardWord } from './AppCard.svelte';
 	import { maskLane as masked, nodeHref, NOISY } from './apps-lane';
 	import { laneOf, approvalOf } from './Footprint.svelte';
-	import { apps, tabPill, fleetCounts, failureRecovered, rolledBackAt, type TApp, type TRow } from './data';
+	import { apps, tabPill, fleetCounts, failureRecovered, rolledBackAt, heldCauses, type TApp, type TRow } from './data';
 	import { runwayRow, rowAction, actionHref, actionLabel } from './rollout-view';
 	import AppTile, { type TileLine, type TileFailure, type TileAction } from './apps/AppTile.svelte';
-	import { bandApps, keyOfWord, primaryRollbackIndex, dropWhere } from './apps/apps-index';
+	import { bandApps, keyOfWord, primaryRollbackIndex, dropWhere, holdKindIndex } from './apps/apps-index';
 	import type { CardWord, CardEnv } from './AppCard.svelte';
 	import { page } from '$app/state';
 	import { formatTimeAgoCompact } from '$lib/utils';
@@ -152,6 +152,8 @@
 	/** the card's one content line: the build moving and where to; a hold's cause rides after the state word (AppTile) */
 	/** the pill strip names production "prod": the line uses the strip's own word for the same place */
 	const placeWord = (w: string | null | undefined) => (w === 'production' ? 'prod' : w);
+	/** r5: what kind of thing holds each held place (a window, a provider, a check), so the card draws it (AppTile) */
+	const holdKinds = $derived(holdKindIndex(heldCauses(scenario)));
 	function lineOf(a: TApp, w: string): TileLine | null {
 		const k = keyOfWord(w), r = a.row;
 		if (k === 'rolledBack') {
@@ -162,7 +164,7 @@
 		if (k === 'held' || k === 'approval') {
 			const cause = dropWhere(a.factCause, r.where);
 			const lead = typeof cause[0] === 'string' && cause[0].startsWith(w + ' ') ? [cause[0].slice(w.length + 1), ...cause.slice(1)] : null;
-			return { build: a.newest ?? r.version, where: placeWord(r.where), cause: lead };
+			return { build: a.newest ?? r.version, where: placeWord(r.where), cause: lead, causeKind: lead ? (holdKinds.get(r.href) ?? null) : null };
 		}
 		return { build: r.version, where: placeWord(r.where) };
 	}
@@ -194,7 +196,7 @@
 	const failRollup = $derived(failYours(new Set(A.R.rows.filter((r) => r.needsYou && bands.failing.some((t) => t.a.app === r.app)).map((r) => r.app)).size));
 </script>
 
-{#snippet mapLink()}<a href="/dependencies" class="nav-link" data-service-map-link aria-label="Service map"><span class="sm:hidden">Map</span><span class="hidden sm:inline">Service map</span> ›</a>{/snippet}
+{#snippet mapLink()}<a href="/dependencies" class="nav-link ap-map" data-service-map-link aria-label="Service map"><span class="sm:hidden">Map</span><span class="hidden sm:inline">Service map</span> ›</a>{/snippet}
 
 {#snippet tile(t: Tile, kind: 'lead' | 'card' | 'row' | 'tile' | 'preview', wide = false, hero = false)}
 	<AppTile {kind} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} line={t.line} failure={t.failure} action={t.action} build={t.build} ago={t.ago} {wide} {hero} />
@@ -220,7 +222,9 @@
 				{#if bands.failing.length}
 					<section id="attention" data-section="attention" data-band="needs" data-apps-band="failing">
 						{@render head('Failing', InboxOutline, failRollup, true)}
-						<ul class="ap-grid ap-grid-lead" data-layout="grid" data-layout-reason="lead cards: failing apps, as many as fit a row">{#each bands.failing as t, i (t.a.app)}{@render tile(t, 'lead', false, i === 0)}{/each}</ul>
+						<!-- AD r5 A1: the most urgent failing app is the page's lead object, a full-width band; the other failing apps share the row under it -->
+						<ul class="ap-hero" data-apps-hero>{@render tile(bands.failing[0], 'lead', false, true)}</ul>
+						{#if bands.failing.length > 1}<ul class="ap-grid ap-grid-lead" data-layout="grid" data-layout-reason="lead cards: the other failing apps, as many as fit a row">{#each bands.failing.slice(1) as t (t.a.app)}{@render tile(t, 'lead')}{/each}</ul>{/if}
 					</section>
 				{:else}
 					<p class="t-meta text-fg-subtle" data-band="calm">Nothing is failing.</p>
@@ -249,27 +253,39 @@
 
 <style>
 	section { scroll-margin-top: 16px; }
+	/* AD r5 X1: 44px touch targets on the phone (the Service map link) */
+	@media (max-width: 639.98px) { :global(.ap-map) { display: inline-flex; align-items: center; min-height: 44px; } }
 	.ap-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; align-items: stretch; min-width: 0; }
 	/* the grids scale with the page: the track floor is the card's comfortable width, the count is what the width holds (no fixed widths) */
-	.ap-grid-lead { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); grid-auto-flow: row dense; }
-	/* the lead object: the most urgent failing app takes two tracks (and two rows when two more failures stand beside it) */
-	@container (min-width: 640px) {
-		.ap-grid-lead > :global(.apt-hero) { grid-column: span 2; }
-		.ap-grid-lead:has(> :global(li:nth-child(3))) > :global(.apt-hero) { grid-row: span 2; }
-	}
-	.ap-grid-card { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+	/* AD r5 A1: the lead object is a full-width first row; the other failing apps share the row under it (auto-fit: no empty tracks, so two
+	   failures are 2-up at any width and never wrap a name) */
+	.ap-grid-lead { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+	.ap-hero { list-style: none; margin: 0; padding: 0; }
+	.ap-hero + .ap-grid-lead { margin-top: 16px; }
+	/* AD r5 A5: 360px floor so a held card keeps "build → place · cause" on one line at every width */
+	.ap-grid-card { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
 	/* opt1: failing and held cards are the large objects, the calm apps a dense grid of tiles */
-	.ap-grid-tile { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; }
+	/* AD r5 A4: the calm apps are ONE list in opt1 too (never split into columns); the tiles keep their box */
+	.ap-grid-tile { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 	.ap-grid-preview { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 20px; }
 	.ap-grid-preview { grid-auto-flow: row dense; }
 	@container (min-width: 760px) { .ap-grid-preview > :global(.apt-wide) { grid-column: span 2; } }
 	/* the at-rest list: ONE column, full width, no box */
 	.ap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 	.ap-list > :global(li + li) { border-top: 1px solid color-mix(in oklab, var(--k-line) 55%, transparent); }
+	/* r5 + AD r5 A2: the rows share ONE set of tracks (subgrid): name (as wide as the longest name) · strip · build. Every strip starts at one x,
+	   24px after the longest name, and the build sits at the row's right end, so the free width lies between the strip and its build inside
+	   one row (a table's reading line), never as a dead right edge */
+	@container (min-width: 640px) {
+		.ap-list { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; }
+		.ap-list > :global(.apt-row) { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 24px; }
+		.ap-list :global(.apt-row .apt-strip .env-row) { justify-content: flex-start; }
+	}
 	.ap-page { display: flex; flex-direction: column; gap: 32px; }
 	/* very wide pages: the two SECTIONS sit side by side as equal fluid columns (the list itself stays one column) */
 	@container (min-width: 2200px) {
-		.ap-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
+		/* AD r5 A2/A5: the at-rest list gets the share its rows need (a third); the cards get the rest, so a 3-up row never wraps a name */
+		.ap-page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
 	}
 </style>
 
