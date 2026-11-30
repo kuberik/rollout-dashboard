@@ -26,6 +26,9 @@
 	 * states ("2 live · 1 checking"); one `reserve` for the card's rows from the VISIBLE actions (ages share one right track).
 	 * Words are the tab's only. The viewer's own face never sits on their own change ("yours").
 	 */
+	import { hueInk } from '$lib/view-models/state-tone';
+	import Card from '$lib/components/Card.svelte';
+	import { stagesOf } from '../stages/stages-model';
 	import { approveAct } from '../approvals.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import StatementBanner from '$lib/components/StatementBanner.svelte';
@@ -33,17 +36,17 @@
 	import { failureActs } from '$lib/view-models/failure-actions';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
-	import { UndoOutline, GithubSolid, RefreshOutline, CheckOutline } from 'flowbite-svelte-icons';
+	import { ChartLineUpOutline, UndoOutline, GithubSolid, RefreshOutline, CheckOutline } from 'flowbite-svelte-icons';
 	import HoldingCard from '../HoldingCard.svelte';
 	import ChangeStrip from './ChangeStrip.svelte';
 	import ChangeCard from './ChangeCard.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import ChangeHistory from './ChangeHistory.svelte';
-	import { heldCauses, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, type TChange, type HomeState } from '../data';
+	import { heldCauses, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, type TChange, type HomeState } from '../data';
 	import { actionHref, retryActionHref, rowAction, holdWord } from '../rollout-view';
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
-	import { classified, statementOf, rollbackTo, commitsOf, spineOf, headFacts, type Place } from './detail-model';
+	import { classified, statementOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null } = $props();
 
@@ -88,6 +91,16 @@
 	const backHref = $derived(lead?.row?.action?.kind === 'rollback' ? actionHref(lead.row.action) : lead ? `${lead.href}?action=rollback` : null);
 	/* a check line that says "passing" while the change fails in production would be a lie: only the link survives a failure */
 	const checkText = $derived(checks && !checks.href && !failed.length ? checks.text : null);
+	/* r5 sidebars (Luka 2026-11-30: "change page the same" - the side cards were good): the Summary card's facts, restored from before da72c4d5b */
+	const noReleases = $derived(c.apps.length > 0 && c.apps.every((a) => !!noReleasesApp(a)) ? noReleasesApp(c.apps[0]) : undefined);
+	const how = $derived(howFacts(c, places, cl.all, events));
+	const stg = $derived(stagesOf({ kind: 'change', change: c }, scenario));
+	const reach = $derived(stg.rollup);
+	/* production counts a FINISHED deploy (checking / deploying has not reached it yet) */
+	const prodPl = $derived(stg.lanes.flatMap((l) => l.cells.flatMap((x) => x?.places ?? [])).filter((p) => p.tier === 'prod' && p.state !== 'notaffected' && p.state !== 'replaced'));
+	const prodDone = $derived(prodPl.filter((p) => p.state === 'deployed').length);
+	const carrying = $derived(new Set(places.filter((p) => p.kind === 'running' || p.kind === 'failed').map((p) => p.current).filter(Boolean)).size);
+	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): Retry leads for a recovered failure, so it is the phone row's one visible action, not an entry behind "⋯" */
 	const failActs = $derived(failureActs<Act>(!!lead?.row?.failure?.recovered, {
 		rollback: backHref ? (rollbackOwnedReason(backHref) ? { label: 'Roll back', icon: UndoOutline, key: 'rollback', disabled: true, title: rollbackOwnedReason(backHref)! } : { label: 'Roll back', href: backHref, icon: UndoOutline, key: 'rollback' }) : null,
@@ -152,12 +165,32 @@
 		{/if}
 	</div>
 
-	<!-- ship-feeds 2026-11-30 (owner: no sidebars): ONE column. History is the page's object; what holds the change (only when it is not the
-	     banner's own subject) sits above it, the commits below it only when there is more than the one the title already names. The old
-	     Summary card is gone: "places running it" is the strip's own count, the rest were second-order timings. -->
-	<div class="cd-col mt-4 flex min-w-0 flex-col gap-4">
-		{#if holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href)}<HoldingCard {holds} class="cd-hold" />{/if}
-		<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} class="cd-history" />
-		{#if cm.commits.length > 1}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
-	</div>
+	<!-- r5 sidebars (Luka 2026-11-30): History is the page's object; beside it a FLUID side column (2fr / 1fr, grows with the screen) holds what
+	     is different: the change's commits (only when more than one), what holds it (only when not the banner's own subject) and the Summary timings. Below a
+	     ~1080px body the side cards follow History. -->
+	<div class="cd-body mt-4"><div class="cd-split" data-layout="aside-fluid" data-layout-reason="the change, its holds and its timings beside its History">
+		<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} class="cd-history min-w-0" />
+		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="What holds this change and what happened to it">
+			<!-- a one-commit change draws no card restating its title (the header names it) -->
+			{#if cm.commits.length > 1}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
+			{#if showHold}<HoldingCard {holds} class="cd-hold" />{/if}
+			<Card icon={ChartLineUpOutline} title="Summary" verdict="{ago(c.mergedAt)} since {c.prNumber != null ? 'merge' : 'commit'}" padded={false} class="cd-summary">
+				<dl class="divide-y divide-line-subtle">
+					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-places><dt class="t-meta text-fg-subtle">Places running it</dt><dd class="t-ui tabular-nums">{#each reach.parts as part, i (part.text)}{#if i > 0}<span class="text-fg-subtle">{" · "}</span>{/if}<span class={hueInk(summaryInk(part.ink))}>{i === 0 ? (part.short ?? part.text) : part.text}</span>{/each}</dd></div>
+					{#if prodPl.length > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Production places deployed' : 'Production regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{prodDone} of {prodPl.length}</dd></div>{/if}
+					{#if carrying}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-builds><dt class="t-meta text-fg-subtle">Builds carrying it</dt><dd class="t-ui tabular-nums text-fg">{carrying}</dd></div>{/if}
+					{#each [{ k: `${c.prNumber != null ? 'Merge' : 'Commit'} to first deploy`, v: how.toFirst ?? 'not deployed yet', parts: null }, { k: `${c.prNumber != null ? 'Merge' : 'Commit'} to production`, v: noReleases && !how.toProd ? `won't reach production: ${noReleases.label.toLowerCase()}` : 'not in production yet', parts: how.toProd }, ...(how.failed ? [{ k: 'Failed deploys', v: String(how.failed), parts: null }] : [])] as row (row.k)}
+						<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">{row.k}</dt><dd class="t-ui tabular-nums text-right {row.k === 'Failed deploys' && how.failedNow ? 'text-danger' : 'text-fg'}">{#if row.parts}{#each row.parts as part, i (part.text)}{#if i > 0}<span class="text-fg-subtle">{" · "}</span>{/if}<span class={hueInk(summaryInk(part.ink))} data-failing={part.ink === 'danger' ? '' : undefined}>{part.text}</span>{/each}{:else if /^(not |won't )/.test(row.v)}<span class="t-meta text-fg-subtle" data-pending>{row.v}</span>{:else}{row.v}{/if}</dd></div>
+					{/each}
+				</dl>
+			</Card>
+		</aside>
+	</div></div>
 </div>
+
+<style>
+	/* r5 sidebars: History + a fluid side column from a ~1080px body (the 1440 viewport); the side is 1fr of 3, so it grows with the screen */
+	.cd-body { container: cdbody / inline-size; min-width: 0; }
+	.cd-split { display: flex; flex-direction: column; gap: 16px; }
+	@container cdbody (min-width: 1080px) { .cd-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } }
+</style>
