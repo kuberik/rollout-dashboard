@@ -5,7 +5,7 @@
 	 * HOME (r39 build, 2026-11-08; ship-home / ship-rails 2026-11-30). Route "/". The operator's question: "does anything need me, what is moving elsewhere, and where are my changes".
 	 * Three SECTIONS, each ONE column inside: "Attention" (a Card of ask ROWS, AttentionCard `row`, Approve the one blue) | "Fleet" (FleetCard: every failing / held / waiting /
 	 * checking / deploying app that is not the viewer's, place chips + state word; "Failing elsewhere" is folded in) | "Your changes" (a Card of RepoCard `shell="item"` rows).
-	 * They sit side by side as equal fluid columns (see <style>): Attention | Fleet from 1440 with Your changes full width below. No rail, no fixed track.
+	 * They sit side by side as equal fluid columns (CSS below): Attention | Fleet from 1440 with Your changes full width below. No rail, no fixed track.
 	 * Calm (nothing needs you) drops Attention and keeps Fleet | Your changes; it is never a hero.
 	 * Composition lives in home-page.ts (tested).
 	 */
