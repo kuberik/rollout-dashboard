@@ -5,6 +5,7 @@
  * plain `Date`s without tripping `svelte/prefer-svelte-reactivity`.
  */
 import { displayTimeZone, timeZonePreference } from './timezone.svelte';
+import { formatTimeAgoCompact } from './utils';
 
 /**
  * ⭐ THE ONE CLOCK-TIME FORMATTER. (2026-10-08, D-10/D-17 — "system" lane of
@@ -100,4 +101,48 @@ export function startOfDayMs(d: Date): number {
 	return timeZonePreference.zone === 'utc'
 		? Date.UTC(year, month, day)
 		: new Date(year, month, day).getTime();
+}
+
+/**
+ * ⭐ THE ONE "WHEN" FORMATTER. (2026-11-30, Luka: "formatting of date is here
+ * extremely crude" — a pane said `Deployment initiated at 30/11/2026, 12:10:41
+ * CET.`) A moment is read two ways: how long ago (`formatTimeAgoCompact`, the
+ * product's relative helper, `44m ago`) and where it sits on the clock.
+ *   - `clock`: `12:10` for today, `Nov 29, 12:10` for another day, the year
+ *     added (`Nov 29, 2025, 12:10`) only when it is not the current year.
+ *     24-hour, minute precision, the reader's display zone, never the
+ *     locale's numeric date.
+ *   - `relative`: `44m ago`.
+ *   - `line`: `44m ago · 12:10`, the one muted line a pane prints.
+ *   - `full`: the tooltip, date + time + zone: `Nov 30, 2026, 12:10 CET`.
+ * All empty strings for an unparseable value. Not for log lines, which need
+ * seconds (`formatTimestamp`), and not for future moments' `relative`.
+ */
+export function formatWhen(
+	value: string | number | Date,
+	now: Date = new Date()
+): { relative: string; clock: string; line: string; full: string } {
+	const d = new Date(value);
+	if (Number.isNaN(d.getTime())) return { relative: '', clock: '', line: '', full: '' };
+	const timeZone = displayTimeZone();
+	const parts = (opts: Intl.DateTimeFormatOptions) =>
+		new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', ...opts }).format(d);
+	const time = parts({ hour: '2-digit', minute: '2-digit' });
+	const a = zonedYMD(d);
+	const b = zonedYMD(now);
+	const sameDay = a.year === b.year && a.month === b.month && a.day === b.day;
+	const day = parts({ month: 'short', day: 'numeric' });
+	const year = parts({ year: 'numeric' });
+	const clock = sameDay
+		? time
+		: a.year === b.year
+			? `${day}, ${time}`
+			: `${day}, ${year}, ${time}`;
+	const relative = `${formatTimeAgoCompact(d.toISOString(), now)} ago`;
+	return {
+		relative,
+		clock,
+		line: `${relative} · ${clock}`,
+		full: `${day}, ${year}, ${time} ${displayTimeZoneName(d)}`
+	};
 }
