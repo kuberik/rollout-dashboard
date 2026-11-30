@@ -12,6 +12,7 @@
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import type { NodeState } from '$lib/view-models/promotion-lanes';
+	import { toneInk } from '$lib/view-models/state-tone';
 	import type { DepsNode, DepsWord } from './model';
 
 	let {
@@ -35,7 +36,8 @@
 
 	const word: DepsWord = $derived(node.word ?? 'Deployed');
 	const MARK: Record<DepsWord, NodeState> = { Deployed: 'newest', Deploying: 'deploying', Checking: 'checking', Held: 'held', Failed: 'failed', Waiting: 'none' };
-	const ink = $derived(word === 'Held' ? 'text-held' : word === 'Failed' ? 'text-danger' : word === 'Deploying' ? 'text-active' : word === 'Checking' ? 'text-progress' : 'text-fg-muted');
+	/** the word's ink from the one state-tone table (newest -> done -> muted; none -> muted) */
+	const ink = $derived(toneInk(MARK[word]));
 	const places = $derived(node.cells.map((c) => `${c.env}${c.held ? ' held' : ''}`).join(', '));
 	const label = $derived(`${node.name}, ${node.version || 'no build'}, ${word}${places ? `; runs in ${places}` : ''}`);
 </script>
