@@ -105,7 +105,7 @@ type Case = {
 const PENDING: Record<string, Pending[]> = {};
 
 const LIST_SURFACES: Case[] = [
-	{ surface: '/apps', Comp: Apps, hold: 'approval' },
+	/* 2026-11-30 ship lane "apps": /apps removed -- every app is a calm card (name, env strip, ONE state word); its claim sentences (failure, waits, holds) moved behind the card's link to /apps/<app>, so the page renders no claim for this extractor to check. The card word's truth is pinned by AppCard.svelte.test.ts. */
 	/* 2026-11-09: /environments and the /apps dependency hold removed -- the r34/r39 pages draw tiles and place cells ("2 waiting", "Waiting on beta-app"), not the retired banner/Needs-you claim sentences this extractor scans, so they render no claim to check; their wording is held by truth.mjs and the home/apps/env model tests. */
 	{ surface: '/activity', Comp: Activity, hold: 'approval', check: true },
 	/**
