@@ -20,6 +20,12 @@ describe('Avatar', () => {
 		expect(at20('mark-collins')).toBe('MC');
 		expect(at20('paul-stevens')).not.toBe(at20('peter-hall'));
 	});
+	it('draws its initials at 11px or more at every size (the type floor)', () => {
+		for (const size of [16, 20, 24, 32] as const) {
+			const el = render(Avatar, { name: 'mark-collins', size }).container.querySelector('.avatar-initial') as HTMLElement;
+			expect(parseFloat(el.style.fontSize), `size ${size}`).toBeGreaterThanOrEqual(11);
+		}
+	});
 	it('never fills a photo or a controller/CI mark with the identity colour', () => {
 		const photo = render(Avatar, { name: 'danielreed', src: 'data:image/png;base64,AA==' }).container.querySelector(
 			'.avatar'

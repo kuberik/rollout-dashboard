@@ -829,18 +829,10 @@
 								pushed outside the clip and its name starts clean; mid-line the same unit draws 8px · rule · 8px. The first unit carries the same 17px lead as padding.
 							-->
 							<p class="ap-change t-meta mt-1 min-w-0 overflow-hidden text-fg-subtle" data-ap-change>
-								<span class="-ml-[17px] flex w-[calc(100%+17px)] min-w-0 flex-wrap items-center gap-y-0.5">
-									<span class="flex min-w-0 max-w-full items-center gap-2 pl-[17px]">
-										{#if change.build}<span class="t-code shrink-0 whitespace-nowrap text-fg-muted" data-ap-build>{change.build}</span><span class="shrink-0" aria-hidden="true">{'\u00b7'}</span>{/if}
-										<span class="min-w-0 [overflow-wrap:anywhere]" data-ap-title data-ap-change-title>{change.title}</span>
-										{#if change.ref}<span class="t-code-sm shrink-0">{change.ref}</span>{/if}
-									</span>
-									{#if change.person}
-										<span class="ml-2 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-line-strong pl-2" data-ap-author>
-											{#if !change.you}<Avatar name={change.person} src={change.src ?? null} size={16} />{/if}{change.you ? 'you' : change.person}
-										</span>
-									{/if}
-								</span>
+								<!-- ONE WRAPPED LINE (shared-fix 2026-11-30): build · title ref | author flows as inline text, so the title wraps under the build, never into a column of its own. -->
+								<span class="block min-w-0 [overflow-wrap:anywhere]"><span>{#if change.build}<span class="t-code whitespace-nowrap text-fg-muted" data-ap-build>{change.build}</span><span aria-hidden="true">{' \u00b7 '}</span>{/if}<span data-ap-title data-ap-change-title>{change.title}</span>{#if change.ref}{' '}<span class="t-code-sm whitespace-nowrap">{change.ref}</span>{/if}</span>{#if change.person}{' '}<span class="ml-2 inline-flex items-center gap-1.5 whitespace-nowrap border-l border-line-strong pl-2 align-middle" data-ap-author>
+									{#if !change.you}<Avatar name={change.person} src={change.src ?? null} size={16} />{/if}{change.you ? 'you' : change.person}
+								</span>{/if}</span>
 							</p>
 						{/if}
 					</div>
@@ -1240,13 +1232,7 @@
 		margin-top: 0.75rem;
 		align-self: stretch;
 	}
-	/* below the two-column shape the rows under the headline span under the icon column too: the 3rem column is empty below the disc's own row, so the text gets the full inner width */
-	@container (max-width: 639.98px) {
-		.ap-bar .ap-message-row,
-		.ap-bar .ap-disclosure-cell {
-			grid-column-start: 1;
-		}
-	}
+	/* shared-fix 2026-11-30: below the two-column shape the rows under the headline stay in the headline's column (they used to start under the disc, 64px left of the headline: the headline read as indented past its own body). Headline, body, commit line and Details share one left edge; only `actions` spans the inner width. */
 	@container (min-width: 640px) {
 		.ap-bar .ap-grid {
 			grid-template-columns: 2.5rem minmax(30ch, 1fr) auto;

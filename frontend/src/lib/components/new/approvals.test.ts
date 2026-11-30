@@ -65,7 +65,7 @@ describe('approving in place', () => {
 			const before = rollouts('incident').rows.filter((r) => r.app === 'payments-core').map((r) => `${r.key}:${r.state}`).sort();
 			const t = approvalTarget(row('payments-core')!, 'incident')!;
 			expect(t.waitsOn, 'approvalTarget computes waitsOn itself').toBe('payments-svc');
-			expect(doneWords(t).detail).toBe(`payments-core: Waits on payments-svc · ${t.where}`);
+			expect(doneWords(t).detail).toBe(`payments-core: Held by payments-svc · ${t.where}`);
 			grant(t);
 			const mine = rollouts('incident').rows.filter((r) => r.app === 'payments-core' && r.tier === 'prod');
 			expect(mine.length, 'the prod row survives').toBeGreaterThan(0);
@@ -73,9 +73,9 @@ describe('approving in place', () => {
 			expect(mine.some((r) => r.state === 'deploying' || r.state === 'checking' || r.state === 'awaiting-approval'), 'nothing deploys and nothing asks: the provider holds every candidate').toBe(false);
 			const hc = heldCauses('incident').map((c) => c.cause);
 			expect(hc, 'the row names the same provider as the toast').toContain(`Waiting on ${t.waitsOn}`);
-			expect(stateVerb(mine[0], 'incident').text).toMatch(/waits on/i);
+			expect(stateVerb(mine[0], 'incident').text).toMatch(/held by/i);
 			const item = apps('incident').items.find((a) => a.app === 'payments-core')!;
-			expect(appHolds(item, 'incident').some((h) => /Waiting on|waits on/i.test(h.text) && !h.approval)).toBe(true);
+			expect(appHolds(item, 'incident').some((h) => /Held by/i.test(h.text) && !h.approval)).toBe(true);
 			expect(gatesOf('payments-core', 'incident').some((g) => g.kind === 'dependency' && g.holding), 'the Holding card shows the dependency').toBe(true);
 			revokeApproval(t);
 			expect(rollouts('incident').rows.filter((r) => r.app === 'payments-core').map((r) => `${r.key}:${r.state}`).sort()).toEqual(before);
@@ -137,7 +137,7 @@ describe('approving in place', () => {
 			grant(t);
 			const mine = rollouts('incident').rows.filter((r) => r.app === 'payments-core' && r.tier === 'prod');
 			expect(sentenceOf(mine[0], 'incident')[0]).toBe('Held by Business Hours Only');
-			expect(heldCauses('incident').map((c) => c.cause).join('|')).not.toMatch(/Gate\b|Waits for the deploy window/);
+			expect(heldCauses('incident').map((c) => c.cause).join('|')).not.toMatch(/Gate\b|Held by the deploy window/);
 			revokeApproval(t);
 		});
 	});
@@ -431,7 +431,7 @@ expect(inbox('incident').items.some((i) => i.row.app === 'payments-core' && /dep
 			expect(gatesOf('payments-core', 'incident').find((g) => g.id === 'refuses-all')?.holding).toBe(true);
 		});
 	});
-	/* ONE cause formatter (data.ts `holdCause`): the row's lead and the toast's detail carry the identical cause string for the same verdict. Until a gate's pretty name is published an unnamed window reads "Waits for the deploy window" in both; once published, both read the published name. */
+	/* ONE cause formatter (data.ts `holdCause`): the row's lead and the toast's detail carry the identical cause string for the same verdict. Until a gate's pretty name is published an unnamed window reads "Held by the deploy window" in both; once published, both read the published name. */
 	const causeCase = (what: string, gate: G, expected: string, window = false) => it(`${what}: the row and the toast print the identical cause string`, () => {
 		(window ? withWindow : (f: () => void) => f())(() => patched([gate], () => {
 			const t = approvalTarget(row('payments-core')!, 'incident')!;
@@ -441,7 +441,7 @@ expect(inbox('incident').items.some((i) => i.row.app === 'payments-core' && /dep
 			expect(doneWords(t).detail).toBe(`payments-core: ${causeText(t.cause!)} · ${t.where}`);
 		}));
 	});
-	causeCase('an unnamed deploy window (the pretty name is not published yet)', { name: 'schedule-gate-qqqqq', kind: 'schedule', passing: false, allowedVersions: null }, 'Waits for the deploy window');
+	causeCase('an unnamed deploy window (the pretty name is not published yet)', { name: 'schedule-gate-qqqqq', kind: 'schedule', passing: false, allowedVersions: null }, 'Held by the deploy window');
 	causeCase('a published deploy window (the schedule join names it)', { name: 'schedule-gate-zvsqr', kind: 'schedule', passing: false, allowedVersions: null }, 'Held by Business hours', true);
 	causeCase('a failing check', { name: 'smoke-check', kind: 'unknown', passing: false, allowedVersions: null }, 'Held by Smoke check');
 	/* viewer-owned: the viewer CAN approve payments-core (its other regions still ask), but ONE region is held by a static allow-list that lacks the build: that region asks nothing (no approval ever deploys it), while its siblings keep the ask. A rule-held row never takes needsYou from the app's ask. */

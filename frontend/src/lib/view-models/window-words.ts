@@ -16,8 +16,14 @@ export const windowNameOf = (label: string | null | undefined): string | null =>
 };
 export const windowHeld = (label?: string | null): string => {
 	const n = windowNameOf(label);
-	return n ? `Held by ${n}` : 'Waits for the deploy window';
+	return n ? `Held by ${n}` : 'Held by the deploy window';
 };
+/**
+ * ONE HOLD PHRASE (shared-fix 2026-11-30). A held place names its cause one way everywhere: "Held by <cause>" ("Held by payments-svc",
+ * "Held by Business Hours Only", "Held by the deploy window"). The model's own keys ("Waiting on payments-svc") and the old spellings
+ * ("Waits on …", "Waits for the deploy window") are folded into it here; the state word is Held, the cause is the noun after "by".
+ */
+export const heldBy = (cause: string): string => cause.replace(/^(Waiting on|Waits on) /, 'Held by ').replace(/^Waits for the deploy window/, 'Held by the deploy window');
 /** the opening clause ("opens Mon 09:00 UTC"), from the already formatted instant; null when no transition is published */
 export const windowOpensClause = (formatted: string | null | undefined): string | null => (formatted ? `opens ${formatted}` : null);
 /** a message split so the opening clause ("opens Mon 09:00 UTC", up to the next " · ") is one unit that never breaks mid-phrase on a narrow banner; the rest (the window's name, the places) may wrap */

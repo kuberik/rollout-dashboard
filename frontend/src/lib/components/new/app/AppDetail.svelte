@@ -52,6 +52,7 @@
 	import Chip from '$lib/components/Chip.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import { causeText, splitCause, type Cause } from '$lib/view-models/gate-label';
+	import { appKeyOf, bannerSeverityOf } from '$lib/view-models/app-state-word';
 	import StatementBanner from '$lib/components/StatementBanner.svelte';
 	import type { Act } from '$lib/components/ActRow.svelte';
 	import { failureActs } from '$lib/view-models/failure-actions';
@@ -179,6 +180,8 @@
 	/* AA2: the header describes the PRINTED build, as the tab does: the tab's pill (the deployed entry's own bake word, so a build held in prod still reads DEPLOYED), the tab's age (when it deployed),
 	   and the builds newer than IT at the focus place — a newest build says no "N newer builds" */
 	const pill = $derived(headPill ? { word: headPill.word, role: headPill.role } : null);
+	/* the app's ONE state (view-models/app-state-word.ts): the pill, the card and the banner's tone all read it */
+	const appKey = $derived(appKeyOf(places));
 	const age = $derived(ago(dep?.at));
 	const focusPlace = $derived(places.find((p) => p.href === focus?.href) ?? null);
 	const newer = $derived(focusPlace?.heldBuilds.length ?? 0);
@@ -439,7 +442,7 @@
 			{#if !failRow && item.group !== 'quiet' && parts[0] && (waitsOnApproval || /^(Waits|Pinned|Held)/.test(parts[0]))}
 				<!-- AA4: the wait is a statement in the tab's own box: the gate sentence, the one Approve the viewer can give (the tab's destination), Open rollout -->
 				<div data-ad-statement data-ad-wait>
-					<StatementBanner severity={checkingNow ? 'checking' : waitsOnApproval ? 'approval' : 'info'} title={checkingNow ? 'Checking' : waitsOnApproval ? approvalIn(!!stateRow?.needsYou, stateRow ? rowPlaceName(stateRow) : null) : (heldHeadline ?? partsC[0])} message={waitMessage ?? undefined}
+					<StatementBanner severity={checkingNow ? 'checking' : waitsOnApproval ? 'approval' : bannerSeverityOf(appKey)} title={checkingNow ? 'Checking' : waitsOnApproval ? approvalIn(!!stateRow?.needsYou, stateRow ? rowPlaceName(stateRow) : null) : (heldHeadline ?? partsC[0])} message={waitMessage ?? undefined}
 						primary={waitAct ? (approveAct(stateRow ? approvalTarget(stateRow, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(waitAct), icon: CheckOutline, key: 'approve' }) : undefined}
 						secondary={stateRow ? [{ label: 'Open rollout', href: stateRow.href, key: 'open-rollout' }] : []} />
 				</div>

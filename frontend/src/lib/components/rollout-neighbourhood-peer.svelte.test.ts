@@ -51,12 +51,12 @@ describe('Gates peer tile, checkout-api prod-us-east-2 (home-incident)', () => {
 		expect(el?.querySelector('[data-gate-release]')).toBeNull();
 		expect(tileText(new Map([['prod-us-east-2', done]]))).not.toContain('Nothing held');
 	});
-	test('a held peer reads "Waits on <cause>" beside the behind mark, never the passed dot', () => {
+	test('a held peer reads "Held by <cause>" beside the behind mark, never the passed dot', () => {
 		const heldCard = cards.find((c) => c.envName === 'prod-us-east-2' && peerHeldMap(new Map([['x', c]])).get('x')?.held && c.heldCauseLabel)
 			?? cards.find((c) => peerHeldMap(new Map([['x', c]])).get('x')?.held && c.heldCauseLabel)!;
 		const tile = renderTile(new Map([['prod-us-east-2', heldCard]]));
-		// a held predecessor is never drawn held (it does not hold THIS build): line "Waits on <cause>", mark 'behind', never the passed dot
-		expect((tile?.textContent ?? '').replace(/\s+/g, ' ')).toContain('Waits on');
+		// a held predecessor is never drawn held (it does not hold THIS build): line "Held by <cause>", mark 'behind', never the passed dot
+		expect((tile?.textContent ?? '').replace(/\s+/g, ' ')).toContain('Held by');
 		expect(tile?.querySelector('[data-gate-mark]')?.getAttribute('data-gate-mark')).toBe('behind');
 		expect(tile?.querySelector(HELD_GLYPH)).toBeNull();
 	});

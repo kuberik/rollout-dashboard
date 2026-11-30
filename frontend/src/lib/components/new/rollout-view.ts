@@ -1,5 +1,6 @@
 /** r34 rollouts lane: view-model of the Rollouts and Needs-you pages. Facts come ONLY from ./data. */
 import { oldestFirst, newestFirst } from '$lib/instant';
+import { heldBy } from '$lib/view-models/window-words';
 import { causeText, type Cause } from '$lib/view-models/gate-label';
 import { placeLabel, heldCauses, checkClock, approvalScope, actionFor } from './data';
 import type { TRow, GroupKey, HomeState, Step } from './data';
@@ -124,7 +125,7 @@ export function holdWordParts(row: Pick<TRow, 'key' | 'group' | 'word'>, hs: Hom
 	if (row.group !== 'held') return null;
 	const h = heldCauses(hs).find((c) => c.rows.some((r) => r.key === row.key));
 	if (!h || h.cause === 'Held by a rule') return null;
-	return h.parts.map((p, i) => (i === 0 && typeof p === 'string' ? p.replace(/^Waiting/, 'Waits') : p));
+	return h.parts.map((p, i) => (i === 0 && typeof p === 'string' ? heldBy(p) : p));
 }
 
 /* ── r34 v2 RO: the Slipway's facts ─────────────────────────────────────────────────────────────────────────────── */

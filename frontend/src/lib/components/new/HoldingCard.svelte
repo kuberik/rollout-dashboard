@@ -8,6 +8,7 @@
 	 */
 	import { LockOutline, PauseOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
+	import { heldBy } from '$lib/view-models/window-words';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import HeldGlyph from '$lib/components/HeldGlyph.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
@@ -20,7 +21,7 @@
 	let { holds, class: className = '', quiet = false, rollup = '', id = undefined }: { holds: HeldCause[]; class?: string; /** r3-filters: the anchor the old /rollouts?state=held link lands on */ id?: string; /** Environments: the card's rollup in PLACES ("6 held"), the unit the hold callouts above it sum to */ rollup?: string; /** NO LONGER CHANGES ANYTHING (one colouring on every page: held orange on the pause glyph only, no dot clusters); kept so callers type-check. Was: /changes only (budget, "neutral at rest"): no app glyphs, no place dots, grey strip; the cause word and the figure carry the row */ quiet?: boolean } = $props();
 	/** EF6: "Waiting on X" (data.ts) is said "Waits on X" everywhere a row says it; "Waiting for …" keeps its own words. */
 	/* "Waiting on X" reads "Waits on X" here; only the leading plain run is rewritten, a label part is never touched */
-	const waitsParts = (ps: readonly CausePart[]): CausePart[] => ps.map((p, i) => (i === 0 && typeof p === 'string' ? p.replace(/^Waiting on /, 'Waits on ') : p));
+	const waitsParts = (ps: readonly CausePart[]): CausePart[] => ps.map((p, i) => (i === 0 && typeof p === 'string' ? heldBy(p) : p));
 	/* rollouts-11 W20: ONE vocabulary: the rollup counts the same rollouts the Held chip counts ("5 rollouts · 4 causes"); a row names its places ("3 places") */
 	const rollouts = $derived(new Set(holds.flatMap((h) => h.rows.map((r) => r.key))).size);
 	const placesOf = (rows: TRow[]) => rows.reduce((n, r) => n + Math.max(1, r.regions?.length ?? 1), 0);

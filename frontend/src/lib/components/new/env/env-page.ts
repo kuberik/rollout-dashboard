@@ -15,6 +15,7 @@
  *
  * Headline rule (coordinator a): an app's headline state here is the MOST SEVERE state among its places (state-words `mostSevere`).
  */
+import { heldBy } from '$lib/view-models/window-words';
 import { attentionRank } from '$lib/view-models/failure-actions';
 import { inScope } from '../derivation-scope';
 import { toneInk } from '$lib/view-models/state-tone';
@@ -264,7 +265,7 @@ function envPageRaw(hs: HomeState, name: string): EnvPage | null {
 	const gateWord = (x: Inbound): string => {
 		if (!x.reason) return '';
 		if (/^Waiting for approval$/.test(x.reason)) return approvalWord(!!rows.find((r) => r.href === x.href)?.needsYou);
-		return x.reason.replace(/^Waiting on /, 'Waits on ');
+		return heldBy(x.reason);
 	};
 	const arriving: RestRow[] = arrivingIn.map((x) => ({ key: `arr-${x.app}-${x.build}`, app: x.app, href: x.href ?? `/apps/${x.app}`, place: x.from ? `from ${x.from}` : '', rep: false, sentence: gateWord(x), code: x.build, age: '', tier: tierKey, codeFirst: true }));
 
@@ -286,7 +287,7 @@ function envPageRaw(hs: HomeState, name: string): EnvPage | null {
 		});
 		const places = allPlaces.filter((p) => p.app === x.app);
 		const versions = [...new Set(places.map((p) => p.version).filter(Boolean))] as string[];
-		const word = approval ? approvalWord(yours) : (x.reason ?? 'Held').replace(/^Waiting on /, 'Waits on ');
+		const word = approval ? approvalWord(yours) : heldBy(x.reason ?? 'Held');
 		cells.push({
 			key: tierKey, label: tierKey, title: `${tierKey}: ${versions.length > 1 ? `${versions.length} builds across ${places.length} places` : versions[0] ?? ''}`,
 			...(hold ? { mark: { state: approval ? 'approval' : 'held' }, word, wordInk: toneInk(approval ? 'approval' : 'held') } : (versions.length === 1 ? { fact: versions[0], factKind: 'detail' as const } : versions.length ? { fact: `${versions.length} builds`, factKind: 'detail' as const } : {}))
@@ -309,7 +310,7 @@ function envPageRaw(hs: HomeState, name: string): EnvPage | null {
 		const x = t ? inbound(hs, tierKey).find((i) => i.app === app) : null;
 		/* a pin on the failing place refuses the newer build too (pinHoldsBuilds, whatever the place's health) */
 		const pinned = (A.items.find((i) => i.app === app)?.placeList ?? []).some((p) => p.tier === tierKey && (!region || p.label === region) && p.pinned);
-		return t && x ? { build: x.build, from: x.from, hold: t.hold ? (x.reason ?? 'Held').replace(/^Waiting on /, 'Waits on ') : pinned ? HELD_BY_PIN : null } : null;
+		return t && x ? { build: x.build, from: x.from, hold: t.hold ? heldBy(x.reason ?? 'Held') : pinned ? HELD_BY_PIN : null } : null;
 	};
 	/* the same rule for an approval the viewer can give: its Attention card is the app's one card here */
 	const carded = new Set([...failedApps, ...attRows.map((r) => r.app)]);

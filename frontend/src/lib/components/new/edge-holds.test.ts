@@ -35,9 +35,9 @@ describe('item 4 (M20): a closed window and a dependency hold tide-gauge at prod
 			sentence: 'Releases when ledger-core ships a newer version'
 		});
 	});
-	it('appHolds: "Waits on ledger-core in production", no window opening time', () => {
+	it('appHolds: "Held by ledger-core in production", no window opening time', () => {
 		const h = appHolds(appRow('tide-gauge') as never, 'incident');
-		expect(h.map((x) => x.text)).toEqual(['Waits on ledger-core in production']);
+		expect(h.map((x) => x.text)).toEqual(['Held by ledger-core in production']);
 	});
 	it('Home: the approval ask says approving will not deploy until ledger-core clears (not a window)', () => {
 		const ask = asks('tide-gauge').find((e) => e.kind === 'approval')!;
@@ -66,12 +66,12 @@ describe('item 6: door-lock, signal-box, ledger-export', () => {
 		});
 		expect(asks('door-lock')[0].status).toBe('Waits for a deploy window in production');
 	});
-	it('signal-box (gate of unknown kind with an allow-list): held by "a rule", the gate is named by its own name and the allow-list sentence', () => {
+	it('signal-box (gate of unknown kind with an allow-list): held by the gate own name (never "a rule"), named by its own name and the allow-list sentence', () => {
 		const hc = held('signal-box');
-		expect(hc.map((h) => h.cause)).toEqual(['Held by a rule']);
+		expect(hc.map((h) => h.cause)).toEqual(['Held by Manual vet']);
 		expect(hc[0].reason).toBe('rule');
 		expect(appHolds(appRow('signal-box') as never, 'incident').map((x) => x.text)).toEqual([
-			'Held by a rule in production'
+			'Held by Manual vet in production'
 		]);
 		const p = place('signal-box');
 		expect(p.state).toBe('held-by-rule');

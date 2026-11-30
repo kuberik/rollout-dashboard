@@ -8,6 +8,7 @@
  * runs HEALTHY in the tier upstream of it, for a place no approval or rule holds.
  */
 import { uniqueKeyed } from '$lib/unique-keys';
+import { appKeyOf, pillOverride } from '$lib/view-models/app-state-word';
 import { newestFirst } from '$lib/instant';
 import { startOfDayMs } from '$lib/display-time';
 import { approvalWord, failedWord, severity } from '../state-words';
@@ -186,6 +187,10 @@ export function placesInPillState(places: PlaceHold[], build: string, pill: stri
 	const want = (p: PlaceHold) =>
 		word === 'FAILED' || word === 'FAILING'
 			? p.state === 'failed'
+			: word === 'HELD'
+			? p.state === 'held-by-rule'
+			: word === 'WAITING'
+			? p.state === 'awaiting-approval'
 			: word === 'PAUSED'
 			? p.state === 'checking' && p.bakePaused
 			: word === 'CHECKING'
@@ -368,6 +373,9 @@ export function pillOf<T extends { tier: string; state: string; label: string; h
 	const t = tabPill({ href: place.href });
 	const c = rolloutStateChip('Succeeded');
 	const p = scenarioPill(t, scenario, place.state, { word: c.label.toUpperCase(), role: c.role });
+	/* the app's worst place speaks (view-models/app-state-word.ts): a held app reads HELD, never DEPLOYED or CHECKING, on the pill as on the card */
+	const o = pillOverride(appKeyOf(places));
+	if (o && !(p.word === 'FAILED' || p.word === 'FAILING')) return { word: o.word, role: o.role, place };
 	return { word: p.word, role: p.role, place }; // apps-13 AL4: the tab's own colour for the word (no invented neutral DEPLOYED)
 }
 

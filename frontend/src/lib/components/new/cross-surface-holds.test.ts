@@ -37,14 +37,14 @@ describe('a deploy window is named one way on every surface', () => {
 			expect(g?.name, 'the Holding card names the window the same way').toBe('Business Hours Only');
 		});
 	});
-	it('unnamed: the row, the held causes and the banner say "Waits for the deploy window", never "Held by Gate" or "Held by a rule"', () => {
+	it('unnamed: the row, the held causes and the banner say "Held by the deploy window", never "Held by Gate" or "Held by a rule"', () => {
 		withGates([window_()], () => {
 			const row = prodRow();
 			const s = sentenceOf(row, 'incident')[0];
-			expect(s).toMatch(/^Waits for the deploy window/);
+			expect(s).toMatch(/^Held by the deploy window/);
 			expect(s).not.toMatch(/Held by (Gate|a rule)/);
-			expect(heldCauses('incident').find((c) => c.rows.some((r) => r.href === row.href))?.cause).toBe('Waits for the deploy window');
-			expect(appHolds({ app: 'payments-core', holdCauses: [] }, 'incident').some((h) => /^Waits for the deploy window in /.test(h.text))).toBe(true);
+			expect(heldCauses('incident').find((c) => c.rows.some((r) => r.href === row.href))?.cause).toBe('Held by the deploy window');
+			expect(appHolds({ app: 'payments-core', holdCauses: [] }, 'incident').some((h) => /^Held by the deploy window in /.test(h.text))).toBe(true);
 			expect(gatesOf('payments-core', 'incident').find((x) => x.kind === 'schedule')?.name).toBe('Deploy window');
 		});
 	});
@@ -69,10 +69,10 @@ describe('a deploy window is named one way on every surface', () => {
 
 describe('the Apps list lead', () => {
 	it('is the hold in its own words, never wrapped in "Waiting on" again', () => {
-		expect(holdLead('Waits on payments-svc in 2 prod regions')).toBe('Waiting on payments-svc');
+		expect(holdLead('Held by payments-svc in 2 prod regions')).toBe('Held by payments-svc');
 		expect(holdLead('Held by Business Hours Only in dev')).toBe('Held by Business Hours Only');
 		expect(holdLead('Held by Business Hours Only in eu-west and us-east · opens Mon 09:00 UTC')).toBe('Held by Business Hours Only');
-		expect(holdLead('Waits for the deploy window in prod')).toBe('Waits for the deploy window');
+		expect(holdLead('Held by the deploy window in prod')).toBe('Held by the deploy window');
 		expect(holdLead('Integration tests in staging')).toBe('Waiting on Integration tests');
 	});
 });
