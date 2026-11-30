@@ -40,12 +40,16 @@ export type AskItem = {
 /** `mark` is the StatusMark state of the row: failing, held by a rule, waiting on an approval, or moving (QA #6: an approval-held or moving rollout must show on Home even when it is not the viewer's ask). */
 export type FleetTrouble = { key: string; app: string; failing: boolean; mark: 'failed' | 'held' | 'approval' | 'deploying' | 'checking'; word: 'Failing' | 'Failed' | 'Held' | 'Waiting for approval' | 'Needs your approval' | 'Deploying' | 'Checking' | 'Paused'; href: string; places: { tier: string; place: string }[]; /** a failed row whose every failed place has its checks OK again: the ring, not the solid disc */ recovered?: boolean };
 export type FleetDeploy = { key: string; app: string; tier: string; place: string; at: string; age: string; failing: boolean; href: string; /** the app's failed places all have their checks OK again: the ring, not the solid disc */ recovered?: boolean };
+/** The Home banner (the rail's Fleet card folded into one statement): `live` apps failing now; `apps` every failed app, live first, each with its rollout and its failing check (the Details row). */
+export type FleetBanner = { live: number; apps: { app: string; href: string; tier: string; recovered: boolean; reason: string | null }[] };
 export type HomePage = {
 	asks: AskItem[];
 	asksRollup: Rollup;
 	repos: { repo: string; href: string; card: RepoCardModel }[];
 	landedToday: { count: number; title: string; href: string } | null;
 	fleet: { trouble: FleetTrouble[]; deploys: FleetDeploy[] };
+	/** ship-home 2026-11-30 (no rail): the fleet's failing apps that are not the viewer's, drawn as the page's one banner; null when none */
+	banner: FleetBanner | null;
 	counts: { failing: number; toApprove: number };
 	/** nothing needs the viewer: the calm state */
 	calm: boolean;
@@ -145,6 +149,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	/* Fleet: what is going on elsewhere = failing / held / approval-waiting / moving rollouts that are not the viewer's and not an ask, one per app + state */
 	const mineKeys = new Set(mineP.map((p) => p.ride.row?.key).filter((k): k is string => !!k));
 	const by = new Map<string, FleetTrouble & { since: string }>();
+	const reasons = new Map<string, string | null>(); /* app -> its first failed row's check: message (the banner's Details) */
 	const heldRegions = new Map<string, Map<string, string[]>>(); /* app -> tier -> the regions its held rows name */
 	for (const r of R.rows) {
 		if ((r.group !== 'failed' && r.group !== 'held' && r.group !== 'approval' && r.group !== 'moving') || askKeys.has(r.key) || mineKeys.has(r.key)) continue;
@@ -156,6 +161,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 			: r.group === 'approval' ? { mark: 'approval' as const, word: approvalWord(false) as FleetTrouble['word'] }
 			: r.state === 'checking' ? (r.paused ? { mark: 'held' as const, word: 'Paused' as const } : { mark: 'checking' as const, word: 'Checking' as const }) : { mark: 'deploying' as const, word: 'Deploying' as const };
 		const x = by.get(k) ?? { key: k, app: r.app, failing: failedRow, recovered: failedRow && !!r.failure?.recovered, ...kind, href: r.href, places: [] as FleetTrouble['places'], since: r.since ?? '' };
+		if (failedRow && !reasons.has(r.app)) reasons.set(r.app, r.failure ? [r.failure.check, r.failure.message || r.failure.line].filter(Boolean).join(': ') || null : null);
 		if (failedRow && !r.failure?.recovered) { x.word = 'Failing'; x.recovered = false; } /* one live failure among the app's failed places makes the row Failing */
 		x.places.push({ tier: r.tier, place });
 		x.since = earliest([x.since, r.since]) ?? '';
@@ -167,6 +173,11 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	/* a held app's prod chip says the same count the Apps tile, the app page and the rollout page say: "3 of 5 regions" (every cause and the pin once), not the rows' own region count */
 	for (const x of by.values()) if (x.mark === 'held') { const ph = heldRegionsPhrase(x.app, hs); const pr = x.places.find((q) => q.tier === 'prod'); if (ph && pr) pr.place = ph; }
 	const trouble = [...by.values()].sort((a, b) => TROUBLE_ORDER(a.mark) - TROUBLE_ORDER(b.mark) || Number(!!a.recovered) - Number(!!b.recovered) || oldestFirst(a.since, b.since)).map(({ since: _s, ...t }) => t);
+
+	const failedT = trouble.filter((t) => t.mark === 'failed');
+	const banner: FleetBanner | null = failedT.length
+		? { live: failedT.filter((t) => !t.recovered).length, apps: failedT.map((t) => ({ app: t.app, href: t.href, tier: t.places[0]?.tier ?? '', recovered: !!t.recovered, reason: reasons.get(t.app) ?? null })) }
+		: null;
 
 	const failingApps = new Set(R.rows.filter((r) => r.group === 'failed').map((r) => r.app));
 	const recoveredApps = new Set([...failingApps].filter((a) => R.rows.every((r) => r.app !== a || r.group !== 'failed' || !!r.failure?.recovered)));
@@ -192,6 +203,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 		asksRollup: asksRollupOf(failing, recovered, toApprove),
 		repos, landedToday,
 		fleet: { trouble, deploys },
+		banner,
 		counts: { failing, toApprove },
 		calm: !asks.length
 	};

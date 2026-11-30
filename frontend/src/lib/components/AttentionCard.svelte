@@ -44,6 +44,7 @@
 		id,
 		lead = false,
 		compact = false,
+		row = false,
 		drawing,
 		meter,
 		approve = null,
@@ -62,6 +63,10 @@
 		/** the band's lead card: figure at the large step */
 		lead?: boolean;
 		compact?: boolean;
+		/** ship-home 2026-11-30: one ROW of a titled list Card (Home's Attention, one focal column): mark column · title 18/600 over one meta line
+		 *  (app, person, tier, word, age) and the fact, the actions centred on the right; no border of its own (the Card draws it). Below 560px of the
+		 *  row the actions take their own full-width row. Reference: the film's Gates "Release approval" moment and batch-1 home r7. */
+		row?: boolean;
 		/** the object's environment row (PromotionLane, neutral) */
 		drawing?: Snippet;
 		/** a drawing under the figure in place of the threshold gauge */
@@ -182,6 +187,28 @@
 	{/if}
 {/snippet}
 
+{#if row}
+<article class="ac ac-row relative min-w-0 hover:bg-hover {className}" data-item data-state={model.state} data-variant="row">
+	<a {href} class="absolute inset-0 z-0" aria-label={label}></a>
+	<div class="ac-r">
+		<span class="ac-r-mark inline-grid h-4 w-4 place-items-center"><StatusMark state={failed ? 'failed' : 'approval'} recovered={failed && model.recovered} /></span>
+		<div class="flex min-w-0 flex-col gap-1.5">
+			<h3 class="ac-title [overflow-wrap:anywhere] text-fg">{model.title || id.title || id.name}</h3>
+			<div class="t-meta flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-fg-muted" data-identity>
+				<span class="inline-flex items-center gap-1.5"><AppGlyph name={id.name} size={16} class="shrink-0" /><b class="font-medium text-fg">{id.name}</b></span>
+				{#if id.ref}<span class="t-code text-fg-subtle">{id.ref}</span>{/if}
+				{#if id.person && !id.you}<span class="inline-flex items-center gap-1.5"><Avatar name={id.person} size={16} /><span>{id.person}</span></span>{/if}
+				{#if model.tier}<Chip role="env" theme={envTheme(model.tier)} label={tierLabel} wide />{/if}
+				<!-- the state word is the mark's and the Card rollup's ("1 to approve", "1 failing"): said once; the row keeps only its age -->
+				{#if forAge}<span class="whitespace-nowrap tabular-nums text-fg-subtle" data-age>{forAge}</span>{/if}
+			</div>
+			{@render factLine('t-body flex items-baseline gap-2 text-fg-muted')}
+			{@render noteLine()}
+		</div>
+		{@render actions()}
+	</div>
+</article>
+{:else}
 <article class="ac relative flex min-w-0 flex-col rounded-md border border-line bg-surface {className}" class:ac-lead={lead} data-item data-state={model.state} data-variant={fig ? (compact ? 'figure-compact' : 'figure') : compact ? 'compact' : 'title'}>
 	<a {href} class="absolute inset-0 z-0 rounded-md" aria-label={label}></a>
 	{#if fig}
@@ -221,6 +248,7 @@
 		</div>
 	{/if}
 </article>
+{/if}
 
 <style>
 	.ac { container-type: inline-size; }
@@ -228,6 +256,14 @@
 	@container (max-width: 520px) {
 		.ac-foot { flex-direction: column; align-items: stretch; }
 		.ac-foot .ac-act { width: 100%; }
+	}
+	/* ship-home row: [16px mark] [body] [actions], the actions centred on the body; narrow rows put them on their own line under the body */
+	.ac-r { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 12px; align-items: center; padding: 16px; }
+	.ac-r-mark { align-self: start; margin-top: 5px; }
+	.ac-row .ac-act { margin-top: 0; flex-direction: row-reverse; justify-content: flex-start; }
+	@container (max-width: 560px) {
+		.ac-r { grid-template-columns: 16px minmax(0, 1fr); }
+		.ac-row .ac-act { grid-column: 2 / -1; flex-direction: row; }
 	}
 	.ac-fig { font-size: 32px; line-height: 40px; }
 	.ac-fig--lead { font-size: 40px; line-height: 48px; }
