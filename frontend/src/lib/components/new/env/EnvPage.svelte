@@ -81,11 +81,11 @@
 		{#if P.attention.length}
 			<section id="attention" data-section="attention">
 				<SectionHeader title="Attention" icon={InboxOutline} rollup={P.attentionRollup} />
-				<AttentionBand count={P.attention.length} cols={3}>
+				<AttentionBand count={P.attention.length} cols={P.attention.length >= 3 ? 3 : 2}>
 					{#each P.attention as a (a.key)}
 						{@const act = a.failed ? null : a.href}
 						<div class="contents" data-truth-kind="attention" data-truth-app={a.app} data-truth-href={a.href} data-truth-group={a.failed ? 'failed' : 'approval'} {...truthAttrs(a.row)}>
-							<AttentionCard model={a.model} href={a.href} id={a.id} rollbackHref={a.rollbackHref ?? undefined} retryHref={a.href} openHref={a.href} approve={a.failed ? null : approvalTarget(a.row, hs)} approveFallbackHref={act ?? undefined} note={a.newer ? newerNote(a.newer) : undefined} quiet={!!b} />
+							<AttentionCard model={a.model} href={a.href} id={a.id} rollbackHref={a.rollbackHref ?? undefined} retryHref={a.href} openHref={a.href} approve={a.failed ? null : approvalTarget(a.row, hs)} approveFallbackHref={act ?? undefined} note={a.newer ? newerNote(a.newer) : undefined} quiet={!!b} appLead />
 						</div>
 					{/each}
 				</AttentionBand>
@@ -146,7 +146,7 @@
 
 <style>
 	section { scroll-margin-top: 16px; }
-	.ap-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-rows: auto; align-items: start; min-width: 0; }
+	.ap-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-rows: auto; align-items: stretch; min-width: 0; }
 	@media (max-width: 639.98px) { .ap-grid { gap: 12px; } }
 	.instep { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 16px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); }
 	.instep-a { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg-muted); }

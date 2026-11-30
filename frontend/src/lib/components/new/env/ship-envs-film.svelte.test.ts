@@ -46,3 +46,33 @@ describe('gangway tile footer', () => {
 		expect(foot.querySelector('.truncate')).toBeNull();
 	});
 });
+
+describe('environments review fixes (ship-envs AD r1)', () => {
+	const tile = { key: 'prod', name: 'Production', href: '/envs/prod', places: 2, apps: 2, failing: 0, waiting: 0, yours: 0, moving: 0, rest: 2,
+		mark: 'rest', lead: { text: 'All 2 healthy', ink: 'muted' }, parts: [], calm: true, label: 'prod', arriving: { builds: 0, apps: [] },
+		last: { app: 'a-very-long-application-name-that-must-wrap', build: 'abc', age: '4m', word: null, you: false, author: null, href: '/x' },
+		regions: { cells: [], healthy: 12, held: null, waiting: { regions: 4, because: 'waiting for us-east-1' } } } as unknown as Tile;
+	it('the waiting fold comes before the healthy fold, and the footer keeps its label', () => {
+		const { container } = render(EnvTile, { tile });
+		const folds = [...container.querySelectorAll('.et-region.more')].map((e) => e.textContent ?? '');
+		expect(folds[0]).toContain('waiting');
+		expect(folds[1]).toContain('healthy');
+		expect(container.querySelector('.et-lbl')?.textContent).toBe('Last deploy');
+	});
+});
+
+describe('env page review fixes (ship-envs AD r1)', () => {
+	it('appLead: the card leads with the app at name size, the commit title under it, whole', () => {
+		const model = attentionModel({ state: 'failed', age: '5h', tier: 'prod', title: 'Fix stale totals after a coupon is removed from the basket page' });
+		const { container } = render(AttentionCard, { props: { model, href: '/x', id: { name: 'catalog-sync' }, appLead: true } as never });
+		expect(container.querySelector('[data-app-lead]')?.textContent).toContain('catalog-sync');
+		expect(container.querySelector('.ac-title')).toBeNull();
+		expect(container.textContent).toContain('Fix stale totals after a coupon is removed from the basket page');
+	});
+	it('without appLead the card keeps the commit title as its headline', () => {
+		const model = attentionModel({ state: 'failed', age: '5h', tier: 'prod', title: 'Fix it' });
+		const { container } = render(AttentionCard, { props: { model, href: '/x', id: { name: 'catalog-sync' } } as never });
+		expect(container.querySelector('[data-app-lead]')).toBeNull();
+		expect(container.querySelector('.ac-title')?.textContent).toBe('Fix it');
+	});
+});

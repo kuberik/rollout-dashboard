@@ -29,7 +29,7 @@
 			{#if row.place}<span class="dr-pl t-meta">{row.place}</span>{/if}
 		</div>
 		<p class="dr-what">
-			{#if row.kind === 'failed'}<span class="dr-w {over ? TONE.recovered.ink : 'text-danger'}" data-word>{failedWord(over)}</span>{:else if row.kind === 'rolledBack'}<span class="dr-w">Rolled back</span>{/if}
+			{#if row.kind === 'failed'}<span class="dr-w {over ? TONE.recovered.ink : 'text-danger'}" data-word>{failedWord(over)}</span>{:else if row.kind === 'rolledBack'}<span class="dr-w {TONE.stuck.ink}" data-word>Rolled back</span>{/if}
 			{#if row.title}{row.title}<span class="dr-ref t-code-sm">{row.build}</span>{:else}{#if row.kind === 'deploy'}<span class="dr-w">Build</span>{/if}<span class="dr-ref first t-code-sm">{row.build}</span>{/if}{#if row.mark}<span class="dr-man"><DeployMark mark={row.mark} /></span>{/if}
 		</p>
 		<span class="dr-who t-meta">{row.who}</span>

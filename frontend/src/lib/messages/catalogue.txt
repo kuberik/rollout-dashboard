@@ -960,6 +960,7 @@ lib/components/new/environments-page.ts	code	… held · … failed the bake
 lib/components/new/environments-page.ts	code	… waiting
 lib/components/new/environments-page.ts	code	… waiting for …
 lib/components/new/environments-page.ts	code	…: …, … waiting, … …, … healthy
+lib/components/new/environments-page.ts	code	1 healthy
 lib/components/new/environments-page.ts	code	All … healthy
 lib/components/new/environments-page.ts	code	in progress
 lib/components/new/environments-page.ts	code	rolled back
