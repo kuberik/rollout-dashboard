@@ -5,7 +5,6 @@ import { failedHere, liveOf } from './failed-builds';
 import { installLiveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { fixtureSource } from '$lib/components/home/sketch/home-data';
 import { inbound, isArriving, placesOf } from '$lib/components/new/data';
-import { environmentsPage } from '$lib/components/new/environments-page';
 
 /**
  * batch4 #1. checkout-api 4.46.0-46 failed its bake in prod wave 1 (us-east-1), was rolled back to 4.45.0-45 and pinned; the release candidate
@@ -60,7 +59,7 @@ describe("History's 'N behind' ignores a failed, rolled-back build", () => {
 
 describe('Environments: a failed, rolled-back build is not arriving', () => {
 	afterEach(() => installLiveSource(null));
-	it('billing-api: prod runs b17b002, b17b003 failed there and was rolled back: no inbound, tile counts 0 for it', () => {
+	it('billing-api: prod runs b17b002, b17b003 failed there and was rolled back: no inbound', () => {
 		const fx = fixtureSource();
 		const before = inbound('incident', 'prod').find((x) => x.app === 'billing-api');
 		expect(before && isArriving(before), 'fixture: billing-api b17b003 arrives in prod').toBe(true);
@@ -74,9 +73,6 @@ describe('Environments: a failed, rolled-back build is not arriving', () => {
 		});
 		installLiveSource({ ...fx, rollouts } as any);
 		expect(inbound('incident', 'prod').find((x) => x.app === 'billing-api')).toBeUndefined();
-		const after = environmentsPage('incident');
-		const prod = after.prod!;
-		expect(prod.arriving.builds).toBe(inbound('incident', 'prod').filter(isArriving).length);
 	});
 });
 

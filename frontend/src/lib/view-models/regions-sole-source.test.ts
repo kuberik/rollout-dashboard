@@ -4,7 +4,7 @@ import { failedLiveLabel } from './fleet-facts';
 
 /* QA #10: "regions" are SITES. These surfaces were fixed to take their count from regions.ts (siteCount / regionsPhrase) and must not
    grow a hand-rolled `${n} regions` again. (The older data-model surfaces still derive their count from a row's region labels.) */
-const FIXED = ['lib/components/new/home-page.ts', 'lib/components/PromotionLane.svelte', 'lib/components/new/app/AppDetail.svelte', 'lib/components/new/environments-page.ts', 'lib/view-models/fleet-facts.ts'];
+const FIXED = ['lib/components/new/home-page.ts', 'lib/components/PromotionLane.svelte', 'lib/components/new/app/AppDetail.svelte', 'lib/view-models/fleet-facts.ts'];
 describe('region counts come from regions.ts', () => {
 	for (const f of FIXED) it(f, () => {
 		const src = readFileSync(`src/${f}`, 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));
