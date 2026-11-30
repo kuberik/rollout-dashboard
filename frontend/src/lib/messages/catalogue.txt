@@ -767,18 +767,12 @@ lib/components/new/change-view.ts	code	Waits for
 lib/components/new/change-view.ts	code	Waits on
 lib/components/new/change/ChangeDetail.svelte	text	… … ago
 lib/components/new/change/ChangeDetail.svelte	text	… (merged by … )
-lib/components/new/change/ChangeDetail.svelte	text	… of …
-lib/components/new/change/ChangeDetail.svelte	verdict	… since …
-lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
 lib/components/new/change/ChangeDetail.svelte	code	Deployment failed in … · …
-lib/components/new/change/ChangeDetail.svelte	text	none running yet
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
-lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
 lib/components/new/change/ChangeDetail.svelte	code	Waiting for approval
-lib/components/new/change/ChangeDetail.svelte	aria-label	What holds this change and what happened to it
 lib/components/new/change/ChangeHistory.svelte	verdict	… events
 lib/components/new/change/ChangeHistory.svelte	code	CI run
 lib/components/new/change/ChangeHistory.svelte	code	Pull request
@@ -810,7 +804,6 @@ lib/components/new/change/detail-model.ts	code	and $1
 lib/components/new/change/detail-model.ts	code	Checking in …
 lib/components/new/change/detail-model.ts	code	Deployed in …
 lib/components/new/change/detail-model.ts	code	Deployed in ${prod.length === 1 ? prod[0].label :
-lib/components/new/change/detail-model.ts	code	Deployed to …
 lib/components/new/change/detail-model.ts	code	Deploying to …
 lib/components/new/change/detail-model.ts	code	Failing in ……
 lib/components/new/change/detail-model.ts	code	Final check
@@ -826,7 +819,6 @@ lib/components/new/change/detail-model.ts	code	on the newest
 lib/components/new/change/detail-model.ts	code	prod · …
 lib/components/new/change/detail-model.ts	code	Rolled back to
 lib/components/new/change/detail-model.ts	code	Waiting for approval
-lib/components/new/change/detail-model.ts	code	wave …
 lib/components/new/change/detail-model.ts	code	Wave … …
 lib/components/new/change/detail-model.ts	code	Wave … deployed
 lib/components/new/changes-page.ts	code	… to approve
@@ -837,12 +829,10 @@ lib/components/new/changes-plumb.ts	code	Deploying to …
 lib/components/new/changes-plumb.ts	code	Held before …
 lib/components/new/changes-plumb.ts	code	Needs your approval for …
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
-lib/components/new/Changes.svelte	text	By repo
 lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
-lib/components/new/ChangesPlumb.svelte	text	… services
-lib/components/new/ChangesPlumb.svelte	text	· none
+lib/components/new/ChangesPlumb.svelte	text	… … services
 lib/components/new/ChangesPlumb.svelte	title	at this stop
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
@@ -2139,22 +2129,18 @@ routes/+error.svelte	code	Nothing in the dashboard answers to this address. It m
 routes/+error.svelte	headline	This address does not exist
 routes/+layout.svelte	code	(min-width: 640px)
 routes/+layout.svelte	text	Skip to main content
-routes/activity/+page.svelte	code	, and … more
-routes/activity/+page.svelte	code	… · … ago
 routes/activity/+page.svelte	code	… · … failed, resolved
 routes/activity/+page.svelte	code	… · … rolled back
 routes/activity/+page.svelte	code	… · … still going
 routes/activity/+page.svelte	code	… · all fine
-routes/activity/+page.svelte	text	… deploy …
 routes/activity/+page.svelte	code	… deploy…
 routes/activity/+page.svelte	code	… deploys failed
-routes/activity/+page.svelte	code	… of … unresolved
-routes/activity/+page.svelte	code	… tier…
-routes/activity/+page.svelte	code	…… failed …, on ….
+routes/activity/+page.svelte	code	…, on ….
+routes/activity/+page.svelte	code	…… ago · …
+routes/activity/+page.svelte	code	…… failed
 routes/activity/+page.svelte	code	…… failed on …
 routes/activity/+page.svelte	code	…… rolled back to …
-routes/activity/+page.svelte	code	…% of deploys
-routes/activity/+page.svelte	code	A deploy failed
+routes/activity/+page.svelte	text	+ … more
 routes/activity/+page.svelte	code	all time
 routes/activity/+page.svelte	code	at least … deploy…
 routes/activity/+page.svelte	text	Clear “ … ”
@@ -2164,10 +2150,8 @@ routes/activity/+page.svelte	text	Every version a rollout puts live shows up her
 routes/activity/+page.svelte	label	In flight
 routes/activity/+page.svelte	code	In the last hour
 routes/activity/+page.svelte	label	Median to prod
-routes/activity/+page.svelte	text	Most active
 routes/activity/+page.svelte	text	Nothing has deployed yet
 routes/activity/+page.svelte	text	Open rollout ›
-routes/activity/+page.svelte	code	Press Failed below to see all ….
 routes/activity/+page.svelte	label	Rolled back
 routes/activity/+page.svelte	label	Search deploys
 routes/activity/+page.svelte	placeholder	Search deploys or filter
@@ -2183,7 +2167,6 @@ routes/activity/+page.svelte	code	the last 6 hours
 routes/activity/+page.svelte	code	the last 7 days
 routes/activity/+page.svelte	code	the last day
 routes/activity/+page.svelte	code	the last hour
-routes/activity/+page.svelte	title	This window
 routes/activity/+page.svelte	label	Time range
 routes/activity/+page.svelte	text	Try widening the window, or clearing one filter at a time.
 routes/activity/+page.svelte	code	vs … …
@@ -2216,27 +2199,18 @@ routes/dependencies/+page.svelte	text	Open … ›
 routes/dependencies/+page.svelte	code	Waiting until ….
 routes/dependencies/+page.svelte	code	waits for …
 routes/envs/[name]/+page.svelte	headline	This environment does not exist
-routes/namespaces/[name]/+page.svelte	text	… … · … deploying now … … · last deploy … … …
-routes/namespaces/[name]/+page.svelte	text	… … rollout … … ·
-routes/namespaces/[name]/+page.svelte	text	… deploy …
-routes/namespaces/[name]/+page.svelte	code	… deploying now
-routes/namespaces/[name]/+page.svelte	text	… failed … · was
-routes/namespaces/[name]/+page.svelte	text	… failing
-routes/namespaces/[name]/+page.svelte	code	… next
-routes/namespaces/[name]/+page.svelte	code	… of … failing
-routes/namespaces/[name]/+page.svelte	code	… of … held
-routes/namespaces/[name]/+page.svelte	verdict	… of … newest
-routes/namespaces/[name]/+page.svelte	code	all … deployed cleanly
+routes/namespaces/[name]/+page.svelte	code	… deploying
+routes/namespaces/[name]/+page.svelte	code	… failing
+routes/namespaces/[name]/+page.svelte	code	… held
+routes/namespaces/[name]/+page.svelte	text	… rollout …
+routes/namespaces/[name]/+page.svelte	code	All deployed
 routes/namespaces/[name]/+page.svelte	text	Back to rollouts
-routes/namespaces/[name]/+page.svelte	verdictTitle	Counts the last deploy of every rollout in this namespace
+routes/namespaces/[name]/+page.svelte	text	last deploy …
 routes/namespaces/[name]/+page.svelte	text	Namespace not found
-routes/namespaces/[name]/+page.svelte	text	never deployed
 routes/namespaces/[name]/+page.svelte	text	No rollouts in namespace
-routes/namespaces/[name]/+page.svelte	title	Recent activity
-routes/namespaces/[name]/+page.svelte	verdictTitle	Rollouts in this namespace running the newest build their own release list offers them
-routes/namespaces/[name]/+page.svelte	text	Show … more rollout …
-routes/namespaces/[name]/+page.svelte	title	This app has never deployed here
-routes/namespaces/[name]/+page.svelte	text	View all activity
+routes/namespaces/[name]/+page.svelte	text	Show … more
+routes/namespaces/[name]/ns-row.ts	code	Not deployed
+routes/namespaces/[name]/ns-row.ts	code	Rolled back
 routes/rollouts/[cluster]/[namespace]/[name]/+layout.svelte	label	Rollout sections
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	… : no versions to choose from
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	… · Check restarted

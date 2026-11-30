@@ -33,8 +33,10 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		stub();
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
-		await waitFor(() => expect(rollups()[0]).toContain('failed'), { timeout: 10_000 });
-		for (const r of [...document.querySelectorAll('[data-rollup]')].slice(0, 2)) {
+		await waitFor(() => expect(rollups()[1]).toContain('failed'), { timeout: 10_000 });
+		// the banner owns the adverse count: the Deploys header says only the count, the day card inks the failing part
+		expect(rollups()[0]).toBe('214 deploys');
+		for (const r of [...document.querySelectorAll('[data-rollup]')].slice(1, 2)) {
 			expect(part(r, /\d+ failing/).className).toContain('text-danger');
 			expect(part(r, /\d+ failed/).className).not.toContain('text-danger');
 		}
@@ -43,7 +45,7 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		stub();
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
-		await waitFor(() => expect(rollups()[0]).toContain('failed'), { timeout: 10_000 });
+		await waitFor(() => expect(rollups()[1]).toContain('failed'), { timeout: 10_000 });
 		const verb = (app: string) => [...document.querySelectorAll('.fr-in')].filter((r) => r.querySelector('.fr-nm')?.textContent === app).map((r) => r.querySelector('.fr-v')!).find((v) => v.textContent === 'failed its health check');
 		for (const app of ['catalog-api', 'search-indexer']) {
 			expect(verb(app)).toBeTruthy();
@@ -73,8 +75,8 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		stub({ fail: true });
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
-		await waitFor(() => expect(rollups()[0]).toContain('failing'), { timeout: 10_000 });
-		expect(rollups()[0]).not.toContain(' failed');
+		await waitFor(() => expect(rollups()[1]).toContain('failing'), { timeout: 10_000 });
+		expect(rollups()[1]).not.toContain(' failed');
 		const rows = failedVerbs();
 		expect(rows.length).toBeGreaterThan(0);
 		for (const v of rows) expect(v.className).toContain('text-danger');
@@ -83,7 +85,7 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		stub();
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
-		await waitFor(() => expect(rollups()[0]).toContain('failed'), { timeout: 10_000 });
+		await waitFor(() => expect(rollups()[1]).toContain('failed'), { timeout: 10_000 });
 		const chipOf = (app: string) => {
 			const row = [...document.querySelectorAll('.fr-in')].find((r) => r.querySelector('.fr-nm')?.textContent === app && r.querySelector('.fr-v')?.textContent === 'failed its health check')!;
 			return row.querySelector('.fr-mk span.rounded-full')!.className;

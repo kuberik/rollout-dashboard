@@ -80,16 +80,6 @@
 			{#if P.mine.length || P.rest.length}
 				<div class="flex min-w-0 flex-col gap-3">
 					<ChangesPlumb state={hs} />
-					{#if P.mine.length}
-						<details class="cr-fold" id="by-repo" data-group="By repo">
-							<summary class="btn btn-secondary t-ui-sm">By repo <span class="tabular-nums text-fg-subtle">· {P.mine.length} {P.mine.length === 1 ? 'repo' : 'repos'}</span></summary>
-							<div class="pt-3">
-								<RepoGrid>
-									{#each P.mine as r (r.repo)}<RepoCard model={r.card} href={r.href} />{/each}
-								</RepoGrid>
-							</div>
-						</details>
-					{/if}
 				</div>
 			{:else}
 				<div class="empty" data-list-empty data-github-absence={ab?.kind}>
@@ -121,9 +111,6 @@
 
 <style>
 	section { scroll-margin-top: 16px; }
-	/* By repo: the repo-card grid folded under the line; the fold is the kit's secondary button */
-	.cr-fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-	.cr-fold > summary::-webkit-details-marker { display: none; }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 </style>

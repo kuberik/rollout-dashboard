@@ -22,3 +22,14 @@ it('spread: a failing service leads', () => {
 	expect(spreadOf([S('a', 'prod', 'landed', true), S('b', 'staging', 'failed'), S('c', 'dev', 'checking')])).toMatchObject({ col: 'dev', state: 'failed', service: 'b', inLast: 1 });
 	expect(spreadOf([S('a', 'prod', 'landed', true), S('b', 'prod', 'landed', true)])).toMatchObject({ col: 'prod', inLast: 2 });
 });
+
+import { spreadOf as spreadOfIdle } from './service-spread';
+/* ship-feeds R1-DES-1: an idle service (deployed at its stop, nothing moving, not done) is never named over one really checking */
+it('prefers a checking service over an idle one further along', () => {
+		const base = { next: null, since: 1, href: null, done: false };
+		const s = spreadOfIdle([
+			{ ...base, app: 'indexer', tier: 'dev', state: 'checking', idle: true },
+			{ ...base, app: 'worker', tier: 'dev', state: 'checking' }
+		]);
+		expect(s.service).toBe('worker');
+});

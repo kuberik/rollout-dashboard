@@ -429,7 +429,6 @@ export function spineOf(c: TChange, scenario: HomeState, places: Place[]): Ev[] 
 	for (const [gk, g] of groups) {
 		const mv = g.items.find((x) => x.moving && !x.checking) ?? g.items.find((x) => x.moving);
 		const done = g.items.filter((x) => !x.moving);
-		const where = g.wave != null ? `wave ${g.wave}` : g.tier;
 		const evPlaces = g.items.map((x) => ({ label: x.label, tier: g.tier, href: x.href }));
 		/* QA strip r1 (3): a wave with a finished site still says production was reached, whatever its other sites are doing */
 		const reachedHere = !!prodFirst && g.tier === 'prod' && done.some((x) => x.href === prodFirst!.href);
@@ -440,7 +439,7 @@ export function spineOf(c: TChange, scenario: HomeState, places: Place[]): Ev[] 
 		} else {
 			const last = done.reduce((a, b) => (oldestFirst(a.at, b.at) < 0 ? b : a));
 			const reached = !!prodFirst && g.tier === 'prod' && done.some((x) => x.href === prodFirst!.href);
-			out.push({ key: `deployed|${gk}`, kind: 'deployed', app: g.app, build: last.build, place: last.label, places: evPlaces, tier: g.tier, wave: g.wave, at: last.at, who: done.every((x) => x.who === last.who) ? last.who : null, words: g.wave != null ? `Wave ${g.wave} deployed` : `Deployed to ${where}`, href: last.href, ...(reached && prodFirst ? { reachedProd: prodFirst.at } : {}) });
+			out.push({ key: `deployed|${gk}`, kind: 'deployed', app: g.app, build: last.build, place: last.label, places: evPlaces, tier: g.tier, wave: g.wave, at: last.at, who: done.every((x) => x.who === last.who) ? last.who : null, words: g.wave != null ? `Wave ${g.wave} deployed` : 'Deployed' /* ship-feeds: the env chip beside it names the tier; never "Deployed to dev DEV" */, href: last.href, ...(reached && prodFirst ? { reachedProd: prodFirst.at } : {}) });
 		}
 	}
 	/* RELEASED: the build that first carried the change in each app was released (created in the catalogue) after the merge; only when the data has that instant */

@@ -60,7 +60,7 @@ describe('change detail model (one model with the Changes list)', () => {
 			const deploys = ev.filter((e) => e.kind === 'deployed' || e.kind === 'moving');
 			/* one event per (app, tier, wave): never two events for one tier or wave */
 			expect(new Set(deploys.map((e) => `${e.app}|${e.tier}|${e.wave ?? 0}`)).size).toBe(deploys.length);
-			expect(deploys.every((e) => /^(Deployed to \w+|Wave \d+ (deployed|checking|deploying)|Checking|Deploying)$/.test(e.words))).toBe(true);
+			expect(deploys.every((e) => /^(Deployed|Wave \d+ (deployed|checking|deploying)|Checking|Deploying)$/.test(e.words))).toBe(true);
 			expect(howFacts(c, places, classified(c, sc).all).failed).toBe(0);
 		}
 	});
@@ -233,7 +233,8 @@ describe('change detail model (one model with the Changes list)', () => {
 	it('CE4 #90 (change-strip r2): the spine tells each tier f4a2c19 reached once, per tier, never per redeploy', () => {
 		const { c, places } = at('github.com/exampleco/payments-core/pull/90', 'calm');
 		const ev = spineOf(c, 'calm', places);
-		expect(ev.some((e) => ['Deployed', 'First deployed', 'Redeployed'].includes(e.words))).toBe(false);
+		/* ship-feeds: 'Deployed' is now the tier event's word (its env chip names the tier); a bare one with no tier is still the old per-redeploy defect */
+		expect(ev.some((e) => ['First deployed', 'Redeployed'].includes(e.words) || (e.words === 'Deployed' && !e.tier))).toBe(false);
 		const tiers = ev.filter((e) => e.kind === 'deployed').map((e) => e.tier);
 		expect(new Set(tiers).size).toBe(tiers.length);
 	});
@@ -351,12 +352,7 @@ describe('the Summary card inks one recovered failure in one ink', () => {
 		expect(howFacts(c, [failed(true), failed(false)], []).failedNow).toBe(true);
 		expect(howFacts(c, [], []).failedNow).toBe(false);
 	});
-	it('ChangeDetail draws the rows with them', () => {
-		const src = readFileSync(resolve(__dirname, 'ChangeDetail.svelte'), 'utf8');
-		expect(src).toContain("row.k === 'Failed deploys' && how.failedNow ? 'text-danger' : 'text-fg'");
-		expect(src).toContain('hueInk(summaryInk(part.ink))');
-		expect(src).not.toContain("how.failed ? 'text-danger'");
-	});
+	/* ship-feeds 2026-11-30: the Summary card left the change page (no rail); its source-pinning case went with it. */
 });
 
 import { historyEvKey } from './detail-model';
