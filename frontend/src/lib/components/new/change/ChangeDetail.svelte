@@ -26,31 +26,26 @@
 	 * states ("2 live · 1 checking"); one `reserve` for the card's rows from the VISIBLE actions (ages share one right track).
 	 * Words are the tab's only. The viewer's own face never sits on their own change ("yours").
 	 */
-	import { hueInk } from '$lib/view-models/state-tone';
 	import { approveAct } from '../approvals.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import StatementBanner from '$lib/components/StatementBanner.svelte';
 	import type { Act } from '$lib/components/ActRow.svelte';
 	import { failureActs } from '$lib/view-models/failure-actions';
-	import Card from '$lib/components/Card.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
-	import { ChartLineUpOutline, UndoOutline, GithubSolid, PlaySolid, CheckOutline } from 'flowbite-svelte-icons';
+	import { UndoOutline, GithubSolid, PlaySolid, CheckOutline } from 'flowbite-svelte-icons';
 	import HoldingCard from '../HoldingCard.svelte';
 	import ChangeStrip from './ChangeStrip.svelte';
-	import { stagesOf } from '../stages/stages-model';
 	import ChangeCard from './ChangeCard.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import ChangeHistory from './ChangeHistory.svelte';
-	import { heldCauses, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, type TChange, type HomeState, noReleasesApp } from '../data';
+	import { heldCauses, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, type TChange, type HomeState } from '../data';
 	import { actionHref, retryActionHref, rowAction, holdWord } from '../rollout-view';
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
-	import { classified, statementOf, rollbackTo, commitsOf, spineOf, howFacts, countsOf, headFacts, changeProd, notReached, summaryInk, type Place } from './detail-model';
+	import { classified, statementOf, rollbackTo, commitsOf, spineOf, headFacts, type Place } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null } = $props();
-	/** the change's apps have no releases (no source, or an empty catalogue): nothing will carry it to production */
-	const noReleases = $derived(c.apps.length > 0 && c.apps.every((a) => !!noReleasesApp(a)) ? noReleasesApp(c.apps[0]) : undefined);
 
 	const causes = $derived(heldCauses(scenario));
 	const cl = $derived(classified(c, scenario));
@@ -59,7 +54,6 @@
 	const lead = $derived(st.lead ?? places[0] ?? null);
 	const cm = $derived(commitsOf(c, scenario, lead));
 	const events = $derived(spineOf(c, scenario, places));
-	const how = $derived(howFacts(c, places, cl.all, events));
 	const failed = $derived(places.filter((p) => p.kind === 'failed'));
 	const holds = $derived(causes.filter((h) => h.cause !== 'Waiting for approval').map((h) => ({ ...h, rows: h.rows.filter((r) => places.some((p) => p.kind === 'waiting' && p.href === r.href)) })).filter((h) => h.rows.length));
 	const slugParts = $derived((c.changeHref ?? '').split('/').filter(Boolean));
@@ -71,7 +65,6 @@
 	const check = $derived(fr ? { name: fr.check ?? fr.line, message: fr.check ? (fr.message?.split(/;\s/)[0] ?? undefined) : undefined } : null);
 	/* changedetail-8 CD3: the banner is the tab's one cause line + age; the ids and the PR live in the pane's dl (Build / Last healthy / Newer builds) */
 	const failTitle = $derived(st.kind === 'failed' && lead?.row ? `Deployment failed in ${st.title.replace(/^Failing in /, '').replace(/-/g, '\u2011')}\u00a0·\u00a0${ago(lead.at ?? lead.row.failure?.since ?? lead.row.since)}` : st.title);
-	const cn = $derived(countsOf(cl.all, places));
 	const head = $derived(headFacts(c, lead, scenario));
 	/* ONE approval row per build and cause: the places that wait for the same build (five regions of one app) fold into the first, with a chip each (CE12) */
 	const rows = $derived.by(() => {
@@ -95,20 +88,12 @@
 	const backHref = $derived(lead?.row?.action?.kind === 'rollback' ? actionHref(lead.row.action) : lead ? `${lead.href}?action=rollback` : null);
 	/* a check line that says "passing" while the change fails in production would be a lie: only the link survives a failure */
 	const checkText = $derived(checks && !checks.href && !failed.length ? checks.text : null);
-	const prod = $derived(changeProd(c, scenario));
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): Retry leads for a recovered failure, so it is the phone row's one visible action, not an entry behind "⋯" */
 	const failActs = $derived(failureActs<Act>(!!lead?.row?.failure?.recovered, {
 		rollback: backHref ? (rollbackOwnedReason(backHref) ? { label: 'Roll back', icon: UndoOutline, key: 'rollback', disabled: true, title: rollbackOwnedReason(backHref)! } : { label: 'Roll back', href: backHref, icon: UndoOutline, key: 'rollback' }) : null,
 		retry: lead ? { label: 'Retry', href: retryActionHref(lead.href), icon: PlaySolid, iconClass: 'h-5 w-5', key: 'retry' } : null,
 		rest: lead ? [{ label: 'Open rollout', href: lead.href, quiet: true, key: 'open-rollout' }] : []
 	}));
-	/* change-strip r2 (coordinator: restore the facts "Where it runs" carried): the strip's own count (stages-model rollup, so the two agree) and the builds that carry the change */
-	const stg = $derived(stagesOf({ kind: 'change', change: c }, scenario));
-	const reach = $derived(stg.rollup);
-	/* QA strip r1 (2): production counts what Merge to production counts: a FINISHED deploy (checking / deploying has not reached it yet) */
-	const prodPl = $derived(stg.lanes.flatMap((l) => l.cells.flatMap((x) => x?.places ?? [])).filter((p) => p.tier === 'prod' && p.state !== 'notaffected' && p.state !== 'replaced'));
-	const prodDone = $derived(prodPl.filter((p) => p.state === 'deployed').length);
-	const carrying = $derived(new Set(places.filter((p) => p.kind === 'running' || p.kind === 'failed').map((p) => p.current).filter(Boolean)).size);
 </script>
 
 {#snippet links()}
@@ -130,7 +115,7 @@
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
 					<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>
 					{#if mine}<span data-people>yours</span>{:else if byWho}<span class="inline-flex min-w-0 items-center gap-2" data-people><Avatar name={byWho} src={avatarSrc(byWho)} size={24} /><span class="min-w-0 truncate">{byWho}{#if mergedBy}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
-					{#if head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{/if}
+					{#if head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}{#if head.stat?.add != null}<span class="t-code-sm ml-2 tabular-nums" data-diff-stat><span class="text-success">+{head.stat.add}</span>{' '}<span class="text-danger">−{head.stat.del}</span></span>{/if}</span>{/if}
 				</div></div>
 				<span class="flex flex-wrap items-center gap-x-4 lg:hidden" data-header-links>
 					{#if ext}<a href={ext} target="_blank" rel="noopener noreferrer" class="nav-link inline-flex min-h-11 items-center max-sm:-my-1" data-link="pr-phone"><GithubSolid class="mr-1.5 h-4 w-4" aria-hidden="true" />{c.prHref ? 'Open PR' : 'Open commit'}<span aria-hidden="true" class="ml-1">↗</span></a>{/if}
@@ -167,39 +152,12 @@
 		{/if}
 	</div>
 
-	<!-- the tab's main/rail split (BUILD-R4): 3fr / minmax(22rem, 2fr), 16px gap; past 2300 the four cards are composed by height: Where it runs | History | Summary over Change (AD r2 6); past 3400 the first column caps at the 1150px row width -->
-	<div class="cd-split mt-4 flex flex-col gap-4 lg:grid lg:grid-cols-[3fr_minmax(22rem,2fr)] lg:items-start" style="--sr: {holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href) ? 2 : 1}">
-		<div class="cd-main flex min-w-0 flex-col gap-4">
-			<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} class="cd-history" />
-		</div>
-		<aside class="cd-rail grid min-w-0 gap-4 lg:flex lg:flex-col" aria-label="What holds this change and what happened to it">
-			<!-- AD strip r1 (9): the commit leads the rail (above the fold at 1440 either way), so History owns the main column and the rail is not empty under Summary -->
-			<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />
-			{#if holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href)}<HoldingCard {holds} class="cd-hold" />{/if}
-			<Card icon={ChartLineUpOutline} title="Summary" verdict="{ago(c.mergedAt)} since {c.prNumber != null ? 'merge' : 'commit'}" padded={false} class="cd-summary">
-				<dl class="divide-y divide-line-subtle">
-					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-places><dt class="t-meta text-fg-subtle">Places running it</dt><dd class="t-ui tabular-nums">{#each reach.parts as part, i (part.text)}{#if i > 0}<span class="text-fg-subtle">{" · "}</span>{/if}<span class={hueInk(summaryInk(part.ink))}>{i === 0 ? (part.short ?? part.text) : part.text}</span>{/each}</dd></div>
-					{#if prodPl.length > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Production places deployed' : 'Production regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{prodDone} of {prodPl.length}</dd></div>{/if}
-					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-builds><dt class="t-meta text-fg-subtle">Builds carrying it</dt><dd class="t-ui tabular-nums text-fg">{#if carrying}{carrying}{:else}<span class="t-meta text-fg-subtle" data-pending>none running yet</span>{/if}</dd></div>
-					{#each [{ k: `${c.prNumber != null ? 'Merge' : 'Commit'} to first deploy`, v: how.toFirst ?? 'not deployed yet', parts: null }, { k: `${c.prNumber != null ? 'Merge' : 'Commit'} to production`, v: noReleases && !how.toProd ? `won't reach production: ${noReleases.label.toLowerCase()}` : 'not in production yet', parts: how.toProd }, ...(how.failed ? [{ k: 'Failed deploys', v: String(how.failed), parts: null }] : [])] as row (row.k)}
-						<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">{row.k}</dt><dd class="t-ui tabular-nums {row.k === 'Failed deploys' && how.failedNow ? 'text-danger' : 'text-fg'}">{#if row.parts}{#each row.parts as part, i (part.text)}{#if i > 0}<span class="text-fg-subtle">{" · "}</span>{/if}<span class={hueInk(summaryInk(part.ink))} data-failing={part.ink === 'danger' ? '' : undefined}>{part.text}</span>{/each}{:else if /^(not |won't )/.test(row.v)}<span class="t-meta text-fg-subtle" data-pending>{row.v}</span>{:else}{row.v}{/if}</dd></div>
-					{/each}
-				</dl>
-			</Card>
-		</aside>
+	<!-- ship-feeds 2026-11-30 (owner: no sidebars): ONE column. History is the page's object; what holds the change (only when it is not the
+	     banner's own subject) sits above it, the commits below it only when there is more than the one the title already names. The old
+	     Summary card is gone: "places running it" is the strip's own count, the rest were second-order timings. -->
+	<div class="cd-col mt-4 flex min-w-0 flex-col gap-4">
+		{#if holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href)}<HoldingCard {holds} class="cd-hold" />{/if}
+		<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} class="cd-history" />
+		{#if cm.commits.length > 1}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
 	</div>
 </div>
-
-<style>
-	.cd-main { container: cdm / inline-size; }
-	/* the 4K rule: the row is the cap, not the page. >= 2300 the four cards are items of ONE grid, History | (Holding over Summary) | Change (the rail's own order): three columns, no lone column */
-	@media (min-width: 2300px) {
-		.cd-main, .cd-rail { display: contents !important; }
-		.cd-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(22rem, 0.8fr) minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; }
-		.cd-split :global(.cd-history) { grid-column: 1; grid-row: 1 / span 2; }
-		.cd-split :global(.cd-change) { grid-column: 3; grid-row: 1 / span 2; }
-		.cd-split :global(.cd-hold) { grid-column: 2; grid-row: 1; }
-		.cd-split :global(.cd-summary) { grid-column: 2; grid-row: var(--sr); }
-	}
-	@media (min-width: 3400px) { .cd-split { grid-template-columns: minmax(0, 1fr) minmax(22rem, 760px) minmax(0, 1fr); } }
-</style>

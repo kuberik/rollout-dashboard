@@ -351,12 +351,7 @@ describe('the Summary card inks one recovered failure in one ink', () => {
 		expect(howFacts(c, [failed(true), failed(false)], []).failedNow).toBe(true);
 		expect(howFacts(c, [], []).failedNow).toBe(false);
 	});
-	it('ChangeDetail draws the rows with them', () => {
-		const src = readFileSync(resolve(__dirname, 'ChangeDetail.svelte'), 'utf8');
-		expect(src).toContain("row.k === 'Failed deploys' && how.failedNow ? 'text-danger' : 'text-fg'");
-		expect(src).toContain('hueInk(summaryInk(part.ink))');
-		expect(src).not.toContain("how.failed ? 'text-danger'");
-	});
+	/* ship-feeds 2026-11-30: the Summary card left the change page (no rail); its source-pinning case went with it. */
 });
 
 import { historyEvKey } from './detail-model';

@@ -33,17 +33,17 @@ describe('ChangesPlumb: the failed marks', () => {
 		expect(word('live').textContent).toBe('Failing');
 		expect(word('live').className).toContain('text-danger');
 	});
-	it('service marks: a recovered service is the ring, one failing now the solid disc', async () => {
+	/* ship-feeds 2026-11-30: the per-service list (a third nesting level) is gone from the index; the row names its worst service and counts the rest,
+	   the change page lists them. A healthy change is the done dot and "Deployed", never the checking clock. */
+	it('services: the row counts them and names the worst; no nested list', () => {
 		const c = draw([row('multi', { services: [svc('indexer', true), svc('worker', false)], worst: 'worker' })]);
-		(c.querySelector('.plb-spread') as HTMLElement).click();
-		await vi.waitFor(() => expect(c.querySelectorAll('.plb-svc').length).toBe(2));
-		const marks = [...c.querySelectorAll('.plb-svc')].map((li) => li.querySelector('span.rounded-full.ring-inset')!.className);
-		expect(marks[0]).toContain('ring-[1.5px]');
-		expect(marks[1]).toContain('bg-danger-solid');
-		const words = [...c.querySelectorAll('.plb-svc-word')];
-		expect(words[0].textContent).toMatch(/^Failed/);
-		expect(words[0].className).toContain('text-fg-muted');
-		expect(words[0].className).not.toContain('text-danger');
-		expect(words[1].className).toContain('text-danger');
+		expect(c.querySelector('[data-services-count]')!.textContent).toContain('2 services');
+		expect(c.querySelector('[data-key="multi"] .plb-word')!.textContent).toContain('worker');
+		expect(c.querySelector('.plb-svc, .plb-spread')).toBeNull();
+	});
+	it('healthy: Deployed with the done dot, not a checking clock', () => {
+		const c = draw([row('ok', { state: 'healthy', col: 'dev' })]);
+		expect(c.querySelector('[data-key="ok"] .plb-word > span:last-child')!.textContent).toBe('Deployed');
+		expect(c.querySelector('[data-key="ok"] .plb-mark')!.innerHTML).not.toMatch(/checking|warning/i);
 	});
 });
