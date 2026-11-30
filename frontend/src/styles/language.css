@@ -1039,6 +1039,26 @@ dialog[role='dialog'][aria-modal='true'] {
 	letter-spacing: -0.015em;
 }
 
+/* ── "⋯" ALONE ON A PHONE HEADER: it sits on the TITLE row, right-aligned, instead of owning a row of its own.
+   An actions cell whose only child is the overflow menu (no Roll back, no button beside it) is lifted out of
+   the flow to the header's top-right corner, its 44px trigger centred on the 32px title line (-6px), and the
+   title row keeps 52px clear of it. Only the title row narrows: the commit line below keeps the full width
+   (a flex sibling would have pushed "History" onto a line of its own). With a button beside it (Roll back +
+   "⋯") the pair keeps its row, as before. sm+ already lays the cell beside the title. */
+@media (max-width: 639px) {
+	.page-header:has(> [data-ph-actions] > [data-overflow-menu]:only-child) {
+		position: relative;
+	}
+	.page-header > [data-ph-actions]:has(> [data-overflow-menu]:only-child) {
+		position: absolute;
+		top: -6px;
+		right: 0;
+	}
+	.page-header > div:has(+ [data-ph-actions] > [data-overflow-menu]:only-child) > div:first-of-type {
+		padding-right: 52px;
+	}
+}
+
 /* ── PHONE HEADER ACTIONS (phone-layouts r1, variant b2): below lg a rollout
    header's buttons share ONE left-aligned row at the 16px edge, 44px tall.
    Roll back always leads (order -1), in the same spot on every tab, as the
