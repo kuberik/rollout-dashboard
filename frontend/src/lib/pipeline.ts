@@ -114,6 +114,12 @@ export function kruiseStatusIsPreviousDeploy(
 	return Number.isFinite(u) && Number.isFinite(t) && u < t;
 }
 
+/** a canary step of THIS deploy waits for a person: the KruiseRollout's current step is `StepPaused` while the rollout is still Deploying (a status left by the previous deploy does not count). The product's own word for it is "Paused". */
+export function stepPausedOf(rollout: Rollout | null | undefined, krs: readonly KruiseRollout[]): boolean {
+	if (!rollout || rollout.status?.history?.[0]?.bakeStatus !== 'Deploying') return false;
+	return krs.some((kr) => !kruiseStatusIsPreviousDeploy(kr, rollout) && (kr.status as { canaryStatus?: { currentStepState?: string } } | undefined)?.canaryStatus?.currentStepState === 'StepPaused');
+}
+
 // Derive the per-step state of a single KruiseRollout — same conditions
 // DeploymentPipelineCard.svelte uses.
 function trackStagesForKR(kr: KruiseRollout, rollout?: Rollout): StageState[] {

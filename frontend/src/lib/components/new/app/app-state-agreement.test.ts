@@ -1,5 +1,10 @@
-import { describe, it, expect } from 'vitest';
-import { apps, placeHolds, heldCauses, appHolds, rollouts, type PlaceHold } from '../data';
+import { describe, it, expect, afterEach } from 'vitest';
+import { apps, placeHolds, heldCauses, appHolds, rollouts, tabPill, rolledBackAt, type PlaceHold } from '../data';
+import { installLiveSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import { source, resetHomeModel, NOW } from '$lib/components/home/sketch/home-data';
+import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
+import { stepPausedOf } from '$lib/pipeline';
+import { rolledBackFresh } from '$lib/view-models/auto-rollback';
 import { cardWord } from '../AppCard.svelte';
 import { pillOf, placesInPillState } from './app-model';
 import { appKeyOf, bannerSeverityOf, pillOverride, stateKeyOf, STATE_WORD } from '$lib/view-models/app-state-word';
@@ -10,7 +15,7 @@ import type { Lane, LaneNode, NodeState, Tier } from '$lib/view-models/promotion
  * tone are three readers of ONE function (view-models/app-state-word.ts). checkout-api used to read Held on the card, CHECKING in
  * the pill and drew its "Waits on payments-svc" banner in blue info.
  */
-const nodeState = (p: PlaceHold): NodeState => (p.state === 'failed' ? 'failed' : p.state === 'deploying' ? 'deploying' : p.state === 'checking' ? (p.bakePaused ? 'paused' : 'checking') : p.state === 'held-by-rule' || p.state === 'awaiting-approval' ? 'held' : 'newest');
+const nodeState = (p: PlaceHold): NodeState => (p.state === 'failed' ? 'failed' : p.state === 'deploying' ? (p.bakePaused ? 'paused' : 'deploying') : p.state === 'checking' ? (p.bakePaused ? 'paused' : 'checking') : p.state === 'held-by-rule' || p.state === 'awaiting-approval' ? 'held' : 'newest');
 const laneOf = (places: PlaceHold[]): Lane => {
 	const nodes = places.map((p) => ({ tier: p.tier as Tier, env: p.env, state: nodeState(p), behind: 0, card: { ns: p.env, name: 'a', href: p.href, heldCause: p.state === 'awaiting-approval' ? 'person' : p.state === 'held-by-rule' ? 'rule' : null } }) as unknown as LaneNode);
 	const byTier: Lane['byTier'] = {};
@@ -92,5 +97,98 @@ describe('a held cause names its concrete cause, one way: "Held by <cause>"', ()
 	it('a dependency hold reads Held by <service>', () => {
 		const h = appHolds(apps('incident').items.find((a) => a.app === 'checkout-api')!, 'incident');
 		expect(h.map((x) => x.text).join('|')).toMatch(/Held by payments-svc/);
+	});
+});
+
+
+/* ---- ship lane stateword, item 2 + 3: one word for a rolled-back app and for a paused canary step, on every surface ---- */
+type Obj = Record<string, any>;
+afterEach(() => { installLiveSource(null); resetHomeModel(); });
+const HOUR = 3600e3;
+/** the fixture source with invoice-api's dev canary step PAUSED (what a `pause: {}` step reads) and invoice-api-staging rolled back automatically `ageH` hours ago */
+function patched(o: { paused?: boolean; rolledBackAgeH?: number }) {
+	const base = source() as Obj;
+	const now = NOW.getTime(); /* the product's clock: the fixture's, or the live one */
+	const kruiseRollouts = base.kruiseRollouts.map((k: Obj) =>
+		o.paused && k.metadata.name === 'invoice-api-canary-dev' ? { ...k, status: { ...k.status, canaryStatus: { currentStepIndex: 3, currentStepState: 'StepPaused', lastUpdateTime: new Date(now).toISOString() } } } : k
+	);
+	const rollouts = base.rollouts.map((r: Obj) => {
+		if (o.rolledBackAgeH == null || r.metadata.namespace !== 'invoice-api-staging') return r;
+		const head = r.status.history[0];
+		const rb = { ...head, id: 99, deployKind: 'AutoRollback', rollbackOf: head.id ?? 98, bakeStatus: 'Succeeded', timestamp: new Date(now - o.rolledBackAgeH * HOUR).toISOString() };
+		const failed = { ...head, id: head.id ?? 98, bakeStatus: 'Failed' };
+		return { ...r, status: { ...r.status, history: [rb, failed, ...r.status.history.slice(1)], conditions: [...(r.status.conditions ?? []), { type: 'AutoRollback', status: 'True', reason: 'RolledBack', message: 'Rolled back', lastTransitionTime: rb.timestamp }] } };
+	});
+	installLiveSource({ ...base, kruiseRollouts, rollouts } as never);
+	resetHomeModel();
+}
+const only = (app: string, sc: 'incident', place: string) => placeHolds(app, sc).filter((p) => p.place === place || p.label === place || p.env === place);
+
+describe('invoice-api, paused at a canary step, reads Paused on every surface (never Deployed)', () => {
+	it('card, app header pill, /rollouts row, tab pill and rollout page chip all say Paused', () => {
+		patched({ paused: true });
+		const dev = only('invoice-api', 'incident', 'dev');
+		expect(dev).toHaveLength(1);
+		expect(dev[0].state).toBe('deploying');
+		expect(dev[0].bakePaused, 'the place carries the flag').toBe(true);
+		expect(cardWord(laneOf(dev), () => false).word, 'the /apps card').toBe('Paused');
+		expect(pillOf(dev, 'incident')?.word, 'the app header pill').toBe('PAUSED');
+		expect(placesInPillState(dev, dev[0].deployedBuild ?? '', 'PAUSED').map((p) => p.place), 'the places beside the pill').toEqual(dev.map((p) => p.place));
+		const row = rollouts('incident').rows.find((r) => r.app === 'invoice-api' && r.href === dev[0].href)!;
+		expect(row.word, 'the /rollouts row').toBe('Paused');
+		expect(tabPill(row).word, 'the tab pill').toBe('PAUSED');
+		/* the rollout page: the same krs the managed-resources query hands it */
+		const s = source() as Obj;
+		const ro = s.rollouts.find((r: Obj) => r.metadata.namespace === 'invoice-api-dev');
+		expect(stepPausedOf(ro, s.kruiseRollouts)).toBe(true);
+		expect(rolloutStateChip('Deploying', ro.status.history[0], false, true)).toMatchObject({ role: 'held', label: 'paused' });
+		for (const w of [cardWord(laneOf(dev), () => false).word, pillOf(dev, 'incident')!.word, row.word, tabPill(row).word]) expect(w.toUpperCase()).not.toBe('DEPLOYED');
+	});
+	it('an unpaused canary step still reads Deploying everywhere', () => {
+		const dev = only('invoice-api', 'incident', 'dev');
+		expect(dev[0].bakePaused).toBe(false);
+		expect(cardWord(laneOf(dev), () => false).word).toBe('Deploying');
+		expect(rolloutStateChip('Deploying', null, false, false).label).toBe('deploying');
+	});
+	it('a StepPaused left over from the PREVIOUS deploy does not pause this one', () => {
+		const ro = { status: { history: [{ bakeStatus: 'Deploying', timestamp: '2026-11-30T12:00:00Z' }] } } as never;
+		const kr = { status: { canaryStatus: { currentStepState: 'StepPaused', lastUpdateTime: '2026-11-30T11:00:00Z' } } } as never;
+		expect(stepPausedOf(ro, [kr])).toBe(false);
+	});
+});
+
+describe('a rolled-back app reads Rolled back, amber, on the card, the pill and beside the pill', () => {
+	it('fresh rollback: key rolledBack outranks rest, loses to anything moving or held', () => {
+		expect(stateKeyOf('healthy', false, true)).toBe('rolledBack');
+		expect(appKeyOf([{ state: 'healthy', rolledBack: true }, { state: 'healthy' }])).toBe('rolledBack');
+		expect(appKeyOf([{ state: 'healthy', rolledBack: true }, { state: 'checking' }])).toBe('checking');
+		expect(appKeyOf([{ state: 'healthy', rolledBack: true }, { state: 'held-by-rule' }])).toBe('held');
+		expect(STATE_WORD.rolledBack).toBe('Rolled back');
+		expect(pillOverride('rolledBack')).toEqual({ word: 'ROLLED BACK', role: 'held' });
+		expect(bannerSeverityOf('rolledBack')).toBe('held');
+	});
+	it('the product source agrees: a rollback under 24h old is Rolled back on the card, the pill and the places list; one older is not', () => {
+		patched({ rolledBackAgeH: 6 });
+		const st = placeHolds('invoice-api', 'incident').filter((p) => p.env === 'staging');
+		expect(st).toHaveLength(1);
+		const href = st[0].href;
+		expect(rolledBackAt(href)).toBe(true);
+		expect(st[0].rolledBack).toBe(true);
+		const lane = laneOf(st);
+		expect(cardWord(lane, () => false, () => true).word, 'the /apps card').toBe('Rolled back');
+		expect(pillOf(st, 'incident')?.word, 'the app header pill').toBe('ROLLED BACK');
+		expect(placesInPillState(st, st[0].deployedBuild ?? '', 'ROLLED BACK')).toHaveLength(1);
+		expect(['DEPLOYED']).not.toContain(pillOf(st, 'incident')?.word);
+		installLiveSource(null); resetHomeModel();
+		patched({ rolledBackAgeH: 30 });
+		expect(rolledBackAt(href), 'a day later it is not news').toBe(false);
+		expect(pillOf(placeHolds('invoice-api', 'incident').filter((p) => p.env === 'staging'), 'incident')?.word).not.toBe('ROLLED BACK');
+	});
+	it('rolledBackFresh is the rollback banner\'s own test: the controller said RolledBack and the head is under 24h old', () => {
+		const mk = (ageH: number, reason = 'RolledBack') => ({ status: { conditions: [{ type: 'AutoRollback', status: 'True', reason }], history: [{ id: 2, deployKind: 'AutoRollback', rollbackOf: 1, timestamp: new Date(Date.now() - ageH * HOUR).toISOString(), version: { tag: '2.3.0' } }, { id: 1, version: { tag: '2.4.0' } }] } }) as never;
+		expect(rolledBackFresh(mk(2))).toBe(true);
+		expect(rolledBackFresh(mk(25))).toBe(false);
+		expect(rolledBackFresh(mk(2, 'NotATrigger'))).toBe(false);
+		expect(rolledBackFresh(null)).toBe(false);
 	});
 });

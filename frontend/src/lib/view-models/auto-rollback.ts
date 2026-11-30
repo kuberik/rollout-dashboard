@@ -265,6 +265,14 @@ export function triggerSentence(triggers: VerdictRow[]): string {
 /** `ns/name` -> `name` */
 export const shortRef = (ref: string): string => ref.slice(ref.lastIndexOf('/') + 1);
 
+/** a rollback stops being news after a day (the rollout page's `rollbackIsStale`, 24h): the ONE test for "this app was rolled back, recently" that the page's banner and every state word read */
+export const ROLLBACK_FRESH_MS = 24 * 60 * 60 * 1000;
+export function rolledBackFresh(r: Rollout | null | undefined, now: Date = new Date()): boolean {
+	if (autoRollbackView(r)?.state !== 'rolled-back') return false;
+	const ts = r?.status?.history?.[0]?.timestamp;
+	return !ts || now.getTime() - new Date(ts).getTime() <= ROLLBACK_FRESH_MS;
+}
+
 /** what the rollout page says about automatic rollback right now; null when the controller has said nothing (or it is not opted in) */
 export function autoRollbackView(r: Rollout | null | undefined): AutoRollbackView | null {
 	const c = cond(r);

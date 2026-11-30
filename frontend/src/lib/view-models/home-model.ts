@@ -75,7 +75,7 @@ import { rolloutPath } from '../source-dashboard';
 import { href as toHref } from '../paths';
 import { changePath } from '../pr-ref';
 import { getEnvironmentRank } from '../env-order';
-import { derivePipeline, kruiseRolloutsForRollout, type StageState } from '../pipeline';
+import { derivePipeline, kruiseRolloutsForRollout, stepPausedOf, type StageState } from '../pipeline';
 import { buildLanes, nodeState, type Lane, type LaneNode, type Tier } from './promotion-lanes';
 import { isHeld, isNeedsYou, isTrailing } from './fleet-groups';
 import { fleetFacts, type FleetFacts, type PulseRange } from './fleet-facts';
@@ -228,6 +228,8 @@ export type PipelineTrackVM = {
 	stages: PipelineStageVM[];
 };
 export type EnvPipeline = {
+	/** a Kruise canary step is paused (`currentStepState === 'StepPaused'`) while this deploy is in flight: the place reads "Paused" on every surface (never Deploying, never Deployed) */
+	stepPaused?: boolean;
 	/** One track per linked KruiseRollout; multiple run in parallel. In the
 	 *  fallback shape (`isFallback`) this is always exactly one track,
 	 *  `[{ name: null, stages: [deployState] }]`. */
@@ -268,7 +270,7 @@ export type AppEnv = {
 	alsoApproval?: { other: string; persistent: boolean; kind: 'window' | 'order' | 'hold' } | null;
 	/** the place reads its approval or rule hold while its OWN build is still baking (`placeVerdict`): the row keeps the bake's pipeline nodes */
 	stillChecking?: boolean;
-	/** the place is baking and its bake clock is stopped by a not-Healthy check: it reads "Paused", not "Checking" (a flag beside `state`: it is still in flight) */
+	/** the place is baking with its clock stopped by a not-Healthy check, OR a canary step waits for a person (`EnvPipeline.stepPaused`): it reads "Paused", not "Checking" / "Deploying" (a flag beside `state`: it is still in flight) */
 	bakePaused?: boolean;
 	/** THE per-place verdict (`place-verdict.ts`): null when no approval is pending here. Its `target` is the build in question every surface judges. */
 	placeVerdict?: PlaceVerdict | null;
@@ -809,7 +811,13 @@ function buildEnvPipeline(
 			break;
 		}
 	}
-	return { tracks, bake: summary.bake, activeStep, isFallback: krs.length === 0 };
+	/* the product's own word for a pipeline step waiting on a person: the KruiseRollout's current step is `StepPaused` (a `pause: {}` step) while the deploy is still in flight */
+	const stepPaused = stepPausedOf(rollout, krs);
+	return { tracks, bake: summary.bake, activeStep, isFallback: krs.length === 0, stepPaused };
+}
+
+function buildEnvPipelineStepPaused(card: RolloutCard, kustomizations: readonly Kustomization[], kruiseRollouts: readonly KruiseRollout[]): boolean {
+	return !!buildEnvPipeline(card, kustomizations, kruiseRollouts).stepPaused;
 }
 
 function buildAppEnvs(
@@ -834,7 +842,7 @@ function buildAppEnvs(
 		pinned: pinHoldsBuilds(node.card),
 		alsoApproval: alsoApprovalOf(node.card),
 		placeVerdict: cardVerdict(node.card),
-		bakePaused: nodeState(node.card) === 'paused',
+		bakePaused: nodeState(node.card) === 'paused' || buildEnvPipelineStepPaused(node.card, kustomizations, kruiseRollouts),
 		stillChecking: !!cardVerdict(node.card) && cardVerdict(node.card)!.state !== 'running' && (node.card.bakeStatus === 'Deploying' || node.card.bakeStatus === 'InProgress' || node.card.stuck != null),
 		myChanges: ledger.byEnv.get(node.card.envName) ?? [],
 		pipeline: buildEnvPipeline(node.card, kustomizations, kruiseRollouts),

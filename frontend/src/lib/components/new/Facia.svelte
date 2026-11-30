@@ -152,7 +152,7 @@
 	/** the tab's word for the place the tile SPEAKS ABOUT (its state row): what kind of line the tile prints */
 	/* state keeps its hue: a pill only for a place that is not at rest (failed / deploying / checking / held); DEPLOYED stays unsaid */
 	const showPill = $derived(!!pill && pill.word !== 'DEPLOYED');
-	const rowWord = $derived(stateRow ? tabPill({ href: stateRow.href }).word : (pill?.word ?? ''));
+	const rowWord = $derived(stateRow ? tabPill(stateRow).word : (pill?.word ?? ''));
 	/** the headline's role word: where the build named beside the pill runs */
 	const runIn = $derived(focus && pill ? `${({ FAILED: 'in', DEPLOYING: 'to', CHECKING: 'in' } as Record<string, string>)[pill.word] ?? 'running in'} ${placeName}` : '');
 	/* r2 apps fix 7: the age slot is the TIME and nothing else (the state line and the banner already say what state it is the age of) */
