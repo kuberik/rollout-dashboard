@@ -2,6 +2,7 @@
 	import type { Lane, LaneNode, NodeState } from '$lib/view-models/promotion-lanes';
 	import type { MarkSiteState } from '$lib/view-models/wave-mark';
 	import { severityRank } from '$lib/view-models/severity';
+	import { stateKeyOf, STATE_WORD, appKeyOf } from '$lib/view-models/app-state-word';
 	import { TIERS_WITH_OTHER } from '$lib/view-models/sites-waves';
 	import { splitEnvName } from '$lib/env-badge';
 
@@ -30,17 +31,18 @@
 			});
 	}
 
-	const WORD: Record<NodeState, string> = { failed: 'Failing', stuck: 'Stuck', deploying: 'Deploying', checking: 'Checking', paused: 'Paused', held: 'Held', behind: 'Deployed', newest: 'Deployed', none: 'Not deployed' };
+	const WORD = (s: NodeState): string => { const k = stateKeyOf(s); return k === 'rest' ? (s === 'none' ? 'Not deployed' : 'Deployed') : STATE_WORD[k]; };
 	/** the card's word: the most urgent place's state, in the strip's own words ("Waiting" for an approval, "Failed" once a failure's checks recovered).
 	 *  Held is never "Deployed": a held place outranks every healthy one. */
 	export function cardWord(lane: Lane, recovered: (n: LaneNode) => boolean): CardWord {
 		const all = [...lane.stages, ...lane.prod];
-		const worst = all.reduce<LaneNode | null>((b, n) => (!b || severityRank(n.state) < severityRank(b.state) ? n : b), null);
+		const wk = appKeyOf(all);
+		const worst = all.filter((n) => stateKeyOf(n.state) === wk).reduce<LaneNode | null>((b, n) => (!b || severityRank(n.state) < severityRank(b.state) ? n : b), null);
 		if (!worst) return { word: 'Not deployed', state: 'none', recovered: false };
 		if (isAsk(worst)) return { word: 'Waiting', state: 'approval', recovered: false };
 		const rec = worst.state === 'failed' && recovered(worst);
 		if (worst.state === 'none' && worst.noReleases) return { word: 'No releases', state: 'none', recovered: false };
-		return { word: worst.state === 'failed' && rec ? 'Failed' : WORD[worst.state], state: worst.state, recovered: rec };
+		return { word: worst.state === 'failed' && rec ? 'Failed' : WORD(worst.state), state: worst.state, recovered: rec };
 	}
 </script>
 
