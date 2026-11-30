@@ -120,7 +120,7 @@ describe('waves story', () => {
 			expect(D.placesOfChange(c, 'incident')).toHaveLength(5);
 			const commit = commitsOf(c, 'incident').commits[0];
 			expect(commit.sha.slice(0, 7)).toBe('c6f19d2');
-			// the author of the commit row is the same at every beat (the page prints jmatthews in the browser, where the range endpoint answers)
+			// the author of the commit row is the same at every beat (the page prints James Matthews in the browser, where the range endpoint answers)
 			seenAuthors.add(commit.author);
 			expect(seenAuthors.size).toBe(1);
 		});

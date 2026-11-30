@@ -28,7 +28,7 @@ import type { Scenario } from './state';
 const WESTERN_ROSTER = new Set([
 	DEMO_LOGIN, // 'danielreed' (Daniel Reed)
 	'sam-oliver',
-	'jmatthews',
+	'james-matthews',
 	'mark-collins',
 	'paul-stevens',
 	'nick-keller',

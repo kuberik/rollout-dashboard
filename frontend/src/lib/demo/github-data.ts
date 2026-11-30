@@ -370,7 +370,7 @@ export function avatarFor(login: string): string {
  */
 const AUTHORS = [
 	'sam-oliver',
-	'jmatthews',
+	'james-matthews',
 	'mark-collins',
 	'paul-stevens',
 	'nick-keller',
