@@ -84,10 +84,11 @@ function setRange(range: string | null) {
 	store.value.update((p: any) => ({ ...p, url }));
 }
 
-/** The text printed beside the Summary card's "Last failure" label. */
-async function printedLastFailure(): Promise<string> {
-	const label = await screen.findByText('Last failure', undefined, { timeout: 5000 });
-	return (label.parentElement?.textContent ?? '').replace('Last failure', '').trim();
+/** The age in the summary line above the Deploys list (ship lane tabs: the Summary card's fact moved there, every width). */
+async function printedLastFailure(): Promise<string | null> {
+	await screen.findByText('Deploys', undefined, { timeout: 5000 });
+	const el = document.querySelector('[data-history-last-failure]');
+	return el ? (el.textContent ?? '').replace('Last failure', '').trim() : null;
 }
 
 beforeEach(() => {
@@ -100,7 +101,7 @@ afterEach(() => {
 	setRange(null);
 });
 
-describe('History Summary: Last failure', () => {
+describe('History summary line: Last failure', () => {
 	test('prints the failure instant (20m ago), not the deploy start (30m ago)', async () => {
 		stubFetch([entry(2, '2026-11-10T12:55:00Z', 'Succeeded'), entry(1, '2026-11-10T12:35:00Z', 'Failed', '2026-11-10T12:45:00Z')]);
 		render(WithQueryClient, { props: { component: History as any } });
@@ -121,6 +122,25 @@ describe('History Summary: Last failure', () => {
 		stubFetch([entry(2, '2026-11-10T12:55:00Z', 'Succeeded'), entry(1, '2026-11-07T12:35:00Z', 'Failed', '2026-11-07T12:45:00Z')]);
 		setRange('1d');
 		render(WithQueryClient, { props: { component: History as any } });
-		await waitFor(async () => expect(await printedLastFailure()).toBe('none in range'), { timeout: 5000 });
+		await waitFor(async () => expect(await printedLastFailure()).toBeNull(), { timeout: 5000 });
+	});
+});
+
+// Coordinator follow-up (2026-11-30): median to healthy and last failure render at every width, outside any rail or
+// width-gated class (jsdom has no layout, so this pins the class contract; the 1440/390 browser measure is in the lane's stills).
+describe('History summary line: both facts live outside any rail', () => {
+	test('median to healthy and last failure render with no hidden / breakpoint-gated ancestor', async () => {
+		stubFetch([entry(2, '2026-11-10T12:40:00Z', 'Succeeded', '2026-11-10T12:52:00Z'), entry(1, '2026-11-10T12:35:00Z', 'Failed', '2026-11-10T12:45:00Z')]);
+		render(WithQueryClient, { props: { component: History as any } });
+		await waitFor(() => {
+			expect(document.querySelector('[data-history-median]')?.textContent).toMatch(/Healthy in\s*12m\s*median/);
+			expect(document.querySelector('[data-history-last-failure]')).not.toBeNull();
+		}, { timeout: 5000 });
+		expect(document.querySelector('[data-history-rail]')).toBeNull();
+		for (const sel of ['[data-history-median]', '[data-history-last-failure]']) {
+			for (let n = document.querySelector<HTMLElement>(sel); n; n = n.parentElement) {
+				expect(n.className?.toString() ?? '').not.toMatch(/(^|\s)(hidden|[a-z0-9-]+:hidden|rail:\S+)(\s|$)/);
+			}
+		}
 	});
 });

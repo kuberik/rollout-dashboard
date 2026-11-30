@@ -186,6 +186,11 @@
 		return `…${name.slice(idx + 1)}`;
 	}
 
+	/** The Logs pane sized to its rows (ship lane tabs, 2026-11-30): chrome + rows, floored at `minWell`, capped at `full`. */
+	export function fitPaneHeight(full: number, chrome: number, rowsHeight: number, minWell: number): number {
+		return Math.min(full, Math.ceil(chrome + Math.max(minWell, rowsHeight)));
+	}
+
 	export function truncateMiddle(text: string, maxChars: number, tail = 8): string {
 		if (maxChars <= 1 || text.length <= maxChars) return text;
 		const headLen = Math.max(1, maxChars - tail - 1); // 1 for the ellipsis glyph
@@ -2726,10 +2731,40 @@
 	 *  no more hand-computed row-count arithmetic to keep in sync with it. */
 	const MIN_PANE_HEIGHT = 480;
 
-	const appliedPaneHeight = $derived.by((): number | null => {
-		if (paneMaxHeight == null) return null;
-		return Math.max(MIN_PANE_HEIGHT, paneMaxHeight);
+	/**
+	 * Ship lane tabs (coordinator follow-up, 2026-11-30): a short log no longer sits at the bottom of a viewport-tall
+	 * empty well (72% empty on a 3-line stream at 1440). Once rows exist the pane is sized to them: the card's own
+	 * chrome (measured: pane height minus the well's height, constant while the pane resizes) plus the rows'
+	 * total height, floored at `MIN_WELL_HEIGHT` and capped at the full console (`fullPaneHeight`). A long stream
+	 * reaches the cap and scrolls and follows the tail exactly as before. Connecting/empty/error states keep the full
+	 * console. Phone: the card already grows with its rows, so only its floor is dropped once rows exist.
+	 */
+	const MIN_WELL_HEIGHT = 4 * ROW_HEIGHT;
+	let wellBoxEl: HTMLDivElement | undefined = $state();
+	let paneChromeHeight = $state<number | null>(null);
+	const fullPaneHeight = $derived(paneMaxHeight == null ? null : Math.max(MIN_PANE_HEIGHT, paneMaxHeight));
+	const hasRows = $derived(!isPhone && wellRevealed && displayRows.length > 0);
+	$effect(() => {
+		const root = paneRootEl;
+		const well = wellBoxEl;
+		if (!root || !well || typeof ResizeObserver === 'undefined') return;
+		const measure = () => {
+			const chrome = root.getBoundingClientRect().height - well.getBoundingClientRect().height;
+			if (chrome > 0 && Math.abs(chrome - (paneChromeHeight ?? -1)) > 0.5) paneChromeHeight = chrome;
+		};
+		measure();
+		const ro = new ResizeObserver(measure);
+		ro.observe(root);
+		ro.observe(well);
+		return () => ro.disconnect();
 	});
+	const appliedPaneHeight = $derived.by((): number | null => {
+		if (fullPaneHeight == null) return null;
+		if (!hasRows || paneChromeHeight == null) return fullPaneHeight;
+		return fitPaneHeight(fullPaneHeight, paneChromeHeight, $virtualizer.getTotalSize(), MIN_WELL_HEIGHT);
+	});
+	/** Phone: the floor applies only until rows arrive (the document scrolls through a long list). */
+	const phoneHasRows = $derived(isPhone && phoneRows.length > 0);
 
 	/**
 	 * ⭐ THE MESSAGE COLUMN'S OWN CHARACTER BUDGET — MEASURED, NOT GUESSED.
@@ -2856,7 +2891,9 @@
 	class="flex min-h-0 flex-1 flex-col {isPhone ? '' : 'overflow-hidden'}"
 	style={appliedPaneHeight != null
 		? isPhone
-			? `flex: none; min-height: ${appliedPaneHeight}px;`
+			? phoneHasRows
+				? 'flex: none;'
+				: `flex: none; min-height: ${appliedPaneHeight}px;`
 			: `flex: none; height: ${appliedPaneHeight}px; max-height: ${appliedPaneHeight}px;`
 		: ''}
 >
@@ -3457,7 +3494,7 @@
 			     theme like everything else, and is still the one place mono
 			     dominates (machine output), just inside the product's own
 			     material instead of a second one. -->
-			<div class="relative min-h-0 flex-1 bg-subtle">
+			<div class="relative min-h-0 flex-1 bg-subtle" bind:this={wellBoxEl} data-log-wellbox>
 				{#if isPhone}
 					<!-- ⭐ PHONE ROWS: PLAIN FLOW, NOT VIRTUALIZED (art director
 					     round 1, must-fix #5). No `overflow-y-auto` anywhere in
@@ -3700,9 +3737,10 @@
 					style={wellRevealed ? '' : 'visibility: hidden;'}
 					class="absolute inset-0 overflow-y-auto overflow-x-hidden"
 				>
-					<!-- Round 7, item 5: a result shorter than the well sits on its
-					     bottom edge, like the full stream, not at the top. -->
-					<div class="flex min-h-full min-w-full flex-col justify-end">
+					<!-- Ship lane tabs (2026-11-30): rows read from the top when they do not fill the well (the well is sized to them,
+					     floored at four rows); once they overflow, the tail-follow below keeps the newest line in view. Was
+					     `justify-end` (round 7, item 5), which left a short stream under a tall empty band. -->
+					<div class="flex min-h-full min-w-full flex-col justify-start" data-log-rows>
 						{#if virtualListBefore > 0}
 							<div style="height: {virtualListBefore}px;"></div>
 						{/if}
