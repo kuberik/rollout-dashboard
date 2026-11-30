@@ -63,16 +63,17 @@ describe('no failure banner on /activity', () => {
 });
 
 describe('failed rows keep the red mark', () => {
-	test('every failed deploy is a failed feed row, its verb in danger ink', async () => {
+	test('every failed deploy is a failed feed row: the danger mark carries the colour, the word stays neutral', async () => {
 		await mount([...failing(), rollout('svc-ok', 'Succeeded')]);
-		const rows = [...document.querySelectorAll('[data-feed-row][data-tone="failed"]')];
+		const rows = [...document.querySelectorAll('[data-feed-row][data-mark="failed"]')];
 		expect(rows.length).toBe(3);
 		for (const r of rows) {
-			expect(r.querySelector('.fr-v')?.className).toMatch(/danger/);
-			expect(r.querySelector('[title*="svc-"]')).toBeTruthy();
-			expect(r.innerHTML).toContain('bg-danger-solid');
+			const word = r.querySelector('[data-feed-word]')!;
+			expect(word.textContent).toBe('Failed');
+			expect(word.className).not.toMatch(/danger|warning|success|accent/);
+			expect(r.querySelector('[data-wave-mark]')?.getAttribute('data-kinds')).toBe('failed');
 		}
-		expect(document.querySelector('[data-feed-row]:not([data-tone="failed"])')).toBeTruthy();
+		expect(document.querySelector('[data-feed-row]:not([data-mark="failed"])')).toBeTruthy();
 	});
 });
 

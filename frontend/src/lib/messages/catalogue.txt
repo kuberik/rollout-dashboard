@@ -123,6 +123,8 @@ lib/CommandPalette.svelte	text	Your changes
 lib/CommandPalette.svelte	code	Your pull requests
 lib/components/activity-filter.ts	code	In flight
 lib/components/activity-filter.ts	code	Rolled back
+lib/components/activity/FeedLedgerRow.svelte	code	400px 0px
+lib/components/activity/FeedLedgerRow.svelte	code	Show details
 lib/components/activity/FeedRow.svelte	code	Show details
 lib/components/ActivityDayHeader.svelte	text	… … failed … … …
 lib/components/ActivityDayHeader.svelte	text	… deploy … …
@@ -1699,6 +1701,7 @@ lib/view-models/env-rank.ts	code	…'s distance from the newest build cannot be 
 lib/view-models/failure-actions.ts	code	Open logs
 lib/view-models/failure-actions.ts	code	Roll back
 lib/view-models/failure-text.ts	code	Failed to retry
+lib/view-models/feed-row-state.ts	code	health check
 lib/view-models/fleet-facts.ts	code	, incl. …
 lib/view-models/fleet-facts.ts	code	… · … in environments · … without
 lib/view-models/fleet-facts.ts	code	… app…
