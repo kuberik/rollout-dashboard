@@ -38,7 +38,7 @@
 	const chip = $derived(!row ? '' : !row.place ? row.tier : /^\d+ regions?$/.test(row.place) ? row.place.replace(/ (regions?)$/, ` ${row.tier} $1`) : `${row.tier}-${row.place}`);
 	/* r5: the change(s) the row moves; a quiet (At rest) row names the change its place runs */
 	const chg = $derived(row?.change ?? null);
-	const title = $derived(chg?.title ?? rest?.title ?? '');
+	const title = $derived(chg?.title ?? '');
 	const many = $derived((chg?.n ?? 0) > 1 && (chg?.items.length ?? 0) > 1);
 	const who = $derived(chg?.head ?? null);
 	const where = $derived(row ? [row.tier, row.place].filter(Boolean).join(' ') : rest?.place ?? '');
@@ -52,14 +52,20 @@
 		<span class="lr-mk">{#if row}<StatusMark state={row.mark} recovered={markRecoveredOf(row.row)} progress={pg?.fraction ?? null} />{/if}</span>
 		<!-- r5: the CHANGE leads (Luka: "not clear that it's related to a change"); several changes say how many and open their list in place -->
 		<div class="lr-ch" data-row-change>
-			{#if many}<button type="button" class="lr-n" aria-expanded={open} aria-controls="chg-{uid}" onclick={() => (open = !open)} data-change-count={chg?.n}><ChevronRightOutline class="lr-chev h-3 w-3" aria-hidden="true" />{chg?.n} changes</button>{/if}
-			<a {href} class="tap-link lr-tt" aria-label={label}>{title || name}</a>{#if rich && chg?.head?.pr && !many}<span class="lr-ref t-code-sm">{chg.head.ref}</span>{/if}
+			{#if row}
+				<a {href} class="tap-link lr-tt" aria-label={label}>{title || name}</a>{#if rich && chg?.head?.pr && !many}<span class="lr-ref t-code-sm">{chg.head.ref}</span>{/if}
+				{#if many}<button type="button" class="lr-n" aria-expanded={open} aria-controls="chg-{uid}" onclick={() => (open = !open)} data-change-count={chg?.n}>{chg?.n} changes<ChevronRightOutline class="lr-chev h-3 w-3" aria-hidden="true" /></button>{/if}
+			{:else}
+				<!-- AD r5 #1: a quiet row is a PLACE at rest; leading it with its running change printed one title up to 11 times in the group -->
+				<a {href} class="tap-link lr-tt lr-app" class:rep={rest?.rep} aria-label="{name} {rest?.place ?? ''}">{name}</a>{#if rest?.place}<span class="lr-pl t-meta">{rest.place}</span>{/if}
+			{/if}
 		</div>
-		<div class="lr-id">
-			<span class="lr-nm" class:rep={rest?.rep}>{name}</span>
-			{#if row}<Chip role="env" theme={envTheme(row.tier)} label={chip} wide />
-			{:else if rest?.place}<span class="lr-pl t-meta">{rest.place}</span>{/if}
-		</div>
+		{#if row}
+			<div class="lr-id">
+				<span class="lr-nm">{name}</span>
+				<Chip role="env" theme={envTheme(row.tier)} label={chip} wide />
+			</div>
+		{/if}
 		<span class="lr-dr">{#if row}<MiniPipeline nodes={row.nodes} neutral label="{name} steps" />{:else if rest?.nodes?.length}<MiniPipeline nodes={rest.nodes} neutral label="{name} steps" />{/if}</span>
 		<p class="lr-sn" class:wrap={!!row?.row.alsoApproval}>
 			{#if row}<span class="lr-ld" data-state-word><CauseText parts={row.lead} /></span>{#if row.check}<span class="lr-ck">{row.check}:</span>{/if}{#if pg?.words && !row.row.stillChecking}{" "}<span class="lr-left t-meta tabular-nums">{pg.words}</span>{" "}{/if}{row.detail ?? row.rest}{:else if rest}{#if rest.codeFirst && rest.code}<span class="lr-code first t-code-sm">{rest.code}</span>{/if}{rest.sentence}{#if !rest.codeFirst && rest.code}<span class="lr-code t-code-sm">{rest.code}</span>{/if}{/if}
@@ -102,11 +108,12 @@
 	.lr-ch { grid-area: ch; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; }
 	.lr-tt { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; }
 	.lr-tt:hover { text-decoration: underline; }
+	.lr-app.rep { color: var(--k-fg-subtle); }
 	.lr-ref { display: none; color: var(--k-fg-subtle); }
 	/* the count of changes is a CONTROL (local view state): a quiet 20px chip-button, 44px reach */
-	.lr-n { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px 0 4px; border: 1px solid var(--k-line); border-radius: 4px; background: transparent; color: var(--k-fg-muted); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
+	.lr-n { position: relative; display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 4px 0 6px; border: 1px solid var(--k-line); border-radius: 4px; background: transparent; color: var(--k-fg-muted); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
 	.lr-n:hover { background: var(--k-hover); color: var(--k-fg); }
-	.lr-n::after { content: ''; position: absolute; inset: -12px -4px; }
+	.lr-n::after { content: ''; position: absolute; inset: -13px -4px; }
 	.lr-n :global(.lr-chev) { transition: transform 120ms ease; }
 	.lr.open .lr-n :global(.lr-chev) { transform: rotate(90deg); }
 	.lr-id { grid-area: id; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
@@ -125,8 +132,9 @@
 	.lr-whon { overflow-wrap: anywhere; white-space: normal; }
 	.lr-more { color: var(--k-fg-subtle); }
 	/* the open change list: under the title and the place (never across the state column), one line per change (ref · title · person), the refs and people each in one column */
-	.lr-cl { grid-area: cl; list-style: none; margin: 6px 0 2px; padding: 0 0 0 12px; border-left: 1px solid var(--k-line); display: flex; flex-direction: column; gap: 2px; }
-	.lr-c { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 28px; }
+	.lr-cl { grid-area: cl; list-style: none; margin: 6px 0 2px; padding: 0 0 0 12px; border-left: 1px solid var(--k-line); display: grid; grid-template-columns: auto minmax(0, max-content) auto; justify-content: start; column-gap: 16px; row-gap: 2px; }
+	/* one grid for the whole list (subgrid): refs, titles and people each share one x */
+	.lr-c { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 28px; }
 	.lr-cr { color: var(--k-fg-subtle); }
 	.lr-ct { font-size: 13px; line-height: 18px; color: var(--k-fg-muted); min-width: 0; overflow-wrap: anywhere; position: relative; }
 	a.lr-ct:hover { color: var(--k-fg); text-decoration: underline; }
@@ -137,14 +145,13 @@
 	.lr-tp { display: none; margin-left: 0.3em; }
 	/* quiet (At rest): 40px, no mark, no colour; the change it runs is muted, a repeated app name dims */
 	.lr.q .lr-in { min-height: 40px; }
-	.lr.q .lr-tt { font-weight: 400; color: var(--k-fg-muted); }
-	.lr.q .lr-nm.rep { color: var(--k-fg-subtle); }
+	.lr.q .lr-tt { font-weight: 500; color: var(--k-fg-muted); }
 	.lr.q .lr-sn { color: var(--k-fg-subtle); }
 	.lr-code { color: var(--k-fg-subtle); margin-left: 8px; }
 	.lr-code.first { margin-left: 0; margin-right: 8px; }
-	/* RICH rows (?opt=1, the default) on a wide card: the author of the change gets its own column before the age */
-	@container (min-width: 1280px) {
-		.lr.rich .lr-in { grid-template-columns: 16px minmax(0, 1.4fr) minmax(14rem, 0.8fr) var(--lr-strand, 120px) minmax(0, 1.6fr) minmax(9rem, 0.5fr) 2.5rem; grid-template-areas: 'mk ch id dr sn who age' '. cl cl . . . .'; }
+	/* RICH rows (?opt=1, the default) from the 1440 card (~1145px) up: the author of the change gets its own column before the age */
+	@container (min-width: 1100px) {
+		.lr.rich .lr-in { grid-template-columns: 16px minmax(0, 1.4fr) minmax(14rem, 0.8fr) var(--lr-strand, 120px) minmax(0, 1.6fr) minmax(8rem, 0.5fr) 2.5rem; grid-template-areas: 'mk ch id dr sn who age' '. cl cl . . . .'; }
 		.lr.rich .lr-who { display: flex; }
 		.lr.rich .lr-ref { display: inline; }
 	}
@@ -165,21 +172,23 @@
 	/* MID (601-880px of card): the change takes line 1 (it never truncates), place · strand · state line 2 */
 	@container (min-width: 601px) and (max-width: 880px) {
 		.lr:not(.dn) .lr-in { grid-template-columns: 16px minmax(9rem, max-content) var(--lr-strand, 120px) minmax(0, 1fr) 2.5rem; grid-template-areas: 'mk ch ch ch age' '. id dr sn sn' '. cl cl cl cl'; row-gap: 4px; }
+		.lr.q .lr-in { grid-template-areas: 'mk ch dr sn age'; grid-template-columns: 16px minmax(9rem, max-content) var(--lr-strand, 120px) minmax(0, 1fr) 2.5rem; }
 		.lr:not(.dn) .lr-mk { align-self: start; padding-top: 2px; }
 		@media (hover: hover) and (pointer: fine) { .lr-act { grid-row: 1; grid-column: ch-start / age-end; } }
 		@media (hover: none), (pointer: coarse) { .lr-act { grid-row: 4; } }
 	}
 	@container (max-width: 600px) {
 		.lr { padding: 0 12px; }
-		.lr-in { grid-template-columns: 16px minmax(0, 1fr) auto auto; grid-template-areas: 'mk ch ch age' '. id id dr' '. sn sn sn' '. cl cl cl'; row-gap: 4px; column-gap: 12px; }
+		.lr-in { grid-template-columns: 16px minmax(0, 1fr) auto auto; grid-template-areas: 'mk ch ch age' '. cl cl cl' '. id id dr' '. sn sn sn'; row-gap: 4px; column-gap: 12px; }
 		.lr-mk { align-self: start; padding-top: 2px; }
 		.lr-dr { justify-self: end; }
-		.lr.q .lr-in { grid-template-areas: 'mk ch ch age' '. id id dr' '. sn sn sn'; }
-		.lr-c { grid-template-columns: 4rem minmax(0, 1fr); }
+		.lr.q .lr-in { grid-template-areas: 'mk ch dr age' '. sn sn sn'; }
+		.lr-cl { grid-template-columns: auto minmax(0, 1fr); }
 		.lr-cp { grid-column: 2; }
 		.lr.ha .lr-in { padding-bottom: 12px; }
 		@media (hover: hover) and (pointer: fine) { .lr-act { grid-row: 1; grid-column: ch-start / age-end; height: 20px; align-items: center; } }
 		@media (hover: none), (pointer: coarse) { .lr-act { grid-row: 5; grid-column: ch-start / age-end; } }
+		.lr.q .lr-dr { justify-self: end; }
 		.lr.dn .lr-in { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'ch age' 'id id' 'sn sn'; }
 		.lr-tp { display: inline; }
 	}
