@@ -223,7 +223,7 @@
 				{@const base = (li % 2) * (cols + 2)}
 				{@const row = Math.floor(li / 2) + 1}
 				<div class="env-lane-label" title={l.label} data-env-lane={l.key} style="--c2: {base + 1}; --r2: {row}">
-					{#if l.app}<AppGlyph name={l.app} size={16} />{/if}
+					{#if l.app}<AppGlyph name={l.app} size={20} />{/if}
 					<span class="env-lane-name t-ui-sm text-fg-muted">{l.label}</span>
 				</div>
 				{#each l.cells as c, i (i)}
@@ -462,6 +462,14 @@
 	}
 	.env-row--film .env-site--here {
 		box-shadow: none;
+	}
+	/* exp/overview-film-deps r3 (landing thread 2026-11-29): healthy is the film's small green dot (film5.js mark 'dot': r 3 in the
+	   16px slot, fill --f-ok = --k-success-solid), not WaveMark's 10px disc. Only on a box whose every mark is done (dev, staging
+	   "Deployed"); a box that is still moving (prod Deploying beside a done wave) keeps its marks as they are (R3-AD1-1). */
+	.env-row--film :global(.env-box:not(:has(svg[data-wave-mark]:not([data-kinds='done']))) svg[data-kinds='done'] path) {
+		transform-box: view-box;
+		transform-origin: 8px 8px;
+		transform: scale(0.6);
 	}
 	.env-row--film .env-box--current .env-name {
 		color: var(--k-fg);

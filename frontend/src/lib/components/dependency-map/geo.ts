@@ -16,8 +16,10 @@ export const GRID = 24;
 /** the film's card: 248 x 84 (desktop), the floor every card keeps */
 export const NODE_W = 248;
 export const NODE_H = 84;
-/** phone card: one width for the column grid, 64 tall (film phone: 56 at 11px; ours keeps 12-13px text) */
-export const NODE_H_PHONE = 64;
+/** phone card: one width for the column grid, 56 tall at 11px text, the film's phone node (r3, landing thread 2026-11-29) */
+export const NODE_H_PHONE = 56;
+/** phone row pitch: the film's phone grid puts rows 175 apart for its 56px card (film5.js depMap PY_), so the gap is 119 */
+export const ROW_PITCH_PHONE = 175;
 /** the smallest zoom the map is ever drawn at on a desktop: 15px world text -> 11.25px on screen (the 11px floor) */
 export const MIN_K = 0.75;
 /** the largest: 1 (a small estate is never blown up past its drawn size) */
@@ -30,7 +32,7 @@ export const T = {
 	glyph: 24,
 	mark: 16,
 	pad: 12,
-	phone: { name: 13, small: 12, glyph: 20, mark: 14, pad: 8 }
+	phone: { name: 11, small: 11, glyph: 20, mark: 16, pad: 6 }
 } as const;
 
 /** the widest word of a closed set, in px at `size` */
@@ -38,7 +40,8 @@ export const wordsWidth = (words: readonly string[], size: number) => Math.max(.
 
 /** desktop card width: both rows whole at their world sizes, never under NODE_W */
 export function cardWidth(name: string, verChars: number, words: readonly string[]): number {
-	const row1 = T.pad + T.glyph + 8 + nameEm(name) * T.name + T.pad;
+	// the glyph's slot is 32: it counter-scales to its own 24px on screen down to MIN_K (24 / 0.75), then the 8px gap
+	const row1 = T.pad + T.glyph / MIN_K + 8 + nameEm(name) * T.name + T.pad;
 	const row2 = T.pad + T.mark + 8 + Math.max(6, verChars) * MONO_EM * T.small + 16 + wordsWidth(words, T.small) + T.pad;
 	return Math.max(NODE_W, Math.ceil(Math.max(row1, row2) + 2));
 }

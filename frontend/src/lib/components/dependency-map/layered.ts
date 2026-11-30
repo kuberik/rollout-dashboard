@@ -62,8 +62,12 @@ export type LayeredOpts = {
 	gutter?: number;
 	/** internal: fixed cross-axis columns (set by the tb wrapper) */
 	slots?: { n: number; gutter: number };
+	/** tb phones (r3): a card whose full name does not fit one column takes two (never a cut name, never a third of the density lost) */
+	spanOf?: (id: string) => 1 | 2;
 	/** r3-deps-centre (lr): centre each separate estate on the widest one instead of keeping them flush in shared columns */
 	centre?: boolean;
+	/** phones (r3): every estate shares one set of rows (packRows), so a separate small estate fills a row instead of standing alone */
+	whole?: boolean;
 	/** extra seeded-shuffle starts for the crossing minimiser (default none: on the folded 39-service estate they found no fewer crossings) */
 	restarts?: number;
 	/** the gap between a waypoint and a card in a tier (default a grid step plus half a card) */
@@ -84,6 +88,84 @@ const snapUp = (v: number, g: number) => Math.ceil(v / g - 1e-9) * g;
 const snap = (v: number, g: number) => Math.round(v / g) * g;
 
 /** tiers: consumers left (0), providers right */
+/**
+ * PHONE ROWS (film Grow, phone depMap PH_POS; exp/overview-film-deps r3). The film's phone packs the estate into a dense grid of
+ * `per` columns shaped to the tall window: dependents on top, every dependency on a lower row, rows full. Tiers by depth leave
+ * half-empty rows (a tier of 4 on 3 columns is 2 + 2) and a lone card where a tier holds one. This is a width-bounded layering
+ * (Coffman-Graham's greedy, by height): row by row, the services whose consumers all sit on rows above are ready; the ones with the
+ * longest chain below them go first (they set the drawing's height), then the ones whose consumer sits on the row just above (short
+ * wires), then the estate's own order (the foot of a held wire before its equals). The whole estate shares the rows, so a separate small estate fills a gap instead of standing
+ * alone. Then no card is left alone on a row: a lone card takes a ready neighbour from the row above (one that consumes nothing on
+ * the lone card's row and is consumed by nothing between them), or moves up beside that row when the rule allows.
+ */
+export function packRows(ids: readonly string[], edges: readonly (Omit<E, 'id'> & { held?: boolean })[], per: number, unitOf: (id: string) => number = () => 1): Map<string, number> {
+	const known = new Set(ids);
+	const es = edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
+	const provs = new Map<string, string[]>(ids.map((id) => [id, []]));
+	const cons = new Map<string, string[]>(ids.map((id) => [id, []]));
+	for (const e of es) (provs.get(e.consumer)!.push(e.provider), cons.get(e.provider)!.push(e.consumer));
+	// the provider at a held wire's foot comes as early as its height allows: the held wire is the page's story, kept short and in view
+	const heldFoot = new Set(es.filter((e) => e.held).map((e) => e.provider));
+	// height: the longest chain of providers below a service (a cycle is broken where the walk meets it)
+	const hgt = new Map<string, number>();
+	const busy = new Set<string>();
+	const h = (id: string): number => {
+		if (hgt.has(id)) return hgt.get(id)!;
+		if (busy.has(id)) return 0;
+		busy.add(id);
+		let v = 0;
+		for (const p of provs.get(id)!) v = Math.max(v, h(p) + 1);
+		busy.delete(id);
+		hgt.set(id, v);
+		return v;
+	};
+	ids.forEach(h);
+	const order = new Map(ids.map((id, i) => [id, i]));
+	const row = new Map<string, number>();
+	let r = 0;
+	while (row.size < ids.length) {
+		const ready = ids.filter((id) => !row.has(id) && cons.get(id)!.every((c) => row.has(c) && row.get(c)! < r));
+		// a cycle (never in the product) would leave nothing ready: take the first unplaced one
+		const pool = ready.length ? ready : [ids.find((id) => !row.has(id))!];
+		const near = (id: string) => (cons.get(id)!.some((c) => row.get(c) === r - 1) ? 0 : 1);
+		const held = (id: string) => (heldFoot.has(id) ? 0 : 1);
+		pool.sort((a, b) => h(b) - h(a) || held(a) - held(b) || near(a) - near(b) || order.get(a)! - order.get(b)!);
+		// fill the row's columns (a wide card takes two); a card too wide for what is left waits for the next row
+		let room = per;
+		for (const id of pool) if (unitOf(id) <= room) ((room -= unitOf(id)), row.set(id, r));
+		r++;
+	}
+	// no card alone on a row
+	const at = (k: number) => ids.filter((id) => row.get(id) === k);
+	const units = (k: number) => at(k).reduce((a, id) => a + unitOf(id), 0);
+	const rows = () => Math.max(-1, ...row.values()) + 1;
+	for (let k = 0; k < rows(); k++) {
+		const here = at(k);
+		if (here.length !== 1 || ids.length < 2) continue;
+		const lone = here[0];
+		const tied = (id: string) => provs.get(lone)!.includes(id) || cons.get(lone)!.includes(id);
+		// a neighbour comes to it from the nearest row that can spare one (keeps two), when every rule still holds on row k:
+		// its consumers above k, its providers below k
+		const donors = ids
+			.filter((id) => row.get(id) !== k && at(row.get(id)!).length > 2 && units(k) + unitOf(id) <= per && !tied(id))
+			.filter((id) => cons.get(id)!.every((c) => row.get(c)! < k) && provs.get(id)!.every((p) => row.get(p)! > k))
+			.sort((a, b) => Math.abs(row.get(a)! - k) - Math.abs(row.get(b)! - k) || h(a) - h(b) || order.get(b)! - order.get(a)!);
+		if (donors.length) {
+			row.set(donors[0], k);
+			continue;
+		}
+		// or the lone card joins the nearest row with room where it may sit (below its consumers, above its providers)
+		const homes = [...Array(rows()).keys()]
+			.filter((j) => j !== k && at(j).length >= 1 && units(j) + unitOf(lone) <= per)
+			.filter((j) => cons.get(lone)!.every((c) => row.get(c)! < j) && provs.get(lone)!.every((p) => row.get(p)! > j))
+			.sort((a, b) => Math.abs(a - k) - Math.abs(b - k));
+		if (homes.length) row.set(lone, homes[0]);
+	}
+	// close the gaps a move left (a row emptied)
+	const used = [...new Set(row.values())].sort((a, b) => a - b);
+	return new Map(ids.map((id) => [id, used.indexOf(row.get(id)!)]));
+}
+
 export function tiersOf(ids: readonly string[], edges: readonly E[]): Map<string, number> {
 	const provs = new Map<string, string[]>();
 	const cons = new Map<string, string[]>();
@@ -189,7 +271,7 @@ export function layeredLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		while (q.length) for (const u of adj.get(q.pop()!)!) if (!comp.has(u)) (comp.set(u, k), q.push(u));
 		k++;
 	}
-	if (k < 2) return oneLayout(m, o);
+	if (k < 2 || o.whole) return oneLayout(m, o);
 	const G = o.grid ?? GRID;
 	const groups = [...Array(k).keys()].map((c) => ids.filter((id) => comp.get(id) === c));
 	const focalC = o.focal ? comp.get(o.focal) : undefined;
@@ -286,7 +368,8 @@ function oneLayout(m: M, o: LayeredOpts): LayeredLayout {
 		// all of them at once (one more layout; the ordering is shared), kept when it draws no more crossings
 		if (ways.length) {
 			const all = lrLayout(m, { ...base, memo, moveIn: new Set(ways) });
-			if (cross(all) <= best) ((best = cross(all)), (moved = new Set(ways)), (l = all));
+			// R3-AD2-2: phones (spans set) always run passing wires through the inner gaps, off the screen edge
+			if (cross(all) <= best || o.spanOf) ((best = cross(all)), (moved = new Set(ways)), (l = all));
 		}
 		for (const [sin, sout] of [[true, true], [true, false]] as const) {
 			const x = lrLayout(m, { ...base, memo, moveIn: moved, spreadIn: sin, spreadOut: sout });
@@ -299,7 +382,7 @@ function oneLayout(m: M, o: LayeredOpts): LayeredLayout {
 	const tp = (p: Pt): Pt => ({ x: p.y, y: p.x });
 	const R = o.elbow ?? 10;
 	const nodes = new Map<string, LPlaced>();
-	for (const [id, p] of l.nodes) nodes.set(id, { id, x: p.y, y: p.x, w: W, h: H, tier: p.tier });
+	for (const [id, p] of l.nodes) nodes.set(id, { id, x: p.y, y: p.x, w: p.h, h: H, tier: p.tier });
 	const routes = new Map<string, Route>();
 	for (const [id, r] of l.routes) {
 		const pts = r.pts.map(tp);
@@ -342,6 +425,9 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 	const rowGap = o.rowGap ?? G;
 	const R = o.elbow ?? 10;
 	const wOf = (id: string) => o.widthOf?.(id) ?? 240;
+	/** a card's cross size: one slot, or two slots and the gutter between them (tb phones) */
+	const spanOf = (id: string) => (o.slots && o.spanOf ? o.spanOf(id) : 1);
+	const xH = (id: string) => (spanOf(id) === 2 ? 2 * H + (o.slots?.gutter ?? 0) : H);
 	const ids = m.nodes.map((n) => n.id);
 	const known = new Set(ids);
 	const edges = m.edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
@@ -596,10 +682,15 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 			prevV = v;
 		}
 	}
+	/** held wires (their edges carry `held`) and their waypoints */
+	const heldIds = new Set((m.edges as readonly { id: string; held?: boolean }[]).filter((e) => e.held).map((e) => e.id));
+	const heldWays = new Set([...chain].filter(([id]) => heldIds.has(id)).flatMap(([, c]) => c.filter((v) => isWay.has(v))));
 	// slots (top-down phones): every card takes one of `n` fixed columns and every wire that passes a tier runs in a gutter between them
-	const slots = o.slots && Math.max(...layers.map((l) => l.filter((v) => !isWay.has(v)).length)) <= o.slots.n ? o.slots : null;
+	const slots = o.slots && Math.max(...layers.map((l) => l.filter((v) => !isWay.has(v)).reduce((a, v) => a + spanOf(v), 0))) <= o.slots.n ? o.slots : null;
 	if (slots) {
 		const { n: C, gutter: g } = slots;
+		/** R3-AD3-1: passing-wire lanes an inner gap holds on a phone (2px apart, 2px off each card) */
+		const LANES = Math.max(1, Math.floor((g - 4) / 2) + 1);
 		const P = H + g;
 		// the outer gutters are half width (they carry the wires that run down the sides), so the cards take as much of the width as they can
 		// 3/4 of a gutter at each side (it was 1/2): the wires that only pass by run here, and they need room to spread into lanes
@@ -607,11 +698,14 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		const span = C * P + g / 2;
 		const sTop = (s: number) => OUT + s * P;
 		// a row's cards take column positions in half steps (a lone card may sit centred between two columns), one column apart
-		const combos = (n: number): number[][] => {
+		const combos = (sp: number[]): number[][] => {
 			const out: number[][] = [];
 			const rec = (from: number, acc: number[]) => {
-				if (acc.length === n) return void out.push(acc);
-				for (let s = from; s <= C - 1 + 1e-9; s += 0.5) rec(s + 1, [...acc, s]);
+				if (acc.length === sp.length) return void out.push(acc);
+				const w = sp[acc.length];
+				// R3-AD2-1: with spans (the phone grid) a row fills from the first column, never leaving a hole between two cards
+				if (o.spanOf) return void (from <= C - w + 1e-9 && rec(from + w, [...acc, from]));
+				for (let s = from; s <= C - w + 1e-9; s += 0.5) rec(s + w, [...acc, s]);
 			};
 			rec(0, []);
 			return out;
@@ -629,36 +723,47 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 				const want = cards.map(target);
 				let best: number[] = [];
 				let cost = Infinity;
-				for (const c of combos(cards.length)) {
-					const centre = c.length ? c.reduce((a, s) => a + sTop(s) + H / 2, 0) / c.length : span / 2;
-					const k = c.reduce((a, s, i) => a + (sTop(s) + H / 2 - want[i]) ** 2, 0) + Math.abs(centre - span / 2);
+				for (const c of combos(cards.map(spanOf))) {
+					const centre = c.length ? c.reduce((a, s, i) => a + sTop(s) + xH(cards[i]) / 2, 0) / c.length : span / 2;
+					const k = c.reduce((a, s, i) => a + (sTop(s) + xH(cards[i]) / 2 - want[i]) ** 2, 0) + Math.abs(centre - span / 2);
 					if (k < cost - 1e-6) ((cost = k), (best = c));
 				}
-				cards.forEach((v, i) => (top.set(v, sTop(best[i])), mid.set(v, sTop(best[i]) + H / 2)));
+				cards.forEach((v, i) => (top.set(v, sTop(best[i])), mid.set(v, sTop(best[i]) + xH(v) / 2)));
 				// waypoints: in the gap between the cards they sit between in the order (outer gaps run along the edge columns)
 				const inG = new Map<number, string[]>();
-				const gapA = (k: number) => (k > 0 ? sTop(best[k - 1]) + H : 0);
+				const gapA = (k: number) => (k > 0 ? sTop(best[k - 1]) + xH(cards[k - 1]) : 0);
 				const gapB = (k: number) => (k < cards.length ? sTop(best[k]) : span);
 				{
 					let ci = -1;
 					for (const v of l) {
 						if (!isWay.has(v)) ci++;
-						else if (o.moveIn?.has(v) && cards.length >= 2 && (ci + 1 === 0 || ci + 1 === cards.length)) {
+						else if (o.moveIn?.has(v) && cards.length >= 2 && (ci + 1 === 0 || ci + 1 === cards.length) && (!o.spanOf || (inG.get(ci + 1 === 0 ? 1 : cards.length - 1)?.length ?? 0) < LANES)) {
 							const k = ci + 1 === 0 ? 1 : cards.length - 1;
 							inG.set(k, [...(inG.get(k) ?? []), v]);
 						} else inG.set(ci + 1, [...(inG.get(ci + 1) ?? []), v]);
 					}
-					for (const ws of inG.values()) ws.sort((x, y) => target(x) - target(y) || (x < y ? -1 : 1));
+					for (const ws of inG.values()) {
+						ws.sort((x, y) => target(x) - target(y) || (x < y ? -1 : 1));
+						// R3-AD3-1 (phones): a held wire takes the gap's middle lane, never hugging a card it does not connect to
+						const hi = o.spanOf && ws.length >= 3 ? ws.findIndex((w) => heldWays.has(w)) : -1;
+						if (hi >= 0) {
+							const mid = Math.floor(ws.length / 2);
+							[ws[hi], ws[mid]] = [ws[mid], ws[hi]];
+						}
+					}
 				}
 				for (const [k, ws] of inG) {
 					const a = gapA(k);
 					const b = gapB(k);
 					const room = Math.min(b - a, g);
-					const step = Math.max(2.5, Math.min(8, (room - 8) / Math.max(1, ws.length)));
+					// R3-AD3-1 (phones): lanes 2px apart and 2px off the cards: at most LANES fit an inner gap; the rest keep the outer gutter
+					const step = o.spanOf ? Math.min(8, (room - 4) / Math.max(1, ws.length - 1)) : Math.max(2.5, Math.min(8, (room - 8) / Math.max(1, ws.length)));
 					// hug the card side of a wide gap so the wire stays in a gutter line (outer gaps: the outer gutter; inner: the middle)
 					const c = k === 0 ? Math.min((a + b) / 2, b - g / 4) : k === cards.length ? Math.max((a + b) / 2, a + g / 4) : (a + b) / 2;
+					// R3-AD4-1 (phones): a held wire sits on the gap's true centre (4px off each card in an 8px gap); the others 2px either side
+					const hj = o.spanOf && k > 0 && k < cards.length ? ws.findIndex((w) => heldWays.has(w)) : -1;
 					ws.forEach((v, j) => {
-						const y = c + (j - (ws.length - 1) / 2) * step;
+						const y = hj >= 0 ? (j === hj ? c : c + Math.sign(j - hj) * Math.min(2, step) * (Math.abs(j - hj) > 1 ? 1.5 : 1)) : c + (j - (ws.length - 1) / 2) * step;
 						top.set(v, y);
 						mid.set(v, y);
 					});
@@ -670,20 +775,20 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 	const y0 = slots ? 0 : Math.min(...ids.map((v) => top.get(v)!), ...[...isWay].map((v) => top.get(v)!));
 	const shiftY = -Math.floor(y0 / G) * G;
 	const nodes = new Map<string, LPlaced>();
-	for (const id of ids) nodes.set(id, { id, x: colX[tier.get(id)!], y: top.get(id)! + shiftY, w: wOf(id), h: H, tier: tier.get(id)! });
-	const midOf = (v: string) => (isWay.has(v) ? top.get(v)! + shiftY : nodes.get(v)!.y + H / 2);
+	for (const id of ids) nodes.set(id, { id, x: colX[tier.get(id)!], y: top.get(id)! + shiftY, w: wOf(id), h: xH(id), tier: tier.get(id)! });
+	const midOf = (v: string) => (isWay.has(v) ? top.get(v)! + shiftY : nodes.get(v)!.y + nodes.get(v)!.h / 2);
 
 	// ---- 5. wires -----------------------------------------------------------------------------------------------------------------
 	const gates = new Map<string, Pt>();
 	for (const e of edges) {
 		const c = nodes.get(e.consumer)!;
-		gates.set(e.consumer, { x: c.x + c.w, y: c.y + H / 2 });
+		gates.set(e.consumer, { x: c.x + c.w, y: c.y + c.h / 2 });
 	}
 	// ports: incoming wires spread on the provider's left edge, ordered by the height they arrive from
 	/** the i-th of n ports spread evenly along a card edge (a lone wire keeps the middle) */
-	const spread = (top: number, i: number, n: number) => {
-		const pad = Math.min(R + 4, H / 4);
-		return top + pad + ((i + 0.5) * (H - 2 * pad)) / n;
+	const spread = (top: number, i: number, n: number, h = H) => {
+		const pad = Math.min(R + 4, h / 4);
+		return top + pad + ((i + 0.5) * (h - 2 * pad)) / n;
 	};
 	const portY = new Map<string, number>();
 	const ins = new Map<string, E[]>();
@@ -694,7 +799,7 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		// every wire into a provider ends at one port, its left edge middle (a bus, like the consumer's gate): a wire that arrives level
 		// stays dead straight, and the others join it on the last run
 		const pn = nodes.get(p)!;
-		list.forEach((e, i) => portY.set(e.id, o.spreadIn ? spread(pn.y, i, list.length) : pn.y + H / 2));
+		list.forEach((e, i) => portY.set(e.id, o.spreadIn ? spread(pn.y, i, list.length, pn.h) : pn.y + pn.h / 2));
 	}
 	// tb: a consumer's wires leave its gate edge at evenly spread points, the one that heads up leaving highest, so the wires do not
 	// cross at the card; the gate mark stays at the middle
@@ -705,7 +810,7 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		const cn = nodes.get(c)!;
 		const next = (e: E) => midOf(chain.get(e.id)![1]);
 		list.sort((a, b) => next(a) - next(b) || a.id.localeCompare(b.id));
-		list.forEach((e, i) => outY.set(e.id, o.spreadOut ? spread(cn.y, i, list.length) : cn.y + H / 2));
+		list.forEach((e, i) => outY.set(e.id, o.spreadOut ? spread(cn.y, i, list.length, cn.h) : cn.y + cn.h / 2));
 	}
 	// per gap, channels. A wire's LAST run (into its provider) shares one channel with every wire into that provider, so they join as
 	// one bus into the port; any other run shares a channel with its source's other wires (the consumer's gate fans out like a bus).
@@ -733,9 +838,27 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		const all = [...downs, ...ups];
 		const x0 = colX[t] + colW[t];
 		const span = colGap - 2 * (R + 8);
+		const xs = all.map((_, i) => x0 + R + 8 + (all.length === 1 ? span / 2 : (span * i) / (all.length - 1)));
+		// R3-AD4-1 (phones): a held wire turns on the gap's midline between the two rows' cards (~60px from each), never beside a card
+		if (o.slots && o.spanOf) {
+			const cardsT = layers[t].filter((v) => !isWay.has(v));
+			const midline = (colX[t] + (cardsT.length ? Math.max(...cardsT.map(wOf)) : 0) + colX[t + 1]) / 2;
+			// every held group takes the channels nearest the midline (in their own order); the rest keep theirs (in theirs)
+			const held = all.filter((g) => g.list.some((s) => heldIds.has(s.eid)));
+			if (held.length) {
+				const rest = all.filter((g) => !held.includes(g));
+				const byNear = xs.map((x, i) => i).sort((i, j) => Math.abs(xs[i] - midline) - Math.abs(xs[j] - midline));
+				const hIdx = byNear.slice(0, held.length).sort((i, j) => i - j);
+				const rIdx = xs.map((_, i) => i).filter((i) => !hIdx.includes(i));
+				hIdx.forEach((i, j) => (all[i] = held[j]));
+				rIdx.forEach((i, j) => (all[i] = rest[j]));
+				// the held channels centre on the midline, a lane apart when there are several
+				const lane = held.length > 1 ? Math.min(12, span / Math.max(1, xs.length - 1)) : 0;
+				hIdx.forEach((i, j) => (xs[i] = midline + (j - (held.length - 1) / 2) * lane));
+			}
+		}
 		all.forEach((g, i) => {
-			const xm = x0 + R + 8 + (all.length === 1 ? span / 2 : (span * i) / (all.length - 1));
-			for (const s of g.list) chanX.set(`${s.eid}|${t}`, Math.round(xm * 2) / 2);
+			for (const s of g.list) chanX.set(`${s.eid}|${t}`, Math.round(xs[i] * 2) / 2);
 		});
 	}
 	const routes = new Map<string, Route>();

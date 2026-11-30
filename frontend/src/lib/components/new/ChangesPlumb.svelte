@@ -118,7 +118,7 @@
 												{#each spreadStages(sv) as g, gi (g.tier)}
 													{#if gi}<span class="plb-sep" aria-hidden="true"></span>{/if}
 													<span class="plb-tier t-meta text-fg-subtle">{g.tier}</span>
-													<span class="plb-apps">{#each g.apps as a (a.app)}<AppGlyph name={a.app} size={16} />{/each}</span>
+													<span class="plb-apps">{#each g.apps as a (a.app)}<AppGlyph name={a.app} size={20} />{/each}</span>
 												{/each}
 												<span class="plb-count t-meta text-fg-subtle tabular-nums">{sv.length} services<ChevronDownOutline class="plb-chev h-3.5 w-3.5 text-fg-subtle" aria-hidden="true" /></span>
 											</button>
@@ -129,7 +129,7 @@
 											{#each servicesByUrgency(sv) as x (x.app)}
 												<li class="plb-svc">
 													<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
-													<AppGlyph name={x.app} size={16} />
+													<AppGlyph name={x.app} size={20} />
 													{#if x.href}<a href={x.href} class="tap-link t-ui-sm truncate text-fg">{x.app}</a>{:else}<span class="t-ui-sm truncate text-fg">{x.app}</span>{/if}
 													<span class="plb-svc-word t-meta {x.state === 'failed' && x.recovered ? 'text-fg-muted' : toneInk(x.state)}">{serviceWord(x)}</span>
 													<span class="plb-age t-meta tabular-nums text-fg-subtle">{sage(x.since)}</span>

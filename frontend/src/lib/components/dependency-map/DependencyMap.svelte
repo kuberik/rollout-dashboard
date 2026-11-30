@@ -19,10 +19,10 @@
 	import Viewport from './DependencyMapViewport.svelte';
 	import Node from './DependencyMapNode.svelte';
 	import Cluster from './DependencyMapCluster.svelte';
-	import { layeredLayout } from './layered';
+	import { layeredLayout, packRows } from './layered';
 	import { foldModel, isCluster, FOLD_MIN } from './fold';
 	import { boundsOf, fitView, zoomAt, type Bounds, type Camera } from './camera';
-	import { GRID, NODE_H, NODE_H_PHONE, MIN_K, MAX_K, cardWidth, cardWidthPhone, chipWidth, CHIP_H, CHIP_H_PHONE } from './geo';
+	import { GRID, NODE_H, NODE_H_PHONE, ROW_PITCH_PHONE, MIN_K, MAX_K, cardWidth, cardWidthPhone, chipWidth, CHIP_H, CHIP_H_PHONE } from './geo';
 	import { DEPS_WORDS, topBlocker, type DepsModel } from './model';
 
 	let {
@@ -68,12 +68,31 @@
 	const focal = $derived(refocus && byId.has(refocus) ? refocus : anchor);
 	const big = $derived(model.nodes.length >= FOLD_MIN);
 	const folded = $derived(foldModel(model, { focal, expanded, min: big ? FOLD_MIN : Infinity, group: 'estate', layers: 'depth' }));
-	/** phones (under 640px) draw top-down: dependents on top, dependencies below, one card width in fixed columns */
+	/**
+	 * phones (under 640px) draw top-down: dependents on top, dependencies below, one card width in fixed columns. r3 (landing thread
+	 * 2026-11-29): the film's phone Grow layout (film5.js depMap PH_POS): a dense 3-column grid, rows 175 apart, rows packed full
+	 * (packRows), no card alone on a row, drawn 1:1 so the 11px type stays 11px. Two columns only when a name would not fit a third.
+	 */
 	const phone = $derived(size.w > 0 && size.w < 640);
-	const cols = $derived(size.w >= 520 ? 3 : 2);
-	const PH_PAD = 12;
+	const PH_PAD = 8;
+	const PH_GUTTER = 8;
+	const phoneCardW = (n: number) => Math.floor((size.w - 2 * PH_PAD - (n + 0.5) * PH_GUTTER) / n);
 	const verChars = $derived(Math.max(6, ...model.nodes.map((n) => (n.version ?? '').length)));
 	const nameOf = (id: string) => (isCluster(id) ? `+${folded.clusters.get(id)?.members.length ?? 0} services` : (byId.get(id)?.name ?? id));
+	/**
+	 * three columns; a card whose full name needs more than one takes two (R3-AD1-4: one long name must not halve the grid). Where most
+	 * names need two (a narrow phone, ~360), two columns, and a card the count leaves alone on the last row takes the row's full width.
+	 */
+	const wide3 = (id: string) => cardWidthPhone(nameOf(id), verChars) > phoneCardW(3);
+	const cols = $derived(folded.model.nodes.filter((n) => wide3(n.id)).length <= folded.model.nodes.length * 0.3 ? 3 : 2);
+	const unit = (id: string) => (cols === 3 && wide3(id) ? 2 : 1);
+	const rowsPhone = $derived(phone ? packRows(folded.model.nodes.map((n) => n.id), folded.model.edges, cols, unit) : null);
+	const spanOf = (id: string): 1 | 2 => {
+		if (unit(id) === 2) return 2;
+		if (cols !== 2 || !rowsPhone) return 1;
+		const r = rowsPhone.get(id);
+		return [...rowsPhone.values()].filter((v) => v === r).length === 1 ? 2 : 1;
+	};
 	const widthOf = (id: string) => (phone ? cardWidthPhone(nameOf(id), verChars) : cardWidth(nameOf(id), verChars, DEPS_WORDS));
 	const nodeH = $derived(phone ? NODE_H_PHONE : NODE_H);
 	const layout = $derived(
@@ -81,7 +100,11 @@
 			nodeH,
 			widthOf,
 			focal,
-			tiers: big ? folded.tiers : undefined,
+			tiers: rowsPhone ?? (big ? folded.tiers : undefined),
+			spanOf: phone ? spanOf : undefined,
+			whole: phone,
+			// a tier's slot is the card snapped up to the 24px grid (56 -> 72), so the gap after it makes the 175 pitch
+			tierGap: phone ? ROW_PITCH_PHONE - Math.ceil(NODE_H_PHONE / GRID) * GRID : undefined,
 			orient: phone ? 'tb' : 'lr',
 			centre: false,
 			rowGap: phone ? GRID : 2 * GRID,
@@ -90,9 +113,9 @@
 			// a whole number of 48px steps, so a card centred between two columns still lands on the 24px dots
 			// desktop: a whole number of 48px steps, so a card centred between two columns still lands on the 24px dots; phone: the
 			// columns fill the screen (one gutter between them)
-			cardW: phone ? Math.floor((size.w - 2 * PH_PAD - GRID * (cols - 1)) / cols) : Math.ceil(Math.max(...folded.model.nodes.map((n) => widthOf(n.id)), 0) / (2 * GRID)) * 2 * GRID,
+			cardW: phone ? phoneCardW(cols) : Math.ceil(Math.max(...folded.model.nodes.map((n) => widthOf(n.id)), 0) / (2 * GRID)) * 2 * GRID,
 			perRow: phone ? cols : undefined,
-			gutter: phone ? GRID : 2 * GRID
+			gutter: phone ? PH_GUTTER : 2 * GRID
 		})
 	);
 
@@ -100,8 +123,8 @@
 	let userHold = $state(false);
 	let pressGlide = $state(false);
 	let glideTimer: ReturnType<typeof setTimeout> | undefined;
-	/** phone zoom: the columns fill the width, never under the 11px floor (12px text x 0.92) */
-	const phoneK = (b: Bounds, w: number) => Math.max(11 / 12, Math.min(1, (w - 2 * PH_PAD) / Math.max(1, b.w)));
+	/** phone zoom: 1:1 (the columns are sized to the width, and the 11px type may not shrink) */
+	const phoneK = (_b: Bounds, _w: number) => 1;
 	const phoneH = $derived(phone && layout.bounds.h ? Math.max(240, Math.ceil(layout.bounds.h * phoneK(layout.bounds, size.w) + 2 * PH_PAD + 64)) : null);
 	/** the services one wire away from `id` */
 	const hood = (id: string) => [id, ...folded.model.edges.filter((e) => e.consumer === id).map((e) => e.provider), ...folded.model.edges.filter((e) => e.provider === id).map((e) => e.consumer)];
@@ -175,7 +198,7 @@
 		userHold = false;
 		glideTo(fitFor(layout.bounds, size));
 	}
-	const LIM = $derived({ min: phone ? 11 / 12 : MIN_K, max: 1.6 });
+	const LIM = $derived({ min: phone ? 1 : MIN_K, max: 1.6 });
 	function zoomBy(f: number) {
 		userHold = true;
 		glideTo(zoomAt(camera, { x: size.w / 2, y: size.h / 2 }, f, LIM));

@@ -2,7 +2,7 @@
 	/**
 	 * DEPENDENCY MAP SERVICE CARD (film Grow chapter, film5.js depMap node(); exp/overview-film-deps 2026-11-29).
 	 * Role: one service on the dependency map. Two rows split by a hairline, edge to edge:
-	 *   row 1  app glyph + the full name (16/600 world; 13/600 on a phone)
+	 *   row 1  app glyph + the full name (16/600 world; 11/600 on a phone, drawn 1:1)
 	 *   row 2  the state mark + the version (mono) ............ one state word (Deployed, Held, ...; phones drop the word)
 	 * Why no existing component fits: Card is a region with a 47px header and a body; a map node is one fixed box at every zoom, placed
 	 * in world coordinates. Borrows Card's 8px radius and hairline, StatusMark (the product's one state mark) and AppGlyph.
@@ -12,6 +12,7 @@
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import type { NodeState } from '$lib/view-models/promotion-lanes';
+	import { toneInk } from '$lib/view-models/state-tone';
 	import type { DepsNode, DepsWord } from './model';
 
 	let {
@@ -35,7 +36,8 @@
 
 	const word: DepsWord = $derived(node.word ?? 'Deployed');
 	const MARK: Record<DepsWord, NodeState> = { Deployed: 'newest', Deploying: 'deploying', Checking: 'checking', Held: 'held', Failed: 'failed', Waiting: 'none' };
-	const ink = $derived(word === 'Held' ? 'text-held' : word === 'Failed' ? 'text-danger' : word === 'Deploying' ? 'text-active' : word === 'Checking' ? 'text-progress' : 'text-fg-muted');
+	/** the word's ink from the one state-tone table (newest -> done -> muted; none -> muted) */
+	const ink = $derived(toneInk(MARK[word]));
 	const places = $derived(node.cells.map((c) => `${c.env}${c.held ? ' held' : ''}`).join(', '));
 	const label = $derived(`${node.name}, ${node.version || 'no build'}, ${word}${places ? `; runs in ${places}` : ''}`);
 </script>
@@ -126,8 +128,16 @@
 		display: grid;
 		place-items: center;
 	}
+	/* R3-AD1-2: the map draws the world at 0.75-1.6; the glyph (11px letters) and the state mark (the 6px healthy dot) never draw
+	   smaller than their own size on screen: under 1:1 they counter-scale by 1/k. The glyph grows to the right into a slot geo.ts
+	   reserves (24 / 0.75 = 32, so 8 more than its 24 before the 8px gap); the mark grows about its centre. */
 	.dmn-glyph {
-		margin-right: 8px;
+		margin-right: 16px;
+		transform-origin: left center;
+		scale: max(1, calc(1 / var(--map-k, 1)));
+	}
+	.dmn-mark {
+		scale: max(1, calc(1 / var(--map-k, 1)));
 	}
 	.dmn-mark {
 		width: 16px;
@@ -155,11 +165,11 @@
 		font-weight: 500;
 	}
 	.dmn-phone {
-		padding: 0 8px;
+		padding: 0 6px;
 	}
 	.dmn-phone .dmn-head::after {
-		left: -8px;
-		right: -8px;
+		left: -6px;
+		right: -6px;
 	}
 	.dmn-phone .dmn-glyph {
 		margin-right: 6px;
@@ -167,10 +177,11 @@
 	.dmn-phone .dmn-mark {
 		margin-right: 6px;
 	}
+	/* the film's phone node: 11/600 name, 11 mono version (the 11px floor; the phone map is drawn at 1:1) */
 	.dmn-phone .dmn-name {
-		font-size: 13px;
+		font-size: 11px;
 	}
 	.dmn-phone .dmn-ver {
-		font-size: 12px;
+		font-size: 11px;
 	}
 </style>
