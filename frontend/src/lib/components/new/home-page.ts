@@ -15,7 +15,7 @@ import { inScope } from './derivation-scope';
 import { oldestFirst, newestFirst, earliest, latest as latestInstant } from '$lib/instant';
 import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { approvalIdentity,
-	inbox, rollouts, pinOnlyPlaces, heldRegionsPhrase, type PinOnlyPlace, fleet24hEvents, ago, isViewer, personOf, waitClock, gateName, regionStates, pretty, buildIdentity, NOW, type HomeState, type TRow
+	inbox, rollouts, pinOnlyPlaces, waveOfHref, heldRegionsPhrase, type PinOnlyPlace, fleet24hEvents, ago, isViewer, personOf, waitClock, gateName, regionStates, pretty, buildIdentity, NOW, type HomeState, type TRow
 } from './data';
 import { rowAction, actionHref } from './rollout-view';
 import { chipPlace, changeLineOf } from './rollouts-page';
@@ -38,7 +38,7 @@ export type AskItem = {
 	id: { name: string; ref?: string; title?: string; person?: string; you?: boolean };
 };
 /** `mark` is the StatusMark state of the row: failing, held by a rule, waiting on an approval, or moving (QA #6: an approval-held or moving rollout must show on Home even when it is not the viewer's ask). */
-export type FleetTrouble = { key: string; app: string; failing: boolean; mark: 'failed' | 'held' | 'approval' | 'deploying' | 'checking'; word: 'Failing' | 'Failed' | 'Held' | 'Waiting for approval' | 'Needs your approval' | 'Deploying' | 'Checking' | 'Paused'; href: string; places: { tier: string; place: string }[]; /** a failed row whose every failed place has its checks OK again: the ring, not the solid disc */ recovered?: boolean; /** a failed row: its failing check, the folded "Failing elsewhere" line */ reason?: string | null };
+export type FleetTrouble = { /** r5-home: the tier's wave when the row is one place in a multi-wave tier ("[PROD] wave N of M · <state>"); the change the row moves or holds; since when (ISO) */ wave?: { n: number; m: number } | null; change?: { ref?: string; title: string; person?: string } | null; since?: string; key: string; app: string; failing: boolean; mark: 'failed' | 'held' | 'approval' | 'deploying' | 'checking'; word: 'Failing' | 'Failed' | 'Held' | 'Waiting for approval' | 'Needs your approval' | 'Deploying' | 'Checking' | 'Paused'; href: string; places: { tier: string; place: string }[]; /** a failed row whose every failed place has its checks OK again: the ring, not the solid disc */ recovered?: boolean; /** a failed row: its failing check, the folded "Failing elsewhere" line */ reason?: string | null };
 export type FleetDeploy = { key: string; app: string; tier: string; place: string; at: string; age: string; failing: boolean; href: string; /** the app's failed places all have their checks OK again: the ring, not the solid disc */ recovered?: boolean };
 /** Home's "Failing elsewhere" card (the rail's Fleet card cut to its failures): `live` apps failing now; `apps` every failed app that is not the viewer's, live first, with its rollout, tier and failing check. */
 export type FleetFailing = { live: number; apps: { app: string; href: string; tier: string; recovered: boolean; reason: string | null }[] };
@@ -115,6 +115,13 @@ export function foldPinIntoFleet(by: Map<string, FleetTrouble & { since: string 
 	}
 }
 
+/** the one wave every place of a Fleet row sits in (one tier, one wave, all known), else null: a row spanning waves or tiers says no wave */
+export function oneWave(ws: ({ n: number; m: number } | null)[] | undefined, places: { tier: string }[]): { n: number; m: number } | null {
+	if (!ws?.length || ws.length !== places.length || new Set(places.map((p) => p.tier)).size !== 1) return null;
+	const w = ws[0];
+	return w && ws.every((x) => x && x.n === w.n && x.m === w.m) ? w : null;
+}
+
 export function homePage(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	return inScope(() => homePageRaw(hs, starred));
 }
@@ -149,6 +156,8 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	/* Fleet: what is going on elsewhere = failing / held / approval-waiting / moving rollouts that are not the viewer's and not an ask, one per app + state */
 	const mineKeys = new Set(mineP.map((p) => p.ride.row?.key).filter((k): k is string => !!k));
 	const by = new Map<string, FleetTrouble & { since: string }>();
+	/* r5-home: each row's places' waves; a row reads "wave N of M" only when every place it names sits in the SAME wave of one multi-wave tier */
+	const waveRows = new Map<string, ({ n: number; m: number } | null)[]>();
 	const reasons = new Map<string, string | null>(); /* app -> its first failed row's check: message (the Failing elsewhere row) */
 	const heldRegions = new Map<string, Map<string, string[]>>(); /* app -> tier -> the regions its held rows name */
 	for (const r of R.rows) {
@@ -160,10 +169,12 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 			: r.group === 'held' ? { mark: 'held' as const, word: 'Held' as const }
 			: r.group === 'approval' ? { mark: 'approval' as const, word: approvalWord(false) as FleetTrouble['word'] }
 			: r.state === 'checking' ? (r.paused ? { mark: 'held' as const, word: 'Paused' as const } : { mark: 'checking' as const, word: 'Checking' as const }) : { mark: 'deploying' as const, word: 'Deploying' as const };
-		const x = by.get(k) ?? { key: k, app: r.app, failing: failedRow, recovered: failedRow && !!r.failure?.recovered, ...kind, href: r.href, places: [] as FleetTrouble['places'], since: r.since ?? '' };
+		const cl = changeLineOf(r);
+		const x = by.get(k) ?? { change: cl ? { ref: cl.ref, title: cl.title, person: cl.you ? 'you' : nice(cl.person) } : null, key: k, app: r.app, failing: failedRow, recovered: failedRow && !!r.failure?.recovered, ...kind, href: r.href, places: [] as FleetTrouble['places'], since: r.since ?? '' };
 		if (failedRow && !reasons.has(r.app)) reasons.set(r.app, r.failure ? [r.failure.check, r.failure.message || r.failure.line].filter(Boolean).join(': ') || null : null);
 		if (failedRow && !r.failure?.recovered) { x.word = 'Failing'; x.recovered = false; } /* one live failure among the app's failed places makes the row Failing */
 		x.places.push({ tier: r.tier, place });
+		(waveRows.get(k) ?? waveRows.set(k, []).get(k)!).push(waveOfHref(r.href));
 		x.since = earliest([x.since, r.since]) ?? '';
 		by.set(k, x);
 		if (r.group === 'held') (heldRegions.get(r.app) ?? heldRegions.set(r.app, new Map()).get(r.app)!).set(r.tier, [...(heldRegions.get(r.app)?.get(r.tier) ?? []), ...r.regions]);
@@ -172,7 +183,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	foldPinIntoFleet(by, heldRegions, pinOnlyPlaces(R.c.m.apps as never, R.rows, new Set([...askKeys, ...mineKeys])));
 	/* a held app's prod chip says the same count the Apps tile, the app page and the rollout page say: "3 of 5 regions" (every cause and the pin once), not the rows' own region count */
 	for (const x of by.values()) if (x.mark === 'held') { const ph = heldRegionsPhrase(x.app, hs); const pr = x.places.find((q) => q.tier === 'prod'); if (ph && pr) pr.place = ph; }
-	const trouble = [...by.values()].sort((a, b) => TROUBLE_ORDER(a.mark) - TROUBLE_ORDER(b.mark) || Number(!!a.recovered) - Number(!!b.recovered) || oldestFirst(a.since, b.since)).map(({ since: _s, ...t }) => (t.mark === 'failed' ? { ...t, reason: reasons.get(t.app) ?? null } : t));
+	const trouble = [...by.values()].sort((a, b) => TROUBLE_ORDER(a.mark) - TROUBLE_ORDER(b.mark) || Number(!!a.recovered) - Number(!!b.recovered) || oldestFirst(a.since, b.since)).map((t0) => { const t = { ...t0, wave: oneWave(waveRows.get(t0.key), t0.places) }; return t.mark === 'failed' ? { ...t, reason: reasons.get(t.app) ?? null } : t; });
 
 	const failedT = trouble.filter((t) => t.mark === 'failed');
 	const elsewhere: FleetFailing | null = failedT.length

@@ -217,6 +217,10 @@ const rollout = (tab: string): Spec => ({
 
 const SPECS: Spec[] = [
 	fixed('home', '/'),
+	/* r5-home: the three big-screen options Luka compares as stills (?opt=1|2|3); each must hold the same rules as the default */
+	fixed('home opt 1', '/?opt=1'),
+	fixed('home opt 2', '/?opt=2'),
+	fixed('home opt 3', '/?opt=3'),
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
 	fixed('environments', '/environments', 'ship-envs-v2'),

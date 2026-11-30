@@ -1375,6 +1375,19 @@ export function waveInfoOfHref(href: string): WaveInfo | null {
 	const follows = node.isLeader ? null : (upstreamOf(topo, node)[0]?.site ?? null);
 	return { site: node.site, wave: node.wave, leader: node.isLeader, follows, multi: tier.waves.length > 1 };
 }
+/** r5-home (2026-11-30): the wave of the place `href` names and how many waves its tier has, for Home's Fleet words "[PROD] wave N of M · <state>"; null when the tier has one wave (the wave tells nothing) or the place is unbound. */
+export function waveOfHref(href: string): { n: number; m: number } | null {
+	const h = hrefParts(href);
+	if (!h) return null;
+	const src = source(), envs = src.environments as unknown as Environment[];
+	const env = envs.find((e) => e.metadata?.namespace === h.ns && e.spec?.rolloutRef?.name === h.name);
+	if (!env) return null;
+	const topo = (TOPOLOGY.get(src) ?? (TOPOLOGY.set(src, buildTopology(envs)), TOPOLOGY.get(src)!)).get(deployNameOf(env));
+	const node = siteNodeOf(topo, env);
+	const tier = topo?.tiers.find((t) => t.tier === node?.tier);
+	if (!node || !tier || tier.waves.length < 2) return null;
+	return { n: node.wave, m: tier.waves.length };
+}
 /** The environment a place's promotion gate waits on, as a chip would name it: the tier of its upstream sites when that is another tier ("staging"), else the one site it follows ("eu-central"); null when there is none or several. The source of `gateLabel`'s chip. */
 export function promotionSourceOfHref(href: string): string | null {
 	const h = hrefParts(href);

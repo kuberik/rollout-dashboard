@@ -25,19 +25,25 @@
 </script>
 
 {#if shell === 'item'}
-	<!-- ship-home 2026-11-30: one ROW of Home's "Your changes" Card (the film's list row): name on a fixed track so every strip starts at one x,
-	     the env strip, then "N landed" and the rollup at the row's end; a phone stacks the strip under the name -->
-	<li class="rc rc-item relative min-w-0 px-4 py-3 hover:bg-hover max-sm:px-3 {className}" data-repo={model.repo}>
+	<!-- ship-home 2026-11-30: one ROW of Home's "Your changes" Card (the film's list row). r5-home (2026-11-30, Luka's 2400px screenshot: the
+	     rollup sat a screen-width from its strip): the rollup is the identity's second line, under the name, so the answer reads with the name it
+	     belongs to at every width; the strip follows on the same row (on a fixed name track, so every strip starts at one x), or below it when the
+	     row is narrower than 36rem (a phone, a grid cell) -->
+	<li class="rc rc-item relative min-w-0 hover:bg-hover {className}" data-repo={model.repo}>
 		<a {href} class="absolute inset-0 z-0" aria-label={model.repo}></a>
-		<div class="rc-id pointer-events-none relative z-[1] flex min-w-0 items-center gap-2">
-			<AppGlyph name={model.repo} size={20} class="shrink-0" />
-			<h3 class="t-body min-w-0 font-medium text-fg [overflow-wrap:anywhere]">{model.repo}</h3>
+		<div class="rc-in px-4 py-3 max-sm:px-3">
+			<div class="rc-id pointer-events-none relative z-[1] flex min-w-0 items-start gap-2">
+				<AppGlyph name={model.repo} size={20} class="mt-px shrink-0" />
+				<div class="min-w-0">
+					<h3 class="t-body min-w-0 font-medium text-fg [overflow-wrap:anywhere]">{model.repo}</h3>
+					{#if model.landed || model.rollup.length}<p class="rc-end t-meta m-0 flex flex-wrap items-center gap-x-1.5 tabular-nums" data-repo-rollup>
+						{#each model.rollup as p, i (p.text)}{#if i}<span class="text-fg-disabled" aria-hidden="true">·</span>{/if}<span class={p.ink ? hueInk(p.ink) : 'text-fg-subtle'}>{p.text}</span>{/each}
+						{#if model.landed}{#if model.rollup.length}<span class="text-fg-disabled" aria-hidden="true">·</span>{/if}<span class="pointer-events-auto text-fg-subtle" title={model.landedTitle}><b class="font-medium text-fg-muted">{model.landed}</b> landed</span>{/if}
+					</p>{/if}
+				</div>
+			</div>
+			<div class="rc-cells pointer-events-none relative z-[1] min-w-0"><RepoCells cells={model.cells} /></div>
 		</div>
-		<div class="rc-cells pointer-events-none relative z-[1] min-w-0"><RepoCells cells={model.cells} /></div>
-		<span class="rc-end t-meta pointer-events-none relative z-[1] flex shrink-0 items-center justify-end gap-1.5 lg:justify-start whitespace-nowrap tabular-nums">
-			{#if model.landed}<span class="pointer-events-auto text-fg-subtle" title={model.landedTitle}><b class="font-medium text-fg-muted">{model.landed}</b> landed</span>{#if model.rollup.length}<span class="text-fg-disabled" aria-hidden="true">·</span>{/if}{/if}
-			{#each model.rollup as p, i (p.text)}{#if i}<span class="text-fg-disabled" aria-hidden="true">·</span>{/if}<span class={hueInk(p.ink)}>{p.text}</span>{/each}
-		</span>
 	</li>
 {:else}
 <article class="rc relative flex min-w-0 flex-col gap-2.5 rounded-md border border-line bg-surface p-4 {className}" data-repo={model.repo}>
@@ -58,12 +64,9 @@
 {/if}
 
 <style>
-	/* the strip gets a DEFINITE track (EnvRow is a size container: an auto track would collapse it), wide enough for dev-staging-prod with a bead,
-	   so the rollup is one status column right after the strips instead of a screen-width away (design review 2026-11-30) */
-	.rc-item { display: grid; grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr) auto; align-items: center; column-gap: 16px; row-gap: 8px; }
-	@media (min-width: 1024px) { .rc-item { grid-template-columns: minmax(11rem, 14rem) minmax(0, 32rem) minmax(0, 1fr); } }
-	@media (max-width: 639px) {
-		.rc-item { grid-template-columns: minmax(0, 1fr) auto; }
-		.rc-item .rc-cells { grid-column: 1 / -1; grid-row: 2; }
-	}
+	/* r5-home: the row is a size container, so the SAME row lays out by its own width (a full-width list row, a grid cell, a phone): name + rollup
+	   on a fixed track, then the strip; under 36rem the strip goes below the name. The strip's track is definite (EnvRow is a size container). */
+	.rc-item { container-type: inline-size; }
+	.rc-in { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; row-gap: 8px; column-gap: 16px; }
+	@container (min-width: 36rem) { .rc-in { grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr); } }
 </style>
