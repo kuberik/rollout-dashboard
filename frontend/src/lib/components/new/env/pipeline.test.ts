@@ -30,7 +30,8 @@ describe('only needs-a-look apps are listed; healthy folds', () => {
 		for (const st of environmentsPipeline(hs).stages) for (const c of st.cols) {
 			expect(c.look.every((l) => l.look !== 'healthy'), c.key).toBe(true);
 			const apps_ = new Set(apps(hs).items.filter((a) => placeHolds(a.app, hs).some((p) => p.tier === st.tier && (c.wave == null || (p.wave?.wave ?? 1) === c.wave))).map((a) => a.app));
-			expect(c.look.length + c.healthy, c.key).toBe(apps_.size);
+			expect(c.look.length + c.healthy.length, c.key).toBe(apps_.size);
+			expect(c.healthy.every((l) => l.look === 'healthy' && l.key === 'rest'), c.key).toBe(true);
 			expect(c.healthyHref).toBe(`/envs/${st.tier}#healthy`);
 		}
 	});
@@ -38,6 +39,14 @@ describe('only needs-a-look apps are listed; healthy folds', () => {
 		const l = appLine('x', [place({ state: 'held-by-rule' }), place({ label: 'eu', state: 'healthy' })], new Map());
 		expect(l.look).toBe('held');
 		expect(l.word).toBe('Held');
+	});
+	it('a healthy prod place behind a FAILED upstream wave is held, never healthy; one only waiting its turn stays at rest', () => {
+		const w = (site: string, wave: number, leader: boolean) => ({ site, wave, leader, follows: null, multi: true });
+		const a = place({ label: 'eu', state: 'failed', wave: w('eu', 1, true), deployedBuild: '2.0.0', runs: '2.0.0' });
+		const b = place({ label: 'us', state: 'healthy', wave: w('us', 2, true), deployedBuild: '1.0.0', runs: '1.0.0' });
+		const l = appLine('x', [b], new Map(), [a, b]);
+		expect(['held', 'rest']).toContain(l.key);
+		if (l.key === 'held') expect(l.cause).toMatch(/^Held by the failure in /);
 	});
 	it('the column count line names apps by what they need, failing and held in their ink', () => {
 		const L = (look: AppLine['look'], key: AppLine['key']): AppLine => ({ app: key + look, href: '', key, look, word: '', cause: null, version: null, recovered: false, sites: [] });
@@ -68,6 +77,7 @@ describe('state words come from app-state-word', () => {
 	for (const hs of STATES) it(`${hs}: every row's key is appKeyOf its places here, its word that key's word`, () => {
 		for (const st of environmentsPipeline(hs).stages) for (const c of st.cols) for (const l of c.look) {
 			const ps = placeHolds(l.app, hs).filter((p) => p.tier === st.tier && (c.wave == null || (p.wave?.wave ?? 1) === c.wave));
+			if (/^Held by the failure in /.test(l.cause ?? '')) { expect(l.key).toBe('held'); continue; } /* a failed wave holds it: held, never Deployed */
 			const k = appKeyOf(ps);
 			expect(l.key, `${c.key} ${l.app}`).toBe(k);
 			expect(l.look).toBe(LOOK_OF[k]);

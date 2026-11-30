@@ -3,55 +3,69 @@
 <script lang="ts">
 	/**
 	 * ONE APP IN ONE ENVIRONMENT (ship-envs-v2, 2026-11-30). Role: a row of the Environments pipeline's columns and of the environment page's
-	 * sections, the same object at two widths: the 16px status mark, the app's name, then ONE state word from `app-state-word.ts` (a hold says
-	 * its cause instead: "Held by payments-svc", never truncated) and the running build. `sites` adds one small mark per region on prod.
-	 * `wide` puts word and build on the name's line (the env page); the pipeline column stacks them under the name.
+	 * sections, the same object at every width: the 16px status mark, the app's name, ONE state word from `app-state-word.ts` (a hold says its
+	 * cause instead: "Held by payments-svc", never truncated) and the running build; `sites` adds prod's regions as small marks, each named.
+	 * The row reads its CONTAINER (`envrows`, set by the box that holds it): under 400px it stacks (name, then word · build); from 400px it is
+	 * one line on fixed tracks, so builds share one left edge in every section.
+	 * Marks: StatusMark for every state it owns; Paused is a neutral pause (it is not held by anyone) and Rolled back the rollback glyph in the
+	 * warning tone (the #217 Banner's rollback ink), so a held count never sits beside a mark of another state.
 	 * Why nothing existing fits: AppCard is the /apps tile (env strip, glyph, card chrome); the retired GangwayTile and DayRow drew beads and
-	 * history this page no longer shows. Borrows the rollout ledger's row grammar (16px status column at one x, py-3, t-ui name) and AppCard's SiteMark.
+	 * history this page no longer shows. Borrows the rollout ledger's row grammar (16px status column at one x, 12px rows, t-ui name) and AppCard's SiteMark.
 	 */
+	import { PauseOutline, UndoOutline } from 'flowbite-svelte-icons';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import SiteMark from '$lib/components/SiteMark.svelte';
 	import { href as hrefOf } from '$lib/paths';
 	import { MARK_OF, type AppLine } from './pipeline';
 
-	let { line, wide = false, quiet = false }: { line: AppLine; wide?: boolean; /** the section or group header already says the state ("Failing", "Held by Business hours"): the row drops its word, the mark keeps it */ quiet?: boolean } = $props();
+	let { line, quiet = false, sites = false }: { line: AppLine; /** the section or group header already says the state ("Failing", "Held by Business hours"): the row drops its word, the mark keeps it */ quiet?: boolean; /** draw prod's regions (the environment page) */ sites?: boolean } = $props();
 	const INK: Record<AppLine['look'], string> = { failing: 'text-danger', held: 'text-held', moving: 'text-fg-muted', healthy: 'text-fg-subtle' };
-	const ink = $derived(line.look === 'failing' && line.recovered ? 'text-fg-muted' : INK[line.look]);
+	const ink = $derived(line.key === 'rolledBack' ? 'text-warning' : line.look === 'failing' && line.recovered ? 'text-fg-muted' : INK[line.look]);
 </script>
 
-<li class="ear" class:ear-wide={wide} data-env-app={line.app} data-look={line.look} data-state-key={line.key}>
+<li class="ear" data-env-app={line.app} data-look={line.look} data-state-key={line.key}>
 	<a class="ear-a" href={hrefOf(line.href)}>
-		<span class="ear-mark"><StatusMark state={MARK_OF[line.key]} recovered={line.recovered} label={line.word} /></span>
-		<span class="ear-name t-ui">{line.app}</span>
-		<span class="ear-sub">
-			{#if !quiet}<span class="ear-word t-ui-sm {ink}" data-word>{line.cause ?? line.word}</span>{/if}
-			{#if line.version}<span class="ear-ver t-code-sm text-fg-subtle">{line.version}</span>{/if}
-			{#if line.sites.length}
-				<span class="ear-sites" title={line.sites.map((s) => s.label).join(', ')} data-sites>
-					{#each line.sites as s (s.label)}<SiteMark state={s.state} recovered={s.recovered} />{/each}
-				</span>
-			{/if}
+		<span class="ear-mark" title={line.word}>
+			{#if line.key === 'paused'}<span class="own own-paused" role="img" aria-label={line.word}><PauseOutline class="h-3 w-3" aria-hidden="true" /></span>
+			{:else if line.key === 'rolledBack'}<span class="own own-rb" role="img" aria-label={line.word}><UndoOutline class="h-2.5 w-2.5" aria-hidden="true" /></span>
+			{:else}<StatusMark state={MARK_OF[line.key]} recovered={line.recovered} label={line.word} />{/if}
 		</span>
+		<span class="ear-name t-ui">{line.app}</span>
+		<span class="ear-word t-ui-sm {ink}" class:ear-blank={quiet} data-word>{quiet ? '' : (line.cause ?? line.word)}</span>
+		<span class="ear-ver t-code-sm text-fg-subtle" class:ear-blank={!line.version}>{line.version ?? ''}</span>
+		{#if sites && line.sites.length}
+			<span class="ear-sites" data-sites>
+				{#each line.sites as s (s.label)}<span class="ear-site" title="{s.label}: {s.key === 'rest' ? 'Deployed' : s.key}" aria-label={s.label}><SiteMark state={s.state} recovered={s.recovered} /></span>{/each}
+			</span>
+		{/if}
 	</a>
 </li>
 
 <style>
 	.ear { list-style: none; }
 	.ear + .ear { border-top: 1px solid var(--k-line-subtle); }
-	.ear-a { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; padding: 10px 12px; min-height: 44px; color: var(--k-fg); }
+	/* stacked (under 400px of box): name on line one; word · build · sites wrap on line two */
+	.ear-a { display: grid; grid-template-columns: 16px auto auto 1fr; grid-template-areas: 'mark name name name' '. word ver sites'; column-gap: 8px; row-gap: 2px; align-items: center; justify-items: start; padding: 12px; min-height: 44px; color: var(--k-fg); }
 	.ear-a:hover { background: var(--k-hover); }
 	.ear-a:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
-	.ear-mark { display: inline-flex; }
-	.ear-name { min-width: 0; overflow-wrap: anywhere; }
-	.ear-sub { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
-	.ear-word { overflow-wrap: anywhere; }
-	.ear-ver { white-space: nowrap; }
-	.ear-sites { display: inline-flex; flex-wrap: wrap; gap: 2px; align-self: center; }
-	/* the environment page: one line, the word, build and sites after the name, on one track for every row */
-	.ear-wide .ear-a { grid-template-columns: 16px minmax(0, 220px) minmax(0, 1fr); column-gap: 12px; padding: 12px 16px; }
-	.ear-wide .ear-sub { grid-column: 3; gap: 2px 12px; }
-	@media (max-width: 639.98px) {
-		.ear-wide .ear-a { grid-template-columns: 16px minmax(0, 1fr); padding: 12px; }
-		.ear-wide .ear-sub { grid-column: 2; }
+	.ear-mark { grid-area: mark; display: inline-flex; }
+	.ear-name { grid-area: name; min-width: 0; overflow-wrap: anywhere; }
+	.ear-word { grid-area: word; overflow-wrap: anywhere; }
+	.ear-blank { display: none; }
+	.ear-ver { grid-area: ver; white-space: nowrap; }
+	.ear-sites { grid-area: sites; display: inline-flex; flex-wrap: wrap; gap: 4px; }
+	.ear-site { display: inline-flex; }
+	/* one line on fixed tracks: mark · name · word · build (· sites), so every build starts at one x */
+	@container envrows (min-width: 400px) {
+		.ear-a { grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1fr) 96px; grid-template-areas: 'mark name word ver'; column-gap: 12px; }
+		.ear-blank { display: block; }
+		.ear-sites { grid-column: 2 / -1; grid-row: 2; }
 	}
+	@container envrows (min-width: 760px) {
+		.ear-a { grid-template-columns: 16px 224px 256px 96px minmax(0, 1fr); grid-template-areas: 'mark name word ver sites'; padding: 12px 16px; }
+		.ear-sites { grid-column: auto; grid-row: auto; justify-self: start; }
+	}
+	/* the marks StatusMark does not own: the same 16px circle, a 1px line and a 10px glyph */
+	.own { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-fg-subtle); color: var(--k-fg-muted); }
+	.own-rb { border-color: var(--k-warning-line); color: var(--k-warning-fg); background: var(--k-warning-tint); }
 </style>

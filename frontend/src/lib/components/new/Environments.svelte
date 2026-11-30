@@ -3,13 +3,17 @@
 <script lang="ts">
 	/**
 	 * ENVIRONMENTS (ship-envs-v2, 2026-11-30; Luka: "the page should be rethought: what it shows and how"). The operator's question:
-	 * "where along the line does something need a look?". ONE object: the pipeline, Dev → Test → Staging → Prod, Prod split into its real
-	 * waves (pipeline.ts `prodWaves`, never invented), the stages joined by one line as the film's Progress canvas joins them. Each column
-	 * lists only the apps that need a look there (failing, held with its cause, deploying / checking / paused); the healthy ones fold to
-	 * "N healthy ›", which opens that environment's healthy section. Narrow: the columns stack in flow order. Wide: they share the width.
-	 * No tiles, no bars, no arrivals, no rail: the facts that moved out live on /envs/<name> and /activity. Composition is pipeline.ts (unit-tested).
+	 * "where along the line does something need a look?". ONE object, the Pipeline card (Card, 47px header, its rollup = the estate's adverse
+	 * counts, linking to the first failing column): Dev → Test → Staging → Prod, Prod split into its real waves (pipeline.ts `prodWaves`, never
+	 * invented), the columns joined by one line as the Progress canvas (:1438 /apps/<app>/progress) joins its nodes. A column lists only the apps
+	 * that need a look there (failing, held with its cause, in progress); its healthy apps fold to "N healthy", which opens in place. A column
+	 * with nothing to look at is a compact node on the line, not an empty card.
+	 * Width: every column with rows gets at least 240px; below that Prod's waves stack under Prod, then every column stacks in flow order.
+	 * Wide screens share the width (rows go one-line from 400px of column). No title: the top bar names the page (CLAUDE.md "a page title that
+	 * repeats the navbar is a duplicate"); the card header is the page's head. Composition is pipeline.ts (unit-tested).
 	 */
-	import { GridOutline, ChevronRightOutline } from 'flowbite-svelte-icons';
+	import { GridOutline, ChevronRightOutline, ChevronDoubleRightOutline } from 'flowbite-svelte-icons';
+	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { href } from '$lib/paths';
@@ -20,17 +24,27 @@
 
 	let { state: hs }: PageProps = $props();
 	const P = $derived(environmentsPipeline(hs));
-	const cols = $derived(P.stages.flatMap((s) => s.cols));
-	const nCols = $derived(cols.length);
-	/* a column with apps to show gets the room (3fr); one that only folds its healthy apps stays narrow (2fr) */
-	const tracks = $derived(cols.map((c) => (c.look.length ? 'minmax(0, 3fr)' : 'minmax(max-content, 2fr)')).join(' '));
-	/** the page's own width (the sidebar eats part of the viewport): the columns sit side by side only where each gets 168px */
-	let W = $state(0);
-	const across = $derived(W === 0 || W - 96 >= nCols * 150 + (nCols - 1) * 24);
 	const INK = { danger: 'text-danger', held: 'text-held' } as const;
+	const MIN = 240, NODE = 136, GAP = 24;
+	/** the card body's own width (the sidebar eats part of the viewport): the layout steps on it, not on the viewport */
+	let W = $state(0);
+	const need = (cols: { look: unknown[] }[]) => cols.reduce((n, c) => n + (c.look.length ? MIN : NODE), 0) + (cols.length - 1) * GAP + 48;
+	const allCols = $derived(P.stages.flatMap((s) => s.cols));
+	/** 'across' every column side by side · 'prod' Prod's waves stacked under Prod · 'stack' every column stacked in flow order */
+	const mode = $derived.by((): 'across' | 'prod' | 'stack' => {
+		if (W === 0 || W >= need(allCols)) return 'across';
+		const prodRows = P.stages.find((s) => s.tier === 'prod')?.cols.some((c) => c.look.length);
+		const lead = P.stages.filter((s) => s.tier !== 'prod').flatMap((s) => s.cols);
+		const prodNode = { look: prodRows ? [1] : [] };
+		return P.waves && W >= need([...lead, prodNode]) ? 'prod' : 'stack';
+	});
+	const span = (st: (typeof P.stages)[number]) => (mode === 'prod' && st.tier === 'prod' ? 1 : st.cols.length);
+	const track = (looks: boolean) => (looks ? 'minmax(0, 1fr)' : 'max-content');
+	const tracks = $derived(P.stages.flatMap((st) => (mode === 'prod' && st.tier === 'prod' ? [track(st.cols.some((c) => c.look.length))] : st.cols.map((c) => track(!!c.look.length)))).join(' '));
+	let open = $state<Record<string, boolean>>({});
 </script>
 
-<div class="w-full px-4 py-6 sm:px-6" bind:clientWidth={W} data-environments-page>
+<div class="w-full px-4 py-6 sm:px-6" data-environments-page>
 	<h1 class="sr-only">Environments</h1>
 	{#if P.empty}
 		<div class="empty" data-list-empty>
@@ -39,75 +53,101 @@
 			<p class="t-meta text-fg-subtle">A rollout deployed to an environment shows up here.</p>
 		</div>
 	{:else}
-		<div class="canvas-dots pipe-canvas" data-pipeline data-across={across} data-waves={P.waves}>
-			<!-- data-layout="sections": each column is its own environment (a section), sharing the width fluidly; no list is split -->
-			<ol class="pipe" class:pipe-across={across} data-layout="sections" style="--tracks:{tracks}">
-				{#each P.stages as st, i (st.tier)}
-					<li class="stage" style="--span:{st.cols.length}" data-stage={st.tier}>
-						<div class="stage-h" class:stage-last={i === P.stages.length - 1}>
-							<a class="stage-chip" href={href(st.href)} aria-label="Open {st.tier}"><Chip role="env" theme={envTheme(st.tier)} label={st.tier} wide /></a>
-							<span class="stage-rule" aria-hidden="true"></span>
-						</div>
-						{#each st.cols as c (c.key)}
-							<section class="col" data-col={c.key} aria-label={c.wave ? `${st.tier} wave ${c.wave}` : st.tier}>
-								<p class="col-wave t-ui-sm text-fg-muted">{#if c.wave}Wave {c.wave}{/if}</p>
-								<div class="col-box">
-									{#if c.look.length}
-										<p class="col-h t-meta tabular-nums" data-col-counts>
-											{#each c.counts.filter((x) => !/ healthy$/.test(x.text)) as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class={part.ink ? INK[part.ink] : 'text-fg-muted'}>{part.text}</span>{/each}
-										</p>
-										<ul class="col-rows">{#each c.look as l (l.app)}<EnvAppRow line={l} />{/each}</ul>
-									{/if}
-									{#if c.healthy}
-										<a class="col-foot t-ui-sm" class:col-foot-only={!c.look.length} href={href(c.healthyHref)} data-healthy-fold={c.healthy}>
-											<StatusMark state="newest" />
-											<span class="tabular-nums">{c.healthy} healthy</span>
-											<ChevronRightOutline class="h-3 w-3" aria-hidden="true" />
-										</a>
-									{/if}
-								</div>
-							</section>
-						{/each}
-					</li>
-				{/each}
-			</ol>
-		</div>
+		<Card icon={ChevronDoubleRightOutline} title="Pipeline" padded={false}>
+			{#snippet rollup()}
+				{#if P.rollup.length}
+					<a class="pl-roll t-meta tabular-nums" href={P.firstFailing ? `#col-${P.firstFailing}` : undefined} data-pipeline-rollup>
+						{#each P.rollup as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class={part.ink ? INK[part.ink] : ''}>{part.text}</span>{/each}
+					</a>
+				{/if}
+			{/snippet}
+			<div class="canvas-dots pipe-canvas" bind:clientWidth={W} data-pipeline data-mode={mode} data-waves={P.waves}>
+				<!-- data-layout="sections": each column is its own environment (a section), sharing the width fluidly; no list is split -->
+				<ol class="pipe pipe-{mode}" style="--tracks:{tracks}" data-layout="sections">
+					{#each P.stages as st, i (st.tier)}
+						<li class="stage" class:stage-stack={mode === 'prod' && st.tier === 'prod'} style="--span:{span(st)}" data-stage={st.tier}>
+							<div class="stage-h" class:stage-last={i === P.stages.length - 1}>
+								<a class="stage-chip" href={href(st.href)} aria-label="Open {st.tier}"><Chip role="env" theme={envTheme(st.tier)} label={st.tier} wide /></a>
+								<span class="stage-rule" aria-hidden="true"></span>
+							</div>
+							<div class="stage-cols">
+								{#each st.cols as c, ci (c.key)}
+									<section class="col" class:col-first={i === 0 && ci === 0} id="col-{c.key}" data-col={c.key} aria-label={c.wave ? `${st.tier} wave ${c.wave}` : st.tier}>
+										<p class="col-wave t-ui-sm text-fg-muted">{#if c.wave}Wave {c.wave}{/if}</p>
+										<div class="col-box" class:col-node={!c.look.length}>
+											{#if c.look.length > 1}
+												<p class="col-h t-meta tabular-nums" data-col-counts>
+													{#each c.counts.filter((x) => !/ healthy$/.test(x.text)) as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class={part.ink ? INK[part.ink] : 'text-fg-muted'}>{part.text}</span>{/each}
+												</p>
+											{/if}
+											{#if c.look.length}<ul class="col-rows">{#each c.look as l (l.app)}<EnvAppRow line={l} />{/each}</ul>{/if}
+											{#if c.healthy.length}
+												<button type="button" class="col-foot t-ui-sm" class:col-foot-only={!c.look.length} aria-expanded={!!open[c.key]} onclick={() => (open[c.key] = !open[c.key])} data-healthy-fold={c.healthy.length}>
+													<StatusMark state="newest" />
+													<span class="tabular-nums">{c.healthy.length} healthy</span>
+													<ChevronRightOutline class="fold-chev h-3 w-3" aria-hidden="true" />
+												</button>
+												{#if open[c.key]}<ul class="col-rows col-healthy">{#each c.healthy as l (l.app)}<EnvAppRow line={l} quiet />{/each}</ul>{/if}
+											{/if}
+										</div>
+									</section>
+								{/each}
+							</div>
+						</li>
+					{/each}
+				</ol>
+			</div>
+		</Card>
 	{/if}
 </div>
 
 <style>
-	.pipe-canvas { border: 1px solid var(--k-line); border-radius: 8px; padding: 24px; min-width: 0; }
+	.pl-roll { color: inherit; }
+	.pl-roll[href]:hover { text-decoration: underline; text-underline-offset: 3px; }
+	.pipe-canvas { padding: 24px; min-width: 0; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
 	.pipe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-	.stage { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+	.stage { display: flex; flex-direction: column; min-width: 0; }
+	.stage-cols { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 	/* across: one grid of columns; each stage spans its columns (subgrid), so every box starts at one y and the line runs on one row */
-	.pipe-across { display: grid; grid-template-columns: var(--tracks); grid-template-rows: auto auto auto; column-gap: 24px; row-gap: 0; }
-	.pipe-across .stage { display: grid; grid-column: span var(--span); grid-row: 1 / span 3; grid-template-columns: subgrid; grid-template-rows: subgrid; gap: 0; column-gap: 24px; }
-	.pipe-across .stage-h { grid-column: 1 / -1; grid-row: 1; }
-	.pipe-across .col { display: contents; }
-	.pipe-across .col-wave { grid-row: 2; }
-	.pipe-across .col-box { grid-row: 3; }
-	/* the stage line: the chip, then a hairline to the next stage (it runs across the 24px gap, as the Progress canvas joins its stages) */
+	.pipe-across, .pipe-prod { display: grid; grid-template-columns: var(--tracks); grid-template-rows: auto auto 1fr; column-gap: 24px; row-gap: 0; }
+	.pipe-across .stage, .pipe-prod .stage { display: grid; grid-column: span var(--span); grid-row: 1 / span 3; grid-template-columns: subgrid; grid-template-rows: subgrid; column-gap: 24px; }
+	.pipe-across .stage-h, .pipe-prod .stage-h { grid-column: 1 / -1; grid-row: 1; }
+	.pipe-across .stage-cols, .pipe-prod .stage:not(.stage-stack) .stage-cols, .pipe-across .col, .pipe-prod .stage:not(.stage-stack) .col { display: contents; }
+	.pipe-across .col-wave, .pipe-prod .stage:not(.stage-stack) .col-wave { grid-row: 2; }
+	.pipe-across .col-box, .pipe-prod .stage:not(.stage-stack) .col-box { grid-row: 3; }
+	/* Prod with its waves stacked under it: one track, the waves in flow order */
+	.pipe-prod .stage-stack .stage-cols { grid-column: 1; grid-row: 2 / span 2; }
+	/* the stage line: the chip, then a hairline on to the next stage across the gap */
 	.stage-h { display: flex; align-items: center; gap: 12px; min-width: 0; padding-bottom: 8px; }
 	.stage-chip { position: relative; display: inline-flex; border-radius: 4px; }
 	/* the 20px chip keeps its size; its link reaches 44px tall */
 	.stage-chip::after { content: ''; position: absolute; inset: -12px -8px; }
 	.stage-chip:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 	.stage-rule { flex: 1 1 auto; height: 1px; background: var(--k-line); }
-	.pipe-across .stage-h:not(.stage-last) .stage-rule { margin-right: -24px; }
-	.col-wave { margin: 0; min-height: 0; }
-	.pipe-across .col-wave { padding: 4px 0 12px; }
+	.pipe-across .stage-h:not(.stage-last) .stage-rule, .pipe-prod .stage-h:not(.stage-last) .stage-rule { margin-right: -24px; }
+	.col { min-width: 0; }
+	.col-wave { margin: 0; padding-bottom: 8px; }
 	.col-wave:empty { display: none; }
-	.pipe-across .col-wave:empty { display: block; }
-	.col-box { border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; overflow: hidden; align-self: start; }
-	.col + .col .col-wave { margin-top: 8px; }
-	.pipe-across .col + .col .col-wave { margin-top: 0; }
-	.col-h { margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--k-line); }
-	.col-rows { margin: 0; padding: 0; }
-	.col-foot { white-space: nowrap; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-top: 1px solid var(--k-line); color: var(--k-fg-muted); }
+	.pipe-across .col-wave:empty, .pipe-prod .stage:not(.stage-stack) .col-wave:empty { display: block; }
+	/* Prod's stacked waves start with a "Wave 1" line in row 2: the other columns keep that line's height empty, so every box starts at one y */
+	.pipe-prod .stage:not(.stage-stack) .col-wave:empty { min-height: 24px; }
+	.col-box { position: relative; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; align-self: start; }
+	/* card to card: a connector from the previous column into this box, at its first row's height */
+	.pipe-across .col:not(.col-first) .col-box::before, .pipe-prod .stage:not(.stage-stack) .col:not(.col-first) .col-box::before, .pipe-prod .stage-stack .col:first-child .col-box::before { content: ''; position: absolute; left: -25px; top: 21px; width: 24px; height: 1px; background: var(--k-line-strong, var(--k-line)); }
+	.col-box:not(.col-node) { container: envrows / inline-size; }
+	/* a column with nothing to look at: a compact node on the line, as wide as its words (no size containment, or it would measure 0) */
+	.col-node { justify-self: start; }
+	.col-h { margin: 0; padding: 12px; border-bottom: 1px solid var(--k-line); }
+	.col-rows { margin: 0; padding: 0; overflow: hidden; }
+	.col-healthy { border-top: 1px solid var(--k-line); }
+	.col-foot { display: flex; align-items: center; gap: 8px; width: 100%; white-space: nowrap; min-height: 44px; padding: 0 12px; border-top: 1px solid var(--k-line); color: var(--k-fg-muted); text-align: left; }
 	.col-foot-only { border-top: 0; }
 	.col-foot:hover { background: var(--k-hover); color: var(--k-fg); }
 	.col-foot:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
+	.col-foot :global(.fold-chev) { transition: transform 120ms; }
+	.col-foot[aria-expanded='true'] :global(.fold-chev) { transform: rotate(90deg); }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 	@media (max-width: 639.98px) { .pipe-canvas { padding: 16px; } }
+	@media (prefers-reduced-motion: reduce) { .col-foot :global(.fold-chev) { transition: none; } }
 </style>
