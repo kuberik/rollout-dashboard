@@ -52,7 +52,12 @@
 	import type { Rollout, Environment } from '../../../types';
 	import { pageTitle } from '$lib/page-title';
 	import { rolloutIdentity } from '$lib/rollout-identity';
-	import { nsRowWord } from './ns-row';
+	import { nsRowWord, reasonsOf } from './ns-row';
+	import FleetGate from '$lib/components/new/FleetGate.svelte';
+	import CauseText from '$lib/components/CauseText.svelte';
+	import { scenarioOf } from '$lib/components/new/scenario';
+	import { rolloutsPage } from '$lib/components/new/rollouts-page';
+
 
 	const namespace = $derived(page.params.name as string);
 
@@ -125,6 +130,14 @@
 		}
 		return null;
 	}
+	/** The card's one fact, said once: the worst state in the namespace. */
+	const verdict = $derived.by(() => {
+		if (failedCount > 0) return { text: `${failedCount} failing`, ink: 'text-danger' };
+		const held = apps.filter((a) => promotionBlock(a.rollout).blocked).length;
+		if (held > 0) return { text: `${held} held`, ink: 'text-fg-muted' };
+		if (activeCount > 0) return { text: `${activeCount} deploying`, ink: 'text-fg-muted' };
+		return { text: 'All deployed', ink: 'text-fg-muted' };
+	});
 	const activityHref = $derived(href(`/activity?ns=${encodeURIComponent(namespace)}`));
 </script>
 
@@ -171,118 +184,150 @@
 			</a>
 		</div>
 	{:else}
-		<!-- The shell crumb already says "Rollouts / <namespace>", so no eyebrow. Three facts at most. -->
-		<PageHeader title={namespace} class="mb-5" metaSeparated>
-			{#snippet meta()}
-				<span>{apps.length} rollout{apps.length === 1 ? '' : 's'}</span>
-				{#if failedCount > 0}
-					<span class="text-danger">{failedCount} failing</span>
-				{:else if activeCount > 0}
-					<span>{activeCount} deploying</span>
-				{/if}
-				{#if lastDeploy && apps.length > 1}<span>{formatTimeAgo(lastDeploy, $now)}</span>{/if}
-			{/snippet}
-			{#snippet actions()}
-				<a href={activityHref} class="nav-link">Activity <ChevronRightOutline class="h-3.5 w-3.5" /></a>
-			{/snippet}
-		</PageHeader>
+		<FleetGate bare subject="this namespace">
+			{#snippet children(ready)}
+				{@const reasons = ready ? reasonsOf(rolloutsPage(scenarioOf(page.url))) : new Map()}
+				<!-- The shell crumb already says "Rollouts / <namespace>", so no eyebrow. -->
+				<PageHeader title={namespace} class="mb-5" metaSeparated>
+					{#snippet meta()}
+						<span>{apps.length} rollout{apps.length === 1 ? '' : 's'}</span>
+						{#if lastDeploy}<span>last deploy {formatTimeAgo(lastDeploy, $now)}</span>{/if}
+					{/snippet}
+				</PageHeader>
 
-		<Card icon={RocketSolid} title="Rollouts" padded={false} class="min-w-0">
-			<ul class="divide-y divide-line-subtle">
-				{#each visibleApps as a (rolloutIdentity(a.rollout))}
-					{@const latest = a.rollout.status?.history?.[0]}
-					{@const status = latest?.bakeStatus || 'None'}
-					{@const ver = latest?.version ? getDisplayVersion(latest.version) : null}
-					{@const failureCategory =
-						status === 'Failed' ? categorizeFailure(latest?.bakeStatusMessage) : null}
-					{@const prevV = status === 'Failed' ? previousSucceededVersion(a.rollout, ver) : null}
-					{@const stuck = detectStuck(a.rollout, { now: $now })}
-					{@const appName = a.rollout.metadata?.name || ''}
-					{@const block = promotionBlock(a.rollout)}
-					{@const rolledBack = detectRollback(a.rollout)}
-					{@const mark = cardStateMark({
-						rolledBack,
-						pinnedVersion: a.rollout.spec?.wantedVersion ?? null,
-						held: block.blocked
-					})}
-					{@const sw = nsRowWord(status, {
-						held: block.blocked,
-						rolledBack: !!rolledBack,
-						pinned: !!a.rollout.spec?.wantedVersion,
-						hasVersion: !!ver
-					})}
-					<li
-						class="environment-theme-scope"
-						style={a.theme ? getEnvironmentThemeStyle(a.theme) : undefined}
-					>
-						<div
-							class="tap-zone flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 transition-colors hover:bg-hover"
-						>
-							<RestGlyph
-								bakeStatus={status}
-								state={mark?.kind ?? null}
-								stateWord={mark?.word ?? ''}
-								timestamp={latest?.timestamp ?? null}
-								now={$now.getTime()}
-							/>
-							<a
-								href={rolloutPath(
-									a.sourceCluster || localClusterName,
-									a.rollout.metadata?.namespace || '',
-									appName
-								)}
-								class="tap-link t-card-title min-w-0 break-words text-fg"
-								>{appName}</a
+				<Card icon={RocketSolid} title="Rollouts" padded={false} class="min-w-0">
+					{#snippet rollup()}
+						<span class="t-ui-sm whitespace-nowrap {verdict.ink}">{verdict.text}</span>
+						<a href={activityHref} class="nav-link">Activity <ChevronRightOutline class="h-3.5 w-3.5" /></a>
+					{/snippet}
+					<ul class="divide-y divide-line-subtle">
+						{#each visibleApps as a (rolloutIdentity(a.rollout))}
+							{@const latest = a.rollout.status?.history?.[0]}
+							{@const status = latest?.bakeStatus || 'None'}
+							{@const ver = latest?.version ? getDisplayVersion(latest.version) : null}
+							{@const stuck = detectStuck(a.rollout, { now: $now })}
+							{@const appName = a.rollout.metadata?.name || ''}
+							{@const block = promotionBlock(a.rollout)}
+							{@const rolledBack = detectRollback(a.rollout)}
+							{@const reason = reasons.get(`${a.rollout.metadata?.namespace}/${appName}`)}
+							{@const mark = cardStateMark({
+								rolledBack,
+								pinnedVersion: a.rollout.spec?.wantedVersion ?? null,
+								held: block.blocked
+							})}
+							{@const sw = nsRowWord(status, {
+								held: block.blocked,
+								rolledBack: !!rolledBack,
+								pinned: !!a.rollout.spec?.wantedVersion,
+								hasVersion: !!ver
+							})}
+							<li
+								class="environment-theme-scope"
+								style={a.theme ? getEnvironmentThemeStyle(a.theme) : undefined}
 							>
-							{#if a.envName || a.theme}
-								<Chip
-									role="env"
-									theme={a.theme}
-									label={a.envName || a.theme?.label || ''}
-									wide
-									class="shrink-0"
-								/>
-							{/if}
-							{#if stuck}<StuckBadge reason={stuck} />{/if}
-							{#if a.rollout.spec?.wantedVersion}<PinBadge
-									version={a.rollout.spec.wantedVersion}
-									size="xs"
-								/>{/if}
-							<span class="ml-7 flex min-w-0 flex-wrap items-center gap-x-3 sm:ml-auto">
-								<span class="t-ui {sw.ink}" data-state-word>{sw.word}</span>
-								{#if ver}<span class="t-code-sm break-all text-fg-subtle">{ver}</span>{/if}
-								{#if latest?.timestamp}
-									<span class="t-meta text-fg-subtle" title={formatDate(latest.timestamp)}>
-										{formatStatusTime(status, latest.timestamp, $now)}
-									</span>
-								{/if}
-							</span>
-							{#if failureCategory}
-								<span class="t-meta basis-full pl-7 text-fg-subtle" title={latest?.bakeStatusMessage ?? ''}
-									>{failureCategory} failed{#if prevV}{' '}
-										· was <span class="t-code-sm">{prevV}</span>{/if}</span
-								>
-							{/if}
-							{#if block.blocked}
-								<div class="basis-full pl-7">
-									<BlockReason
-										awaiting={block.awaitingApprovalGates}
-										notPassing={block.notPassingGates}
-										pinnedTo={a.rollout.spec?.wantedVersion ?? null}
+								<div class="nsr tap-zone min-h-11 gap-x-3 gap-y-1 px-4 py-2 transition-colors hover:bg-hover">
+									<RestGlyph
+										bakeStatus={status}
+										state={mark?.kind ?? null}
+										stateWord={mark?.word ?? ''}
+										timestamp={latest?.timestamp ?? null}
+										now={$now.getTime()}
 									/>
+									<span class="nsr-name flex min-w-0 flex-wrap items-center gap-x-2">
+										<a
+											href={rolloutPath(
+												a.sourceCluster || localClusterName,
+												a.rollout.metadata?.namespace || '',
+												appName
+											)}
+											class="tap-link t-card-title min-w-0 break-words text-fg">{appName}</a
+										>
+										{#if stuck}<StuckBadge reason={stuck} />{/if}
+										{#if a.rollout.spec?.wantedVersion}<PinBadge
+												version={a.rollout.spec.wantedVersion}
+												size="xs"
+											/>{/if}
+									</span>
+									<span class="nsr-env">
+										{#if a.envName || a.theme}
+											<Chip
+												role="env"
+												theme={a.theme}
+												label={a.envName || a.theme?.label || ''}
+												wide
+												class="shrink-0"
+											/>
+										{/if}
+									</span>
+									<span class="nsr-br" aria-hidden="true"></span>
+									<span class="nsr-word t-ui {sw.ink}" data-state-word>{sw.word}</span>
+									<span class="nsr-ver t-code-sm break-all text-fg-subtle">{ver ?? ''}</span>
+									<span class="nsr-age t-meta text-fg-subtle" title={latest?.timestamp ? formatDate(latest.timestamp) : undefined}>
+										{latest?.timestamp ? formatStatusTime(status, latest.timestamp, $now) : ''}
+									</span>
+									{#if reason?.failure}
+										<span class="nsr-why t-meta text-fg-subtle">{reason.failure}</span>
+									{:else if reason?.held}
+										<span class="nsr-why t-meta text-fg-subtle"
+											><CauseText parts={reason.held.lead} />{reason.held.rest ? ' · ' + reason.held.rest : ''}</span
+										>
+									{/if}
 								</div>
-							{/if}
+							</li>
+						{/each}
+					</ul>
+					{#if !rolloutsExpanded && apps.length > ROLLOUTS_SHOWN}
+						<div class="flex justify-center border-t border-line-subtle p-3">
+							<button type="button" class="btn btn-secondary btn-sm" onclick={() => (rolloutsExpanded = true)}>
+								Show {apps.length - ROLLOUTS_SHOWN} more
+							</button>
 						</div>
-					</li>
-				{/each}
-			</ul>
-			{#if !rolloutsExpanded && apps.length > ROLLOUTS_SHOWN}
-				<div class="flex justify-center border-t border-line-subtle p-3">
-					<button type="button" class="btn btn-secondary btn-sm" onclick={() => (rolloutsExpanded = true)}>
-						Show {apps.length - ROLLOUTS_SHOWN} more
-					</button>
-				</div>
-			{/if}
-		</Card>
+					{/if}
+				</Card>
+			{/snippet}
+		</FleetGate>
 	{/if}
 </div>
+
+<style>
+	/* Phone: marks and words wrap as a flow. From 640px the columns are fixed and left-packed after the name: name, env badge, state word, version; age at the right edge. */
+	.nsr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+	.nsr-br {
+		flex-basis: 100%;
+		height: 0;
+	}
+	.nsr-word {
+		padding-left: 28px;
+	}
+	.nsr-age {
+		margin-left: auto;
+	}
+	.nsr-why {
+		flex-basis: 100%;
+		padding-left: 28px;
+	}
+	@media (min-width: 640px) {
+		.nsr {
+			display: grid;
+			grid-template-columns: 16px minmax(8rem, 14rem) 9rem 7.5rem minmax(0, 1fr) auto;
+		}
+		.nsr-br {
+			display: none;
+		}
+		.nsr-word {
+			padding-left: 0;
+		}
+		.nsr-age {
+			margin-left: 0;
+			text-align: right;
+		}
+		.nsr-why {
+			grid-column: 2 / -1;
+			padding-left: 0;
+		}
+	}
+</style>
