@@ -50,7 +50,7 @@
 	const gap = $derived(open ? null : foldWindow(events, FOLD));
 	const shown = $derived(events.map((e, i) => ({ e, i })).filter((x) => !gap || x.i < gap[0] || x.i >= gap[1]));
 	const hidden = $derived(gap ? gap[1] - gap[0] : 0);
-	const verbInk = (e: Ev) => (e.kind === 'moving' ? toneInk(/checking/i.test(e.words) ? 'checking' : 'deploying') : toneInk(e.kind, 'text-fg'));
+	const verbInk = (e: Ev) => (e.kind === 'deployed' || e.kind === 'redeploy' ? 'text-fg' /* ship-feeds: one title ink for past events */ : e.kind === 'moving' ? toneInk(/checking/i.test(e.words) ? 'checking' : 'deploying') : toneInk(e.kind, 'text-fg'));
 	/** newest first: the time since the event BELOW it (the one before it in time), on the clock the ages read ("+2h 10m"); none on the oldest */
 	const delta = (i: number) => {
 		const a = events[i + 1]?.at, b = events[i]?.at;
@@ -93,14 +93,14 @@
 					<span class="cdh-l1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 						<span class="t-ui whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb>{e.words}</span>
 						{#if e.tier && (e.kind === 'deployed' || e.kind === 'moving' || e.kind === 'redeploy')}<Chip role="env" theme={envTheme(e.tier)} label={e.tier} />{/if}
-						{#if sites}<span class="t-meta min-w-0 truncate text-fg-muted" data-ev-sites title={sites}>{sites}</span>{/if}
+						{#if sites}<span class="t-meta min-w-0 [overflow-wrap:anywhere] text-fg-muted" data-ev-sites>{sites}</span>{/if}
 						{#if multiApp && e.app}<span class="t-meta inline-flex shrink-0 items-center gap-1 text-fg-muted" data-ev-app><AppGlyph name={e.app} size={20} class="shrink-0" />{e.app}</span>{/if}
 					</span>
 					<span class="cdh-age t-meta flex h-5 items-center justify-end whitespace-nowrap tabular-nums text-fg-subtle" title={clock(e.at)} data-ev-age>{ago(e.at)}</span>
 					<span class="cdh-l2 t-meta flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted">
 						{#if e.build && (e.build !== headBuild || e.kind === 'deployed' || e.kind === 'moving')}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-ev-build>{e.build}</span>{/if}
-						{#if showWho(e)}<span class="inline-flex min-w-0 items-center gap-1.5" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="truncate">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
-						{#if e.cause || e.from}<span class="min-w-0 truncate" data-ev-cause title={[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}>{[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}</span>{/if}
+						{#if showWho(e)}<span class="inline-flex min-w-0 items-center gap-1.5" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="[overflow-wrap:anywhere]">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
+						{#if e.cause || e.from}<span class="min-w-0 [overflow-wrap:anywhere]" data-ev-cause title={[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}>{[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}</span>{/if}
 						{#if ln}<a href={ln.href} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link inline-flex items-center gap-1 whitespace-nowrap text-fg-subtle hover:text-fg" data-ev-link>{ln.text}{#if ln.ext}<ArrowUpRightFromSquareOutline class="h-3 w-3" aria-hidden="true" />{:else}<ChevronRightOutline class="h-3 w-3" aria-hidden="true" />{/if}</a>{/if}
 					</span>
 					<span class="cdh-dt t-meta whitespace-nowrap tabular-nums text-fg-subtle" data-ev-delta>{dt}</span>

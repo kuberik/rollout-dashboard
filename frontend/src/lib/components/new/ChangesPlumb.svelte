@@ -100,8 +100,8 @@
 										<a href={it.href} class="plb-title tap-link t-ui text-fg">{it.title}</a>
 										<span class="plb-age t-meta tabular-nums text-fg-subtle" title="at this stop">{it.age}</span>
 										<span class="plb-line2">
-											<span class="plb-sub t-meta text-fg-subtle"><span class="text-fg-muted">{it.repo}</span> <span class="t-code-sm">{it.ref}</span>{#if sv}<span class="plb-svcs-n" data-services-count title={servicesByUrgency(sv).map((x) => `${x.app} ${serviceWord(x).toLowerCase()}`).join(', ')}>{' · '}{sv.length} services</span>{/if}</span>
-											<span class="plb-word">{#if it.worst}<span class="t-meta text-fg-subtle">{it.worst}</span> {/if}<span class="t-ui-sm {w[1]}">{w[0]}</span></span>
+											<span class="plb-sub t-meta text-fg-subtle"><span class="text-fg-muted">{it.repo}</span> <span class="t-code-sm">{it.ref}</span>{#if sv}<span class="plb-svcs-n" data-services-count title={servicesByUrgency(sv).map((x) => `${x.app} ${serviceWord(x).toLowerCase()}`).join(', ')}>{' · '}{sv.length} services</span>{/if}{#if it.worst}<span class="plb-worst" data-worst>{' · '}{it.worst}</span>{/if}</span>
+											<span class="plb-word"><span class="t-ui-sm {w[1]}">{w[0]}</span></span>
 										</span>
 									</div>
 								{/each}
@@ -146,8 +146,8 @@
 	.plb-stop + .plb-stop { margin-top: 4px; }
 	.plb-head { position: relative; display: flex; align-items: baseline; gap: 8px; min-height: 40px; padding: 12px 16px 4px 44px; }
 	.plb-node { position: absolute; left: 20px; top: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--k-fg-muted); box-shadow: 0 0 0 4px var(--k-surface); }
-	.plb-stop.empty .plb-head { min-height: 32px; padding-top: 8px; }
-	.plb-stop.empty .plb-node { top: 14px; background: var(--k-surface); box-shadow: inset 0 0 0 1.5px var(--k-fg-disabled), 0 0 0 4px var(--k-surface); }
+	.plb-stop.empty .plb-head { min-height: 24px; padding-top: 4px; padding-bottom: 0; }
+	.plb-stop.empty .plb-node { top: 10px; background: var(--k-surface); box-shadow: inset 0 0 0 1.5px var(--k-fg-disabled), 0 0 0 4px var(--k-surface); }
 	.plb-row { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, 40rem) minmax(8rem, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 8px 16px 8px 44px; min-height: 56px; }
 	.plb-row:hover { background: var(--k-hover); }
 	.plb-mark { display: inline-flex; }
@@ -168,7 +168,7 @@
 	.plb-l > :global(.app-glyph) { grid-row: 1 / span 2; }
 	.plb-l > a { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
 	.plb-l-sub { grid-column: 2; grid-row: 2; overflow-wrap: anywhere; }
-	.plb-l-age { grid-column: 3; grid-row: 1; text-align: right; }
+	.plb-l-age { grid-column: 3; grid-row: 1 / span 2; text-align: right; }
 	@container (max-width: 560px) {
 		.plb-route::before { left: 19.5px; }
 		.plb-node { left: 16px; }

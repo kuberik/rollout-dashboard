@@ -38,7 +38,7 @@ describe('ChangesPlumb: the failed marks', () => {
 	it('services: the row counts them and names the worst; no nested list', () => {
 		const c = draw([row('multi', { services: [svc('indexer', true), svc('worker', false)], worst: 'worker' })]);
 		expect(c.querySelector('[data-services-count]')!.textContent).toContain('2 services');
-		expect(c.querySelector('[data-key="multi"] .plb-word')!.textContent).toContain('worker');
+		expect(c.querySelector('[data-key="multi"] [data-worst]')!.textContent).toContain('worker');
 		expect(c.querySelector('.plb-svc, .plb-spread')).toBeNull();
 	});
 	it('healthy: Deployed with the done dot, not a checking clock', () => {

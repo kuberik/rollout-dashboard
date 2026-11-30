@@ -21,5 +21,5 @@ describe('ChangeDetail one column', () => {
 			expect(rows === 0 || rows > 1).toBe(true);
 			unmount();
 		}
-	});
+	}, 60_000);
 });

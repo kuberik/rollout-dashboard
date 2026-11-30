@@ -60,7 +60,7 @@ describe('change detail model (one model with the Changes list)', () => {
 			const deploys = ev.filter((e) => e.kind === 'deployed' || e.kind === 'moving');
 			/* one event per (app, tier, wave): never two events for one tier or wave */
 			expect(new Set(deploys.map((e) => `${e.app}|${e.tier}|${e.wave ?? 0}`)).size).toBe(deploys.length);
-			expect(deploys.every((e) => /^(Deployed to \w+|Wave \d+ (deployed|checking|deploying)|Checking|Deploying)$/.test(e.words))).toBe(true);
+			expect(deploys.every((e) => /^(Deployed|Wave \d+ (deployed|checking|deploying)|Checking|Deploying)$/.test(e.words))).toBe(true);
 			expect(howFacts(c, places, classified(c, sc).all).failed).toBe(0);
 		}
 	});
@@ -233,7 +233,8 @@ describe('change detail model (one model with the Changes list)', () => {
 	it('CE4 #90 (change-strip r2): the spine tells each tier f4a2c19 reached once, per tier, never per redeploy', () => {
 		const { c, places } = at('github.com/exampleco/payments-core/pull/90', 'calm');
 		const ev = spineOf(c, 'calm', places);
-		expect(ev.some((e) => ['Deployed', 'First deployed', 'Redeployed'].includes(e.words))).toBe(false);
+		/* ship-feeds: 'Deployed' is now the tier event's word (its env chip names the tier); a bare one with no tier is still the old per-redeploy defect */
+		expect(ev.some((e) => ['First deployed', 'Redeployed'].includes(e.words) || (e.words === 'Deployed' && !e.tier))).toBe(false);
 		const tiers = ev.filter((e) => e.kind === 'deployed').map((e) => e.tier);
 		expect(new Set(tiers).size).toBe(tiers.length);
 	});
