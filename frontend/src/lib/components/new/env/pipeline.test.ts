@@ -1,6 +1,6 @@
 /** ship-envs-v2: the Environments pipeline and the environment page read one model (pipeline.ts). */
 import { describe, it, expect } from 'vitest';
-import { environmentsPipeline, envSections, prodWaves, appLine, countParts, LOOK_OF, type AppLine } from './pipeline';
+import { environmentsPipeline, envSections, prodWaves, appLine, countParts, LOOK_OF, capLook, LOOK_CAP, type AppLine } from './pipeline';
 import { apps, placeHolds, type HomeState, type PlaceHold } from '../data';
 import { appKeyOf, STATE_WORD } from '$lib/view-models/app-state-word';
 
@@ -84,5 +84,29 @@ describe('state words come from app-state-word', () => {
 			if (k !== 'rest' && k !== 'failed') expect(l.word).toBe(STATE_WORD[k]);
 			if (k === 'failed') expect(['Failing', 'Failed']).toContain(l.word);
 		}
+	});
+});
+
+describe('r5: a column caps its needs-a-look rows, never folding a failing app', () => {
+	const line = (app: string, look: AppLine['look']): AppLine => ({ app, href: '', key: look === 'failing' ? 'failed' : look === 'held' ? 'held' : 'deploying', look, word: '', cause: null, version: null, recovered: false, sites: [] });
+	it('shows up to the cap, folds the calmer tail', () => {
+		const look = [line('a', 'failing'), ...'bcdefghij'.split('').map((x) => line(x, 'held'))];
+		const r = capLook(look);
+		expect(r.shown.length).toBe(LOOK_CAP);
+		expect(r.more.map((l) => l.app)).toEqual(['g', 'h', 'i', 'j']);
+	});
+	it('a single extra row is shown, not folded behind "+1 more"', () => {
+		const look = 'abcdefg'.split('').map((x) => line(x, 'held'));
+		expect(capLook(look).more).toEqual([]);
+	});
+	it('every failing app shows even past the cap', () => {
+		const look = [...'abcdefgh'.split('').map((x) => line(x, 'failing')), line('y', 'held'), line('z', 'held')];
+		const r = capLook(look);
+		expect(r.shown.every((l) => l.look === 'failing')).toBe(true);
+		expect(r.shown.length).toBe(8);
+		expect(r.more.map((l) => l.app)).toEqual(['y', 'z']);
+	});
+	for (const hs of STATES) it(`${hs}: no failing app is ever folded on the page`, () => {
+		for (const st of environmentsPipeline(hs).stages) for (const c of st.cols) expect(capLook(c.look).more.some((l) => l.look === 'failing')).toBe(false);
 	});
 });

@@ -221,3 +221,17 @@ export function envView(hs: HomeState, name: string): EnvView | null {
 	const lead = runwayRow(byFailRank(rows.filter((r) => r.group === 'failed')));
 	return { name, title: region ? `prod-${region}` : (TIER_NAME[tier] ?? tier), tier, region, banner: lead ? (({ ...b }) => ({ ...b, title: b.title.replace(` in ${region ? `prod-${region}` : tier}`, '').replace(` in ${tier}`, '') }))(bannerOf(lead)) : null, leadApp: lead?.app ?? null, s };
 }
+
+/**
+ * r5-envs-apps (Luka 2026-11-30: "environments are ok but they create a weird disbalance on the screen"). A column shows at most
+ * LOOK_CAP needs-a-look rows; the rest fold behind "+N more", which opens in place. A failing app is NEVER folded: when a column has
+ * more failing apps than the cap, all of them show. `look` is already worst first (byLook), so the fold only ever takes the calmer tail.
+ */
+export const LOOK_CAP = 6;
+export function capLook(look: readonly AppLine[], cap = LOOK_CAP): { shown: AppLine[]; more: AppLine[] } {
+	const failing = look.filter((l) => l.look === 'failing').length;
+	const n = Math.max(cap, failing);
+	/* folding one row behind a "+1 more" line saves nothing: show it */
+	if (look.length <= n + 1) return { shown: [...look], more: [] };
+	return { shown: look.slice(0, n), more: look.slice(n) };
+}
