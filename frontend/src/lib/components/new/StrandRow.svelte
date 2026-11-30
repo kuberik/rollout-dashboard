@@ -41,7 +41,8 @@
 	const title = $derived(chg?.title ?? rest?.title ?? '');
 	const many = $derived((chg?.n ?? 0) > 1 && (chg?.items.length ?? 0) > 1);
 	const who = $derived(chg?.head ?? null);
-	const label = $derived(`${title ? title + ', ' : ''}${name} in ${row ? (row.place ? `${row.tier} ${row.place}` : row.tier) : rest?.place ?? ''}`);
+	const where = $derived(row ? [row.tier, row.place].filter(Boolean).join(' ') : rest?.place ?? '');
+	const label = $derived([title, `${name} in ${where}`].filter(Boolean).join(', '));
 	let open = $state(false);
 	const uid = $props.id();
 </script>
@@ -113,6 +114,8 @@
 	.lr-pl { color: var(--k-fg-subtle); white-space: nowrap; }
 	.lr-dr { grid-area: dr; display: flex; align-items: center; justify-self: start; min-width: 0; }
 	.lr-sn { grid-area: sn; font-size: 14px; line-height: 20px; color: var(--k-fg-muted); min-width: 0; margin: 0; overflow-wrap: anywhere; }
+	/* "· also needs your approval" is the second ask of a held row: it wraps, never an ellipsis (the state column never truncates at any width) */
+	.lr-sn.wrap { white-space: normal; overflow: visible; text-overflow: clip; }
 	.lr-ld { font-weight: 500; color: var(--k-fg); margin-right: 8px; }
 	/* a failing row's check, written as the banner writes it ("<check>: <message>"), between the state word and its message */
 	.lr-ck { color: var(--k-fg); margin-right: 4px; }
