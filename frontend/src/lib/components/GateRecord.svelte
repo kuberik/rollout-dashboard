@@ -21,7 +21,7 @@
 	 * record is the thing that draws a gate at two scales; the mark belongs to
 	 * the same object.
 	 */
-	import { formatTimestamp } from '$lib/display-time';
+	import { formatWhen } from '$lib/display-time';
 	import {
 		UserCircleOutline,
 		CalendarWeekOutline,
@@ -181,7 +181,7 @@
 			// literals with a regex and a backtick inside a `${}` inside a
 			// backtick comes back to it as the fragment `…${until ?` — a census
 			// entry nobody can read, for a message that does not exist.
-			const stamp = formatTimestamp(g.clearsAt);
+			const stamp = formatWhen(g.clearsAt).clock;
 			const until = untilFor(g);
 			facts.push({ label: 'When', value: until ? `${stamp} · ${until}` : stamp });
 		}
