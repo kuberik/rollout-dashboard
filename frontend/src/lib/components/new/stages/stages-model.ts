@@ -320,12 +320,14 @@ export const MIN_TAIL = 152;
  * between tiers (room for the held gate, a 36px node, whether a gate holds or not: the gaps are topology, never state), 28 of padding
  * on each side. Tiles may grow to `cap` once the block fits; below `minScale` the canvas draws the stacked list.
  */
-export const FILM = { tile: 222, gapWave: 32, gapTier: 56, pad: 28, cap: 300, minScale: 0.65 } as const;
+export const FILM = { tile: 222, gapWave: 32, gapTier: 56, pad: 28, cap: 300, minScale: 0.65, maxScale: 0.8 } as const;
+/* maxScale: the film is drawn 1440 SVG units wide but SHOWN scaled (0.78 at a 1440 viewport, 1.0 only at 1920): its 21px names read as ~16px and its 100px
+   rows as ~78. The page is not scaled down like a picture, so it takes the scale the film is seen at (round 5, item 8: "grossly enlarged"). */
 
 /** The one factor every size of the Progress graph is multiplied by: the canvas width over the film block's width at scale 1, capped at
- *  1. Decided by width and column count only (never by state). `label` is an unscaled leading track (the multi-app lane labels). */
+ *  FILM.maxScale. Decided by width and column count only (never by state). `label` is an unscaled leading track (the multi-app lane labels). */
 export function filmScale(canvas: number, columns: number, tierGaps: number, waveGaps: number, label = 0): number {
 	if (canvas <= 0 || columns <= 0) return 1;
 	const need = columns * FILM.tile + tierGaps * FILM.gapTier + waveGaps * FILM.gapWave + 2 * FILM.pad;
-	return Math.max(0, Math.min(1, (canvas - label) / need));
+	return Math.max(0, Math.min(FILM.maxScale, (canvas - label) / need));
 }

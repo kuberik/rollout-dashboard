@@ -8,7 +8,7 @@
  */
 import { addExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures } from './extra-fixtures';
-import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
+import { build, environmentsOf, rolloutsOf, install as installReleaseSwitch } from './release-switch-fixtures';
 
 const AT = 45;
 const FILM = build('checkout-web', 'fw', (n) => `4.${n}.0`, 40, 46, [
@@ -27,8 +27,14 @@ const GH: Record<string, AppFixture> = {
 };
 const MERGE: Record<string, number> = Object.fromEntries(FILM.releases.map((r, k) => [r.tag, (FILM.releases.length - k) * 150 + 20] as const));
 
-/** OPT-IN, called from dev-mock-api.ts before the state is built. `install(false)` takes the app out of the fleet. */
+/**
+ * OPT-IN, called from dev-mock-api.ts before the state is built. `install(false)` takes the app out of the fleet.
+ * Round 5 (item 8): checkout-web is calm (one release in flight, so its Progress page has no release picker), so the preview also carries
+ * ledger-api (three releases in flight: 4.46 checking, 4.45 at rest, 4.44 deploying) and search-web (seventeen), the apps whose Progress
+ * page opens the picker. Both come from release-switch-fixtures.ts; `MOCK_FIXTURES=release-switch` alone does the same without checkout-web.
+ */
 export function install(on = true): void {
+	installReleaseSwitch(on);
 	setExtraFixtures('film-app', on ? { environments: () => environmentsOf(FILM), rollouts: () => rolloutsOf(FILM) } : null);
 	if (on) addExtraApps(GH, MERGE);
 }

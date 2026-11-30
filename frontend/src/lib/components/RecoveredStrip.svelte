@@ -22,7 +22,11 @@
 	const s = $derived(windowStrip(recovery, axisStart, $now));
 	let w = $state(280);
 	/* label widths at t-micro (measured, tabular): a label never overlaps another; the geometry is decided in px */
-	const FAILED_W = 66, OK_W = 48, START_W = 76, NOW_W = 26, GAP = 6;
+	/* the failed and OK labels are MEASURED (bind:clientWidth), the defaults only seed the first paint: a hardcoded 66px was narrower than
+	   "failed 15:57" at 11px, so the two labels touched (round 5, checkout-worker). The OK label always clears the failed one by GAP. */
+	let failedW = $state(76), okW = $state(52);
+	const FAILED_W = $derived(failedW), OK_W = $derived(okW);
+	const START_W = 76, NOW_W = 26, GAP = 8;
 	const fx = $derived((s?.failedPct ?? 0) * w);
 	const ox = $derived((s?.okPct ?? 0) * w);
 	/* the failed label ends at its mark; near the left edge it starts at the mark instead */
@@ -30,7 +34,7 @@
 	const failedLeft = $derived(failedRight ? fx - FAILED_W : fx);
 	const failedEnd = $derived(failedLeft + FAILED_W);
 	/* the OK label sits at the span's right end (the OK moment); it clears the failed label, and never runs past the axis */
-	const okLeft = $derived(Math.min(Math.max(ox, failedRight ? ox : failedEnd + GAP), w - OK_W));
+	const okLeft = $derived(Math.min(Math.max(ox, failedEnd + GAP), w - OK_W));
 	/* `now` ends the axis. When OK is too close to now for two labels, they become one right-aligned label ("OK 09:34 · now") */
 	const merged = $derived(okLeft + OK_W + 16 > w - NOW_W);
 	const mergedLeft = $derived(Math.max(failedEnd + GAP, w - OK_W - NOW_W - 14));
@@ -54,11 +58,11 @@
 		</div>
 		<div class="t-micro relative mt-0.5 h-4 tabular-nums">
 			{#if !startAbove}<span class="text-fg-subtle absolute left-0 top-0 whitespace-nowrap" data-testid="strip-start">{s.startLabel}</span>{/if}
-			<span class="text-danger absolute top-0 whitespace-nowrap" style="left:{failedLeft}px" data-testid="strip-failed">{s.failedLabel}</span>
+			<span class="text-danger absolute top-0 whitespace-nowrap" style="left:{failedLeft}px" data-testid="strip-failed" bind:clientWidth={failedW}>{s.failedLabel}</span>
 			{#if merged}
 				<span class="text-success absolute top-0 whitespace-nowrap" style="left:{mergedLeft}px" data-testid="strip-ok">{s.okLabel}<span class="text-fg-subtle">{' · '}now</span></span>
 			{:else}
-				<span class="text-success absolute top-0 whitespace-nowrap" style="left:{okLeft}px" data-testid="strip-ok">{s.okLabel}</span>
+				<span class="text-success absolute top-0 whitespace-nowrap" style="left:{okLeft}px" data-testid="strip-ok" bind:clientWidth={okW}>{s.okLabel}</span>
 				<span class="text-fg-subtle absolute right-0 top-0 whitespace-nowrap" data-testid="strip-now">now</span>
 			{/if}
 		</div>

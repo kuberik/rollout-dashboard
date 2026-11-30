@@ -10,7 +10,7 @@
 	 *     21px/600 and ONE state word 16px/500 (no ages, no step counts, no build where the word says "Not reached"), 1.5px connectors that
 	 *     turn green out of a tile whose places are all deployed, the release entering dev from the canvas edge, and the held gate drawn on
 	 *     the connector into a tier whose first place is held by a rule. Every size is the film's times one factor `s`, decided by the
-	 *     canvas width and the column count only (s = 1 when the film's block fits; down to 0.65; narrower = the stacked list).
+	 *     canvas width and the column count only (s = FILM.maxScale 0.8, the scale the film is SHOWN at, when the block fits; down to 0.65; narrower = the stacked list).
 	 *   - the block sits centred on a dotted canvas that runs to the bottom of the viewport (>= 640px), as the film's card does.
 	 * ROLE: the page's centrepiece. REFERENCE: the Gates tab's dotted canvas (`.canvas-dots`), GitHub Actions' run graph, Vercel's
 	 * deployment steps (one mark + word per step). Card grammar (47px header, 16px icon, right rollup) is `Card`.

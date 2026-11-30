@@ -663,3 +663,26 @@ export function deriveGenericEvents(rollout: Record<string, unknown>) {
 	}
 	return { events };
 }
+
+/**
+ * A rollout's managed resources when no fixture wrote its own (round 5, item 9; Luka: "rollout overview doesn't have resources on some pages").
+ * The Resources card renders only for a Kustomization that manages something, which a real Kustomization always does: a Deployment, the
+ * Service in front of it, a ConfigMap. Most mock rollouts carry a Kustomization with an empty inventory, so their Overview lost the card.
+ * Everything here is Ready: a rolled-back or held rollout still runs its previous, healthy pods. Mock only.
+ */
+export function mkGenericManagedResources(namespace: string, app: string) {
+	const mk = (apiVersion: string, kind: string, name: string, extra: Record<string, unknown> = {}) => ({
+		groupVersionKind: `${apiVersion}/${kind}`,
+		name,
+		namespace,
+		status: 'Current',
+		message: '',
+		lastModified: hcNow.toISOString(),
+		object: { apiVersion, kind, metadata: { name, namespace }, ...extra }
+	});
+	return [
+		mk('apps/v1', 'Deployment', app, { spec: { replicas: 2 }, status: { readyReplicas: 2, replicas: 2 } }),
+		mk('v1', 'Service', app),
+		mk('v1', 'ConfigMap', `${app}-config`)
+	];
+}

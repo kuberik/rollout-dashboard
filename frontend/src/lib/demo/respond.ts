@@ -73,6 +73,7 @@ import {
 	deriveGenericDetail,
 	deriveGenericEvents,
 	deriveGenericHealthChecks,
+	mkGenericManagedResources,
 	CW_NAME,
 	CW_NAMESPACE
 } from './mock-details';
@@ -1625,8 +1626,10 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 	{
 		const m = reqPath.match(/^\/api\/kustomizations\/([^/]+)\/([^/]+)\/managed-resources$/);
 		if (m) {
-			const resources = extraManaged(m[1]) ?? getManagedResources(m[1], m[2]); // overview-film first (opt-in)
-			if (resources) return json({ managedResources: resources });
+			const own = extraManaged(m[1]) ?? getManagedResources(m[1], m[2]); // overview-film first (opt-in)
+			// round 5: a Kustomization no fixture wrote an inventory for still manages something (Deployment, Service, ConfigMap), so every rollout's Overview carries the Resources card
+			const resources = own && own.length ? own : mkGenericManagedResources(m[1], m[2]);
+			return json({ managedResources: resources });
 		}
 	}
 

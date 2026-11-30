@@ -268,12 +268,12 @@
 			about a STATE value, not about interaction feedback.)
 		-->
 		<!--
-			exp/overview-film: the hero film's check list. One inset bordered list inside the card; each row is one line on a shared grid
+			exp/overview-film: the hero film's check list. One list directly in the card (no inner box; hairlines between rows); each row is one line on a shared grid
 			(mark, name, kind, state word right in its ink), 48px like the pipeline's steps. The age and the provider's pending message
 			left the row (glanceable: the word is the state); a failing row still hangs its evidence under itself, never truncated.
 			One row, one position, four looks (decided once at mount, see `order`); a state change flips word, ink and tint in one frame.
 		-->
-		<div class="hc-cq p-3">
+		<div class="hc-cq">
 		<ul class="hc-list" data-hc-list>
 		{#each order as key (key)}
 			{@const hc = byKey.get(key)}
@@ -343,10 +343,9 @@
 			display: none;
 		}
 	}
+	/* round 5 (Luka: "weirdly wrapped in another box"): the rows sit directly in the card, hairlines between them, as Resources and Recent events do */
 	.hc-list {
-		border: 1px solid var(--k-line);
-		border-radius: 6px;
-		overflow: hidden;
+		margin: 0;
 	}
 	.hc-row + .hc-row {
 		border-top: 1px solid var(--k-line);
