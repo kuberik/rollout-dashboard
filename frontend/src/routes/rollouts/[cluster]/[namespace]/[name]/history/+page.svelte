@@ -6,7 +6,6 @@
 	import { toneInk } from '$lib/view-models/state-tone';
 	import { failedAfterRest } from '$lib/view-models/diff-page-title';
 	import { lastFailureAgoOf } from '$lib/view-models/event-age';
-	import HistorySummaryCard from '$lib/components/HistorySummaryCard.svelte';
 	import NotFound from '$lib/components/NotFound.svelte';
 	import { currentRowChip, liveStatusVerb, pausedRollup, deploysFailedParts } from '$lib/view-models/history-current-chip';
 	import { behindWhenSettled, fleetSettled } from '$lib/view-models/behind';
@@ -831,19 +830,7 @@
 		const headSince = head && filteredHistory[0]?.e === head ? failureSince(historyPool((head.failedHealthChecks ?? []) as { name: string }[], liveChecks, deployWindowStart(rollout))) : null;
 		return lastFailureAgoOf([filteredHistory.map(({ e }) => e)], $now, headSince);
 	});
-	/**
-	 * ⭐ "Keeps up to N", ONLY WHEN AT THE LIMIT (round 3, item 5, squad
-	 * lead, 2026-10-09). "last 40 deploys" while only 11 exist read as a
-	 * contradiction — this is the RETENTION CEILING, not a count of what is
-	 * actually on screen (`Deploys`, two tiles over, already states that).
-	 * `atLimit` (`historyAtLimit`) is the same predicate the header's own
-	 * "(retention limit)" aside already gates on, so the two never disagree
-	 * about whether the ceiling is relevant right now.
-	 */
-	const keptLabel = $derived.by(() => {
-		const limit = rollout?.spec?.versionHistoryLimit;
-		return limit && atLimit ? `Keeps up to ${limit}` : null;
-	});
+
 
 	/**
 	 * The card header's right-aligned rollup — the composition grammar's one
@@ -1709,9 +1696,9 @@
 			     redefine) rather than the fleet-index shell. -->
 			<div class="hist-split-cq">
 				<!-- Ship lane tabs (2026-11-30): one focal column. The Summary and Recent events rail is gone: the header and the Deploys rollup already state failed / rolled back, and raw k8s events live on Overview's Details.
-			     Rail rule (2026-11-30 11:50): from 1920 (`rail:`) a secondary rail returns with the Summary alone (median to healthy, last
-			     failure: facts nothing else on the page states); below 1920 nothing lives only there. -->
-				<div class="hist-split flex flex-col gap-4 rail:grid rail:grid-cols-[minmax(0,1fr)_452px] rail:items-start">
+			     The Summary's two facts nothing else states (median to healthy, last failure) are one line above the list at every
+			     width, so no rail is needed even at 1920 (rail rule 2026-11-30: nothing may live only in a rail). -->
+				<div class="hist-split flex flex-col gap-4">
 					<div class="min-w-0">
 						<!-- ⭐ COMPARE MODE ONLY NOW. (2026-10-09, Lane H, spec §1.) The
 			     cadence strip in the header's `below` slot is this rollout's
@@ -1776,6 +1763,15 @@
 			     job here is the verdict a reader cannot get from the
 			     header's plain count: failed / rolled back, or that the
 			     range was clean. -->
+						{#if medianHealthyMs !== null || lastFailureAgo}
+							<!-- Ship lane tabs (coordinator follow-up): the former Summary's own facts, one quiet line, each once. -->
+							<div class="dot-list mb-2" data-history-summary>
+								<div class="dot-list-row t-meta text-fg-subtle flex flex-wrap items-center gap-y-0.5">
+									{#if medianHealthyMs !== null}<span data-history-median>Healthy in <span class="text-fg-muted tabular-nums">{spanLabel(medianHealthyMs)}</span> median</span>{/if}
+									{#if lastFailureAgo}<span data-history-last-failure>Last failure <span class="text-fg-muted tabular-nums">{lastFailureAgo}</span></span>{/if}
+								</div>
+							</div>
+						{/if}
 						<Card icon={ListOutline} title="Deploys" padded={false}>
 							{#snippet rollup()}
 								{#if rangeFailed > 0}
@@ -3095,24 +3091,6 @@
 								{/if}
 							{/if}
 						</Card>
-					</div>
-					<div class="hidden min-w-0 flex-col gap-4 rail:flex" data-history-rail>
-						<HistorySummaryCard
-							rangeLabel={{
-								'1d': 'last 24 hours',
-								'7d': 'last 7 days',
-								'30d': 'last 30 days',
-								all: 'all time'
-							}[cadenceRange]}
-							failed={filteredHistory.filter(({ e }) => e.bakeStatus === 'Failed').length}
-							failedOpen={openFailed && !headState.recovered}
-							rolledBack={filteredHistory.filter(({ i }) => acts[i]?.kind === 'rollback').length}
-							{medianHealthyMs}
-							{lastFailureAgo}
-							kept={keptLabel}
-							compact={totalDeploys < 2}
-							scoped={cadenceRange !== 'all'}
-						/>
 					</div>
 
 				</div>
