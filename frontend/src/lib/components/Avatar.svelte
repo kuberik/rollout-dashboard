@@ -53,14 +53,9 @@
 	// 16px is a meta-line mark with room for one letter only.
 	const initial = $derived(size <= 16 ? (name.trim()[0] ?? '?').toUpperCase() : monogramOf(name));
 	const label = $derived(kind === 'controller' ? 'kuberik (automatic)' : kind === 'ci' ? `${name} (CI)` : name);
-	// The monogram is a MARK inside a 16/20px circle, not running text, so the
-	// two smallest sizes are the documented exception to the 11px type floor:
-	// 16 draws one letter at 9px, 20 two letters at 10px (11px overflows the
-	// circle). From 24px the monogram takes a type-scale step: 24 draws the
-	// `t-label` size (11px), 32 the `t-ui-sm` size (12px) — no off-scale size
-	// (History AD r9: 13px was not on the scale).
-	// r34 r2-shared: 11/600 from 20px up (the type floor); the 16px one-letter mark keeps 10 so it sits in the disc with air.
-	const fontPx = $derived(size <= 16 ? 10 : 11);
+	// The monogram obeys the 11px type floor at EVERY size (shared-fix 2026-11-30: the 16px mark drew 10px). 16 draws one letter, which
+	// fits its disc at 11px; 20 and up draw two letters. 24 is the `t-label` size (11px), 32 the `t-ui-sm` size (12px) is not used: 11/600 throughout.
+	const fontPx = 11;
 </script>
 
 <span
