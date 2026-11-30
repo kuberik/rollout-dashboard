@@ -15,7 +15,7 @@
 	 * identity colour (owner rule). Superseded failures are the gray resolved dot.
 	 *
 	 * WIDE (card ≥ 1040px): one grid row, every column at the same x in every row. NARROW (< 1040px): app · time · chevron on line 1;
-	 * state · env · build → build · person on line 2; the change title on line 3.
+	 * the change title on line 2 (the same order as wide: who, what, then the facts); state · env · build → build · person on line 3.
 	 */
 	import type { Snippet } from 'svelte';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -170,7 +170,7 @@
 	.flr-in {
 		display: grid;
 		grid-template-columns: 16px minmax(0, 1fr) auto 32px;
-		grid-template-areas: 'mk id age ch' '. meta meta meta' '. change change change';
+		grid-template-areas: 'mk id age ch' '. change change change' '. meta meta meta';
 		column-gap: 12px;
 		row-gap: 4px;
 		align-items: center;
@@ -208,8 +208,10 @@
 	/* WIDE: one row of tracks. mark | app | state | env | change (title over build → build) | person | time | chevron */
 	@container (min-width: 1040px) {
 		.flr-in {
-			grid-template-columns: 16px 12rem 6rem 9rem minmax(0, 1fr) 10rem 2.75rem 32px;
-			grid-template-areas: 'mk id word env change who age ch';
+			/* the change track stops at 36rem (about twice a long commit title) so person and time stay one glance from it; spare width
+			   collects after the time, the chevron stays hard right (AD r5 #1: 2461px between title and time at 3840) */
+			grid-template-columns: 16px 12rem 6rem 9rem minmax(0, 36rem) 10rem 2.75rem minmax(0, 1fr) 32px;
+			grid-template-areas: 'mk id word env change who age . ch';
 			column-gap: 16px;
 			min-height: 56px;
 			padding: 8px 0;
@@ -227,6 +229,6 @@
 		.flr-detail { padding-left: 32px; }
 	}
 	@media (pointer: coarse) {
-		@container (min-width: 1040px) { .flr-in { grid-template-columns: 16px 12rem 6rem 9rem minmax(0, 1fr) 10rem 2.75rem 44px; } }
+		@container (min-width: 1040px) { .flr-in { grid-template-columns: 16px 12rem 6rem 9rem minmax(0, 36rem) 10rem 2.75rem minmax(0, 1fr) 44px; } }
 	}
 </style>

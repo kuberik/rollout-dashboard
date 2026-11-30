@@ -209,7 +209,8 @@ export const CLAIMS: Claim[] = [
 		id: 'deploy state word',
 		// Plus `activityVerb`'s in-flight and failed verbs, which `ActivitySentence`
 		// renders between the actor and the app ("kuberik is checking checkout-api").
-		re: /^ ?(deploy succeeded|deploy failed|checking|deploying|stopped|no deploy yet|failed to deploy|is deploying|is checking)$/
+		// Round 5: /activity's ledger row carries the full phrase on its mark's label/title (`feed-row-state.ts`'s `feedMarkLabel`).
+		re: /^ ?(deploy succeeded|deploy failed|checking|deploying|stopped|no deploy yet|failed to deploy|is deploying|is checking|Deployed|Was promoted|Is deploying|Is checking|Failed to deploy|Failed its health check)$/
 	},
 	{ id: 'health failure title', re: /Health check .* is failing/, readFirst: true },
 	/**
