@@ -150,25 +150,27 @@
 	/** the build a calm app runs: its production place's, else its furthest place's */
 	const runsOf = (a: TApp) => (a.placeList.find((p) => p.tier === 'prod' && p.version) ?? [...a.placeList].reverse().find((p) => p.version))?.version ?? a.newest;
 	/** the card's one content line: the build moving and where to; a hold's cause rides after the state word (AppTile) */
+	/** the pill strip names production "prod": the line uses the strip's own word for the same place */
+	const placeWord = (w: string | null | undefined) => (w === 'production' ? 'prod' : w);
 	function lineOf(a: TApp, w: string): TileLine | null {
 		const k = keyOfWord(w), r = a.row;
 		if (k === 'rolledBack') {
 			const p = a.placeList.find((x) => x.rolledBack);
-			return p ? { build: p.version, where: p.label || p.env, struck: a.newest && a.newest !== p.version ? a.newest : null } : null;
+			return p ? { build: p.version, where: placeWord(p.label || p.env), struck: a.newest && a.newest !== p.version ? a.newest : null } : null;
 		}
 		if (!r) return null;
 		if (k === 'held' || k === 'approval') {
 			const cause = dropWhere(a.factCause, r.where);
 			const lead = typeof cause[0] === 'string' && cause[0].startsWith(w + ' ') ? [cause[0].slice(w.length + 1), ...cause.slice(1)] : null;
-			return { build: a.newest ?? r.version, where: r.where, cause: lead };
+			return { build: a.newest ?? r.version, where: placeWord(r.where), cause: lead };
 		}
-		return { build: r.version, where: r.where };
+		return { build: r.version, where: placeWord(r.where) };
 	}
 	function failureOf(a: TApp): TileFailure | null {
 		const r = a.row, f = r?.failure;
 		if (!r || !f) return null;
 		const msg = f.check && r.cause?.startsWith(f.check + ': ') ? r.cause.slice(f.check.length + 2) : (f.message?.split(/;\s/)[0] ?? null);
-		return { check: f.check, message: msg, since: r.since };
+		return { check: f.check, message: msg, since: r.since, change: r.change ? { build: r.version, title: r.change.title, ref: r.change.ref, who: r.change.who } : null };
 	}
 	const bands = $derived.by(() => {
 		const order = [...attention, ...A.items.filter((a) => !attention.some((x) => x.app === a.app))];
@@ -186,14 +188,16 @@
 		if (p >= 0) failing[p] = { ...failing[p], action: { ...failing[p].action!, primary: true } };
 		return { failing, active: b.active.map(mk), rest: b.rest.map(mk) };
 	});
+	/** the Failing header's rollup: the count of apps (the title and every card already say Failing), and how many are the viewer's */
+	const failYours = (n: number): Rollup => [plural(bands.failing.length, 'app'), ...(n ? [`${n} yours`] : [])];
 	/** the Failing header counts only what it holds (waiting apps sit in the next section, which counts them) */
-	const failRollup = $derived(attentionRollup({ failing, recovered: recoveredN, approval: 0, yours: new Set(A.R.rows.filter((r) => r.needsYou && bands.failing.some((t) => t.a.app === r.app)).map((r) => r.app)).size }));
+	const failRollup = $derived(failYours(new Set(A.R.rows.filter((r) => r.needsYou && bands.failing.some((t) => t.a.app === r.app)).map((r) => r.app)).size));
 </script>
 
 {#snippet mapLink()}<a href="/dependencies" class="nav-link" data-service-map-link aria-label="Service map"><span class="sm:hidden">Map</span><span class="hidden sm:inline">Service map</span> ›</a>{/snippet}
 
-{#snippet tile(t: Tile, kind: 'lead' | 'card' | 'row' | 'tile' | 'preview', wide = false)}
-	<AppTile {kind} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} lane={t.lane} envs={t.envs} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} line={t.line} failure={t.failure} action={t.action} build={t.build} ago={t.ago} {wide} />
+{#snippet tile(t: Tile, kind: 'lead' | 'card' | 'row' | 'tile' | 'preview', wide = false, hero = false)}
+	<AppTile {kind} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} line={t.line} failure={t.failure} action={t.action} build={t.build} ago={t.ago} {wide} {hero} />
 {/snippet}
 
 {#snippet head(title: string, icon: Component, rollup: Rollup, first: boolean)}
@@ -216,7 +220,7 @@
 				{#if bands.failing.length}
 					<section id="attention" data-section="attention" data-band="needs" data-apps-band="failing">
 						{@render head('Failing', InboxOutline, failRollup, true)}
-						<ul class="ap-grid ap-grid-lead" data-layout="grid" data-layout-reason="lead cards: failing apps, as many as fit a row">{#each bands.failing as t (t.a.app)}{@render tile(t, 'lead')}{/each}</ul>
+						<ul class="ap-grid ap-grid-lead" data-layout="grid" data-layout-reason="lead cards: failing apps, as many as fit a row">{#each bands.failing as t, i (t.a.app)}{@render tile(t, 'lead', false, i === 0)}{/each}</ul>
 					</section>
 				{:else}
 					<p class="t-meta text-fg-subtle" data-band="calm">Nothing is failing.</p>
@@ -224,7 +228,7 @@
 				{#if bands.active.length}
 					<section id="in-flight" data-section="in-flight" data-band="active" data-apps-band="active">
 						{@render head('Held and in flight', ClockOutline, [...attentionRollup({ failing: 0, approval: waiting, yours: 0 }), plural(bands.active.length, 'app')], !bands.failing.length)}
-						<ul class="ap-grid ap-grid-card" class:ap-big={opt === '1'} data-layout="grid" data-layout-reason="cards: held and moving apps, as many as fit a row">{#each bands.active as t (t.a.app)}{@render tile(t, 'card')}{/each}</ul>
+						<ul class="ap-grid ap-grid-card" data-layout="grid" data-layout-reason="cards: held and moving apps, as many as fit a row">{#each bands.active as t (t.a.app)}{@render tile(t, opt === '1' ? 'lead' : 'card')}{/each}</ul>
 					</section>
 				{/if}
 			</div>
@@ -247,11 +251,15 @@
 	section { scroll-margin-top: 16px; }
 	.ap-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; align-items: stretch; min-width: 0; }
 	/* the grids scale with the page: the track floor is the card's comfortable width, the count is what the width holds (no fixed widths) */
-	.ap-grid-lead { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+	.ap-grid-lead { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); grid-auto-flow: row dense; }
+	/* the lead object: the most urgent failing app takes two tracks (and two rows when two more failures stand beside it) */
+	@container (min-width: 640px) {
+		.ap-grid-lead > :global(.apt-hero) { grid-column: span 2; }
+		.ap-grid-lead:has(> :global(li:nth-child(3))) > :global(.apt-hero) { grid-row: span 2; }
+	}
 	.ap-grid-card { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 	/* opt1: failing and held cards are the large objects, the calm apps a dense grid of tiles */
-	.ap-grid-card.ap-big { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
-	.ap-grid-tile { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+	.ap-grid-tile { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; }
 	.ap-grid-preview { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 20px; }
 	.ap-grid-preview { grid-auto-flow: row dense; }
 	@container (min-width: 760px) { .ap-grid-preview > :global(.apt-wide) { grid-column: span 2; } }

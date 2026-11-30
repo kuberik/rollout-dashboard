@@ -4,7 +4,7 @@
 	/** the one content line a card carries: the build moving and where to (mono build, arrow, place), then what holds it */
 	export type TileLine = { build?: string | null; where?: string | null; cause?: readonly CausePart[] | null; struck?: string | null };
 	/** a failing app's evidence: the check that fails (an id, mono), its message, and when the failure began */
-	export type TileFailure = { check: string | null; message: string | null; since: string | null };
+	export type TileFailure = { check: string | null; message: string | null; since: string | null; /** the change that brought the failing build (the lead card draws it) */ change?: { build: string | null; title: string | null; ref: string | null; who: string | null } | null };
 	export type TileAction = { href: string; label: string; primary: boolean };
 	import type { CausePart } from '$lib/view-models/gate-label';
 </script>
@@ -27,12 +27,12 @@
 	 * Borrows EnvTile's 21/600 name (the environments index) and the film's pill strip. Nothing animates on first paint.
 	 */
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import PromotionLane from '$lib/components/PromotionLane.svelte';
 	import CauseText from '$lib/components/CauseText.svelte';
 	import { UndoOutline } from 'flowbite-svelte-icons';
 	import type { Lane, LaneNode } from '$lib/view-models/promotion-lanes';
-	import type { CardWord, CardEnv } from '../AppCard.svelte';
-	import SiteMark from '$lib/components/SiteMark.svelte';
+	import type { CardWord } from '../AppCard.svelte';
 	import { toneInk } from '$lib/view-models/state-tone';
 	import { formatTimeAgoCompact } from '$lib/utils';
 
@@ -42,7 +42,6 @@
 		href,
 		word,
 		lane,
-		envs = [],
 		hrefFor,
 		recovered,
 		rolledBack,
@@ -51,15 +50,14 @@
 		action = null,
 		build = null,
 		ago = null,
-		wide = false
+		wide = false,
+		hero = false
 	}: {
 		kind: 'lead' | 'card' | 'row' | 'tile' | 'preview';
 		app: string;
 		href: string;
 		word: CardWord;
 		lane: Lane;
-		/** the compact marks (tile only) */
-		envs?: CardEnv[];
 		hrefFor: (n: LaneNode) => string;
 		recovered: (n: LaneNode) => boolean;
 		rolledBack: (n: LaneNode) => boolean;
@@ -72,6 +70,8 @@
 		ago?: string | null;
 		/** (preview) a failing app's card takes two tracks where the grid has them */
 		wide?: boolean;
+		/** (lead) the most urgent failing app: the page's one lead object (two tracks, the danger surface) */
+		hero?: boolean;
 	} = $props();
 
 	const calm = $derived(word.state === 'behind' || word.state === 'newest' || word.state === 'none');
@@ -111,38 +111,43 @@
 {:else if kind === 'tile'}
 	<li class="apt apt-box apt-tile tap-zone" data-app-card={app} data-app-word={word.word} data-apt-kind="tile">
 		<span class="apt-id"><AppGlyph name={app} size={20} />{@render name('apt-name-row')}</span>
-		<span class="apt-marks" aria-hidden="true" title={envs.map((e) => e.label).join(' → ')}>
-			{#each envs as e, i (e.key)}{#if i}<span class="apt-wire"></span>{/if}{#each e.sites as s (s.key)}<SiteMark state={s.state} recovered={s.recovered} />{/each}{/each}
-		</span>
-		<span class="apt-run" data-apt-build>{build ?? ''}</span>
+		{@render strip()}
 	</li>
 {:else if kind === 'preview'}
 	<li class="apt apt-box apt-preview tap-zone" class:apt-wide={wide} class:apt-preview-hot={word.state === 'failed'} data-app-card={app} data-app-word={word.word} data-apt-kind="preview">
 		<div class="apt-canvas">
 			{@render strip()}
-			{#if failure}<p class="apt-fail-mini"><span class="apt-check">{failure.check ?? ''}</span>{#if failure.message}<span class="text-fg-muted">{failure.message}</span>{/if}</p>{:else}{@render theLine()}{/if}
+			{#if failure}<p class="apt-fail-mini"><span class="apt-check" title={failure.check ?? undefined}>{failure.check?.startsWith(app + '-') ? failure.check.slice(app.length + 1) : (failure.check ?? '')}</span>{#if failure.message}<span class="text-fg-muted">{failure.message}</span>{/if}</p>{:else}{@render theLine()}{/if}
 		</div>
 		<div class="apt-foot">
 			<span class="apt-id"><AppGlyph name={app} size={24} />{@render name('apt-name-card')}</span>
 			<span class="apt-word {ink}" data-app-card-word>{word.word}</span>
 		</div>
 		<div class="apt-meta">
-			<span class="apt-run" data-apt-build>{build ?? ''}</span>
+			{#if build}<span class="apt-run" data-apt-build>runs {build}</span>{/if}
 			{#if since}<span>for {since}</span>{:else if ago}<span>{ago}</span>{/if}
 			{#if action}<a href={action.href} class="btn btn-sm {action.primary ? 'btn-primary' : 'btn-secondary'} apt-act" data-action="rollback" data-primary={action.primary ? '' : undefined}><UndoOutline class="h-4 w-4" aria-hidden="true" />{action.label}</a>{/if}
 		</div>
 	</li>
 {:else}
-	<li class="apt apt-box apt-{kind} tap-zone" data-app-card={app} data-app-word={word.word} data-apt-kind={kind}>
+	<li class="apt apt-box apt-{kind} tap-zone" class:apt-hero={hero} class:apt-hot={word.state === 'failed' && !word.recovered} data-app-card={app} data-app-word={word.word} data-apt-kind={kind}>
 		<div class="apt-head">
 			<span class="apt-id"><AppGlyph name={app} size={kind === 'lead' ? 32 : 24} />{@render name(kind === 'lead' ? 'apt-name-lead' : 'apt-name-card')}</span>
 			<span class="apt-word {ink}" class:apt-word-lead={kind === 'lead'} data-app-card-word>{word.word}</span>
 		</div>
 		{#if kind === 'lead' && failure}
-			<p class="apt-fail" data-apt-failure>
-				{#if failure.check}<span class="apt-check">{failure.check}</span>{/if}
+			<p class="apt-fail" data-apt-failure style="flex-direction: column-reverse">
+				{#if failure.check}<span class="apt-check" title={failure.check}>{failure.check.startsWith(app + '-') ? failure.check.slice(app.length + 1) : failure.check}</span>{/if}
 				{#if failure.message || since}<span class="apt-msg">{failure.message ?? ''}{#if since}<span class="apt-since">{failure.message ? ' · ' : ''}for {since}</span>{/if}</span>{/if}
 			</p>
+			{#if hero && failure.change?.title}
+				<p class="apt-change" data-apt-change>
+					{#if failure.change.build}<span class="apt-build">{failure.change.build}</span>{/if}
+					<span class="apt-change-title">{failure.change.title}</span>
+					{#if failure.change.ref}<span class="apt-ref">{failure.change.ref}</span>{/if}
+					{#if failure.change.who}<span class="apt-who"><Avatar name={failure.change.who} size={16} />{failure.change.who}</span>{/if}
+				</p>
+			{/if}
 		{:else}
 			{@render theLine()}
 		{/if}
@@ -168,7 +173,7 @@
 		display: flex;
 		flex-direction: column;
 		border: 1px solid color-mix(in oklab, var(--k-line) 72%, transparent);
-		border-radius: 12px;
+		border-radius: 8px;
 		background: var(--k-surface);
 		transition: border-color 160ms ease, box-shadow 160ms ease;
 	}
@@ -200,13 +205,15 @@
 	/* the quiet list: one 40px row per app, no box, hairlines between rows */
 	.apt-row {
 		display: grid;
-		grid-template-columns: minmax(180px, 2fr) minmax(0, 5fr) minmax(88px, 1fr);
+		grid-template-columns: minmax(180px, 2fr) minmax(0, 4fr) minmax(96px, max-content);
 		align-items: center;
 		column-gap: 24px;
 		min-height: 40px;
 		padding: 4px 12px;
 		border-radius: 8px;
 	}
+	/* prod is the last pill of every strip, so the strips end on one right edge beside the build: prod reads down one column */
+	@media (min-width: 640px) { .apt-row .apt-strip :global(.env-row) { justify-content: flex-end; } }
 	.apt-row:hover { background: color-mix(in oklab, var(--k-subtle) 70%, transparent); }
 	.apt-run { font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 	@media (max-width: 639.98px) {
@@ -217,15 +224,14 @@
 	}
 
 	/* opt1: the calm app as a one-line tile */
-	.apt-tile { flex-direction: row; align-items: center; gap: 12px; padding: 0 16px; min-height: 52px; border-radius: 10px; }
-	.apt-tile .apt-id { flex: 1 0 auto; max-width: 70%; }
-	.apt-marks { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; row-gap: 2px; flex: 0 1 auto; min-width: 0; }
-	.apt-marks > :global(span:not(.apt-wire)) { width: 12px; height: 16px; }
-	.apt-wire { flex: none; width: 8px; height: 1px; margin: 0 3px; background: var(--k-line-strong); }
-	.apt-tile .apt-run { flex: none; min-width: 64px; }
+	.apt-tile { flex-direction: row; align-items: center; gap: 12px; padding: 0 16px; min-height: 52px; }
+	.apt-tile .apt-id { flex: 0 1 auto; }
+	.apt-tile .apt-strip :global(.env-row) { justify-content: flex-end; }
 
 	/* opt2: a project card, the strip on a quiet canvas above the name */
 	.apt-preview { overflow: hidden; }
+	/* a calm app's canvas holds only its strip: a short band, not an empty field */
+	.apt-canvas:not(:has(p)) { min-height: 76px; padding: 16px 20px; }
 	.apt-canvas {
 		display: flex; flex-direction: column; justify-content: center; gap: 12px;
 		min-height: 120px; padding: 20px;
@@ -240,4 +246,28 @@
 	.apt-meta { display: flex; align-items: center; gap: 12px; padding: 0 20px 16px 56px; min-height: 36px; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); }
 	.apt-meta .apt-run { text-align: left; }
 	.apt-meta .apt-act { margin-left: auto; }
+	/* the film strip everywhere: the hairline joins between pills at every card width, and the pill that is doing something is raised
+	   (surface + strong edge, film5.js `f4-here`) while a calm pill sits on its fill */
+	.apt-strip :global(.env-row) { --env-gap: 16px; column-gap: 16px; }
+	.apt-strip :global(.env-cell--flow + .env-cell--flow::before) { display: block; background-color: var(--k-line-strong); }
+	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'])) {
+		background-color: var(--k-surface);
+		border-color: var(--k-line-strong);
+		box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent);
+	}
+	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck']) .env-name) { color: var(--k-fg); }
+	/* a failing card's edge carries its state; the most urgent one is the page's lead object, on the danger surface */
+	.apt-hot { border-color: color-mix(in oklab, var(--k-danger-solid) 30%, var(--k-line)); }
+	.apt-hero { background: color-mix(in oklab, var(--k-danger-solid) 4%, var(--k-surface)); border-color: color-mix(in oklab, var(--k-danger-solid) 45%, var(--k-line)); padding: 28px; gap: 20px; }
+	.apt-hero .apt-name-lead { font-size: 24px; line-height: 32px; }
+	.apt-hero .apt-msg { font-size: 16px; line-height: 24px; color: var(--k-fg); }
+	.apt-hero .apt-word-lead { font-size: 16px; }
+	:global(.dark) .apt-hero { background: color-mix(in oklab, var(--k-danger-solid) 8%, var(--k-surface)); }
+	/* the hero's facts sit at its top, the change that brought the failing build and the strip at its foot: air between, not a gap after */
+	.apt-hero .apt-change { margin-top: auto; }
+	.apt-hero .apt-change + .apt-bottom { margin-top: 0; }
+	.apt-change { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; margin: 0; padding-top: 16px; border-top: 1px solid color-mix(in oklab, var(--k-danger-solid) 18%, transparent); font-size: 14px; line-height: 20px; }
+	.apt-change-title { color: var(--k-fg); font-weight: 500; }
+	.apt-ref { font-family: var(--font-mono); font-size: 12px; color: var(--k-fg-subtle); }
+	.apt-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); font-size: 12px; }
 </style>
