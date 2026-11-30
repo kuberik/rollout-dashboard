@@ -2342,12 +2342,13 @@ routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	Hi
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	No deploy of … in this history
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	No manifest recorded for …
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	Nothing to compare
+routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	text	Open commit ›
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	text	Open History
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	Redeploy of …
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	text	removed ·
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	Roll back
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	text	The manifests are identical
-routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	The registry no longer holds that build’s manifests, so its changes cannot be shown. Its code change is on GitHub.
+routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	The registry no longer holds these manifests.
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	code	The same build was deployed again, so nothing in the cluster changed.
 routes/rollouts/[cluster]/[namespace]/[name]/diff/[version]/+page.svelte	headline	This rollout does not exist
 routes/rollouts/[cluster]/[namespace]/[name]/gates/+page.svelte	text	… … … not holding …
@@ -2419,7 +2420,7 @@ routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	Recorded 
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	Roll back
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	aria-label	Roll back to this build
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	rolled back
-routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	Rolled back automatically
+routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	Rolled back
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	Same build as …
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	Show … earlier deploy …
 routes/rollouts/[cluster]/[namespace]/[name]/history/+page.svelte	text	Skipped … … , … …

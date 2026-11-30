@@ -3078,7 +3078,7 @@
 					>
 						<button
 							type="button"
-							class="btn btn-ghost btn-xs max-sm:h-11 max-sm:px-3"
+							class="btn btn-ghost btn-xs max-sm:h-11 max-sm:px-3 sm:h-9 sm:px-3"
 							aria-pressed={filterType === 'pod'}
 							onclick={() => onSelectView?.('pod')}
 						>
@@ -3086,7 +3086,7 @@
 						</button>
 						<button
 							type="button"
-							class="btn btn-ghost btn-xs max-sm:h-11 max-sm:px-3"
+							class="btn btn-ghost btn-xs max-sm:h-11 max-sm:px-3 sm:h-9 sm:px-3"
 							aria-pressed={filterType === 'test'}
 							onclick={() => onSelectView?.('test')}
 							title={testRuns[0]?.phase === 'Failed' ? 'Latest test run failed' : undefined}
