@@ -19,10 +19,10 @@
 	import { cardEnvs, cardWord } from './AppCard.svelte';
 	import { maskLane as masked, nodeHref, NOISY } from './apps-lane';
 	import { laneOf, approvalOf } from './Footprint.svelte';
-	import { apps, tabPill, fleetCounts, failureRecovered, rolledBackAt, type TApp, type TRow } from './data';
+	import { apps, tabPill, fleetCounts, failureRecovered, rolledBackAt, heldCauses, type TApp, type TRow } from './data';
 	import { runwayRow, rowAction, actionHref, actionLabel } from './rollout-view';
 	import AppTile, { type TileLine, type TileFailure, type TileAction } from './apps/AppTile.svelte';
-	import { bandApps, keyOfWord, primaryRollbackIndex, dropWhere } from './apps/apps-index';
+	import { bandApps, keyOfWord, primaryRollbackIndex, dropWhere, holdKindIndex } from './apps/apps-index';
 	import type { CardWord, CardEnv } from './AppCard.svelte';
 	import { page } from '$app/state';
 	import { formatTimeAgoCompact } from '$lib/utils';
@@ -152,6 +152,8 @@
 	/** the card's one content line: the build moving and where to; a hold's cause rides after the state word (AppTile) */
 	/** the pill strip names production "prod": the line uses the strip's own word for the same place */
 	const placeWord = (w: string | null | undefined) => (w === 'production' ? 'prod' : w);
+	/** r5: what kind of thing holds each held place (a window, a provider, a check), so the card draws it (AppTile) */
+	const holdKinds = $derived(holdKindIndex(heldCauses(scenario)));
 	function lineOf(a: TApp, w: string): TileLine | null {
 		const k = keyOfWord(w), r = a.row;
 		if (k === 'rolledBack') {
@@ -162,7 +164,7 @@
 		if (k === 'held' || k === 'approval') {
 			const cause = dropWhere(a.factCause, r.where);
 			const lead = typeof cause[0] === 'string' && cause[0].startsWith(w + ' ') ? [cause[0].slice(w.length + 1), ...cause.slice(1)] : null;
-			return { build: a.newest ?? r.version, where: placeWord(r.where), cause: lead };
+			return { build: a.newest ?? r.version, where: placeWord(r.where), cause: lead, causeKind: lead ? (holdKinds.get(r.href) ?? null) : null };
 		}
 		return { build: r.version, where: placeWord(r.where) };
 	}
@@ -266,6 +268,13 @@
 	/* the at-rest list: ONE column, full width, no box */
 	.ap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 	.ap-list > :global(li + li) { border-top: 1px solid color-mix(in oklab, var(--k-line) 55%, transparent); }
+	/* r5 (review leftover: at 3840 the name and its strip sat ~700px apart): the rows share ONE set of tracks (subgrid): the name as wide as the longest name, the strip up to 32rem (the
+	   widest strip is ~23rem; PromotionLane is size-contained, so it has no intrinsic width to size a track by), so the strip sits beside the name; prod still reads down one column (the strips
+	   end on one right edge inside their track) and the free width falls after the build, not between the name and its strip */
+	@container (min-width: 640px) {
+		.ap-list { display: grid; grid-template-columns: minmax(180px, max-content) minmax(0, 32rem) max-content minmax(0, 1fr); }
+		.ap-list > :global(.apt-row) { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 48px; }
+	}
 	.ap-page { display: flex; flex-direction: column; gap: 32px; }
 	/* very wide pages: the two SECTIONS sit side by side as equal fluid columns (the list itself stays one column) */
 	@container (min-width: 2200px) {

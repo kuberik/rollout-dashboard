@@ -48,3 +48,19 @@ export function dropWhere<P>(parts: readonly P[], where: string | null | undefin
 	const tail = ' in ' + where;
 	return last.endsWith(tail) ? [...parts.slice(0, -1), last.slice(0, -tail.length) as P].filter((p) => p !== '') : [...parts];
 }
+
+/**
+ * r5-envs-apps (review leftover: "by payments-svc" and "by Business hours" read alike, one a dependency, one a rule). The KIND of what holds a
+ * card, from `heldCauses()` (the Rollouts page's grouping; nothing here keeps its own table): a deploy window is `schedule`, a provider the app
+ * waits on is `dependency`, a health check is `check`. The tile draws the kind's own GateRecord mark (`gateMark`) before the cause; the words
+ * stay the one hold phrase ("by <cause>" after the card's Held). null = no mark (approval, promotion: those causes are drawn already).
+ */
+export type HoldKind = 'schedule' | 'dependency' | 'check';
+export function holdKindIndex(causes: readonly { reason?: string; window?: unknown; rows: readonly { href: string; hrefs?: readonly string[] }[] }[]): Map<string, HoldKind> {
+	const m = new Map<string, HoldKind>();
+	for (const h of causes) {
+		const k: HoldKind | null = h.window ? 'schedule' : h.reason === 'dependency' ? 'dependency' : h.reason === 'check' ? 'check' : null;
+		if (k) for (const r of h.rows) for (const x of [r.href, ...(r.hrefs ?? [])]) m.set(x, k);
+	}
+	return m;
+}
