@@ -2,13 +2,12 @@ import { behindInCatalogue, catalogueOrdersByRollout } from './behind';
 import { afterEach, describe, expect, it } from 'vitest';
 import { installLiveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { fixtureSource } from '$lib/components/home/sketch/home-data';
-import { environmentsPage } from '$lib/components/new/environments-page';
+import { envSections } from '$lib/components/new/env/pipeline';
 import { placeHolds } from '$lib/components/new/data';
 import { cardContext } from '$lib/view-models/card-context';
 import { buildRolloutCards } from '$lib/rollout-cards';
 import { buildRolloutGraph } from '$lib/view-models/dependency-graph';
 import { waveHold } from '$lib/components/new/app/app-model';
-import { plural } from '$lib/components/new/envs-model';
 import { behindOfStatus } from '$lib/view-models/behind';
 import { newerReleaseCountLive } from '$lib/view-models/failed-builds';
 import w33 from '$lib/components/new/fixtures/film-world-33.json';
@@ -20,7 +19,7 @@ import w46 from '$lib/components/new/fixtures/film-world-46.json';
  * (history [45 ok, 46 FAILED, 45 ok]). The scenario gives wave-2 FOLLOWERS no blocker, but the controller writes them WaitingFor/Selection
  * with site = their leader (environment-controller internal/wave/wave.go decideFollower), so `controller()` adds it. After a rollback the
  * controller either records a new wave-1 deployment (blocker cleared, case a: the scenario) or still names the failed revision (case b: `stale`).
- * The assertions are the EXACT strings EnvTile.svelte prints for the Production tile (held: "<n> regions held · <because>", waiting: "<n> regions <because>").
+ * The assertions are the strings the environment pipeline draws for checkout-api in Production (word · cause).
  */
 const REV = 'e1c7a04b8d2f19a3c5e7091b3d5f7a9c1e3b5d72';
 type W = typeof w33;
@@ -40,19 +39,19 @@ const controller = (w: W, stale = false): W => ({
 }) as W;
 const render = (w: W): string[] => {
 	installLiveSource({ ...(fixtureSource() as any), rollouts: w.rollouts, environments: w.environments } as any);
-	const r = (environmentsPage('incident') as any).prod.regions;
-	return [r?.held && `${plural(r.held.regions, 'region')} held · ${r.held.because}`, r?.waiting && `${plural(r.waiting.regions, 'region')} ${r.waiting.because}`].filter(Boolean);
+	const S = envSections('incident', 'prod');
+	return [...S.failing, ...S.held.flatMap((g) => g.lines), ...S.moving].filter((l) => l.app === 'checkout-api').map((l) => `${l.word} · ${l.cause ?? ''}`);
 };
 const fleetOf = (w: W) => ({ environments: w.environments as any, rollouts: w.rollouts as any });
 const roOf = (w: W, site: string) => (w.rollouts as any[]).find((r) => r.metadata.namespace.endsWith(site));
 
-describe('landing film worlds: the Production tile wave line, exact strings', () => {
+describe('landing film worlds: the Production column, line of checkout-api', () => {
 	afterEach(() => installLiveSource(null));
 	it('t=33, the scenario as exported: every wave-2 region is held by the failure, none is merely waiting', () => {
-		expect(render(w33)).toEqual(['4 regions held · us-east-1 failed the bake']);
+		expect(render(w33)).toEqual(['Failing · ']);
 	});
 	it("t=33 with the controller's follower blockers (Selection on the leader): the same four, no neutral waiting group", () => {
-		expect(render(controller(w33))).toEqual(['4 regions held · us-east-1 failed the bake']);
+		expect(render(controller(w33))).toEqual(['Failing · ']);
 	});
 	it('t=46 case (a), the controller cleared the blocker after a new wave-1 deployment: nothing held, nothing waiting', () => {
 		expect(render(w46)).toEqual([]);
@@ -81,7 +80,7 @@ describe('landing film worlds: the Production tile wave line, exact strings', ()
 		const withB47 = (w: W): W => ({ ...w, rollouts: (w.rollouts as any[]).map((r) => WAVE2.some((s) => r.metadata.namespace.endsWith(s))
 			? { ...r, status: { ...r.status, releaseCandidates: [cand, ...r.status.releaseCandidates], gates: [...r.status.gates, { name: 'release-approval', allowedVersions: ['b-44', 'b-45', 'b-46'], message: 'Waiting for approval' }].filter((g, i, a) => a.findIndex((x) => x.name === g.name) === i || g.message === 'Waiting for approval') } }
 			: r) }) as W;
-		expect(render(withB47(w33))).toEqual(['4 regions held · us-east-1 failed the bake']);
+		expect(render(withB47(w33))).toEqual(['Failing · ']);
 		const P = placeHolds('checkout-api', 'incident'), ap = P.find((p) => p.label === 'ap-southeast-2')!;
 		expect(ap.heldBuilds.map((b) => b.build)).toContain('4.47.0-47');
 		expect(waveHold(ap, P)!.failed).toBe('us-east-1');

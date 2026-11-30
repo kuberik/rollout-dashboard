@@ -2,14 +2,13 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { rollouts, apps, placeHolds, gatesOf, heldCauses, appHolds, holdLead, approvalTarget, type TRow } from './data';
 import { sentenceOf } from './rollouts-page';
 import { holdRows, pinnedPlaces } from './app/app-model';
-import { behindOfApp, stepSplit } from './env/env-page';
 import { installLiveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { source, resetHomeModel } from '$lib/components/home/sketch/home-data';
 
 /**
  * One predicate per fact, every surface reads it: the same app or place never says two things. These pin the
  * cross-surface agreements for a deploy window (named one way), a pin (a hold on the Holding card as on the place row),
- * the Apps list lead (never wrapped twice) and /envs "In step" (the same newest-build predicate as the at-rest rows).
+ * the Apps list lead (never wrapped twice).
  */
 afterEach(() => { installLiveSource(null); resetHomeModel(); });
 
@@ -88,22 +87,6 @@ describe('a pin is a hold on every page of the app', () => {
 		expect(pin?.holding).toBe(true);
 		expect(pin?.places).toEqual([...pins].map((p) => places.find((x) => x.place === p)!.place));
 		expect(holdRows(gatesOf('checkout-api', 'incident'), places, null, 'checkout-api').some((r) => r.kind === 'pin'), 'without the pins argument there is no pin row (the defect)').toBe(false);
-	});
-});
-
-describe('/envs In step is the at-rest predicate', () => {
-	it('an app one build behind here with nothing inbound is listed Behind with its number, never In step', () => {
-		const items = new Map([
-			['one-behind', { placeList: [{ tier: 'staging', label: 'staging', behind: 1 }] }],
-			['newest', { placeList: [{ tier: 'staging', label: 'staging', behind: 0 }] }],
-			['behind-elsewhere', { placeList: [{ tier: 'prod', label: 'eu', behind: 3 }, { tier: 'staging', label: 'staging', behind: 0 }] }],
-			['one-here-three-there', { placeList: [{ tier: 'staging', label: 'staging', behind: 1 }, { tier: 'prod', label: 'eu', behind: 3 }] }]
-		]);
-		const behindOf = (app: string) => behindOfApp(items.get(app) ?? null, 'staging', null);
-		const s = stepSplit(['one-behind', 'newest', 'behind-elsewhere', 'one-here-three-there'].map((app) => ({ app, href: `/apps/${app}` })), behindOf);
-		expect(s.inStep.map((a) => a.app)).toEqual(['newest', 'behind-elsewhere']);
-		/* THIS environment's distance, not the app's maximum over every place: 1 behind in staging, not 3 */
-		expect(s.behind).toEqual([{ app: 'one-behind', href: '/apps/one-behind', n: 1 }, { app: 'one-here-three-there', href: '/apps/one-here-three-there', n: 1 }]);
 	});
 });
 

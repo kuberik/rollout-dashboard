@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { installLiveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { fixtureSource } from '$lib/components/home/sketch/home-data';
-import { environmentsPage } from '$lib/components/new/environments-page';
+import { envSections } from '$lib/components/new/env/pipeline';
 import { placeHolds, bakeFailedOn } from '$lib/components/new/data';
 import { waveHold } from '$lib/components/new/app/app-model';
-import { plural } from '$lib/components/new/envs-model';
 import type { Environment } from '../../types';
 import { behindOfRollout } from './behind';
 import { blockingStory } from './blocking-story';
@@ -35,8 +34,8 @@ const world = () => {
 };
 const render = (w: any) => {
 	installLiveSource({ ...(fixtureSource() as any), rollouts: w.rollouts, environments: w.environments } as any);
-	const r = (environmentsPage('incident') as any).prod.regions;
-	return [r?.held && `${plural(r.held.regions, 'region')} held · ${r.held.because}`, r?.waiting && `${plural(r.waiting.regions, 'region')} ${r.waiting.because}`].filter(Boolean);
+	const S = envSections('incident', 'prod');
+	return [...S.failing, ...S.held.flatMap((g) => g.lines), ...S.moving].flatMap((l) => [l.word, l.cause ?? '']);
 };
 describe('same-wave leader that rolled back holds nobody', () => {
 	afterEach(() => installLiveSource(null));

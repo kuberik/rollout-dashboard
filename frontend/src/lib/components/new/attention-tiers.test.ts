@@ -4,7 +4,6 @@ import { respond } from '../../demo/respond';
 import { resetDemoState } from '../../demo/state';
 import { install } from '../../demo/health-failures-fixtures';
 import { installLiveSource, type FleetSource } from '$lib/components/home/sketch/fleet-source.svelte';
-import { envPage } from './env/env-page';
 import { homePage } from './home-page';
 import { attentionTier } from './apps-page';
 import { attentionOrder } from './changes-page';
@@ -19,20 +18,11 @@ const load = (hs: 'calm' | 'incident' = 'calm') => {
 describe('attention tiers', () => {
 	beforeAll(() => install(true));
 	afterEach(() => installLiveSource(null));
-	for (const hs of ['calm', 'incident'] as const) it(`${hs}: /envs/<env> has no recovered failure above a live one`, () => {
-		load(hs);
-		const P = envPage(hs, 'prod')!;
-		const flags = P.attention.filter((a) => a.failed).map((a) => !!a.row.failure?.recovered);
-		expect(flags.length).toBeGreaterThan(1);
-		expect(flags).toEqual([...flags].sort((a, b) => Number(a) - Number(b)));
-		expect(flags).toContain(true);
-	});
-	it('the Attention cards read failing now, then to approve, then recovered (the rollup order), on Home and /envs/<env>', () => {
+	it('the Attention cards read failing now, then to approve, then recovered (the rollup order), on Home', () => {
 		load('calm');
 		const rank = (a: { failed: boolean; row: { failure?: { recovered?: boolean } | null } }) => (a.failed ? (a.row.failure?.recovered ? 2 : 0) : 1);
 		const asks = homePage('calm').asks;
-		const envAtt = envPage('calm', 'prod')!.attention;
-		for (const list of [asks, envAtt]) {
+		for (const list of [asks]) {
 			const r = list.map(rank);
 			expect(r).toEqual([...r].sort((a, b) => a - b));
 		}

@@ -12,7 +12,7 @@ import {
 	runsIn
 } from './data';
 import { regionSquares } from './change-truth';
-import { envPage } from './env/env-page';
+import { envSections } from './env/pipeline';
 import { applySlicesMode } from '$lib/demo/mock-slices';
 import {
 	ingestReleaseSlices,
@@ -356,11 +356,11 @@ describe('a place without releases is excluded from currency', () => {
 		expect(sq.sentence).not.toMatch(/not reached|behind/);
 	});
 
-	it('/envs: it does not count as behind and says "No releases yet" on the at-rest row', () => {
+	it('/envs: it stays a healthy line in the environment, never failing, held or moving', () => {
 		const href = tierHref('billing-api', 'dev');
 		without(href);
-		const rest = envPage('quiet', 'dev')!.atRest.filter((x) => x.app === 'billing-api');
-		expect(rest.length).toBe(1);
-		expect(rest[0].sentence).toBe('No releases yet');
+		const S = envSections('quiet', 'dev');
+		expect(S.healthy.filter((x) => x.app === 'billing-api').length).toBe(1);
+		expect([...S.failing, ...S.held.flatMap((g) => g.lines), ...S.moving].map((x) => x.app)).not.toContain('billing-api');
 	});
 });

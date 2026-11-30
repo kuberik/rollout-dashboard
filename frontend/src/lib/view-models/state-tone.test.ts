@@ -125,7 +125,7 @@ describe('one table, no local maps', () => {
 		expect(bad).toEqual([]);
 	});
 	it('no strip surface imports StatusMark (icons never sit in a strip box)', () => {
-		for (const f of ['components/EnvRow.svelte', 'components/ChangeDot.svelte', 'components/SiteMark.svelte', 'components/PromotionLane.svelte', 'components/RepoCells.svelte', 'components/EnvSitePicker.svelte', 'components/new/env/GangwayTile.svelte']) {
+		for (const f of ['components/EnvRow.svelte', 'components/ChangeDot.svelte', 'components/SiteMark.svelte', 'components/PromotionLane.svelte', 'components/RepoCells.svelte', 'components/EnvSitePicker.svelte']) {
 			expect(src(join(ROOT, f)), f).not.toMatch(/import StatusMark|<StatusMark/);
 		}
 	});

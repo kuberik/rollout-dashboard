@@ -77,8 +77,8 @@ describe('a recovered card says the sentence the banners say', () => {
 	});
 });
 
-describe('Home and /envs/<name> pass the card its Open rollout', () => {
-	for (const f of ['new/Home.svelte', 'new/env/EnvPage.svelte']) {
+describe('Home passes the card its Open rollout', () => {
+	for (const f of ['new/Home.svelte']) {
 		it(f, () => {
 			const src = readFileSync(resolve(__dirname, f), 'utf8');
 			expect(/<AttentionCard[^>]*openHref=\{a\.href\}/.test(src)).toBe(true);
