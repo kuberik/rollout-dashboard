@@ -113,6 +113,8 @@
 	import FailurePanel from '$lib/components/FailurePanel.svelte';
 	import { autoRollbackView, failedBakeHeld, triggerSentence, verdictDetailRows } from '$lib/view-models/auto-rollback';
 	import Banner from '$lib/components/Banner.svelte';
+	import OverflowMenu from '$lib/components/OverflowMenu.svelte';
+	import type { Act as HeaderAct } from '$lib/components/ActRow.svelte';
 	import { previewLine, skippedDetailRows, skippedSentence } from '$lib/view-models/rollback-deps';
 	import { smoothHeight } from '$lib/smooth-height';
 	import AlertPanel from '$lib/components/AlertPanel.svelte';
@@ -3037,7 +3039,7 @@
 									hideWhenEmpty
 									class="hover:bg-hover -mx-1.5 rounded px-1.5 py-0.5 transition-colors"
 								/>
-								<a href={historyHref} class="nav-link t-ui-sm !py-0" data-header-history>History<ChevronRightOutline class="h-3 w-3" /></a>
+								<a href={historyHref} class="nav-link t-ui-sm !py-0 max-sm:min-h-11 max-sm:items-center" data-header-history>History<ChevronRightOutline class="h-3 w-3" /></a>
 							{:else}
 								<p class="t-meta text-fg-subtle">
 									Commit message and author need GitHub. {githubAbsenceSentence(githubStatus.data)}
@@ -3055,65 +3057,31 @@
 							{cluster}
 						/>
 					{/if}
-					{#if rollout?.status?.source}
-						<!-- below lg the sha in the meta line carries this link; without a sha
-						     shown, the button stays (icon-only below sm) -->
-						{@const shaLinked = !!getRevisionInfo(latestEntry.version) && formatRevision(getRevisionInfo(latestEntry.version)!) !== getDisplayVersion(latestEntry.version)}
-						<a
-							class="btn btn-secondary max-lg:h-11 {shaLinked ? 'max-lg:hidden' : ''}"
-							data-desktop-only={shaLinked ? '' : undefined}
-							data-gh
-							aria-label="View on GitHub"
-							href={getGitHubUrl(
-								getDisplayVersion(latestEntry.version),
-								latestEntry.version.revision
-							)}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<GithubSolid class="h-4 w-4" aria-hidden="true" />
-							<span class="max-sm:sr-only">View on GitHub</span>
-						</a>
+					<!-- exp/overview-film (landing thread, 2026-11-29): Roll back is the header's only visible action; View on GitHub, Clear pin
+					     and Change version live in the "⋯" menu (OverflowMenu, the banners' menu with its keyboard). Order: the act, then the link. -->
+					{@const headerMore = [
+						...((canModify || !permissionsKnown) && rollout.spec?.wantedVersion && !isPinnedVersionCustom
+							? [{ label: 'Clear pin', key: 'clear-pin', disabled: !permissionsKnown || !isDashboardManagingWantedVersion || !!pendingAction, title: isDashboardManagingWantedVersion ? undefined : WANTED_VERSION_OWNED_CLEAR_REASON, describedBy: isDashboardManagingWantedVersion ? undefined : 'owned-clear-reason', onclick: () => { if (!pendingAction) showClearPinModal = true; } }]
+							: []),
+						...(canModify || !permissionsKnown
+							? [{ label: 'Change version', key: 'change-version', id: 'status-change-version-btn', icon: EditOutline, data: { 'data-tour': 'change-version' }, disabled: !permissionsKnown || !isDashboardManagingWantedVersion || !!noReleases || !!pendingAction, title: noReleases ? `${noReleases.label}, so there are no versions to choose from` : undefined, describedBy: noReleases ? 'change-version-reason-1' : isDashboardManagingWantedVersion ? undefined : 'owned-reason', onclick: () => {
+									if (pendingAction) return;
+									if (isDashboardManagingWantedVersion) {
+										isPinVersionMode = false;
+										selectedVersion = null;
+										deployExplanation = '';
+										requestChangeVersionModal();
+									}
+								} }]
+							: []),
+						...(rollout?.status?.source
+							? [{ label: 'View on GitHub', key: 'github', icon: GithubSolid, external: true, data: { 'data-gh': '' }, href: getGitHubUrl(getDisplayVersion(latestEntry.version), latestEntry.version.revision) }]
+							: [])
+					] as HeaderAct[]}
+					{#if headerMore.length}
+						<OverflowMenu items={headerMore} label="More actions" triggerClass="btn btn-secondary max-lg:h-11" id="header-more" />
 					{/if}
 					{#if canModify || !permissionsKnown}
-						{#if rollout.spec?.wantedVersion && !isPinnedVersionCustom}
-							<button
-								type="button"
-								class="btn btn-secondary max-lg:h-11"
-								disabled={!permissionsKnown || !isDashboardManagingWantedVersion}
-								aria-disabled={pendingAction ? 'true' : undefined}
-								title={isDashboardManagingWantedVersion ? undefined : WANTED_VERSION_OWNED_CLEAR_REASON}
-								aria-describedby={isDashboardManagingWantedVersion ? undefined : 'owned-clear-reason'}
-								onclick={() => {
-								if (pendingAction) return;
-									showClearPinModal = true;
-								}}
-							>
-								Clear pin
-							</button>
-						{/if}
-						<button
-							type="button"
-							id="status-change-version-btn"
-							data-tour="change-version"
-							class="btn btn-secondary max-lg:h-11 {pendingAction ? 'opacity-60 cursor-progress' : ''}"
-							disabled={!permissionsKnown || !isDashboardManagingWantedVersion || !!noReleases}
-							aria-disabled={pendingAction ? 'true' : undefined}
-							title={noReleases ? `${noReleases.label}, so there are no versions to choose from` : undefined}
-							aria-describedby={noReleases ? "change-version-reason-1" : isDashboardManagingWantedVersion ? undefined : 'owned-reason'}
-							onclick={() => {
-								if (pendingAction) return;
-								if (isDashboardManagingWantedVersion) {
-									isPinVersionMode = false;
-									selectedVersion = null;
-									deployExplanation = '';
-									requestChangeVersionModal();
-								}
-							}}
-						>
-							<EditOutline class="h-4 w-4" aria-hidden="true" />
-							Change version
-						</button>
 						{#if noReleases}<span class="sr-only" id="change-version-reason-1" data-change-version-reason>{noReleases.label}: no versions to choose from</span>{/if}
 						<!-- ⛔ `Rollback` PRE-SELECTED `history[1]`, WHICH IS NOT
 										     NECESSARILY OLDER. A live critic pressed it on a rollout
@@ -3280,7 +3248,7 @@
 										{/snippet}
 									</FleetGate>
 								</div>
-								<a href={href(`/apps/${rollout.metadata?.name}`)} class="nav-link t-ui-sm !py-0 max-sm:mt-1"
+								<a href={href(`/apps/${rollout.metadata?.name}`)} class="nav-link t-ui-sm !py-0 max-sm:min-h-11 max-sm:items-center"
 									>All environments<ChevronRightOutline class="h-3 w-3" /></a
 								>
 							</div>
@@ -3878,7 +3846,8 @@
 							<!-- Glides when a candidate row leaves (a promote) — `$lib/smooth-height`. -->
 							<!-- film l33 (owner 2026-11-12): while a deploy is in flight and nothing newer waits, this card only said "No newer build" and rode the pipeline card's
 							     height changes down the page step after step. It stays out of the way until the deploy settles or a newer build arrives. -->
-							{#if showNewerBuildsCard({ deployInFlight, newerCount: newerBuilds.length, pinned: !!rollout?.spec?.wantedVersion && !isPinnedVersionCustom, held: !!heldByThis, releasesLoading })}
+							<!-- exp/overview-film (landing thread): the card is drawn only when newer builds exist, or to say once that the source published none -->
+							{#if (newerBuilds.length > 0 || !!noReleases) && showNewerBuildsCard({ deployInFlight, newerCount: newerBuilds.length, pinned: !!rollout?.spec?.wantedVersion && !isPinnedVersionCustom, held: !!heldByThis, releasesLoading })}
 							<!-- the page's ONE card (Card.svelte): 47px header, icon, title, and the rollup on the card's own wrapping slot; `hidden` while the page has no release source -->
 							<Card icon={CodeOutline} title="Newer builds" padded={false} class={noSource ? 'hidden' : ''}>
 								{#snippet rollup()}
@@ -4801,25 +4770,39 @@
 									isRetrying={healthChecksQuery.isFetching}
 								/>
 							{/if}
-							{#if !managedResourcesKnown}
-								<CardSkeleton titleWidth="w-20" rows={3} rowHeight={28} />
-							{:else}
-								<ResourcesCard
-									{kustomizations}
-									{helmReleases}
-									{helmNotes}
-									{ociRepositories}
-									{filteredManagedResources}
-									{cluster}
-								/>
-							{/if}
-							{#if !eventsKnown}
-								<CardSkeleton titleWidth="w-24" rows={1} rowHeight={36} />
-							{:else}
-								<EventsCard {events} deployedAt={errorCutoff} />
-							{/if}
 						</div>
 					</div>
+				</div>
+				<div class="mt-4">
+							<!-- exp/overview-film (landing thread, 2026-11-29): Resources and Recent events fold into ONE quiet disclosure, LAST at every width (AD r2-N1: never above Health checks on a phone),
+							     closed by default; raw Kubernetes event text is only ever inside it. A native <details>: keyboard and touch for free. -->
+							<details class="ov-more group overflow-hidden rounded-md border border-line bg-surface" data-overview-details>
+									<!-- AD r1-12: the disclosure wears the card grammar (a 47px header row, 16px icon, right rollup), 44px+ at every width -->
+									<summary class="flex min-h-[47px] cursor-pointer list-none items-center gap-2 px-4 py-3 hover:bg-hover [&::-webkit-details-marker]:hidden">
+										<ChevronRightOutline class="h-4 w-4 shrink-0 text-fg-subtle transition-transform group-open:rotate-90" aria-hidden="true" />
+										<span class="t-card-title text-fg">Details</span>
+										<span class="t-ui-sm ml-auto text-fg-subtle tabular-nums">{[managedResourcesKnown ? Object.values(filteredManagedResources).flat().length : 0, eventsKnown ? (events ?? []).length : 0].map((n, k) => (n ? `${n} ${k ? (n === 1 ? 'event' : 'events') : n === 1 ? 'resource' : 'resources'}` : '')).filter(Boolean).join(' · ')}</span>
+									</summary>
+								<div class="flex flex-col gap-4 border-t border-line p-4">
+									{#if !managedResourcesKnown}
+										<CardSkeleton titleWidth="w-20" rows={3} rowHeight={28} />
+									{:else}
+										<ResourcesCard
+											{kustomizations}
+											{helmReleases}
+											{helmNotes}
+											{ociRepositories}
+											{filteredManagedResources}
+											{cluster}
+										/>
+									{/if}
+									{#if !eventsKnown}
+										<CardSkeleton titleWidth="w-24" rows={1} rowHeight={36} />
+									{:else}
+										<EventsCard {events} deployedAt={errorCutoff} />
+									{/if}
+								</div>
+							</details>
 				</div>
 			{:else}
 				<!-- ⭐ NO DEPLOY YET — §3.15 EMPTY STATE, INSIDE THE CARD THAT WOULD HOLD
@@ -5187,12 +5170,9 @@
 	.nb-ledger :global(.nb-c-title) {
 		grid-column: 2 / -1;
 		grid-row: 2;
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
+		display: block;
 		white-space: normal;
-		overflow: hidden;
+		text-overflow: clip;
 		overflow-wrap: anywhere;
 	}
 	.nb-row:has(:global(.nb-c-author)) :global(.nb-c-title) {
@@ -5272,12 +5252,16 @@
 			align-self: center;
 			margin-top: 0;
 		}
+		/* exp/overview-film (AD r1-1, r2-N2): a title is never cut; with no Deploy button it also takes the deploy column, and wraps only past that */
+		.nb-row:not(:has(.nb-deploy-btn)) :global(.nb-c-title) {
+			grid-column: 3 / 5 !important;
+		}
 		.nb-ledger :global(.nb-c-title) {
 			grid-column: 3;
 			grid-row: 1;
 			display: block;
-			white-space: nowrap;
-			text-overflow: ellipsis;
+			white-space: normal;
+			text-overflow: clip;
 		}
 		.nb-c-age {
 			grid-column: 5;

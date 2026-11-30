@@ -31,13 +31,13 @@
 </span>
 
 <style>
+	/* AD r1-5: a finished step is a FILLED disc (History's row mark family), white check */
 	.pm-done {
-		background-color: var(--k-success-tint);
-		box-shadow: inset 0 0 0 1px var(--k-success-line);
-		color: var(--k-success-fg, var(--k-success-solid));
+		background-color: var(--k-success-solid);
+		color: #fff;
 	}
 	.pm-todo {
-		box-shadow: inset 0 0 0 1.5px var(--k-line-strong);
+		box-shadow: inset 0 0 0 1.5px var(--k-fg-subtle);
 		background-color: var(--k-surface);
 	}
 	/* an entrance only for a change watched live (`watched`), never on first paint */

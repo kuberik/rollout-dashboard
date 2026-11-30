@@ -18,7 +18,12 @@ describe('the rollout header age', () => {
 		expect(logs).toMatch(/headDeployedAt\(rollout\)/);
 		expect(logs).not.toMatch(/bakeStartTime/);
 	});
-	it.each(['+page.svelte', 'history/+page.svelte', 'gates/+page.svelte'])('the %s header age reads the same source', (f) => {
+	/* exp/overview-film: the Overview header prints no age any more (the film's title row, then the commit line); its age is History's */
+	it('the Overview header prints no age', () => {
+		const src = readFileSync(resolve(__dirname, '../../routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte'), 'utf8');
+		expect(src).not.toMatch(/formatTimeAgoCompact\(headDeployedAt\(rollout\)/);
+	});
+	it.each(['history/+page.svelte', 'gates/+page.svelte'])('the %s header age reads the same source', (f) => {
 		const src = readFileSync(resolve(__dirname, '../../routes/rollouts/[cluster]/[namespace]/[name]/' + f), 'utf8');
 		expect(src).toContain("import { headDeployedAt } from '$lib/view-models/head-age'");
 		expect(src).toMatch(/formatTimeAgoCompact\((headDeployedAt\(rollout\)|headAt\b)/);
