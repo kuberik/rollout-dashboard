@@ -45,6 +45,7 @@
 		lead = false,
 		compact = false,
 		row = false,
+		stack = false,
 		drawing,
 		meter,
 		approve = null,
@@ -69,6 +70,8 @@
 		 *  (app, person, tier, word, age) and the fact, the actions centred on the right; no border of its own (the Card draws it). Below 560px of the
 		 *  row the actions take their own full-width row. Reference: the film's Gates "Release approval" moment and batch-1 home r7. */
 		row?: boolean;
+		/** r5-home (Home ?opt=1|2|3): a `row` whose actions sit under the meta line at every width, left-aligned with the text, so a wide row never parks Approve a screen away from its title */
+		stack?: boolean;
 		/** the object's environment row (PromotionLane, neutral) */
 		drawing?: Snippet;
 		/** a drawing under the figure in place of the threshold gauge */
@@ -195,7 +198,7 @@
 {/snippet}
 
 {#if row}
-<article class="ac ac-row relative min-w-0 hover:bg-hover {className}" data-item data-state={model.state} data-variant="row">
+<article class="ac ac-row relative min-w-0 hover:bg-hover {className}" class:ac-row--stack={stack} data-item data-state={model.state} data-variant="row">
 	<a {href} class="absolute inset-0 z-0" aria-label={label}></a>
 	<div class="ac-r">
 		<span class="ac-r-mark inline-grid h-4 w-4 place-items-center"><StatusMark state={failed ? 'failed' : 'approval'} recovered={failed && model.recovered} /></span>
@@ -277,6 +280,8 @@
 		.ac-r { grid-template-columns: 16px minmax(0, 1fr); }
 		.ac-row .ac-act { grid-column: 2 / -1; }
 	}
+	.ac-row--stack .ac-r { grid-template-columns: 16px minmax(0, 1fr); }
+	.ac-row--stack .ac-act { grid-column: 2 / -1; justify-content: flex-end; }
 	.ac-fig { font-size: 32px; line-height: 40px; }
 	.ac-fig--lead { font-size: 40px; line-height: 48px; }
 	.ac-title { font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -0.012em; }
