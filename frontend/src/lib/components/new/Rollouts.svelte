@@ -30,6 +30,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import RolloutFilters from './rollouts/RolloutFilters.svelte';
+	import RolloutsSide from './rollouts/RolloutsSide.svelte';
 	import { parseFilter, filterParams, filterList, EMPTY_QUERY } from './rollouts-filter';
 	import type { FilterQuery } from '$lib/components/filter/filter-model';
 	import type { PageProps } from './pages';
@@ -87,6 +88,10 @@
 	const b = $derived(P.banner);
 	/** a holder that is itself held (dependency chain): one quiet line under the Held group; none when there is no chain */
 	const chain = $derived(heldChain(heldCauses(hs), fleetGraph(liveSource())));
+	/* r5 (Luka: "either needs to have a sidebar or offer more information on each rollout on bigger screen"): two answers, both built.
+	   ?opt=1 (default) richer rows: a wide card adds each change's author (and its PR). ?opt=2 a FLUID side column (3fr | 1fr, from 1800px) with Recent deploys. */
+	const opt = $derived(page.url.searchParams.get('opt') === '2' ? 2 : 1);
+	const src = $derived(liveSource());
 </script>
 
 <div class="w-full px-4 py-6 sm:px-6">
@@ -97,7 +102,7 @@
 			</div>
 		{/if}
 
-		<div class="flex min-w-0 flex-col" data-rollouts-split>
+		<div class="flex min-w-0 flex-col" class:side={opt === 2} data-rollouts-split data-opt={opt} {...opt === 2 ? { 'data-layout': 'sections' } : {}}>
 		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list style:--lr-strand="{strandW}px">
 			<SectionHeader title="All rollouts" icon={GridOutline} rollup={allRollup} />
 			{#if P.groups.length || P.rest.length}
@@ -108,7 +113,7 @@
 					{#each F.groups as g (g.key)}
 						<section class="lc-g" id={g.key === 'moving' ? 'in-flight' : g.key} data-group={g.word}>
 							<div class="lc-gh"><span class="lc-gt">{g.word}</span><span class="lc-gn">{g.rows.length}</span></div>
-							<ul class="lc-rows">{#each g.rows as r (r.key)}<StrandRow row={r} />{/each}</ul>
+							<ul class="lc-rows">{#each g.rows as r (r.key)}<StrandRow row={r} rich={opt === 1} />{/each}</ul>
 							{#if g.key === 'held' && chain.length}
 								<div class="chain" data-held-chain>
 									{#each chain as c (c.text)}
@@ -121,7 +126,7 @@
 					{#if F.rest.length}
 						<section class="lc-g" id="at-rest" data-group="At rest">
 							<div class="lc-gh"><span class="lc-gt">At rest</span><span class="lc-gn">{F.rest.length}</span><span class="lc-gr">{F.restApps} app{F.restApps === 1 ? "" : "s"}</span></div>
-							<ul class="lc-rows">{#each F.rest as r (r.key)}<StrandRow rest={r} />{/each}</ul>
+							<ul class="lc-rows">{#each F.rest as r (r.key)}<StrandRow rest={r} rich={opt === 1} />{/each}</ul>
 						</section>
 					{/if}
 				</ListCard>
@@ -140,12 +145,19 @@
 				</div>
 			{/if}
 		</section>
+		{#if opt === 2 && src}<aside class="side-col min-w-0" aria-label="Recent deploys" data-rollouts-side><RolloutsSide rollouts={src.rollouts} environments={src.environments} /></aside>{/if}
 		</div>
 	</div>
 </div>
 
 <style>
 	section { scroll-margin-top: 16px; }
+	/* ?opt=2: the side column is FLUID (fr, grows with the screen) and only from 1800px; below that the page is the one list */
+	.side-col { display: none; }
+	@media (min-width: 1800px) {
+		.side { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+		.side-col { display: block; position: sticky; top: 24px; }
+	}
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 	.chain { padding: 8px 16px 12px; border-top: 1px solid var(--k-line); }

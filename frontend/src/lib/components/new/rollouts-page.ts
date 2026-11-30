@@ -25,6 +25,7 @@ import { causeText, joinCause, gateLabelText, labelPart, type Cause } from '$lib
 import { HELD_BY_PIN } from '$lib/view-models/pin-hold';
 import { regionsPhrase, siteCount } from '$lib/view-models/regions';
 import { TIER_RANK as TIER_RANKS } from '$lib/view-models/sites-waves';
+import { rowChanges, type RowChanges } from './rollouts/row-changes';
 
 const TIER_WORDS = new Set(['production', 'prod', 'staging', 'dev', 'test']);
 
@@ -57,8 +58,8 @@ export type BannerModel = { /** the Overview banner's own evidence (observation 
 export type AttentionItem = { key: string; row: TRow; model: AttentionModel; app: string; href: string; rollbackHref: string | null; openHref: string; yours: boolean };
 /** a list row's ONE in-place action (ship lane 2026-11-30: a failing row other than the banner's lead offers its Roll back quietly, the banner holds the page's one primary) */
 export type RowAct = { key: 'rollback' | 'retry'; label: string; href: string | null; /** another controller owns the wanted version: drawn, disabled, with this reason */ title?: string };
-export type StrandRow = { key: string; row: TRow; app: string; href: string; tier: string; place: string | null; mark: MarkState; nodes: MiniNode[]; /** the state word / cause, typed (`CauseText` draws a promotion label by kind); `causeText(lead)` is its plain form */ lead: Cause; rest: string; age: string; yours: boolean; /** a failing row: the failed check's name, printed in the code face before `rest` */ check?: string | null; /** a failing row's quiet action */ act?: RowAct | null };
-export type RestRow = { key: string; app: string; href: string; place: string; rep: boolean; /** the place's step strand (same path as the active rows'), so every row of the list draws its dots */ nodes?: MiniNode[]; sentence: string; code: string; age: string; tier: string; /** the quiet row prints the build code before the sentence (Changes' At rest) */ codeFirst?: boolean; /** r42 atoms (opt-in, /design/atoms): the landed change's lead bar */ lead?: { hops: import('$lib/components/atoms/LeadBar.svelte').Hop[]; origin?: number; scale: number; total: string } | null };
+export type StrandRow = { key: string; row: TRow; app: string; href: string; tier: string; place: string | null; mark: MarkState; nodes: MiniNode[]; /** the state word / cause, typed (`CauseText` draws a promotion label by kind); `causeText(lead)` is its plain form */ lead: Cause; rest: string; age: string; yours: boolean; /** a failing row: the failed check's name, printed in the code face before `rest` */ check?: string | null; /** a failing row's quiet action */ act?: RowAct | null; /** r5: the change(s) this row moves (lead title, count, the list behind the disclosure) */ change?: RowChanges; /** r5: the state's own detail once the change title has its own column (`rest` without the title) */ detail?: string };
+export type RestRow = { key: string; app: string; href: string; place: string; rep: boolean; /** the place's step strand (same path as the active rows'), so every row of the list draws its dots */ nodes?: MiniNode[]; sentence: string; code: string; age: string; tier: string; /** the quiet row prints the build code before the sentence (Changes' At rest) */ codeFirst?: boolean; /** r42 atoms (opt-in, /design/atoms): the landed change's lead bar */ lead?: { hops: import('$lib/components/atoms/LeadBar.svelte').Hop[]; origin?: number; scale: number; total: string } | null; /** r5: the change this place runs (the deployed build's title) */ title?: string | null };
 export type GroupKey = 'failing' | 'moving' | 'waiting' | 'held';
 /** "Also failing": the banner above states the lead failure, so the list's failing group holds the OTHERS and says so */
 export const GROUP_WORD: Record<GroupKey, string> = { failing: 'Also failing', moving: 'In flight', waiting: 'Waiting', held: 'Held' };
@@ -119,7 +120,10 @@ export function sentenceParts(r: TRow, hs: HomeState, o: { clockInSentence?: boo
 export function strandRow(r: TRow, hs: HomeState): StrandRow {
 	const [lead, rest] = sentenceParts(r, hs, { clockInSentence: false });
 	const gated = r.group === 'approval' || r.group === 'held';
-	return { key: r.key, row: r, app: r.app, href: r.href, tier: r.tier, place: chipPlace(r), mark: markOf(r), nodes: strandOf(r, hs), lead, rest, age: ago(gated && !r.stillChecking ? waitClock(r, hs) : r.since), yours: r.group === 'approval' && !!r.needsYou && !r.stillChecking };
+	const change = rowChanges(r);
+	/* the title now has its own column: the state's detail keeps only what the title does not say ("Stage 3", the hold window) */
+	const detail = rest.split(' · ').filter((x) => x && x !== change.title).join(' · ');
+	return { key: r.key, row: r, app: r.app, href: r.href, tier: r.tier, place: chipPlace(r), mark: markOf(r), nodes: strandOf(r, hs), lead, rest, age: ago(gated && !r.stillChecking ? waitClock(r, hs) : r.since), yours: r.group === 'approval' && !!r.needsYou && !r.stillChecking, change, detail };
 }
 
 /** ONE region count for an approval everywhere ("5 of 6 regions", "6 regions" when all): the prod regions that wait, of the app's prod regions */
@@ -193,7 +197,7 @@ function restRows(rows: TRow[], restApps: { app: string }[], hs: HomeState, sett
 			const none = noReleasesAt(p.href);
 			/* no releases: the health word and the running build stay; the label takes the currency slot ("2 behind" / "On the newest") */
 			const sentence = none ? `${p.state === 'rolled-back' ? 'Rolled back' : 'Healthy'} · ${none.label}` : restSentence(p, app, settled);
-			out.push({ key: p.href, app, href: p.href, place, rep: false, nodes: nodesOfSteps(stepsOf({ state: p.state, pipeline: p.pipeline ?? null }), p.state), sentence, code: p.version ?? '', age: ago(deployedBuild({ app, href: p.href, version: p.version ?? '' }).at), tier: p.tier, o: order[p.tier] ?? 9 });
+			out.push({ key: p.href, app, href: p.href, place, rep: false, title: deployedBuild({ app, href: p.href, version: p.version ?? '' }).title, nodes: nodesOfSteps(stepsOf({ state: p.state, pipeline: p.pipeline ?? null }), p.state), sentence, code: p.version ?? '', age: ago(deployedBuild({ app, href: p.href, version: p.version ?? '' }).at), tier: p.tier, o: order[p.tier] ?? 9 });
 		}
 	}
 	out.sort((a, b) => a.app.localeCompare(b.app) || a.o - b.o || a.place.localeCompare(b.place));
@@ -219,7 +223,7 @@ export function rolloutsPage(hs: HomeState, o: { settled?: boolean } = {}): Roll
 	const held = [...rows.filter((r) => !inAttention.has(r.key) && r.group === 'held'), ...pinPlaces.map((p) => pinRow(p, hs))].sort(sinceDesc).map((r) => {
 		const sr = strandRow(r, hs);
 		/* the pin outranks the rules (held-chip.ts): a pin-only place's whole cause is the pin */
-		return pinHrefs.has(r.href) ? { ...sr, lead: [HELD_BY_PIN], rest: '', age: ago(pinSinceOfHref(r.href)) } : sr;
+		return pinHrefs.has(r.href) ? { ...sr, lead: [HELD_BY_PIN], rest: '', detail: '', age: ago(pinSinceOfHref(r.href)) } : sr;
 	});
 	const rest = restRows(rows, R.restAll ?? R.rest, hs, o.settled ?? true).filter((p) => !pinHrefs.has(p.href));
 	const groups = ([['moving', moving], ['waiting', waiting], ['held', held]] as [GroupKey, StrandRow[]][]).filter(([, g]) => g.length).map(([key, g]) => ({ key, word: GROUP_WORD[key], rows: g }));
@@ -249,7 +253,7 @@ export function rolloutsList(hs: HomeState, o: { settled?: boolean } = {}): Roll
 	const by = new Map(P.groups.map((g) => [g.key, g.rows] as const));
 	const waiting = [...yours, ...(by.get('waiting') ?? [])];
 	/* a held row names what holds it; the release condition is the gate's detail (Gates tab), not repeated row after row here (AD ship r1: 5 of 7 rows said it) */
-	const held = (by.get('held') ?? []).map((r) => ({ ...r, rest: '' }));
+	const held = (by.get('held') ?? []).map((r) => ({ ...r, rest: '', detail: '' }));
 	const groups = ([['failing', failing], ['moving', by.get('moving') ?? []], ['waiting', waiting], ['held', held]] as [GroupKey, StrandRow[]][])
 		.filter(([, g]) => g.length).map(([key, g]) => ({ key, word: GROUP_WORD[key], rows: g }));
 	return { ...P, attention: [], groups, counts: { ...P.counts, waiting: waiting.length, failing: failing.length } };
@@ -264,5 +268,6 @@ export function failingRow(r: TRow, hs: HomeState): StrandRow {
 	const act: RowAct | null = recovered
 		? { key: 'retry', label: 'Retry', href: retryActionHref(r.href) }
 		: rb ? { key: 'rollback', label: 'Roll back', href: owned ? null : rb, ...(owned ? { title: owned } : {}) } : null;
-	return { ...sr, lead: [recovered ? 'Failed' : 'Failing'], check: r.failure?.check ?? null, rest: r.failure?.message || r.failure?.line || '', age: ago(r.failure?.since ?? r.since), act };
+	const msg = r.failure?.message || r.failure?.line || '';
+	return { ...sr, lead: [recovered ? 'Failed' : 'Failing'], check: r.failure?.check ?? null, rest: msg, detail: msg, age: ago(r.failure?.since ?? r.since), act };
 }

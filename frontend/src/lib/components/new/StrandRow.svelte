@@ -25,9 +25,10 @@
 	import { atoms } from '$lib/components/atoms/atoms-context';
 	import CauseText from '$lib/components/CauseText.svelte';
 	import LeadBar from '$lib/components/atoms/LeadBar.svelte';
-	import { UndoOutline, PlaySolid } from 'flowbite-svelte-icons';
+	import { UndoOutline, PlaySolid, ChevronRightOutline } from 'flowbite-svelte-icons';
+	import Avatar from '$lib/components/Avatar.svelte';
 
-	let { row = null, rest = null, dense = false }: { row?: StrandRow | null; rest?: RestRow | null; /** the quiet flow (Changes' At rest): no mark / drawing tracks, the age auto-wide */ dense?: boolean } = $props();
+	let { row = null, rest = null, dense = false, rich = false }: { row?: StrandRow | null; rest?: RestRow | null; /** the quiet flow (Changes' At rest): no mark / drawing tracks, the age auto-wide */ dense?: boolean; /** r5 ?opt=1 (default): a wide card adds the change's author (and its PR when the row carries one change) */ rich?: boolean } = $props();
 	const href = $derived(row?.href ?? rest?.href ?? '#');
 	/* r42 atoms (opt-in, /design/atoms): the progress pie + its words, and the landed change's lead bar */
 	const AT = atoms();
@@ -35,21 +36,35 @@
 	const name = $derived(row?.app ?? rest?.app ?? '');
 	/* the env chip's own label form: "prod-us-east-2", a folded set "5 prod regions"; Chip splits it into the tinted tier + neutral place halves */
 	const chip = $derived(!row ? '' : !row.place ? row.tier : /^\d+ regions?$/.test(row.place) ? row.place.replace(/ (regions?)$/, ` ${row.tier} $1`) : `${row.tier}-${row.place}`);
+	/* r5: the change(s) the row moves; a quiet (At rest) row names the change its place runs */
+	const chg = $derived(row?.change ?? null);
+	const title = $derived(chg?.title ?? rest?.title ?? '');
+	const many = $derived((chg?.n ?? 0) > 1 && (chg?.items.length ?? 0) > 1);
+	const who = $derived(chg?.head ?? null);
+	const label = $derived(`${title ? title + ', ' : ''}${name} in ${row ? (row.place ? `${row.tier} ${row.place}` : row.tier) : rest?.place ?? ''}`);
+	let open = $state(false);
+	const uid = $props.id();
 </script>
 
-<li class="lr tap-zone" class:q={!!rest} class:ha={!!row?.act} class:dn={dense} class:hl={!!rest && rest.lead !== undefined} data-key={row?.key ?? rest?.key} {...dense ? {} : { "data-truth-kind": row ? "rollout" : "rest", "data-truth-app": name, "data-truth-href": href, "data-truth-group": row?.row.group ?? "rest", ...(row ? truthAttrs(row.row) : { "data-truth-state": "healthy" }) }}>
+<li class="lr tap-zone" class:q={!!rest} class:ha={!!row?.act} class:dn={dense} class:hl={!!rest && rest.lead !== undefined} class:rich class:open data-key={row?.key ?? rest?.key} {...dense ? {} : { "data-truth-kind": row ? "rollout" : "rest", "data-truth-app": name, "data-truth-href": href, "data-truth-group": row?.row.group ?? "rest", ...(row ? truthAttrs(row.row) : { "data-truth-state": "healthy" }) }}>
 	<div class="lr-in">
 		<span class="lr-mk">{#if row}<StatusMark state={row.mark} recovered={markRecoveredOf(row.row)} progress={pg?.fraction ?? null} />{/if}</span>
+		<!-- r5: the CHANGE leads (Luka: "not clear that it's related to a change"); several changes say how many and open their list in place -->
+		<div class="lr-ch" data-row-change>
+			{#if many}<button type="button" class="lr-n" aria-expanded={open} aria-controls="chg-{uid}" onclick={() => (open = !open)} data-change-count={chg?.n}><ChevronRightOutline class="lr-chev h-3 w-3" aria-hidden="true" />{chg?.n} changes</button>{/if}
+			<a {href} class="tap-link lr-tt" aria-label={label}>{title || name}</a>{#if rich && chg?.head?.pr && !many}<span class="lr-ref t-code-sm">{chg.head.ref}</span>{/if}
+		</div>
 		<div class="lr-id">
-			<a {href} class="tap-link lr-nm" class:rep={rest?.rep} aria-label={row ? `${name} in ${row.place ?? row.tier}` : `${name} ${rest?.place}`}>{name}</a>
+			<span class="lr-nm" class:rep={rest?.rep}>{name}</span>
 			{#if row}<Chip role="env" theme={envTheme(row.tier)} label={chip} wide />
 			{:else if rest?.place}<span class="lr-pl t-meta">{rest.place}</span>{/if}
 		</div>
 		<span class="lr-dr">{#if row}<MiniPipeline nodes={row.nodes} neutral label="{name} steps" />{:else if rest?.nodes?.length}<MiniPipeline nodes={rest.nodes} neutral label="{name} steps" />{/if}</span>
 		<p class="lr-sn" class:wrap={!!row?.row.alsoApproval}>
-			{#if row}<span class="lr-ld" data-state-word><CauseText parts={row.lead} /></span>{#if row.check}<span class="lr-ck">{row.check}:</span>{/if}{#if pg?.words && !row.row.stillChecking}{" "}<span class="lr-left t-meta tabular-nums">{pg.words}</span>{" "}{/if}{row.rest}{:else if rest}{#if rest.codeFirst && rest.code}<span class="lr-code first t-code-sm">{rest.code}</span>{/if}{rest.sentence}{#if !rest.codeFirst && rest.code}<span class="lr-code t-code-sm">{rest.code}</span>{/if}{/if}
+			{#if row}<span class="lr-ld" data-state-word><CauseText parts={row.lead} /></span>{#if row.check}<span class="lr-ck">{row.check}:</span>{/if}{#if pg?.words && !row.row.stillChecking}{" "}<span class="lr-left t-meta tabular-nums">{pg.words}</span>{" "}{/if}{row.detail ?? row.rest}{:else if rest}{#if rest.codeFirst && rest.code}<span class="lr-code first t-code-sm">{rest.code}</span>{/if}{rest.sentence}{#if !rest.codeFirst && rest.code}<span class="lr-code t-code-sm">{rest.code}</span>{/if}{/if}
 		</p>
 		{#if rest && rest.lead !== undefined}<span class="lr-ldw t-meta" title={rest.lead ? `${rest.lead.total} to prod` : undefined}>{#if rest.lead}<LeadBar hops={rest.lead.hops} origin={rest.lead.origin} scaleMs={rest.lead.scale} width={72} /><span class="lr-lead-t tabular-nums">{rest.lead.total}<span class="lr-tp">to prod</span></span>{/if}</span>{/if}
+		{#if rich}<span class="lr-who t-meta" data-row-author>{#if who?.person}<Avatar name={who.person} src={who.src} size={16} /><span class="lr-whon">{who.person}</span>{#if many}<span class="lr-more"> +{(chg?.n ?? 1) - 1}</span>{/if}{/if}</span>{/if}
 		{#if row?.act}
 			{@const Icon = row.act.key === 'retry' ? PlaySolid : UndoOutline}
 			<span class="lr-act" data-row-act={row.act.key}>
@@ -58,107 +73,111 @@
 			</span>
 		{/if}
 		<span class="lr-age t-meta">{row?.age ?? rest?.age ?? ''}</span>
+		{#if many && open}
+			<ul class="lr-cl" id="chg-{uid}" data-change-list>
+				{#each chg?.items ?? [] as c (c.key)}
+					<li class="lr-c">
+						<span class="lr-cr t-code-sm" class:sha={!c.pr}>{c.ref}</span>
+						{#if c.href}<a class="lr-ct" href={c.href}>{c.title}</a>{:else}<span class="lr-ct">{c.title}</span>{/if}
+						<span class="lr-cp t-meta">{#if c.person}<Avatar name={c.person} src={c.src} size={16} />{c.person}{/if}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</div>
 </li>
 
 <style>
-	/* the landed change's lead bar: its own track, so the sentence keeps its room; "to prod" is spelt where the row is wide (and in the tooltip) */
-	.lr-ldw { display: flex; align-items: center; gap: 8px; width: 9rem; }
-	.lr-lead-t { color: var(--k-fg-muted); white-space: nowrap; }
-	.lr-tp { display: none; margin-left: 0.3em; }
-	.lr.dn.hl .lr-in { grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) 9rem auto; }
-	@media (min-width: 1700px) { .lr-tp { display: inline; } .lr-ldw { width: 12rem; } .lr.dn.hl .lr-in { grid-template-columns: minmax(96px, 200px) minmax(0, 1fr) 12rem auto; } }
-	.lr-left { color: var(--k-fg-subtle); margin-right: 8px; margin-left: -2px; }
+	/* r5 ROLLOUTS LANE (2026-11-30): the row is a CHANGE moving through a place. Areas, one x per column in every row of the card:
+	     mk  the state mark          ch  the change (count disclosure + title)     id  app + env chip (the place)
+	     dr  the step strand         sn  the state word + its detail             who the change's author (rich rows, wide cards)
+	     age time in state           cl  the change list (open disclosure, under the title)
+	   Wide card (> 880px): one line. Mid (601-880): the change on line 1, place / strand / state on line 2. Phone (<= 600): change, place + strand, state. */
 	.lr { position: relative; padding: 0 16px; min-width: 0; }
 	.lr:hover { background: var(--k-hover); }
-	.lr-in { display: grid; grid-template-columns: 16px minmax(13rem, 15rem) var(--lr-strand, 120px) minmax(0, 1fr) 2.5rem; column-gap: 16px; align-items: center; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--k-line-subtle); box-sizing: border-box; }
+	.lr-in { display: grid; grid-template-columns: 16px minmax(0, 1.4fr) minmax(14rem, 0.8fr) var(--lr-strand, 120px) minmax(0, 1.6fr) 2.5rem; grid-template-areas: 'mk ch id dr sn age' '. cl cl . . .'; column-gap: 16px; align-items: center; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--k-line-subtle); box-sizing: border-box; }
 	:global(.lr:first-child) .lr-in { border-top: 0; }
-	.lr-mk { display: grid; place-items: center; width: 16px; }
-	.lr-id { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-	.lr-nm { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: -0.004em; color: var(--k-fg); min-width: 0; max-width: 100%; overflow-wrap: anywhere; flex-shrink: 0; }
-	.lr-nm:hover { text-decoration: underline; }
+	.lr-mk { grid-area: mk; display: grid; place-items: center; width: 16px; }
+	.lr-ch { grid-area: ch; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; }
+	.lr-tt { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; }
+	.lr-tt:hover { text-decoration: underline; }
+	.lr-ref { display: none; color: var(--k-fg-subtle); }
+	/* the count of changes is a CONTROL (local view state): a quiet 20px chip-button, 44px reach */
+	.lr-n { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px 0 4px; border: 1px solid var(--k-line); border-radius: 4px; background: transparent; color: var(--k-fg-muted); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
+	.lr-n:hover { background: var(--k-hover); color: var(--k-fg); }
+	.lr-n::after { content: ''; position: absolute; inset: -12px -4px; }
+	.lr-n :global(.lr-chev) { transition: transform 120ms ease; }
+	.lr.open .lr-n :global(.lr-chev) { transform: rotate(90deg); }
+	.lr-id { grid-area: id; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+	.lr-nm { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--k-fg-muted); min-width: 0; overflow-wrap: anywhere; }
 	.lr-pl { color: var(--k-fg-subtle); white-space: nowrap; }
-	.lr-dr { display: flex; align-items: center; justify-self: start; min-width: 0; }
-	.lr-sn { font-size: 14px; line-height: 20px; color: var(--k-fg-muted); min-width: 0; margin: 0; overflow-wrap: anywhere; }
+	.lr-dr { grid-area: dr; display: flex; align-items: center; justify-self: start; min-width: 0; }
+	.lr-sn { grid-area: sn; font-size: 14px; line-height: 20px; color: var(--k-fg-muted); min-width: 0; margin: 0; overflow-wrap: anywhere; }
+	.lr-ld { font-weight: 500; color: var(--k-fg); margin-right: 8px; }
 	/* a failing row's check, written as the banner writes it ("<check>: <message>"), between the state word and its message */
 	.lr-ck { color: var(--k-fg); margin-right: 4px; }
-	/* the one quiet action of a failing row. With a fine pointer it takes no width at rest: it is laid over the end of the sentence and the age,
-	   on the row's hover surface, and shows on row hover / focus (opacity only: nothing moves). On touch it is always drawn in its own track. */
-	.lr-act { display: flex; justify-content: flex-end; position: relative; }
-	.lr-act .btn { gap: 6px; position: relative; }
-	/* a 44px hit area around the 32px button (the row is 48px+, so it never reaches a neighbour) */
-	.lr-act .btn::after { content: ''; position: absolute; inset: -6px -2px; }
-	@media (hover: hover) and (pointer: fine) {
-		@container (min-width: 881px) {
-			.lr.ha:not(.dn) .lr-mk { grid-column: 1; grid-row: 1; }
-			.lr.ha:not(.dn) .lr-id { grid-column: 2; grid-row: 1; }
-			.lr.ha:not(.dn) .lr-dr { grid-column: 3; grid-row: 1; }
-			.lr.ha:not(.dn) .lr-sn { grid-column: 4; grid-row: 1; }
-			.lr.ha:not(.dn) .lr-age { grid-column: 5; grid-row: 1; }
-		}
-		.lr-act { opacity: 0; grid-column: 4 / 6; grid-row: 1; justify-self: end; padding-left: 24px; background: linear-gradient(90deg, transparent, var(--k-hover) 24px), linear-gradient(90deg, transparent, var(--k-surface) 24px); }
-		.lr:hover .lr-act, .lr:focus-within .lr-act { opacity: 1; }
-		/* a narrow card with a mouse: laid over the strand and the age of line 1, so the row stays two lines */
-		@container (max-width: 600px) {
-			.lr.ha:not(.dn) .lr-in { padding-bottom: 8px; }
-			.lr.ha:not(.dn) .lr-act { grid-column: 3 / 5; grid-row: 1; height: 20px; align-items: center; padding-left: 24px; background: linear-gradient(90deg, transparent, var(--k-hover) 24px), linear-gradient(90deg, transparent, var(--k-surface) 24px); }
-		}
-	}
-	@media (hover: none), (pointer: coarse) {
-		@container (min-width: 881px) { .lr.ha .lr-in { grid-template-columns: 16px minmax(13rem, 15rem) var(--lr-strand, 120px) minmax(0, 1fr) auto 2.5rem; } }
-	}
-	.lr-ld { font-weight: 500; color: var(--k-fg); margin-right: 8px; }
-	.lr-age { color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; }
-	/* quiet (At rest): 40px, no mark, no colour; a repeated app name dims */
+	.lr-left { color: var(--k-fg-subtle); margin-right: 8px; margin-left: -2px; }
+	.lr-age { grid-area: age; color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; }
+	.lr-who { grid-area: who; display: none; align-items: center; gap: 6px; min-width: 0; color: var(--k-fg-muted); white-space: nowrap; }
+	.lr-whon { overflow-wrap: anywhere; white-space: normal; }
+	.lr-more { color: var(--k-fg-subtle); }
+	/* the open change list: under the title and the place (never across the state column), one line per change (ref · title · person), the refs and people each in one column */
+	.lr-cl { grid-area: cl; list-style: none; margin: 6px 0 2px; padding: 0 0 0 12px; border-left: 1px solid var(--k-line); display: flex; flex-direction: column; gap: 2px; }
+	.lr-c { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 28px; }
+	.lr-cr { color: var(--k-fg-subtle); }
+	.lr-ct { font-size: 13px; line-height: 18px; color: var(--k-fg-muted); min-width: 0; overflow-wrap: anywhere; position: relative; }
+	a.lr-ct:hover { color: var(--k-fg); text-decoration: underline; }
+	.lr-cp { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-subtle); white-space: nowrap; }
+	/* the landed change's lead bar (atoms, opt-in): under the state */
+	.lr-ldw { grid-column: sn; grid-row: 2; display: flex; align-items: center; gap: 8px; }
+	.lr-lead-t { color: var(--k-fg-muted); white-space: nowrap; }
+	.lr-tp { display: none; margin-left: 0.3em; }
+	/* quiet (At rest): 40px, no mark, no colour; the change it runs is muted, a repeated app name dims */
 	.lr.q .lr-in { min-height: 40px; }
-	.lr.q .lr-nm { font-weight: 500; color: var(--k-fg-muted); }
-	.lr.q .lr-nm.rep { font-weight: 400; color: var(--k-fg-subtle); }
+	.lr.q .lr-tt { font-weight: 400; color: var(--k-fg-muted); }
+	.lr.q .lr-nm.rep { color: var(--k-fg-subtle); }
 	.lr.q .lr-sn { color: var(--k-fg-subtle); }
 	.lr-code { color: var(--k-fg-subtle); margin-left: 8px; }
 	.lr-code.first { margin-left: 0; margin-right: 8px; }
-	.lr.dn .lr-in { grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) auto; }
+	/* RICH rows (?opt=1, the default) on a wide card: the author of the change gets its own column before the age */
+	@container (min-width: 1280px) {
+		.lr.rich .lr-in { grid-template-columns: 16px minmax(0, 1.4fr) minmax(14rem, 0.8fr) var(--lr-strand, 120px) minmax(0, 1.6fr) minmax(9rem, 0.5fr) 2.5rem; grid-template-areas: 'mk ch id dr sn who age' '. cl cl . . . .'; }
+		.lr.rich .lr-who { display: flex; }
+		.lr.rich .lr-ref { display: inline; }
+	}
+	/* the one quiet action of a failing row. With a fine pointer it takes no width at rest: laid over the end of the state and the age on hover / focus
+	   (opacity only: nothing moves). On touch it is always drawn, on its own line. */
+	.lr-act { display: flex; justify-content: flex-end; position: relative; }
+	.lr-act .btn { gap: 6px; position: relative; }
+	.lr-act .btn::after { content: ''; position: absolute; inset: -6px -2px; }
+	@media (hover: hover) and (pointer: fine) {
+		.lr-act { opacity: 0; grid-row: 1; grid-column: sn-start / age-end; justify-self: end; padding-left: 24px; background: linear-gradient(90deg, transparent, var(--k-hover) 24px), linear-gradient(90deg, transparent, var(--k-surface) 24px); }
+		.lr:hover .lr-act, .lr:focus-within .lr-act { opacity: 1; }
+	}
+	@media (hover: none), (pointer: coarse) {
+		.lr-act { grid-column: ch-start / age-end; grid-row: 3; justify-self: end; padding-top: 4px; }
+	}
+	.lr.dn .lr-in { grid-template-columns: minmax(0, 1.5fr) minmax(120px, 200px) minmax(0, 1fr) auto; grid-template-areas: 'ch id sn age' 'cl cl cl cl'; }
 	.lr.dn .lr-mk, .lr.dn .lr-dr { display: none; }
-	/* the list card is the container; its rows are ONE column at every width */
-	/* MID (601-880px of card: /rollouts next to its rail at 1440): an active row's sentence takes its own line under name and strand, so a hold's gate name is not
-	   cut to 150px; a quiet row (one short sentence) and a dense row stay on one line */
+	/* MID (601-880px of card): the change takes line 1 (it never truncates), place · strand · state line 2 */
 	@container (min-width: 601px) and (max-width: 880px) {
-		/* the strand keeps the quiet rows' track (col 3 of the one-line grid), so every row of the card has its strand at one x; the age stays far right */
-		.lr:not(.q):not(.dn) .lr-in { grid-template-columns: 16px minmax(13rem, 15rem) var(--lr-strand, 120px) minmax(0, 1fr) 2.5rem; row-gap: 2px; }
-		.lr:not(.q):not(.dn) .lr-mk { grid-row: 1 / 3; align-self: start; padding-top: 2px; }
-		.lr:not(.q):not(.dn) .lr-id { grid-column: 2; grid-row: 1; }
-		.lr:not(.q):not(.dn) .lr-dr { grid-column: 3; grid-row: 1; }
-		.lr:not(.q):not(.dn) .lr-age { grid-column: 5; grid-row: 1; }
-		.lr:not(.q):not(.dn) .lr-sn { grid-column: 2 / 6; grid-row: 2; }
-		.lr:not(.q):not(.dn) .lr-sn.wrap { white-space: normal; overflow: visible; text-overflow: clip; }
-		.lr.ha:not(.q):not(.dn) .lr-act { grid-column: 4 / 6; grid-row: 1; }
-		@media (hover: none), (pointer: coarse) {
-			.lr.ha:not(.q):not(.dn) .lr-in { grid-template-columns: 16px minmax(13rem, 15rem) var(--lr-strand, 120px) minmax(0, 1fr) auto 2.5rem; }
-			.lr.ha:not(.q):not(.dn) .lr-act { grid-column: 5; grid-row: 1; background: none; }
-			.lr.ha:not(.q):not(.dn) .lr-age { grid-column: 6; grid-row: 1; }
-			.lr.ha:not(.q):not(.dn) .lr-sn { grid-column: 2 / 7; grid-row: 2; }
-		}
+		.lr:not(.dn) .lr-in { grid-template-columns: 16px minmax(9rem, max-content) var(--lr-strand, 120px) minmax(0, 1fr) 2.5rem; grid-template-areas: 'mk ch ch ch age' '. id dr sn sn' '. cl cl cl cl'; row-gap: 4px; }
+		.lr:not(.dn) .lr-mk { align-self: start; padding-top: 2px; }
+		@media (hover: hover) and (pointer: fine) { .lr-act { grid-row: 1; grid-column: ch-start / age-end; } }
+		@media (hover: none), (pointer: coarse) { .lr-act { grid-row: 4; } }
 	}
 	@container (max-width: 600px) {
 		.lr { padding: 0 12px; }
-		/* the strand rides on line 1, right of the name, before the age (ship lane: a row is two lines, not three) */
-		.lr-in { grid-template-columns: 16px minmax(0, 1fr) auto auto; row-gap: 4px; column-gap: 12px; }
-		.lr-mk { grid-row: 1 / 3; align-self: start; padding-top: 2px; }
-		.lr-id { grid-column: 2; grid-row: 1; }
-		.lr-dr { grid-column: 3; grid-row: 1; }
-		.lr-age { grid-column: 4; grid-row: 1; }
-		.lr-sn { grid-column: 2 / 5; grid-row: 2; }
-		/* "· also needs your approval" is the second ask of a held row; on a phone it wraps, never an ellipsis */
-		.lr-sn.wrap { white-space: normal; overflow: visible; text-overflow: clip; }
-		/* a failing row on the phone: its action takes line 3, right-aligned, always drawn on touch */
+		.lr-in { grid-template-columns: 16px minmax(0, 1fr) auto auto; grid-template-areas: 'mk ch ch age' '. id id dr' '. sn sn sn' '. cl cl cl'; row-gap: 4px; column-gap: 12px; }
+		.lr-mk { align-self: start; padding-top: 2px; }
+		.lr-dr { justify-self: end; }
+		.lr.q .lr-in { grid-template-areas: 'mk ch ch age' '. id id dr' '. sn sn sn'; }
+		.lr-c { grid-template-columns: 4rem minmax(0, 1fr); }
+		.lr-cp { grid-column: 2; }
 		.lr.ha .lr-in { padding-bottom: 12px; }
-		.lr.ha .lr-act { grid-column: 2 / 5; grid-row: 3; justify-self: end; padding-left: 0; background: none; }
-		.lr.dn .lr-in { grid-template-columns: minmax(0, 1fr) auto; }
-		.lr.dn .lr-id { grid-column: 1; }
-		.lr.dn .lr-age { grid-column: 2; }
-		.lr.dn .lr-sn { grid-column: 1 / 3; }
-		.lr.dn.hl .lr-in { grid-template-columns: minmax(0, 1fr) auto; }
-		.lr.dn .lr-ldw { grid-column: 1 / 3; grid-row: 3; width: auto; }
-		.lr.dn .lr-ldw:empty { display: none; }
+		@media (hover: hover) and (pointer: fine) { .lr-act { grid-row: 1; grid-column: ch-start / age-end; height: 20px; align-items: center; } }
+		@media (hover: none), (pointer: coarse) { .lr-act { grid-row: 5; grid-column: ch-start / age-end; } }
+		.lr.dn .lr-in { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'ch age' 'id id' 'sn sn'; }
 		.lr-tp { display: inline; }
 	}
 </style>
