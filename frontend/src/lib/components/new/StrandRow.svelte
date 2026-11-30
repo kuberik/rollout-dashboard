@@ -133,7 +133,8 @@
 		/* a failing row on the phone: its action sits right of the strand on line 3, always drawn (no hover on touch) */
 		.lr.ha .lr-in { grid-template-columns: 16px minmax(0, 1fr) auto; padding-bottom: 12px; }
 		.lr.ha .lr-dr { grid-column: 2; grid-row: 3; }
-		.lr.ha .lr-act { grid-column: 3; grid-row: 3; }
+		/* the button shares line 3 with the strand (start) from the end, so it never widens the age column of line 1 */
+		.lr.ha .lr-act { grid-column: 2 / 4; grid-row: 3; justify-self: end; }
 		.lr.ha .lr-age { grid-column: 3; grid-row: 1; }
 		.lr.dn .lr-in { grid-template-columns: minmax(0, 1fr) auto; }
 		.lr.dn .lr-id { grid-column: 1; }
