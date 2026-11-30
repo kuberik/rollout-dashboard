@@ -165,7 +165,9 @@ export const SURFACES: readonly Surface[] = [
 		{
 			'blocking headline': ['environment'],
 			'blocking consequence': ['environment'],
-			'blocking verdict': ['environment']
+			'blocking verdict': ['environment'],
+			// the header pill is the APP's one state word (view-models/app-state-word.ts: its worst place), so it spans every environment by design
+			'deploy state word': ['environment']
 		}
 	),
 	surface(

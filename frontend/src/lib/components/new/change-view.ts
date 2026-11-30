@@ -68,7 +68,7 @@ export function stateWords(c: TChange, s: ChangeState, causes: HeldCause[], your
 /** a held change says what holds it in the Holding card's own words ("Waits on check offline-eval") */
 export function holdWord(c: Pick<TChange, 'href'>, causes: HeldCause[]): string {
 	const h = causes.find((x) => x.rows.some((r) => r.href === c.href));
-	return h && h.cause !== 'Held by a rule' ? (h.cause === stateWord('approval') ? h.cause : h.cause.replace(/^Waiting on/, 'Waits on').replace(/^Waiting for/, 'Waits for')) : 'Held';
+	return h && h.cause !== 'Held by a rule' ? (h.cause === stateWord('approval') ? h.cause : h.cause.replace(/^Waiting on /, 'Held by ').replace(/^Waiting for/, 'Waits for')) : 'Held';
 }
 
 /** the app whose rollout tab the change's place links to (`/rollouts/<cluster>/<ns>/<name>` -> name) */

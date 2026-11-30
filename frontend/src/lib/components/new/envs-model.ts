@@ -8,6 +8,7 @@ import { oldestFirst, newestFirst } from '$lib/instant';
 import { environments, rollouts, inbound as inboundOf, lastDeploy as lastDeployOf, lead as leadOf, fleetCounts, arrivals as arrivalsOf, heldCauses, failureReason, failureRecovered, checkClock, buildInQuestionFacts, ago, ARRIVALS_WINDOW, TIERS, TIER_NAME, type HomeState, type TierKey, type HeldCause, type TRow } from './data';
 
 import type { EnvState } from '$lib/view-models/home-model';
+import { heldBy } from '$lib/view-models/window-words';
 import { stateWord, failedWord } from './state-words';
 import { mostSevere, severityOf, severityRank } from '$lib/view-models/severity';
 export type Env = ReturnType<typeof environments>;
@@ -25,7 +26,7 @@ export type Cause = { key: string; tier: TierKey; title: string; releases: strin
 /** The Gates tab of a rollout row's href (the hold's own page). */
 export const gatesHref = (href: string) => (/\/gates$/.test(href) ? href : href.replace(/\/$/, '') + '/gates');
 /** "Waiting on X" (data.ts) -> the product's "Waits on X" */
-export const waitsWord = (cause: string) => cause.replace(/^Waiting /, 'Waits ');
+export const waitsWord = (cause: string) => heldBy(cause);
 const releasesOf = (cause: string, window = false) =>
 	window ? 'Releases when the window opens' :
 	cause === 'Waiting for approval' ? 'Releases when someone approves'

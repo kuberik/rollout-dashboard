@@ -36,11 +36,11 @@ describe('a closed deploy window says the window', () => {
 });
 
 describe('windowCause', () => {
-	it('is the one window wording: the published name, else "Waits for the deploy window"; the clock is a separate clause', () => {
+	it('is the one window wording: the published name, else "Held by the deploy window"; the clock is a separate clause', () => {
 		expect(windowCause({ label: 'Business Hours Only', opensAt: '2026-11-16T09:00:00Z' })).toBe('Held by Business Hours Only');
-		expect(windowCause({ label: 'Gate', opensAt: null })).toBe('Waits for the deploy window');
-		expect(windowCause({ label: 'deploy window', opensAt: null })).toBe('Waits for the deploy window');
-		expect(windowCause(undefined)).toBe('Waits for the deploy window');
+		expect(windowCause({ label: 'Gate', opensAt: null })).toBe('Held by the deploy window');
+		expect(windowCause({ label: 'deploy window', opensAt: null })).toBe('Held by the deploy window');
+		expect(windowCause(undefined)).toBe('Held by the deploy window');
 		expect(windowOpens({ label: 'x', opensAt: '2026-11-16T09:00:00Z' }, new Date('2026-11-14T00:00:00Z'))).toMatch(/^opens \w{3} \d{2}:\d{2}/);
 		expect(windowOpens(undefined)).toBeNull();
 	});

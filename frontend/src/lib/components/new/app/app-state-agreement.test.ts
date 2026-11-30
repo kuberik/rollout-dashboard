@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { apps, placeHolds, type PlaceHold } from '../data';
+import { apps, placeHolds, heldCauses, appHolds, rollouts, type PlaceHold } from '../data';
 import { cardWord } from '../AppCard.svelte';
 import { pillOf, placesInPillState } from './app-model';
 import { appKeyOf, bannerSeverityOf, pillOverride, stateKeyOf, STATE_WORD } from '$lib/view-models/app-state-word';
@@ -77,5 +77,20 @@ describe('the state function', () => {
 	it('a settled or failed app keeps the tab\'s own word', () => {
 		expect(pillOverride('rest')).toBeNull();
 		expect(pillOverride('failed')).toBeNull();
+	});
+});
+
+describe('a held cause names its concrete cause, one way: "Held by <cause>"', () => {
+	const GENERIC = /Held by (a rule|a dependency|a check|rules)\b|Waits on|Waits for the deploy window/;
+	it('no held cause, app hold or held row word is the generic phrase', () => {
+		for (const sc of ['incident', 'calm', 'quiet'] as const) {
+			for (const c of heldCauses(sc)) expect(c.cause, `${sc} heldCauses`).not.toMatch(GENERIC);
+			for (const a of apps(sc).items) for (const h of appHolds(a, sc)) expect(h.text, `${sc}/${a.app} appHolds`).not.toMatch(GENERIC);
+			for (const r of rollouts(sc).rows) if (r.state === 'held-by-rule') expect(r.word, `${sc}/${r.key} row word`).not.toMatch(/Waits on/);
+		}
+	});
+	it('a dependency hold reads Held by <service>', () => {
+		const h = appHolds(apps('incident').items.find((a) => a.app === 'checkout-api')!, 'incident');
+		expect(h.map((x) => x.text).join('|')).toMatch(/Held by payments-svc/);
 	});
 });

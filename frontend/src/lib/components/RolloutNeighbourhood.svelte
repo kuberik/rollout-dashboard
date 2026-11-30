@@ -351,7 +351,7 @@
 		// rows already print ("Waits for staging"), never the Chip's own
 		// abbreviated label.
 		// <= 5 words (AD r1 #3): the stage is the tile's own chip, so the line names only what that stage is held on.
-		if (peer?.held && peer.causeLabel) return [`Waits on ${peer.causeLabel}`];
+		if (peer?.held && peer.causeLabel) return [`Held by ${peer.causeLabel}`];
 		// A peer still checking / deploying / failing its own build has NOT passed: it reads the place verdict word the app page and /rollouts print.
 		const word = peerWord(l);
 		if (word) return [word];

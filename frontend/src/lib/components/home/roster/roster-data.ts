@@ -159,7 +159,7 @@ export function rollouts(state: HomeState, starred: ReadonlySet<string> = stars.
 		const word =
 			p.state === 'failed' ? 'Failing'
 			: p.state === 'awaiting-approval' ? (ap ? 'Waits for your approval' : 'Waits for approval')
-			: p.state === 'held-by-rule' ? (p.prov ? `Waits on ${p.prov}` : ny?.status?.startsWith('Waits on a dependency') ? 'Waits on a dependency' : 'Held by a rule')
+			: p.state === 'held-by-rule' ? (p.prov ? `Held by ${p.prov}` : ny?.status?.startsWith('Waits on a dependency') ? 'Held by a dependency' : 'Held by a rule')
 			: p.state === 'deploying' ? 'Deploying' : p.paused ? 'Paused' : 'Checking';
 		const cause = isLead && L?.check ? `${L.check.name} ${L.check.message}` : nyEntry?.phrase ?? null;
 		rows.push({
@@ -348,7 +348,7 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 		const same = rows0.length ? [...new Set(rows0.flatMap((r) => r.regions))] : x.places.filter((p) => p.state === worst.state && p.tier === worst.tier).map((p) => p.label);
 		const where = hd ? placeWord(hd.tier, hd.labels) : placeWord(worst.tier, same);
 		/* craft r7 (N5): a held place that waits on a provider says so, in the rollout row's own words */
-		const waitOf = (tier: TierKey, labels: string[]) => R.rows.find((r) => r.state === 'held-by-rule' && x.apps.has(r.app) && r.tier === tier && r.word.startsWith('Waits on') && r.regions.some((l) => labels.includes(l)))?.word ?? null;
+		const waitOf = (tier: TierKey, labels: string[]) => R.rows.find((r) => r.state === 'held-by-rule' && x.apps.has(r.app) && r.tier === tier && /^Held by (?!a rule)/.test(r.word) && r.regions.some((l) => labels.includes(l)))?.word ?? null;
 		const heldWord = hd ? (hd.state === 'held-by-rule' ? waitOf(hd.tier, hd.labels) : null) : worst.state === 'held-by-rule' ? waitOf(worst.tier, same) : null;
 		const rowSince = rows0.find((r) => r.since)?.since ?? null;
 		/* craft r6 (N2): a landed change stands where its build is live now, never in a failing region */
@@ -386,7 +386,7 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 		const namesT = rr.length ? [...new Set(rr.map((x) => x.app))] : m.apps.filter((a) => a.app.startsWith(r.app)).map((a) => a.app);
 		const g: ChangeGroupKey = hdT ? 'waiting' : !worst ? 'landed' : worst.group === 'failed' ? 'failed' : worst.group === 'approval' || worst.group === 'held' ? 'waiting' : 'moving';
 		const whereT = hdT ? placeWord(hdT.tier, hdT.labels) : '';
-		const heldWordT = hdT && hdT.state === 'held-by-rule' ? R.rows.find((x) => x.state === 'held-by-rule' && namesT.includes(x.app) && x.tier === hdT.tier && x.word.startsWith('Waits on') && x.regions.some((l) => hdT.labels.includes(l)))?.word ?? null : null;
+		const heldWordT = hdT && hdT.state === 'held-by-rule' ? R.rows.find((x) => x.state === 'held-by-rule' && namesT.includes(x.app) && x.tier === hdT.tier && /^Held by (?!a rule)/.test(x.word) && x.regions.some((l) => hdT.labels.includes(l)))?.word ?? null : null;
 		const fact = hdT ? (hdT.state === 'awaiting-approval' ? `Waits for approval in ${whereT}` : `${heldWordT ?? 'Held'} in ${whereT}`) : !worst ? `In ${r.reached === 'prod' ? 'production' : r.reached}` : g === 'failed' ? `Failing in ${worst.where}` : worst.state === 'awaiting-approval' ? `Waits for approval in ${worst.where}` : worst.state === 'held-by-rule' ? `${worst.word.startsWith('Waits on') ? worst.word : 'Held'} in ${worst.where}` : `${worst.word} ${worst.state === 'deploying' ? 'to' : 'in'} ${worst.where}`;
 		items.push({
 			key: r.key, ref: r.ref, title: r.title, repo: r.app, tiers: appTiers(m, namesT.length ? namesT : [r.app]), apps: namesT.length ? namesT : [r.app], who: r.who, mine: false, group: g,

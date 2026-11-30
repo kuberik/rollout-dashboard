@@ -53,7 +53,7 @@ import { gateLabel, gateLabelText, labelPart, causeText, joinCause, mapPlain, ty
 import { approvalWrite, approvalGateOf, refusingGates, deployableTags, type PlaceVerdict } from '$lib/view-models/place-verdict';
 export { deployableTags, approvalWrite };
 import { gateKindOf, type GateKind } from '$lib/view-models/gate-kind';
-import { windowHeld, windowNameOf, windowOpensClause } from '$lib/view-models/window-words';
+import { heldBy, windowHeld, windowNameOf, windowOpensClause } from '$lib/view-models/window-words';
 import { heldHereOf, heldKeyOfHref } from '$lib/view-models/held-here.svelte';
 import { displayVersionForTag, shortRevisionOrNull, shortRevision } from '$lib/version-utils';
 import { TIERS as TIER_LIST, TIER_RANK as TIER_RANKS } from '$lib/view-models/sites-waves';
@@ -730,7 +730,7 @@ function pickPlace(rows: TRow[]): TRow | null {
 export const outcomeOf = (w: TRow): string =>
 	w.group === 'failed' ? `${failedWord(!!w.failure?.recovered)} in ${w.where}` : w.state === 'awaiting-approval' ? `${sharedWord('approval')} in ${w.where}`
 	: w.group === 'moving' ? `${w.word} ${w.state === 'deploying' ? 'to' : 'in'} ${w.where}`
-	: `${w.word.startsWith('Waits on') ? w.word : 'Held'} in ${w.where}`;
+	: `${/^Held by (?!a rule)/.test(w.word) ? w.word : 'Held'} in ${w.where}`;
 /** QA #23: the place's release stream, oldest first, as the builds are named everywhere (`status.availableReleases`). A build in it is a RELEASE of the app, whatever place runs it today. */
 export function streamBuilds(href: string): string[] {
 	const rel = relsOf(rawOf(href)) ?? [];
@@ -947,7 +947,7 @@ export function newestBuild(row: Pick<RolloutRow, 'app' | 'href' | 'state' | 'wo
 	const here = placesOf('incident', row.app).find((p) => p.href === row.href)?.version ?? null;
 	const count = catalogueBehind(order, here, () => behindOfStatus(rawOf(row.href) as never, envsOfSource()));
 	if (!count) return null;
-	const why = row.state === 'awaiting-approval' ? 'waiting for approval' : row.state === 'held-by-rule' ? row.word.replace(/^Waits on /, 'waiting on ') : row.state === 'failed' ? 'waiting for health checks' : null;
+	const why = row.state === 'awaiting-approval' ? 'waiting for approval' : row.state === 'held-by-rule' ? row.word.replace(/^Held by /, 'waiting on ') : row.state === 'failed' ? 'waiting for health checks' : null;
 	const nw = rel[rel.length - 1];
 	const newestName = newestOf(order) ?? (nw ? shortBuild(nw.version ?? nw.tag) : null);
 	/* round 3: the held phrase counts what the hold refuses HERE (held.ts), and names the rest ("2 waiting for staging"), so "Newer builds" and the banner never disagree */
@@ -1407,7 +1407,7 @@ export function placeHolds(app: string, state: HomeState = 'incident'): PlaceHol
 		const reason: PlaceHold['holdReason'] = p.state === 'failed' ? 'failed' : pv?.state === 'running' ? null : approval ? 'approval' : rule ? 'rule' : held.length && p.state !== 'healthy' ? 'health' : null;
 		const g0 = approval || rule ? gateName({ state: approval ? 'awaiting-approval' : 'held-by-rule', href: p.href, word: '', key: `${app}@${p.env}` }, state) : null;
 		/* a rule hold no gate object names (the dependency is a RolloutDependency join): the cause the banner and the Holding card both read is `heldCauses`' own; the sentence is the Gates tab's wording per kind */
-		const g = g0 ?? (rule && !approval ? (() => { const h = heldCauses(state).find((x) => x.rows.some((r) => r.href === p.href || r.hrefs?.includes(p.href))); const c = h?.cause.replace(/^Waiting on /, ''); return c && c !== 'Held by a rule' ? { name: c, label: { kind: 'named', text: c } as GateLabel, sentence: h?.reason === 'check' ? checkHoldSentence(failureRecoveredNow(p.href)) : `Releases when ${c} ships a newer version` } : null; })() : null);
+		const g = g0 ?? (rule && !approval ? (() => { const h = heldCauses(state).find((x) => x.rows.some((r) => r.href === p.href || r.hrefs?.includes(p.href))); const c = h?.cause.replace(/^Waiting on /, ''); return c && !/^Held by /.test(c) ? { name: c, label: { kind: 'named', text: c } as GateLabel, sentence: h?.reason === 'check' ? checkHoldSentence(failureRecoveredNow(p.href)) : `Releases when ${c} ships a newer version` } : null; })() : null);
 		const cat = appOrder(app, state);
 		const failedBuilds = (p.version ? cat.slice(cat.lastIndexOf(buildName(app, p.version) ?? p.version) + 1) : []).filter((b) => failedHere(rawOf(p.href)?.status as never, { tag: b, version: b, revision: b }, waveFailedRevisions(rawOf(p.href) as never, envsOfSource())));
 		return { bakePaused: p.bakePaused, wave: waveInfoOfHref(p.href), env: p.env, label: p.label, place: placeLabel({ tier: p.tier, regions: [p.label] }), tier: p.tier, state: p.state, href: p.href, deployedBuild: buildName(app, p.version), holdReason: reason, gate: g, upstreamFailed, failedHere: failedBuilds, heldBuilds: held, newerShown: newerBuildsShown(rawOf(p.href) as never, envsOfSource(), true).map((c) => { const b = (c as { version?: string; tag?: string }).version ?? (c as { tag?: string }).tag ?? ''; return shortBuild(b) ?? b; }), runs: p.version };
@@ -1532,7 +1532,7 @@ export function holdCause(href: string, g: GateLite, state: HomeState, app: stri
 	const label = holdLabelOf(href, g, state, app, key);
 	const title = gateLabelText(label);
 	const kind = gateKindOf(g);
-	return kind === 'schedule' ? [windowHeld(title)] : title === 'Gate' ? ['Held by a rule'] : kind === 'dependency' || !!dependencyProviderOf(href, g.name) ? [`Waits on ${title}`] : ['Held by ', labelPart(label)];
+	return kind === 'schedule' ? [windowHeld(title)] : title === 'Gate' ? [`Held by ${g.name}`] : kind === 'dependency' || !!dependencyProviderOf(href, g.name) ? [`Held by ${title}`] : ['Held by ', labelPart(label)];
 }
 /** the cause of a place the verdict holds by a rule (null: the place is not held by a rule, or its verdict is awaiting-approval) */
 export function placeCause(href: string, app: string, key: string | null, state: HomeState = 'incident'): Cause | null {
@@ -1662,7 +1662,7 @@ export const isArriving = (x: Inbound): boolean => !x.reason;
 /** (bb) The verb(s) of a place: every fact the tab states, e.g. checkout-edge prod = ["waits on approval", "d09e6f4 checking 25m"]; `text` joins them. */
 export function stateVerb(row: TRow, state: HomeState = 'incident'): { facts: string[]; text: string } {
 	const facts: string[] = [];
-	const cause = (() => { const c = heldCauses(state).find((x) => x.rows.some((r) => r.href === row.href)); return c ? c.cause.replace(/^Waiting/, 'waits').replace(/^waits for approval$/, 'waits on approval') : null; })();
+	const cause = (() => { const c = heldCauses(state).find((x) => x.rows.some((r) => r.href === row.href)); return c ? c.cause.replace(/^Waiting on /, 'held by ').replace(/^Held by /, 'held by ').replace(/^Waiting/, 'waits').replace(/^waits for approval$/, 'waits on approval') : null; })();
 	if (row.group === 'failed') facts.push('failing');
 	else if (row.state === 'awaiting-approval') facts.push('waits on approval');
 	else if (row.state === 'held-by-rule') facts.push(cause ?? 'held by a rule');
@@ -1769,7 +1769,7 @@ export function heldBanner(item: Pick<TApp, 'placeList'>, holds: { text: string;
 }
 /** One hold of an app, as a sentence plus what kind it is: pages branch on `approval`, never on the sentence's words. The approval hold says "your" when the viewer can give it. */
 /** "Waiting on X" -> "Waits on X" in a cause's leading plain run (the app grammar), the label untouched */
-export const waitsCause = (c: Cause): Cause => mapPlain(c, (t, i) => (i === 0 ? t.replace(/^Waiting/, 'Waits') : t));
+export const waitsCause = (c: Cause): Cause => mapPlain(c, (t, i) => (i === 0 ? heldBy(t) : t));
 export type Hold = { text: string; /** `text` typed: a promotion hold carries its label */ parts: Cause; approval: boolean };
 export function appHolds(item: Pick<TApp, 'app' | 'holdCauses'>, state: HomeState): Hold[] {
 	const out: Hold[] = [];
@@ -1843,7 +1843,7 @@ export function heldCauses(state: HomeState, tier?: TierKey): HeldCause[] {
 			: f?.reason === 'dependency' ? (f.provider ? `Waiting on ${f.provider}` : 'Waiting on a dependency')
 			: f?.reason === 'check' ? (f.checks?.length ? `Waiting on ${f.checks.map((c) => gateDisplayName(c, prettyOfGate(r.href, c))).join(', ')}` : 'Waiting on a check')
 			: f?.reason === 'pinned' ? 'Pinned'
-			: r.word.startsWith('Waits on') ? r.word.replace('Waits on', 'Waiting on') : 'Held by a rule';
+			: /^Held by (?!a rule)/.test(r.word) ? r.word.replace('Held by ', 'Waiting on ') : `Held by ${vf?.state === 'held-by-rule' ? (holdTitleOf(r.href, vf.first, state, r.app, r.key) === 'Gate' ? vf.first.name : holdTitleOf(r.href, vf.first, state, r.app, r.key)) : ((rawOf(r.href)?.status.gates ?? []).find((g) => g.passing === false) ? ((x) => { const t = gateDisplayName(x.name, prettyOfGate(r.href, x.name)); return t === 'Gate' ? x.name : t; })((rawOf(r.href)?.status.gates ?? []).find((g) => g.passing === false)!) : 'its gate')}`;
 		const e = out.get(cause) ?? { key: cause, cause, parts: promo ?? [cause], ...(f?.reason ? { reason: f.reason as string } : {}), places: [], rows: [], ...(win ? { window: { opens: windowOpens(win) } } : {}) };
 		e.places.push(`${r.app} · ${r.place}`);
 		e.rows.push(r);
