@@ -707,7 +707,6 @@ lib/components/new/app/AppBuilds.svelte	aria-label	Deploy … to …
 lib/components/new/app/AppBuilds.svelte	text	No details recorded for this build
 lib/components/new/app/AppBuilds.svelte	text	No place runs this app yet
 lib/components/new/app/AppDetail.svelte	code	… · Check restarted
-lib/components/new/app/AppDetail.svelte	aria-label	… context
 lib/components/new/app/AppDetail.svelte	code	(max-width: 639px)
 lib/components/new/app/AppDetail.svelte	text	All environments
 lib/components/new/app/AppDetail.svelte	code	Deploy … to ….
@@ -727,6 +726,8 @@ lib/components/new/app/PlaceRow.svelte	aria-label	… in …
 lib/components/new/app/PlaceRow.svelte	aria-label	… the deployment pipeline of … in …
 lib/components/new/app/PlaceRow.svelte	text	… Waiting for
 lib/components/new/app/PlaceRow.svelte	title	Held by the pin
+lib/components/new/AppCard.svelte	code	No releases
+lib/components/new/AppCard.svelte	code	Not deployed
 lib/components/new/ApprovalLayer.svelte	code	left:…px;width:…px;${below ?
 lib/components/new/approvals.svelte.ts	code	… … approved
 lib/components/new/approvals.svelte.ts	code	… and …
