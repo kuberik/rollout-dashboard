@@ -131,7 +131,6 @@ lib/components/ActivityRail.svelte	text	No activity yet
 lib/components/ActivityRail.svelte	text	Show … earlier deploys ›
 lib/components/ActivitySentence.svelte	code	deploy succeeded
 lib/components/ActivitySentence.svelte	aria-label	Open …
-lib/components/ActRow.svelte	aria-label	More actions
 lib/components/atoms/LeadBar.svelte	code	…h${m % 60 ?
 lib/components/atoms/LeadBar.svelte	code	Merge to first deploy …
 lib/components/atoms/LeadBar.svelte	aria-label	reached prod in …
@@ -420,6 +419,7 @@ lib/components/DeploymentChildren.svelte	text	No pods
 lib/components/DeploymentChildren.svelte	code	Not Ready
 lib/components/DeploymentPipelineCard.svelte	text	… / … steps
 lib/components/DeploymentPipelineCard.svelte	aria-label	… of traffic on the new version
+lib/components/DeploymentPipelineCard.svelte	aria-label	…{node.weight ? ` $…` : node.detail ? ` $…` : ''}: …
 lib/components/DeploymentPipelineCard.svelte	text	Deployment initiated … … at … … .
 lib/components/DeploymentPipelineCard.svelte	text	Deployment pipeline
 lib/components/DeploymentPipelineCard.svelte	code	Deployment started
@@ -1159,6 +1159,7 @@ lib/components/NextStep.svelte	code	Roll back
 lib/components/NextStep.svelte	code	See what's blocking
 lib/components/NotFound.svelte	text	Go back
 lib/components/NotFound.svelte	title	Where to look
+lib/components/OverflowMenu.svelte	code	More actions
 lib/components/PageHeader.svelte	title	Open app …
 lib/components/PartialDataNotice.svelte	code	this page
 lib/components/pin-copy.ts	code	Clear pin
@@ -2292,6 +2293,7 @@ routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	Held by rules
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	Holding … rollout … — … … … .
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	Loading releases…
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	title	Lockstep is set on … only
+routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	label	More actions
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	title	Newer builds
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	No builds yet
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	No deploys yet
@@ -2325,8 +2327,6 @@ routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	headline	This rollout 
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	This will not clear on its own.
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	title	View all apps in …
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	View logs
-routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	aria-label	View on GitHub
-routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	View on GitHub
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	Waiting for health checks
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	waiting for health checks · …
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	Waiting on …

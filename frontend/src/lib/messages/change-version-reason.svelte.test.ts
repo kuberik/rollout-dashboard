@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, test, expect, vi, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 
 /**
  * The visible reason beside a disabled "Change version": it renders only when the button is disabled
@@ -94,6 +94,9 @@ describe('the Change version reason', () => {
 				expect(el.classList.contains('sr-only'), 'said once elsewhere: the button\'s reason is for assistive tech').toBe(true);
 				expect(el.textContent).toBe('No release source: no versions to choose from');
 			}
+			/* exp/overview-film: Change version is an item of the header's "⋯" menu */
+			await fireEvent.click(c.querySelector<HTMLButtonElement>('#header-more')!);
+			await waitFor(() => expect(c.querySelector('#status-change-version-btn')).not.toBeNull());
 			const btn = [...c.querySelectorAll('button')].find((b) =>
 				/^Change version$/i.test((b.textContent ?? '').trim())
 			);
@@ -110,6 +113,8 @@ describe('the Change version reason', () => {
 		{ timeout: 30000 },
 		async () => {
 			const c = await mount(false);
+			await waitFor(() => expect(c.querySelector('#header-more')).not.toBeNull(), { timeout: 25000 });
+			await fireEvent.click(c.querySelector<HTMLButtonElement>('#header-more')!);
 			await waitFor(() => expect(c.querySelector('#status-change-version-btn')).not.toBeNull(), {
 				timeout: 25000
 			});

@@ -10,7 +10,7 @@
 	import { bakeElapsedMs, bakePaused } from '$lib/bake-hold';
 	import { formatShortDuration } from '$lib/view-models/stage-advance';
 	import StatusSpinner from './StatusSpinner.svelte';
-	import { TONE } from '$lib/view-models/state-tone';
+	import { TONE, hueInk, hueSolid, type ToneHue } from '$lib/view-models/state-tone';
 	import { smoothHeight } from '$lib/smooth-height';
 	import { steadyHeight } from '$lib/steady-height';
 	import { deployKey, isDeployInFlight, pipelineSlots } from '$lib/view-models/pipeline-card';
@@ -547,7 +547,9 @@
 
 	/** a test's state word and ink (the film's "smoke-test … Passed") */
 	const testWord = (phase: string) => (({ Succeeded: 'Passed', Failed: 'Failed', Running: 'Running', Pending: 'Pending', Skipped: 'Skipped', Cancelled: 'Cancelled' }) as Record<string, string>)[phase] ?? 'Pending';
-	const testInk = (phase: string) => (phase === 'Succeeded' ? 'text-success' : phase === 'Failed' ? 'text-danger' : phase === 'Running' ? 'text-active' : phase === 'Pending' || phase === 'Unknown' ? 'text-progress' : 'text-fg-subtle');
+	/* the ink comes from the one table (state-tone.ts); this only names the hue a test phase speaks in */
+	const TEST_HUE: Record<string, ToneHue> = { Succeeded: 'success', Failed: 'danger', Running: 'active', Pending: 'progress', Unknown: 'progress' };
+	const testInk = (phase: string) => hueInk(TEST_HUE[phase] ?? 'subtle');
 
 	const nodeTone = (status: NodeStatus) => (({ done: 'done', running: 'deploying', paused: 'checking', held: 'held', failed: 'failed', pending: 'notreached' }) as const)[status];
 
@@ -772,7 +774,7 @@
 			type="button"
 			onclick={() => select(node.id)}
 			aria-current={isSelected ? 'step' : undefined}
-			class="dpc-row relative flex min-h-12 w-full items-center gap-3 py-2 pl-5 pr-4 text-left hover:bg-hover {isSelected ? 'bg-selected' : ''}"
+			class="dpc-row relative flex min-h-12 w-full items-center gap-3 py-2 pl-4 pr-4 text-left hover:bg-hover {isSelected ? 'bg-selected' : ''}"
 			data-step={node.kind}
 			data-step-state={node.status}
 		>
@@ -783,7 +785,7 @@
 			>
 		</button>
 		{#if mobile && isSelected}
-			<div class="pb-5 pl-12 pr-4 pt-1">{@render detailPanel(node, true)}</div>
+			<div class="pb-5 pl-11 pr-4 pt-1">{@render detailPanel(node, true)}</div>
 		{/if}
 	</li>
 {/snippet}
@@ -924,12 +926,14 @@
 						<span class="t-ui-sm text-fg tabular-nums">{w.label}</span>
 					</div>
 					<div role="img" aria-label="{w.label} of traffic on the new version">
-						{@render bar(w.pct, node.status === 'failed' ? 'bg-danger-solid' : current ? 'bg-active-solid' : node.status === 'pending' ? 'bg-line-strong' : 'bg-fg-subtle')}
+						{@render bar(w.pct, node.status === 'failed' ? hueSolid('danger') : current ? hueSolid('active') : node.status === 'pending' ? 'bg-line-strong' : 'bg-fg-subtle')}
 					</div>
 				</div>
 			{/if}
-			{#if sd.hasTests && !sd.isLastStep}
-				{@render testList(sd)}
+			{@const gate = nodes.find((n) => n.kind === 'test' && n.krIndex === node.krIndex && n.stepIndex === (node.stepIndex ?? 0) - 1)}
+			{#if gate?.stageData && (sd.isCurrentStep || sd.isPastStep)}
+				<!-- AD r1-8: the tests that let traffic reach this stage (the film's "smoke-test · Passed" under Stage 2) -->
+				{@render testList(gate.stageData)}
 			{/if}
 			{#if !sd.isLastStep}
 				{@const ann = sd.kr.kruiseRollout?.metadata?.annotations || {}}
@@ -939,7 +943,7 @@
 				{@const live = sd.bakingNow && !!stepReadyAt && bakeTimeMs > 0}
 				{#if live || (bakeTimeMs > 0 && sd.isPastStep)}
 					{@const elapsed = live ? $now.getTime() - new Date(stepReadyAt).getTime() : bakeTimeMs}
-					{@render timerRow(sd.bakeFailed ? 'failed' : live ? 'checking' : 'done', 'Check', Math.min(elapsed, bakeTimeMs), bakeTimeMs, sd.bakeFailed ? 'bg-danger-solid' : live ? 'bg-progress-solid' : 'bg-success-solid', true)}
+					{@render timerRow(sd.bakeFailed ? 'failed' : live ? 'checking' : 'done', 'Check', Math.min(elapsed, bakeTimeMs), bakeTimeMs, hueSolid(sd.bakeFailed ? 'danger' : live ? 'progress' : 'success'), true)}
 				{/if}
 			{/if}
 			{#if sd.isLastStep && sd.hasTests}
@@ -985,7 +989,7 @@
 			{@const doneMs = latestEntry.bakeEndTime && latestEntry.bakeStartTime ? new Date(latestEntry.bakeEndTime).getTime() - new Date(latestEntry.bakeStartTime).getTime() : totalMs}
 			{@const elapsedMs = live ? bakeElapsedMs(latestEntry, $now) : bakeIsSucceeded ? totalMs : bakeIsFailed ? Math.min(doneMs, totalMs) : 0}
 			{@const mk = bakeIsFailed ? 'failed' : bakeIsSucceeded ? 'done' : bakeHeld ? 'held' : bakeIsInProgress ? 'checking' : 'pending'}
-			{@render timerRow(mk, 'Check timer', Math.min(elapsedMs, totalMs || elapsedMs), totalMs, bakeIsFailed ? 'bg-danger-solid' : bakeIsSucceeded ? 'bg-success-solid' : bakeHeld ? 'bg-held-solid' : 'bg-progress-solid', live || bakeIsSucceeded || bakeIsFailed || deployInFlight)}
+			{@render timerRow(mk, 'Check timer', Math.min(elapsedMs, totalMs || elapsedMs), totalMs, hueSolid(bakeIsFailed ? 'danger' : bakeIsSucceeded ? 'success' : bakeHeld ? 'held' : 'progress'), live || bakeIsSucceeded || bakeIsFailed || deployInFlight)}
 		{/if}
 	</div>
 {/snippet}
@@ -1063,7 +1067,8 @@
 		</div>
 		<div class="flex items-center gap-3">
 			{#if !isAutoSelected}
-				<button type="button" onclick={jumpToActive} class="pill">{jumpButton.label}</button>
+				<!-- AD r4-1: inside the 47px header; on a phone the active mark is the way back -->
+				<button type="button" onclick={jumpToActive} class="pill -my-1 whitespace-nowrap max-sm:hidden" data-jump-active>{jumpButton.label}</button>
 			{/if}
 			<!--
 				⛔ U-19 — `STEPS DONE`, NOT THE BARE WORD `done`. (2026-10-08.) Home's
@@ -1153,15 +1158,31 @@
 	</div>
 
 	<!-- Mobile (card under 600px): vertical stepper with inline detail -->
+	<!-- AD r3 (exp/overview-film): the phone is the film's phone frame: a horizontal stepper (16px marks on a 2px join, a short label
+	     under each), then the selected step's pane under it. A vertical list pushed Health checks below the fold (HC top y=881 at 390). -->
 	<div class="dpc-mobile">
-		<ol>
-			{#each nodes as node, idx}
-				{#if node.groupHeader}
-					{@render groupHeader(node.groupHeader)}
-				{/if}
-				{@render navRow(node, idx, true)}
+		<ol class="dpc-hstep" aria-label="Pipeline stages">
+			{#each nodes as node, idx (node.id)}
+				{@const isSelected = selectedIds.includes(node.id)}
+				<li class="dpc-hcol" class:dpc-hjoin={idx > 0 && !(hasMultipleKRs && (node.kind === 'bake' || node.firstInGroup))} class:dpc-hjoin-done={nodes[idx - 1]?.status === 'done'}>
+					<button
+						type="button"
+						onclick={() => select(node.id)}
+						aria-current={isSelected ? 'step' : undefined}
+						aria-label="{node.longLabel}{node.weight ? ` ${node.weight.label}` : node.detail ? ` ${node.detail}` : ''}: {node.statusLabel}"
+						class="dpc-hbtn {isSelected ? 'bg-selected' : 'hover:bg-hover'}"
+						data-step={node.kind}
+						data-step-state={node.status}
+					>
+						<span class="relative z-[1] inline-flex">{#key node.status}<PipeMark state={markOf(node)} pop={popIds.has(node.id)} />{/key}</span>
+						<span class="t-meta whitespace-nowrap {node.status === 'failed' ? 'text-danger' : isSelected ? 'text-fg' : 'text-fg-muted'}" data-step-label>{node.kind === 'stage' && node.weight ? node.weight.label : node.shortLabel}</span>
+					</button>
+				</li>
 			{/each}
 		</ol>
+		{#each selectedNodes as node (node.id)}
+			<div class="border-t border-line px-4 py-4" data-mobile-pane>{@render detailPanel(node, true)}</div>
+		{/each}
 	</div>
 	{#if rollbackPreview}
 		<div class="t-meta flex items-start gap-2 border-t border-line px-4 py-3 text-fg-muted" data-testid="rollback-preview">
@@ -1194,10 +1215,10 @@
 		display: block;
 	}
 
-	/* the connector: 2px through the mark column's centre (20px inset + 8px), stopping 8px short of each mark */
+	/* the connector: 2px through the mark column's centre (16px inset + 8px, the header icon's x), stopping 8px short of each mark */
 	.dpc-line {
 		position: absolute;
-		left: 27px;
+		left: 23px;
 		width: 2px;
 		background-color: var(--k-line);
 		pointer-events: none;
@@ -1215,6 +1236,40 @@
 	}
 	.dpc-mobile .dpc-line-below {
 		top: 32px;
+	}
+	/* the phone stepper: equal columns, the join drawn by each column after the first, through the marks' centre (8px pad + 8px) */
+	.dpc-hstep {
+		display: flex;
+		gap: 4px;
+		padding: 12px;
+		overflow-x: auto;
+	}
+	.dpc-hcol {
+		position: relative;
+		flex: 1 1 0;
+		min-width: 44px;
+	}
+	.dpc-hjoin::before {
+		content: '';
+		position: absolute;
+		top: 15px;
+		right: calc(50% + 12px);
+		left: calc(-50% + 12px - 4px);
+		height: 2px;
+		background-color: var(--k-line);
+	}
+	.dpc-hjoin-done::before {
+		background-color: color-mix(in oklab, var(--k-success-solid) 75%, var(--k-surface));
+	}
+	.dpc-hbtn {
+		display: flex;
+		width: 100%;
+		min-height: 52px;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		border-radius: 6px;
+		padding: 8px 2px;
 	}
 	.dpc-line-done {
 		background-color: color-mix(in oklab, var(--k-success-solid) 75%, var(--k-surface));

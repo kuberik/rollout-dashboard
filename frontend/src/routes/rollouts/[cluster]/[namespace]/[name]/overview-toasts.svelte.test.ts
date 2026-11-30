@@ -81,15 +81,30 @@ function openOverview(app = 'orders-hub', query = '?action=change-version') {
 const dlgs = () => [...document.querySelectorAll<HTMLElement>('dialog[open]')];
 const press = (root: ParentNode, re: RegExp) => [...root.querySelectorAll('button')].find((b) => re.test(b.textContent!.trim())) as HTMLButtonElement | undefined;
 
+/** the header's "⋯" trigger, focused and opened (Change version is its item) */
+const more = () => document.querySelector<HTMLButtonElement>('#header-more')!;
+async function openMore() {
+	more().focus();
+	if (more().getAttribute('aria-expanded') !== 'true') await fireEvent.click(more());
+	await new Promise((r) => setTimeout(r, 40));
+}
+
 /** The Overview's own Change version flow, confirmed, then (optionally) closed while the request runs. */
 async function deploy(closeWhileRunning: boolean, viaButton: boolean | string = false) {
 	if (viaButton) {
-		const sel = typeof viaButton === 'string' ? viaButton : '#status-change-version-btn';
 		openOverview(appUnder, '');
-		await waitFor(() => expect(document.querySelector(`${sel}:not([disabled])`)).not.toBeNull(), { timeout: 15_000 });
-		const opener = document.querySelector<HTMLButtonElement>(sel)!;
-		opener.focus();
-		await fireEvent.click(opener);
+		if (typeof viaButton === 'string') {
+			await waitFor(() => expect(document.querySelector(`${viaButton}:not([disabled])`)).not.toBeNull(), { timeout: 15_000 });
+			const opener = document.querySelector<HTMLButtonElement>(viaButton)!;
+			opener.focus();
+			await fireEvent.click(opener);
+		} else {
+			/* exp/overview-film: Change version lives in the header's "⋯" menu */
+			await waitFor(() => expect(document.querySelector('#header-more')).not.toBeNull(), { timeout: 15_000 });
+			await openMore();
+			await waitFor(() => expect(document.querySelector('#status-change-version-btn:not([disabled])')).not.toBeNull(), { timeout: 15_000 });
+			await fireEvent.click(document.querySelector<HTMLButtonElement>('#status-change-version-btn')!);
+		}
 	} else openOverview();
 	await waitFor(() => expect(dlgs().length).toBeGreaterThan(0), { timeout: 15_000 });
 	const warn = dlgs().map((d) => press(d, /^Continue$/)).find(Boolean);
@@ -138,27 +153,29 @@ describe('rollout page: the failure toast spells the place like the confirm titl
 });
 
 describe('rollout page: the header after a Change version submit', () => {
-	const opener = () => document.querySelector<HTMLButtonElement>('#status-change-version-btn')!;
+	const item = () => document.querySelector<HTMLButtonElement>('#status-change-version-btn');
 	test('a refused request clears "Deploy requested — starting" and re-enables Change version at once', async () => {
 		changeStatus = 500;
 		await deploy(false, true);
 		await waitFor(() => expect(document.body.textContent).toContain('Deploy requested — starting'), { timeout: 3000 });
 		await waitFor(() => expect(document.querySelector('[data-deploy-error]')).not.toBeNull(), { timeout: 8000 });
 		expect(document.body.textContent).not.toContain('Deploy requested — starting');
-		expect(opener().getAttribute('aria-disabled')).toBeNull();
-		// closing after the inline failure returns focus to the button as well
+		// closing after the inline failure returns focus to the "⋯" that opened it
 		await fireEvent.click(press(dlgs().find((d) => d.querySelector('[data-deploy-error]'))!, /^Cancel$/)!);
-		await waitFor(() => expect(document.activeElement).toBe(opener()), { timeout: 2000 });
+		await waitFor(() => expect(document.activeElement).toBe(more()), { timeout: 2000 });
+		await openMore();
+		expect(item()?.disabled).toBe(false);
 	}, 40_000);
-	test('closing the dialog in flight hands focus back to Change version, which stays focusable', async () => {
+	test('closing the dialog in flight hands focus back to the "⋯", which stays focusable; its Change version opens nothing meanwhile', async () => {
 		changeStatus = 500;
 		await deploy(true, true);
 		await new Promise((r) => setTimeout(r, 50));
-		expect(document.activeElement, 'focus is on the opener while the request still runs').toBe(opener());
-		expect(opener().disabled).toBe(false);
-		// pressing the busy button again opens nothing (the request is still running)
+		expect(document.activeElement, 'focus is on the opener while the request still runs').toBe(more());
+		expect(more().disabled).toBe(false);
 		const before = dlgs().length;
-		await fireEvent.click(opener());
+		await openMore();
+		expect(item()?.disabled, 'busy: the item is disabled').toBe(true);
+		await fireEvent.click(item()!);
 		await new Promise((r) => setTimeout(r, 600));
 		expect(failureToasts.items.length, 'the request has not answered yet').toBe(0);
 		expect(dlgs().length).toBe(before);
@@ -166,16 +183,18 @@ describe('rollout page: the header after a Change version submit', () => {
 });
 
 describe('rollout page: Change version while a deploy is still being picked up', () => {
-	test('pressing the busy button after a successful deploy opens nothing', async () => {
+	test('pressing the busy item while a successful deploy is picked up opens nothing', async () => {
 		changeStatus = 200;
 		await deploy(false, true);
-		await waitFor(() => expect(toastVisibility.count).toBe(1), { timeout: 8000 });
+		await waitFor(() => expect(document.body.textContent).toContain('Deploy requested — starting'), { timeout: 3000 });
+		await openMore();
 		const opener = document.querySelector<HTMLButtonElement>('#status-change-version-btn')!;
-		expect(opener.getAttribute('aria-disabled')).toBe('true');
+		expect(opener.disabled).toBe(true);
 		const before = opened.n;
 		await fireEvent.click(opener);
 		await new Promise((r) => setTimeout(r, 1200));
 		expect(opened.n, 'no dialog was opened').toBe(before);
+		await waitFor(() => expect(toastVisibility.count).toBe(1), { timeout: 8000 });
 	}, 40_000);
 });
 

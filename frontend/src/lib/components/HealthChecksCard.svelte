@@ -6,9 +6,9 @@
 	import type { HealthCheck } from '../../types';
 	import CheckStateMark from './CheckStateMark.svelte';
 	import PipeMark from './PipeMark.svelte';
+	import { hueInk, type ToneHue } from '$lib/view-models/state-tone';
 	import Card from './Card.svelte';
 	import UnavailableCard from './UnavailableCard.svelte';
-	import { CheckCircleSolid, ExclamationCircleSolid, ClockSolid, ClockArrowOutline } from 'flowbite-svelte-icons';
 	import FailureSourceRow from './FailureSourceRow.svelte';
 	import RecoveredStrip from './RecoveredStrip.svelte';
 	import { checkView, clock, type CheckVerdict, type SnapCheck } from '$lib/view-models/health-failures';
@@ -195,28 +195,15 @@
 	 * one legitimate case for `warning` yellow at header scale, unchanged
 	 * from before the migration.
 	 */
-	const HeaderIcon = $derived(
-		failedChecks.length > 0
-			? ExclamationCircleSolid
-			: pendingChecks.length > 0
-				? ClockSolid
-				: recovered.length > 0
-					? ClockArrowOutline
-					: CheckCircleSolid
-	);
-	const headerIconClass = $derived(
-		failedChecks.length > 0
-			? 'text-danger'
-			: pendingChecks.length > 0
-				? 'text-progress'
-				: 'text-success'
-	);
+	/* AD r1-7 (exp/overview-film): the header icon is neutral, as on every signed tab; the state lives in the rollup and the rows */
 
 	/** the row's one state word (film: "Healthy", "Pending") and its ink; healthy is the success word, the only hue a calm row spends */
 	/** the film's small filled marks (PipeMark): a pending check is the still amber clock, never a spinner on load */
 	const MARK = { failing: 'failed', pending: 'checking', passing: 'done' } as const;
 	const WORD: Record<CheckVerdict, string> = { failing: 'Failing', pending: 'Pending', recovered: 'Recovered', passing: 'Healthy' };
-	const WORD_INK: Record<CheckVerdict, string> = { failing: 'text-danger', pending: 'text-progress', recovered: 'text-fg-muted', passing: 'text-success' };
+	/* the ink comes from the one table (state-tone.ts `hueInk`): only the hue is named here */
+	const WORD_HUE: Record<CheckVerdict, ToneHue | null> = { failing: 'danger', pending: 'progress', recovered: null, passing: 'success' };
+	const wordInk = (v: CheckVerdict) => hueInk(WORD_HUE[v]);
 	/** what KIND of check it is (the film's middle column): the HealthCheck's `spec.class`, named */
 	const KIND: Record<string, string> = {
 		kustomization: 'Kustomization',
@@ -248,8 +235,7 @@
 	/>
 {:else if healthChecks.length > 0}
 	<Card
-		icon={HeaderIcon}
-		iconClass={headerIconClass}
+		icon={HeartOutline}
 		title="Health checks"
 		padded={false}
 		dataTour="health-checks"
@@ -287,7 +273,7 @@
 			left the row (glanceable: the word is the state); a failing row still hangs its evidence under itself, never truncated.
 			One row, one position, four looks (decided once at mount, see `order`); a state change flips word, ink and tint in one frame.
 		-->
-		<div class="p-3">
+		<div class="hc-cq p-3">
 		<ul class="hc-list" data-hc-list>
 		{#each order as key (key)}
 			{@const hc = byKey.get(key)}
@@ -302,7 +288,7 @@
 						{#if state === 'recovered'}<CheckStateMark verdict={state} />{:else}<PipeMark state={MARK[state]} />{/if}
 						<span class="t-body min-w-0 text-fg [overflow-wrap:anywhere]" data-hc-name>{displayName(hc)}</span>
 						<span class="t-meta min-w-0 text-fg-muted" data-hc-kind>{kindOf(hc)}</span>
-						<span data-testid="hc-sub" class="t-meta whitespace-nowrap {WORD_INK[state]}">{WORD[state]}</span>
+						<span data-testid="hc-sub" class="t-meta justify-self-end whitespace-nowrap {wordInk(state)}">{WORD[state]}</span>
 					</div>
 					{#if failing && !hasRows && v.message}
 						<p class="t-meta text-fg-muted pb-3 pl-11 pr-4 break-words">{v.message}</p>
@@ -345,6 +331,18 @@
 {/if}
 
 <style>
+	.hc-cq {
+		container-type: inline-size;
+	}
+	/* AD r2-N3: a narrow card (a phone) keeps every check on one line: the kind column steps out, the word stays */
+	@container (max-width: 380px) {
+		.hc-line {
+			grid-template-columns: 16px minmax(0, 1fr) auto;
+		}
+		.hc-line :global([data-hc-kind]) {
+			display: none;
+		}
+	}
 	.hc-list {
 		border: 1px solid var(--k-line);
 		border-radius: 6px;
