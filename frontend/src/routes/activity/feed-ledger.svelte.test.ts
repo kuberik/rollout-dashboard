@@ -37,6 +37,25 @@ describe('/activity ledger rows', { timeout: 30_000 }, () => {
 		expect(document.body.textContent).not.toMatch(/failed its health check|is deploying|is checking/);
 		expect(document.querySelector('[data-feed-row] [data-deploy-mark]')).toBeNull();
 	});
+	test('a failure keeps its kind as a neutral second word; a rollback is the amber dot, never the held orange', async () => {
+		stub();
+		render(WithQueryClient, { props: { component: Activity as any } });
+		await waitFor(() => expect(document.querySelectorAll('[data-feed-row]').length).toBeGreaterThan(3), { timeout: 10_000 });
+		const rows = [...document.querySelectorAll('[data-feed-row]')];
+		const failed = rows.filter((r) => r.querySelector('[data-feed-word]')?.textContent === 'Failed');
+		expect(failed.length).toBeGreaterThan(0);
+		for (const r of failed) {
+			const k = r.querySelector('[data-feed-kind]')!;
+			expect(k.textContent).toMatch(/^ ?· (health check|deploy)$/);
+			expect(k.className).not.toMatch(/text-(danger|warning|success|accent|held|progress)/);
+		}
+		for (const r of rows.filter((r) => r.querySelector('[data-feed-word]')?.textContent === 'Rolled back')) {
+			expect(r.getAttribute('data-mark')).toBe('rolledBack');
+			expect(r.querySelector('.flr-dot-rb')).toBeTruthy();
+			expect(r.querySelector('[data-wave-mark]')).toBeNull();
+		}
+		for (const r of rows.filter((r) => r.querySelector('[data-feed-word]')?.textContent !== 'Failed')) expect(r.querySelector('[data-feed-kind]')).toBeNull();
+	});
 	test('the change title comes from the build\'s own commit', async () => {
 		stub();
 		render(WithQueryClient, { props: { component: Activity as any } });

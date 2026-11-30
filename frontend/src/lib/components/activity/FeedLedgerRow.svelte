@@ -7,7 +7,7 @@
 	 * printed a coloured clause ("failed its health check" in red, "is deploying" in blue) and no hint of WHAT moved.
 	 *
 	 * ROLE: one release's deploy in the fleet feed, read on aligned tracks: mark · app · state · env · change (commit title over
-	 * build → build) · person · time · disclosure. Why not FeedRow: its tracks are mark · app · sentence, and the sentence IS the
+	 * build → build and the person) · time · disclosure. Why not FeedRow: its tracks are mark · app · sentence, and the sentence IS the
 	 * coloured clause; it also has no change title. REFERENCE: a deployments list (Vercel's: status dot + one word, commit message
 	 * over its ref, author, age) for the anatomy; the History tab's row for the title source (single-sha lookup, `buildTitle`).
 	 *
@@ -37,6 +37,7 @@
 		app,
 		href,
 		word,
+		wordKind = null,
 		mark,
 		markLabel,
 		chip = null,
@@ -58,6 +59,8 @@
 		href: string;
 		/** one neutral state word (`feedWord`) */
 		word: string;
+		/** a failure's kind, after the word in the same ink ("· health check") */
+		wordKind?: string | null;
 		mark: FeedMark;
 		/** the full phrase the word shortens, for the mark's label and the row's title */
 		markLabel: string;
@@ -115,7 +118,7 @@
 	);
 
 	const waveMark = $derived<WaveMarkModel | null>(
-		mark === 'resolved' ? null : { slices: [{ kind: mark, count: 1, share: 1, from: 0, to: 1 }], mixed: false, label: markLabel, yours: false }
+		mark === 'resolved' || mark === 'rolledBack' ? null : { slices: [{ kind: mark, count: 1, share: 1, from: 0, to: 1 }], mixed: false, label: markLabel, yours: false }
 	);
 	const ref = $derived(from && to ? `${from} → ${to}` : (to ?? ''));
 </script>
@@ -123,14 +126,14 @@
 <li class="flr tap-zone" data-feed-row data-mark={mark} title={markLabel} use:onScreen>
 	<div class="flr-in">
 		<span class="flr-mk">
-			{#if waveMark}<WaveMark mark={waveMark} />{:else}<span class="flr-dot" role="img" aria-label={markLabel}></span>{/if}
+			{#if waveMark}<WaveMark mark={waveMark} />{:else}<span class="flr-dot" class:flr-dot-rb={mark === 'rolledBack'} role="img" aria-label={markLabel}></span>{/if}
 		</span>
 		<div class="flr-id">
 			<AppGlyph name={app} size={20} />
 			<a {href} class="tap-link flr-nm">{app}</a>
 		</div>
 		<div class="flr-meta">
-			<span class="flr-word" data-feed-word>{word}</span>
+			<span class="flr-state"><span class="flr-word" data-feed-word>{word}</span>{#if wordKind}<span class="flr-kind" data-feed-kind>{` · ${wordKind}`}</span>{/if}</span>
 			<span class="flr-env">
 				{#if chip}<Chip role="env" {theme} label={chip} />{:else if envText}<span class="t-meta flr-envt">{envText}</span>{/if}
 			</span>
@@ -145,11 +148,11 @@
 			{:else if titleState === 'sha' && commit}
 				<span class="flr-title t-code-sm text-fg-subtle">{shortRevision(commit.sha)}</span>
 			{/if}
-			{#if to}<span class="flr-ref flr-ref-w t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}
+			{#if to || actor}<span class="flr-sub">
+				{#if to}<span class="flr-ref t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}
+				{#if actor}<span class="flr-who t-meta"><Avatar name={actor.name} src={actor.src} kind={actor.kind} size={16} /><span class="flr-who-n">{actor.name}</span></span>{/if}
+			</span>{/if}
 		</div>
-		<span class="flr-who t-meta">
-			{#if actor}<Avatar name={actor.name} src={actor.src} kind={actor.kind} size={16} /><span class="flr-who-n">{actor.name}</span>{/if}
-		</span>
 		<span class="flr-age t-meta">{age}</span>
 		<span class="flr-ch">
 			{#if expandable}
@@ -180,11 +183,19 @@
 	:global(.lc-rows > .flr:first-child) .flr-in { border-top: 0; }
 	.flr-mk { grid-area: mk; display: grid; place-items: center; width: 16px; }
 	.flr-dot { width: 10px; height: 10px; border-radius: 9999px; background: var(--k-fg-disabled); }
+	/* ROLLED BACK = the banners' amber (Banner.svelte, severity warning): warning-solid, and in light the banner disc's own step down
+	   (brightness .74: 1.9:1 -> 3.4:1 on white, above the 3:1 a non-text mark needs) */
+	.flr-dot-rb { background: var(--k-warning-solid); }
+	:global(html:not(.dark)) .flr-dot-rb { filter: brightness(0.74); }
+	/* CHECKING in light: the product's darker checking ink, as StatusMark's own light pie (progress-fg, 5.7:1 on white; the solid is 1.7:1) */
+	:global(html:not(.dark)) .flr-mk :global([data-kinds='checking'] path) { fill: var(--k-progress-fg); }
 	.flr-id { grid-area: id; display: flex; align-items: center; gap: 8px; min-width: 0; }
 	.flr-nm { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: -0.004em; color: var(--k-fg); overflow-wrap: anywhere; }
 	.flr-nm:hover { text-decoration: underline; }
 	.flr-meta { grid-area: meta; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
-	.flr-word { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
+	.flr-state { white-space: nowrap; }
+	.flr-word { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); }
+	.flr-kind { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--k-fg); }
 	.flr-env { display: inline-flex; align-items: center; min-width: 0; }
 	.flr-envt { color: var(--k-fg-muted); }
 	.flr-ref { color: var(--k-fg-subtle); display: inline-flex; flex-wrap: wrap; min-width: 0; }
@@ -193,8 +204,7 @@
 	.flr-change { grid-area: change; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	.flr-change:empty { display: none; }
 	.flr-title { font-size: 14px; line-height: 20px; color: var(--k-fg-muted); overflow-wrap: anywhere; }
-	.flr-ref-w { display: none; }
-	.flr-who { display: none; }
+	.flr-sub { display: none; }
 	.flr-age { grid-area: age; color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.flr-ch { grid-area: ch; display: grid; place-items: center; width: 32px; margin: -6px 0; }
 	.flr-tg { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 6px; color: var(--k-fg-subtle); }
@@ -208,27 +218,28 @@
 	/* WIDE: one row of tracks. mark | app | state | env | change (title over build → build) | person | time | chevron */
 	@container (min-width: 1040px) {
 		.flr-in {
-			/* the change track stops at 36rem (about twice a long commit title) so person and time stay one glance from it; spare width
-			   collects after the time, the chevron stays hard right (AD r5 #1: 2461px between title and time at 3840) */
-			grid-template-columns: 16px 12rem 6rem 9rem minmax(0, 36rem) 10rem 2.75rem minmax(0, 1fr) 32px;
-			grid-template-areas: 'mk id word env change who age . ch';
+			/* the change track stops at 36rem (about twice a long commit title) so the time stays one glance from it; spare width
+			   collects after the time, the chevron stays hard right (AD r5 #1: 2461px between title and time at 3840). The person sits on
+			   the change's second line beside the build (who shipped it), not in a column of its own that is empty on most rows. */
+			grid-template-columns: 16px 12rem 10.5rem 9rem minmax(0, 36rem) 2.75rem minmax(0, 1fr) 32px;
+			grid-template-areas: 'mk id word env change age . ch';
 			column-gap: 16px;
 			min-height: 56px;
 			padding: 8px 0;
 		}
 		/* the meta strip dissolves into the row's own tracks */
 		.flr-meta { display: contents; }
-		.flr-word { grid-area: word; }
+		.flr-state { grid-area: word; white-space: normal; }
 		.flr-env { grid-area: env; }
 		.flr-meta > .flr-ref, .flr-who-in { display: none; }
-		.flr-ref-w { display: inline-flex; }
+		.flr-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
 		.flr-change:empty { display: flex; }
-		.flr-who { grid-area: who; display: flex; align-items: center; gap: 6px; color: var(--k-fg-muted); min-width: 0; }
+		.flr-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); min-width: 0; }
 		.flr-who-n { overflow-wrap: anywhere; }
 		.flr-ch { margin: 0; }
 		.flr-detail { padding-left: 32px; }
 	}
 	@media (pointer: coarse) {
-		@container (min-width: 1040px) { .flr-in { grid-template-columns: 16px 12rem 6rem 9rem minmax(0, 36rem) 10rem 2.75rem minmax(0, 1fr) 44px; } }
+		@container (min-width: 1040px) { .flr-in { grid-template-columns: 16px 12rem 10.5rem 9rem minmax(0, 36rem) 2.75rem minmax(0, 1fr) 44px; } }
 	}
 </style>

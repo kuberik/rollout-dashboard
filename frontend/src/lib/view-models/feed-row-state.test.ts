@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { feedMark, feedMarkLabel, feedWord } from './feed-row-state';
+import { feedMark, feedMarkLabel, feedWord, feedWordKind } from './feed-row-state';
 import { STATE_WORD } from './app-state-word';
 import type { ActivityKind } from './activity-verb';
 
@@ -22,8 +22,11 @@ describe('feed row state (round 5: neutral word, the mark carries the colour)', 
 		expect(feedWord('rolledBack')).toBe(STATE_WORD.rolledBack);
 	});
 
-	test('a failed health check reads "Failed"; the mark label keeps the cause', () => {
+	test('a failure reads "Failed" plus its kind as a neutral second word; nothing else has one', () => {
 		expect(feedWord('failedHealthCheck')).toBe('Failed');
+		expect(feedWordKind('failedHealthCheck')).toBe('health check');
+		expect(feedWordKind('failed')).toBe('deploy');
+		for (const k of KINDS.filter((k) => k !== 'failed' && k !== 'failedHealthCheck')) expect(feedWordKind(k)).toBeNull();
 		expect(feedMarkLabel('failedHealthCheck')).toBe('Failed its health check');
 		expect(feedMarkLabel('failed')).toBe('Failed to deploy');
 	});
@@ -34,9 +37,10 @@ describe('feed row state (round 5: neutral word, the mark carries the colour)', 
 		expect(feedMark('failed', { markLive: false, recovered: false })).toBe('resolved');
 	});
 
-	test('settled deploys are the done dot; held, paused and rolled back the held dot', () => {
+	test('settled deploys are the done dot; held and paused the held dot; rolled back its own amber dot', () => {
 		for (const k of ['deployed', 'promoted', 'approved', 'pinned'] as const) expect(feedMark(k, { markLive: true, recovered: false })).toBe('done');
-		for (const k of ['held', 'paused', 'rolledBack'] as const) expect(feedMark(k, { markLive: true, recovered: false })).toBe('held');
+		for (const k of ['held', 'paused'] as const) expect(feedMark(k, { markLive: true, recovered: false })).toBe('held');
+		expect(feedMark('rolledBack', { markLive: true, recovered: false })).toBe('rolledBack');
 		expect(feedMark('deploying', { markLive: true, recovered: false })).toBe('deploying');
 		expect(feedMark('checking', { markLive: true, recovered: false })).toBe('checking');
 	});

@@ -63,7 +63,7 @@
 	type RollbackAct = Extract<DeployAct, { kind: 'rollback' }>;
 	import ActivityChart, { type ActivityBucket } from '$lib/components/charts/ActivityChart.svelte';
 	import FeedLedgerRow from '$lib/components/activity/FeedLedgerRow.svelte';
-	import { feedWord, feedMark, feedMarkLabel } from '$lib/view-models/feed-row-state';
+	import { feedWord, feedWordKind, feedMark, feedMarkLabel } from '$lib/view-models/feed-row-state';
 	import { githubOwnerRepo, repoKeyFor } from '$lib/version-utils';
 	import { fetchGithubStatus, githubStatusQueryKey } from '$lib/api/github';
 	import ListCard from '$lib/components/new/ListCard.svelte';
@@ -1424,6 +1424,7 @@
 													app={group.displayName}
 													href={group.href}
 													word={feedWord(kind)}
+													wordKind={feedWordKind(kind)}
 													mark={feedMark(kind, { markLive, recovered: checksKnown && rowIsRecovered(group.members, isHeadRecovered) })}
 													markLabel={feedMarkLabel(kind)}
 													chip={single ? group.envText || null : null}

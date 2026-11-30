@@ -5,12 +5,13 @@
  * only the mark carries hue.
  *
  * Words: the in-flight / held / rolled-back words are `app-state-word.ts`'s STATE_WORD (one word per state, every surface). An event
- * that finished reads its past tense: Deployed, Promoted, Failed, Approved, Pinned. A failed health check reads "Failed"; the cause
- * (health check vs deploy) moves to the mark's label (`feedMarkLabel`) and the row's details.
+ * that finished reads its past tense: Deployed, Promoted, Failed, Approved, Pinned. A failure keeps its kind as a neutral second word
+ * in the same ink ("Failed · health check", "Failed · deploy", `feedWordKind`), never a coloured clause.
  *
  * Marks: done = the success dot, a deploy that settled. Failing now = the danger disc; a current failure whose checks are OK again =
  * the danger ring (`recovered`); a superseded failure = the gray resolved dot (history, not alarm). Deploying / checking keep their
- * own dots, held / paused / rolled back the held amber (STATE_WORD's held role).
+ * own dots, held / paused the held orange. Rolled back is AMBER (the banners' warning amber, standing rule: "Rolled back" is never the
+ * held orange and never success), so it has its own mark key.
  */
 import { STATE_WORD } from './app-state-word';
 import { activityVerb, type ActivityKind } from './activity-verb';
@@ -33,7 +34,12 @@ const WORD: Record<ActivityKind, string> = {
 /** the row's one state word, neutral ink */
 export const feedWord = (kind: ActivityKind): string => WORD[kind];
 
-export type FeedMark = MarkKind | 'resolved';
+/** a failure's kind, printed after the word in the same ink ("Failed · health check"); null for every other state */
+export const feedWordKind = (kind: ActivityKind): string | null =>
+	kind === 'failedHealthCheck' ? 'health check' : kind === 'failed' ? 'deploy' : null;
+
+/** `resolved` = a superseded failure (gray dot); `rolledBack` = the banners' amber dot */
+export type FeedMark = MarkKind | 'resolved' | 'rolledBack';
 
 /**
  * The row's mark. `markLive`: the failure is still the rollout's current state (else it is superseded: resolved gray).
@@ -49,9 +55,10 @@ export function feedMark(kind: ActivityKind, opts: { markLive: boolean; recovere
 			return 'deploying';
 		case 'checking':
 			return 'checking';
+		case 'rolledBack':
+			return 'rolledBack';
 		case 'paused':
 		case 'held':
-		case 'rolledBack':
 			return 'held';
 		default:
 			return 'done';

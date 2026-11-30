@@ -1701,6 +1701,7 @@ lib/view-models/env-rank.ts	code	…'s distance from the newest build cannot be 
 lib/view-models/failure-actions.ts	code	Open logs
 lib/view-models/failure-actions.ts	code	Roll back
 lib/view-models/failure-text.ts	code	Failed to retry
+lib/view-models/feed-row-state.ts	code	health check
 lib/view-models/fleet-facts.ts	code	, incl. …
 lib/view-models/fleet-facts.ts	code	… · … in environments · … without
 lib/view-models/fleet-facts.ts	code	… app…
