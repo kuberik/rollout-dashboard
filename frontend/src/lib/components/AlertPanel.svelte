@@ -830,7 +830,7 @@
 							-->
 							<p class="ap-change t-meta mt-1 min-w-0 overflow-hidden text-fg-subtle" data-ap-change>
 								<!-- ONE WRAPPED LINE (shared-fix 2026-11-30): build · title ref | author flows as inline text, so the title wraps under the build, never into a column of its own. -->
-								<span class="-ml-[17px] block w-[calc(100%+17px)] min-w-0 [overflow-wrap:anywhere]"><span class="pl-[17px]">{#if change.build}<span class="t-code whitespace-nowrap text-fg-muted" data-ap-build>{change.build}</span><span aria-hidden="true">{' \u00b7 '}</span>{/if}<span data-ap-title data-ap-change-title>{change.title}</span>{#if change.ref}{' '}<span class="t-code-sm whitespace-nowrap">{change.ref}</span>{/if}</span>{#if change.person}{' '}<span class="ml-2 inline-flex items-center gap-1.5 whitespace-nowrap border-l border-line-strong pl-2 align-middle" data-ap-author>
+								<span class="block min-w-0 [overflow-wrap:anywhere]"><span>{#if change.build}<span class="t-code whitespace-nowrap text-fg-muted" data-ap-build>{change.build}</span><span aria-hidden="true">{' \u00b7 '}</span>{/if}<span data-ap-title data-ap-change-title>{change.title}</span>{#if change.ref}{' '}<span class="t-code-sm whitespace-nowrap">{change.ref}</span>{/if}</span>{#if change.person}{' '}<span class="ml-2 inline-flex items-center gap-1.5 whitespace-nowrap border-l border-line-strong pl-2 align-middle" data-ap-author>
 									{#if !change.you}<Avatar name={change.person} src={change.src ?? null} size={16} />{/if}{change.you ? 'you' : change.person}
 								</span>{/if}</span>
 							</p>
