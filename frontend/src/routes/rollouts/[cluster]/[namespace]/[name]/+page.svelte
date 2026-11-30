@@ -48,7 +48,6 @@
 	import {
 		CodePullRequestSolid,
 		UndoOutline,
-		BanOutline,
 		EditOutline,
 		CheckCircleSolid,
 		ExclamationCircleSolid,
@@ -59,6 +58,8 @@
 		ClockArrowOutline,
 		PlaySolid,
 		RefreshOutline,
+		ClipboardCleanOutline,
+		CheckOutline,
 		CalendarWeekSolid,
 		ChevronDownOutline,
 		ChevronUpOutline,
@@ -735,6 +736,20 @@
 	/** the last issue shown, kept while the banner collapses out: its message is a snippet of THIS page, and AlertPanel freezes props, not snippets */
 	let readyLast: ReadyIssue | null = null;
 	const readyShown = $derived.by(() => (readyBanner ? (readyLast = readyBanner) : readyLast));
+	/* ONE ACTION ONCE PER PAGE (design language 15): while the pin banner offers Clear pin, the header does not */
+	const bannerOffersClearPin = $derived(!!blockStory.pinnedTo && !rolledBack && canModify);
+	/* DEPLOY REFUSED, the one real action: the conflicting field's path on the clipboard, for the other writer's manifest (the dashboard has no page for that object, so there is nowhere to navigate to) */
+	let fieldCopied = $state(false);
+	const copyFieldAct = $derived(
+		readyShown?.conflict
+			? { label: fieldCopied ? 'Copied' : 'Copy field path', icon: fieldCopied ? CheckOutline : ClipboardCleanOutline, key: 'copy-field-path', id: 'ready-copy-field', onclick: () => {
+					/* the label flips at once: the clipboard answer only matters when it fails, and then there is nothing to copy from here */
+					try { void Promise.resolve(navigator.clipboard?.writeText(readyShown!.conflict!.path)).catch(() => {}); } catch { /* no clipboard */ }
+					fieldCopied = true;
+					setTimeout(() => (fieldCopied = false), 2000);
+				} }
+			: undefined
+	);
 
 	// The gates the held banner names, frozen while it collapses out: its
 	// action slot is a snippet of THIS page, so without this it would read
@@ -3074,7 +3089,7 @@
 					<!-- exp/overview-film (landing thread, 2026-11-29): Roll back is the header's only visible action; View on GitHub, Clear pin
 					     and Change version live in the "⋯" menu (OverflowMenu, the banners' menu with its keyboard). Order: the act, then the link. -->
 					{@const headerMore = [
-						...((canModify || !permissionsKnown) && rollout.spec?.wantedVersion && !isPinnedVersionCustom
+						...((canModify || !permissionsKnown) && rollout.spec?.wantedVersion && !isPinnedVersionCustom && !bannerOffersClearPin
 							? [{ label: 'Clear pin', key: 'clear-pin', disabled: !permissionsKnown || !isDashboardManagingWantedVersion || !!pendingAction, title: isDashboardManagingWantedVersion ? undefined : WANTED_VERSION_OWNED_CLEAR_REASON, describedBy: isDashboardManagingWantedVersion ? undefined : 'owned-clear-reason', onclick: () => { if (!pendingAction) showClearPinModal = true; } }]
 							: []),
 						...(canModify || !permissionsKnown
@@ -3334,7 +3349,7 @@
 					<PartialDataNotice class="mb-4" errors={myClusterErrors} subject="this rollout" onRetry={() => fleetListQuery.refetch()} isRetrying={fleetListQuery.isFetching} />
 				{/if}
 				<!-- ══ READY=FALSE (deploy refused / not ready) ══ — first in the stack; see `readyBanner`. `open`, not `{#if}`: it collapses out when the next deploy succeeds. -->
-				<!-- Q1L report banner (CalmBanner): the title, ONE short sentence naming the other writer and the field, the next step, the reason code,
+				<!-- report banner (Banner): the title, ONE short sentence naming the other writer and the field, the next step, the reason code,
 				     the controller's hint and the age behind Details (owner glanceable-UI rule, 2026-11-26/27). -->
 				<Banner
 					open={!!readyBanner}
@@ -3342,6 +3357,7 @@
 					title={readyBanner?.title ?? 'Deploy refused'}
 					line={readyShown ? readyLine(readyShown) : undefined}
 					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact) : undefined}
+					secondary={copyFieldAct}
 					dataTour="ready-banner"
 				/>
 				{#if blockStory.pinnedTo}

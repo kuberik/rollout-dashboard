@@ -33,7 +33,7 @@
 	import { failureActs } from '$lib/view-models/failure-actions';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
-	import { UndoOutline, GithubSolid, PlaySolid, CheckOutline } from 'flowbite-svelte-icons';
+	import { UndoOutline, GithubSolid, RefreshOutline, CheckOutline } from 'flowbite-svelte-icons';
 	import HoldingCard from '../HoldingCard.svelte';
 	import ChangeStrip from './ChangeStrip.svelte';
 	import ChangeCard from './ChangeCard.svelte';
@@ -91,7 +91,7 @@
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): Retry leads for a recovered failure, so it is the phone row's one visible action, not an entry behind "⋯" */
 	const failActs = $derived(failureActs<Act>(!!lead?.row?.failure?.recovered, {
 		rollback: backHref ? (rollbackOwnedReason(backHref) ? { label: 'Roll back', icon: UndoOutline, key: 'rollback', disabled: true, title: rollbackOwnedReason(backHref)! } : { label: 'Roll back', href: backHref, icon: UndoOutline, key: 'rollback' }) : null,
-		retry: lead ? { label: 'Retry', href: retryActionHref(lead.href), icon: PlaySolid, iconClass: 'h-5 w-5', key: 'retry' } : null,
+		retry: lead ? { label: 'Retry', href: retryActionHref(lead.href), icon: RefreshOutline, key: 'retry' } : null,
 		rest: lead ? [{ label: 'Open rollout', href: lead.href, quiet: true, key: 'open-rollout' }] : []
 	}));
 </script>
