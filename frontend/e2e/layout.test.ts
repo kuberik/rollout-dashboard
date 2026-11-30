@@ -14,6 +14,8 @@ import { test, expect, type Page } from '@playwright/test';
  * 3840 (a fixed child fails) and everything inside them is still checked (a list inside a section stays one column).
  *
  * A legitimate canvas or card grid opts out in MARKUP: `data-layout="canvas"` (a drawing with its own geometry: graph, timeline, log pane) or
+ * A compact node inside a sections container (e.g. a pipeline stage with nothing to list) is marked `data-layout-node` and is not required to grow;
+ * the other sections still are.
  * `data-layout="grid"` (a grid of independent cards, each its own object, not one list split in two), with a comment saying why.
  * Everything inside such an element is skipped.
  *
@@ -46,7 +48,7 @@ async function measure(page: Page): Promise<Measure> {
 		for (const el of Array.from(main.querySelectorAll('[data-layout=sections]'))) {
 			if (!visible(el)) continue;
 			const cw = el.getBoundingClientRect().width;
-			for (const k of Array.from(el.children)) if (visible(k)) sections.push({ key: keyOf(k), w: k.getBoundingClientRect().width, cw, tag: k.tagName.toLowerCase(), label: labelOf(k) });
+			for (const k of Array.from(el.children)) if (visible(k) && !k.hasAttribute('data-layout-node')) sections.push({ key: keyOf(k), w: k.getBoundingClientRect().width, cw, tag: k.tagName.toLowerCase(), label: labelOf(k) });
 		}
 		const cols: Col[] = [];
 		for (const el of Array.from(main.querySelectorAll('*'))) {

@@ -65,7 +65,8 @@
 				<!-- data-layout="sections": each column is its own environment (a section), sharing the width fluidly; no list is split -->
 				<ol class="pipe pipe-{mode}" style="--tracks:{tracks}" data-layout="sections">
 					{#each P.stages as st, i (st.tier)}
-						<li class="stage" class:stage-stack={mode === 'prod' && st.tier === 'prod'} style="--span:{span(st)}" data-stage={st.tier}>
+						<!-- data-layout-node: a stage with nothing to look at is a compact node on the line (as wide as its chip), not a column; the free width goes to the stages that list apps -->
+						<li class="stage" class:stage-stack={mode === 'prod' && st.tier === 'prod'} style="--span:{span(st)}" data-stage={st.tier} data-layout-node={st.cols.every((c) => !c.look.length) ? '' : undefined}>
 							<div class="stage-h" class:stage-last={i === P.stages.length - 1}>
 								<a class="stage-chip" href={href(st.href)} aria-label="Open {st.tier}"><Chip role="env" theme={envTheme(st.tier)} label={st.tier} wide /></a>
 								<span class="stage-rule" aria-hidden="true"></span>
