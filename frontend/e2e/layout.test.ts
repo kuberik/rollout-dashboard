@@ -189,7 +189,7 @@ test('fixture (fail): one list split into columns', async ({ page }) => {
 	expect((await fixture(page, html)).join('\n')).toMatch(/splits into 2 columns/);
 });
 
-type Spec = { name: string; owner?: string; knownRail1440?: string; url: (page: Page) => Promise<string | null> };
+type Spec = { name: string; owner?: string; url: (page: Page) => Promise<string | null> };
 const fixed = (name: string, url: string, owner?: string): Spec => ({ name, owner, url: async () => url });
 const linked = (name: string, from: string, sel: string, not?: RegExp, suffix = '', owner?: string): Spec => ({
 	name,
@@ -209,9 +209,6 @@ const namespace: Spec = {
 };
 const rollout = (tab: string): Spec => ({
 	name: `rollout ${tab || 'overview'}`,
-	// KNOWN RAIL (found by rule 4, 2026-11-30): the rollout Overview's `.ov-split` main + side column (677 / 452px at 1440). Not this lane's page; remove the
-	// exemption when that page drops its rail (the test then holds it to rule 4).
-	knownRail1440: tab === '' ? 'ov-split' : undefined,
 	url: async (page) => {
 		const h = await first(page, '/rollouts', 'a[href^="/rollouts/"]', /^\/rollouts\/?$/);
 		return h ? h.split('/').slice(0, 5).join('/') + tab : null;
@@ -249,7 +246,7 @@ for (const spec of SPECS) {
 			await settle(page);
 			m.set(w, await measure(page));
 		}
-		const failures = violations(m).filter((f) => !(spec.knownRail1440 && f.startsWith('side column at 1440') && f.includes(spec.knownRail1440)));
+		const failures = violations(m);
 		expect(Array.from(new Set(failures)), `${spec.name} (${url}): layout rule violations (opt out a real canvas/card grid with data-layout in markup)`).toEqual([]);
 	});
 }

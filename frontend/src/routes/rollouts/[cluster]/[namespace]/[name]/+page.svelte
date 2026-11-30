@@ -2759,7 +2759,8 @@
 				<span class="skel-block h-5 w-16"></span>
 			</div>
 			<div class="ov-split-cq">
-				<div class="ov-split flex flex-col gap-4">
+				<!-- data-layout="sections": the pipeline and its checks/resources column are ONE object (as in the film), two panes that both grow (3fr / 2fr), not a rail -->
+					<div class="ov-split flex flex-col gap-4" data-layout="sections">
 					<div class="flex flex-col gap-4">
 						<!-- The hero status card — same shell as the real markup a
 						     few hundred lines below (`rounded-md`/`border-line`/
@@ -3824,7 +3825,8 @@
 					its one child and the actual grid.
 				-->
 				<div class="ov-split-cq">
-					<div class="ov-split flex flex-col gap-4">
+					<!-- data-layout="sections": the pipeline and its checks/resources column are ONE object (as in the film), two panes that both grow (3fr / 2fr), not a rail -->
+					<div class="ov-split flex flex-col gap-4" data-layout="sections">
 						<div class="flex flex-col gap-4">
 							<!--
 							⭐ THE HERO STAYS A HERO, AND THAT MEANS NO HEADER BAR.
@@ -4877,7 +4879,8 @@
 					{/snippet}
 				</PageHeader>
 				<div class="ov-split-cq">
-					<div class="ov-split flex flex-col gap-4">
+					<!-- data-layout="sections": the pipeline and its checks/resources column are ONE object (as in the film), two panes that both grow (3fr / 2fr), not a rail -->
+					<div class="ov-split flex flex-col gap-4" data-layout="sections">
 						<Card icon={ClockOutline} title="Deployment pipeline" padded={false}>
 							<div class="flex flex-col items-start gap-1 px-4 py-6">
 								<ClockOutline class="text-fg-disabled mb-1 h-5 w-5" aria-hidden="true" />
