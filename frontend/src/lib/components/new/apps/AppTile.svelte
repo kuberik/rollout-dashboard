@@ -61,11 +61,12 @@
 
 	/** the word's mark, in the state's solid (a recovered failure is the hollow ring: it was a failure, it is not one now) */
 	const markSolid = $derived(toneSolid(word.state === 'failed' && word.recovered ? 'recovered' : word.state));
+	const BADGED = new Set<string>(['held', 'paused', 'approval', 'failed', 'stuck', 'checking']);
 	const markHollow = $derived(word.state === 'failed' && !!word.recovered);
 	const label = $derived(`${app}: ${word.word}`);
 </script>
 
-{#snippet wmark()}{#if mark}{#if word.state === 'paused' || word.state === 'held' || word.state === 'approval'}<!-- held and paused draw the strip's own badge (WaveMark): one shape in the header and in the strip --><span class="apt-mark-badge" aria-hidden="true" data-apt-mark={word.state}><WaveMark mark={waveMark([{ state: /^rolled/i.test(word.word) ? 'rolledBack' : word.state }])} /></span>{:else}<span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark={word.state}></span>{/if}{/if}{/snippet}
+{#snippet wmark()}{#if mark}{#if BADGED.has(word.state)}<!-- held and paused draw the strip's own badge (WaveMark): one shape in the header and in the strip --><span class="apt-mark-badge" aria-hidden="true" data-apt-mark={word.state}><WaveMark mark={waveMark([{ state: /^rolled/i.test(word.word) ? 'rolledBack' : (word.state as 'held'), recovered: word.state === 'failed' && !!word.recovered }])} /></span>{:else}<span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark={word.state}></span>{/if}{/if}{/snippet}
 
 {#snippet strip()}
 	<div class="apt-strip" data-apt-strip><PromotionLane {lane} {hrefFor} sites film {recovered} {rolledBack} /></div>

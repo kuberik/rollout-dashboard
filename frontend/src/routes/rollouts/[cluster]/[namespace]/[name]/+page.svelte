@@ -4157,7 +4157,7 @@
 																: contractHoldErrored
 																	? 'none'
 																	: contractHoldUnknown
-																		? 'checking'
+																		? 'behind'
 																		: candidateIndex === 0
 																			? 'newest'
 																			: 'behind'}

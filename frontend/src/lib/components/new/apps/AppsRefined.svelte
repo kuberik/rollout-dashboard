@@ -74,6 +74,7 @@
 	const href = (app: string) => `/apps/${encodeURIComponent(app)}`;
 	const label = (t: RefinedApp) => `${t.app}: ${t.word.word}`;
 	const solid = (t: RefinedApp) => toneSolid(t.word.state === 'failed' && t.word.recovered ? 'recovered' : t.word.state);
+	const BADGED = new Set<string>(['held', 'paused', 'approval', 'failed', 'stuck', 'checking']);
 	/** the first section on the page carries the Service map link (f3's rule) */
 	const first = $derived(P.failing.length ? 'failing' : P.moving.length ? 'moving' : P.held.length ? 'held' : 'rest');
 
@@ -125,7 +126,7 @@
 {#snippet mark(t: RefinedApp, ring = false)}
 	<!-- held, paused and rolled back draw the strip's own badges (WaveMark), so a row and its strip say it in one shape: pause bars / back arrow -->
 	{#if ring}<span class="ar-rb" aria-hidden="true" data-ar-mark="ring"><WaveMark mark={waveMark([{ state: 'rolledBack' }])} /></span>
-	{:else if t.word.state === 'paused' || t.word.state === 'held' || t.word.state === 'approval'}<span class="ar-rb" aria-hidden="true" data-ar-mark={t.word.state}><WaveMark mark={waveMark([{ state: t.word.state }])} /></span>
+	{:else if BADGED.has(t.word.state)}<span class="ar-rb" aria-hidden="true" data-ar-mark={t.word.state}><WaveMark mark={waveMark([{ state: t.word.state as 'held', recovered: t.word.state === 'failed' && !!t.word.recovered }])} /></span>
 	{:else}<span class="ar-mark" class:ar-ring={ring} style="--ar-mark: {solid(t)}" aria-hidden="true" data-ar-mark={ring ? 'ring' : t.word.state}></span>{/if}
 {/snippet}
 
