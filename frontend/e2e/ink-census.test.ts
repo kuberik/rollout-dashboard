@@ -7,7 +7,7 @@ import { censusInPage, THRESHOLD } from './ink-census-lib.mjs';
  * No text node in the header or <main> may have a computed colour with OKLCH chroma above THRESHOLD (0.03). State words, causes, reasons, counts and links are
  * neutral ink (text-fg / text-fg-muted); colour lives only on the small state mark (not text), env badges and app glyphs. The two exemptions are marked in markup,
  * with their reason: data-ink="badge" (an env badge: identity tint, never state) and data-ink="glyph" (an app glyph's monogram: identity colour).
- * /environments is owned by another lane and is not walked here. /apps (f3) and /apps?opt=f3b are walked (round 8).
+ * /environments is owned by another lane and is not walked here. /apps (f3), /apps?opt=f3b and ?opt=f3c are walked (round 8).
  */
 async function settle(page: Page) {
 	await page.waitForSelector('main', { state: 'visible', timeout: 30_000 });
@@ -29,7 +29,7 @@ test('no coloured text on any page (both themes, 1440)', async ({ page }) => {
 	const ch = (await first(page, '/changes', 'a[href^="/changes/"]', /^\/changes\/?$/))!;
 	const env = (await first(page, '/environments', 'a[href^="/envs/"]'))!;
 	const routes: Record<string, string> = {
-		home: '/', 'home h1': '/?opt=h1', 'home h2': '/?opt=h2', 'home h3': '/?opt=h3', apps: '/apps', 'apps f3b': '/apps?opt=f3b', rollouts: '/rollouts', 'rollout overview': ro, 'rollout gates': ro + '/gates', 'rollout history': ro + '/history', 'rollout logs': ro + '/logs',
+		home: '/', 'home h1': '/?opt=h1', 'home h2': '/?opt=h2', 'home h3': '/?opt=h3', apps: '/apps', 'apps f3b': '/apps?opt=f3b', 'apps f3c': '/apps?opt=f3c', rollouts: '/rollouts', 'rollout overview': ro, 'rollout gates': ro + '/gates', 'rollout history': ro + '/history', 'rollout logs': ro + '/logs',
 		'app overview': app, 'app progress': app + '/progress', dependencies: '/dependencies', activity: '/activity', changes: '/changes', 'change page': ch,
 		'env page': env, namespace: '/namespaces/' + ro.split('/')[3], 'envs/prod': '/envs/prod'
 	};
