@@ -73,7 +73,7 @@
 							</div>
 						{/if}
 					</li>
-					{#each s.places as p (p.href)}{@const v = view(p)}<PlaceRow row={v.row} place={p} pinned={v.pinned} note={noReleasesAt(p.href) ? null : placeNote(s, p)} noReleases={noReleasesAt(p.href)?.label ?? null} wait={ledgerWait(p, places, occupied)} approve={v.approve} open={v.open} {nested} toggle={v.toggle} {hs} slipAction={v.slipAction} {film} />{/each}
+					{#each s.places as p (p.href)}{@const v = view(p)}<PlaceRow row={v.row} place={p} pinned={v.pinned} note={film || noReleasesAt(p.href) ? null : placeNote(s, p)} noReleases={noReleasesAt(p.href)?.label ?? null} wait={ledgerWait(p, places, occupied)} approve={v.approve} open={v.open} {nested} toggle={v.toggle} {hs} slipAction={v.slipAction} {film} />{/each}
 				{/if}
 			{/each}
 		</ul>
