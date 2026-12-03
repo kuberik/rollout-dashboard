@@ -69,12 +69,12 @@ export function holdKindIndex(causes: readonly { reason?: string; window?: unkno
  * APPS ROUND 6 OPTIONS (owner 2026-12-03: "apps page kinda looks good ... maybe some of the colouring could be improved or ordering").
  * Three candidate orders behind `?opt=c1|c2|c3`; the default page keeps `bandApps` above until Luka picks. Same three bands, same words
  * (app-state-word.ts); only the order inside each band changes.
- *   c1 strict urgency  failing (longest first) -> Rolled back -> Waiting -> Held -> Paused (longest held first) -> Deploying -> Checking
+ *   c1 strict urgency  failing (longest first) -> Waiting -> Held -> Paused -> Rolled back (longest first) -> Deploying -> Checking
  *                      (the place nearest users first: prod, staging, dev) -> at rest by name, never-released apps last
  *   c2 by cause / tier failing by the tier it fails in (prod first) -> the held family grouped by its cause (largest group first) -> in flight
  *                      by target tier -> at rest by how far the app reaches (in prod, staging, dev, no releases)
  *   c3 by recency      failing longest first -> held family (Waiting, Held, Paused, Rolled back) longest first -> in flight newest start first
- *                      -> at rest most recent deploy first
+ *                      (Deploying before Checking) -> at rest most recent deploy first, never-released apps (no deploy, no age) last
  */
 export type OrderOpt = 'c1' | 'c2' | 'c3';
 export const ORDER_OPTS: readonly OrderOpt[] = ['c1', 'c2', 'c3'];
@@ -86,7 +86,8 @@ const older = (a: string | null, b: string | null) => (a ?? '￿').localeCompare
 const newer = (a: string | null, b: string | null) => (b ?? '').localeCompare(a ?? '');
 const byName = (a: OrderFacts, b: OrderFacts) => a.app.localeCompare(b.app);
 const rankIn = (order: readonly StateKey[]) => (w: string) => { const i = order.indexOf(keyOfWord(w)); return i < 0 ? order.length : i; };
-const C1: StateKey[] = ['rolledBack', 'approval', 'held', 'paused', 'deploying', 'checking'];
+/* AD r6 R6-DES-5: a rollback is already resolved (its strip is green), so it closes the held family instead of leading the section */
+const C1: StateKey[] = ['approval', 'held', 'paused', 'rolledBack', 'deploying', 'checking'];
 const HELD_FAMILY = new Set<StateKey>(['approval', 'held', 'paused', 'rolledBack']);
 const C3: StateKey[] = ['approval', 'held', 'paused', 'rolledBack', 'deploying', 'checking'];
 const live = (w: string) => Number(w === 'Failed');
@@ -108,7 +109,7 @@ export function orderBands<T>(b: Record<Band, T[]>, opt: OrderOpt, factsOf: (t: 
 	} else {
 		const r = rankIn(C3);
 		active = sort(b.active, (x, y) => Number(!HELD_FAMILY.has(keyOfWord(x.word))) - Number(!HELD_FAMILY.has(keyOfWord(y.word))) ||
-			(HELD_FAMILY.has(keyOfWord(x.word)) ? r(x.word) - r(y.word) || older(x.since, y.since) : newer(x.since, y.since)) || byName(x, y));
+			r(x.word) - r(y.word) || (HELD_FAMILY.has(keyOfWord(x.word)) ? older(x.since, y.since) : newer(x.since, y.since)) || byName(x, y));
 	}
 	const rest = opt === 'c1' ? sort(b.rest, (x, y) => Number(x.reach === 9) - Number(y.reach === 9) || byName(x, y))
 		: opt === 'c2' ? sort(b.rest, (x, y) => x.reach - y.reach || byName(x, y))

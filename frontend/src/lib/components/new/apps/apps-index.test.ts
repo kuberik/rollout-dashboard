@@ -83,10 +83,10 @@ describe('round 6 order options (?opt=c1|c2|c3)', () => {
 	const by = new Map(F.map((f) => [f.app, f]));
 	const b = bandApps(F, (f) => f.word);
 	const names = (o: ReturnType<typeof orderBands<OrderFacts>>) => ({ failing: o.failing.map((f) => f.app), active: o.active.map((f) => f.app), rest: o.rest.map((f) => f.app) });
-	test('c1 strict urgency: longest failing first, rolled back leads the held family, in flight nearest users first, never-released last', () => {
+	test('c1 strict urgency: longest failing first, the held family longest first with the (resolved) rollback last, in flight nearest users first, never-released last', () => {
 		expect(names(orderBands(b, 'c1', (f) => by.get(f.app)!))).toEqual({
 			failing: ['f-old', 'f-new', 'f-rec'],
-			active: ['rb', 'h-svc', 'h-bh2', 'h-bh1', 'p', 'd-prod', 'd-dev', 'chk'],
+			active: ['h-svc', 'h-bh2', 'h-bh1', 'p', 'rb', 'd-prod', 'd-dev', 'chk'],
 			rest: ['r-a', 'r-b', 'r-c', 'r-none']
 		});
 	});
@@ -97,10 +97,10 @@ describe('round 6 order options (?opt=c1|c2|c3)', () => {
 			rest: ['r-b', 'r-c', 'r-a', 'r-none']
 		});
 	});
-	test('c3 by recency: held family longest first, in flight newest first, at rest most recent deploy first', () => {
+	test('c3 by recency: held family longest first, in flight by state then newest first, at rest most recent deploy first', () => {
 		expect(names(orderBands(b, 'c3', (f) => by.get(f.app)!))).toEqual({
 			failing: ['f-old', 'f-new', 'f-rec'],
-			active: ['h-svc', 'h-bh2', 'h-bh1', 'p', 'rb', 'd-dev', 'chk', 'd-prod'],
+			active: ['h-svc', 'h-bh2', 'h-bh1', 'p', 'rb', 'd-dev', 'd-prod', 'chk'],
 			rest: ['r-c', 'r-b', 'r-a', 'r-none']
 		});
 	});

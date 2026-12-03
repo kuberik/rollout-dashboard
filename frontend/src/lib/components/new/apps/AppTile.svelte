@@ -85,6 +85,8 @@
 	const ink = $derived(word.state === 'failed' && word.recovered ? toneInk('recovered') : calm ? 'text-fg-muted' : toneInk(word.state));
 	const since = $derived(failure?.since ? formatTimeAgoCompact(failure.since) : null);
 	const label = $derived(`${app}: ${word.word}`);
+	/** AD r6 R6-DES-7: an app that never released has no deploy, so c3's "most recent deploy" age is not printed for it (its rows sink below the dated ones) */
+	const calmNone = $derived(word.state === 'none');
 </script>
 
 {#snippet strip()}
@@ -118,7 +120,7 @@
 		<span class="apt-id"><AppGlyph name={app} size={20} />{@render name('apt-name-row')}</span>
 		{@render strip()}
 		<!-- c3 orders the calm list by most recent deploy: the row shows that key, or the order reads as random -->
-		<span class="apt-run" data-apt-build>{build ?? ''}{#if tone === 'c3' && ago}<span class="apt-ago" data-apt-ago>{' · '}{ago}</span>{/if}</span>
+		<span class="apt-run" data-apt-build>{build ?? ''}{#if tone === 'c3' && ago && !calmNone}<span class="apt-ago" data-apt-ago>{' · '}{ago}</span>{/if}</span>
 	</li>
 {:else if kind === 'tile'}
 	<li class="apt apt-box apt-tile tap-zone" data-app-card={app} data-app-word={word.word} data-apt-kind="tile">
@@ -320,6 +322,10 @@
 	.apt-tone-c1.apt-hero, .apt-tone-c2.apt-hero, :global(.dark) .apt-tone-c1.apt-hero, :global(.dark) .apt-tone-c2.apt-hero { background: var(--k-surface); }
 	.apt-tone-c1 .apt-hero-foot, .apt-tone-c2 .apt-hero-foot { border-top-color: color-mix(in oklab, var(--k-line) 72%, transparent); }
 	.apt-tone-c2.apt-hot:not(.apt-hero) { border-color: color-mix(in oklab, var(--k-danger-solid) 35%, var(--k-line)); }
+	/* AD r6 R6-DES-6/9: `.dark .apt-box` outranks the hot edges, so in dark the lead lost its hairline (c2) and its surface (c3); the lead's edge is the strongest one */
+	:global(.dark) .apt-tone-c2.apt-hot:not(.apt-hero) { border-color: color-mix(in oklab, var(--k-danger-solid) 40%, var(--k-line)); }
+	:global(.dark) .apt-tone-c2.apt-hero, :global(.dark) .apt-tone-c3.apt-hero { border-color: color-mix(in oklab, var(--k-danger-solid) 55%, var(--k-line)); }
+	:global(.dark) .apt-tone-c3.apt-hero { background: color-mix(in oklab, var(--k-danger-solid) 12%, var(--k-surface)); }
 	.apt-ago { font-family: var(--font-sans); }
 	.apt-tone-c1 .apt-cause, .apt-tone-c2 .apt-cause, .apt-tone-c3 .apt-cause { color: var(--k-fg); }
 	.apt-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); font-size: 12px; }
