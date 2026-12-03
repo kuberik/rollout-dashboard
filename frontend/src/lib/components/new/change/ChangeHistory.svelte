@@ -34,8 +34,11 @@
 		multiApp = false,
 		headBuild = null,
 		ciHref = null,
+		film = false,
 		class: className = ''
 	}: {
+		/** changes-r6 `?opt=film` (needs Luka's OK): the film's one-line 48px rows; the second line's facts sit right of the event, the step delta goes */
+		film?: boolean;
 		events: Ev[];
 		/** the header's build: an event prints its build id only when it differs */
 		headBuild?: string | null;
@@ -70,7 +73,7 @@
 </script>
 
 <Card class={className} icon={ClockOutline} title="History" verdict="{events.length} events" padded={false}>
-	<ul class="cdh divide-y divide-line-subtle" data-change-history use:ledgerSpine>
+	<ul class="cdh divide-y divide-line-subtle" class:cdh--film={film} data-change-history use:ledgerSpine>
 		{#each shown as { e, i } (e.key)}
 			{#if gap && i === gap[1]}
 				<li class="cdh-fold py-2 pl-[44px] pr-4"><button type="button" class="btn btn-secondary btn-xs relative z-[2] max-sm:min-h-11" aria-expanded={open} onclick={() => (open = true)}>Show {hidden} more</button></li>
@@ -121,4 +124,14 @@
 	.cdh-l2 { grid-row: 2; grid-column: 2; }
 	.cdh-l2:empty { display: none; }
 	.cdh-dt { grid-row: 2; grid-column: 3; justify-self: end; line-height: 16px; }
+	/* film (FILM-BAR §2: every row one line, 48 tall): event | its facts and link, right-aligned and subtle | age; no step delta */
+	.cdh--film .cdh-row { grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+	.cdh--film .cdh-l2 { grid-row: 1; grid-column: 3; justify-content: flex-end; }
+	.cdh--film .cdh-age { grid-column: 4; min-width: 2.5rem; }
+	.cdh--film .cdh-dt { display: none; }
+	@media (max-width: 639px) {
+		.cdh--film .cdh-row { grid-template-columns: 16px minmax(0, 1fr) auto; }
+		.cdh--film .cdh-l2 { grid-row: 2; grid-column: 2; justify-content: flex-start; }
+		.cdh--film .cdh-age { grid-column: 3; }
+	}
 </style>
