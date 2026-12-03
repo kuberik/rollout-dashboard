@@ -4,7 +4,8 @@ import { plumbOf, STOPS } from './changes-plumb';
 import { classifyChanges } from './changes-page';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 
-const WORDS = new Set([...Object.values(STATE_WORD), 'Deployed', 'Not deployed', 'Failed']);
+/* '' = a change resting at its stop: the done dot and the stop tag say it */
+const WORDS = new Set([...Object.values(STATE_WORD), '', 'Not deployed', 'Failed']);
 
 for (const hs of ['incident', 'calm'] as const) {
 	it(`${hs}: Your changes holds the same changes at the same stops as the default page's line`, () => {
@@ -45,6 +46,14 @@ it('a failing row names its check without the repo prefix the row already prints
 	expect(checkShort('search-indexer-error-rate', 'search-indexer')).toBe('error-rate');
 	expect(checkShort('HighErrorRate', 'checkout-api')).toBe('HighErrorRate');
 	expect(checkShort(null, 'x')).toBe(null);
+});
+it('a change Home asks YOU to approve reads Waiting · your approval on the team digest too, and leads it', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const W = changesWhy(hs);
+		const yours = W.team.stopped.filter((r) => r.state === 'approval-yours');
+		for (const r of yours) expect(r.cause).toMatch(/^your approval/);
+		if (yours.length) expect(W.team.stopped[0].state).toBe('approval-yours');
+	}
 });
 it('the rollup is neutral words from the table', () => {
 	expect(whyRollup({ flying: 10, stopped: 3, failing: 1, held: 2, waiting: 0 })).toBe('10 in flight · 1 failing · 2 held');
