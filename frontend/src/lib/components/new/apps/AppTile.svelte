@@ -53,7 +53,8 @@
 		build = null,
 		ago = null,
 		wide = false,
-		hero = false
+		hero = false,
+		tone = 'base'
 	}: {
 		kind: 'lead' | 'card' | 'row' | 'tile' | 'preview';
 		app: string;
@@ -74,12 +75,18 @@
 		wide?: boolean;
 		/** (lead) the most urgent failing app: the page's one lead object (two tracks, the danger surface) */
 		hero?: boolean;
+		/** round 6 colour options (?opt=c1|c2|c3, apps-index ORDER_OPTS): base = today; c1 marks only (no tinted area, neutral edges);
+		 *  c2 state hairline (failing cards keep a danger hairline, no fill); c3 one lit object (only the lead keeps its danger surface).
+		 *  In every option the hold's cause is neutral ink: the state word already carries the hue (say it once) */
+		tone?: 'base' | 'c1' | 'c2' | 'c3';
 	} = $props();
 
 	const calm = $derived(word.state === 'behind' || word.state === 'newest' || word.state === 'none');
 	const ink = $derived(word.state === 'failed' && word.recovered ? toneInk('recovered') : calm ? 'text-fg-muted' : toneInk(word.state));
 	const since = $derived(failure?.since ? formatTimeAgoCompact(failure.since) : null);
 	const label = $derived(`${app}: ${word.word}`);
+	/** AD r6 R6-DES-7: an app that never released has no deploy, so c3's "most recent deploy" age is not printed for it (its rows sink below the dated ones) */
+	const calmNone = $derived(word.state === 'none');
 </script>
 
 {#snippet strip()}
@@ -100,7 +107,7 @@
 				</span>
 			{/if}
 			{#if line.cause?.length}
-				<span class="apt-cause {ink}" data-apt-cause data-hold-kind={line.causeKind ?? undefined}>
+				<span class="apt-cause {tone === 'base' ? ink : ''}" data-apt-cause data-hold-kind={line.causeKind ?? undefined}>
 					{#if line.causeKind}<HoldKindMark kind={line.causeKind} />{/if}<CauseText parts={line.cause} />
 				</span>
 			{/if}
@@ -112,7 +119,8 @@
 	<li class="apt apt-row tap-zone" data-app-card={app} data-app-word={word.word} data-apt-kind="row">
 		<span class="apt-id"><AppGlyph name={app} size={20} />{@render name('apt-name-row')}</span>
 		{@render strip()}
-		<span class="apt-run" data-apt-build>{build ?? ''}</span>
+		<!-- c3 orders the calm list by most recent deploy: the row shows that key, or the order reads as random -->
+		<span class="apt-run" data-apt-build>{build ?? ''}{#if tone === 'c3' && ago && !calmNone}<span class="apt-ago" data-apt-ago>{' · '}{ago}</span>{/if}</span>
 	</li>
 {:else if kind === 'tile'}
 	<li class="apt apt-box apt-tile tap-zone" data-app-card={app} data-app-word={word.word} data-apt-kind="tile">
@@ -138,7 +146,7 @@
 {:else if hero && failure}
 	<!-- AD r5 A1: the lead failing app is ONE full-width row: who and why on the left, its strip on the right on the same band, the change and
 	     the page's one primary Roll back underneath (was: a two-row card whose strip floated on ~260px of dotted ground) -->
-	<li class="apt apt-box apt-lead apt-hero tap-zone apt-hot" data-app-card={app} data-app-word={word.word} data-apt-kind="lead">
+	<li class="apt apt-box apt-lead apt-hero tap-zone apt-hot apt-tone-{tone}" data-app-card={app} data-app-word={word.word} data-apt-kind="lead">
 		<div class="apt-hero-main">
 			<div class="apt-hero-facts">
 				<span class="apt-id"><AppGlyph name={app} size={32} />{@render name('apt-name-lead')}<span class="apt-word apt-word-lead {ink}" data-app-card-word>{word.word}</span></span>
@@ -164,7 +172,7 @@
 		{/if}
 	</li>
 {:else}
-	<li class="apt apt-box apt-{kind} tap-zone" class:apt-hero={hero} class:apt-hot={word.state === 'failed' && !word.recovered} data-app-card={app} data-app-word={word.word} data-apt-kind={kind}>
+	<li class="apt apt-box apt-{kind} tap-zone apt-tone-{tone}" class:apt-hero={hero} class:apt-hot={word.state === 'failed' && !word.recovered} data-app-card={app} data-app-word={word.word} data-apt-kind={kind}>
 		<div class="apt-head">
 			<span class="apt-id"><AppGlyph name={app} size={kind === 'lead' ? 32 : 24} />{@render name(kind === 'lead' ? 'apt-name-lead' : 'apt-name-card')}</span>
 			<span class="apt-word {ink}" class:apt-word-lead={kind === 'lead'} data-app-card-word>{word.word}</span>
@@ -308,5 +316,17 @@
 	.apt-change { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; margin: 0; min-width: 0; font-size: 14px; line-height: 20px; }
 	.apt-change-title { color: var(--k-fg); font-weight: 500; }
 	.apt-ref { font-family: var(--font-mono); font-size: 12px; color: var(--k-fg-subtle); }
+	/* round 6 colour options (see `tone`) */
+	.apt-tone-c1.apt-hot, .apt-tone-c3.apt-hot:not(.apt-hero) { border-color: color-mix(in oklab, var(--k-line) 72%, transparent); }
+	:global(.dark) .apt-tone-c1.apt-hot, :global(.dark) .apt-tone-c3.apt-hot:not(.apt-hero) { border-color: color-mix(in oklab, var(--k-line) 80%, transparent); }
+	.apt-tone-c1.apt-hero, .apt-tone-c2.apt-hero, :global(.dark) .apt-tone-c1.apt-hero, :global(.dark) .apt-tone-c2.apt-hero { background: var(--k-surface); }
+	.apt-tone-c1 .apt-hero-foot, .apt-tone-c2 .apt-hero-foot { border-top-color: color-mix(in oklab, var(--k-line) 72%, transparent); }
+	.apt-tone-c2.apt-hot:not(.apt-hero) { border-color: color-mix(in oklab, var(--k-danger-solid) 35%, var(--k-line)); }
+	/* AD r6 R6-DES-6/9: `.dark .apt-box` outranks the hot edges, so in dark the lead lost its hairline (c2) and its surface (c3); the lead's edge is the strongest one */
+	:global(.dark) .apt-tone-c2.apt-hot:not(.apt-hero) { border-color: color-mix(in oklab, var(--k-danger-solid) 40%, var(--k-line)); }
+	:global(.dark) .apt-tone-c2.apt-hero, :global(.dark) .apt-tone-c3.apt-hero { border-color: color-mix(in oklab, var(--k-danger-solid) 55%, var(--k-line)); }
+	:global(.dark) .apt-tone-c3.apt-hero { background: color-mix(in oklab, var(--k-danger-solid) 12%, var(--k-surface)); }
+	.apt-ago { font-family: var(--font-sans); }
+	.apt-tone-c1 .apt-cause, .apt-tone-c2 .apt-cause, .apt-tone-c3 .apt-cause { color: var(--k-fg); }
 	.apt-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); font-size: 12px; }
 </style>

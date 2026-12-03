@@ -22,7 +22,9 @@
 	import { apps, tabPill, fleetCounts, failureRecovered, rolledBackAt, heldCauses, type TApp, type TRow } from './data';
 	import { runwayRow, rowAction, actionHref, actionLabel } from './rollout-view';
 	import AppTile, { type TileLine, type TileFailure, type TileAction } from './apps/AppTile.svelte';
-	import { bandApps, keyOfWord, primaryRollbackIndex, dropWhere, holdKindIndex } from './apps/apps-index';
+	import { bandApps, keyOfWord, primaryRollbackIndex, dropWhere, holdKindIndex, orderBands, isOrderOpt, type OrderFacts } from './apps/apps-index';
+	import { causeText } from '$lib/view-models/gate-label';
+	import { TIER_ORDER } from '$lib/view-models/promotion-lanes';
 	import type { CardWord, CardEnv } from './AppCard.svelte';
 	import { page } from '$app/state';
 	import { formatTimeAgoCompact } from '$lib/utils';
@@ -174,9 +176,22 @@
 		const msg = f.check && r.cause?.startsWith(f.check + ': ') ? r.cause.slice(f.check.length + 2) : (f.message?.split(/;\s/)[0] ?? null);
 		return { check: f.check, message: msg, since: r.since, change: r.change ? { build: r.version, title: r.change.title, ref: r.change.ref, who: r.change.who } : null };
 	}
+	/** round 6 (owner 2026-12-03 "colouring ... or ordering"): ?opt=c1|c2|c3 pick a colour + order option (apps-index `orderBands`); no opt = today's page */
+	const ord = $derived(isOrderOpt(opt) ? opt : null);
+	/** a tier's distance from users: prod 0, then staging, test, dev; a tier we do not know sorts after them */
+	const tierRank = (t: string | null | undefined) => { const i = TIER_ORDER.filter((x) => x !== 'other').reverse().indexOf(t as never); return i < 0 ? 8 : i; };
+	function factsOf(a: TApp): OrderFacts {
+		const w = wordOf(a);
+		const at = keyOfWord(w) === 'rolledBack' ? a.placeList.find((p) => p.rolledBack) : a.placeList.find((p) => p.href === a.row?.href);
+		const live = a.placeList.filter((p) => p.currency !== 'none' && p.version);
+		const cause = lineOf(a, w)?.cause;
+		return { app: a.app, word: w, since: a.row?.since ?? null, last: built.get(a.app)?.last ?? null, tier: tierRank(at?.tier),
+			reach: live.length ? Math.min(...live.map((p) => tierRank(p.tier))) : 9, cause: cause?.length ? causeText(cause) : null };
+	}
 	const bands = $derived.by(() => {
 		const order = [...attention, ...A.items.filter((a) => !attention.some((x) => x.app === a.app))];
-		const b = bandApps(order, wordOf);
+		const b0 = bandApps(order, wordOf);
+		const b = ord ? orderBands(b0, ord, factsOf) : b0;
 		const mk = (a: TApp): Tile => {
 			const c = cardOf.get(a.app)!;
 			const w = c.word.word;
@@ -199,7 +214,7 @@
 {#snippet mapLink()}<a href="/dependencies" class="nav-link ap-map" data-service-map-link aria-label="Service map"><span class="sm:hidden">Map</span><span class="hidden sm:inline">Service map</span> ›</a>{/snippet}
 
 {#snippet tile(t: Tile, kind: 'lead' | 'card' | 'row' | 'tile' | 'preview', wide = false, hero = false)}
-	<AppTile {kind} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} line={t.line} failure={t.failure} action={t.action} build={t.build} ago={t.ago} {wide} {hero} />
+	<AppTile {kind} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} line={t.line} failure={t.failure} action={t.action} build={t.build} ago={t.ago} {wide} {hero} tone={ord ?? 'base'} />
 {/snippet}
 
 {#snippet head(title: string, icon: Component, rollup: Rollup, first: boolean)}
