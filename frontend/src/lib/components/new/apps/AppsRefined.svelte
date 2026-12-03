@@ -124,6 +124,7 @@
 
 {#snippet mark(t: RefinedApp, ring = false)}
 	{#if t.word.state === 'paused'}<span class="ar-pause" style="--ar-mark: {solid(t)}" aria-hidden="true" data-ar-mark="paused"><i></i><i></i></span>
+	{:else if ring}<span class="ar-rb" aria-hidden="true" data-ar-mark="ring"><UndoOutline class="h-3 w-3" /></span>
 	{:else}<span class="ar-mark" class:ar-ring={ring} style="--ar-mark: {solid(t)}" aria-hidden="true" data-ar-mark={ring ? 'ring' : t.word.state}></span>{/if}
 {/snippet}
 
@@ -271,6 +272,7 @@
 	.ar-row-held { grid-template-columns: 16px 13rem minmax(0, 16rem) 4rem; min-height: 32px; padding-top: 2px; padding-bottom: 2px; }
 	.ar-c-mark { display: inline-flex; align-items: center; justify-content: center; width: 16px; }
 	.ar-mark { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: var(--ar-mark); }
+	.ar-rb { display: inline-flex; color: var(--k-warning-fg); }
 	.ar-ring { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ar-mark); }
 	.ar-pause { flex: none; display: inline-flex; gap: 2px; width: 8px; height: 8px; }
 	.ar-pause i { width: 3px; height: 8px; border-radius: 1px; background: var(--ar-mark); }

@@ -211,7 +211,7 @@
 	--k-warning-tint: oklch(0.966 0.066 88);
 	--k-warning-line: oklch(0.87 0.09 82);
 	--k-on-warning: oklch(0.32 0.07 62);
-	--k-held-solid: oklch(0.66 0.15 78); /* 3.17:1 on white (non-text mark floor 3:1); hue = the film amber */
+	--k-held-solid: oklch(0.64 0.12 78); /* the film's rendered light disc (.8 .15 78 at brightness .74); 3.4:1 on white, 3.2:1 on the page ground */
 	--k-held-fg: oklch(0.5 0.11 68);
 	--k-held-tint: oklch(0.966 0.056 88);
 	--k-held-line: oklch(0.86 0.1 82);

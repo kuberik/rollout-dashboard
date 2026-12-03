@@ -24,3 +24,15 @@ describe('held vs rolled back mark shapes', () => {
 		expect(feedMark('held', { markLive: true, recovered: false })).toBe('held');
 	});
 });
+
+describe('paused is its own shape too', () => {
+	it('paused = ring badge with bars; not the held disc, not the rolled-back arrow', () => {
+		const p = render(WaveMark, { mark: waveMark([{ state: 'paused' as never }], 'prod') }).container.querySelector('svg')!;
+		const h = draw('held');
+		const rb = draw('rolledBack');
+		expect(p.getAttribute('data-kinds')).toBe('paused');
+		expect(p.querySelector('circle[data-paused]')).not.toBeNull();
+		expect(p.innerHTML).not.toBe(h.innerHTML);
+		expect(p.innerHTML).not.toBe(rb.innerHTML);
+	});
+});

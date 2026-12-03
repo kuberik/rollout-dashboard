@@ -35,7 +35,11 @@
 			{#each mark.slices as s, i (s.kind)}<clipPath id="{id}-c{i}"><path d={slicePath(s.from, s.to, R)} /></clipPath>{/each}
 		</defs>
 		{#each mark.slices as s, i (s.kind)}
-			{#if s.kind === 'rolledBack'}
+			{#if s.kind === 'paused'}
+				<!-- PAUSED shares the held amber: its own shape, a tinted ring badge holding two pause bars (held = the solid disc, rolled back = ring + back arrow) -->
+				<circle data-paused cx="8" cy="8" r="6.5" fill="var(--k-warning-tint)" stroke="var(--k-warning-line)" stroke-width="1" />
+				<path d="M6.5 5.6v4.8M9.5 5.6v4.8" fill="none" stroke="var(--k-warning-fg)" stroke-width="1.6" stroke-linecap="round" />
+			{:else if s.kind === 'rolledBack'}
 				<!-- ROLLED BACK shares the held hue (amber), so it differs by SHAPE: a tinted ring badge holding a back arrow, never a plain disc (held = the solid disc) -->
 				<circle data-rolled-back cx="8" cy="8" r="6.5" fill="var(--k-warning-tint)" stroke="var(--k-warning-line)" stroke-width="1" />
 				<path d="M10.4 11.2H7.6a2.4 2.4 0 0 1 0-4.8h3.4M8.6 4.4 6.9 6.4l1.7 2" fill="none" stroke="var(--k-warning-fg)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
