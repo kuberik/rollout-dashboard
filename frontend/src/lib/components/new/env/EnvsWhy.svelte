@@ -38,9 +38,10 @@
 	/* EQUAL TILES (r4): every column is as wide as the WIDEST tile's max-content (names never wrap); the env's entry rows do not widen their column, they may overflow to the right
 	   over the following connector (min = overflow + 8). All connectors share the remaining space equally (each minmax(min, 1fr)). The graph is measured at its natural width in a
 	   0 x 0 clipped box while the list shows (it adds nothing to layout or scroll); the stacked list takes over only when it does not fit the canvas. */
-	const PAD = 12, TILE_X = 2 * 16 + 2 + 18 + 12;
+	const PAD = 12, TILE_X = 2 * 12 + 2 + 18 + 8;
 	let w = $state(0), gw = $state(0), tw = $state(0);
 	let ow = $state<Record<string, number>>({});
+	let pw = $state<Record<string, number>>({});
 	let graphEl = $state<HTMLElement>();
 	const cols = $derived(E.flatMap((e) => e.columns.map((c) => ({ e, c }))));
 	const intoTier = (i: number) => i > 0 && cols[i - 1].e.tier !== cols[i].e.tier;
@@ -48,7 +49,7 @@
 	const heldInto = (i: number) => intoTier(i) && !!cols[i].e.entry.window && !cols[i].e.entry.window!.open;
 	/* the entry rows of the env whose first column is i-1 overflow the tile by this much: that connector is at least that + 8 */
 	const overflowAt = (i: number) => (i > 0 && cols[i - 1].c === cols[i - 1].e.columns[0] ? Math.max(0, (ow[cols[i - 1].e.tier] ?? 0) - tw + 8) : 0);
-	const gapMin = (i: number) => (i === 0 ? 0 : Math.ceil(Math.max(waitingInto(i) ? 116 : heldInto(i) ? 56 : 24, overflowAt(i))));
+	const gapMin = (i: number) => (i === 0 ? 0 : Math.ceil(Math.max(waitingInto(i) ? (pw[cols[i].e.tier] ?? 104) + 12 : heldInto(i) ? 56 : 24, overflowAt(i))));
 	let horizontal = $state(true);
 	/* the graph needs: every column + every connector at its minimum (the 1fr share only grows them equally once there is room) */
 	const need = $derived(tw ? cols.length * tw + cols.reduce((n, _, i) => n + gapMin(i), 0) : 0);
@@ -62,6 +63,9 @@
 			g.querySelectorAll<HTMLElement>('.tile .nm, .tile .l2').forEach((n) => { m = Math.max(m, n.offsetWidth); });
 			const o: Record<string, number> = {};
 			g.querySelectorAll<HTMLElement>('.entry').forEach((n) => { o[n.dataset.tier ?? ''] = n.offsetWidth; });
+			const p: Record<string, number> = {};
+			g.querySelectorAll<HTMLElement>('.wpill').forEach((n) => { p[n.dataset.tier ?? ''] = Math.ceil(n.offsetWidth); });
+			if (JSON.stringify(p) !== JSON.stringify(pw)) pw = p;
 			const t = Math.ceil(m + TILE_X);
 			if (t !== tw) tw = t;
 			if (JSON.stringify(o) !== JSON.stringify(ow)) ow = o;
@@ -123,7 +127,7 @@
 
 {#snippet waitingPill(i: number)}
 	{@const e = cols[i].e}
-	<button type="button" class="wpill t-ui-sm tabular-nums text-fg" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length}>{e.waiting.length} waiting</button>
+	<button type="button" class="wpill t-ui-sm tabular-nums text-fg" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length} data-tier={e.tier}>{e.waiting.length} waiting</button>
 {/snippet}
 
 <div class="w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvsWhy">
@@ -232,7 +236,7 @@
 	/* a column: its tiles, worst first, one gap between */
 	.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 	/* TILES (Stages' .stg-tile at the Progress tab's scale, 0.8 of the film): 80 tall, radius 8, a hairline, mark 18, name 17/600, ONE state word 13/500 */
-	.tile { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 12px; height: 80px; padding: 0 16px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; }
+	.tile { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 8px; height: 80px; padding: 0 12px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; }
 	.tile:hover { background: var(--k-hover); }
 	.tile:focus-visible, .wpill:focus-visible, .wrow:focus-visible, .wrow44:focus-visible, .chiplink:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 	.tile.bad { background: color-mix(in oklab, var(--k-danger-tint) 28%, var(--k-surface)); border-color: var(--k-danger-line); }
