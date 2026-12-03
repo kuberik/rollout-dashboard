@@ -29,7 +29,7 @@ describe('one list of held places', () => {
 				expect(ev.map((e) => e.words).sort(), `${sc} history`).toEqual([...byBuild.values()].map((ps) => `Held in ${whereWords(ps)}`).sort());
 				/* the banner names the same places when every waiting place is held */
 				const st = statementOf(c as TChange, places, all);
-				if (st.kind === 'held' && held.length <= 3 && held.every((p) => p.tier !== 'prod' || held.length <= 3)) for (const p of held) expect(st.title, `${sc} banner`).toContain(p.label);
+				if (st.kind === 'held' && held.length <= 3 && held.every((p) => p.tier !== 'prod' || held.length <= 3)) expect(st.title, `${sc} banner`).toBe(`Held in ${whereWords(held)}${st.title.includes(" · ") ? st.title.slice(st.title.indexOf(" · ")) : ""}`);
 			}
 		expect(n).toBeGreaterThan(0);
 	});

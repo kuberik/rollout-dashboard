@@ -815,7 +815,6 @@ lib/components/new/change/detail-model.ts	code	… of … run the newest build
 lib/components/new/change/detail-model.ts	code	… paused
 lib/components/new/change/detail-model.ts	code	… place…
 lib/components/new/change/detail-model.ts	code	… places
-lib/components/new/change/detail-model.ts	code	… prod regions
 lib/components/new/change/detail-model.ts	code	… runs
 lib/components/new/change/detail-model.ts	code	… waiting
 lib/components/new/change/detail-model.ts	code	All … run the newest build
@@ -840,6 +839,10 @@ lib/components/new/change/detail-model.ts	code	Rolled back to
 lib/components/new/change/detail-model.ts	code	Waiting for approval
 lib/components/new/change/detail-model.ts	code	Wave … …
 lib/components/new/change/detail-model.ts	code	Wave … deployed
+lib/components/new/change/where-words.ts	code	… … places
+lib/components/new/change/where-words.ts	code	… places
+lib/components/new/change/where-words.ts	code	… prod regions
+lib/components/new/change/where-words.ts	code	and $1
 lib/components/new/changes-page.ts	code	… to approve
 lib/components/new/changes-page.ts	code	landed …
 lib/components/new/changes-plumb.ts	code	… in …
