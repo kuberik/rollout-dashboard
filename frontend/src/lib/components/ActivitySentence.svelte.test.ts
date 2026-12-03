@@ -169,7 +169,7 @@ describe('ActivitySentence', () => {
 describe('ActivitySentence — a resolved failure is neutral, never red (qa9 B1)', () => {
 	it('a live failure (the default) draws danger ink and the danger corner', () => {
 		const { container } = render(ActivitySentence, { ...baseProps(), kind: 'failed' as const });
-		expect(container.querySelector('.act-verb')?.className).toContain('text-danger');
+		expect(container.querySelector('.act-verb')?.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(container.querySelector('.bg-danger-solid')).toBeTruthy();
 		expect(container.querySelector('.bg-fg-subtle')).toBeFalsy();
 	});
@@ -178,7 +178,7 @@ describe('ActivitySentence — a resolved failure is neutral, never red (qa9 B1)
 		const { container } = render(ActivitySentence, { ...baseProps(), kind: 'failed' as const, live: false });
 		const verb = container.querySelector('.act-verb');
 		expect(verb?.textContent).toBe('failed to deploy');
-		expect(verb?.className).not.toContain('text-danger');
+		expect(verb?.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(verb?.className).toContain('text-fg-subtle');
 		expect(container.querySelector('.bg-danger-solid')).toBeFalsy();
 		// The corner mark is still drawn (it WAS a failure) — just neutral.

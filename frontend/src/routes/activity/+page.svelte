@@ -1232,7 +1232,7 @@
 									{#if failedCount > 0}
 										<button
 											type="button"
-											class="act-failed {unresolvedFailedCount > 0 ? 'text-danger' : ''}"
+											class="act-failed {unresolvedFailedCount > 0 ? 'text-fg' : ''}"
 											data-action="filter-failed"
 											aria-pressed={failedOnly}
 											title={failedOnly ? 'Show every deploy' : 'Show only failed deploys'}
@@ -1243,7 +1243,7 @@
 										<span><span class="text-fg">{medianTimeToProdParts.map((p) => p.v + p.u).join(' ')}</span> median to prod</span>
 									{/if}
 									{#if rolledBackCount > 0}
-										<span class="text-warning">{rolledBackCount} rolled back</span>
+										<span class="text-fg">{rolledBackCount} rolled back</span>
 									{/if}
 								</span></span>
 							</div>

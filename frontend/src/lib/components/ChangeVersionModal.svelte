@@ -1982,7 +1982,7 @@
 	);
 	const toTileState = $derived<TileState>(
 		toTileHeld
-			? { word: 'Held', ink: 'text-held' }
+			? { word: 'Held', ink: 'text-fg' }
 			: direction === 'rollback'
 				? { word: 'Ran here before', ink: 'text-fg-subtle' }
 				: direction === 'forward'
@@ -3036,7 +3036,7 @@
 										     already does). The REASON when one is known
 										     (`heldReasonFor`, round 3), "held" bare only when it
 										     is not. -->
-										<span class="t-meta text-held min-w-0 truncate">{#if heldReason}<CauseText parts={heldReason} />{:else}held{/if}</span>
+										<span class="t-meta text-fg min-w-0 truncate">{#if heldReason}<CauseText parts={heldReason} />{:else}held{/if}</span>
 									{/if}
 								</div>
 								<!-- ⭐ SUPERSEDED, 2026-10-10 (squad-rollout, Lane D, round 4
@@ -3281,9 +3281,9 @@
 							>
 								<ExclamationCircleSolid
 									class="mt-0.5 h-4 w-4 shrink-0 {calloutTone === 'danger'
-										? 'text-danger'
+										? 'text-fg'
 										: calloutTone === 'held'
-											? 'text-held'
+											? 'text-fg'
 											: 'text-fg-subtle'}"
 								/>
 								<div class="min-w-0 flex-1 [&>*:not(:first-child)]:mt-2">
@@ -3657,7 +3657,7 @@
 														href={commit.url}
 														target="_blank"
 														rel="noopener noreferrer"
-														class="t-ui-sm text-fg hover:text-accent-text block truncate"
+														class="t-ui-sm text-fg hover:text-fg block truncate"
 													>
 														{formatCommitMessage(commit.message)}
 													</a>

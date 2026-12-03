@@ -2133,7 +2133,7 @@
 												     that needs colour gets it. -->
 																			<span class="tabular-nums" title={wait.title}>
 																				<!-- a check failing now reads in danger ink; the head deploy whose checks are all OK again reads neutral (the recovered failure keeps its word, not its alarm) -->
-																				<span data-outcome-word class={wait.outcome === 'Failed' ? (isCurrent && headState.recovered ? 'text-fg-muted' : 'text-danger') : ''}
+																				<span data-outcome-word class={wait.outcome === 'Failed' ? (isCurrent && headState.recovered ? 'text-fg-muted' : 'text-fg') : ''}
 																					>{wait.outcome}</span
 																				>
 																				{wait.rest}
@@ -2578,7 +2578,7 @@
 																				<li class="t-meta flex items-baseline gap-2">
 																					<!-- ⭐ THE ROOT ENTRY'S SHA IS A LINK-BLUE LINK TOO
 																     (AD round 7, item 1) — same `t-code-sm
-																     text-accent-text hover:underline` anchor
+																     text-fg hover:underline` anchor
 																     `CommitSummary`'s own range rows use, not the
 																     plain `text-fg` span this fallback used to
 																     draw; one commit row, drawn once, whichever
@@ -2587,7 +2587,7 @@
 																						href={rowCommit.htmlUrl}
 																						target="_blank"
 																						rel="noopener noreferrer"
-																						class="t-code-sm text-accent-text shrink-0 hover:underline"
+																						class="t-code-sm text-fg shrink-0 hover:underline"
 																						>{shortRevision(rowCommit.sha)}</a
 																					>
 																					<span class="text-fg-muted min-w-0 flex-1 truncate"
@@ -2728,9 +2728,9 @@
 																					<div data-testid="hist-check" data-state={sv.verdict}>
 																						<div class="mb-1.5 flex flex-wrap items-baseline gap-x-2"><span class="t-body text-fg">{sv.name}</span>
 																							<!-- Overview's fact-line grammar: state word in state ink, then `· HH:MM` in fg-muted; green only on the OK word -->
-																							{#if sv.verdict === 'pending'}<span class="t-meta"><span class="text-progress">pending</span>{#if sv.since}<span class="text-fg-muted tabular-nums">{' · '}{hm(sv.since)}</span>{/if}</span>
-																							{:else if sv.verdict === 'recovered' && sv.recovery?.okSince}<span class="t-meta text-fg-muted">{#if sv.recovery.failedAt}<span class={isCurrent ? 'text-danger' : 'text-fg-muted'}>{'failed'}</span><span class="tabular-nums">{' '}{hm(sv.recovery.failedAt)}</span>{' · '}{/if}<span class="text-success">OK</span><span class="tabular-nums">{' '}{hm(sv.recovery.okSince)}</span></span>
-																							{:else if sv.since}<span class="t-meta"><span class={isCurrent && sv.verdict === 'failing' ? 'text-danger' : 'text-fg-muted'}>{sv.verdict === 'failing' ? 'failing' : 'failed'}</span><span class="text-fg-muted tabular-nums">{' · '}{hm(sv.since)}</span></span>{/if}</div>
+																							{#if sv.verdict === 'pending'}<span class="t-meta"><span class="text-fg-muted">pending</span>{#if sv.since}<span class="text-fg-muted tabular-nums">{' · '}{hm(sv.since)}</span>{/if}</span>
+																							{:else if sv.verdict === 'recovered' && sv.recovery?.okSince}<span class="t-meta text-fg-muted">{#if sv.recovery.failedAt}<span class={isCurrent ? 'text-fg' : 'text-fg-muted'}>{'failed'}</span><span class="tabular-nums">{' '}{hm(sv.recovery.failedAt)}</span>{' · '}{/if}<span class="text-fg-muted">OK</span><span class="tabular-nums">{' '}{hm(sv.recovery.okSince)}</span></span>
+																							{:else if sv.since}<span class="t-meta"><span class={isCurrent && sv.verdict === 'failing' ? 'text-fg' : 'text-fg-muted'}>{sv.verdict === 'failing' ? 'failing' : 'failed'}</span><span class="text-fg-muted tabular-nums">{' · '}{hm(sv.since)}</span></span>{/if}</div>
 																						<ul class="flex flex-col gap-3">
 																							{#each srcs as s (s.key)}<FailureSourceRow row={s} />{/each}
 																						</ul>

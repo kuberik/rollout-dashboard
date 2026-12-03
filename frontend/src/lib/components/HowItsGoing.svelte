@@ -293,7 +293,7 @@
 							>{furthestBehind.entry.by}</span
 						>
 					{:else}
-						<span class="t-heading text-success">—</span>
+						<span class="t-heading text-fg-muted">—</span>
 					{/if}
 				</dd>
 			</div>

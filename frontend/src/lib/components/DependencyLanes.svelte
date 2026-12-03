@@ -564,7 +564,7 @@
 					{/if}
 					<!-- one kind of rollup per head (R2-DES-B-10): "N held", or nothing when none is (a bare cell count read as a third kind) -->
 					{#if col.held}
-						<span class="t-meta shrink-0 whitespace-nowrap tabular-nums text-held">{col.held} held</span>
+						<span class="t-meta shrink-0 whitespace-nowrap tabular-nums text-fg">{col.held} held</span>
 					{/if}
 				</div>
 			{/each}
@@ -652,7 +652,7 @@
 									</span>
 								</div>
 								{#if c.held}
-									<p class="t-meta flex min-w-0 gap-2 text-held" class:pl-6={!compact} title={needLine(c) ?? undefined}>
+									<p class="t-meta flex min-w-0 gap-2 text-fg" class:pl-6={!compact} title={needLine(c) ?? undefined}>
 										<span class="min-w-0 [overflow-wrap:anywhere]">{shortNeed(c)}</span>
 										{#if since && !compact}<span class="ml-auto shrink-0 tabular-nums text-fg-subtle" title="Held since">{since}</span>{/if}
 									</p>
@@ -676,8 +676,8 @@
 												<a href={siteHref} class="t-meta min-w-0 text-fg [overflow-wrap:anywhere] hover:underline" title={tip}>{s.site}</a>
 												<span class="flex min-w-0 flex-wrap items-center gap-x-1.5">
 													<span class="t-code-sm text-fg-muted">{s.node.build ?? 'no build'}</span>
-													{#if age}<span class="t-meta ml-auto tabular-nums text-held" title="Held since">{age}</span>{/if}
-													{#if word}<span class="t-meta ml-auto text-held" title={s.reason ?? 'Held'}>{word}</span>{/if}
+													{#if age}<span class="t-meta ml-auto tabular-nums text-fg" title="Held since">{age}</span>{/if}
+													{#if word}<span class="t-meta ml-auto text-fg" title={s.reason ?? 'Held'}>{word}</span>{/if}
 												</span>
 											</li>
 										{:else}
@@ -686,7 +686,7 @@
 												<a href={siteHref} class="t-meta min-w-0 text-fg [overflow-wrap:anywhere] hover:underline" title={tip}>{s.site}</a>
 												<span class="t-code-sm ml-auto shrink-0 text-fg-muted">{s.node.build ?? 'no build'}</span>
 												{#if age}<span class="t-meta shrink-0 tabular-nums text-fg-subtle" title="Held since">{age}</span>{/if}
-												{#if word}<span class="t-meta shrink-0 text-held" title={s.reason ?? 'Held'}>{word}</span>{/if}
+												{#if word}<span class="t-meta shrink-0 text-fg" title={s.reason ?? 'Held'}>{word}</span>{/if}
 												<span class="w-3 shrink-0">{#if s.held}<HeldGlyph size={12} class="text-held" title={s.reason ?? 'Held'} />{/if}</span>
 											</li>
 										{/if}
@@ -694,7 +694,7 @@
 								</ul>
 							{/if}
 							{#if frees}
-								<p class="foot t-meta flex items-center justify-between gap-2 px-3 tabular-nums text-held" style="height: {FOOT_H}px" title="Shipping this frees {frees} held rollout{frees === 1 ? '' : 's'}" data-frees>
+								<p class="foot t-meta flex items-center justify-between gap-2 px-3 tabular-nums text-fg" style="height: {FOOT_H}px" title="Shipping this frees {frees} held rollout{frees === 1 ? '' : 's'}" data-frees>
 									<span class="truncate">frees {frees}{compact ? '' : ` rollout${frees === 1 ? '' : 's'}`}</span>
 								</p>
 							{/if}
@@ -735,7 +735,7 @@
 			{#each pills as p (p.key)}
 				{@const at = placed.get(p.key)}
 				<div
-					class="pill t-meta pointer-events-none absolute whitespace-nowrap text-held"
+					class="pill t-meta pointer-events-none absolute whitespace-nowrap text-fg"
 					style="left: {at?.left ?? 0}px; top: {at?.top ?? 0}px; visibility: {at ? 'visible' : 'hidden'}"
 					bind:offsetWidth={() => pillSize[p.key]?.w ?? 0, (w) => (pillSize[p.key] = { w, h: pillSize[p.key]?.h ?? 0 })}
 					bind:offsetHeight={() => pillSize[p.key]?.h ?? 0, (h) => (pillSize[p.key] = { w: pillSize[p.key]?.w ?? 0, h })}

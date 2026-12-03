@@ -179,7 +179,7 @@ describe('Needs you lists builds held by approval', { timeout: 20_000 }, () => {
 	test('a failing row says "failing" in danger ink and "for <age>", like the card', () => {
 		render(WithQueryClient, { props: { component: CommandPalette as never, props: props() } });
 		const row = needsYouRows()[0];
-		expect(row.querySelector('[data-failing-word]')?.className).toContain('text-danger');
+		expect(row.querySelector('[data-failing-word]')?.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(row.querySelector('[data-build-age]')?.textContent ?? row.textContent).toMatch(/for \d+\w/);
 	});
 

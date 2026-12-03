@@ -19,7 +19,7 @@ describe('a paused bake is the held pause glyph, never the checking rings', () =
 		const { container } = render(BakeStatusIcon, { bakeStatus: 'InProgress', state: 'paused', size: 'small' });
 		expect(container.innerHTML).toContain(PAUSE);
 		expect(container.querySelector('circle')).toBeNull();
-		expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-held');
+		expect(container.querySelector('svg')!.getAttribute('class')).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(container.querySelector('.sr-only')!.textContent).toBe('paused');
 	});
 	it('a running bake keeps the checking rings and the word "checking"', () => {
@@ -53,7 +53,7 @@ describe('a pending check with no observation draws the same block as its siblin
 		expect(head.textContent).toContain('Prometheus alerts');
 		expect(head.textContent).toContain('pending · 18:38');
 		const row = container.querySelector('[data-testid="failure-source"]')!;
-		expect(row.querySelector('svg')!.getAttribute('class')).toContain('text-progress');
+		expect(row.querySelector('svg')!.getAttribute('class')).toContain('text-progress'); /* the glyph is a mark: it keeps its colour */
 		const msg = row.querySelector('span')!;
 		expect(msg.className).toContain('t-meta');
 		expect(msg.textContent).toContain('Prometheus query failed');

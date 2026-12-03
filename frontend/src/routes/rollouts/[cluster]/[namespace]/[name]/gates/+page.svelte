@@ -1716,9 +1716,9 @@
 					{#if gateFactNow}
 						<span
 							class="tabular-nums {gateFactNow.tone === 'danger'
-								? 'text-danger'
+								? 'text-fg'
 								: gateFactNow.tone === 'held'
-									? 'text-held'
+									? 'text-fg'
 									: 'text-fg'}"
 							data-gate-fact>{gateFactNow.text}</span
 						>
@@ -1801,7 +1801,7 @@
 							     "drop zero parts" rule would never allow either; it
 							     collapses to the plain count. -->
 								<span
-									class="t-ui-sm whitespace-nowrap tabular-nums {gatesPassed === realGateTotal ? 'text-success' : 'text-fg-muted'}"
+									class="t-ui-sm whitespace-nowrap tabular-nums {gatesPassed === realGateTotal ? 'text-fg-muted' : 'text-fg-muted'}"
 									title="Rules on this rollout this build has passed"
 									data-gates-passed
 									>{gatesPassed}/{realGateTotal} passed</span
@@ -2149,7 +2149,7 @@
 											     comment. -->
 													<span
 														class="t-meta shrink-0 pl-[26px] sm:pl-0 {b.adverse
-															? 'text-held'
+															? 'text-fg'
 															: 'text-fg-subtle'}"
 													>
 														{#if b.adverse}
@@ -2218,7 +2218,7 @@
 											     see the "Waiting on" card's identical note above. -->
 												<span
 													class="t-meta ml-auto shrink-0 {d.adverse || d.verdict
-														? 'text-held'
+														? 'text-fg'
 														: 'text-fg-subtle'}"
 												>
 													{d.adverse ? 'waiting' : d.verdict ? 'at risk' : 'ok'}

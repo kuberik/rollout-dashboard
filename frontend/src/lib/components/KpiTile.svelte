@@ -61,7 +61,7 @@
 	} = $props();
 	const figureInk = $derived(resolved ? 'text-fg' : valueClass);
 	const deltaInk = $derived(
-		delta?.tone === 'adverse' ? 'text-danger' : delta?.tone === 'good' ? 'text-success' : 'text-fg-subtle'
+		delta?.tone === 'adverse' ? 'text-fg' : delta?.tone === 'good' ? 'text-fg-muted' : 'text-fg-subtle'
 	);
 </script>
 

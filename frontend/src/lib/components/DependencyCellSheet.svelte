@@ -98,7 +98,7 @@
 
 			<div class="flex flex-col gap-4 px-4 pt-3 pb-2">
 				{#if cell.held && cell.reason}
-					<p class="t-ui flex items-start gap-2 text-held">
+					<p class="t-ui flex items-start gap-2 text-fg">
 						<HeldGlyph size={16} class="mt-[2px]" />
 						<span class="min-w-0">
 							Held · {cell.reason}{#if since}<span class="text-fg-subtle">{' · '}{since}</span>{/if}
@@ -111,7 +111,7 @@
 						<dt class="t-label pt-[2px] text-fg-subtle">Needs</dt>
 						<dd class="flex flex-col gap-1">
 							{#each inbound as l (l.key)}
-								<span class="t-meta {l.held ? 'text-held' : 'text-fg-muted'}">
+								<span class="t-meta {l.held ? 'text-fg' : 'text-fg-muted'}">
 									<span class="font-medium {l.held ? '' : 'text-fg'}">{l.contract}</span>
 									{l.needs.length ? l.needs.join(', ') : ''} from {svcOf(l.from)}{#if l.serves}<span class={l.held ? '' : 'text-fg-subtle'}>{' · '}has {l.serves}</span>{/if}{#if l.held && l.heldCount < cell.sites.length && cell.sites.length > 1}{' · '}<span class="whitespace-nowrap">{regionShare(l.heldCount, cell.sites.length)}</span>{/if}
 								</span>
@@ -123,19 +123,19 @@
 						<dd class="t-meta text-fg-muted">
 							<span class="font-medium text-fg">{[...new Set(outbound.map((l) => l.contract))].join(', ')}</span>
 							{#if outbound[0].serves}<span class="t-code-sm"> {outbound[0].serves}</span>{/if}
-							to {outbound.map((l) => svcOf(l.to)).join(', ')}{#if outbound.some((l) => l.held)}<span class="text-held">{' · '}{outbound.filter((l) => l.held).length} held</span>{/if}
+							to {outbound.map((l) => svcOf(l.to)).join(', ')}{#if outbound.some((l) => l.held)}<span class="text-fg">{' · '}{outbound.filter((l) => l.held).length} held</span>{/if}
 						</dd>
 					{/if}
 					{#if promoIn}
 						<dt class="t-label pt-[2px] text-fg-subtle">Order</dt>
-						<dd class="t-meta text-held">waits for {colLabel(model.cells.get(promoIn.from)?.col ?? '')}</dd>
+						<dd class="t-meta text-fg">waits for {colLabel(model.cells.get(promoIn.from)?.col ?? '')}</dd>
 					{/if}
 					{#if path.length > 1}
 						<dt class="t-label pt-[2px] text-fg-subtle">Path</dt>
 						<dd class="t-meta flex flex-wrap items-center gap-x-1.5 gap-y-1">
 							{#each path as s, i (s.cell.key)}
-								{#if i > 0}<span class="{s.link?.held ? 'text-held' : 'text-fg-disabled'}" aria-hidden="true">›</span>{/if}
-								<span class="inline-flex items-center gap-1 {s.cell.key === cell.key ? 'font-semibold text-fg' : s.cell.held ? 'text-held' : 'text-fg-muted'}">
+								{#if i > 0}<span class="{s.link?.held ? 'text-fg' : 'text-fg-disabled'}" aria-hidden="true">›</span>{/if}
+								<span class="inline-flex items-center gap-1 {s.cell.key === cell.key ? 'font-semibold text-fg' : s.cell.held ? 'text-fg' : 'text-fg-muted'}">
 									{colLabel(s.col)}
 									<span class="t-code-sm {s.cell.key === cell.key ? '' : 'text-fg-subtle'}">{s.cell.sites.length > 1 ? `${s.cell.sites.length} regions` : (s.cell.build ?? '—')}</span>
 								</span>
@@ -146,7 +146,7 @@
 
 				{#if cell.sites.length > 1}
 					<div>
-						<p class="t-label mb-1 text-fg-subtle">{cell.sites.length} regions{#if cell.held}<span class="text-held">{' · '}{cell.held} held</span>{/if}</p>
+						<p class="t-label mb-1 text-fg-subtle">{cell.sites.length} regions{#if cell.held}<span class="text-fg">{' · '}{cell.held} held</span>{/if}</p>
 						<ul class="divide-y divide-line-subtle rounded-md border border-line-subtle dark:divide-line dark:border-line">
 							{#each cell.sites as s (s.node.id)}
 								<li>

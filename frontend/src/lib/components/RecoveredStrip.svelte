@@ -58,11 +58,11 @@
 		</div>
 		<div class="t-micro relative mt-0.5 h-4 tabular-nums">
 			{#if !startAbove}<span class="text-fg-subtle absolute left-0 top-0 whitespace-nowrap" data-testid="strip-start">{s.startLabel}</span>{/if}
-			<span class="text-danger absolute top-0 whitespace-nowrap" style="left:{failedLeft}px" data-testid="strip-failed" bind:clientWidth={failedW}>{s.failedLabel}</span>
+			<span class="text-fg absolute top-0 whitespace-nowrap" style="left:{failedLeft}px" data-testid="strip-failed" bind:clientWidth={failedW}>{s.failedLabel}</span>
 			{#if merged}
-				<span class="text-success absolute top-0 whitespace-nowrap" style="left:{mergedLeft}px" data-testid="strip-ok">{s.okLabel}<span class="text-fg-subtle">{' · '}now</span></span>
+				<span class="text-fg-muted absolute top-0 whitespace-nowrap" style="left:{mergedLeft}px" data-testid="strip-ok">{s.okLabel}<span class="text-fg-subtle">{' · '}now</span></span>
 			{:else}
-				<span class="text-success absolute top-0 whitespace-nowrap" style="left:{okLeft}px" data-testid="strip-ok" bind:clientWidth={okW}>{s.okLabel}</span>
+				<span class="text-fg-muted absolute top-0 whitespace-nowrap" style="left:{okLeft}px" data-testid="strip-ok" bind:clientWidth={okW}>{s.okLabel}</span>
 				<span class="text-fg-subtle absolute right-0 top-0 whitespace-nowrap" data-testid="strip-now">now</span>
 			{/if}
 		</div>

@@ -7,7 +7,7 @@ const page = readFileSync(resolve(__dirname, '../routes/rollouts/[cluster]/[name
 
 it('the Gates card rollup is "<passed>/<total> passed" over the same gates the header counts, green only when every gate passed', () => {
 	expect(page).toContain('>{gatesPassed}/{realGateTotal} passed</span');
-	expect(page).toMatch(/gatesPassed === realGateTotal \? 'text-success' : 'text-fg-muted'/);
+	expect(page).toMatch(/gatesPassed === realGateTotal \? 'text-fg-muted' : 'text-fg-muted'/);
 	// every number comes from ONE function: header (gateFact over gatesHere), rollup (gatesHere.passed), canvas head (gateCount)
 	expect(page).toContain('const gatesPassed = $derived(gatesHere.passed);');
 	expect(page).toContain('const realGateTotal = $derived(gatesHere.total);');

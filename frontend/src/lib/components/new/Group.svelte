@@ -25,7 +25,7 @@
 
 <Card {icon} {title} {id} padded={false} class={className}>
 	{#snippet rollup()}
-		<span class="t-ui-sm flex items-center gap-3 tabular-nums"><span>{#if adverse}<span class="text-danger">{adverse}</span>{#if held || rollup}{' · '}{/if}{/if}{#if held}<span class="text-held">{held}</span>{#if rollup}{' · '}{/if}{/if}<span class="text-fg-subtle">{rollup}</span></span>{#if fold}<button type="button" class="group-fold t-ui-sm text-fg-muted hover:text-fg hover:underline" aria-expanded={fold.open} onclick={fold.toggle} data-show-all>{fold.open ? 'Show fewer' : `Show all ${fold.n}`}</button>{/if}</span>
+		<span class="t-ui-sm flex items-center gap-3 tabular-nums"><span>{#if adverse}<span class="text-fg">{adverse}</span>{#if held || rollup}{' · '}{/if}{/if}{#if held}<span class="text-fg">{held}</span>{#if rollup}{' · '}{/if}{/if}<span class="text-fg-subtle">{rollup}</span></span>{#if fold}<button type="button" class="group-fold t-ui-sm text-fg-muted hover:text-fg hover:underline" aria-expanded={fold.open} onclick={fold.toggle} data-show-all>{fold.open ? 'Show fewer' : `Show all ${fold.n}`}</button>{/if}</span>
 	{/snippet}
 	<ul class="divide-y divide-line-subtle">{@render children()}</ul>
 </Card>

@@ -87,7 +87,7 @@
 			<a href={rolloutHref(c)} class="tap-link t-ui min-w-0 truncate font-medium text-fg">{c.service}</a>
 			{#if c.col !== parent.col || c.service === parent.service}<span class="t-meta shrink-0 text-fg-subtle">{colLabel(c.col)}</span>{/if}
 			{#if multi}
-				<button type="button" class="unfold t-ui-sm ml-auto flex min-h-10 shrink-0 items-center gap-1 text-held" aria-expanded={open} onclick={() => toggle(c.key)} data-unfold={c.key}>
+				<button type="button" class="unfold t-ui-sm ml-auto flex min-h-10 shrink-0 items-center gap-1 text-fg" aria-expanded={open} onclick={() => toggle(c.key)} data-unfold={c.key}>
 					{node.via ? regionShare(node.via.heldCount, c.sites.length) : `${c.sites.length} regions`}
 					{#if open}<ChevronUpOutline class="h-3.5 w-3.5" />{:else}<ChevronDownOutline class="h-3.5 w-3.5" />{/if}
 				</button>
@@ -96,7 +96,7 @@
 		<div class="stem" class:stem--line={node.children.length > 0}>
 			{#if node.via}
 				{@const p = node.via.kind === 'contract' ? needPhrase(node.via) : null}
-				<p class="fact t-meta -mt-2 flex min-w-0 items-baseline gap-3 pb-1 text-held">
+				<p class="fact t-meta -mt-2 flex min-w-0 items-baseline gap-3 pb-1 text-fg">
 					<span class="min-w-0">
 						{#if p}
 							<span class="unit">{p.need}</span>{#if p.minority}{' '}<span class="unit">({p.minority})</span>{/if}{#if p.has}{' '}<span class="unit">· {p.has}</span>{/if}
@@ -123,7 +123,7 @@
 			{#if parts !== 'trees'}<header class="flex h-10 items-center gap-2 px-4">
 				<HeldGlyph size={16} class="text-held" />
 				<span class="t-ui-sm font-semibold text-fg">Unblocks the most</span>
-				<span class="t-meta ml-auto tabular-nums text-held">{trees.length} blocker{trees.length === 1 ? '' : 's'}</span>
+				<span class="t-meta ml-auto tabular-nums text-fg">{trees.length} blocker{trees.length === 1 ? '' : 's'}</span>
 			</header>{/if}
 			{#each trees as { b, t }, i (b.node.id)}
 				{@const age = ageOf(b.since, now)}
@@ -136,7 +136,7 @@
 					</div>
 					<div class="stem" class:stem--line={t.children.length > 0}>
 						<p class="fact t-meta -mt-2 flex min-w-0 items-baseline gap-3 pb-1 text-fg-muted">
-							<span class="min-w-0"><span class="unit">{b.why}</span>{' '}<span class="unit tabular-nums text-held">· frees {b.frees.length}</span></span>
+							<span class="min-w-0"><span class="unit">{b.why}</span>{' '}<span class="unit tabular-nums text-fg">· frees {b.frees.length}</span></span>
 							<span class="age ml-auto shrink-0 tabular-nums text-fg-subtle">{age ?? ''}</span>
 						</p>
 					</div>
@@ -201,7 +201,7 @@
 								data-stop={s.cell.key}
 							>
 								<StatusMark state={s.cell.held ? 'held' : 'newest'} />
-								<span class="t-code-sm mt-0.5 max-w-full truncate {s.cell.held ? 'text-held' : 'text-fg-muted'}">
+								<span class="t-code-sm mt-0.5 max-w-full truncate {s.cell.held ? 'text-fg' : 'text-fg-muted'}">
 									{s.cell.sites.length > 1 ? `${s.cell.sites.length} regions` : (s.cell.build ?? 'no build')}
 								</span>
 								<!-- a hold that is not another deploy says its word (R2-DES-B-5): the orange mark alone read as a dependency hold

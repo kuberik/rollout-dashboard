@@ -60,7 +60,7 @@ describe('a failed stage row follows the same failed/failing rule as the rollup'
 		expect(p.word).toBe('Failing');
 		expect(p.recovered).toBe(false);
 		expect(waveMark([{ state: 'failed', recovered: p.recovered }], 'prod').label).toBe('prod: 1 failing');
-		expect(placeInk(p)).toContain('text-danger');
+		expect(placeInk(p)).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 	it('a recovered failure reads Failed, in the word and in the mark label', () => {
 		load();

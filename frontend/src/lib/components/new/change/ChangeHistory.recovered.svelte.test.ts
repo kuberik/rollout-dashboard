@@ -31,7 +31,7 @@ describe('ChangeHistory: the failed mark', () => {
 		const { container } = render(ChangeHistory, { props: { events: [ev('new', 5, '/p'), ev('old', 50, '/p')] } });
 		const [nw, old] = [...container.querySelectorAll('[data-ev="failed"] [data-ev-verb]')].map((v) => v.className);
 		expect(nw).toContain('text-fg-muted');
-		expect(nw).not.toContain('text-danger');
-		expect(old).toContain('text-danger');
+		expect(nw).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
+		expect(old).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 });

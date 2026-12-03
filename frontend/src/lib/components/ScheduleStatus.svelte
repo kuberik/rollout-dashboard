@@ -671,8 +671,8 @@
 							</span>
 							<span
 								class="chip t-label shrink-0 {schedule.spec.action === 'Deny'
-									? 'border-danger-line text-danger'
-									: 'border-success-line text-success'}"
+									? 'border-danger-line text-fg'
+									: 'border-success-line text-fg-muted'}"
 							>
 								{schedule.spec.action}
 							</span>

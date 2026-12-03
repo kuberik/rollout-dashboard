@@ -347,7 +347,7 @@
 									href={c.url}
 									target="_blank"
 									rel="noopener noreferrer"
-									class="ident t-code-sm shrink-0 text-accent-text hover:underline"
+									class="ident t-code-sm shrink-0 text-fg hover:underline"
 									>{shortRevision(c.sha ?? '')}</a
 								>
 								<span class="t-meta min-w-0 flex-1 truncate text-fg-muted"

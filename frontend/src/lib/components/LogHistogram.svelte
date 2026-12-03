@@ -447,7 +447,7 @@
 				     (SPEC §7, "Show errors… one click from the histogram"). -->
 				<button
 					type="button"
-					class="truncate text-left text-danger hover:underline max-sm:-mt-2.5 max-sm:-mb-1 max-sm:pt-2.5 max-sm:pb-1"
+					class="truncate text-left text-fg hover:underline max-sm:-mt-2.5 max-sm:-mb-1 max-sm:pt-2.5 max-sm:pb-1"
 					aria-pressed={leadPressed}
 					aria-label="{errorsInWindow.toLocaleString()} {errorsInWindow === 1 ? 'error' : 'errors'}"
 					title={leadPressed ? 'Show all lines' : 'Show only errors'}
@@ -467,7 +467,7 @@
 					>
 				{:else}
 					<span class="lead-phone sm:hidden"
-						><span class={errorsInWindow > 0 ? 'text-danger' : 'text-fg-muted'}
+						><span class={errorsInWindow > 0 ? 'text-fg' : 'text-fg-muted'}
 							>{errorsInWindow.toLocaleString()}</span
 						> <span class="text-fg-muted">{errorsInWindow === 1 ? 'error' : 'errors'}</span></span
 					>
@@ -475,9 +475,9 @@
 				><span class="t-ui-sm hidden sm:ml-1 sm:inline">{errorsInWindow === 1 ? 'error' : 'errors'}</span>
 				</button>
 			{:else}
-				<span class="truncate {errorsInWindow > 0 ? 'text-danger' : 'text-fg-muted'}" data-histogram-lead>
+				<span class="truncate {errorsInWindow > 0 ? 'text-fg' : 'text-fg-muted'}" data-histogram-lead>
 				<span class="lead-phone sm:hidden"
-					><span class={errorsInWindow > 0 ? 'text-danger' : 'text-fg-muted'}
+					><span class={errorsInWindow > 0 ? 'text-fg' : 'text-fg-muted'}
 						>{errorsInWindow.toLocaleString()}</span
 					> <span class="text-fg-muted">{errorsInWindow === 1 ? 'error' : 'errors'}</span></span
 				><span class="t-code-lg hidden leading-6 sm:inline">{errorsInWindow.toLocaleString()}</span
@@ -586,7 +586,7 @@
 					<div class="flex items-center gap-1.5">
 						<span class="status-dot bg-danger-solid" aria-hidden="true"></span>
 						<dt class="flex-1 text-fg-muted">Error</dt>
-						<dd class="tabular-nums {tip.b.errors > 0 ? 'text-danger' : 'text-fg-subtle'}">
+						<dd class="tabular-nums {tip.b.errors > 0 ? 'text-fg' : 'text-fg-subtle'}">
 							{tip.b.errors}
 						</dd>
 					</div>

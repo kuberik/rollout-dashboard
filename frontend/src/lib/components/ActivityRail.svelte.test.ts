@@ -34,7 +34,7 @@ describe('ActivityRail day header — a failed count is red only while unresolve
 		const failed = container.querySelector('[data-failed-open]');
 		expect(failed?.textContent).toContain('1 failed');
 		expect(failed?.textContent).toContain('resolved');
-		expect(failed?.className ?? '').not.toContain('text-danger');
+		expect(failed?.className ?? '').not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 	it('incident: a rollout still failed keeps the count in danger ink', () => {
 		const r = rollout('checkout-worker', [
@@ -44,7 +44,7 @@ describe('ActivityRail day header — a failed count is red only while unresolve
 		const { container } = render(ActivityRail, { props: { rollouts: [r], environments: [] } });
 		const failed = container.querySelector('[data-failed-open]');
 		expect(failed?.getAttribute('data-failed-open')).toBe('true');
-		expect(failed?.className ?? '').toContain('text-danger');
+		expect(failed?.className ?? '').toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 });
 

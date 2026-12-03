@@ -15,7 +15,7 @@
 <div data-testid="hist-check" data-state="pending">
 	<div class="mb-1.5 flex flex-wrap items-baseline gap-x-2">
 		<span class="t-body text-fg">{name}</span>
-		<span class="t-meta"><span class="text-progress">pending</span>{#if time}<span class="text-fg-muted tabular-nums">{' · '}{time}</span>{/if}</span>
+		<span class="t-meta"><span class="text-fg-muted">pending</span>{#if time}<span class="text-fg-muted tabular-nums">{' · '}{time}</span>{/if}</span>
 	</div>
 	{#if message}
 		<ul class="flex flex-col gap-3">

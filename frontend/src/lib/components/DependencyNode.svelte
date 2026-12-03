@@ -355,7 +355,7 @@
 				<!-- ⭐ D-20b (design review, per design-rollout) — `RestGlyph`,
 				     NOT a bare `ServerSolid` recoloured by hand. A held
 				     node's status mark must be the product's ONE held mark
-				     (`HeldGlyph`, the outline gate, `text-held`), never a
+				     (`HeldGlyph`, the outline gate, `text-fg`), never a
 				     different glyph tinted to match; a healthy one rests as
 				     the quiet 6px dot `RestGlyph` already draws for exactly
 				     this "nothing to report" case elsewhere (Home's
@@ -450,7 +450,7 @@
 			<Icon
 				class="mt-px h-3 w-3 shrink-0 {!hold.pending &&
 				(hold.clears === 'person' || hold.clears === 'unknown')
-					? 'text-held'
+					? 'text-fg'
 					: 'text-fg-disabled'}"
 			/>
 			{#if hold.pending}
@@ -483,7 +483,7 @@
 			{:else}
 				<span
 					class="t-meta min-w-0 text-wrap {hold.clears === 'person' || hold.clears === 'unknown'
-						? 'text-held'
+						? 'text-fg'
 						: 'text-fg-subtle'}">{hold.short}</span
 				>
 			{/if}
@@ -498,7 +498,7 @@
 		this box IS the consumer the constraint is about — so it reads
 		here instead, one quiet line per blocked contract, same row shape
 		`holds` (just above) already uses for a gate with no second
-		rollout. `text-held` sits ONLY on the version that is actually
+		rollout. `text-fg` sits ONLY on the version that is actually
 		short, never the whole sentence: the contract's name and which
 		version IS served are facts, not the complaint.
 	-->
@@ -506,7 +506,7 @@
 		<span class="flex min-w-0 items-start gap-1.5">
 			<ExclamationCircleOutline class="mt-px h-3 w-3 shrink-0 text-held" />
 			<span class="t-meta min-w-0 text-wrap text-fg-subtle"
-				>Needs {hc.contract}{#if hc.requiredVersion}{' '}<span class="text-held"
+				>Needs {hc.contract}{#if hc.requiredVersion}{' '}<span class="text-fg"
 						>{hc.requiredVersion}</span
 					>{/if}{#if hc.providedVersion}{' '}· has {hc.providedVersion}{:else}{' '}· not served here{/if}</span
 			>

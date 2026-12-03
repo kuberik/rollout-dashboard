@@ -47,7 +47,7 @@ describe('DeploymentPipelineCard Check pane', () => {
 		const { container } = render(DeploymentPipelineCard, { props: base(failedBake([])) as any });
 		expect(timer(container)?.dataset.timerState).toBe('failed');
 		const word = Array.from(timer(container)!.querySelectorAll('span')).find((e) => e.textContent === 'Failed');
-		expect(word?.className).toContain('text-danger');
+		expect(word?.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(timer(container)?.textContent).not.toContain('Pending');
 	});
 	test('a failed bake whose hold fields are still set: the timer is failed, never held or pending', () => {

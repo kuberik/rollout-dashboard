@@ -149,9 +149,9 @@
 		if (allCurrent)
 			return deviationOnly
 				? { icon: 'text-fg-muted', text: 'text-fg tabular-nums' }
-				: { icon: 'text-success', text: 'text-success tabular-nums' };
+				: { icon: 'text-fg-muted', text: 'text-fg-muted tabular-nums' };
 		return deviationOnly
-			? { icon: 'text-held', text: 'text-held tabular-nums' }
+			? { icon: 'text-fg', text: 'text-fg tabular-nums' }
 			: { icon: 'text-fg-muted', text: 'text-fg tabular-nums' };
 	});
 </script>

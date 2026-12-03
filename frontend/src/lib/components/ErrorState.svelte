@@ -269,7 +269,7 @@
 				     `selfHealing`'s own derivation). -->
 				<span
 					aria-live="polite"
-					class="t-meta inline-flex items-center gap-1.5 rounded-xs bg-danger-tint px-1.5 py-0.5 text-danger tabular-nums"
+					class="t-meta inline-flex items-center gap-1.5 rounded-xs bg-danger-tint px-1.5 py-0.5 text-fg tabular-nums"
 				>
 					<RefreshOutline
 						class="h-3 w-3 shrink-0 {isRetrying ? 'animate-spin' : ''}"

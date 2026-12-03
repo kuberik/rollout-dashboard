@@ -166,7 +166,7 @@
 		// would sit on an orange ground — the SAME ink `Chip`'s `rank` role
 		// (`N behind`) already prints on its own `orange-100` block, reused
 		// verbatim rather than picked again.
-		orange: 'text-held'
+		orange: 'text-fg'
 	};
 
 	function getStatusConfig(status?: string) {

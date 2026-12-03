@@ -175,8 +175,8 @@
 		<div class="ac-tip" role="status" data-chart-tip style="left: {tipLeft}px; top: {y(b.count) - 8}px">
 			<div class="t-meta text-fg-subtle">{label(b)}</div>
 			<div class="t-ui-sm text-fg">{b.count} deploy{b.count === 1 ? '' : 's'}</div>
-			{#if b.failed > 0}<div class="t-meta text-danger">{b.failed} failed</div>{/if}
-			{#if b.rolledBack > 0}<div class="t-meta text-warning">{b.rolledBack} rolled back</div>{/if}
+			{#if b.failed > 0}<div class="t-meta text-fg">{b.failed} failed</div>{/if}
+			{#if b.rolledBack > 0}<div class="t-meta text-fg">{b.rolledBack} rolled back</div>{/if}
 			{#if previous}<div class="t-meta text-fg-subtle">{previousText(previous[active]?.count ?? 0, previousLabel)}</div>{/if}
 		</div>
 	{/if}

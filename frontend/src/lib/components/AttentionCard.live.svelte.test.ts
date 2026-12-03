@@ -50,14 +50,14 @@ describe('AttentionCard word and age', () => {
 		const { word, text } = await card(true);
 		expect(word.textContent).toBe('Failed');
 		expect(word.className).toContain('text-fg-muted');
-		expect(word.className).not.toContain('text-danger');
+		expect(word.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(text).toContain('10m ago');
 		expect(text).not.toContain('for 10m');
 	});
 	it('a failure live now reads "Failing" in danger ink, for 10m', async () => {
 		const { word, text } = await card(false);
 		expect(word.textContent).toBe('Failing');
-		expect(word.className).toContain('text-danger');
+		expect(word.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(text).toContain('for 10m');
 	});
 });

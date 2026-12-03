@@ -3021,7 +3021,7 @@
 													     this page's own data, and an unchanged screen in that
 													     window reads as "did that even work" — or invites a
 													     second press. -->
-						<span class="t-ui-sm text-active flex items-center gap-1">
+						<span class="t-ui-sm text-fg-muted flex items-center gap-1">
 							<StatusSpinner size="3" color="blue" />
 							Deploy requested — starting
 						</span>
@@ -3924,7 +3924,7 @@
 													>{bakeWord(latestEntry.bakeStatus)}…</span
 												>
 											{:else}
-												<span class="t-ui-sm text-success">on the newest</span>
+												<span class="t-ui-sm text-fg-muted">on the newest</span>
 											{/if}
 											<!-- TB12: the History link lives in the header's right slot (it was a subheader's
 											     right slot, a bare word with no affordance). -->
@@ -3959,7 +3959,7 @@
 											class="border-held-line bg-held-tint flex items-start gap-3 border-b px-4 py-3"
 										>
 											<ShareNodesSolid class="text-held mt-0.5 h-4 w-4 shrink-0" />
-											<p class="t-meta text-held min-w-0 flex-1">
+											<p class="t-meta text-fg min-w-0 flex-1">
 												Holding {heldByThis.count} rollout{heldByThis.count === 1 ? '' : 's'} — {heldByThis.subjects}
 												{heldByThis.plural ? 'need' : 'needs'}
 												{heldByThis.need}.
@@ -3976,7 +3976,7 @@
 											class="border-held-line bg-held-tint flex items-center gap-3 border-b px-4 py-3"
 										>
 											<HeldGlyph class="text-held h-4 w-4 shrink-0" />
-											<p class="t-meta text-held min-w-0 flex-1">
+											<p class="t-meta text-fg min-w-0 flex-1">
 												Pinned to {blockStory.pinnedToDisplay ?? rollout.spec.wantedVersion} — automatic
 												deploys are paused until the pin is cleared.
 											</p>
@@ -4280,7 +4280,7 @@
 										? 'Failed its bake here, so automatic deploys skip it until someone deploys it.'
 										: 'The last deploy of this build on this rollout failed its checks. Nothing has re-checked it since; deploying again tries it fresh.'}
 																>
-																	<span class="t-meta text-danger shrink-0">failed here</span>
+																	<span class="t-meta text-fg shrink-0">failed here</span>
 																	{#if failedHere.kind === 'failed' && failedHere.rolledBackAt}
 																		<span class="t-meta text-fg-subtle tabular-nums"
 																			>rolled back {formatTimeAgoCompact(
@@ -4408,7 +4408,7 @@
 															same fact one level earlier: healthy, and about to be
 															promoted automatically.
 														-->
-																<span class="t-ui-sm text-active inline-flex items-center gap-1">
+																<span class="t-ui-sm text-fg-muted inline-flex items-center gap-1">
 																	<StatusSpinner size="3" color="blue" />
 																	promoting
 																</span>
@@ -4426,7 +4426,7 @@
 																>
 																	<span class="t-meta text-fg-muted">Waiting for health checks</span>
 																	{#if newestHealthGateCounts.failing > 0}
-																		<span class="t-meta text-danger inline-flex items-center gap-1">
+																		<span class="t-meta text-fg inline-flex items-center gap-1">
 																			<ExclamationCircleSolid class="h-3 w-3 shrink-0" aria-hidden="true" />
 																			{newestHealthGateCounts.failing} failing
 																		</span>
@@ -4690,9 +4690,9 @@
 										<div class="border-held-line bg-held-tint m-4 rounded-md border p-4">
 											<div class="flex items-center gap-3">
 												<InfoCircleSolid class="text-held h-5 w-5 shrink-0" />
-												<span class="t-heading text-held">Custom build</span>
+												<span class="t-heading text-fg">Custom build</span>
 											</div>
-											<p class="t-body text-held mt-2 mb-4">
+											<p class="t-body text-fg mt-2 mb-4">
 												The running build is not in this rollout's release list, so no rule here
 												vouches for it.
 											</p>

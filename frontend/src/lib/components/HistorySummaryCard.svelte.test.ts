@@ -31,7 +31,7 @@ describe('HistorySummaryCard', () => {
 		});
 		const failedValue = screen.getByText('Failed').previousElementSibling;
 		expect(failedValue?.textContent).toBe('0');
-		expect(failedValue?.className).not.toContain('text-danger');
+		expect(failedValue?.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(screen.getByText('none in range')).toBeInTheDocument();
 	});
 
@@ -46,7 +46,7 @@ describe('HistorySummaryCard', () => {
 		});
 		const failedValue = screen.getByText('Failed').previousElementSibling;
 		expect(failedValue?.textContent).toBe('1');
-		expect(failedValue?.className).toContain('text-danger');
+		expect(failedValue?.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(screen.getByText('5m ago')).toBeInTheDocument();
 		expect(screen.queryByText('Kept')).toBeNull();
 	});
@@ -66,7 +66,7 @@ describe('HistorySummaryCard', () => {
 		});
 		const failedValue = screen.getByText('Failed').previousElementSibling;
 		expect(failedValue?.textContent).toBe('1');
-		expect(failedValue?.className).not.toContain('text-danger');
+		expect(failedValue?.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(failedValue?.className).toContain('text-fg');
 	});
 

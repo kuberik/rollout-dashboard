@@ -631,7 +631,7 @@
 		{#if sk?.kind === 'pending'}
 			<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release>{@render skipPending(sk)}</p>
 		{:else if line}
-			<p class="gh-line t-meta min-w-0 break-words {quiet ? 'text-fg-muted' : 'text-held'}" data-gate-release><CauseText parts={line} /></p>
+			<p class="gh-line t-meta min-w-0 break-words {quiet ? 'text-fg-muted' : 'text-fg'}" data-gate-release><CauseText parts={line} /></p>
 		{/if}
 		{#if offer}
 			<div class="gh-line mt-1 self-start">{@render skipButton(offer)}</div>
@@ -696,7 +696,7 @@
 			{#if sk?.kind === 'pending'}
 				<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release>{@render skipPending(sk)}</p>
 			{:else if held && !ask && !loading}
-				<p class="gh-line t-meta min-w-0 break-words text-held" data-gate-release>Needs approval</p>
+				<p class="gh-line t-meta min-w-0 break-words text-fg" data-gate-release>Needs approval</p>
 			{/if}
 			{#if offer}
 				<div class="gh-line mt-1 self-start">{@render skipButton(offer, held && ask ? 'ghost' : 'secondary')}</div>
@@ -705,7 +705,7 @@
 			{#if sk?.kind === 'pending'}
 				<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release>{@render skipPending(sk)}</p>
 			{:else}
-				<p class="gh-line t-meta min-w-0 break-words text-held" data-gate-release>{type === 'window' || type === 'freeze' ? windowLine(b) : boxReleaseLine(b)}</p>
+				<p class="gh-line t-meta min-w-0 break-words text-fg" data-gate-release>{type === 'window' || type === 'freeze' ? windowLine(b) : boxReleaseLine(b)}</p>
 			{/if}
 			{#if b.kind === 'pin' && onClearPin}
 				<button type="button" class="gh-line btn btn-xs btn-secondary mt-1 self-start" disabled={clearPinDisabled} title={clearPinDisabled ? WANTED_VERSION_OWNED_CLEAR_REASON : undefined} aria-describedby={clearPinDisabled ? 'nb-owned-clear-reason' : undefined} onclick={onClearPin}>{CLEAR_PIN_LABEL}</button>
@@ -859,7 +859,7 @@
 						</p>
 						<!-- ⭐ ONE HELD LINE (Gatehouse, 2026-11-12): the builds held here, named once on the canvas. Calm says nothing. -->
 						{#if focusHeldBuilds.length > 0}
-							<p class="t-meta mt-1 min-w-0 break-words text-held" data-focus-held title={focusHeldBuilds.join(', ')}>
+							<p class="t-meta mt-1 min-w-0 break-words text-fg" data-focus-held title={focusHeldBuilds.join(', ')}>
 								{#each shortList(focusHeldBuilds).split(', ') as id, i (i)}{#if i > 0},{' '}{/if}<span class="t-code-sm whitespace-nowrap">{id}</span>{/each} <span class="whitespace-nowrap">held here</span>
 							</p>
 						{:else if focusWaitsFor}

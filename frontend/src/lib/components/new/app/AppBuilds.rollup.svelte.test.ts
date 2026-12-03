@@ -11,11 +11,9 @@ describe('AppBuilds header rollup', () => {
 		const places = [{ state: 'failed', href: '/a' }, { state: 'failed', href: '/b' }] as never;
 		const { container, getByText } = render(AppBuilds, { props: { stops: [], places, view: () => ({}) as never, onDeploy: () => {} } });
 		const failing = getByText('1 failing');
-		expect(failing.className).toContain('text-danger');
-		expect(failing.className).not.toContain('text-fg ');
+		expect(failing.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		const failed = getByText('1 failed');
-		expect(failed.className).not.toContain('text-danger');
-		expect(failed.className).not.toContain('text-fg');
+		expect(failed.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(container.querySelectorAll('[data-failing-part]')).toHaveLength(1);
 	});
 

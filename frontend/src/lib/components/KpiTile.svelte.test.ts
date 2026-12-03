@@ -18,7 +18,8 @@ describe('KpiTile', () => {
 			delta: { text: '+12%', tone: 'adverse', dir: 'up' }
 		});
 		expect(container.querySelectorAll('.kpi-unit')).toHaveLength(2);
-		expect(container.querySelector('.text-danger')?.textContent).toContain('+12%');
+		expect(container.textContent).toContain('+12%');
+		expect(container.querySelector('[class*="text-danger"], [class*="text-warning"], [class*="text-success"]')).toBeNull(); /* neutral ink: an adverse delta is not coloured */
 	});
 	it('lets the delta wrap under the figure as one unbroken unit instead of clipping in a narrow tile', () => {
 		const { container } = render(KpiTile, { label: 'Deploys', value: 212, delta: { text: '10.1×', tone: 'neutral', dir: 'up' } });
@@ -38,11 +39,11 @@ describe('KpiTile resolved', () => {
 		const { container } = render(KpiTile, {
 			label: 'Failed',
 			value: 1,
-			valueClass: 'text-danger',
+			valueClass: 'text-fg',
 			resolved: true,
 			delta: { text: '+1', tone: 'adverse' }
 		});
-		expect(container.querySelector('.text-danger')).toBeNull();
+		expect(container.querySelector('[class*="text-danger"]')).toBeNull();
 		expect(container.textContent).toContain('resolved');
 		expect(container.textContent).not.toContain('+1');
 	});

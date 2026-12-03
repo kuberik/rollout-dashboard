@@ -520,7 +520,7 @@
 	// rows the rank is not a chip at all (quiet text); where the badge survives
 	// (ladders, version pages) it must not out-shout a state chip.
 	const MINT =
-		'border-line text-success';
+		'border-line text-fg-muted';
 	// TRAILING — `−N` / `N behind`. THE DEVIATION. IT IS A **DEEP, DESATURATED
 	// ORANGE GROUND WITH A DARK INK**, and it is the fifth spelling of this pair.
 	//
@@ -610,7 +610,7 @@
 	// `green-50` wash — so the wash/block structure holds, and the BORDER stays
 	// the neutral hairline like every other non-`env` role.
 	const TRAILING =
-		'border-line text-held';
+		'border-line text-fg';
 	// ADVERSE — `failing`, `diverged`, `blocked`. ONE hue for all three; the WORD
 	// says which kind. `alarm` keeps the only SATURATED fill and stays the
 	// loudest mark on a row.
@@ -645,7 +645,7 @@
 	// contrast relationships and a derived point on a line does not. `MINT` now
 	// makes that argument too; the "mint has no ramp" exemption is retired.
 	const ADVERSE =
-		'border-danger-line bg-danger-tint text-danger';
+		'border-danger-line bg-danger-tint text-fg';
 
 	// ⭐ REVISIONS-2026-09-06, ITEM 1 — `deploying`/`checking`, SPENDING NO NEW
 	// HUE. `Deploying` (blue) and `InProgress`/checking (yellow) are already
@@ -657,9 +657,9 @@
 	// a `-50`/`-950` tint of the role's own hue, `-700`/`-400` ink — TEXT-only,
 	// so `alarm` keeps the only fill and neither in-flight chip out-shouts it.
 	const DEPLOYING =
-		'border-active-line bg-active-tint text-active';
+		'border-active-line bg-active-tint text-fg-muted';
 	const CHECKING =
-		'border-progress-line bg-progress-tint text-progress';
+		'border-progress-line bg-progress-tint text-fg-muted';
 
 	// Only `alarm` carries a FILL — that is the whole reason it reads as the
 	// loudest object on the page without needing a bigger box, a heavier
@@ -983,7 +983,7 @@
 		// spends, because both say "present, and normal, but needs a look".
 		// Held is a hold on promotion: the orange family, with its own hairline
 		// so it out-reads a plain `N behind` beside it.
-		held: 'border-held-line bg-held-tint text-held',
+		held: 'border-held-line bg-held-tint text-fg',
 		count: NEUTRAL,
 		// `unranked` FILLS THE RANK SLOT WITH THE REASON THERE IS NO RANK —
 		// `held`, `pending`, `unknown`. It exists because on a page where the
@@ -1136,7 +1136,7 @@
 		deploying: DEPLOYING,
 		checking: CHECKING,
 		// D-11/D-12: zero new colour — see the `ChipRole` note above.
-		ready: 'border-success-line bg-success-tint text-success',
+		ready: 'border-success-line bg-success-tint text-fg-muted',
 		issue: ADVERSE
 	};
 
@@ -1387,6 +1387,7 @@
 	     and not as a chip that happens to sit next to a sha. -->
 	<span class="chip-joined {className}" bind:this={el}>
 		<span
+			data-ink={role === 'env' ? 'badge' : undefined}
 			class="chip {role === 'env' ? 'chip-env-name t-ui-sm' : 't-chip'} {TONE[role]} {capClass}"
 			style={role === 'env' && theme ? getEnvironmentThemeStyle(theme) : undefined}
 			title={title ?? label}
@@ -1400,6 +1401,7 @@
 	     Right half: place, neutral; the only half that truncates. -->
 	{#if envBadge.place && regionOnly}
 		<span
+			data-ink="badge"
 			class="chip chip-env-name chip-env-place chip-env-region {wide ? 'chip-wide' : ''} {className}"
 			data-env={label}
 			title={title ?? label}
@@ -1407,6 +1409,7 @@
 		>
 	{:else if envBadge.place}
 		<span
+			data-ink="badge"
 			class="chip-joined chip-env-badge {soft ? 'chip-env-soft' : ''} {className}"
 			data-env={label}
 			style={theme ? getEnvironmentThemeStyle(theme) : undefined}
@@ -1418,6 +1421,7 @@
 		</span>
 	{:else}
 		<span
+			data-ink="badge"
 			class="chip chip-env-name chip-env-tier t-chip {soft ? 'chip-env-soft' : ''} {className}"
 			data-env={label}
 			style={theme ? getEnvironmentThemeStyle(theme) : undefined}
@@ -1427,6 +1431,7 @@
 	{/if}
 {:else}
 	<span
+		data-ink={role === 'env' ? 'badge' : undefined}
 		class="chip {role === 'env' ? 'chip-env-name t-ui-sm' : 't-chip'} {TONE[role]} {capClass} {className}"
 		style={role === 'env' && theme ? getEnvironmentThemeStyle(theme) : undefined}
 		title={title ?? label}

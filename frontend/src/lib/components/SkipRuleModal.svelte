@@ -386,7 +386,7 @@
 					{#if confirm.why}<p class="t-meta mb-1 text-fg-muted" data-skip-why>{confirm.why}</p>{/if}
 					<label for="srm-confirm" class="mb-1 block t-meta text-fg-subtle">
 						{confirm.prompt}
-						<span class="t-code-sm text-danger">{confirm.expected}</span> to confirm
+						<span class="t-code-sm text-fg">{confirm.expected}</span> to confirm
 					</label>
 					<input
 						id="srm-confirm"
@@ -408,7 +408,7 @@
 				{:else}
 					<span class="text-fg-muted">{okCount} of {attempted} skipped.</span>
 				{/if}
-				<span class="text-danger">{failedCount} failed.</span>
+				<span class="text-fg">{failedCount} failed.</span>
 			</p>
 		{/if}
 

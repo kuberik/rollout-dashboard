@@ -32,7 +32,7 @@
 	    and main's page (truth fixes only) behind ?opt=main; the default is unchanged */
 	const opt = $derived(page.url.searchParams.get('opt'));
 	const P = $derived(environmentsPipeline(hs));
-	const INK = { danger: 'text-danger', held: 'text-held' } as const;
+	const INK = { danger: 'text-fg', held: 'text-fg' } as const;
 	const MIN = 180, NODE = 136, GAP = 24;
 	/** AD r5 E2: a column's share of its row: 1 for up to two rows, growing to 2 at eight, so the long column gets the width to run its rows
 	    on one line and a short one stops being a wide empty box */

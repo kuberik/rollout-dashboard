@@ -38,7 +38,7 @@ export function liveStatusVerb(e: { bakeStatus?: string; bakeHoldStartTime?: str
  * header: only the state ("Bake paused") is in held ink, the pending count is the neutral meta ink.
  */
 export function pausedRollup(pending: number): { text: string; ink: string }[] {
-	return [{ text: 'Bake paused', ink: 'text-held' }, ...(pending > 0 ? [{ text: `${pending} check${pending === 1 ? '' : 's'} pending`, ink: 'text-fg-muted' }] : [])];
+	return [{ text: 'Bake paused', ink: 'text-fg' }, ...(pending > 0 ? [{ text: `${pending} check${pending === 1 ? '' : 's'} pending`, ink: 'text-fg-muted' }] : [])];
 }
 
 /**
@@ -48,7 +48,7 @@ export function pausedRollup(pending: number): { text: string; ink: string }[] {
  */
 export function deploysFailedParts(failed: number, head: { open: boolean; failingNow: boolean; recovered: boolean }): { text: string; ink: string }[] {
 	if (failed <= 0) return [];
-	if (head.open && !head.failingNow && !head.recovered) return [{ text: `${failed} failed`, ink: 'text-danger' }];
+	if (head.open && !head.failingNow && !head.recovered) return [{ text: `${failed} failed`, ink: 'text-fg' }];
 	const now = head.open && head.failingNow ? 1 : 0;
-	return failedInkParts(failed, failed - now).map((p) => ({ text: p.text, ink: p.ink === 'danger' ? 'text-danger' : 'text-fg-muted' }));
+	return failedInkParts(failed, failed - now).map((p) => ({ text: p.text, ink: p.ink === 'danger' ? 'text-fg' : 'text-fg-muted' }));
 }

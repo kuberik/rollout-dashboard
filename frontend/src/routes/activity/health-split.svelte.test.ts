@@ -39,8 +39,8 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		// the facts row states the count (colour only on failed), the day card inks the failing part
 		expect(document.querySelector('[data-act-facts]')?.textContent?.replace(/\s+/g, ' ')).toMatch(/^ ?214 deploys/);
 		for (const r of [...document.querySelectorAll('[data-rollup]')].slice(0, 1)) {
-			expect(part(r, /\d+ failing/).className).toContain('text-danger');
-			expect(part(r, /\d+ failed/).className).not.toContain('text-danger');
+			expect(part(r, /\d+ failing/).className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
+			expect(part(r, /\d+ failed/).className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		}
 	});
 	test('day-card rows: a failure no longer failing takes a quiet mark, a failure failing now the danger disc; the word never colours', async () => {

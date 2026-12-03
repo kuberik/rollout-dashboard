@@ -90,9 +90,9 @@ describe('the KPI row is quiet', () => {
 	test('colour only on failed and rolled back', async () => {
 		await mount([...failing(), rollout('svc-ok', 'Succeeded')]);
 		const row = document.querySelector('[data-act-facts]') as HTMLElement;
-		const tinted = [...row.querySelectorAll('[class*="text-danger"], [class*="text-warning"], [class*="text-success"], [class*="text-accent"]')];
-		expect(tinted.length).toBeGreaterThan(0);
-		for (const t of tinted) expect(t.textContent).toMatch(/failed|unresolved|rolled back/);
+		/* neutral ink (2026-12-03): no coloured text at all in the facts row; the adverse words are plain ink */
+		expect(row.querySelectorAll('[class*="text-danger"], [class*="text-held"], [class*="text-warning"], [class*="text-success"], [class*="text-accent"]')).toHaveLength(0);
+		expect(row.textContent).toMatch(/failed|unresolved|rolled back/);
 	});
 	test('the Failed fact is the feed filter: it filters to Failed and pressing again clears it', async () => {
 		await mount([...failing(), rollout('svc-ok', 'Succeeded')]);

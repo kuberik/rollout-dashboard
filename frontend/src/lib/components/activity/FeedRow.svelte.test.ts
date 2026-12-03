@@ -40,13 +40,13 @@ describe('FeedRow recovered failure', () => {
 	});
 	test('the words go neutral for a recovered failure, the mark does not follow them', () => {
 		const verb = (extra: Record<string, unknown>) => render(FeedRow, { props: { ...base, ...extra } }).container.querySelector('.fr-v')!.className;
-		expect(verb({ live: false, markLive: true, markRecovered: true })).not.toContain('text-danger');
-		expect(verb({ live: true })).toContain('text-danger');
+		expect(verb({ live: false, markLive: true, markRecovered: true })).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
+		expect(verb({ live: true })).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 	test('a recovered failure passed as live (the app page feed) still words it in neutral ink, not danger', () => {
 		const verb = (extra: Record<string, unknown>) => render(FeedRow, { props: { ...base, ...extra } }).container.querySelector('.fr-v')!.className;
 		expect(verb({ live: true, markRecovered: true })).toContain('text-fg-muted');
-		expect(verb({ live: true, markRecovered: true })).not.toContain('text-danger');
+		expect(verb({ live: true, markRecovered: true })).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(verb({ live: false, markLive: true, markRecovered: true })).toContain('text-fg-muted');
 	});
 });

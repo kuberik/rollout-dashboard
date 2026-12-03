@@ -25,7 +25,7 @@
 
 	let { V }: { V: EnvView } = $props();
 	const S = $derived(V.s);
-	const INK = { danger: 'text-danger', held: 'text-held' } as const;
+	const INK = { danger: 'text-fg', held: 'text-fg' } as const;
 	let open = $state(false);
 	onMount(() => { if (location.hash === '#healthy') open = true; });
 	const sections = $derived([
@@ -61,7 +61,7 @@
 				<div class="box">
 					{#each S.held as g (g.cause)}
 						<div class="grp" data-held-cause={g.cause}>
-							<p class="grp-h t-ui-sm"><span class="text-held">{g.cause}</span><span class="text-fg-subtle">{` · ${appsCount(g.lines.length)}`}</span></p>
+							<p class="grp-h t-ui-sm"><span class="text-fg">{g.cause}</span><span class="text-fg-subtle">{` · ${appsCount(g.lines.length)}`}</span></p>
 							<ul class="grp-rows">{#each g.lines as l (l.app)}<EnvAppRow line={l} quiet sites />{/each}</ul>
 						</div>
 					{/each}

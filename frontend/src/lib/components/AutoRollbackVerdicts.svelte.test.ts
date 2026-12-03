@@ -10,8 +10,8 @@ describe('AutoRollbackVerdicts', () => {
 		const { container } = render(AutoRollbackVerdicts, { rows: [row({}), row({ key: 'j', ref: 'ns/flaky', rollsBack: false, word: 'does not roll back' })] });
 		const words = [...container.querySelectorAll('[data-testid="verdict-word"]')];
 		expect(words.map((w) => w.textContent?.trim())).toEqual(['rolls back', 'does not roll back']);
-		expect(words[0].className).toContain('text-danger');
-		expect(words[1].className).not.toContain('text-danger');
+		expect(words[0].className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
+		expect(words[1].className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 	test('names the source by its short name, whole identifier in the title', () => {
 		const { container } = render(AutoRollbackVerdicts, { rows: [row({})] });
@@ -26,10 +26,10 @@ describe('AutoRollbackVerdicts', () => {
 		const { container } = render(AutoRollbackVerdicts, { rows: [row({})], would: true });
 		expect(container.querySelector('[data-testid="verdict-word"]')?.textContent?.trim()).toBe('would roll back');
 		// never danger ink for a rollback that did not happen
-		expect(container.querySelector('[data-testid="verdict-word"]')?.classList.contains('text-danger')).toBe(false);
+		expect(container.querySelector('[data-testid="verdict-word"]')?.classList.contains('text-fg')).toBe(false);
 	});
 	test('when the rollback ran, a failure that rolled back is danger ink', () => {
 		const { container } = render(AutoRollbackVerdicts, { rows: [row({})] });
-		expect(container.querySelector('[data-testid="verdict-word"]')?.classList.contains('text-danger')).toBe(true);
+		expect(container.querySelector('[data-testid="verdict-word"]')?.classList.contains('text-fg')).toBe(true);
 	});
 });

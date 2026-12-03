@@ -104,12 +104,12 @@
 	const rollupParts = $derived(
 		(
 			[
-				failedChecks.length > 0 ? { text: `${failedChecks.length} failing`, ink: 'text-danger' } : null,
+				failedChecks.length > 0 ? { text: `${failedChecks.length} failing`, ink: 'text-fg' } : null,
 				pendingChecks.length > 0 ? { text: `${pendingChecks.length} pending`, ink: 'text-fg-muted' } : null,
 				recovered.length > 0 ? { text: `${recovered.length} recovered`, ink: 'text-fg-muted' } : null,
 				healthyChecks.length > 0
 					? failedChecks.length + pendingChecks.length + recovered.length === 0
-						? { text: `${healthChecks.length} healthy`, ink: 'text-success' }
+						? { text: `${healthChecks.length} healthy`, ink: 'text-fg-muted' }
 						: { text: `${healthyChecks.length} healthy`, ink: 'text-fg-muted' }
 					: null
 			] as ({ text: string; ink: string } | null)[]

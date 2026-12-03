@@ -686,7 +686,7 @@ describe('F6, fifth re-check — the confirm button structurally cannot be clipp
 async function typeConfirmVersion() {
 	const label = document.querySelector('label[for="cvm-confirm-version"]');
 	// ⛔ SUPERSEDED, 2026-10-09 (squad-rollout, Lane D, round 2, §4 item 8):
-	// the sha moved from a `<span class="text-danger">` to an inline
+	// the sha moved from a `<span class="text-fg">` to an inline
 	// `<code>` token — `t-code-sm` on `bg-subtle`, the same idiom the
 	// "Same commit as the running build" sentence already uses elsewhere
 	// in this component. The selector follows the markup, not the other
@@ -1154,7 +1154,7 @@ describe('self-derivation, pending — never shows false "not held" while the gr
 		// own `sr-only` "Checking whether this build is held" span — too
 		// loose once the held row can say a specific reason
 		// (`heldReasonFor`, round 3) instead of the bare word. Matching on
-		// the `.text-held` class (the resolved mark's own ink, never the
+		// the `.text-fg` class (the resolved mark's own ink, never the
 		// pending skeleton's) is what actually distinguishes "resolved
 		// held" from "still checking."
 		await waitFor(() =>
@@ -1162,7 +1162,7 @@ describe('self-derivation, pending — never shows false "not held" while the gr
 				within(button).getByText(
 					(_, el) =>
 						el?.tagName === 'SPAN' &&
-						(el?.classList.contains('text-held') ?? false) &&
+						(el?.classList.contains('text-fg') ?? false) &&
 						/held/i.test(el?.textContent ?? '')
 				)
 			).toBeInTheDocument()
@@ -1449,7 +1449,7 @@ describe('a promotion-held build row draws the label, never the text "Promotion 
 		});
 		const { container } = renderModal({ rollout });
 		const held = await waitFor(() => {
-			const el = [...container.querySelectorAll('span.text-held')].find((e) => /Held by/.test(e.textContent ?? ''));
+			const el = [...container.querySelectorAll('span.text-fg')].find((e) => /Held by/.test(e.textContent ?? ''));
 			expect(el).toBeTruthy();
 			return el as HTMLElement;
 		});
