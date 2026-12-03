@@ -92,7 +92,7 @@
 					</ol>
 				</div>
 			</Card>
-			<LookListCard {P} {hs} />
+			<LookListCard {P} {hs} compact />
 		</div>
 	{/if}
 </div>

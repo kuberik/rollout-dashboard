@@ -20,7 +20,16 @@
 	import { MARK_OF, type Pipeline } from './pipeline';
 	import { lookRows, splitRows, foldWord, appRollup, placeChips, placeName, type LookRow, type Place } from './film3-model';
 
-	let { P, hs }: { P: Pipeline; hs: HomeState } = $props();
+	let { P, hs, compact = false }: {
+		P: Pipeline; hs: HomeState;
+		/**
+		 * envs-r8 round 2 (?opt=e2; coordinator: trim toward the film's 25-50 text items): rows of one state sit under ONE group label
+		 * ("3 failing") instead of each repeating the word, and the card drops its rollup (the labels are it); a row in several places
+		 * says "2 places" (the places in its title) instead of a chip each; the wave rides in the chip's title (the drawing shows waves).
+		 * Failing, held and rolled-back rows still never fold, and every row still names its cause.
+		 */
+		compact?: boolean;
+	} = $props();
 	const heldBuild = (app: string, tier: TierKey, wave: number | null): string | null => {
 		const p = placeHolds(app, hs).find((x) => x.tier === tier && (!wave || (x.wave?.wave ?? 1) === wave) && (x.holdReason === 'rule' || x.holdReason === 'approval') && x.heldBuilds.length);
 		return p ? (p.heldBuilds.find((b) => b.here) ?? p.heldBuilds[0]).build : null;
@@ -33,11 +42,18 @@
 	const shown = $derived(opened ? rows : split.shown);
 	const wordInk = (r: LookRow): string => (r.line.look === 'moving' || (r.line.look === 'failing' && r.line.recovered) ? 'text-fg-muted' : 'text-fg');
 	const placeTitle = (ps: Place[]) => ps.map(placeName).join(', ');
+	/* compact: a group label opens each run of rows that share a state word */
+	const groupHead = (i: number): string | null => {
+		if (!compact) return null;
+		const w = shown[i].line.word;
+		if (i > 0 && shown[i - 1].line.word === w) return null;
+		return `${shown.filter((x) => x.line.word === w).length} ${w.toLowerCase()}`;
+	};
 </script>
 
 <Card icon={ExclamationCircleOutline} title="Needs a look" padded={false}>
 	{#snippet rollup()}
-		{#if rollupParts.length}
+		{#if rollupParts.length && !compact}
 			<span class="t-meta tabular-nums" data-look-rollup>
 				{#each rollupParts as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class="text-fg-muted">{part.text}</span>{/each}
 			</span>
@@ -45,7 +61,10 @@
 	{/snippet}
 	{#if rows.length}
 		<div class="lw"><ul class="list" data-look-list>
-			{#each shown as r (r.app)}
+			{#each shown as r, i (r.app)}
+				{@const head = groupHead(i)}
+				{#if head}<li class="gh" data-look-group={r.line.key}><span class="t-ui-sm text-fg-muted">{head}</span></li>{/if}
+				{@const why = r.cause ?? r.reason ?? (compact && r.line.key === 'rolledBack' ? reason(r.href) : null)}
 				{@const pc = placeChips(r.places, Math.min(3, Math.max(1, r.lead ?? 1)))}<!-- every place the row's word is true of (up to 3), so a stage's tally is traceable to rows (AD r1) -->
 				<li class="row" data-look-row={r.app} data-state-key={r.line.key}>
 					<a class="ra" href={hrefOf(r.href)}>
@@ -58,14 +77,18 @@
 									{:else if r.line.key === 'rolledBack'}<span class="own own-rb" role="img" aria-label={r.line.word}><UndoOutline class="h-2.5 w-2.5" aria-hidden="true" /></span>
 									{:else}<StatusMark state={MARK_OF[r.line.key]} recovered={r.line.recovered} label={r.line.word} />{/if}
 								</span>
-								<span class="t-ui-sm {wordInk(r)}" data-word>{r.line.word}</span>
-								{#if r.cause || r.reason}<span class="cs t-ui-sm text-fg-muted" data-cause>{#if r.cause && r.causeKind}<HoldKindMark kind={r.causeKind} />{/if}<span>{r.cause ?? r.reason}</span></span>{/if}
+								{#if !compact}<span class="t-ui-sm {wordInk(r)}" data-word>{r.line.word}</span>{/if}
+								{#if why}<span class="cs t-ui-sm text-fg-muted" data-cause>{#if r.cause && r.causeKind}<HoldKindMark kind={r.causeKind} />{/if}<span>{why}</span></span>{/if}
 								{#if r.others.length}<span class="t-ui-sm text-fg-subtle tabular-nums" title="Also: {r.others.join(', ')}{pc.more.length ? ` · also in ${placeTitle(pc.more)}` : ''}" data-others>+{r.others.length}</span>{/if}
 							</span>
 							<span class="pl">
-								{#each pc.shown as p (p.key)}
-									<span class="pc"><Chip role="env" theme={envTheme(p.tier)} label={p.tier} wide />{#if p.wave}<span class="t-ui-sm text-fg-subtle">Wave {p.wave}</span>{/if}</span>
-								{/each}
+								{#if compact && pc.shown.length > 1}
+									<span class="t-ui-sm text-fg-muted tabular-nums" title={placeTitle(pc.shown)} data-look-places={pc.shown.length}>{pc.shown.length} places</span>
+								{:else}
+									{#each pc.shown as p (p.key)}
+										<span class="pc" title={compact ? placeName(p) : undefined}><Chip role="env" theme={envTheme(p.tier)} label={p.tier} wide />{#if p.wave && !compact}<span class="t-ui-sm text-fg-subtle">Wave {p.wave}</span>{/if}</span>
+									{/each}
+								{/if}
 								{#if pc.more.length && !r.others.length}<span class="t-ui-sm text-fg-subtle tabular-nums" title={placeTitle(pc.more)}>+{pc.more.length}</span>{/if}
 							</span>
 						</span>
@@ -100,6 +123,10 @@
 	.cs { display: inline-flex; align-items: center; gap: 4px; }
 	.pl { grid-column: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 	.pc { display: inline-flex; align-items: center; gap: 6px; }
+	/* compact: a group label, on the name's track, as quiet as a meta line */
+	.gh { grid-column: 1 / -1; padding: 8px 16px 0 48px; min-height: 28px; display: flex; align-items: center; }
+	.gh + .row { border-top: 0; }
+	.row + .gh { border-top: 1px solid var(--k-line-subtle); }
 	.foldrow { grid-column: 1 / -1; border-top: 1px solid var(--k-line-subtle); }
 	.fold { display: flex; align-items: center; min-height: 44px; width: 100%; padding: 0 16px 0 48px; text-align: left; }
 	.fold:hover { background: var(--k-hover); }
