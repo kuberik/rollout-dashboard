@@ -280,6 +280,8 @@ const SPECS: Spec[] = [
 	fixed('dependencies', '/dependencies'),
 	linked('app page', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/),
 	linked('app progress', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '/progress'),
+	/* app-page-film: ?opt=film, the film-grade app page awaiting Luka's OK (shipping-api is the film-app fixture's rich example; the split keeps its marked fluid aside) */
+	fixed('app page opt film', '/apps/shipping-api?opt=film'),
 	linked('env page', '/environments', 'a[href^="/envs/"]', undefined, '', 'ship-envs-v2'),
 	linked('change page', '/changes', 'a[href^="/changes/"]', /^\/changes\/?$/),
 	namespace,

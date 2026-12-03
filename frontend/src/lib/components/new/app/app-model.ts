@@ -377,8 +377,12 @@ export function pillOf<T extends { tier: string; state: string; label: string; h
 	const c = rolloutStateChip('Succeeded');
 	const p = scenarioPill(t, scenario, place.state, { word: c.label.toUpperCase(), role: c.role });
 	/* the app's worst place speaks (view-models/app-state-word.ts): a held app reads HELD, never DEPLOYED or CHECKING, on the pill as on the card */
-	const o = pillOverride(appKeyOf(places));
+	const key = appKeyOf(places);
+	const o = pillOverride(key);
 	if (o && !(p.word === 'FAILED' || p.word === 'FAILING')) return { word: o.word, role: o.role, place };
+	/* app-page-film AD r1 (truth, default): the app fails at a place other than the headline one (staging fails while prod is deployed): the pill
+	   still says the app's ONE state, FAILING, as /apps files it and as the failure banner beside it says; never a green DEPLOYED beside a failure */
+	if (key === 'failed' && !(p.word === 'FAILED' || p.word === 'FAILING')) return { word: 'FAILING', role: 'failing', place };
 	return { word: p.word, role: p.role, place }; // apps-13 AL4: the tab's own colour for the word (no invented neutral DEPLOYED)
 }
 

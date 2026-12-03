@@ -8,6 +8,7 @@
  */
 import { addExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures } from './extra-fixtures';
+import { install as installShipping } from './shipping-api-fixtures';
 import { build, environmentsOf, rolloutsOf, install as installReleaseSwitch } from './release-switch-fixtures';
 
 const AT = 45;
@@ -37,4 +38,5 @@ export function install(on = true): void {
 	installReleaseSwitch(on);
 	setExtraFixtures('film-app', on ? { environments: () => environmentsOf(FILM), rollouts: () => rolloutsOf(FILM) } : null);
 	if (on) addExtraApps(GH, MERGE);
+	installShipping(on); /* exp/app-page-film: shipping-api, the app page's rich app (shipping-api-fixtures.ts) */
 }

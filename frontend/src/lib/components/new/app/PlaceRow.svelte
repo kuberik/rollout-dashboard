@@ -21,22 +21,22 @@
 	import { markOf, markRecoveredOf, envTheme, tabEnv, actionHref } from '../rollout-view';
 	import { placeAge, placeWord, waveClause, type PlaceWait } from './app-model';
 
-	let { row, place, pinned = false, note = null, noReleases = null, wait = null, approve = null, open = false, nested = false, toggle = null, hs = 'incident', slipAction = null }: { row: TRow; place: PlaceHold; pinned?: boolean; note?: string | null; /** this place's Rollout has no releases: its own word, printed beside the state (never counted as on the newest) */ noReleases?: string | null; /** a healthy place its rollout order has not reached: "Waiting for ap-southeast-2" + "to deploy 4.46.0-46" (app-model placeWait) */ wait?: PlaceWait | null; /** the Approve this place owns (>= 640 only; the phone's lives in the banner) */ approve?: TRow['action']; open?: boolean; nested?: boolean; toggle?: (() => void) | null; hs?: HomeState; slipAction?: TRow['action'] } = $props();
+	let { film = false, row, place, pinned = false, note = null, noReleases = null, wait = null, approve = null, open = false, nested = false, toggle = null, hs = 'incident', slipAction = null }: { row: TRow; place: PlaceHold; pinned?: boolean; note?: string | null; /** this place's Rollout has no releases: its own word, printed beside the state (never counted as on the newest) */ noReleases?: string | null; /** a healthy place its rollout order has not reached: "Waiting for ap-southeast-2" + "to deploy 4.46.0-46" (app-model placeWait) */ wait?: PlaceWait | null; /** the Approve this place owns (>= 640 only; the phone's lives in the banner) */ approve?: TRow['action']; open?: boolean; nested?: boolean; toggle?: (() => void) | null; hs?: HomeState; slipAction?: TRow['action']; /** ?opt=film: every row is one line (FILM-BAR §2): the wait keeps "Waiting for <place>", its build fact is the build row above */ film?: boolean } = $props();
 
 	const age = $derived(placeAge(row, hs));
 	const word = $derived(placeWord(place, pinned, !!row.needsYou, !!row.failure?.recovered));
 	const label = $derived(tabEnv(row) === 'production' ? 'prod' : tabEnv(row));
 	/** change-strip r1: the wave itself is drawn ONCE, by the page's environment strip (PromotionLane `sites`); a row keeps only the wait's own fact ("to deploy 4.45.0-45"). */
-	const waveFact = $derived(wait && !pinned ? wait.fact : null);
+	const waveFact = $derived(wait && !pinned && !film ? wait.fact : null);
 	const adverse = $derived(row.group === 'failed' || row.group === 'approval');
 </script>
 
 <li class="min-w-0" {...truthAttrs(row)} data-truth-state={placeStateWithPin(row.state, pinned)} data-truth-kind="rollout" data-truth-group={row.group} data-truth-app={row.app} data-truth-href={row.href} data-open={open ? '' : undefined}>
-	<div class="pl tap-zone px-4 transition-colors hover:bg-hover" data-place-row>
-		<span class="pl-mark flex h-5 items-center">{#if pinned}<HeldGlyph size={16} class="text-fg-muted" title="Held by the pin" />{:else if row.group === 'rest'}<span class="flex h-5 w-4 items-center justify-center"><span class="pl-ok rounded-full" data-place-healthy></span></span>{:else if markOf(row) === 'held'}<HeldGlyph size={16} class="text-fg-muted" title="Held" />{:else}<StatusMark state={markOf(row)} recovered={markRecoveredOf(row)} tone={markOf(row) === 'approval' && !row.needsYou ? 'neutral' : undefined} yours={markOf(row) === 'approval' && !!row.needsYou} />{/if}</span>
+	<div class="pl tap-zone px-4 transition-colors hover:bg-hover" class:film data-place-row>
+		<span class="pl-mark flex h-5 items-center">{#if pinned}<HeldGlyph size={16} class="text-fg-muted" title="Held by the pin" />{:else if row.group === 'rest' && film && wait}<span class="flex h-5 w-4 items-center justify-center"><span class="pl-wait rounded-full" data-place-waiting></span></span>{:else if row.group === 'rest'}<span class="flex h-5 w-4 items-center justify-center"><span class="pl-ok rounded-full" data-place-healthy></span></span>{:else if markOf(row) === 'held'}<HeldGlyph size={16} class="text-fg-muted" title="Held" />{:else}<StatusMark state={markOf(row)} recovered={markRecoveredOf(row)} tone={markOf(row) === 'approval' && !row.needsYou ? 'neutral' : undefined} yours={markOf(row) === 'approval' && !!row.needsYou} />{/if}</span>
 		<span class="pl-mid">
 			<a href={row.href} class="tap-link pl-chip flex min-w-0 items-center" aria-label="{row.app} in {label}"><Chip role="env" theme={envTheme(row.tier)} {label} wide /></a>
-			<span class="pl-word t-ui-sm min-w-0 text-fg" class:font-medium={adverse} title={age ? `${word} · ${age}` : undefined} data-place-word>{#if wait && !pinned}Waiting for <span class="whitespace-nowrap">{wait.on}</span>{:else if noReleases}<span class="whitespace-nowrap">{word}{' '}<span class="t-meta text-fg-subtle" data-place-no-releases>· {noReleases}</span></span>{:else}{word}{/if}{#if waveFact}{' '}<span class="t-meta text-fg-subtle {wait && !pinned ? 'whitespace-nowrap' : ''}" data-place-wave>{wait && !pinned ? waveFact : waveClause(waveFact)}</span>{/if}</span>
+			<span class="pl-word t-ui-sm min-w-0 text-fg" class:font-medium={adverse} title={age ? `${word} · ${age}` : undefined} data-place-word>{#if wait && !pinned && film}<span title="Waiting for {wait.on}">Waiting</span>{:else if wait && !pinned}Waiting for <span class="whitespace-nowrap">{wait.on}</span>{:else if noReleases}<span class="whitespace-nowrap">{word}{' '}<span class="t-meta text-fg-subtle" data-place-no-releases>· {noReleases}</span></span>{:else}{word}{/if}{#if waveFact}{' '}<span class="t-meta text-fg-subtle {wait && !pinned ? 'whitespace-nowrap' : ''}" data-place-wave>{wait && !pinned ? waveFact : waveClause(waveFact)}</span>{/if}</span>
 			<span class="pl-note t-meta min-w-0 truncate text-fg-subtle" data-place-currency={note ? '' : undefined}>{note ?? ''}</span>
 		</span>
 		<span class="pl-age t-meta tabular-nums text-fg-subtle" data-place-age>{age}</span>
@@ -52,11 +52,15 @@
 	   the product's green, 5px), the env chip, the state word in fg. Mark x 52 / chip x 68 / word x 360 from the card's edge (phone 40 / 54 /
 	   right-aligned). The time in state left the row (it is the word's tooltip and the place's own tab says it). */
 	.pl-ok { width: 5px; height: 5px; background: var(--k-success-solid); }
+	/* ?opt=film (AD r2): a place its order has not reached is the film's Waiting, a small hollow ring (FILM-BAR §6), never the healthy dot beside a waiting word */
+	.pl-wait { width: 7px; height: 7px; box-shadow: inset 0 0 0 1.5px var(--k-fg-subtle); }
 	/* phone: mark | chip | state word (right-aligned, wraps, never clipped) | chevron, one line. 44px row pitch (landing thread ruling 2026-11-29:
 	   tap safety wins on phones): every row owns a 44px target, no overlap. The >= 560 container form keeps the film's 32px density. */
 	.pl { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; column-gap: 6px; align-items: center; min-height: 44px; padding-block: 2px; padding-left: 32px; padding-right: 14px; }
 	.pl-mid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 2px; min-width: 0; }
 	.pl-word { white-space: normal; overflow: visible; text-overflow: clip; text-align: right; }
+	/* ?opt=film (AD r1, 390): every row one line; the word never wraps (the chip track gives way first) */
+	.pl.film .pl-word { white-space: nowrap; }
 	/* the note exists only where the place's tab disagrees with its build row: a phone reads it on its own line under the state word */
 	.pl-note { grid-column: 1 / -1; white-space: normal; text-align: right; }
 	.pl-note:empty { display: none; }
@@ -82,6 +86,11 @@
 		.pl { grid-template-columns: 16px minmax(0, 1fr) 72px auto 28px; }
 		.pl-mid { grid-template-columns: max(284px, calc(50cqw - 76px)) minmax(200px, max-content) minmax(0, 1fr); }
 		.pl-age { display: block; grid-column: 3; text-align: right; white-space: nowrap; }
+		/* ?opt=film: the word keeps the film's fixed track (x 360 from the card's edge at every width), never the card's midpoint: at 2560 the midpoint put 600px between a chip and its state */
+		.pl.film .pl-mid { grid-template-columns: 284px minmax(200px, max-content) minmax(0, 1fr); }
+		/* ?opt=film (AD r1): no time column (FILM-BAR §8: no timestamps on rows; the record card says the last failure's age). The word stays the row's last fact. */
+		.pl.film { grid-template-columns: 16px minmax(0, 1fr) 0 auto 28px; }
+		.pl.film .pl-age { display: none; }
 		.pl-act { grid-column: 4; } .pl-tog { grid-column: 5; }
 		.pl-tog { opacity: 0; transition: opacity 120ms; }
 		.pl:hover .pl-tog, .pl-tog:focus-visible, .pl-tog[aria-expanded='true'] { opacity: 1; }

@@ -113,6 +113,11 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/deps-large-fixtures')).install(true);
 		resetDemoState();
 	}
+	/** `MOCK_FIXTURES=stress-fleet` adds 200 services in five places each (about 1,000 deploys a day) to check a surface stays calm at scale (FILM-BAR §5c), plus `atlas-deep`, one 40-release, 11-place app for the app page's volume check (stress-fleet-fixtures.ts). Mock only. */
+	if (fixtureFlags.includes('stress-fleet')) {
+		(await import('./src/lib/demo/stress-fleet-fixtures')).install(true);
+		resetDemoState();
+	}
 	/** `MOCK_FIXTURES=deps-calm` serves ONLY the film's calm 17-service estate (one held contract) for the dependency map (deps-calm-fixtures.ts). Exclusive, mock only: run it on its own port. */
 	if (fixtureFlags.includes('deps-calm')) {
 		(await import('./src/lib/demo/deps-calm-fixtures')).install(true);
