@@ -136,8 +136,9 @@
 	const whyTitle = $derived(why ? statementOf(c, sortedPlaces, cl.all).title : st.title);
 	const whyHeldTitle = $derived.by(() => {
 		if (!why || st.kind !== 'held' || !holds.length) return whyTitle;
-		if (holds.length > 1) return `Held by ${holds.length} rules: ${holds.map((h) => h.cause.replace(/^(Held by|Waiting on) /, '')).join(', ')}`;
-		return `${holds[0].cause} in ${whereWords(sortedPlaces.filter((p) => p.kind === 'waiting').map((p) => ({ tier: p.tier, label: p.label })))}`;
+		const names = [...new Map(holds.flatMap((h) => h.cause.replace(/^(Held by|Waiting on) /, '').replace(/\s·.*$/, '').split(/,\s*/)).map((n) => n.replace(/\s+/g, ' ').trim()).filter(Boolean).map((n) => [n.toLowerCase(), n] as const)).values()];
+		if (names.length > 1) return `Held by ${names.length} rules: ${names.join(', ')}`;
+		return `${holds[0].cause.replace(/^Waiting on /, 'Held by ')} in ${whereWords(sortedPlaces.filter((p) => p.kind === 'waiting').map((p) => ({ tier: p.tier, label: p.label })))}`;
 	});
 	const mergeSha = $derived(why ? (changeCommits(c, scenario).commits[0]?.sha ?? null) : null);
 	/* the Change card never prints a build or version as the commit: the merge commit's hash, from the change record */
