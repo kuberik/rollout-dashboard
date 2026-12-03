@@ -1,0 +1,19 @@
+/*
+ * exp/envs-film, AD r1 ruling (2026-12-03): on the Environments options the held tone is AMBER at hue 78 (the film's "Held by a rule"),
+ * not the product's shared orange (hue 50, language.css --k-held-*), which stays untouched everywhere else. Scoped to the roots that carry
+ * [data-held-amber] (EnvsFilmLine, EnvsFilmMatrix, EnvsFilmCards). Modelled on --k-warning-* (language.css ~210 light, ~304 dark).
+ * Pending the coordinator: if amber is adopted product-wide this file is deleted and the tokens change in language.css instead.
+ */
+[data-held-amber] {
+	--k-held-solid: oklch(0.76 0.15 78);
+	--k-held-fg: oklch(0.5 0.11 68);
+	--k-held-tint: oklch(0.966 0.056 88);
+	--k-held-line: oklch(0.86 0.1 82);
+}
+html.dark [data-held-amber],
+.dark [data-held-amber] {
+	--k-held-solid: oklch(0.8 0.15 78);
+	--k-held-fg: oklch(0.85 0.12 82);
+	--k-held-tint: oklch(0.318 0.066 80);
+	--k-held-line: oklch(0.5 0.11 80);
+}

@@ -1,60 +1,98 @@
 import { describe, it, expect } from 'vitest';
 import { environmentsPipeline, type AppLine, type Pipeline } from './pipeline';
-import { stripNodes, stripStages, lookGroups, groupTitle, shownCounts } from './film3-model';
+import { stripNodes, stripStages, lookRows, splitRows, foldWord, appRollup, placeChips, causeOf } from './film3-model';
 import type { HomeState } from '../data';
 
 const STATES: HomeState[] = ['incident', 'calm'];
 const line = (over: Partial<AppLine>): AppLine => ({ app: 'x', href: '/apps/x', key: 'rest', look: 'healthy', word: 'Deployed', cause: null, version: '1.0.0', recovered: false, sites: [], ...over });
-const pipe = (cols: { key: string; tier: 'dev' | 'prod'; wave: number | null; look: AppLine[]; healthy?: AppLine[]; counts?: { text: string; ink: 'danger' | 'held' | null }[] }[]): Pipeline => ({
+type C = { key: string; tier: 'dev' | 'prod'; wave: number | null; look: AppLine[]; healthy?: AppLine[]; counts?: { text: string; ink: 'danger' | 'held' | null }[] };
+const pipe = (cols: C[]): Pipeline => ({
 	stages: [{ tier: 'dev', href: '/envs/dev', cols: cols.filter((c) => c.tier === 'dev').map((c) => ({ healthyHref: '', healthy: [], counts: [], ...c })) }, { tier: 'prod', href: '/envs/prod', cols: cols.filter((c) => c.tier === 'prod').map((c) => ({ healthyHref: '', healthy: [], counts: [], ...c })) }],
 	waves: 0, empty: false, rollup: [], firstFailing: null
 });
 const held = (app: string, cause: string | null = 'Held by payments-svc') => line({ app, key: 'held', look: 'held', word: 'Held', cause });
+const failing = (app: string) => line({ app, key: 'failed', look: 'failing', word: 'Failing' });
+const moving = (app: string) => line({ app, key: 'deploying', look: 'moving', word: 'Deploying' });
+const rb = (app: string) => line({ app, key: 'rolledBack', look: 'held', word: 'Rolled back' });
 
-describe('lookGroups', () => {
-	it('a held app is grouped as Held by its cause, never as Deployed or Checking', () => {
-		const P = pipe([{ key: 'dev', tier: 'dev', wave: null, look: [held('a')] }, { key: 'prod', tier: 'prod', wave: null, look: [held('b', null)] }]);
-		const g = lookGroups(P);
-		expect(g.map((x) => x.title)).toEqual(['Held by payments-svc', 'Held']);
-		for (const x of g) { expect(x.kind).toBe('held'); expect(x.title).not.toMatch(/Deployed|Checking/); }
+describe('lookRows', () => {
+	it('one row per app, on its worst state, however many places and holds it has', () => {
+		const P = pipe([
+			{ key: 'dev', tier: 'dev', wave: null, look: [held('a', 'Held by the deploy window'), moving('b')] },
+			{ key: 'prod-w1', tier: 'prod', wave: 1, look: [failing('a'), held('b')] },
+			{ key: 'prod-w2', tier: 'prod', wave: 2, look: [held('a')] }
+		]);
+		const rows = lookRows(P);
+		expect(rows.map((r) => r.app).sort()).toEqual(['a', 'b']);
+		const a = rows.find((r) => r.app === 'a')!;
+		expect(a.line.key).toBe('failed');
+		expect(a.others).toEqual(['Held by the deploy window', 'Held by payments-svc']);
+		expect(a.places.map((p) => p.key)).toEqual(['prod-w1', 'dev', 'prod-w2']);
+		expect(rows.find((r) => r.app === 'b')!.line.key).toBe('held');
 	});
-	it('one row per app per cause, its places merged in flow order', () => {
-		const P = pipe([{ key: 'dev', tier: 'dev', wave: null, look: [held('a')] }, { key: 'prod-w2', tier: 'prod', wave: 2, look: [held('a'), held('b')] }]);
-		const [g] = lookGroups(P);
-		expect(g.rows.map((r) => r.app)).toEqual(['a', 'b']);
-		expect(g.rows[0].places.map((p) => p.key)).toEqual(['dev', 'prod-w2']);
+	it('orders worst first: failing, held, rolled back, in progress; equal causes sit together; healthy lines never enter', () => {
+		const P = pipe([{ key: 'dev', tier: 'dev', wave: null, look: [moving('m'), rb('r'), held('h2', 'Held by zeta'), held('h1', 'Held by alpha'), failing('f'), line({ app: 'ok' })] }]);
+		const rows = lookRows(P);
+		expect(rows.map((r) => r.app)).toEqual(['f', 'h1', 'h2', 'r', 'm']);
 	});
-	it('an app with two different causes sits in two groups', () => {
-		const P = pipe([{ key: 'dev', tier: 'dev', wave: null, look: [held('a', 'Held by the deploy window')] }, { key: 'prod', tier: 'prod', wave: null, look: [held('a')] }]);
-		expect(lookGroups(P).map((g) => g.title).sort()).toEqual(['Held by payments-svc', 'Held by the deploy window']);
+	it('a held app is never worded Deployed or Checking; its cause drops the "Held by" lead', () => {
+		const P = pipe([{ key: 'dev', tier: 'dev', wave: null, look: [held('a'), held('b', null)] }]);
+		for (const r of lookRows(P)) { expect(r.line.word).toBe('Held'); expect(r.line.word).not.toMatch(/Deployed|Checking/); }
+		expect(lookRows(P).map((r) => r.cause)).toEqual(['payments-svc', null]);
+		expect(causeOf(line({ cause: 'Held by the deploy window' }))).toBe('deploy window');
+		expect(causeOf(line({ cause: 'Waiting for approval' }))).toBe('approval');
 	});
-	it('orders failing, held, rolled back, in progress; healthy lines are never grouped', () => {
-		const P = pipe([{ key: 'dev', tier: 'dev', wave: null, look: [
-			line({ app: 'm', key: 'deploying', look: 'moving', word: 'Deploying' }),
-			line({ app: 'r', key: 'rolledBack', look: 'held', word: 'Rolled back' }),
-			held('h'),
-			line({ app: 'f', key: 'failed', look: 'failing', word: 'Failing' }),
-			line({ app: 'ok' })
-		] }]);
-		const g = lookGroups(P);
-		expect(g.map((x) => x.kind)).toEqual(['failing', 'held', 'rolledBack', 'moving']);
-		expect(g.map((x) => x.title)).toEqual(['Failing', 'Held by payments-svc', 'Rolled back', 'Deploying']);
-		expect(g.flatMap((x) => x.rows.map((r) => r.app))).not.toContain('ok');
+	it('a held app shows the held build when the data has one, else the running one; a failing app its running build', () => {
+		const P = pipe([{ key: 'dev', tier: 'dev', wave: null, look: [held('a'), held('b'), failing('c')] }]);
+		const rows = lookRows(P, { heldBuild: (app) => (app === 'a' ? '2.0.0-9' : null) });
+		expect(rows.map((r) => [r.version, r.versionHeld])).toEqual([['1.0.0', false], ['2.0.0-9', true], ['1.0.0', false]]);
 	});
-	it('mixed in-progress states share one "In progress" group', () => {
-		expect(groupTitle(line({ key: 'deploying', look: 'moving', word: 'Deploying' }), [line({ key: 'deploying', look: 'moving' }), line({ key: 'checking', look: 'moving' })])).toBe('In progress');
+	it('a failing row carries its reason when the data has one', () => {
+		const P = pipe([{ key: 'dev', tier: 'dev', wave: null, look: [failing('f'), held('h')] }]);
+		const rows = lookRows(P, { reason: () => '1 test failed' });
+		expect(rows.map((r) => r.reason)).toEqual(['1 test failed', null]);
 	});
-	for (const hs of STATES) it(`${hs}: every needs-a-look line lands in a group of its own look, held never as moving or healthy`, () => {
+	for (const hs of STATES) it(`${hs}: one row per app that needs a look; held, failing and rolled back survive`, () => {
 		const P = environmentsPipeline(hs);
-		const g = lookGroups(P);
-		const rows = g.flatMap((x) => x.rows.map((r) => ({ x, r })));
-		for (const { x, r } of rows) {
-			expect(r.line.look).not.toBe('healthy');
-			if (r.line.look === 'held') expect(['held', 'rolledBack']).toContain(x.kind);
-			if (x.kind === 'held') expect(x.title.startsWith('Held') || x.title === 'Waiting for approval' || !!r.line.cause || r.line.word).toBeTruthy();
-		}
-		const need = new Set(P.stages.flatMap((s) => s.cols.flatMap((c) => c.look.map((l) => `${l.app}`))));
-		expect(new Set(rows.map(({ r }) => r.app))).toEqual(need);
+		const rows = lookRows(P);
+		const need = new Set(P.stages.flatMap((s) => s.cols.flatMap((c) => c.look.map((l) => l.app))));
+		expect(rows.map((r) => r.app).sort()).toEqual([...need].sort());
+		expect(new Set(rows.map((r) => r.app)).size).toBe(rows.length);
+		for (const r of rows) { expect(r.line.look).not.toBe('healthy'); if (r.line.look === 'held') expect(r.line.word).not.toMatch(/Deployed|Checking/); }
+		const { shown, folded } = splitRows(rows);
+		expect(folded.every((r) => r.line.look === 'moving')).toBe(true);
+		expect(shown.length + folded.length).toBe(rows.length);
+	});
+});
+
+describe('splitRows', () => {
+	const mk = (l: AppLine) => lookRows(pipe([{ key: 'dev', tier: 'dev', wave: null, look: [l] }]))[0];
+	it('never folds failing, held or rolled back; folds in-progress rows only when there are two or more', () => {
+		const rows = [mk(failing('f')), mk(held('h')), mk(rb('r')), mk(moving('m1')), mk(moving('m2'))];
+		const { shown, folded } = splitRows(rows);
+		expect(shown.map((r) => r.app)).toEqual(['f', 'h', 'r']);
+		expect(folded.map((r) => r.app)).toEqual(['m1', 'm2']);
+		expect(foldWord(folded)).toBe('+2 deploying');
+		expect(splitRows([mk(failing('f')), mk(moving('m1'))]).folded).toEqual([]);
+	});
+});
+
+describe('appRollup', () => {
+	it('counts apps, not places: an app in three places counts once', () => {
+		const P = pipe([
+			{ key: 'dev', tier: 'dev', wave: null, look: [held('a')] },
+			{ key: 'prod-w1', tier: 'prod', wave: 1, look: [held('a'), failing('b')] },
+			{ key: 'prod-w2', tier: 'prod', wave: 2, look: [held('a')] }
+		]);
+		expect(appRollup(lookRows(P)).map((p) => p.text)).toEqual(['1 failing', '1 held']);
+	});
+});
+
+describe('placeChips', () => {
+	it('at most two chips, the rest as +N', () => {
+		const ps = ['a', 'b', 'c', 'd'].map((k) => ({ key: k, tier: 'dev' as const, wave: null }));
+		const { shown, more } = placeChips(ps);
+		expect(shown.length).toBe(2); expect(more.length).toBe(2);
 	});
 });
 
@@ -67,20 +105,12 @@ describe('stripNodes', () => {
 		]);
 		const n = stripNodes(P);
 		expect(n.map((x) => x.line)).toEqual(['20 healthy', 'Held', 'No apps']);
-		expect(n.map((x) => x.mark)).toEqual(['newest', 'held', null]);
+		expect(n.map((x) => x.mark)).toEqual(['passed', 'held', null]);
 		expect(n.map((x) => x.ink)).toEqual([null, 'held', null]);
 		expect(stripStages(P).map((s) => s.span)).toEqual([1, 2]);
 	});
 	for (const hs of STATES) it(`${hs}: node count equals column count`, () => {
 		const P = environmentsPipeline(hs);
 		expect(stripNodes(P).length).toBe(P.stages.reduce((n, s) => n + s.cols.length, 0));
-	});
-});
-
-describe('shownCounts', () => {
-	const g = (key: string, kind: 'failing' | 'held' | 'moving', n: number) => ({ key, kind, rows: Array.from({ length: n }, () => ({}) as never) });
-	it('the worst groups spend the row budget, the rest fold; in progress is always folded', () => {
-		expect(shownCounts([g('a', 'failing', 2), g('b', 'held', 5), g('c', 'held', 1), g('d', 'moving', 2)])).toEqual({ a: 2, b: 1, c: 0, d: 0 });
-		expect(shownCounts([g('a', 'held', 9)], 9)).toEqual({ a: 3 });
 	});
 });

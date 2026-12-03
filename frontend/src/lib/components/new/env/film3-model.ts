@@ -1,25 +1,26 @@
 /**
- * ?opt=film3, LINE + ONE LIST (exp/envs-film). Pure model for EnvironmentsFilm3.svelte; the .svelte file only draws.
+ * ?opt=film, THE LINE + ONE LIST (exp/envs-film, the lead after AD round 1). Pure model for EnvsFilmLine.svelte; the .svelte file only draws.
  *
  * Two objects, both read from pipeline.ts (nothing here keeps its own table of states or words):
- *   - `stripNodes`  the film's stage line: one equal node per column (Dev, Test, Staging, Prod, or Prod's waves), each with the mark of its
- *                   WORST state and ONE count line ("3 failing" in ink, else "20 healthy" muted).
- *   - `lookGroups`  the ONE list below it: every app that needs a look, grouped by cause ("Failing", "Held by payments-svc", "Held",
- *                   "Rolled back", "In progress"); one row per app per group, its places (env + wave) merged on that row.
- * A held app is grouped as held (its group title is its cause, "Held by X"), never as Deployed or Checking: `look` rows are the pipeline's own
- * needs-a-look lines, whose key comes from app-state-word, and a healthy line never enters a group.
+ *   - `stripNodes`  the film's stage line: one equal node per column (Dev, Test, Staging, Prod, or Prod's waves): the mark of its worst
+ *                   state and ONE word ("Failing", "Held") or the healthy count.
+ *   - `lookRows`    the ONE list under it: ONE row per app, on its worst state (like Home), worst first. The other states it also has are
+ *                   a muted "+N" (their words in the title); the places it needs a look in are env chips (prod adds its wave).
+ *                   Failing, held and rolled-back apps are never folded; only in-progress rows fold (`splitRows`), to one row that opens in place.
+ * A held app is worded as held (the pipeline's own word, from app-state-word), never Deployed or Checking. When a hold keeps a build back,
+ * the version shown is that held build (`heldBuild`), else the one running.
  */
-import { MARK_OF, movingWord, type AppLine, type Look, type Pipeline } from './pipeline';
+import { MARK_OF, byLook, countParts, type AppLine, type CountPart, type Pipeline } from './pipeline';
 import type { HoldKind } from '../apps/apps-index';
 import type { TierKey } from '../data';
 
-export type NodeMark = (typeof MARK_OF)[keyof typeof MARK_OF];
+export type NodeMark = (typeof MARK_OF)[keyof typeof MARK_OF] | 'passed';
 export type NodeInk = 'danger' | 'held' | null;
 export type StripNode = {
 	key: string; tier: TierKey; wave: number | null; href: string;
-	/** the mark of the worst state here; null = no apps in this column */
+	/** the mark of the worst state here ('passed' = all healthy); null = no apps in this column */
 	mark: NodeMark | null;
-	/** the one line: the worst state's WORD ("Failing", "Held", "Deploying"; the counts live once, in the card's rollup) else "20 healthy"; "No apps" for an empty column */
+	/** the one word: the worst state's word ("Failing", "Held", "Deploying") else "20 healthy"; "No apps" for an empty column */
 	line: string;
 	ink: NodeInk;
 };
@@ -32,7 +33,7 @@ export function stripNodes(P: Pipeline): StripNode[] {
 		const part = c.counts.find((x) => !/ healthy$/.test(x.text)) ?? c.counts[0];
 		return {
 			key: c.key, tier: c.tier, wave: c.wave, href: s.href,
-			mark: worst ? MARK_OF[worst.key] : c.healthy.length ? 'newest' : null,
+			mark: worst ? MARK_OF[worst.key] : c.healthy.length ? 'passed' : null,
 			line: worst ? worst.word : part ? part.text : 'No apps',
 			ink: worst ? (part?.ink ?? null) : null
 		};
@@ -40,53 +41,83 @@ export function stripNodes(P: Pipeline): StripNode[] {
 }
 export const stripStages = (P: Pipeline): StripStage[] => P.stages.map((s) => ({ tier: s.tier, href: s.href, span: s.cols.length }));
 
-export type Place = { key: string; tier: TierKey; wave: number | null; /** named regions of this place that are in the group's state (prod's regions) */ regions: string[] };
-export type LookRow = { app: string; href: string; line: AppLine; places: Place[]; version: string | null };
-export type GroupKind = 'failing' | 'held' | 'rolledBack' | 'moving';
-export type LookGroup = { key: string; kind: GroupKind; title: string; causeKind: HoldKind | null; ink: NodeInk | 'warning'; rows: LookRow[] };
+export type Place = { key: string; tier: TierKey; wave: number | null };
+export type LookRow = {
+	app: string; href: string;
+	/** the app's worst line: its mark, word and cause */
+	line: AppLine;
+	/** the cause without the "Held by " lead (the word already says Held): "payments-svc", "deploy window"; null when the hold names none */
+	cause: string | null;
+	causeKind: HoldKind | null;
+	/** the other states the app is also in (words or causes, each once): "+N", their words in the title */
+	others: string[];
+	/** every place the app needs a look in, flow order, the worst state's places first */
+	places: Place[];
+	/** what is shown after the name: the held build when a hold keeps one back, else the running build */
+	version: string | null;
+	versionHeld: boolean;
+	/** a failing row's one-fact reason ("error rate 8.2% / 1%"), when the data has it */
+	reason: string | null;
+};
 
-const KIND_ORDER: GroupKind[] = ['failing', 'held', 'rolledBack', 'moving'];
-const kindOf = (l: AppLine): GroupKind => (l.look === 'failing' ? 'failing' : l.key === 'rolledBack' ? 'rolledBack' : l.look === 'held' ? 'held' : 'moving');
+const stateWord = (l: AppLine): string => l.cause ?? l.word;
+/** the hold's cause with its "Held by " lead taken off ("Held by payments-svc" -> "payments-svc"); a bare "Held" / "Waiting for approval" says nothing more */
+export const causeOf = (l: AppLine): string | null => (l.cause ? l.cause.replace(/^(Held by (the )?|Waiting for |Needs your )/, '') : null);
 
-/** what the group header says: a hold names its cause ("Held by payments-svc"), a failure its word, in-progress apps their one state or "In progress" */
-export function groupTitle(l: AppLine, all: readonly AppLine[]): string {
-	return l.cause ?? (l.look === 'moving' ? movingWord(all) : l.word);
-}
+export type RowDeps = {
+	/** the build a hold keeps back at this place (data.ts PlaceHold.heldBuilds), null when the data has none */
+	heldBuild?: (app: string, tier: TierKey, wave: number | null) => string | null;
+	/** a failing place's one-fact reason */
+	reason?: (href: string) => string | null;
+};
 
-export function lookGroups(P: Pipeline): LookGroup[] {
-	const cols = P.stages.flatMap((s) => s.cols);
-	const movingAll = cols.flatMap((c) => c.look).filter((l) => l.look === 'moving');
-	const map = new Map<string, LookGroup>();
-	for (const c of cols) for (const l of c.look) {
+/** ONE row per app, on its worst state; worst first, then by cause (so equal causes sit together), then by name */
+export function lookRows(P: Pipeline, deps: RowDeps = {}): LookRow[] {
+	const by = new Map<string, { col: Pipeline['stages'][number]['cols'][number]; l: AppLine }[]>();
+	for (const s of P.stages) for (const c of s.cols) for (const l of c.look) {
 		if (l.look === 'healthy') continue;
-		const kind = kindOf(l);
-		const title = groupTitle(l, movingAll);
-		const key = `${kind}|${title}`;
-		let g = map.get(key);
-		if (!g) map.set(key, (g = { key, kind, title, causeKind: l.causeKind ?? null, ink: kind === 'failing' ? 'danger' : kind === 'held' ? 'held' : kind === 'rolledBack' ? 'warning' : null, rows: [] }));
-		const regions = l.sites.filter((s) => s.key === l.key).map((s) => s.label);
-		const place: Place = { key: c.key, tier: c.tier, wave: c.wave, regions: regions.length < l.sites.length ? regions : [] };
-		const row = g.rows.find((r) => r.app === l.app);
-		if (row) row.places.push(place); else g.rows.push({ app: l.app, href: l.href, line: l, places: [place], version: l.version });
+		by.set(l.app, [...(by.get(l.app) ?? []), { col: c, l }]);
 	}
-	const out = [...map.values()];
-	for (const g of out) g.rows.sort((a, b) => a.app.localeCompare(b.app));
-	return out.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || Number(a.title === 'Held') - Number(b.title === 'Held') || b.rows.length - a.rows.length || a.title.localeCompare(b.title));
+	const rows: LookRow[] = [];
+	for (const [app, items] of by) {
+		const worst = [...items].sort((a, b) => byLook(a.l, b.l))[0];
+		const line = worst.l;
+		const same = items.filter((x) => x.l.key === line.key && stateWord(x.l) === stateWord(line));
+		const rest = items.filter((x) => !same.includes(x));
+		const others = [...new Set(rest.map((x) => stateWord(x.l)).filter((w) => w !== stateWord(line)))];
+		const places: Place[] = [...same, ...rest].map((x) => ({ key: x.col.key, tier: x.col.tier, wave: x.col.wave }));
+		const held = line.look === 'held' && line.key !== 'rolledBack' ? deps.heldBuild?.(app, worst.col.tier, worst.col.wave) ?? null : null;
+		rows.push({
+			app, href: line.href, line, cause: causeOf(line), causeKind: line.causeKind ?? null, others, places,
+			version: held ?? line.version, versionHeld: !!held,
+			reason: line.look === 'failing' ? deps.reason?.(line.href) ?? null : null
+		});
+	}
+	return rows.sort((a, b) => byLook(a.line, b.line) || (a.cause ?? '').localeCompare(b.cause ?? '') || a.app.localeCompare(b.app));
 }
 
-/** rows one group shows before it folds into "+N" */
-export const GROUP_CAP = 3;
-/** rows the whole list shows before everything else folds (density: the first screen holds about 50 text items); the worst groups spend it first */
-export const ROW_BUDGET = 3;
-/** how many rows each group shows by default, keyed by group; an in-progress group is folded entirely (it needs no look yet) */
-export function shownCounts(groups: readonly Pick<LookGroup, 'key' | 'kind' | 'rows'>[], budget = ROW_BUDGET): Record<string, number> {
-	let left = budget;
-	const out: Record<string, number> = {};
-	for (const g of groups) {
-		const n = g.kind === 'moving' ? 0 : Math.min(g.rows.length, GROUP_CAP, left);
-		out[g.key] = n; left -= n;
-	}
-	return out;
+/** the places a row draws: at most `max` chips, the rest named in the "+N" title */
+export function placeChips(places: readonly Place[], max = 2): { shown: Place[]; more: Place[] } {
+	return { shown: places.slice(0, max), more: places.slice(max) };
 }
+export const placeName = (p: Place): string => (p.wave ? `${p.tier} wave ${p.wave}` : p.tier);
 
-export const LOOK_OF_GROUP: Record<GroupKind, Look> = { failing: 'failing', held: 'held', rolledBack: 'held', moving: 'moving' };
+/**
+ * Only in-progress rows may fold (round 5): failing, held and rolled-back rows always show. Two or more in-progress rows fold to ONE
+ * "+N in progress" row that opens in place; a single one is shown (a fold of one saves nothing).
+ */
+export function splitRows(rows: readonly LookRow[]): { shown: LookRow[]; folded: LookRow[] } {
+	const moving = rows.filter((r) => r.line.look === 'moving');
+	if (moving.length < 2) return { shown: [...rows], folded: [] };
+	return { shown: rows.filter((r) => r.line.look !== 'moving'), folded: moving };
+}
+/** the fold's label: "+6 in progress", or its one word when they all share it ("+3 deploying") */
+export const foldWord = (folded: readonly LookRow[]): string => {
+	const w = new Set(folded.map((r) => r.line.word));
+	return `+${folded.length} ${w.size === 1 ? [...w][0].toLowerCase() : 'in progress'}`;
+};
+
+/** the card's rollup counts APPS, not places: each app counted once on its worst state; only the failing and held parts carry ink */
+export function appRollup(rows: readonly LookRow[]): CountPart[] {
+	return countParts(rows.map((r) => r.line)).filter((p) => p.ink);
+}

@@ -52,7 +52,7 @@
 	<span class="mx-why t-ui-sm text-fg-muted" title={w.title} data-why={w.kind}>{#if w.holdKind}<HoldKindMark kind={w.holdKind} />{/if}{w.text}</span>
 {/snippet}
 
-<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-opt="EnvironmentsFilm">
+<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvironmentsFilm">
 	<h1 class="sr-only">Environments</h1>
 	{#if P.empty}
 		<p class="t-ui text-fg">No environments yet</p>
