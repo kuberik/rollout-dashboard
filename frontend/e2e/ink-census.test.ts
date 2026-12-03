@@ -45,3 +45,22 @@ test('no coloured text on any page (both themes, 1440)', async ({ page }) => {
 	}
 	expect(bad, 'coloured text (make it text-fg / text-fg-muted; colour belongs on the mark)').toEqual([]);
 });
+
+/* exp/envs-r8: the two /environments takes (?opt=e1 stage canvas, ?opt=e2 stage gauges) carry no coloured text either; their colour is
+   the band / gauge, the marks, the env badges and the app glyphs */
+test('no coloured text on /environments ?opt=e1 / e2 (both themes, 1440)', async ({ page }) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1440, height: 1000 });
+	const bad: string[] = [];
+	for (const theme of ['light', 'dark']) {
+		for (const opt of ['e1', 'e2']) {
+			await page.goto(`/environments?opt=${opt}`);
+			await page.evaluate((t) => { localStorage.setItem('theme', t); document.documentElement.classList.toggle('dark', t === 'dark'); }, theme);
+			await settle(page);
+			await page.waitForSelector('[data-environments-page]');
+			const nodes = (await page.evaluate(censusInPage, THRESHOLD)) as { text: string; cls: string; chroma: number; exempt: string | null }[];
+			for (const n of nodes) if (!n.exempt) bad.push(`${opt} [${theme}] "${n.text}" ${n.cls} chroma ${n.chroma}`);
+		}
+	}
+	expect(bad, 'coloured text on the environments takes').toEqual([]);
+});
