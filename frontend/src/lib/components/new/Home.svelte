@@ -24,13 +24,21 @@
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import { githubAbsence } from './data';
 	import ConnectGithubAction from '$lib/components/ConnectGithubAction.svelte';
+	import { page } from '$app/state';
+	import HomeH1 from '$lib/components/home/film/HomeH1.svelte';
+	import HomeH2 from '$lib/components/home/film/HomeH2.svelte';
+	import HomeH3 from '$lib/components/home/film/HomeH3.svelte';
 
 	let { state: hs }: PageProps = $props();
 	const ab = $derived(githubAbsence());
 	const P = $derived(homePage(hs));
 	const A = $derived(apps(hs));
 	const span = $derived(false); // owner 2026-11-08: no card spans a row
+	/** exp/home-film (round 8): film-grade takes behind ?opt=h1|h2|h3; the default stays main's Home until Luka picks */
+	const opt = $derived(page.url.searchParams.get('opt'));
 </script>
+
+{#if opt === 'h1'}<HomeH1 {hs} />{:else if opt === 'h2'}<HomeH2 {hs} />{:else if opt === 'h3'}<HomeH3 {hs} />{:else}
 
 
 <div class="w-full px-4 py-6 max-sm:pt-4 sm:px-6" data-page="home" data-truth-page="home">
@@ -81,6 +89,7 @@
 		<aside class="min-w-0 lg:sticky lg:top-6" aria-label="Fleet" data-home-side><FleetCard trouble={P.fleet.trouble} deploys={P.fleet.deploys} waves /></aside>
 	</div>
 </div>
+{/if}
 
 <style>
 	section { scroll-margin-top: 16px; }

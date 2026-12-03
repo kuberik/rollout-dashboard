@@ -1,0 +1,129 @@
+/**
+ * HOME FILM VIEW-MODEL (exp/home-film, round 8; brief: FILM-BAR.md + the coordinator's "Home up to film standards").
+ * Pure composition over `homePage` (the same asks / fleet every page agrees on) and `classifyChanges` (the same change classification
+ * Changes reads). Nothing is invented here; this only reshapes the facts into the film's one-line rows:
+ *   needs    one row per ask: mark, app, tier, the state word (state-words.ts), the change it is about, how long, the one action
+ *   tracks   one row per change of yours in flight (not already an ask): where it is on its app's environments, drawn as stops
+ *   fleet    homePage's fleet (trouble elsewhere + the last deploys), unchanged
+ * A track's stops: every tier before the change's column is `done`; the column is `here` in the change's state (a healthy change resting
+ * there: `here` with the done dot); a change WAITING
+ * (approval / held) has reached its column and the gate sits on the connector AFTER it (the film's Progress draws the held gate between
+ * staging and prod, not on a place). Tiers after are `next`.
+ */
+import { homePage, heldCauseOf, type HomePage, type FleetTrouble, type FleetDeploy } from '$lib/components/new/home-page';
+import { classifyChanges, type PChange } from '$lib/components/new/changes-page';
+import { TIERS } from '$lib/components/new/change-view';
+import { approvalTarget, ago, type HomeState, type ApprovalTarget } from '$lib/components/new/data';
+import { failedWord, approvalWord, stateWord } from '$lib/components/new/state-words';
+import { STATE_WORD } from '$lib/view-models/app-state-word';
+import type { BeadState } from '$lib/view-models/bead';
+import { beadRank } from '$lib/view-models/severity';
+
+export type Mark = 'failed' | 'approval' | 'approval-yours' | 'held' | 'deploying' | 'checking' | 'done' | 'notreached';
+export type Stop = { tier: string; kind: 'done' | 'here' | 'next'; mark: Mark };
+export type Track = { stops: Stop[]; /** index of the stop the gate follows (-1 = before the first stop); null when nothing waits */ gateAfter: number | null; gateMark: Mark | null };
+
+export type NeedRow = {
+	key: string; app: string; tier: string; place: string; mark: Mark; recovered: boolean; word: string;
+	ref: string | null; title: string | null; cause: string | null; age: string | null; ageAt: string | null;
+	/** who wrote the change ('you' for the viewer); why it waits beyond the approval (the gate's own sentence), as main's ask card printed them */
+	person: string | null; why: string | null;
+	href: string; rollbackHref: string | null; approve: ApprovalTarget | null; failed: boolean; track: Track;
+};
+export type TrackRow = { key: string; ref: string; title: string; repo: string; app: string; href: string; mark: Mark; recovered: boolean; word: string; age: string; track: Track; where: string };
+export type HomeFilm = { needs: NeedRow[]; tracks: TrackRow[]; fleet: { trouble: FleetTrouble[]; deploys: FleetDeploy[] }; landedToday: HomePage['landedToday']; calm: boolean;
+	counts: { needs: number; failing: number; toApprove: number; tracks: number; elsewhereFailing: number; elsewhereHeld: number; elsewhereMoving: number } };
+
+const tierRank = (t: string) => TIERS.indexOf(t as never);
+const ordered = (ts: readonly string[]): string[] => [...new Set(ts)].filter((t) => tierRank(t) >= 0).sort((a, b) => tierRank(a) - tierRank(b));
+const markOf = (s: BeadState | string, recovered = false): Mark =>
+	s === 'failed' ? 'failed' : s === 'approval-yours' ? 'approval-yours' : s === 'approval' ? 'approval' : s === 'held' ? 'held' : s === 'deploying' ? 'deploying' : s === 'checking' ? 'checking' : recovered ? 'failed' : 'done';
+const WAITS = new Set(['approval', 'approval-yours', 'held']);
+
+/** the stops of a change in `tiers`, at `col` ('merged' or a tier) in `state` (see the file comment) */
+export function trackOf(tiers: readonly string[], col: string, state: BeadState | string): Track {
+	const ts = ordered(tiers.length ? tiers : TIERS);
+	const at = col === 'merged' ? -1 : ts.indexOf(col);
+	const waits = WAITS.has(state);
+	const stops: Stop[] = ts.map((tier, i) => {
+		if (i < at || (waits && i === at)) return { tier, kind: 'done', mark: 'done' };
+		/* healthy where it is, moving on later: that stop is still where the change IS (named, raised), with the done dot */
+		if (i === at && state === 'healthy') return { tier, kind: 'here', mark: 'done' };
+		if (i === at) return { tier, kind: 'here', mark: markOf(state) };
+		return { tier, kind: 'next', mark: 'notreached' };
+	});
+	return waits ? { stops, gateAfter: at, gateMark: markOf(state) } : { stops, gateAfter: null, gateMark: null };
+}
+
+/** a change's one word: the product's state words (state-words.ts / app-state-word.ts), never a private table */
+export function wordOf(p: Pick<PChange, 'state' | 'ride'>, hs: HomeState, recovered: boolean): string {
+	switch (p.state) {
+		case 'failed': return failedWord(recovered);
+		case 'approval-yours': return approvalWord(true);
+		case 'approval': return approvalWord(false);
+		case 'held': { const r = p.ride.row; return (r && heldCauseOf(r as never, hs)) ?? STATE_WORD.held; }
+		case 'deploying': return STATE_WORD.deploying;
+		case 'checking': return STATE_WORD.checking;
+		default: return stateWord('done') ?? 'Deployed';
+	}
+}
+
+export function homeFilm(hs: HomeState): HomeFilm {
+	const P = homePage(hs);
+	const { mineP, teamP } = classifyChanges(hs);
+	const byRow = new Map<string, PChange>();
+	for (const p of [...mineP, ...teamP]) if (p.ride.row && !byRow.has(p.ride.row.key)) byRow.set(p.ride.row.key, p);
+
+	const needs: NeedRow[] = P.asks.map((a) => {
+		const p = byRow.get(a.key);
+		const tiers = p?.c.tiers?.length ? p.c.tiers : TIERS.slice(0, tierRank(a.row.tier) + 1);
+		const recovered = a.failed && !!a.row.failure?.recovered;
+		const track = a.failed ? trackOf(tiers, a.row.tier, 'failed') : trackOf(tiers, TIERS[tierRank(a.row.tier) - 1] ?? 'merged', 'approval-yours');
+		return {
+			key: a.key, app: a.app, tier: a.row.tier, place: a.model.place, failed: a.failed, recovered,
+			mark: a.failed ? 'failed' : 'approval-yours',
+			word: a.failed ? failedWord(recovered) : approvalWord(true),
+			ref: a.id.ref ?? null, title: a.id.title ?? null,
+			cause: a.failed ? (a.model.fact?.name ?? null) : null,
+			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null,
+			age: a.model.forAge, ageAt: a.model.forAgeAt,
+			href: a.href, rollbackHref: a.rollbackHref, approve: a.failed ? null : approvalTarget(a.row, hs), track
+		};
+	});
+
+	const askKeys = new Set(P.asks.map((a) => a.key));
+	const live = mineP.filter((p) => p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)));
+	const tracks: TrackRow[] = live
+		/* what is doing something first (failing, waiting, moving: the product's one severity order), then the newest */
+		.sort((a, b) => beadRank(a.state) - beadRank(b.state) || Date.parse(b.c.mergedAt) - Date.parse(a.c.mergedAt))
+		.map((p) => {
+			const recovered = p.state === 'failed' && !!p.c.failure?.recovered;
+			return {
+				key: p.c.key, ref: p.ref, title: p.c.title, repo: p.c.repo, app: p.c.apps[0] ?? p.c.repo.split('/').pop() ?? p.c.repo,
+				href: p.c.changeHref ?? p.c.href, mark: markOf(p.state, recovered), recovered, word: wordOf(p, hs, recovered), age: ago(p.c.mergedAt) ?? '',
+				track: trackOf(p.c.tiers ?? [], p.col, p.state), where: p.c.where ?? ''
+			};
+		});
+
+	const t = P.fleet.trouble;
+	return {
+		needs, tracks, fleet: P.fleet, landedToday: P.landedToday, calm: P.calm,
+		counts: {
+			needs: needs.length, failing: P.counts.failing, toApprove: P.counts.toApprove, tracks: tracks.length,
+			elsewhereFailing: t.filter((x) => x.mark === 'failed' && !x.recovered).length,
+			elsewhereHeld: t.filter((x) => x.mark === 'held' || x.mark === 'approval').length,
+			elsewhereMoving: t.filter((x) => x.mark === 'deploying' || x.mark === 'checking').length
+		}
+	};
+}
+
+/**
+ * The LaneBoard's lanes: the asks first (when `needs`), then your changes in flight (at most `limit`). A change resting healthy where it
+ * is carries no word (its raised disc says where; "Deployed" beside a ring ahead reads as finished, AD r1).
+ */
+export function lanesOf(F: Pick<HomeFilm, 'needs' | 'tracks'>, o: { needs: boolean; limit: number }) {
+	return [
+		...(o.needs ? F.needs.map((n) => ({ key: n.key, kind: 'need' as const, app: n.app, name: n.app, refTitle: [n.ref, n.title].filter(Boolean).join(' ') || undefined, href: n.href, word: n.word, track: n.track, recovered: n.recovered, need: n })) : []),
+		...F.tracks.slice(0, o.limit).map((t) => ({ key: t.key, kind: 'change' as const, app: t.app, name: t.title, refTitle: `${t.ref} ${t.title}`, href: t.href, word: t.mark === 'done' ? null : t.word, track: t.track, recovered: t.recovered }))
+	];
+}

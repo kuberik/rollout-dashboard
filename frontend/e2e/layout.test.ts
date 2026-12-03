@@ -258,6 +258,10 @@ const rollout = (tab: string): Spec => ({
 
 const SPECS: Spec[] = [
 	fixed('home', '/'),
+	/* round 8 (exp/home-film): film-grade Home takes; each keeps main's fluid Fleet column (data-layout=aside-fluid), lists one column */
+	fixed('home h1', '/?opt=h1'),
+	fixed('home h2', '/?opt=h2'),
+	fixed('home h3', '/?opt=h3'),
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
 	/* round 8: ?opt=f3b, the refinement awaiting Luka's OK; its lists are ONE column each (data-layout=list), In progress is a grid of cells */
