@@ -76,3 +76,13 @@ it('the Needs-you rollup says `failed` for a recovered failure, like every other
 	expect(asksRollupOf(3, 1, 2)).toEqual([{ text: '2 failing', ink: 'danger' }, { text: '2 to approve', ink: 'held' }, '1 failed']);
 	expect(asksRollupOf(1, 1, 0)).toEqual(['1 failed']);
 });
+
+/* Held always names its cause: the Fleet row never says "Held by a rule" (the rule's own name is the last fallback); several causes read "first +N" */
+it('Fleet: no held row reads the generic "Held by a rule"', () => {
+	for (const st of ['incident', 'calm', 'quiet'] as const) {
+		for (const t of homePage(st).fleet.trouble) expect(t.word, `${st} ${t.app}`).not.toMatch(/Held by a rule/);
+	}
+});
+it('Fleet: a held row with several distinct causes shows the first plus +N', () => {
+	for (const t of homePage('incident').fleet.trouble) if (t.mark === 'held' && / \+\d+$/.test(t.word)) expect(t.word).toMatch(/^Held by .+ \+[1-9]\d*$/);
+});

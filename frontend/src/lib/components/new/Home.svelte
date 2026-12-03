@@ -2,23 +2,23 @@
 
 <script lang="ts">
 	/**
-	 * HOME (r39 build, 2026-11-08; ship-home / ship-rails 2026-11-30). Route "/". The operator's question: "does anything need me, what is moving elsewhere, and where are my changes".
-	 * Three SECTIONS, each ONE column inside: "Attention" (a Card of ask ROWS, AttentionCard `row`, Approve the one blue) | "Fleet" (FleetCard: every failing / held / waiting /
-	 * checking / deploying app that is not the viewer's, place chips + state word; "Failing elsewhere" is folded in) | "Your changes" (a Card of RepoCard `shell="item"` rows).
-	 * They sit side by side as equal fluid columns (CSS below): Attention | Fleet from 1440 with Your changes full width below. No rail, no fixed track.
-	 * Calm (nothing needs you) drops Attention and keeps Fleet | Your changes; it is never a hero.
-	 * Composition lives in home-page.ts (tested).
+	 * HOME (r39 build, 2026-11-08; mock .work/home-r34/direction/r39/home.html, FINAL.md "Home", LANGUAGE.md §1/§4/§7). Route "/".
+	 * The operator's question: "what needs me, and where are my changes". Replaces the old Needs-you Inbox.
+	 * MAIN: Attention (figure-led cards when data supports a figure, else title-led; the lead spans an odd row; Roll back outline, Approve the
+	 * one blue; the card is the link) -> "Your changes" (ONE list card: a RepoCard `shell="item"` per repo, identity row over a full-width env
+	 * row with beads, "N landed" at the row's end). SIDE (the tab's 3fr / minmax(22rem, 2fr) split from lg): the Fleet card. No banner, no page
+	 * title, no counts under the bar. Calm (nothing needs you) drops the Attention band and keeps the rest; it is never a hero.
+	 * References: SectionHeader(icon, rollup), AttentionBand/Card, RepoList/RepoCard, Card (FleetCard). Composition lives in home-page.ts (tested).
 	 */
 	import { InboxOutline, CodeBranchOutline } from 'flowbite-svelte-icons';
-	import { page } from '$app/state';
-	import { balancedColumns } from '$lib/view-models/balanced-columns';
-	import Card from '$lib/components/Card.svelte';
-	import FleetCard from '$lib/components/FleetCard.svelte';
+	import SectionHeader from '$lib/components/SectionHeader.svelte';
+	import AttentionBand from '$lib/components/AttentionBand.svelte';
 	import AttentionCard from '$lib/components/AttentionCard.svelte';
 	import RepoList from '$lib/components/RepoList.svelte';
 	import RepoCard from '$lib/components/RepoCard.svelte';
-	import { hueInk } from '$lib/view-models/state-tone';
-	import { approvalTarget, truthAttrs } from './data';
+	import FleetCard from '$lib/components/FleetCard.svelte';
+	import { bandSpec } from '$lib/view-models/attention';
+	import { apps, approvalTarget, truthAttrs } from './data';
 	import { homePage } from './home-page';
 	import type { PageProps } from './pages';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
@@ -28,131 +28,62 @@
 	let { state: hs }: PageProps = $props();
 	const ab = $derived(githubAbsence());
 	const P = $derived(homePage(hs));
-	let rw = $state(0);
-	/** r5-home (2026-11-30): three big-screen OPTIONS for Luka to compare as stills, behind ?opt=1|2|3; no ?opt keeps today's layout (not picked).
-	 *   1  "Stack and grid": full-width sections top to bottom; Attention and Fleet lay their items in even grids that add columns as the screen grows
-	 *   2  "Asks over a ledger": full-width sections; the Fleet is ONE wide list whose rows gain columns (the change, since) on a wide card
-	 *   3  "You | Elsewhere": two equal fluid columns, the viewer's own (Attention, Your changes) beside everyone else's (Fleet) */
-	const opt = $derived(((o) => (o === '1' || o === '2' || o === '3' ? o : null))(page.url.searchParams.get('opt')));
+	const A = $derived(apps(hs));
+	const span = $derived(false); // owner 2026-11-08: no card spans a row
 </script>
 
 
-{#snippet asksRollup()}<span class="t-meta flex flex-wrap items-center gap-x-1.5 tabular-nums text-fg-subtle" data-rollup>{#each P.asksRollup as part, i (i)}{#if i}<span class="text-fg-disabled" aria-hidden="true">·</span>{/if}{#if typeof part === 'string'}<span>{part}</span>{:else}<span class="font-medium {hueInk(part.ink)}">{part.text}</span>{/if}{/each}</span>{/snippet}
-
-{#snippet ask(a: (typeof P.asks)[number], form: 'row' | 'card', stack = false)}
-	{@const act = a.failed ? null : a.href}
-	<li class={form === 'card' ? 'flex min-w-0' : 'contents'} data-truth-kind="attention" data-truth-app={a.app} data-truth-href={a.href} data-truth-group={a.failed ? 'failed' : 'approval'} {...truthAttrs(a.row)}>
-		<AttentionCard row={form === 'row'} {stack} class={form === 'card' ? 'w-full' : ''} model={a.model} href={a.href} id={a.id} rollbackHref={a.rollbackHref ?? undefined} retryHref={a.href} openHref={a.href}
-			approve={a.failed ? null : approvalTarget(a.row, hs)} approveFallbackHref={act ?? undefined} />
-	</li>
-{/snippet}
-
-{#snippet attention(grid: boolean, stack = false)}
-	<section id="attention" data-section="attention" class="min-w-0">
-		<Card icon={InboxOutline} title="Attention" padded={false} rollup={asksRollup}>
-			{#if grid}
-				<!-- opt 1: data-layout="grid": each ask is its own object (its own actions); auto-fit, so one ask spans the strip and three share it -->
-				<div class="hm-cells-wrap"><ul class="hm-asks m-0 list-none p-0" data-attention-band data-count={P.asks.length} data-layout="grid">
-					{#each P.asks as a (a.key)}{@render ask(a, 'row', stack)}{/each}
-				</ul></div>
-			{:else}
-				<ul class="m-0 list-none divide-y divide-line-subtle p-0" data-attention-band data-count={P.asks.length}>
-					{#each P.asks as a (a.key)}{@render ask(a, 'row', stack)}{/each}
-				</ul>
-			{/if}
-		</Card>
-	</section>
-{/snippet}
-
-{#snippet mine(grid: boolean, detail = false)}
-	<section id="your-changes" data-section="mine" class="hm-mine min-w-0">
-		<Card icon={CodeBranchOutline} title="Your changes" padded={false}>
-			{#snippet rollup()}{#if P.landedToday}<a href={P.landedToday.href} class="hit-32 t-meta relative z-[1] tabular-nums text-fg-subtle hover:text-fg hover:underline" title={P.landedToday.title} data-landed-today>{P.landedToday.count} landed today ›</a>{/if}{/snippet}
-			{#if P.repos.length}
-				{#if grid}
-					<!-- opt 1: data-layout="grid": one cell per repo, each its own object -->
-					<div class="hm-cells-wrap" bind:clientWidth={rw}><ul class="hm-repos m-0 list-none p-0" style:grid-template-columns={rw ? `repeat(${balancedColumns(P.repos.length, rw, 480)}, minmax(0, 1fr))` : undefined} data-layout="grid">
-						{#each P.repos as r (r.repo)}<RepoCard model={r.card} href={r.href} shell="item" class="hm-cell" />{/each}
-					</ul></div>
-				{:else}
-					<RepoList>
-						{#each P.repos as r (r.repo)}<RepoCard model={r.card} href={r.href} shell="item" detail={detail ? r.latest ?? null : null} />{/each}
-					</RepoList>
-				{/if}
-			{:else}
-				<div class="empty" data-list-empty data-github-absence={ab?.kind}>
-					<CodeBranchOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
-					{#if ab?.kind === 'loading'}
-						<SkeletonBar width="w-40" height="h-4" /><SkeletonBar width="w-64" height="h-3.5" />
-					{:else if ab}
-						<p class="t-ui text-fg">{ab.title}</p>
-						<p class="t-meta text-fg-subtle">{ab.sentence}</p>
-						{#if ab.connect}<ConnectGithubAction class="mt-3" />{/if}
-					{:else}
-						<p class="t-ui text-fg">Nothing of yours in flight</p>
-						<p class="t-meta text-fg-subtle">Your changes show up here once released, until they reach prod.</p>
-					{/if}
-				</div>
-			{/if}
-		</Card>
-	</section>
-{/snippet}
-
-<div class="w-full px-4 py-6 max-sm:pt-4 sm:px-6" data-page="home" data-truth-page="home" data-home-opt={opt ?? undefined}>
+<div class="w-full px-4 py-6 max-sm:pt-4 sm:px-6" data-page="home" data-truth-page="home">
 	<h1 class="sr-only">Home</h1>
-	{#if opt === '1'}
-		<div class="hm1 min-w-0" data-home-page data-calm={P.calm ? '' : undefined}>
-			{#if P.asks.length}{@render attention(true, true)}{/if}
-			<section id="fleet" data-section="fleet" class="min-w-0"><FleetCard trouble={P.fleet.trouble} layout="grid" waves count /></section>
-			{@render mine(true)}
+	<div class="hm flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:items-start lg:gap-x-6" data-home-page data-calm={P.calm ? '' : undefined}>
+		<div class="flex min-w-0 flex-col gap-8" data-home-main>
+			{#if P.asks.length}
+				<section id="attention" data-section="attention">
+					<SectionHeader title="Attention" icon={InboxOutline} rollup={P.asksRollup} />
+					<AttentionBand count={P.asks.length} cols={2}>
+						{#each P.asks as a, i (a.key)}
+							{@const act = a.failed ? null : a.href}
+							<div class="contents" data-truth-kind="attention" data-truth-app={a.app} data-truth-href={a.href} data-truth-group={a.failed ? 'failed' : 'approval'} {...truthAttrs(a.row)}>
+								<AttentionCard model={a.model} href={a.href} id={a.id} lead={span && i === 0} rollbackHref={a.rollbackHref ?? undefined} retryHref={a.href} openHref={a.href}
+									approve={a.failed ? null : approvalTarget(a.row, hs)} approveFallbackHref={act ?? undefined}>
+								</AttentionCard>
+							</div>
+						{/each}
+					</AttentionBand>
+				</section>
+			{/if}
+
+			<section id="your-changes" data-section="mine">
+				<SectionHeader title="Your changes" icon={CodeBranchOutline}>
+					{#snippet action()}{#if P.landedToday}<a href={P.landedToday.href} class="t-meta tabular-nums text-fg-subtle hover:text-fg hover:underline" title={P.landedToday.title} data-landed-today>{P.landedToday.count} landed today ›</a>{/if}{/snippet}
+				</SectionHeader>
+				{#if P.repos.length}
+					<RepoList>
+						{#each P.repos as r (r.repo)}<RepoCard model={r.card} href={r.href} shell="item" />{/each}
+					</RepoList>
+				{:else}
+					<div class="empty" data-list-empty data-github-absence={ab?.kind}>
+						<CodeBranchOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
+						{#if ab?.kind === 'loading'}
+							<SkeletonBar width="w-40" height="h-4" /><SkeletonBar width="w-64" height="h-3.5" />
+						{:else if ab}
+							<p class="t-ui text-fg">{ab.title}</p>
+							<p class="t-meta text-fg-subtle">{ab.sentence}</p>
+							{#if ab.connect}<ConnectGithubAction class="mt-3" />{/if}
+						{:else}
+							<p class="t-ui text-fg">Nothing of yours in flight</p>
+							<p class="t-meta text-fg-subtle">Your changes show up here once released, until they reach prod.</p>
+						{/if}
+					</div>
+				{/if}
+			</section>
 		</div>
-	{:else if opt === '2'}
-		<div class="hm1 min-w-0" data-home-page data-calm={P.calm ? '' : undefined}>
-			{#if P.asks.length}{@render attention(false, true)}{/if}
-			<section id="fleet" data-section="fleet" class="min-w-0"><FleetCard trouble={P.fleet.trouble} layout="wide" waves count /></section>
-			{@render mine(false, true)}
-		</div>
-	{:else if opt === '3'}
-		<div class="hm3 min-w-0" data-home-page data-layout="sections" data-calm={P.calm ? '' : undefined}>
-			<div class="hm3-col min-w-0" data-home-col="you">
-				{#if P.asks.length}{@render attention(false, true)}{/if}
-				{@render mine(false, true)}
-			</div>
-			<div class="hm3-col min-w-0" data-home-col="elsewhere">
-				<section id="fleet" data-section="fleet" class="min-w-0"><FleetCard trouble={P.fleet.trouble} layout="wide" waves count /></section>
-			</div>
-		</div>
-	{:else}
-	<div class="hm min-w-0" data-home-page data-layout="sections" data-calm={P.calm ? '' : undefined}>
-		{#if P.asks.length}{@render attention(false)}{/if}
-		<section id="fleet" data-section="fleet" class="min-w-0"><FleetCard trouble={P.fleet.trouble} /></section>
-		{@render mine(false)}
+		<aside class="min-w-0 lg:sticky lg:top-6" aria-label="Fleet" data-home-side><FleetCard trouble={P.fleet.trouble} deploys={P.fleet.deploys} waves /></aside>
 	</div>
-	{/if}
 </div>
 
 <style>
-	/* Home's SECTIONS sit side by side as equal, fluid columns (Luka 2026-11-30: "home page doesn't do any multi-column layout for big screen"): from 1440 Attention | Fleet at
-	   1:1 with Your changes full width below at every larger width (its repo rows hold a strip + rollup and do not fit a third of 2560). Each section is ONE column inside (no list is split). On a phone they stack in priority order
-	   (DOM order): Attention, Fleet, Your changes. Calm (no Attention): Fleet | Your changes. Equal `fr` tracks only: nothing fixed. */
-	.hm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-	@media (min-width: 1440px) {
-		.hm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		.hm:not([data-calm]) .hm-mine { grid-column: 1 / -1; }
-	}
 	section { scroll-margin-top: 16px; }
-	/* r5-home options (?opt=1|2|3) */
-	.hm1 { display: flex; flex-direction: column; gap: 16px; }
-	.hm3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-	.hm3-col { display: flex; flex-direction: column; gap: 16px; }
-	@media (min-width: 1440px) { .hm3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-	/* opt 1: even cells split by hairlines inside the Card (no box in a box); the wrapper clips the outer hairlines into the Card's border */
-	.hm-cells-wrap { overflow: hidden; }
-	.hm-asks, .hm-repos { display: grid; margin: 0 -1px -1px 0; }
-	.hm-asks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 40rem), 1fr)); }
-	.hm-repos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); } /* until measured; then balanced-columns.ts evens the rows */
-	.hm-asks > :global(li > *), .hm-repos > :global(li) { box-shadow: inset -1px 0 0 var(--k-line-subtle), inset 0 -1px 0 var(--k-line-subtle); }
-	
-	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; }
+	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 </style>
