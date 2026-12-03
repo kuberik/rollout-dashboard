@@ -32,7 +32,7 @@
 </script>
 
 <li class="min-w-0" {...truthAttrs(row)} data-truth-state={placeStateWithPin(row.state, pinned)} data-truth-kind="rollout" data-truth-group={row.group} data-truth-app={row.app} data-truth-href={row.href} data-open={open ? '' : undefined}>
-	<div class="pl tap-zone px-4 transition-colors hover:bg-hover" data-place-row>
+	<div class="pl tap-zone px-4 transition-colors hover:bg-hover" class:film data-place-row>
 		<span class="pl-mark flex h-5 items-center">{#if pinned}<HeldGlyph size={16} class="text-fg-muted" title="Held by the pin" />{:else if row.group === 'rest'}<span class="flex h-5 w-4 items-center justify-center"><span class="pl-ok rounded-full" data-place-healthy></span></span>{:else if markOf(row) === 'held'}<HeldGlyph size={16} class="text-fg-muted" title="Held" />{:else}<StatusMark state={markOf(row)} recovered={markRecoveredOf(row)} tone={markOf(row) === 'approval' && !row.needsYou ? 'neutral' : undefined} yours={markOf(row) === 'approval' && !!row.needsYou} />{/if}</span>
 		<span class="pl-mid">
 			<a href={row.href} class="tap-link pl-chip flex min-w-0 items-center" aria-label="{row.app} in {label}"><Chip role="env" theme={envTheme(row.tier)} {label} wide /></a>
@@ -82,6 +82,8 @@
 		.pl { grid-template-columns: 16px minmax(0, 1fr) 72px auto 28px; }
 		.pl-mid { grid-template-columns: max(284px, calc(50cqw - 76px)) minmax(200px, max-content) minmax(0, 1fr); }
 		.pl-age { display: block; grid-column: 3; text-align: right; white-space: nowrap; }
+		/* ?opt=film: the word keeps the film's fixed track (x 360 from the card's edge at every width), never the card's midpoint: at 2560 the midpoint put 600px between a chip and its state */
+		.pl.film .pl-mid { grid-template-columns: 284px minmax(200px, max-content) minmax(0, 1fr); }
 		.pl-act { grid-column: 4; } .pl-tog { grid-column: 5; }
 		.pl-tog { opacity: 0; transition: opacity 120ms; }
 		.pl:hover .pl-tog, .pl-tog:focus-visible, .pl-tog[aria-expanded='true'] { opacity: 1; }
