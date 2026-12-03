@@ -275,8 +275,6 @@
 	.ar-mark { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: var(--ar-mark); }
 	.ar-rb { display: inline-flex; color: var(--k-warning-fg); }
 	.ar-ring { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ar-mark); }
-	.ar-pause { flex: none; display: inline-flex; gap: 2px; width: 8px; height: 8px; }
-	.ar-pause i { width: 3px; height: 8px; border-radius: 1px; background: var(--ar-mark); }
 	.ar-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
 	.ar-name { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); text-decoration: none; overflow-wrap: anywhere; }
 	.ar-what { display: inline-flex; align-items: baseline; gap: 12px; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg); }

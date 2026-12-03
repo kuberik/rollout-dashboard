@@ -185,8 +185,6 @@
 	.apt-mark { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: var(--apt-mark); }
 	.apt-mark-ring { background: transparent; box-shadow: inset 0 0 0 1.5px var(--apt-mark); }
 	.apt-mark-badge { display: inline-flex; flex: none; }
-	.apt-mark-pause { flex: none; display: inline-flex; gap: 2px; width: 8px; height: 8px; }
-	.apt-mark-pause i { width: 3px; height: 8px; border-radius: 1px; background: var(--apt-mark); }
 	/* AD r7 R7-AD-6/10: f cards on the scale: 16 padding, the card name role (16/600); the mark leads the word */
 	.apt-tone-f.apt-card { padding: 16px; gap: 12px; }
 	.apt-tone-f .apt-id { gap: 12px; }
