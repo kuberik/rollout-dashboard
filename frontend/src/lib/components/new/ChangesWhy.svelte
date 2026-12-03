@@ -27,7 +27,7 @@
 	import { ago, type HomeState } from './data';
 	import { envTheme } from './rollout-view';
 	import { plumbOf, serviceWord, servicesByUrgency } from './changes-plumb';
-	import { changesWhy, stopName, whyRollup, TEAM_STOPPED_CAP, type WhyRow, type WhyStop } from './changes-why';
+	import { changesWhy, stopName, whyRollup, TEAM_STOPPED_CAP, TEAM_LANDED_CAP, type WhyRow, type WhyStop } from './changes-why';
 	import type { Svc } from './change/service-spread';
 
 	let { state: hs }: { state: HomeState } = $props();
@@ -70,7 +70,7 @@
 		<span class="cw-glyph"><AppGlyph name={r.repo} size={20} /></span>
 		<span class="cw-what">
 			<a href={r.href} class="tap-link cw-title">{r.title}</a>
-			<span class="cw-meta"><span class="cw-repo">{r.repo}</span> <span class="t-code-sm">{r.ref}</span>{#if r.person}<span class="cw-person">{' · '}{r.person}</span>{/if}{#if r.worst}<span data-worst>{' · '}{r.worst}</span>{/if}{#if r.noReleases}<span data-no-releases>{' · '}{r.noReleases.toLowerCase()}</span>{/if}{#if folds && r.services}{' · '}<button type="button" class="cw-svcs-n" data-services-count aria-expanded={!!opened[r.key]} aria-controls="svcs-{r.key}" onclick={() => (opened[r.key] = !opened[r.key])}>{r.services.length} services<ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}</span>
+			<span class="cw-meta"><span class="cw-repo">{r.repo}</span> <span class="t-code-sm">{r.ref}</span>{#if r.person}<span class="cw-person">{' · '}{r.person}</span>{/if}{#if r.worst}<span data-worst>{' · '}{r.worst}</span>{/if}{#if r.noReleases}<span data-no-releases>{' · '}{r.noReleases.toLowerCase()}</span>{/if}<span class="cw-age-m" aria-hidden="true">{' · '}{r.age}</span>{#if folds && r.services}{' · '}<button type="button" class="cw-svcs-n" data-services-count aria-expanded={!!opened[r.key]} aria-controls="svcs-{r.key}" onclick={() => (opened[r.key] = !opened[r.key])}>{r.services.length} services<ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}</span>
 		</span>
 		<span class="cw-state" data-why-word={r.word} data-why-cause={r.cause ?? ''}>{#if r.word}<span class="cw-word">{r.word}</span>{/if}{#if r.cause}<span class="cw-cause">{r.cause}</span>{/if}</span>
 		<span class="cw-age" title="at this stop">{r.age}</span>
@@ -105,6 +105,16 @@
 	{#if col === 'merged'}<Chip role="env" label="released" wide />{:else}<Chip role="env" theme={envTheme(col)} label={col} wide />{/if}
 {/snippet}
 
+{#snippet landed(l: { key: string; repo: string; ref: string; title: string; href: string; age: string }, person: string | null)}
+	<li class="cw-row cw-l tap-zone" data-landed={l.key}>
+		<span class="cw-mark"><FilmMark mark="done" label="Landed" /></span>
+		<span class="cw-glyph"><AppGlyph name={l.repo} size={20} /></span>
+		<span class="cw-what"><a href={l.href} class="tap-link cw-title">{l.title}</a><span class="cw-meta"><span class="cw-repo">{l.repo}</span> <span class="t-code-sm">{l.ref}</span>{#if person}<span class="cw-person">{' · '}{person}</span>{/if}<span class="cw-age-m" aria-hidden="true">{' · '}{l.age}</span></span></span>
+		<span class="cw-state"></span>
+		<span class="cw-age">{l.age}</span>
+	</li>
+{/snippet}
+
 {#snippet route(stops: WhyStop[], folds: boolean)}
 	<ol class="cw-route">
 		{#each stops.filter((s) => s.rows.length) as s (s.col)}
@@ -122,9 +132,9 @@
 			<QueryBar rows={entries} defs={changeDefs} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository' }} />
 		</div>
 	{/if}
-	<div class="cw-wrap"><div class="cw" data-layout="aside-fluid" data-layout-reason="Landed and the team digest are context beside your own changes in flight: different lists, each one column">
-		<div class="cw-main" id="in-flight" data-group="In flight">
-			<Card icon={CodeBranchOutline} title="Your changes" padded={false}>
+	<div class="cw-wrap"><div class="cw" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
+		<div class="cw-main">
+			<div id="in-flight" data-group="In flight"><Card icon={CodeBranchOutline} title="Your changes" padded={false}>
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-why-rollup>{whyRollup(W.mine.counts)}</span>{/snippet}
 				<div class="cw-cq">
 					{@render strip(W.mine.stops.map((s) => ({ col: s.col, n: s.rows.length })), true)}
@@ -138,31 +148,7 @@
 					{/if}
 					{@render route(W.mine.stops, true)}
 				</div>
-			</Card>
-		</div>
-		<div class="cw-side">
-			<section id="landed" data-group="Landed">
-				<Card icon={CheckOutline} title="Landed" padded={false}>
-					{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-rollup>{W.landedToday} today{#if W.teamLandedToday}{' · '}team {W.teamLandedToday}{/if}</span>{/snippet}
-					<div class="cw-cq">
-						{#if W.landed.length}
-							<ul class="cw-rows cw-flat">
-								{#each W.landed as l (l.key)}
-									<li class="cw-row cw-l tap-zone">
-										<span class="cw-mark"><FilmMark mark="done" label="Landed" /></span>
-										<span class="cw-glyph"><AppGlyph name={l.repo} size={20} /></span>
-										<span class="cw-what"><a href={l.href} class="tap-link cw-title">{l.title}</a><span class="cw-meta"><span class="cw-repo">{l.repo}</span> <span class="t-code-sm">{l.ref}</span></span></span>
-										<span class="cw-state"></span>
-										<span class="cw-age">{l.age}</span>
-									</li>
-								{/each}
-							</ul>
-						{:else}
-							<p class="cw-calm"><FilmMark mark="notreached" /><span>Nothing landed{filtered ? ' in this selection' : ''} yet</span></p>
-						{/if}
-					</div>
-				</Card>
-			</section>
+			</Card></div>
 			{#if W.team.counts.flying}
 				<section id="team" data-section="team" data-group="Team">
 					<Card icon={UsersGroupOutline} title="Team" padded={false}>
@@ -184,6 +170,28 @@
 					</Card>
 				</section>
 			{/if}
+		</div>
+		<div class="cw-side">
+			<section id="landed" data-group="Landed">
+				<Card icon={CheckOutline} title="Landed" padded={false}>
+					{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-rollup>{W.landedToday} yours{#if W.teamLanded.length}{' · '}{W.teamLanded.length} team{/if} today</span>{/snippet}
+					<div class="cw-cq">
+						{#if W.landed.length}
+							<ul class="cw-rows cw-flat" data-landed-mine>
+								{#each W.landed as l (l.key)}{@render landed(l, null)}{/each}
+							</ul>
+						{:else}
+							<p class="cw-calm"><FilmMark mark="notreached" /><span>Nothing of yours landed{filtered ? ' in this selection' : ''} yet</span></p>
+						{/if}
+						{#if W.teamLanded.length}
+							<div class="cw-sub" data-landed-team><span class="cw-sub-t">Team</span><span class="cw-sub-n">{W.teamLanded.length > TEAM_LANDED_CAP ? `newest ${TEAM_LANDED_CAP} of ${W.teamLanded.length}` : W.teamLanded.length}</span></div>
+							<ul class="cw-rows cw-flat">
+								{#each W.teamLanded.slice(0, TEAM_LANDED_CAP) as l (l.key)}{@render landed(l, l.person)}{/each}
+							</ul>
+						{/if}
+					</div>
+				</Card>
+			</section>
 		</div>
 	</div></div>
 </div>
@@ -250,6 +258,11 @@
 	.cw-svc-word { font-size: 12px; font-weight: 500; color: var(--k-fg-muted); text-align: right; }
 	.cw-svc-age { justify-self: end; font-size: 12px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 
+	.cw-sub { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px 4px; border-top: 1px solid var(--k-line-subtle); }
+	.cw-sub-t { font-size: 13px; font-weight: 600; color: var(--k-fg); }
+	.cw-sub-n { font-size: 12px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
+	.cw-sub + .cw-flat .cw-row:first-child { border-top: 0; }
+	.cw-age-m { display: none; }
 	.cw-calm { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); border-top: 1px solid var(--k-line-subtle); }
 	.cw-fold { border-top: 1px solid var(--k-line-subtle); }
 	.cw-fold-sum { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: 13px; font-weight: 500; color: var(--k-fg-muted); }
@@ -263,13 +276,12 @@
 		.cw-route::before { left: 19.5px; }
 		.cw-node { left: 16px; }
 		.cw-head { padding-left: 36px; padding-right: 12px; }
-		.cw-row { grid-template-columns: 16px 20px minmax(0, 1fr) auto; grid-template-rows: auto auto; row-gap: 2px; padding: 8px 12px 8px 36px; align-items: start; }
+		.cw-row { grid-template-columns: 16px 20px minmax(0, 1fr) auto; padding: 8px 12px 8px 36px; align-items: start; }
 		.cw-flat .cw-row { padding-left: 12px; }
-		.cw-mark, .cw-glyph { grid-row: 1 / span 2; padding-top: 2px; }
-		.cw-what { grid-column: 3; grid-row: 1 / span 2; }
-		.cw-state { grid-column: 4; grid-row: 1; }
-		.cw-cause { max-width: 120px; }
-		.cw-age { grid-column: 4; grid-row: 2; }
+		.cw-mark, .cw-glyph { padding-top: 2px; }
+		.cw-cause { max-width: 128px; overflow-wrap: anywhere; }
+		.cw-age { display: none; }
+		.cw-age-m { display: inline; }
 		.cw-person { display: none; }
 		.cw-svcs-n { min-height: 44px; margin: -14px 0; }
 		.cw-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr) auto; min-height: 44px; }

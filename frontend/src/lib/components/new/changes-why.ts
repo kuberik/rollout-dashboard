@@ -10,12 +10,11 @@
  */
 import { STATE_WORD, stateKeyOf } from '$lib/view-models/app-state-word';
 import { beadRank } from '$lib/view-models/severity';
-import { ago, personName, NOW, type HomeState } from './data';
+import { ago, personName, NOW, inbox, type HomeState, type TRow } from './data';
 import { failedWord } from './state-words';
 import { inScope } from './derivation-scope';
 import { classifyChanges, type PChange } from './changes-page';
 import { heldCauseOf } from './home-page';
-import { rowAction } from './rollout-view';
 
 import { STOPS, plumbOf, type PlumbKeep, type PlumbLanded } from './changes-plumb';
 import type { Svc } from './change/service-spread';
@@ -39,13 +38,15 @@ export type ChangesWhy = {
 	mine: { stops: WhyStop[]; counts: WhyCounts };
 	landed: PlumbLanded[];
 	landedToday: number;
-	/** the team's changes that landed today (main's Team cards said "N landed" per repo) */
-	teamLandedToday: number;
+	/** the team's changes that landed today, newest first (main's Team cards said "N landed" per repo); the page lists TEAM_LANDED_CAP */
+	teamLanded: (PlumbLanded & { person: string | null })[];
 	team: { stops: WhyStop[]; counts: WhyCounts; stopped: WhyRow[]; people: number; perStop: { col: string; n: number }[] };
 };
 
 /** how many stopped team changes the digest lists before the rest go behind the fold (§5c) */
 export const TEAM_STOPPED_CAP = 5;
+/** how many of the team's landings today the Landed card lists under yours (§5c: a count carries the rest) */
+export const TEAM_LANDED_CAP = 5;
 
 const STOPPED = new Set(['failed', 'held', 'approval', 'approval-yours']);
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
@@ -74,14 +75,21 @@ export function wordOf(p: Pick<PChange, 'state' | 'col'> & { c: Pick<PChange['c'
 	return { word: '', cause: null, mark: 'done' };
 }
 
-/** a change the viewer can unblock: its place offers YOU the approval (Home's Needs you asks the same row), whatever the roster's group says */
-const asksYou = (p: PChange): boolean => p.state !== 'failed' && !!p.ride.row && rowAction(p.ride.row)?.kind === 'approve';
+/** the approval Home's Needs you asks the viewer for on this change's app (data.ts `inbox`, the one source), when the change is stopped behind it:
+ *  the change waits at one place (held) while the ask sits on the next (prod), so the match is by app, not by the row the change rides */
+function askOf(p: PChange, asks: TRow[]): TRow | null {
+	if (p.state !== 'held' && p.state !== 'approval' && p.state !== 'approval-yours') return null;
+	/* every inbox row that is not a failure is an approval the viewer can give (Home draws Approve on it), whatever its group (a window may also hold it) */
+	return asks.find((a) => (p.c.apps.includes(a.app) || p.c.repo === a.app) && a.group !== 'failed') ?? null;
+}
 
-function rowOf(p: PChange, hs: HomeState, team: boolean): WhyRow {
+function rowOf(p: PChange, hs: HomeState, team: boolean, asks: TRow[]): WhyRow {
 	const heldBy = p.state === 'held' && p.ride.row ? heldCauseOf(p.ride.row, hs) : null;
-	/* r2 truth (R1 billing-edge): Home asks the viewer to Approve this change, so the row says the same: Waiting · your approval */
-	const q = asksYou(p) ? { ...p, state: 'approval-yours' as const } : p;
-	const w = wordOf(q, heldBy);
+	/* r2 truth (R1 billing-edge): Home asks the viewer to Approve this change, so the row says the same: Waiting · your approval for <its env> */
+	const ask = askOf(p, asks);
+	const q = ask ? { ...p, state: 'approval-yours' as const } : p;
+	const w0 = wordOf(q, heldBy);
+	const w = ask ? { ...w0, cause: `your approval for ${ask.tier}` } : w0;
 	return {
 		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, col: p.col, state: q.state, mark: w.mark,
 		recovered: p.state === 'failed' && !!p.c.failure?.recovered, word: w.word, cause: w.cause,
@@ -103,24 +111,27 @@ const countsOf = (rows: WhyRow[]): WhyCounts => ({
 export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): ChangesWhy {
 	return inScope(() => {
 		const { mineP, teamP } = classifyChanges(hs);
+		const asks = inbox(hs).items.map((i) => i.row);
 		const k = (p: PChange) => keep({ repo: p.c.repo, ref: p.ref, title: p.c.title });
 		const plumb = plumbOf(hs, keep);
 		/* "no release source" stays exactly what plumbOf says (one source) */
 		const noRel = new Map<string, string>();
 		for (const s of plumb.stops) for (const r of s.rows) if (r.noReleases) noRel.set(r.key, r.noReleases);
-		const mineRows = mineP.filter((p) => p.state !== 'landed' && k(p)).map((p) => ({ ...rowOf(p, hs, false), noReleases: noRel.get(p.c.key) ?? null }));
-		const teamRows = teamP.filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true));
+		const mineRows = mineP.filter((p) => p.state !== 'landed' && k(p)).map((p) => ({ ...rowOf(p, hs, false, asks), noReleases: noRel.get(p.c.key) ?? null }));
+		const teamRows = teamP.filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true, asks));
 		const teamStops = stopsOf(teamRows);
 		/* a change that needs YOU leads, then the product's severity order */
 		const stopped = teamRows.filter((r) => STOPPED.has(r.state)).sort((a, b) => Number(b.state === 'approval-yours') - Number(a.state === 'approval-yours') || beadRank(a.state) - beadRank(b.state) || a.since - b.since);
 		const day = NOW.toISOString().slice(0, 10);
-		const teamLandedToday = teamP.filter((p) => p.state === 'landed' && k(p) && sinceOf(p).slice(0, 10) === day).length;
+		const teamLanded = teamP.filter((p) => p.state === 'landed' && k(p) && sinceOf(p).slice(0, 10) === day)
+			.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), person: personName(p.c.author ?? p.c.person) }))
+			.sort((a, b) => b.at - a.at);
 		return {
 			mine: { stops: stopsOf(mineRows), counts: countsOf(mineRows) },
 			landed: plumb.landed,
 			/* plumbOf stamps `at` only on today's landings (the at-rest repos carry 0) */
 			landedToday: plumb.landed.filter((l) => l.at > 0).length,
-			teamLandedToday,
+			teamLanded,
 			team: {
 				stops: teamStops, counts: countsOf(teamRows), stopped,
 				people: new Set(teamRows.map((r) => r.person).filter(Boolean)).size,
