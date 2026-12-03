@@ -152,3 +152,35 @@ export function lanesOf(F: Pick<HomeFilm, 'needs' | 'tracks'>, o: { needs: boole
 		...F.tracks.slice(0, o.limit).map((t) => ({ key: t.key, kind: 'change' as const, app: t.app, name: t.title, refTitle: `${t.ref} ${t.title}`, href: t.href, word: t.mark === 'done' ? null : t.word, track: t.track, recovered: t.recovered }))
 	];
 }
+
+/**
+ * exp/home-h2 (Luka 2026-12-03, "what happens when several things need attention at once"): THE ASK URGENCY ORDER, one function.
+ *   0 a live failure in prod · 1 a live failure anywhere else · 2 an approval, the one waiting longest first · 3 a failure whose checks are OK again
+ * Ties keep the input order (homePage's, itself the roster's urgency). The Spotlight is `askUrgency(needs)[0]`.
+ */
+export function askRank(n: Pick<NeedRow, 'failed' | 'recovered' | 'tier'>): number {
+	if (n.failed && !n.recovered) return n.tier === 'prod' ? 0 : 1;
+	return n.failed ? 3 : 2;
+}
+export function askUrgency<T extends Pick<NeedRow, 'failed' | 'recovered' | 'tier' | 'ageAt'>>(needs: readonly T[]): T[] {
+	const since = (n: T) => (n.ageAt ? Date.parse(n.ageAt) : Number.POSITIVE_INFINITY);
+	return needs.map((n, i) => ({ n, i })).sort((a, b) => askRank(a.n) - askRank(b.n) || (askRank(a.n) === 2 ? since(a.n) - since(b.n) : 0) || a.i - b.i).map((x) => x.n);
+}
+
+/**
+ * exp/home-h2 (Luka: "your changes section looks a bit buggy cramming those environments in"): a change's progress as a METER, no env
+ * labels per row. One segment per environment of its app, in flow order: `passed` (reached and left behind), `at` (where the change is
+ * now: the place it runs in, or the place a gate keeps it out of), `ahead`. `where` names the one environment the row prints; `word` is
+ * the state word (title / aria only: the row's mark already draws it). Model: `trackOf`'s stops, unchanged.
+ */
+export type MeterSeg = { tier: string; kind: 'passed' | 'at' | 'ahead' };
+export type Meter = { segs: MeterSeg[]; where: string; reached: number; total: number };
+export function meterOf(track: Track): Meter {
+	const s = track.stops;
+	/* a waiting change sits AT the place its gate guards (the stop after gateAfter); otherwise at its `here` stop, else past the last done stop */
+	let at = track.gateAfter !== null ? track.gateAfter + 1 : s.findIndex((x) => x.kind === 'here');
+	if (at < 0) { const lastDone = s.map((x) => x.kind).lastIndexOf('done'); at = lastDone; }
+	at = Math.min(Math.max(at, 0), s.length - 1);
+	const segs = s.map((x, i): MeterSeg => ({ tier: x.tier, kind: i === at ? 'at' : i < at && x.kind === 'done' ? 'passed' : i < at ? 'ahead' : 'ahead' }));
+	return { segs, where: s[at]?.tier ?? '', reached: segs.filter((x) => x.kind !== 'ahead').length, total: s.length };
+}
