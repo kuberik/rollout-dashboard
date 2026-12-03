@@ -4,22 +4,14 @@ import WithQueryClient from '$lib/testing/WithQueryClient.svelte';
 import Home from './Home.svelte';
 import { installEdge, uninstallEdge } from '$lib/testing/edge-source';
 
-/** A failing-now card on Home offers "Open rollout" beside Roll back: the page hands the card its openHref. */
+/** Home's Spotlight offers Roll back on a failing-now ask, and its app name links to the rollout. */
 afterEach(uninstallEdge);
 
-const opens = (c: HTMLElement) => [...c.querySelectorAll('[data-truth-kind="attention"] [data-action="open"]')];
-const rollbacks = (c: HTMLElement) => [...c.querySelectorAll('[data-truth-kind="attention"] [data-action="rollback"]')];
-
-describe('Open rollout on the attention cards, rendered', () => {
-	it('Home: a failing-now card has Roll back and an Open rollout link to its rollout', () => {
+describe('the Home Spotlight, rendered', () => {
+	it('a failing-now ask has Roll back, and its app name is the link to the rollout', () => {
 		installEdge();
 		const c = render(WithQueryClient, { props: { component: Home as never, props: { state: 'incident' } } }).container;
-		expect(rollbacks(c).length).toBeGreaterThan(0);
-		const o = opens(c);
-		expect(o.length).toBeGreaterThan(0);
-		for (const a of o) {
-			expect(a.textContent).toMatch(/Open rollout/);
-			expect(a.getAttribute('href')).toMatch(/^\/rollouts\//);
-		}
+		expect(c.querySelectorAll('[data-spotlight] [data-action="rollback"]').length).toBeGreaterThan(0);
+		expect(c.querySelector('[data-spotlight] a.sp-name')?.getAttribute('href')).toMatch(/^\/rollouts\//);
 	});
 });

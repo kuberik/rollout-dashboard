@@ -523,12 +523,6 @@ lib/components/filter/QueryBar.svelte	aria-label	Remove … filter
 lib/components/filter/QueryBar.svelte	code	Search and filter
 lib/components/filter/QueryBar.svelte	code	Search or filter
 lib/components/filter/QueryBar.svelte	code	Tip: type …:… or -…:name
-lib/components/FleetCard.svelte	text	all apps
-lib/components/FleetCard.svelte	text	All healthy elsewhere
-lib/components/FleetCard.svelte	text	No deploys in the last 24 h
-lib/components/FleetCard.svelte	text	Recent deploys
-lib/components/FleetCard.svelte	text	Show all
-lib/components/FleetCard.svelte	text	wave … of …
 lib/components/GateLabel.svelte	text	… from
 lib/components/GateLabel.svelte	aria-label	Open …
 lib/components/GateLines.svelte	title	… serves … …
@@ -579,55 +573,19 @@ lib/components/HistorySummaryCard.svelte	code	No failures
 lib/components/HistorySummaryCard.svelte	code	none in range
 lib/components/HistorySummaryCard.svelte	text	Rolled back
 lib/components/HistorySummaryCard.svelte	code	to healthy
-lib/components/home/film/FleetFilm.svelte	code	… failing
-lib/components/home/film/FleetFilm.svelte	code	… held
-lib/components/home/film/FleetFilm.svelte	text	… more on Rollouts ›
-lib/components/home/film/FleetFilm.svelte	code	… moving
-lib/components/home/film/FleetFilm.svelte	text	All healthy elsewhere
-lib/components/home/film/FleetFilm.svelte	text	Recent deploys
-lib/components/home/film/FleetFilm.svelte	text	Recent deploys ›
 lib/components/home/film/h2b/ask-words.ts	code	… failing
 lib/components/home/film/h2b/ask-words.ts	code	… recovered
 lib/components/home/film/h2b/ask-words.ts	code	… to approve
 lib/components/home/film/h2b/ask-words.ts	code	All clear
-lib/components/home/film/h2b/FleetCauses.svelte	text	… apps
-lib/components/home/film/h2b/FleetCauses.svelte	text	… healthy
-lib/components/home/film/h2b/FleetCauses.svelte	text	View all ›
-lib/components/home/film/h2b/FleetStages.svelte	text	… apps
 lib/components/home/film/h2b/FleetStates.svelte	text	… apps
-lib/components/home/film/h2b/NeedsSpotlight.svelte	text	… of …
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	+ … more ›
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
-lib/components/home/film/h2b/NeedsSpotlight.svelte	aria-label	Next ask
-lib/components/home/film/h2b/NeedsSpotlight.svelte	aria-label	Previous ask
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
 lib/components/home/film/h2b/YourChanges.svelte	text	… landed today ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… more on Changes ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… Nothing needs you … … … … …
 lib/components/home/film/h2b/YourChanges.svelte	text	Nothing of yours in flight
 lib/components/home/film/h2b/YourChanges.svelte	title	Your changes
-lib/components/home/film/HomeH1.svelte	text	… landed today ›
-lib/components/home/film/HomeH1.svelte	text	… more on Changes ›
-lib/components/home/film/HomeH1.svelte	title	Needs you
-lib/components/home/film/HomeH1.svelte	text	Nothing needs you
-lib/components/home/film/HomeH1.svelte	text	Nothing of yours in flight
-lib/components/home/film/HomeH1.svelte	title	Your changes
-lib/components/home/film/HomeH2.svelte	text	… landed today ›
-lib/components/home/film/HomeH2.svelte	text	… more on Changes ›
-lib/components/home/film/HomeH2.svelte	text	… Nothing needs you … … … … …
-lib/components/home/film/HomeH2.svelte	title	Needs you
-lib/components/home/film/HomeH2.svelte	text	Nothing of yours in flight
-lib/components/home/film/HomeH2.svelte	text	Roll back
-lib/components/home/film/HomeH2.svelte	title	Your changes
-lib/components/home/film/HomeH3.svelte	text	… landed today ›
-lib/components/home/film/HomeH3.svelte	text	… more on Changes ›
-lib/components/home/film/HomeH3.svelte	text	Nothing needs you, nothing in flight
-lib/components/home/film/HomeH3.svelte	title	Your work
-lib/components/home/film/LaneBoard.svelte	text	Roll back
-lib/components/home/film/LaneBoard.svelte	label	Waiting before …
-lib/components/home/film/LaneBoard.svelte	label	Waiting before the next environment
-lib/components/home/film/NeedRow.svelte	text	Open ›
-lib/components/home/film/NeedRow.svelte	text	Roll back
 lib/components/home/film/rollups.ts	code	… in flight
 lib/components/home/film/rollups.ts	code	… to approve
 lib/components/home/film/rollups.ts	code	All clear
@@ -1129,10 +1087,6 @@ lib/components/new/home-page.ts	code	… to approve
 lib/components/new/home-page.ts	code	Held by …
 lib/components/new/home-page.ts	code	Needs your approval
 lib/components/new/home-page.ts	code	Waiting for approval
-lib/components/new/Home.svelte	text	… landed today ›
-lib/components/new/Home.svelte	text	Nothing of yours in flight
-lib/components/new/Home.svelte	title	Your changes
-lib/components/new/Home.svelte	text	Your changes show up here once released, until they reach prod.
 lib/components/new/MiniPipeline.svelte	title	… more: …
 lib/components/new/MiniPipeline.svelte	code	not started
 lib/components/new/MiniPipeline.svelte	code	waiting for approval
