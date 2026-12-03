@@ -268,6 +268,9 @@
 	/* r5 sidebars (Luka 2026-11-30: "app overview had some sidebar before which was actually good"): the side column's three cards, restored from
 	   before c08aba4c1. Holding only while something holds (no "Nothing held" card), the 7-day Summary only when the week had a deploy. */
 	const gateRows = $derived(holdRows(gates, places, only, name, pins, pinnedVersion(item?.holds ?? [])).filter((r) => r.holding && (r.kind === 'pin' || r.kind === 'paused' || r.held.length > 0)));
+	/* ?opt=film (AD r1: one fact once): the side column lists only the holds the banner does not already state. The failing place's
+	   health hold is the failure banner's; a hold the held banner's headline names ("Held by payments-svc in staging") is the banner's. */
+	const filmHolds = $derived(gateRows.filter((r) => !(failRow && r.kind === 'health') && !(waitBanner && String(heldHeadline ?? partsC[0] ?? '').includes(r.name))));
 	const placeOfRollout = (r: Rollout) => places.find((x) => x.href.endsWith(`/${encodeURIComponent(r.metadata?.namespace ?? '')}/${encodeURIComponent(r.metadata?.name ?? '')}`));
 	const rolloutRecovered = (r: Rollout): boolean => { const p = placeOfRollout(r); return !!p && failureRecovered(p.href); };
 	/* the Summary's Last failure reads the ledger row's own failure age (one failure, one age) */
@@ -491,9 +494,9 @@
 				</div>
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
-					{#if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
-					{#if deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
-					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={film ? 5 : 6} {film} />
+					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
+					{#if film || deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
+					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={film ? 3 : 6} {film} />
 				</aside>
 			</div></div>
 			{/if}

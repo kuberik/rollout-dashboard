@@ -61,6 +61,9 @@
 		}
 		return fanIn(out.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()));
 	});
+	/* ?opt=film (AD r1): events only. A place's CURRENT live state (checking, deploying, failing, paused, held) is the ledger's row and the banner's, so it is not an activity row too */
+	const LIVE = new Set<ActivityKind>(['checking', 'deploying', 'failed', 'failedHealthCheck', 'paused', 'held']);
+	const landed = $derived(all.filter((e) => !(e.current && LIVE.has(e.kind))));
 	const totals = $derived.by(() => { const m = new Map<string, number>(); for (const e of all) { const k = dayKey(e.ts); m.set(k, (m.get(k) ?? 0) + 1); } return m; });
 	const failed = $derived(all.filter((e) => (e.kind === 'failed' || e.kind === 'failedHealthCheck') && dayKey(e.ts) === dayKey(all[0]?.ts ?? '')).length);
 	const label = (ts: string) => { const d = Math.round((startOfDayMs($now) - startOfDayMs(new Date(ts))) / 86_400_000); return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: displayTimeZone() }); };
@@ -90,7 +93,7 @@
 	{:else}
 		{#if film}
 			<ul class="lc-rows" data-activity-film>
-				{#each all.slice(0, limit) as e (e.key)}
+				{#each landed.slice(0, limit) as e (e.key)}
 					{@const vb = activityVerb(e.kind)}
 					<FeedRow bare app="" href="" verb={e.kind === 'failedHealthCheck' ? 'Failed' : bareVerb(e.kind)} tone={vb.tone} live={e.current} markRecovered={e.recovered} chip={e.env ? (e.n > 1 ? `${e.n} ${e.env === 'production' ? 'prod' : e.env} regions` : e.env === 'production' ? 'prod' : e.env) : null} theme={e.theme}
 						from={e.from} to={e.to} actor={e.actor.kind === 'person' ? { ...e.actor, src: avatarSrc(e.actor.name) } : null} age={formatTimeAgoCompact(e.ts, $now)} />
@@ -109,7 +112,7 @@
 		{/each}
 		{/if}
 		<div class="flex h-11 items-center justify-between gap-3 border-t border-line px-4">
-			<span class="t-meta tabular-nums text-fg-muted">{film ? `${Math.min(limit, all.length)} of ${all.length}` : footLeft}</span>
+			{#if film}<span></span>{:else}<span class="t-meta tabular-nums text-fg-muted">{footLeft}</span>{/if}
 			<a href={href('/activity')} class="t-ui-sm inline-flex items-center gap-1 text-fg hover:underline max-sm:min-h-11">All activity <span aria-hidden="true">→</span></a>
 		</div>
 	{/if}

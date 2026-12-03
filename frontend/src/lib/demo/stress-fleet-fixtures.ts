@@ -127,7 +127,10 @@ function deepRestamp(r: Obj): void {
 	});
 }
 
-const DEEP_TITLES = Array.from({ length: DEEP_LAST - 1 }, (_, k) => ['Tune the tile cache size', 'Retry map-tile fetches once', 'Index layers by region', 'Drop unused projection fields', 'Stream large layer exports', 'Fix label overlap at zoom 12', 'Cache geocoder lookups for a minute', 'Batch tile invalidations'][k % 8] + (k >= 8 ? ` (${Math.floor(k / 8) + 1})` : ''));
+/* distinct titles, no numbered repeats: a verb x an object, so 39 builds read as 39 different changes */
+const DEEP_VERBS = ['Tune', 'Cache', 'Index', 'Stream', 'Batch'];
+const DEEP_OBJECTS = ['the tile cache', 'geocoder lookups', 'layer exports', 'label placement', 'projection fields', 'map-tile fetches', 'style sheets', 'region bounds'];
+const DEEP_TITLES = Array.from({ length: DEEP_LAST - 1 }, (_, k) => `${DEEP_VERBS[Math.floor(k / 8) % 5]} ${DEEP_OBJECTS[k % 8]}`);
 GH[DEEP_APP] = curated(OWNER, DEEP_APP, DEEP.releases.map((r) => r.tag), DEEP_TITLES, undefined, `Initial ${DEEP_APP} release`);
 for (const r of DEEP.releases) MERGE[r.tag] = createdAgo(Number(r.tag.slice(3))) + 20;
 

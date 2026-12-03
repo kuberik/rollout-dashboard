@@ -84,6 +84,9 @@
 		.pl-age { display: block; grid-column: 3; text-align: right; white-space: nowrap; }
 		/* ?opt=film: the word keeps the film's fixed track (x 360 from the card's edge at every width), never the card's midpoint: at 2560 the midpoint put 600px between a chip and its state */
 		.pl.film .pl-mid { grid-template-columns: 284px minmax(200px, max-content) minmax(0, 1fr); }
+		/* ?opt=film (AD r1): no time column (FILM-BAR §8: no timestamps on rows; the record card says the last failure's age). The word stays the row's last fact. */
+		.pl.film { grid-template-columns: 16px minmax(0, 1fr) 0 auto 28px; }
+		.pl.film .pl-age { display: none; }
 		.pl-act { grid-column: 4; } .pl-tog { grid-column: 5; }
 		.pl-tog { opacity: 0; transition: opacity 120ms; }
 		.pl:hover .pl-tog, .pl-tog:focus-visible, .pl-tog[aria-expanded='true'] { opacity: 1; }
