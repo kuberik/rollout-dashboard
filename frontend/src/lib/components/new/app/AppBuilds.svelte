@@ -58,7 +58,7 @@
 					{@const isNew = !noReleases && !s.custom && s.index === 0 && !s.places.length}
 					{@const settled = s.places.length > 0 && s.places.every((p) => view(p).row.group === 'rest')}
 					<li class="stop-li" class:occ={s.places.length > 0 || s.index === 0} data-truth-kind="build" data-truth-build={s.build} data-truth-author={s.author ?? ''} data-truth-title={s.title ?? ''} data-truth-lag={noReleases ? '' : s.custom ? 'custom' : String(s.index)} data-truth-deploy={s.deployTo.map((p) => p.place).join(',')}>
-						<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:ok={settled} class:custom={s.custom} aria-expanded={open} aria-label="{s.build}{noReleases ? '' : `, ${stopWord(s)}`}{s.title ? `, ${s.title}` : ''}" onclick={() => (openStops = flipIn(openStops, s.key))}>
+						<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:ok={settled && !film} class:custom={s.custom} aria-expanded={open} aria-label="{s.build}{noReleases ? '' : `, ${stopWord(s)}`}{s.title ? `, ${s.title}` : ''}" onclick={() => (openStops = flipIn(openStops, s.key))}>
 							<span class="dot" aria-hidden="true"></span>
 							<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
 							{#if s.title}<span class="s-ttl t-body"><span class="min-w-0" title={s.title}>{#if s.pr}#{s.pr}{' '}{/if}{s.title}</span>{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
