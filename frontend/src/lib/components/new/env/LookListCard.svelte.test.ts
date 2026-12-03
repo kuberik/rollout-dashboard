@@ -25,6 +25,7 @@ describe('LookListCard compact (?opt=e2)', () => {
 		const labels = [...container.querySelectorAll('[data-look-group]')].map((e) => e.textContent?.trim());
 		expect(labels.length).toBe(new Set(never.map((r) => r.line.word)).size + (splitRows(rows).shown.some((r) => r.line.look === 'moving') ? 1 : 0));
 		expect(new Set(labels).size).toBe(labels.length);
+		expect(labels).toContain('Failing');
 	});
 	test('every failing and held row names its cause', () => {
 		const { container } = render(LookListCard, { P, hs: 'incident', compact: true });

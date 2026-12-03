@@ -16,7 +16,7 @@
 	import { href as hrefOf } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
 	import HoldKindMark from '../HoldKindMark.svelte';
-	import { placeHolds, failureReason, type HomeState, type TierKey } from '../data';
+	import { placeHolds, failureReason, settledCause, type HomeState, type TierKey } from '../data';
 	import { MARK_OF, type Pipeline } from './pipeline';
 	import { lookRows, splitRows, foldWord, appRollup, placeChips, placeName, type LookRow, type Place } from './film3-model';
 
@@ -42,12 +42,19 @@
 	const shown = $derived(opened ? rows : split.shown);
 	const wordInk = (r: LookRow): string => (r.line.look === 'moving' || (r.line.look === 'failing' && r.line.recovered) ? 'text-fg-muted' : 'text-fg');
 	const placeTitle = (ps: Place[]) => ps.map(placeName).join(', ');
+	/* compact: one chip per environment the row needs a look in (flow order as the places come), its places in the title */
+	const tierChips = (ps: Place[]): { tier: TierKey; title: string }[] => {
+		const m = new Map<TierKey, Place[]>();
+		for (const p of ps) m.set(p.tier, [...(m.get(p.tier) ?? []), p]);
+		return [...m.entries()].map(([tier, xs]) => ({ tier, title: xs.map(placeName).join(', ') }));
+	};
 	/* compact: a group label opens each run of rows that share a state word */
 	const groupHead = (i: number): string | null => {
 		if (!compact) return null;
 		const w = shown[i].line.word;
 		if (i > 0 && shown[i - 1].line.word === w) return null;
-		return `${shown.filter((x) => x.line.word === w).length} ${w.toLowerCase()}`;
+		/* the state's ONE word; its count is said once, by the stage tallies above (AD r2: one fact, once) */
+		return w;
 	};
 </script>
 
@@ -60,16 +67,17 @@
 		{/if}
 	{/snippet}
 	{#if rows.length}
-		<div class="lw"><ul class="list" data-look-list>
+		<div class="lw"><ul class="list" class:compact data-look-list>
 			{#each shown as r, i (r.app)}
 				{@const head = groupHead(i)}
 				{#if head}<li class="gh" data-look-group={r.line.key}><span class="t-ui-sm text-fg-muted">{head}</span></li>{/if}
-				{@const why = r.cause ?? r.reason ?? (compact && r.line.key === 'rolledBack' ? reason(r.href) : null)}
+				{@const why = r.cause ?? r.reason ?? (compact && (r.line.key === 'rolledBack' || r.line.key === 'paused') ? settledCause(r.href) : null)}
+				{@const tiers = compact ? tierChips(r.places) : []}
 				{@const pc = placeChips(r.places, Math.min(3, Math.max(1, r.lead ?? 1)))}<!-- every place the row's word is true of (up to 3), so a stage's tally is traceable to rows (AD r1) -->
 				<li class="row" data-look-row={r.app} data-state-key={r.line.key}>
 					<a class="ra" href={hrefOf(r.href)}>
 						<span class="g"><AppGlyph name={r.app} size={20} /></span>
-						<span class="nm"><span class="t-ui">{r.app}</span>{#if r.version && r.versionHeld}<span class="ver t-code-sm text-fg-subtle" title="The build held back">{r.version}</span>{/if}</span>
+						<span class="nm"><span class="t-ui" title={compact && r.version && r.versionHeld ? `Holds back ${r.version}` : undefined}>{r.app}</span>{#if r.version && r.versionHeld && !compact}<span class="ver t-code-sm text-fg-subtle" title="The build held back">{r.version}</span>{/if}</span>
 						<span class="sub">
 							<span class="st">
 								<span class="m" title={r.line.word}>
@@ -82,21 +90,22 @@
 								{#if r.others.length}<span class="t-ui-sm text-fg-subtle tabular-nums" title="Also: {r.others.join(', ')}{pc.more.length ? ` · also in ${placeTitle(pc.more)}` : ''}" data-others>+{r.others.length}</span>{/if}
 							</span>
 							<span class="pl">
-								{#if compact && pc.shown.length > 1}
-									<span class="t-ui-sm text-fg-muted tabular-nums" title={placeTitle(pc.shown)} data-look-places={pc.shown.length}>{pc.shown.length} places</span>
+								{#if compact}
+									<!-- AD r2: every environment the row needs a look in is a visible chip (Prod's holds are traceable), one per tier, its waves in the title -->
+									{#each tiers as t (t.tier)}<span class="pc" title={t.title}><Chip role="env" theme={envTheme(t.tier)} label={t.tier} wide /></span>{/each}
 								{:else}
 									{#each pc.shown as p (p.key)}
-										<span class="pc" title={compact ? placeName(p) : undefined}><Chip role="env" theme={envTheme(p.tier)} label={p.tier} wide />{#if p.wave && !compact}<span class="t-ui-sm text-fg-subtle">Wave {p.wave}</span>{/if}</span>
+										<span class="pc"><Chip role="env" theme={envTheme(p.tier)} label={p.tier} wide />{#if p.wave}<span class="t-ui-sm text-fg-subtle">Wave {p.wave}</span>{/if}</span>
 									{/each}
 								{/if}
-								{#if pc.more.length && !r.others.length}<span class="t-ui-sm text-fg-subtle tabular-nums" title={placeTitle(pc.more)}>+{pc.more.length}</span>{/if}
+								{#if !compact && pc.more.length && !r.others.length}<span class="t-ui-sm text-fg-subtle tabular-nums" title={placeTitle(pc.more)}>+{pc.more.length}</span>{/if}
 							</span>
 						</span>
 					</a>
 				</li>
 			{/each}
 			{#if !opened && split.folded.length}
-				<li class="foldrow"><button type="button" class="fold t-ui-sm text-fg-muted" onclick={() => (opened = true)} data-look-more={split.folded.length}><span class="tabular-nums">{foldWord(split.folded)}</span></button></li>
+				<li class="foldrow"><button type="button" class="fold t-ui-sm text-fg-muted" onclick={() => (opened = true)} title="Apps are counted once, on their worst state" data-look-more={split.folded.length}><span class="tabular-nums">{foldWord(split.folded)}</span></button></li>
 			{/if}
 		</ul></div>
 	{:else}
@@ -127,6 +136,9 @@
 	.gh { grid-column: 1 / -1; padding: 8px 16px 0 48px; min-height: 28px; display: flex; align-items: center; }
 	.gh + .row { border-top: 0; }
 	.row + .gh { border-top: 1px solid var(--k-line-subtle); }
+	/* compact: the places take the row's slack, right-aligned, so a wide screen uses its width (AD r2: 17% of the card at 3840) */
+	.compact .pl { justify-content: flex-end; padding-right: 12px; }
+	@container looklist (max-width: 639px) { .compact .pl { justify-content: flex-start; padding-right: 0; } }
 	.foldrow { grid-column: 1 / -1; border-top: 1px solid var(--k-line-subtle); }
 	.fold { display: flex; align-items: center; min-height: 44px; width: 100%; padding: 0 16px 0 48px; text-align: left; }
 	.fold:hover { background: var(--k-hover); }
