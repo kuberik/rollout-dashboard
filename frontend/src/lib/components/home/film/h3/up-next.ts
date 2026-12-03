@@ -24,6 +24,8 @@ export type UpNextItem = {
 	/** ms: when it happens (down) or since when it waits (up) */ at: number; dir: 'down';
 	mark: Mark;
 	/** window: builds held behind it, only when counted */ held: number | null;
+	/** window only: the schedule (identity + transition) that opens, the fold key */ schedule?: string;
+	/** folded window: how many places it opens */ places?: number;
 };
 export const WORD: Record<UpNextKind, string> = { window: 'Window opens', wave: 'Next wave', bake: 'Bake ends' };
 
@@ -48,10 +50,25 @@ export function windowEvents(schedules: SchedulesIn, places: PlaceIn[], now: num
 			if (!hit) continue;
 			const key = `window|${p.app}|${p.tier}`, prev = out.get(key);
 			if (prev && prev.at <= at) continue;
-			out.set(key, { key, kind: 'window', app: p.app, tier: p.tier, href: p.href, word: WORD.window, name: prettyNameOf(s.metadata) ?? s.metadata?.name ?? null, at, dir: 'down', mark: 'held', held: p.held > 0 ? p.held : null });
+			out.set(key, { key, kind: 'window', app: p.app, tier: p.tier, href: p.href, word: WORD.window, name: prettyNameOf(s.metadata) ?? s.metadata?.name ?? null, at, dir: 'down', mark: 'held', held: p.held > 0 ? p.held : null, schedule: `${s.metadata?.namespace ?? ''}/${s.metadata?.name ?? ''}|${at}` });
 		}
 	}
 	return [...out.values()];
+}
+
+/**
+ * ONE ROW PER CAUSE (lib/CLAUDE.md): window events of one schedule (identity + transition) fold into one row named by the window.
+ * The tier tag survives only when every place shares it; "held" is the builds held behind it, summed. Other kinds pass through.
+ */
+export function foldWindows(items: UpNextItem[]): UpNextItem[] {
+	const by = new Map<string, UpNextItem[]>();
+	const rest: UpNextItem[] = [];
+	for (const e of items) { if (e.kind === 'window' && e.schedule) by.set(e.schedule, [...(by.get(e.schedule) ?? []), e]); else rest.push(e); }
+	const folded = [...by.entries()].map(([k, g]): UpNextItem => {
+		const tiers = new Set(g.map((x) => x.tier)), held = g.reduce((n, x) => n + (x.held ?? 0), 0);
+		return { key: `window|${k}`, kind: 'window', app: g[0].name ?? 'Deploy window', tier: tiers.size === 1 ? g[0].tier : '', href: '/rollouts?state=held', word: 'Opens', name: g[0].name, at: g[0].at, dir: 'down', mark: 'held', held: held > 0 ? held : null, schedule: k, places: g.length };
+	});
+	return [...rest, ...folded];
 }
 
 /** the instant a running bake ends, or null (no bake, no bake time, paused, or already past) */
@@ -116,6 +133,6 @@ export function collectUpNext(hs: HomeState, F: Pick<HomeFilm, 'needs'>, cap = 4
 	const waveEv = waveEvents(waves);
 	/* a bake whose end is exactly when the next wave starts is that wave's row (one fact once) */
 	const bakeEv = bakeEvents(bakes).filter((b) => !waveEv.some((w) => w.app === b.app && w.at === b.at));
-	const all = [...windowEvents(source().schedules, places, now), ...waveEv, ...bakeEv].filter((e) => !asked.has(e.app));
+	const all = [...foldWindows(windowEvents(source().schedules, places, now).filter((e) => !asked.has(e.app))), ...waveEv, ...bakeEv].filter((e) => !asked.has(e.app) || e.kind === 'window');
 	return capUpNext(orderUpNext(all), cap);
 }

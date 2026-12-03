@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { windowEvents, waveEvents, bakeEvents, bakeEnd, orderUpNext, capUpNext, type UpNextItem } from './up-next';
+import { foldWindows, windowEvents, waveEvents, bakeEvents, bakeEnd, orderUpNext, capUpNext, type UpNextItem } from './up-next';
 
 const NOW = Date.parse('2026-12-03T10:00:00Z');
 const sched = (o: Partial<{ action: 'Allow' | 'Deny'; active: boolean; next: string; gates: string[]; ns: string }> = {}) => new Map([['', { rolloutSchedules: { items: [{ metadata: { name: 'biz', namespace: o.ns ?? 'prod-ns', annotations: { 'gate.kuberik.com/pretty-name': 'Business hours' } }, spec: { action: o.action ?? 'Allow' }, status: { active: o.active ?? false, nextTransition: o.next ?? '2026-12-03T12:00:00Z', managedGates: o.gates ?? ['biz-gate'] } }] } }]]);
@@ -22,6 +22,20 @@ describe('windowEvents', () => {
 		expect(windowEvents(m, [place], NOW)).toHaveLength(1);
 	});
 	it('a Deny window that is active clears at its transition', () => expect(windowEvents(sched({ action: 'Deny', active: true }), [place], NOW)).toHaveLength(1));
+});
+
+describe('foldWindows', () => {
+	const p2 = { ...place, app: 'payout-api', href: '/h2', held: 1 };
+	it('one schedule, several places: one row, summed held, shared tier kept', () => {
+		const f = foldWindows(windowEvents(sched(), [place, p2], NOW));
+		expect(f).toHaveLength(1);
+		expect(f[0]).toMatchObject({ app: 'Business hours', tier: 'prod', held: 3, places: 2, word: 'Opens', href: '/rollouts?state=held' });
+	});
+	it('mixed tiers drop the tag; other kinds pass through', () => {
+		const f = foldWindows([...windowEvents(sched(), [place, { ...p2, tier: 'staging' }], NOW), ...bakeEvents([{ app: 'a', tier: 'dev', href: 'h', end: NOW + 1 }])]);
+		expect(f).toHaveLength(2);
+		expect(f.find((x) => x.kind === 'window')!.tier).toBe('');
+	});
 });
 
 describe('bake', () => {

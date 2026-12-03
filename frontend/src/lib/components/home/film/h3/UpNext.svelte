@@ -29,9 +29,9 @@
 			{#each U.rows as r (r.key)}
 				<li class="un tap-zone" data-up-next-row={r.kind} title={r.name ?? undefined}>
 					<FilmMark mark={r.mark} />
-					<span class="un-glyph"><AppGlyph name={r.app} size={20} /></span>
+					<span class="un-glyph">{#if r.kind !== 'window'}<AppGlyph name={r.app} size={20} />{/if}</span>
 					<a href={r.href} class="tap-link un-app">{r.app}</a>
-					<span class="un-env"><Chip role="env" theme={envTheme(r.tier)} label={r.tier} wide /></span>
+					<span class="un-env">{#if r.tier}<Chip role="env" theme={envTheme(r.tier)} label={r.tier} wide />{/if}</span>
 					<span class="un-word">{r.word}{#if r.held}{' · '}{r.held} held{/if}</span>
 					<span class="un-clock"><Countdown at={r.at} dir={r.dir} /></span>
 				</li>
