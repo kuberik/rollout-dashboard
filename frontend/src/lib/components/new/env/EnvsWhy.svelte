@@ -2,18 +2,19 @@
 
 <script lang="ts">
 	/**
-	 * ENVIRONMENTS, ?opt=why (envs-r10 draft, 2026-12-03; .work/review/film-restyle/ENVIRONMENTS-WHY.md). The environment as an OBJECT,
-	 * not another list of apps. The operator's questions, one column each, the same columns on every env so the eye runs down them:
-	 *   Can it take a deploy?   its deploy window (open / closed and when it opens), approvals waiting, rules holding, a wave mid-flight
-	 *   Is it healthy?          its places as env-strip pills with one state mark each; Prod's waves are sub-steps joined by the connector
-	 *   What waits to enter?    "N waiting": apps on a newer build in the previous env, listed on demand with what holds each
-	 *   How is it set up?       one click: places, wave order, the rules that guard it
-	 * FILM-BAR §5a (no coloured text: marks carry state), §5b (only shapes the product draws: env chips, the 28px env pill, StatusMark,
-	 * the hairline connector, HoldKindMark, AppGlyph), §5c (counts and "what's next" only; nothing grows with deploys; the waiting list is
-	 * capped and on demand). Role: the page's one object, a ledger of environments (Card + rows, the rollout Overview's ledger grammar).
-	 * Model: why-model.ts (unit-tested).
+	 * ENVIRONMENTS, ?opt=why (envs-r10 round 2, 2026-12-03; .work/review/film-restyle/ENVIRONMENTS-WHY.md). The environment as an OBJECT, drawn
+	 * with the product's own PROGRESS grammar (stages/Stages.svelte, the film's Progress frame) applied to environments instead of a release.
+	 * ROLE: the page's one object. REFERENCE: Stages.svelte (env chips over a hairline, "Wave N" labels, place tiles, the 1.5px connector, the
+	 * gate on the connector, the dotted canvas). Why no existing component fits: Stages draws ONE release's places by topology; this draws every
+	 * env's places by what needs a look, so the tiles are the worst places only and the healthy ones fold to one count (FILM-BAR 5c: the same
+	 * height at 23 or 214 apps). Sizes are Stages' (film units times one factor s, 0.8 max); the tile is Stages' 222 units, the tier gap is wider
+	 * (120) because "N waiting" is a label ON the connector into the next env, the way the held gate is. Nothing new is drawn: the tile, the
+	 * StatusMark, the rollback mark (StageTallies' own-rb), the env chip, the connector, the dotted canvas.
+	 * The operator's questions, left to right = the flow: what needs a look in each env (tiles), can it take a deploy (the line under the env
+	 * chip), what waits to enter it (the connector's label, the list under the canvas), how is it set up (Setup, quiet, under the chip's hairline).
+	 * FILM-BAR 5a (no coloured text), 5b (no new shapes), 5c (counts and what's next; tiles capped at 4 + "N more"). Model: why-model.ts.
 	 */
-	import { ChevronDoubleRightOutline, ChevronDownOutline, ChevronRightOutline, UserOutline, GridOutline } from 'flowbite-svelte-icons';
+	import { ChevronDoubleRightOutline, ChevronDownOutline, ChevronRightOutline, UserOutline, GridOutline, UndoOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
@@ -21,61 +22,94 @@
 	import { href as hrefOf } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
 	import HoldKindMark from '../HoldKindMark.svelte';
-	import { whyEnvs, type WhyEnv, type WhyPlace, type Rule } from './why-model';
+	import StageTallies from './StageTallies.svelte';
+	import { whyEnvs, type WhyEnv, type WhyPlace, type WhyColumn, type Rule } from './why-model';
 	import type { PageProps } from '../pages';
 	import './held-amber.css';
 
 	let { state: hs }: PageProps = $props();
 	const E = $derived(whyEnvs(hs));
-	/* the rollup: places with trouble (failing, held or rolled back), the place-centric triage count */
-	const troubled = $derived(E.flatMap((e) => e.places).filter((p) => p.parts.failing || p.parts.held || p.parts.rolledBack).length);
-	let open = $state<Record<string, 'waiting' | 'setup' | null>>({});
-	const toggle = (tier: string, what: 'waiting' | 'setup') => (open = { ...open, [tier]: open[tier] === what ? null : what });
+	/* the rollup: every place that needs a look (the tiles drawn plus the ones folded into "N more"), one basis for the whole page */
+	const troubled = $derived(E.reduce((n, e) => n + e.counts.needLook, 0));
+	let open = $state<{ tier: string; what: 'waiting' | 'setup' } | null>(null);
+	const toggle = (tier: string, what: 'waiting' | 'setup') => (open = open?.tier === tier && open.what === what ? null : { tier, what });
 	const WAIT_CAP = 8;
-	const pillWord = (p: WhyPlace) => { const t = p.tallies[0]; return !t ? '' : t.kind === 'healthy' ? 'Healthy' : t.text; };
 	const ruleWord: Record<Rule['kind'], string> = { schedule: 'Deploy window', approval: 'Approval', dependency: 'Contract', promotion: 'Promotion', other: 'Rule' };
+
+	/* THE FILM'S SCALE (Stages' rule): one factor for every size, from the canvas width and the column count only */
+	const U = { tile: 222, gapWave: 32, gapTier: 120, pad: 28, max: 0.8, min: 0.6 };
+	let w = $state(0);
+	const cols = $derived(E.flatMap((e) => e.columns.map((c) => ({ e, c }))));
+	const tierGaps = $derived(cols.reduce((n, x, i) => n + (i > 0 && cols[i - 1].e.tier !== x.e.tier ? 1 : 0), 0));
+	const waveGaps = $derived(Math.max(0, cols.length - 1 - tierGaps));
+	const s = $derived(w <= 0 ? 1 : Math.max(0, Math.min(U.max, w / (cols.length * U.tile + tierGaps * U.gapTier + waveGaps * U.gapWave + 2 * U.pad))));
+	const horizontal = $derived(w === 0 || s >= U.min);
+	const px = (n: number) => n.toFixed(2) + 'px';
+	const gapBefore = (i: number) => (i === 0 ? 0 : cols[i - 1].e.tier === cols[i].e.tier ? U.gapWave : U.gapTier) * s;
+	const track = (i: number) => 1 + 2 * i;
+	const gridCols = $derived(cols.map((_, i) => (i ? px(gapBefore(i)) + ' ' : '') + 'minmax(' + px(U.tile * s) + ', 300px)').join(' '));
+	const anyMulti = $derived(E.some((e) => e.columns.length > 1));
+	const tileRow = $derived(3 + (anyMulti ? 1 : 0));
+	const firstOf = (e: WhyEnv) => cols.findIndex((x) => x.e === e);
+	const intoTier = (i: number) => i > 0 && cols[i - 1].e.tier !== cols[i].e.tier;
+	const waitingInto = (i: number) => (intoTier(i) ? cols[i].e.waiting.length : 0);
+	const heldInto = (i: number) => intoTier(i) && !!cols[i].e.entry.window && !cols[i].e.entry.window!.open;
+	const openEnv = $derived(open ? E.find((e) => e.tier === open!.tier) ?? null : null);
 </script>
 
-{#snippet pill(p: WhyPlace)}
-	<a class="pill" href={hrefOf(p.href)} title="{p.label}: {p.tallies.map((t) => t.text).join(' · ')}" data-place={p.key}>
-		{#if p.mark}<StatusMark state={p.mark} />{/if}
-		<span class="t-ui text-fg">{p.label}</span>
-		{#if p.mark !== 'passed'}<span class="t-ui-sm tabular-nums text-fg-muted">{pillWord(p)}</span>{/if}
+{#snippet mark(p: WhyPlace)}
+	{@const t = p.tallies[0]}
+	{#if t?.kind === 'rolledBack'}<span class="own-rb" aria-hidden="true"><UndoOutline class="h-2.5 w-2.5" /></span>{:else if t}<StatusMark state={t.mark} recovered={t.kind === 'recovered'} />{/if}
+{/snippet}
+
+{#snippet placeTile(p: WhyPlace)}
+	<a class="tile" href={hrefOf(p.href)} title="{p.label}: {p.tallies.map((t) => t.text).join(' · ')}" data-place={p.key}>
+		<span class="mk" aria-hidden="true">{@render mark(p)}</span>
+		<span class="tx"><span class="nm text-fg">{p.label}</span><span class="l2"><StageTallies tallies={p.tallies} firstMark={false} /></span></span>
 	</a>
 {/snippet}
 
-{#snippet entry(e: WhyEnv)}
-	{@const en = e.entry}
-	<div class="facts" data-entry>
-		{#if en.window}
-			<span class="fact"><StatusMark state={en.window.open ? 'passed' : 'held'} /><span class="t-ui text-fg">{en.window.open ? 'Window open' : 'Window closed'}</span>{#if !en.window.open && en.window.opens}<span class="t-ui-sm text-fg-subtle">{en.window.opens}</span>{/if}</span>
-		{:else}
-			<span class="fact"><StatusMark state="passed" /><span class="t-ui text-fg">Open any time</span></span>
-		{/if}
-		{#if en.wave || en.approvals || en.held}
-			<span class="fact">
-				{#if en.wave}<StatusMark state="deploying" /><span class="t-ui-sm text-fg-muted tabular-nums">Wave {en.wave.n} of {en.wave.of}</span>{/if}
-				{#if en.approvals}<span class="unit"><StatusMark state="approval" /><span class="t-ui-sm text-fg-muted tabular-nums">{en.approvals} {en.approvals === 1 ? 'approval' : 'approvals'}</span></span>{/if}
-				{#if en.held}<span class="unit"><StatusMark state="held" /><span class="t-ui-sm text-fg-muted tabular-nums">{en.held} held</span></span>{/if}
-			</span>
-		{/if}
+{#snippet healthyTile(n: number, href: string)}
+	<a class="tile" href={hrefOf(href)} data-healthy-tile>
+		<span class="mk" aria-hidden="true"><StatusMark state="passed" /></span>
+		<span class="tx"><span class="nm text-fg">{n} {n === 1 ? 'place' : 'places'}</span><span class="l2 text-fg-muted">Healthy</span></span>
+	</a>
+{/snippet}
+
+{#snippet moreTile(n: number, href: string)}
+	<a class="tile quiet" href={hrefOf(href)} data-more-tile>
+		<span class="mk" aria-hidden="true"><svg class="wait" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.25" /></svg></span>
+		<span class="tx"><span class="nm text-fg-muted">{n} more</span><span class="l2 text-fg-muted">need a look</span></span>
+	</a>
+{/snippet}
+
+{#snippet colTiles(e: WhyEnv, c: WhyColumn)}
+	{#each c.look as p (p.key)}{@render placeTile(p)}{/each}
+	{#if c.more}{@render moreTile(c.more, e.href)}{/if}
+	{#if c.healthy}{@render healthyTile(c.healthy, e.href)}{/if}
+{/snippet}
+
+{#snippet entryLine(e: WhyEnv)}
+	{#if e.entry.line}
+		<span class="entry t-meta text-fg-muted" data-entry>{#if e.entry.window}<StatusMark state={e.entry.window.open ? 'passed' : 'held'} />{/if}<span>{e.entry.line}</span></span>
+	{/if}
+{/snippet}
+
+{#snippet setupBtn(e: WhyEnv)}
+	<button type="button" class="setup-btn t-meta text-fg-subtle" aria-expanded={open?.tier === e.tier && open.what === 'setup'} onclick={() => toggle(e.tier, 'setup')} data-setup>Setup<ChevronDownOutline class="h-3 w-3 {open?.tier === e.tier && open.what === 'setup' ? 'rotate-180' : ''}" aria-hidden="true" /></button>
+{/snippet}
+
+{#snippet chipHead(e: WhyEnv)}
+	<div class="ch" data-env-name={e.tier}>
+		<a class="chip" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
+		<span class="hair" aria-hidden="true"></span>
+		{@render setupBtn(e)}
 	</div>
 {/snippet}
 
-{#snippet places(e: WhyEnv)}
-	{#if e.waves.length}
-		<!-- Prod: its waves as sub-steps in order, one sub-row each, the wave named in the gutter -->
-		<ol class="waves" data-waves={e.waves.length}>
-			{#each e.waves as w (w.wave)}
-				<li class="wave">
-					<span class="wl t-meta text-fg-subtle tabular-nums">Wave {w.wave}</span>
-					<span class="pills">{#each w.places as p (p.key)}{@render pill(p)}{/each}</span>
-				</li>
-			{/each}
-		</ol>
-	{:else}
-		<span class="pills">{#each e.places as p (p.key)}{@render pill(p)}{/each}</span>
-	{/if}
+{#snippet waitingPill(i: number, held: boolean)}
+	{@const e = cols[i].e}
+	<button type="button" class="wpill t-meta tabular-nums text-fg {held ? 'is-held' : ''}" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length}>{e.waiting.length} waiting</button>
 {/snippet}
 
 <div class="w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvsWhy">
@@ -88,88 +122,135 @@
 	{:else}
 		<Card icon={ChevronDoubleRightOutline} title="Environments" padded={false}>
 			{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-why-rollup>{troubled ? `${troubled} ${troubled === 1 ? 'place needs' : 'places need'} a look` : 'Every place healthy'}</span>{/snippet}
-			<ul class="ledger m-0 list-none p-0" data-why-ledger>
-				{#each E as e (e.tier)}
-					{@const o = open[e.tier] ?? null}
-					<li class="env" data-env={e.tier}>
-						<div class="row">
-							<a class="name" href={hrefOf(e.href)} data-env-name><Chip role="env" theme={envTheme(e.tier)} label={e.tier} wide /><span class="t-meta tabular-nums text-fg-subtle">{e.total} {e.total === 1 ? 'app' : 'apps'}</span></a>
-							{@render entry(e)}
-							<div class="where" data-places>{@render places(e)}</div>
-							<div class="acts">
-								{#if e.prev}
-									{#if e.waiting.length}
-										<button type="button" class="act" aria-expanded={o === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length}><span class="t-ui tabular-nums text-fg">{e.waiting.length} waiting</span><ChevronDownOutline class="h-3 w-3 text-fg-subtle {o === 'waiting' ? 'rotate-180' : ''}" aria-hidden="true" /></button>
-									{:else}
-										<span class="t-ui-sm text-fg-subtle" data-waiting="0">Nothing waiting</span>
-									{/if}
-								{/if}
-								<button type="button" class="act" aria-expanded={o === 'setup'} onclick={() => toggle(e.tier, 'setup')} data-setup><span class="t-ui-sm text-fg-muted">Setup</span><ChevronDownOutline class="h-3 w-3 text-fg-subtle {o === 'setup' ? 'rotate-180' : ''}" aria-hidden="true" /></button>
+			<div class="canvas-dots why-canvas min-w-0" class:h={horizontal} bind:clientWidth={w} style="--s: {s.toFixed(4)}" data-why-canvas data-why-form={horizontal ? 'graph' : 'list'}>
+				{#if horizontal}
+					<div class="graph" style="grid-template-columns: {gridCols};">
+						{#each E as e (e.tier)}
+							{@const f = firstOf(e)}
+							<div class="hrow" style="grid-column: {track(f)} / {track(f + e.columns.length - 1) + 1}; grid-row: 1;">{@render chipHead(e)}</div>
+							<div class="erow" style="grid-column: {track(f)} / {track(f + e.columns.length - 1) + 1}; grid-row: 2;">{@render entryLine(e)}</div>
+							{#if e.columns.length > 1}{#each e.columns as c, j (c.key)}<span class="wave t-meta text-fg-muted" style="grid-column: {track(f + j)}; grid-row: 3;">Wave {c.wave}</span>{/each}{/if}
+						{/each}
+						{#each cols as { e, c }, i (c.key)}
+							<div class="col {i > 0 ? 'link' : ''} {i > 0 && cols[i - 1].c.clean ? 'ok-in' : ''}" style="grid-column: {track(i)}; grid-row: {tileRow}; --g: {px(gapBefore(i))}" data-col={c.key}>
+								{#if waitingInto(i)}{@render waitingPill(i, heldInto(i))}{:else if heldInto(i)}<span class="gate" role="img" aria-label="Window closed"><StatusMark state="held" /></span>{/if}
+								{@render colTiles(e, c)}
 							</div>
-						</div>
-						{#if o === 'waiting'}
-							<!-- on demand: the promotion delta from the previous env, capped (FILM-BAR §5c), each with what holds it here -->
-							<ul class="drawer m-0 list-none p-0" data-waiting-list>
-								{#each e.waiting.slice(0, WAIT_CAP) as w (w.app)}
-									<li><a class="wrow" href={hrefOf(w.href)}>
-										<AppGlyph name={w.app} size={20} /><span class="t-ui text-fg">{w.app}</span>
-										<span class="t-code-sm text-fg-muted">{w.to ?? '—'}</span><span class="text-fg-subtle" aria-hidden="true">←</span><span class="t-code-sm text-fg">{w.from ?? '—'}</span><Chip role="env" theme={envTheme(e.prev!)} label={e.prev!} />
-										<span class="cause">{#if w.cause}<StatusMark state={w.mark} /><span class="t-ui-sm text-fg-muted">{w.cause}</span>{:else}<span class="t-ui-sm text-fg-subtle">Next in line</span>{/if}</span>
-									</a></li>
+						{/each}
+					</div>
+				{:else}
+					<!-- THE STACKED LIST (phone and any canvas too narrow for the graph): one env per block, the chip and its line, the tiles in 2 columns, "N waiting" as a 44px row -->
+					<div class="list">
+						{#each E as e (e.tier)}
+							<section class="lenv" data-env={e.tier}>
+								{@render chipHead(e)}
+								{@render entryLine(e)}
+								{#each e.columns as c (c.key)}
+									{#if e.columns.length > 1}<span class="wave t-meta text-fg-muted">Wave {c.wave}</span>{/if}
+									<div class="grid2" data-col={c.key}>{@render colTiles(e, c)}</div>
 								{/each}
-								{#if e.waiting.length > WAIT_CAP}<li><a class="wrow nav-link t-ui-sm" href={hrefOf(e.href)}>+{e.waiting.length - WAIT_CAP} more<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a></li>{/if}
-							</ul>
-						{:else if o === 'setup'}
-							<!-- reference, not live: what this env is made of and what guards it -->
-							<dl class="drawer setup" data-setup-facts>
-								<dt class="t-meta text-fg-subtle">Places</dt><dd class="t-ui-sm text-fg tabular-nums">{e.setup.places}{#if e.waves.length} in {e.waves.length} waves: {e.waves.map((w) => w.places.map((p) => p.label).join(', ')).join(' → ')}{/if}</dd>
-								<dt class="t-meta text-fg-subtle">Rules</dt>
-								<dd class="rules">{#each e.setup.rules as r (r.kind + r.name)}<span class="rule">{#if r.kind === 'schedule'}<HoldKindMark kind="schedule" />{:else if r.kind === 'dependency'}<HoldKindMark kind="dependency" />{:else if r.kind === 'approval'}<UserOutline class="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />{:else if r.kind === 'promotion'}<ChevronDoubleRightOutline class="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />{:else}<HoldKindMark kind="check" />{/if}<span class="t-ui-sm text-fg">{r.name}</span><span class="t-meta text-fg-subtle">{ruleWord[r.kind]}</span></span>{:else}<span class="t-ui-sm text-fg-subtle">None</span>{/each}</dd>
-							</dl>
-						{/if}
-					</li>
-				{/each}
-			</ul>
+								{#if e.waiting.length}<button type="button" class="wrow44 t-ui text-fg tabular-nums" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length}>{e.waiting.length} waiting<ChevronDownOutline class="h-3 w-3 text-fg-subtle {open?.tier === e.tier && open.what === 'waiting' ? 'rotate-180' : ''}" aria-hidden="true" /></button>{/if}
+								{#if openEnv === e}{@render drawer(e)}{/if}
+							</section>
+						{/each}
+					</div>
+				{/if}
+			</div>
+			{#if horizontal && openEnv}{@render drawer(openEnv)}{/if}
 		</Card>
 	{/if}
 </div>
 
+{#snippet drawer(e: WhyEnv)}
+	<div class="dh"><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /><span class="t-meta tabular-nums text-fg-muted">{open?.what === 'waiting' ? `${e.waiting.length} waiting` : 'Setup'}</span></div>
+	{#if open?.what === 'waiting'}
+		<!-- on demand: apps on a newer build in the previous env, what holds each here; capped (FILM-BAR 5c) -->
+		<ul class="drawer m-0 list-none p-0" data-waiting-list>
+			{#each e.waiting.slice(0, WAIT_CAP) as x (x.app)}
+				<li><a class="wrow" href={hrefOf(x.href)}>
+					<AppGlyph name={x.app} size={20} /><span class="t-ui text-fg">{x.app}</span>
+					<span class="builds"><span class="t-code-sm text-fg">{x.from ?? '—'}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg-muted">{x.to ?? '—'}</span></span>
+					<span class="cause">{#if x.cause}<StatusMark state={x.mark} /><span class="t-ui-sm text-fg-muted">{x.cause}</span>{:else}<span class="t-ui-sm text-fg-subtle">Next in line</span>{/if}</span>
+				</a></li>
+			{/each}
+			{#if e.waiting.length > WAIT_CAP}<li><a class="wrow nav-link t-ui-sm" href={hrefOf(e.href)}>+{e.waiting.length - WAIT_CAP} more<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a></li>{/if}
+		</ul>
+	{:else}
+		<!-- reference, not live: how many waves and places, and the rules that guard the env (no place list) -->
+		<dl class="drawer setup" data-setup-facts>
+			<dt class="t-meta text-fg-subtle">Shape</dt><dd class="t-ui-sm text-fg tabular-nums">{e.setup.waves} {e.setup.waves === 1 ? 'wave' : 'waves'} · {e.setup.places} {e.setup.places === 1 ? 'place' : 'places'}</dd>
+			<dt class="t-meta text-fg-subtle">Rules</dt>
+			<dd class="rules">{#each e.setup.rules as r (r.kind + r.name)}<span class="rule">{#if r.kind === 'schedule'}<HoldKindMark kind="schedule" />{:else if r.kind === 'dependency'}<HoldKindMark kind="dependency" />{:else if r.kind === 'approval'}<UserOutline class="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />{:else if r.kind === 'promotion'}<ChevronDoubleRightOutline class="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />{:else}<HoldKindMark kind="check" />{/if}<span class="t-ui-sm text-fg">{r.name}</span><span class="t-meta text-fg-subtle">{ruleWord[r.kind]}</span></span>{:else}<span class="t-ui-sm text-fg-subtle">None</span>{/each}</dd>
+		</dl>
+	{/if}
+{/snippet}
+
 <style>
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 48px 16px; text-align: center; }
-	.ledger { container: whyledger / inline-size; }
-	.env + .env { border-top: 1px solid var(--k-line-subtle); }
-	/* one row per env, the same four columns on every env so the eye runs down a column (fluid fr tracks, no fixed rail) */
-	.row { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.1fr) minmax(0, 2.4fr) minmax(0, 0.8fr); align-items: center; column-gap: 24px; min-height: 72px; padding: 12px 16px; }
-	.name { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-	.facts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-	.fact { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
-	.unit { display: inline-flex; align-items: center; gap: 6px; }
-	.pills { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-	/* the env strip's pill: 28 tall, radius 6, a hairline box; one mark, the place's name, its worst count */
-	.pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-surface); white-space: nowrap; }
-	.pill:hover { background: var(--k-hover); }
-	.waves { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-	.wave { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: start; column-gap: 8px; }
-	.wl { line-height: 28px; white-space: nowrap; }
-	.acts { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-	.act { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 6px; margin-right: -6px; border-radius: 6px; }
-	.act:hover, .act[aria-expanded='true'] { background: var(--k-hover); }
-	.act:focus-visible, .pill:focus-visible, .name:focus-visible, .wrow:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+	/* THE CANVAS (Stages' .stg-canvas): the block centred on the dots */
+	.why-canvas { display: flex; flex-direction: column; justify-content: center; padding: 16px; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
+	.why-canvas.h { padding: calc(32px * var(--s)) calc(28px * var(--s)); }
+	.graph { display: grid; width: 100%; align-items: start; justify-content: center; }
+	.hrow { min-width: 0; margin-bottom: calc(8px * var(--s)); }
+	.erow { min-width: 0; min-height: 34px; margin-bottom: calc(10px * var(--s)); }
+	.ch { display: flex; align-items: center; min-width: 0; }
+	.chip { display: inline-flex; zoom: calc(1.35 * var(--s)); }
+	.hair { flex: 1; min-width: 0; height: 1px; margin: 0 12px; background: var(--k-line); }
+	.setup-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 6px; margin-right: -6px; border-radius: 6px; white-space: nowrap; }
+	.setup-btn:hover, .setup-btn[aria-expanded='true'] { background: var(--k-hover); color: var(--k-fg); }
+	.entry { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+	.entry { align-items: flex-start; }
+	.entry :global(svg) { margin-top: 1px; flex: none; }
+	.lenv .entry { align-items: center; }
+	.wave { display: block; font-size: max(12px, calc(17px * var(--s))); line-height: 1.2; font-weight: 500; margin-bottom: calc(14px * var(--s)); white-space: nowrap; }
+	/* a column: its tiles, worst first, one gap between */
+	.col { position: relative; display: flex; flex-direction: column; gap: calc(14px * var(--s)); min-width: 0; }
+	/* TILES (Stages' .stg-tile / .stg-row, the film's 100 unit row): radius 8, a hairline, the mark in a 22*s box, the name 21*s/600, ONE state line */
+	.tile { display: grid; grid-template-columns: calc(22px * var(--s)) minmax(0, 1fr); align-items: center; column-gap: calc(13px * var(--s)); min-height: calc(100px * var(--s)); padding: calc(10px * var(--s)) calc(12px * var(--s)) calc(10px * var(--s)) calc(19px * var(--s)); border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; }
+	.tile:hover { background: var(--k-hover); }
+	.tile:focus-visible, .wpill:focus-visible, .setup-btn:focus-visible, .wrow:focus-visible, .wrow44:focus-visible, .chip:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+	.tile.quiet { background: var(--k-ground); border-style: dashed; border-color: var(--k-line-strong); }
+	.mk { display: flex; width: calc(22px * var(--s)); height: calc(22px * var(--s)); align-items: center; justify-content: center; }
+	.mk > :global(*) { transform: scale(calc(1.375 * var(--s))); }
+	.tx { display: flex; flex-direction: column; min-width: 0; }
+	.nm { font-size: max(14px, calc(21px * var(--s))); line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+	.l2 { display: block; font-size: max(11px, calc(16px * var(--s))); line-height: 1.3; font-weight: 500; margin-top: calc(3px * var(--s)); }
+	.wait circle { fill: none; stroke: var(--k-fg-subtle); stroke-width: 1.5; }
+	/* the rollback mark: StageTallies' own-rb / LookListCard's, an undo glyph in a held-ringed disc */
+	.own-rb { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-held-line); color: var(--k-held-solid); background: var(--k-held-tint); flex: none; }
+	/* CONNECTORS (Stages): one 1.5px line at the first tile's mark centre, from the previous column across the gap; green out of a clean column */
+	.link::before { content: ''; position: absolute; top: calc(50px * var(--s) - 0.75px); left: calc(-1 * var(--g) - 1px); width: var(--g); height: 1.5px; background: var(--k-line-strong); }
+	.link.ok-in::before { background: var(--k-success-solid); }
+	/* "N waiting" ON the connector into an env: a label pill, neutral ink; the held-line border when a rule holds the env (the held gate's hue is the border only) */
+	.wpill { position: absolute; z-index: 1; top: calc(50px * var(--s)); left: calc(-1 * var(--g) / 2 - 1px); transform: translate(-50%, -50%); display: inline-flex; align-items: center; height: 24px; padding: 0 6px; border: 1px solid var(--k-line-strong); border-radius: 9999px; background: var(--k-surface); white-space: nowrap; font-size: 12px; font-weight: 500; }
+	.wpill:hover, .wpill[aria-expanded='true'] { background: var(--k-hover); }
+	.wpill.is-held { border-color: var(--k-held-line); }
+	.gate { position: absolute; z-index: 1; top: calc(50px * var(--s)); left: calc(-1 * var(--g) / 2 - 1px); transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; width: calc(36px * var(--s)); height: calc(36px * var(--s)); border: 1px solid var(--k-held-line); border-radius: 9999px; background: var(--k-surface); }
+	.gate > :global(*) { transform: scale(calc(1.6 * var(--s))); }
+	/* the drawers under the canvas: the card's own rows (44px) */
+	.dh { display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; border-top: 1px solid var(--k-line-subtle); }
 	.drawer { padding: 4px 16px 12px; }
-	.wrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 36px; padding: 4px 8px; border-radius: 6px; }
+	.wrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 44px; padding: 4px 8px; border-radius: 6px; }
 	.wrow:hover { background: var(--k-hover); }
+	.builds { display: inline-flex; align-items: center; gap: 8px; }
 	.cause { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
-	.setup { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; align-items: baseline; margin: 0; }
+	.setup { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; align-items: baseline; margin: 0; padding-top: 12px; }
 	.setup dd { margin: 0; }
 	.rules { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 	.rule { display: inline-flex; align-items: center; gap: 6px; }
-	/* phone / narrow card: each env stacks its parts in reading order */
-	@container whyledger (max-width: 759px) {
-		.row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 12px; }
-		.name { flex-direction: row; align-items: center; gap: 8px; }
-		.facts, .where { grid-column: 1 / -1; }
-		.acts { grid-row: 1; grid-column: 2; flex-direction: row; align-items: center; gap: 8px; }
-		.act { min-height: 44px; }
-		.cause { margin-left: 0; flex-basis: 100%; padding-left: 28px; }
-	}
+	/* THE STACKED LIST (phone): the tiles at 44px+ rows in two columns, the type at the list sizes */
+	.list { display: flex; flex-direction: column; gap: 24px; }
+	.lenv { display: flex; flex-direction: column; gap: 8px; }
+	.lenv .chip { zoom: 1; }
+	.lenv .setup-btn { min-height: 44px; }
+	.lenv .wave { font-size: 12px; margin: 4px 0 0; }
+	.grid2 > :only-child { grid-column: 1 / -1; }
+	.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+	.list .tile { --s: 1; grid-template-columns: 16px minmax(0, 1fr); column-gap: 10px; min-height: 56px; padding: 6px 10px 6px 12px; }
+	.list .mk, .list .mk > :global(*) { transform: none; width: 16px; height: 16px; }
+	.list .nm { font-size: 14px; line-height: 20px; }
+	.list .l2 { font-size: 12px; line-height: 16px; margin-top: 0; }
+	.wrow44 { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); }
+	.lenv .drawer { padding-left: 0; padding-right: 0; }
+	.lenv .dh { padding-left: 0; padding-right: 0; }
 </style>

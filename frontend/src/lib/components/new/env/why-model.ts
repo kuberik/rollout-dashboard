@@ -33,6 +33,24 @@ export type WhyPlace = {
 	tallies: Tally[];
 };
 export type WhyWave = { wave: number; places: WhyPlace[]; mark: StageMark | null; /** one word: "Healthy", "3 failing", "2 deploying" */ word: string; moving: boolean };
+/** A COLUMN of the canvas (an env, or one wave of Prod): the places that need a look as tiles, worst first, the healthy ones folded to one count. */
+export type WhyColumn = {
+	key: string; tier: TierKey; wave: number | null;
+	/** every place of the column */
+	total: number;
+	/** every place that needs a look (failing, held, rolled back, moving), worst first: a column with ONE place always lists it, healthy or not */
+	lookAll: WhyPlace[];
+	/** the first LOOK_CAP of `lookAll`: the tiles drawn; the rest fold to "N more need a look" (`more`), so the column is the same height at 23 or 214 apps */
+	look: WhyPlace[];
+	more: number;
+	/** healthy places folded to one tile (0 when the single place of the column is itself listed) */
+	healthy: number;
+	/** places in `lookAll` that are not merely the healthy single place */
+	needLook: number;
+	/** no place needs a look: the connector out of the column draws green */
+	clean: boolean;
+};
+export const LOOK_CAP = 4;
 export type Rule = { kind: 'schedule' | 'approval' | 'dependency' | 'promotion' | 'other'; name: string; /** apps it holds in this env right now */ holding: number };
 export type Entry = {
 	/** the env's deploy window: null when no place here has one (deploys any time) */
@@ -41,6 +59,8 @@ export type Entry = {
 	approvals: number; held: number;
 	/** a wave mid-flight (prod with waves): "Wave 2 of 3" and its moving word; null when no wave moves */
 	wave: { n: number; of: number; word: string } | null;
+	/** ONE short line under the env chip, true to what the window holds versus what still moves ("Window closed · wave 1 still finishing"); null when the env has no window */
+	line: string | null;
 };
 export type Waiting = { app: string; /** the build in the previous env */ from: string | null; /** the build here */ to: string | null; /** what holds it here, in the pipeline's words; null = it is simply next in line */ cause: string | null; href: string; mark: StageMark };
 export type WhyEnv = {
@@ -50,6 +70,10 @@ export type WhyEnv = {
 	places: WhyPlace[];
 	/** prod's waves in order (each a sub-step); [] when the env has one wave */
 	waves: WhyWave[];
+	/** the canvas columns: one, or one per wave of Prod */
+	columns: WhyColumn[];
+	/** place basis (an app is counted once per place it runs in), the SAME basis as every tile: the sum of the tiles' counts is the env's count */
+	counts: { failing: number; held: number; rolledBack: number; moving: number; needLook: number };
 	total: number; tallies: Tally[]; mark: StageMark | null;
 	entry: Entry;
 	waiting: Waiting[];
@@ -60,6 +84,20 @@ const worstMark = (ls: readonly AppLine[]): StageMark | null => { const w = [...
 const LOOK_RANK = ['failing', 'held', 'moving', 'healthy'];
 const rankOf = (a: AppLine, b: AppLine) => LOOK_RANK.indexOf(a.look) - LOOK_RANK.indexOf(b.look);
 
+const isLook = (p: WhyPlace) => p.parts.failing + p.parts.held + p.parts.rolledBack + p.parts.moving > 0;
+/** worst first: failing, then held / rolled back, then moving; the bigger count first, then by name */
+const placeRank = (p: WhyPlace) => (p.parts.failing ? 0 : p.parts.held || p.parts.rolledBack ? 1 : 2);
+const placeWeight = (p: WhyPlace) => p.parts.failing + p.parts.held + p.parts.rolledBack + p.parts.moving;
+export function columnOf(tier: TierKey, wave: number | null, ps: WhyPlace[], cap = LOOK_CAP): WhyColumn {
+	const solo = ps.length === 1;
+	const lookAll = ps.filter((p) => solo || isLook(p)).sort((a, b) => placeRank(a) - placeRank(b) || placeWeight(b) - placeWeight(a) || a.label.localeCompare(b.label));
+	return {
+		key: wave ? `${tier}-w${wave}` : tier, tier, wave, total: ps.length, lookAll, look: lookAll.slice(0, cap), more: Math.max(0, lookAll.length - cap),
+		healthy: ps.filter((p) => !isLook(p)).length - (solo && !isLook(ps[0]) ? 1 : 0),
+		needLook: ps.filter(isLook).length, clean: !ps.some(isLook)
+	};
+}
+
 /** the catalogue index of a build (oldest first); -1 when it is not in the catalogue */
 const idx = (order: string[], b: string | null) => (b ? order.indexOf(b) : -1);
 
@@ -68,8 +106,11 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 	const all = apps(hs).items.map((a) => ({ app: a.app, places: placeHolds(a.app, hs) }));
 	const tiers = (TIERS as readonly TierKey[]).filter((t) => all.some((a) => a.places.some((p) => p.tier === t)));
 	const gates = all.map((a) => ({ app: a.app, gates: gatesOf(a.app, hs) }));
+	/* a window's opening clock per env: heldCauses groups every env's rows under one cause and takes the FIRST row's clock, which can miss
+	   (a row without a needs-you fact), so each env asks for its own rows, then falls back to the same rule's clock from any other env */
+	const anyClock = heldCauses(hs).find((h) => h.window?.opens)?.window?.opens ?? null;
 	const windowClock = new Map<string, string>();
-	for (const h of heldCauses(hs)) if (h.window?.opens) for (const r of h.rows) if (!windowClock.has(r.tier)) windowClock.set(r.tier, h.window.opens);
+	for (const t of tiers) windowClock.set(t, heldCauses(hs, t).find((h) => h.window?.opens)?.window?.opens ?? anyClock ?? '');
 
 	return tiers.map((tier, ti): WhyEnv => {
 		const here = all.map((a) => ({ app: a.app, all: a.places, places: a.places.filter((p) => p.tier === tier) })).filter((a) => a.places.length);
@@ -101,12 +142,16 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 		const inTier = (ps: string[]) => ps.some((p) => placeNames.has(p));
 		const sched = envGates.filter((x) => x.g.kind === 'schedule' && inTier(x.g.places));
 		const winHeld = lines.filter((l) => l.causeKind === 'schedule').length;
-		const window = sched.length ? { name: windowNameOf(sched[0].g.name) ?? sched[0].g.name, open: winHeld === 0 && !sched.some((x) => inTier(x.g.holdsAt)), opens: windowClock.get(tier) ?? null } : null;
+		const window = sched.length ? { name: windowNameOf(sched[0].g.name) ?? sched[0].g.name, open: winHeld === 0 && !sched.some((x) => inTier(x.g.holdsAt)), opens: windowClock.get(tier) || null } : null;
 		const movingWave = waves.find((w) => w.moving);
+		const movingN = lines.filter((l) => l.look === 'moving').length;
+		const movingWaves = waves.filter((w) => w.moving).map((w) => w.wave);
+		const still = waves.length > 1 ? (movingWaves.length === 1 ? `wave ${movingWaves[0]} still finishing` : `${movingWaves.length} waves still finishing`) : `${movingN} still finishing`;
+		const line = !window ? null : window.open ? 'Window open' : movingN ? `Window closed · ${still}` : window.opens ? `Window closed · ${window.opens}` : 'Window closed';
 		const entry: Entry = {
-			window,
+			window, line,
 			approvals: lines.filter((l) => l.key === 'approval').length,
-			held: lines.filter((l) => l.key === 'held').length,
+			held: places.reduce((n, p) => n + p.parts.held, 0),
 			wave: movingWave ? { n: movingWave.wave, of: waves.length, word: movingWord(here, movingWave.wave, causes) } : null
 		};
 		/* WAITING TO ENTER: apps whose build in the previous env is newer than the one here */
@@ -133,8 +178,11 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 			if (inTier(x.g.holdsAt)) r.holding += 1;
 			rules.set(k, r);
 		}
+		const columns = waves.length > 1 ? waves.map((w) => columnOf(tier, w.wave, w.places)) : [columnOf(tier, null, places)];
+		const sum = (f: (p: WhyPlace) => number) => places.reduce((n, p) => n + f(p), 0);
+		const counts = { failing: sum((p) => p.parts.failing), held: sum((p) => p.parts.held), rolledBack: sum((p) => p.parts.rolledBack), moving: sum((p) => p.parts.moving), needLook: columns.reduce((n, c) => n + c.needLook, 0) };
 		return {
-			tier, title: TIER_NAME[tier] ?? tier, href: `/envs/${tier}`, prev, places, waves,
+			tier, title: TIER_NAME[tier] ?? tier, href: `/envs/${tier}`, prev, places, waves, columns, counts,
 			total: lines.length, tallies: tallies(lines), mark: worstMark(lines), entry, waiting,
 			setup: { places: places.length, waves: Math.max(1, waves.length), rules: [...rules.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)) }
 		};
