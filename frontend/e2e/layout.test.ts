@@ -269,6 +269,9 @@ const SPECS: Spec[] = [
 	fixed('environments opt film', '/environments?opt=film'),
 	fixed('environments opt film2', '/environments?opt=film2'),
 	fixed('environments opt film3', '/environments?opt=film3'),
+	/* exp/envs-r8: e1 the stage canvas, e2 the stage gauges (the four stages are a drawing: data-layout=canvas; the list is one column) */
+	fixed('environments opt e1', '/environments?opt=e1'),
+	fixed('environments opt e2', '/environments?opt=e2'),
 	/* KNOWN FAILURE, on purpose: ?opt=main is main's own page (2c18ef275) restored as the baseline with truth fixes only; its tile grid
 	   fails the side-column rule at 1440 on main too, and the brief forbids layout changes to it */
 	{ ...fixed('environments opt main', '/environments?opt=main'), known: "main's own layout (the baseline, kept unchanged)" },

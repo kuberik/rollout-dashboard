@@ -17,12 +17,11 @@
 	import { GridOutline, ChevronDoubleRightOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
-	import StatusMark from '$lib/components/StatusMark.svelte';
-	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import { href as hrefOf } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
 	import { environmentsPipeline } from './pipeline';
-	import { stageSummaries, segmentsOf } from './stage-model';
+	import { stageSummaries, segmentsOf, SEG_COLOR, markColor } from './stage-model';
+	import StageTallies from './StageTallies.svelte';
 	import LookListCard from './LookListCard.svelte';
 	import type { PageProps } from '../pages';
 	import './held-amber.css';
@@ -30,7 +29,6 @@
 	let { state: hs }: PageProps = $props();
 	const P = $derived(environmentsPipeline(hs));
 	const stages = $derived(stageSummaries(P));
-	const GLYPHS = 4;
 	const appsWord = (n: number) => `${n} ${n === 1 ? 'app' : 'apps'}`;
 </script>
 
@@ -49,35 +47,25 @@
 					<!-- data-layout="canvas": the four stages are a drawing (the Progress canvas), not one list split into columns -->
 					<ol class="canvas" data-layout="canvas" data-stage-canvas>
 						{#each stages as s (s.tier)}
-							{@const extra = s.look.length - GLYPHS}
 							<li class="cell" data-stage={s.tier}>
-								<a class="block" class:focal={s.focal} href={hrefOf(s.href)} title={s.allCounts.map((c) => c.text).join(' · ')} data-focal={s.focal ? '' : undefined}>
+								<a class="block" class:focal={s.focal} href={hrefOf(s.href)} title={s.tallies.map((t) => t.text).join(' · ')} data-focal={s.focal ? '' : undefined}>
 									<span class="top">
 										<Chip role="env" theme={envTheme(s.tier)} label={s.tier} wide />
-										<span class="t-meta text-fg-subtle tabular-nums" data-stage-total>{appsWord(s.total)}</span>
+										{#if !(s.tallies.length === 1 && s.tallies[0].kind === 'healthy')}<span class="t-meta text-fg-subtle tabular-nums" data-stage-total>{appsWord(s.total)}</span>{/if}
 									</span>
-									<span class="state">
-										{#if s.mark}<span class="mk"><StatusMark state={s.mark} label={s.counts[0]?.text} /></span>{/if}
-										<span class="t-ui tabular-nums" data-stage-counts>
-											{#each s.counts as c, j (c.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class={j ? 'text-fg-muted' : s.mark === 'passed' ? 'text-fg-muted' : 'text-fg'}>{c.text}</span>{/each}
-										</span>
-									</span>
+									<StageTallies tallies={s.tallies} ring={s.focal} />
 									{#if s.waves.length}
 										<span class="waves" data-waves={s.waves.length}>
 											{#each s.waves as w (w.wave)}
 												<span class="wave" title="Wave {w.wave}: {w.word}" data-wave={w.wave}>
-													<span class="band">{#each segmentsOf(w.parts) as g (g.kind)}<i class="seg seg-{g.kind}" style="flex-grow:{g.n}"></i>{/each}</span>
-													<span class="wl t-ui-sm text-fg-subtle tabular-nums"><span class="wd wd-{w.mark ?? 'none'}" aria-hidden="true"></span><span class="wlong">Wave {w.wave}</span><span class="wshort">W{w.wave}</span></span>
+													<span class="band">{#each segmentsOf(w.parts) as g (g.kind)}<i class="seg" style="flex-grow:{g.n}; background:{SEG_COLOR[g.kind]}"></i>{/each}</span>
+													<span class="wl t-ui-sm text-fg-subtle tabular-nums"><span class="wd" style="background:{markColor(w.mark)}" aria-hidden="true"></span><span class="wlong">Wave {w.wave}</span><span class="wshort">W{w.wave}</span></span>
 												</span>
 											{/each}
 										</span>
 									{:else}
-										<span class="band" aria-hidden="true">{#each segmentsOf(s.parts) as g (g.kind)}<i class="seg seg-{g.kind}" style="flex-grow:{g.n}"></i>{/each}</span>
+										<span class="band" aria-hidden="true">{#each segmentsOf(s.parts) as g (g.kind)}<i class="seg" style="flex-grow:{g.n}; background:{SEG_COLOR[g.kind]}"></i>{/each}</span>
 									{/if}
-									<span class="who" data-stage-apps>
-										{#each s.look.slice(0, GLYPHS) as l (l.app)}<span title="{l.app} · {l.word}"><AppGlyph name={l.app} size={20} /></span>{/each}
-										{#if extra > 0}<span class="t-ui-sm text-fg-subtle tabular-nums">+{extra}</span>{/if}
-									</span>
 								</a>
 							</li>
 						{/each}
@@ -93,49 +81,34 @@
 	.stack { display: flex; flex-direction: column; gap: 16px; }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 48px 16px; text-align: center; }
 
-	/* the canvas: the Progress page's dotted ground; four EQUAL tracks (the four peers), 40 between them for the connector */
+	/* the canvas: the Progress page's dotted ground. Four EQUAL tracks (the four peers) that grow to a place card's comfortable width
+	   (400) and then let the connector take the rest, so a wide screen draws a longer pipeline, never a stretched slab */
 	.cw { container: stagecanvas / inline-size; background-image: radial-gradient(circle, var(--k-line) 1px, transparent 1.2px); background-size: 24px 24px; background-position: 12px 12px; }
-	.canvas { list-style: none; margin: 0; padding: 32px 24px; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); column-gap: 40px; row-gap: 16px; }
-	.canvas { --cols: 4; }
+	.canvas { position: relative; list-style: none; margin: 0; padding: 32px 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 400px)); justify-content: space-between; column-gap: 40px; row-gap: 12px; }
+	/* the connector: ONE line behind the blocks, through the badge row's centre (the film joins places at their middle) */
+	.canvas::before { content: ''; position: absolute; left: 24px; right: 24px; top: calc(32px + 16px + 14px); height: 1px; background: var(--k-line-strong); }
 	.cell { position: relative; min-width: 0; }
-	/* the connector: from the previous block's edge into this one, at the badge row's centre (the film joins places at their middle) */
-	.cell + .cell::before { content: ''; position: absolute; left: -40px; width: 40px; top: 30px; height: 1px; background: var(--k-line-strong, var(--k-line)); }
 	.block { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 16px; border: 1px solid var(--k-line); border-radius: 10px; background: var(--k-surface); color: var(--k-fg); }
 	.block:hover { background: var(--k-hover); }
 	.block:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
-	.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-	.state { display: flex; align-items: center; gap: 8px; min-width: 0; }
-	.state > :last-child { min-width: 0; }
-	.mk { display: inline-flex; flex: none; border-radius: 999px; }
-	/* the focal block: its mark wears the film's ring (Progress frame, the held gate), in the failing hue: a mark, not a fill or border */
-	.focal .mk { box-shadow: 0 0 0 4px var(--k-surface), 0 0 0 5px var(--k-danger-line), 0 0 0 9px color-mix(in oklch, var(--k-danger-tint) 70%, transparent); }
-	.focal { border-color: var(--k-line-strong, var(--k-line)); }
+	.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; }
 
-	/* the band: how the stage's apps split (settled · moving · held · failing). 6 tall, radius 3, a 2px gap between parts */
-	.band { display: flex; gap: 2px; height: 6px; width: 100%; border-radius: 3px; overflow: hidden; }
-	.seg { display: block; min-width: 3px; height: 100%; }
-	.seg-healthy { background: var(--k-success-solid); opacity: 0.55; }
-	.seg-moving { background: var(--k-active-solid); }
-	.seg-held { background: var(--k-held-solid); }
-	.seg-failing { background: var(--k-danger-solid); }
-	/* Prod's waves: segments of ONE band inside Prod's block, each sized by its apps, a small mark + number under it */
-	.waves { display: flex; gap: 6px; width: 100%; }
+	/* the band: how the stage's apps split; settled is neutral, colour only where something needs a look. 6 tall, radius 4 */
+	.band { display: flex; gap: 2px; height: 6px; width: 100%; border-radius: 4px; overflow: hidden; margin-top: auto; }
+	.seg { display: block; min-width: 4px; height: 100%; }
+	/* Prod's waves: three short pieces of ONE band inside Prod's block, each with a small dot and its number under it */
+	.waves { display: flex; gap: 8px; width: 100%; margin-top: auto; }
 	.wave { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-width: 0; }
+	.wave .band { margin-top: 0; }
 	.wl { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-	.wd { width: 6px; height: 6px; border-radius: 999px; flex: none; background: var(--k-fg-disabled); }
-	.wd-passed, .wd-newest { background: var(--k-success-solid); }
-	.wd-failed, .wd-stuck { background: var(--k-danger-solid); }
-	.wd-held, .wd-approval { background: var(--k-held-solid); }
-	.wd-deploying { background: var(--k-active-solid); }
-	.wd-checking { background: var(--k-progress-solid); }
+	.wd { width: 6px; height: 6px; border-radius: 999px; flex: none; }
 	.wshort { display: none; }
-	.who { display: flex; align-items: center; gap: 4px; min-height: 20px; margin-top: auto; }
 
-	/* below ~720 of canvas: a 2 x 2 grid, no connectors (the order reads left-to-right, top-to-bottom) */
+	/* below ~720 of canvas: a 2 x 2 grid, no connector (the order reads left-to-right, top-to-bottom) */
 	@container stagecanvas (max-width: 719px) {
-		.canvas { --cols: 2; column-gap: 12px; row-gap: 12px; padding: 16px; }
-		.cell + .cell::before { display: none; }
-		.block { padding: 12px; gap: 10px; }
+		.canvas { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; padding: 16px; }
+		.canvas::before { display: none; }
+		.block { padding: 12px; }
 		.wlong { display: none; }
 		.wshort { display: inline; }
 	}

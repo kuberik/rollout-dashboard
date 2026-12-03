@@ -53,6 +53,8 @@ export type LookRow = {
 	others: string[];
 	/** every place the app needs a look in, flow order, the worst state's places first */
 	places: Place[];
+	/** how many of `places` (the first ones) carry the worst state itself (exp/envs-r8: a row names every place its word is true of) */
+	lead?: number;
 	/** what is shown after the name: the held build when a hold keeps one back, else the running build */
 	version: string | null;
 	versionHeld: boolean;
@@ -88,7 +90,7 @@ export function lookRows(P: Pipeline, deps: RowDeps = {}): LookRow[] {
 		const places: Place[] = [...same, ...rest].map((x) => ({ key: x.col.key, tier: x.col.tier, wave: x.col.wave }));
 		const held = line.look === 'held' && line.key !== 'rolledBack' ? deps.heldBuild?.(app, worst.col.tier, worst.col.wave) ?? null : null;
 		rows.push({
-			app, href: line.href, line, cause: causeOf(line), causeKind: line.causeKind ?? null, others, places,
+			app, href: line.href, line, cause: causeOf(line), causeKind: line.causeKind ?? null, others, places, lead: same.length,
 			version: held ?? line.version, versionHeld: !!held,
 			reason: line.look === 'failing' ? deps.reason?.(line.href) ?? null : null
 		});

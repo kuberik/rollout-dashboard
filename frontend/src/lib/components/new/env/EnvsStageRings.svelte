@@ -20,7 +20,8 @@
 	import { href as hrefOf } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
 	import { environmentsPipeline } from './pipeline';
-	import { stageSummaries, arcsOf, type Parts } from './stage-model';
+	import { stageSummaries, arcsOf, SEG_COLOR, type Parts } from './stage-model';
+	import StageTallies from './StageTallies.svelte';
 	import LookListCard from './LookListCard.svelte';
 	import type { PageProps } from '../pages';
 	import './held-amber.css';
@@ -30,17 +31,17 @@
 	const stages = $derived(stageSummaries(P));
 	const appsWord = (n: number) => `${n} ${n === 1 ? 'app' : 'apps'}`;
 	/* gauge geometry: big = a stage (64, stroke 6), small = a wave (24, stroke 4) */
-	const G = { big: { s: 64, r: 28, w: 6 }, small: { s: 24, r: 10, w: 4 } } as const;
+	const G = { big: { s: 64, r: 28, w: 6 }, small: { s: 20, r: 8, w: 3.5 } } as const;
 	const C = (r: number) => 2 * Math.PI * r;
 </script>
 
 {#snippet gauge(parts: Parts, size: 'big' | 'small')}
 	{@const g = G[size]}
-	<svg class="gauge" width={g.s} height={g.s} viewBox="0 0 {g.s} {g.s}" aria-hidden="true">
+	<svg class="gauge gauge-{size}" viewBox="0 0 {g.s} {g.s}" aria-hidden="true">
 		<circle cx={g.s / 2} cy={g.s / 2} r={g.r} fill="none" stroke-width={g.w} class="trk" />
 		<g transform="rotate(-90 {g.s / 2} {g.s / 2})">
 			{#each arcsOf(parts, C(g.r), size === 'big' ? 3 : 2) as a (a.kind)}
-				<circle cx={g.s / 2} cy={g.s / 2} r={g.r} fill="none" stroke-width={g.w} class="arc arc-{a.kind}" stroke-dasharray="{a.len} {C(g.r)}" stroke-dashoffset={a.offset} />
+				<circle cx={g.s / 2} cy={g.s / 2} r={g.r} fill="none" stroke-width={g.w} stroke={SEG_COLOR[a.kind]} stroke-dasharray="{a.len} {C(g.r)}" stroke-dashoffset={a.offset} />
 			{/each}
 		</g>
 	</svg>
@@ -62,28 +63,29 @@
 					<ol class="line" data-layout="canvas" data-stage-line>
 						{#each stages as s (s.tier)}
 							<li class="st" data-stage={s.tier}>
-								<a class="sta" class:focal={s.focal} href={hrefOf(s.href)} title={s.allCounts.map((c) => c.text).join(' · ')} data-focal={s.focal ? '' : undefined}>
+								<a class="sta" class:focal={s.focal} href={hrefOf(s.href)} title={s.tallies.map((t) => t.text).join(' · ')} data-focal={s.focal ? '' : undefined}>
 									<span class="badge"><Chip role="env" theme={envTheme(s.tier)} label={s.tier} wide /></span>
-									<span class="gw">
-										{@render gauge(s.parts, 'big')}
-										{#if s.mark}<span class="ctr"><StatusMark state={s.mark} label={s.counts[0]?.text} /></span>{/if}
+									<span class="hub">
+										<span class="gw">
+											{@render gauge(s.parts, 'big')}
+											{#if s.mark}<span class="ctr"><StatusMark state={s.mark} label={s.tallies[0]?.text} /></span>{/if}
+										</span>
+										{#if s.waves.length}
+											<!-- Prod's waves: satellites BESIDE its gauge, a third of its size, inside Prod's station -->
+											<span class="sats" data-waves={s.waves.length}>
+												{#each s.waves as w (w.wave)}
+													<span class="sat" title="Wave {w.wave}: {w.word}" data-wave={w.wave}>
+														{@render gauge(w.parts, 'small')}
+														<span class="t-ui-sm text-fg-subtle tabular-nums">Wave {w.wave}</span>
+													</span>
+												{/each}
+											</span>
+										{/if}
 									</span>
 									<span class="words">
-										<span class="t-ui tabular-nums" data-stage-counts>
-											{#each s.counts as c, j (c.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class={j || s.mark === 'passed' ? 'text-fg-muted' : 'text-fg'}>{c.text}</span>{/each}
-										</span>
-										<span class="t-meta text-fg-subtle tabular-nums" data-stage-total>{appsWord(s.total)}</span>
+										<StageTallies tallies={s.tallies} firstMark={false} />
+										{#if !(s.tallies.length === 1 && s.tallies[0].kind === 'healthy')}<span class="t-meta text-fg-subtle tabular-nums" data-stage-total>{appsWord(s.total)}</span>{/if}
 									</span>
-									{#if s.waves.length}
-										<span class="sats" data-waves={s.waves.length}>
-											{#each s.waves as w (w.wave)}
-												<span class="sat" title="Wave {w.wave}: {w.word}" data-wave={w.wave}>
-													{@render gauge(w.parts, 'small')}
-													<span class="t-ui-sm text-fg-subtle tabular-nums">{w.wave}</span>
-												</span>
-											{/each}
-										</span>
-									{/if}
 								</a>
 							</li>
 						{/each}
@@ -99,35 +101,40 @@
 	.stack { display: flex; flex-direction: column; gap: 16px; }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 48px 16px; text-align: center; }
 
-	.lw { container: stageline / inline-size; }
-	/* four EQUAL tracks; the hairline runs through the gauges' centres (badge 20 + gap 12 + half the 64 gauge = y 64 inside the station) */
+	/* the line on the Progress page's dotted ground; four EQUAL tracks; the connector runs through the gauges' centres */
+	.lw { container: stageline / inline-size; background-image: radial-gradient(circle, var(--k-line) 1px, transparent 1.2px); background-size: 24px 24px; background-position: 12px 12px; --gs: 64px; --ss: 20px; }
 	.line { list-style: none; margin: 0; padding: 24px 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative; }
-	.line::before { content: ''; position: absolute; left: 12.5%; right: 12.5%; top: calc(24px + 12px + 20px + 12px + 32px); height: 1px; background: var(--k-line); }
+	/* y of the gauges' centre: padding 24 + station padding 12 + badge 20 + gap 12 + half the gauge */
+	.line::before { content: ''; position: absolute; left: 12.5%; right: 12.5%; top: calc(24px + 12px + 20px + 12px + var(--gs) / 2); height: 1px; background: var(--k-line-strong); }
 	.st { position: relative; min-width: 0; display: flex; justify-content: center; }
 	.sta { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 16px 16px; border-radius: 10px; color: var(--k-fg); min-width: 0; text-align: center; }
 	.sta:hover { background: var(--k-hover); }
 	.sta:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 	.badge { display: inline-flex; height: 20px; align-items: center; }
-	.gw { position: relative; width: 64px; height: 64px; border-radius: 999px; background: var(--k-surface); }
+	/* the gauge and (Prod only) its satellites on one row, the gauge on the line */
+	.hub { position: relative; display: flex; align-items: center; height: var(--gs); }
+	.gw { position: relative; width: var(--gs); height: var(--gs); border-radius: 999px; background: var(--k-surface); flex: none; }
 	.ctr { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 	/* the focal station: the film's halo round its gauge (a mark, not a fill) */
 	.focal .gw { box-shadow: 0 0 0 6px var(--k-surface), 0 0 0 7px var(--k-danger-line), 0 0 0 12px color-mix(in oklch, var(--k-danger-tint) 70%, transparent); }
-	.gauge { display: block; }
+	:global(.gauge) { display: block; }
+	.gw :global(.gauge-big) { width: var(--gs); height: var(--gs); }
 	.trk { stroke: var(--k-line); }
-	.arc { stroke-linecap: butt; }
-	.arc-healthy { stroke: var(--k-success-solid); opacity: 0.55; }
-	.arc-moving { stroke: var(--k-active-solid); }
-	.arc-held { stroke: var(--k-held-solid); }
-	.arc-failing { stroke: var(--k-danger-solid); }
-	.words { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-	/* Prod's waves: satellites at a third of the gauge's size, numbered, inside Prod's station */
-	.sats { display: flex; align-items: flex-start; gap: 12px; padding-top: 8px; border-top: 1px solid var(--k-line-subtle); }
-	.sat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+	/* the satellites hang to the gauge's right, out of the line's flow (absolute), so Prod's gauge stays on the same x as its peers' */
+	.sats { position: absolute; left: calc(var(--gs) + 20px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; border-radius: 8px; background: var(--k-surface); }
+	.sat { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+	.sat :global(.gauge-small) { width: var(--ss); height: var(--ss); }
+	.words { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+	/* wide canvases: a bigger gauge, so 2560 and 3840 draw a pipeline, not four dots */
+	@container stageline (min-width: 1700px) { .line { --gs: 96px; --ss: 24px; } }
 
-	/* phone: a 2 x 2 of stations, no line */
+	/* phone: a 2 x 2 of stations, no line; Prod's satellites go under its gauge, still inside its station */
 	@container stageline (max-width: 599px) {
 		.line { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; padding: 12px 8px; }
 		.line::before { display: none; }
 		.sta { padding: 12px 8px; }
+		.hub { flex-direction: column; height: auto; gap: 8px; }
+		.sats { position: static; transform: none; flex-direction: row; gap: 8px; padding: 0; background: none; }
+		.sat { flex-direction: column; gap: 2px; }
 	}
 </style>

@@ -46,7 +46,7 @@
 	{#if rows.length}
 		<div class="lw"><ul class="list" data-look-list>
 			{#each shown as r (r.app)}
-				{@const pc = placeChips(r.places, 1)}
+				{@const pc = placeChips(r.places, Math.min(3, Math.max(1, r.lead ?? 1)))}<!-- every place the row's word is true of (up to 3), so a stage's tally is traceable to rows (AD r1) -->
 				<li class="row" data-look-row={r.app} data-state-key={r.line.key}>
 					<a class="ra" href={hrefOf(r.href)}>
 						<span class="g"><AppGlyph name={r.app} size={20} /></span>
