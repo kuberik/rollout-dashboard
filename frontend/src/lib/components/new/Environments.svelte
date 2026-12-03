@@ -26,6 +26,8 @@
 	import EnvsFilmMatrix from './env/EnvsFilmMatrix.svelte';
 	import EnvsFilmCards from './env/EnvsFilmCards.svelte';
 	import EnvironmentsMain from './env/main/EnvironmentsMain.svelte';
+	import EnvsStageCanvas from './env/EnvsStageCanvas.svelte';
+	import EnvsStageRings from './env/EnvsStageRings.svelte';
 
 	let { state: hs }: PageProps = $props();
 	/** exp/envs-film: the film-bar options behind ?opt=film (the stage line + one list, the lead after AD r1), film2 (the matrix), film3 (stage cards),
@@ -70,6 +72,9 @@
 {:else if opt === 'film2'}<EnvsFilmMatrix state={hs} />
 {:else if opt === 'film3'}<EnvsFilmCards state={hs} />
 {:else if opt === 'main'}<EnvironmentsMain state={hs} />
+<!-- exp/envs-r8 (Luka 2026-12-03 "bland", waves as big as an environment): e1 the stage canvas, e2 the stage line with gauges -->
+{:else if opt === 'e1'}<EnvsStageCanvas state={hs} />
+{:else if opt === 'e2'}<EnvsStageRings state={hs} />
 {:else}
 <div class="w-full px-4 py-6 sm:px-6" data-environments-page>
 	<h1 class="sr-only">Environments</h1>
