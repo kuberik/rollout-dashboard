@@ -81,3 +81,24 @@ describe('lanesOf: the LaneBoard lanes', () => {
 		}
 	});
 });
+
+describe('an app that is both an ask and a Fleet row: each row names its build', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const F = homeFilm(hs);
+		it(`${hs}: a build is printed on BOTH rows or on neither`, () => {
+			for (const n of F.needs) {
+				const fleetKeys = F.fleet.trouble.filter((t) => t.app === n.app && F.fleetBuilds[t.key]).map((t) => t.key);
+				expect(!!n.build, n.app).toBe(fleetKeys.length > 0);
+			}
+			const askApps = new Set(F.needs.map((n) => n.app));
+			for (const k of Object.keys(F.fleetBuilds)) expect(askApps.has(k.split('|')[0])).toBe(true);
+		});
+	}
+	it('incident: billing-edge (prod approval) and its staging hold both carry a build', () => {
+		const F = homeFilm('incident');
+		const ask = F.needs.find((n) => n.app === 'billing-edge');
+		if (!ask) return;
+		expect(ask.build).toBeTruthy();
+		expect(Object.keys(F.fleetBuilds).some((k) => k.startsWith('billing-edge|'))).toBe(true);
+	});
+});

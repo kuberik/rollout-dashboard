@@ -28,6 +28,7 @@
 		<AppGlyph name={row.app} size={20} />
 		<a href={row.href} class="tap-link nr-app">{row.app}</a>
 		<Chip role="env" theme={envTheme(row.tier)} label={tag} wide />
+		{#if row.build}<span class="nr-build" data-need-build>{row.build}</span>{/if}
 	</span>
 	<span class="nr-fact">
 		{#if track}<StopTrack track={row.track} />
@@ -48,6 +49,7 @@
 	.nr:hover { background: var(--k-hover); }
 	.nr-id { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 	.nr-app { font-size: 14px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
+	.nr-build { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--k-fg-muted); white-space: nowrap; }
 	.nr-fact { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--k-fg-muted); }
 	.nr-ref, .nr-check { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--k-fg-subtle); white-space: nowrap; }
 	.nr-check { color: var(--k-fg-muted); }
@@ -58,7 +60,8 @@
 		.nr { flex-wrap: wrap; row-gap: 4px; column-gap: 8px; padding: 10px 16px; }
 		.nr-id { flex: 1 1 auto; min-width: 0; }
 		.nr-act { order: 2; }
-		.nr-fact { order: 4; flex-basis: 100%; margin-left: 24px; }
+		.nr-build { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--k-fg-muted); white-space: nowrap; }
+	.nr-fact { order: 4; flex-basis: 100%; margin-left: 24px; }
 		.nr-age { order: 3; }
 	}
 </style>

@@ -66,6 +66,7 @@
 				<span class="bd-name" title={l.refTitle}>
 					<AppGlyph name={l.app} size={20} />
 					<a href={l.href} class="tap-link bd-title">{l.name}</a>
+					{#if l.need?.build}<span class="bd-build" data-need-build>{l.need.build}</span>{/if}
 				</span>
 				{#each cellsOf(l) as c (c.tier)}
 					<span class="bd-cell bd-cell--{c.kind}" class:bd-l={c.l} class:bd-r={c.r} class:bd-ls={c.ls} class:bd-rs={c.rs} data-cell={c.tier} data-cell-kind={c.kind}>
@@ -86,7 +87,7 @@
 </div>
 
 <style>
-	.bd { --bd-grid: minmax(18rem, 8fr) repeat(var(--bd-cols), minmax(2.75rem, 1fr)) 5.5rem; padding-bottom: 4px; }
+	.bd { --bd-grid: minmax(18rem, 8fr) repeat(var(--bd-cols), minmax(4.75rem, 1fr)) 5.5rem; padding-bottom: 4px; }
 	/* h3: the film's Progress ground, a quiet dot lattice */
 	.bd--canvas { --bd-grid: minmax(18rem, 8fr) repeat(var(--bd-cols), minmax(4.75rem, 1fr)) 5.5rem; background-image: radial-gradient(circle, color-mix(in oklab, var(--k-fg) 9%, transparent) 1px, transparent 1.2px); background-size: 16px 16px; background-position: 8px 8px; }
 	.bd-head, .bd-lane { display: grid; grid-template-columns: var(--bd-grid); align-items: center; padding: 0 16px; }
@@ -97,6 +98,7 @@
 	.bd-split { height: 1px; margin: 4px 16px; background: var(--k-line); }
 	.bd-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding-right: 16px; }
 	.bd-title { min-width: 0; font-size: 14px; font-weight: 500; color: var(--k-fg); }
+	.bd-build { flex: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--k-fg-muted); white-space: nowrap; }
 	.bd-cell { position: relative; display: flex; align-items: center; justify-content: center; height: 48px; }
 	.bd-l::before, .bd-r::after { content: ''; position: absolute; top: 50%; height: 0; border-top: 1px dashed var(--k-line-strong); }
 	.bd-l::before { left: 0; right: 50%; }
