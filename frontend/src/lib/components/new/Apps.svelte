@@ -411,7 +411,7 @@
 	.ap-fhead-rollup { margin-left: auto; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.ap-fhead :global(.ap-map) { margin-left: 12px; }
 	/* AD r7 R7-AD-8: the options keep ONE column of sections at every width (no right-hand At rest column); card grids add tracks instead */
-	@container (min-width: 2200px) { .ap-page.ap-page-film { display: flex; } }
+	@container (min-width: 2200px) { .ap-page.ap-page-film { display: flex; flex-direction: column; align-items: stretch; } }
 	/* very wide pages: the two SECTIONS sit side by side as equal fluid columns (the list itself stays one column) */
 	@container (min-width: 2200px) {
 		/* AD r5 A2/A5: the at-rest list gets the share its rows need (a third); the cards get the rest, so a 3-up row never wraps a name */
