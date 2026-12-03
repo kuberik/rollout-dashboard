@@ -6,13 +6,13 @@
 	 * anything need a look, and why?", answered as ONE ROW OF EQUAL CARDS, one per column, in flow order.
 	 * Why not the default: its columns had as many rows as their apps (uneven heights), wrapped waves and a dotted canvas ("too messy", Luka
 	 * 2026-12-03). Here every card has the SAME five slots at the SAME y: header, a summary line, three app rows, a footer. A short card is
-	 * padded with blank slots, so the grid never goes ragged, and a long one folds its rest behind "+N more".
+	 * padded with blank slots, so the grid never goes ragged, and a long one grows to hold every failing, held or rolled-back app and folds only in-progress ones behind "+N in progress".
 	 * Reuse: `Card` (47px header), `EnvAppRow` (the row of the environment page and the old columns, cause shown), `StatusMark`, the t-* roles.
 	 * New by design: only the slot rhythm (fixed slot heights). It borrows its proportions from the rail cards' rows (44px minimum, hairlines).
 	 * Layout steps on the page's container width, never the viewport: 1 column, 2, 3 (4 cards: 4), then all in one row from 1800px.
 	 * The env colour identity: Card's title is plain text, so the env Chip (+ "Wave N") leads the summary line instead.
 	 * Rows are drawn here, not by EnvAppRow (it colours the cause and stacks two lines in narrow boxes; FILM-BAR: one line, no coloured reason):
-	 * 16px mark · name · ONE state word in state ink · the cause's subject in muted ("payments-svc"), 44px, a blank slot is plain space.
+	 * 16px mark · name · ONE state word in neutral ink · the cause's subject in muted ("payments-svc"), 44px, a blank slot is plain space.
 	 */
 	import { ChevronRightOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
@@ -28,9 +28,8 @@
 
 	let { state: hs }: PageProps = $props();
 	const cards = $derived(stageCards(environmentsPipeline(hs)));
-	const INK = { danger: 'text-danger', held: 'text-held' } as const;
-	const WORD_INK: Record<AppLine['look'], string> = { failing: 'text-danger', held: 'text-held', moving: 'text-fg-muted', healthy: 'text-fg-subtle' };
-	const wordInk = (l: AppLine) => (l.key === 'rolledBack' ? 'text-warning' : l.look === 'failing' && l.recovered ? 'text-fg-muted' : WORD_INK[l.look]);
+	/* no coloured text (Luka 2026-12-03): words, counts and causes are neutral ink; colour lives on the mark, env chips and app glyphs */
+	const wordInk = (l: AppLine) => (l.look === 'moving' || (l.look === 'failing' && l.recovered) ? 'text-fg-muted' : 'text-fg');
 </script>
 
 <div class="w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvironmentsFilm2">
@@ -45,7 +44,7 @@
 							<div class="f2-body">
 								<p class="f2-sum t-meta tabular-nums" data-f2-summary><span class="f2-place"><Chip role="env" theme={envTheme(c.tier)} label={c.tier} wide />{#if c.wave}<span class="text-fg-muted">Wave {c.wave}</span>{/if}</span><span class="f2-sum-t">
 									{#if c.allHealthy}<span class="text-fg-subtle">Nothing needs a look</span>
-									{:else}{#each c.summary as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class={part.ink ? INK[part.ink] : 'text-fg-muted'}>{part.text}</span>{/each}{/if}</span>
+									{:else}{#each c.summary as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class="text-fg-muted">{part.text}</span>{/each}{/if}</span>
 								</p>
 								{#each c.slots as s, i (i)}
 									<div class="f2-slot" class:f2-blank={!s} data-f2-slot={i}>{#if s}
@@ -59,7 +58,7 @@
 								{/each}
 								<div class="f2-foot t-ui-sm" data-f2-foot>
 									<a class="f2-healthy tabular-nums" class:f2-none={!c.healthy} href={hrefOf(c.healthyHref)} data-f2-healthy>{#if c.healthy}<StatusMark state="newest" /><span>{c.healthy} healthy</span><ChevronRightOutline class="h-3 w-3" aria-hidden="true" />{/if}</a>
-									{#if c.more}<a class="f2-more tabular-nums" href={hrefOf(c.href)} data-f2-more>+{c.more} more</a>{/if}
+									{#if c.more}<a class="f2-more tabular-nums" href={hrefOf(c.href)} data-f2-more>+{c.more} in progress</a>{/if}
 								</div>
 							</div>
 						</Card>

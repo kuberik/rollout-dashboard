@@ -7,14 +7,23 @@ const col = (key: string, tier: Column['tier'], wave: number | null, look: AppLi
 const pipe = (cols: Column[]): Pipeline => ({ stages: cols.map((c) => ({ tier: c.tier, href: `/envs/${c.tier}`, cols: [c] })), waves: 0, empty: false, rollup: [], firstFailing: null });
 
 describe('stage cards', () => {
-	it('top 3 + more: the rest fold into a count, worst first order kept', () => {
+	it('never folds held or failing rows; the card grows to hold them (round 5)', () => {
 		const [c] = stageCards(pipe([col('dev', 'dev', null, ['a', 'b', 'c', 'd', 'e'].map((a) => line(a)), 2)]));
-		expect(c.slots.map((s) => s?.app)).toEqual(['a', 'b', 'c']);
-		expect(c.more).toBe(2);
+		expect(c.slots.map((s) => s?.app)).toEqual(['a', 'b', 'c', 'd', 'e']);
+		expect(c.more).toBe(0);
 		expect(c.healthy).toBe(2);
 		expect(c.allHealthy).toBe(false);
 	});
-	it('every card has exactly SLOTS slots, short cards padded with null', () => {
+	it('only in-progress rows fold, after every failing/held row; all cards share one slot count', () => {
+		const cards = stageCards(pipe([
+			col('dev', 'dev', null, [line('f', 'failing'), line('h1'), line('h2'), line('h3'), line('m1', 'moving'), line('m2', 'moving')], 0),
+			col('test', 'test', null, [line('x')], 0)
+		]));
+		expect(cards[0].slots.map((s) => s?.app)).toEqual(['f', 'h1', 'h2', 'h3']);
+		expect(cards[0].more).toBe(2);
+		expect(cards[1].slots).toHaveLength(4);
+	});
+	it('every card has the same slots (>= SLOTS), short cards padded with null', () => {
 		const cards = stageCards(pipe([col('dev', 'dev', null, [], 5), col('test', 'test', null, [line('a')], 0), col('staging', 'staging', null, [line('a'), line('b'), line('c')], 1)]));
 		for (const c of cards) expect(c.slots).toHaveLength(SLOTS);
 		expect(cards[0].slots).toEqual([null, null, null]);
