@@ -207,7 +207,7 @@
 		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="How far this change has got, and what it is">
 			<ChangeJourney steps={journey} class="cd-journey" />
 			{#if cm.commits.length > 0}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
-			{#if showHold}<HoldingCard {holds} class="cd-hold" />{/if}
+			<!-- the Holding card is not drawn here: the banner names the hold and the held rows carry its cause (AD r1: "Business hours" said 5 times) -->
 		</aside>
 	</div></div>
 	{:else}

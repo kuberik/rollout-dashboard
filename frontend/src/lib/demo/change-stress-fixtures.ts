@@ -1,7 +1,7 @@
 /**
  * CHANGE-STRESS, MOCK ONLY (change-page-why, 2026-12-03; FILM-BAR §5c: the change page must stay the same size whether a change
  * touches 4 apps or 40). ONE merged PR in `github.com/exampleco/fleet-sdk` ("Bump the shared fleet SDK to v5", one commit, merged ~5 h
- * ago) ships as 40 services, each in five places (dev, staging, prod eu-west-1 wave 1, us-east-1 wave 2, ap-south-1 wave 3), every
+ * ago) ships as 40 services (named fleet-sdk-<word>-<kind>: the Home changes door matches a rollout to its repo by name prefix), each in five places (dev, staging, prod eu-west-1 wave 1, us-east-1 wave 2, ap-south-1 wave 3), every
  * rollout's `status.source` being the shared repo so the change resolves on every service (same idea as platform-telemetry's TM_REPO).
  *
  * States: 30 fully deployed on the new build; 3 with a prod place Failed on it; 3 held by a blocking approval gate (staging, staging,
@@ -22,7 +22,7 @@ const OLD = 'c1d5a90';
 const NEW = '5e7b3f2';
 const WORDS = ['atlas', 'basket', 'cargo', 'delta', 'ember', 'fable', 'garnet', 'harbor', 'iris', 'juniper', 'kestrel', 'lumen', 'meadow', 'nimbus', 'orchid', 'pebble', 'quartz', 'raven', 'summit', 'tundra'];
 const KINDS = ['edge', 'relay'];
-export const CHANGE_STRESS_SERVICES: readonly string[] = Array.from({ length: 40 }, (_, i) => `${WORDS[i % 20]}-${KINDS[Math.floor(i / 20)]}`);
+export const CHANGE_STRESS_SERVICES: readonly string[] = Array.from({ length: 40 }, (_, i) => `fleet-sdk-${WORDS[i % 20]}-${KINDS[Math.floor(i / 20)]}`);
 
 const FAILED: Record<number, number> = { 4: 2, 17: 3, 31: 4 }; // service -> place index (prod) that failed on the new build
 const HELD: Record<number, number> = { 9: 1, 22: 1, 36: 3 }; // service -> place index blocked by an approval gate

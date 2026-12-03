@@ -33,8 +33,8 @@ export function rollbackOf(href: string): { auto: boolean; from: string | null; 
 	return { auto: true, from: getDisplayVersion(v.failed.version as never), to: v.target, line: triggerSentence(v.triggers) || null };
 }
 
-/** the one mark of a place row: StatusMark states, plus `held` (HeldGlyph), `rest` (the film's 5px filled dot) and `none` (the hollow ring: not reached) */
-export type WhereMark = 'failed' | 'approval' | 'held' | 'deploying' | 'checking' | 'paused' | 'rest' | 'none';
+/** the one mark of a place row: StatusMark states, plus `back` (the rollback banner's undo glyph), `held` (HeldGlyph), `rest` (the film's 5px filled dot) and `none` (the hollow ring: not reached) */
+export type WhereMark = 'back' | 'failed' | 'approval' | 'held' | 'deploying' | 'checking' | 'paused' | 'rest' | 'none';
 export type WhereRow = {
 	key: string;
 	href: string | null;
@@ -87,7 +87,7 @@ function rowOf(c: TChange, scenario: HomeState, p: Place): WhereRow {
 		if (p.row?.state === 'deploying') return { ...base, mark: 'deploying', state: 'deploying', word: STATE_WORD.deploying };
 		return { ...base, mark: 'rest', state: 'rest', word: 'Deployed' };
 	}
-	if (rolledBackHere(c, scenario, p)) return { ...base, mark: 'held', state: 'rolledBack', word: STATE_WORD.rolledBack };
+	if (rolledBackHere(c, scenario, p)) return { ...base, mark: 'back', state: 'rolledBack', word: STATE_WORD.rolledBack };
 	return { ...base, mark: 'none', state: 'none', word: 'Not reached', age: '' };
 }
 
@@ -153,7 +153,7 @@ export function journeyOf(c: TChange, scenario: HomeState): Milestone[] {
 		const m = Math.round(ms / 60_000);
 		return m >= 1440 ? `+${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h` : m >= 60 ? `+${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `+${m}m`;
 	};
-	const builds = [...new Set(c.apps.map((a) => firstBuildOf(c, scenario, a)).filter((b): b is string => !!b))];
+	const builds = [...new Set([...c.apps.map((a) => firstBuildOf(c, scenario, a)), ...places.filter((p) => p.kind === 'waiting').map((p) => p.build)].filter((b): b is string => !!b))];
 	const firstRun = [...places].filter((p) => p.kind === 'running' || p.kind === 'failed').sort((a, b) => Date.parse(a.since ?? '') - Date.parse(b.since ?? ''))[0] ?? null;
 	/* production: the change's prod places (every app), worst first */
 	const prod = [...places, ...classified(c, scenario).unaffected].filter((p) => p.tier === 'prod');
@@ -167,17 +167,19 @@ export function journeyOf(c: TChange, scenario: HomeState): Milestone[] {
 	let pm: Milestone['mark'] = 'pending';
 	let pfact: string | null = null;
 	if (prodFail.length) { pm = 'failed'; pfact = unit ? `${unit} · ${prodFail.length} ${failedWord(prodFail.every((p) => !!(p.row ?? p.tabRow)?.failure?.recovered)).toLowerCase()}` : failedWord(prodFail.every((p) => !!(p.row ?? p.tabRow)?.failure?.recovered)); }
-	else if (prodBack.length) { pm = 'held'; pfact = unit ? `${unit} · ${prodBack.length} rolled back` : STATE_WORD.rolledBack; }
+	else if (prodBack.length) { pm = 'failed'; pfact = unit ? `${unit} · ${prodBack.length} rolled back` : STATE_WORD.rolledBack; }
 	else if (prodHeld.length || prodWait.length) { pm = 'held'; pfact = unit ? `${unit} · ${prodWait.length} ${prodHeld.length === prodWait.length ? 'held' : 'waiting'}` : prodHeld.length ? STATE_WORD.held : STATE_WORD.approval; }
 	else if (moving.length) { pm = moving.some((p) => p.row?.state === 'deploying') ? 'deploying' : 'checking'; pfact = unit ?? (pm === 'deploying' ? STATE_WORD.deploying : STATE_WORD.checking); }
 	else if (prodRun.length && prodRun.length === prod.length) { pm = 'done'; pfact = unit ? `All ${prod.length} ${c.apps.length > 1 ? 'places' : 'regions'}` : null; }
 	else if (prodRun.length) { pm = 'checking'; pfact = unit; }
 	else if (!prod.length) { pfact = 'No prod place'; }
-	const prodTime = pm === 'done' || (prodRun.length && pm !== 'pending') ? how.toProd?.[0]?.text ? `+${how.toProd[0].text}` : null : null;
+	const prodAt = events.find((e) => e.reachedProd)?.reachedProd ?? prodRun.map((p) => p.since).filter(Boolean).sort()[0] ?? null;
+	const prodTime = prodRun.length && prodAt ? ago(prodAt) : null;
+	void how; void sinceMerge;
 	return [
-		{ key: 'merged', name: merged, mark: 'done', fact: null, factMono: false, time: `${ago(c.mergedAt)} ago` },
-		{ key: 'built', name: 'Built', mark: rel || builds.length ? 'done' : 'pending', /* the build id is Where it runs' app row (one fact, once); only a count of several is new here */ fact: builds.length > 1 ? `${builds.length} builds` : null, factMono: false, time: sinceMerge(rel?.at) },
-		{ key: 'first', name: 'First deploy', mark: firstRun ? 'done' : 'pending', fact: firstRun ? chipOf(firstRun.tier, firstRun.label) : null, factMono: false, time: firstRun ? (how.toFirst ? `+${how.toFirst}` : sinceMerge(firstRun.since)) : null },
+		{ key: 'merged', name: merged, mark: 'done', fact: null, factMono: false, time: ago(c.mergedAt) },
+		{ key: 'built', name: 'Built', mark: rel || builds.length ? 'done' : 'pending', /* the build id is Where it runs' app row (one fact, once); only a count of several is new here */ fact: builds.length > 1 ? `${builds.length} builds` : null, factMono: false, time: rel?.at ? ago(rel.at) : null },
+		{ key: 'first', name: 'First deploy', mark: firstRun ? 'done' : 'pending', fact: firstRun ? chipOf(firstRun.tier, firstRun.label) : null, factMono: false, time: firstRun?.since ? ago(firstRun.since) : null },
 		{ key: 'prod', name: 'Production', mark: pm, fact: pfact, factMono: false, time: prodTime }
 	];
 }

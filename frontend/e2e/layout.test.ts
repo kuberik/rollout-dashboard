@@ -282,6 +282,8 @@ const SPECS: Spec[] = [
 	linked('app progress', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '/progress'),
 	linked('env page', '/environments', 'a[href^="/envs/"]', undefined, '', 'ship-envs-v2'),
 	linked('change page', '/changes', 'a[href^="/changes/"]', /^\/changes\/?$/),
+	/* change-page-why: ?opt=why, Where it runs beside a fluid side column (Journey, Change, Holding), awaiting Luka's OK */
+	fixed('change page opt why', '/changes/github.com/exampleco/checkout-api/pull/103?opt=why'),
 	namespace,
 	rollout(''),
 	rollout('/gates'),

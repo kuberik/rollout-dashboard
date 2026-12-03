@@ -15,7 +15,7 @@
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import HeldGlyph from '$lib/components/HeldGlyph.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
-	import { ServerOutline } from 'flowbite-svelte-icons';
+	import { ServerOutline, UndoOutline } from 'flowbite-svelte-icons';
 	import { envTheme } from '../rollout-view';
 	import type { Where, WhereRow } from './where-model';
 
@@ -28,8 +28,9 @@
 	<span class="wr-mark flex h-5 w-4 items-center justify-center" data-where-mark={r.mark}>
 		{#if r.mark === 'rest'}<span class="wr-ok rounded-full"></span>
 		{:else if r.mark === 'none'}<span class="wr-todo rounded-full"></span>
+		{:else if r.mark === 'back'}<UndoOutline class="h-4 w-4 text-fg-muted" aria-hidden="true" />
 		{:else if r.mark === 'held'}<HeldGlyph size={16} class="text-fg-muted" title={r.word} />
-		{:else}<StatusMark state={r.mark} recovered={r.recovered} yours={r.yours} tone={r.mark === 'approval' && !r.yours ? 'neutral' : undefined} />{/if}
+		{:else}<StatusMark state={r.mark as never} recovered={r.recovered} yours={r.yours} tone={r.mark === 'approval' && !r.yours ? 'neutral' : undefined} />{/if}
 	</span>
 {/snippet}
 
