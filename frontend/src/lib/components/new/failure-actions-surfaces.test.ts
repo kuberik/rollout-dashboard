@@ -50,7 +50,7 @@ describe('every surface routes its failure actions through the one order', () =>
 	});
 	it('every AttentionCard caller hands it the rollout Retry goes to', () => {
 		/* /rollouts has no AttentionCard since the ship lane (2026-11-30); its failing rows' Retry is pinned in rollouts-list.test.ts */
-		for (const f of ['components/new/Home.svelte', 'components/new/Changes.svelte']) expect(src(f), f).toMatch(/retryHref=\{a\.(href|retryHref)\}/);
+		for (const f of ['components/new/Changes.svelte']) expect(src(f), f).toMatch(/retryHref=\{a\.(href|retryHref)\}/);
 	});
 	it('the History and Gates tab header prints Roll back, then Retry, as the Overview banner does', () => {
 		const s = src('components/RolloutTabHeader.svelte');

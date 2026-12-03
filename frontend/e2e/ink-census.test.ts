@@ -29,7 +29,7 @@ test('no coloured text on any page (both themes, 1440)', async ({ page }) => {
 	const ch = (await first(page, '/changes', 'a[href^="/changes/"]', /^\/changes\/?$/))!;
 	const env = (await first(page, '/environments', 'a[href^="/envs/"]'))!;
 	const routes: Record<string, string> = {
-		home: '/', 'home h1': '/?opt=h1', 'home h2': '/?opt=h2', 'home h3': '/?opt=h3', 'home h2a': '/?opt=h2a', 'home h2b': '/?opt=h2b', 'home h2c': '/?opt=h2c', apps: '/apps', 'apps f3b': '/apps?opt=f3b', 'apps f3c': '/apps?opt=f3c', rollouts: '/rollouts', 'rollout overview': ro, 'rollout gates': ro + '/gates', 'rollout history': ro + '/history', 'rollout logs': ro + '/logs',
+		home: '/', apps: '/apps', 'apps f3b': '/apps?opt=f3b', 'apps f3c': '/apps?opt=f3c', rollouts: '/rollouts', 'rollout overview': ro, 'rollout gates': ro + '/gates', 'rollout history': ro + '/history', 'rollout logs': ro + '/logs',
 		'app overview': app, 'app progress': app + '/progress', dependencies: '/dependencies', activity: '/activity', changes: '/changes', 'change page': ch,
 		'env page': env, namespace: '/namespaces/' + ro.split('/')[3], 'envs/prod': '/envs/prod'
 	};

@@ -147,17 +147,6 @@ export function homeFilm(hs: HomeState): HomeFilm {
 }
 
 /**
- * The LaneBoard's lanes: the asks first (when `needs`), then your changes in flight (at most `limit`). A change resting healthy where it
- * is carries no word (its raised disc says where; "Deployed" beside a ring ahead reads as finished, AD r1).
- */
-export function lanesOf(F: Pick<HomeFilm, 'needs' | 'tracks'>, o: { needs: boolean; limit: number }) {
-	return [
-		...(o.needs ? F.needs.map((n) => ({ key: n.key, kind: 'need' as const, app: n.app, name: n.app, refTitle: [n.ref, n.title].filter(Boolean).join(' ') || undefined, href: n.href, word: n.word, track: n.track, recovered: n.recovered, need: n })) : []),
-		...F.tracks.slice(0, o.limit).map((t) => ({ key: t.key, kind: 'change' as const, app: t.app, name: t.title, refTitle: `${t.ref} ${t.title}`, href: t.href, word: t.mark === 'done' ? null : t.word, track: t.track, recovered: t.recovered }))
-	];
-}
-
-/**
  * exp/home-h2 (Luka 2026-12-03, "what happens when several things need attention at once"): THE ASK URGENCY ORDER, one function.
  *   0 a live failure in prod · 1 a live failure anywhere else · 2 an approval, the one waiting longest first · 3 a failure whose checks are OK again
  * Ties keep the input order (homePage's, itself the roster's urgency). The Spotlight is `askUrgency(needs)[0]`.

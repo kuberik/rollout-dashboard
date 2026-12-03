@@ -77,15 +77,6 @@ describe('a recovered card says the sentence the banners say', () => {
 	});
 });
 
-describe('Home passes the card its Open rollout', () => {
-	for (const f of ['new/Home.svelte']) {
-		it(f, () => {
-			const src = readFileSync(resolve(__dirname, f), 'utf8');
-			expect(/<AttentionCard[^>]*openHref=\{a\.href\}/.test(src)).toBe(true);
-		});
-	}
-});
-
 describe('the change page banner keeps its pair on a phone', () => {
 	it('ChangeDetail does not cut the banner\'s phone row to one action', () => {
 		const src = readFileSync(resolve(__dirname, 'new/change/ChangeDetail.svelte'), 'utf8');
