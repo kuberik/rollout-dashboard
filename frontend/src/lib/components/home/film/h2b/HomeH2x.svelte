@@ -7,7 +7,7 @@
 	 * changes, the same in all three except the Fleet:
 	 *   Your changes   one calm line per change, a segment meter instead of env columns (ChangeLine)
 	 *   Fleet          h2a the stage line (FleetStages) · h2b the fleet by state (FleetStates) · h2c elsewhere, by cause (FleetCauses)
-	 * Several asks: `?ask=queue` (default) or `?ask=pager` (NeedsSpotlight). Calm (nothing needs you): no spotlight; Your changes leads.
+	 * Several asks: `?ask=queue` (default) or `?ask=pager` (NeedsSpotlight). The spotlight draws h2's env strip; `&spot=chips` the AD r1 chip line. Calm (nothing needs you): no spotlight; Your changes leads.
 	 */
 	import { page } from '$app/state';
 	import NeedsSpotlight from './NeedsSpotlight.svelte';
@@ -20,12 +20,13 @@
 	let { hs, take }: { hs: HomeState; take: 'h2a' | 'h2b' | 'h2c' } = $props();
 	const F = $derived(homeFilm(hs));
 	const ask = $derived(page.url.searchParams.get('ask') === 'pager' ? 'pager' : 'queue');
+	const spot = $derived(page.url.searchParams.get('spot') === 'chips' ? 'chips' : 'strip');
 </script>
 
 <div class="w-full px-4 py-6 max-sm:pt-4 sm:px-6" data-page="home" data-truth-page="home" data-home-opt={take} data-home-ask={ask}>
 	<h1 class="sr-only">Home</h1>
 	<div class="hx">
-		{#if F.needs.length}<NeedsSpotlight {F} mode={ask} />{/if}
+		{#if F.needs.length}<NeedsSpotlight {F} mode={ask} {spot} />{/if}
 		<div class="hx-split" class:hx-level={take === 'h2b'} data-layout="aside-fluid" data-layout-reason="main's Home: your work beside the Fleet (Luka kept it 2026-12-03)">
 			<div class="hx-main" data-home-main><YourChanges {F} calmPrefix={!F.needs.length} fill={take === 'h2b'} /></div>
 			<aside class="hx-side" aria-label="Fleet" data-home-side>

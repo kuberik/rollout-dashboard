@@ -8,7 +8,8 @@
 	 *                 (links: only the lead acts, AD r1), then "+N more" to /needs-you.
 	 *   mode="pager"  the same spotlight, stepped through the asks in place: "1 of N" with ‹ › in the card header (always visible),
 	 *                 ArrowLeft / ArrowRight on the spotlight. One ask: no pager.
-	 * The spotlight body: h2's title row, then ONE chip line (AD r1): [ENV] mark Word · why · age.
+	 * The spotlight body: h2's title row, then h2's film env strip (Luka: h2's top "looks good"); `spot="chips"` (&spot=chips) swaps the
+	 * strip for the AD r1 chip line [ENV] mark Word · why · age, for comparison only.
 	 */
 	import { InboxOutline, UndoOutline, ChevronLeftOutline, ChevronRightOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
@@ -19,9 +20,10 @@
 	import { envTheme } from '$lib/components/new/rollout-view';
 	import FilmMark from '../FilmMark.svelte';
 	import QueueRow from './QueueRow.svelte';
+	import StopTrack from '../StopTrack.svelte';
 	import { askUrgency, type HomeFilm } from '../home-film';
 	import { asksRollup, bareAge } from './ask-words';
-	let { F, mode = 'queue', cap = 3 }: { F: HomeFilm; mode?: 'queue' | 'pager'; cap?: number } = $props();
+	let { F, mode = 'queue', cap = 3, spot = 'strip' }: { F: HomeFilm; mode?: 'queue' | 'pager'; cap?: number; /** 'strip' (default): h2's film env strip, which Luka liked; 'chips': the AD r1 one-line chips, kept behind &spot=chips for comparison */ spot?: 'strip' | 'chips' } = $props();
 	const asks = $derived(askUrgency(F.needs));
 	let at = $state(0);
 	const i = $derived(mode === 'pager' ? Math.min(at, Math.max(asks.length - 1, 0)) : 0);
@@ -62,12 +64,20 @@
 					{:else if lead.rollbackHref}<a href={lead.rollbackHref} class="btn btn-secondary btn-sm relative z-[1] max-sm:min-h-11" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</a>{/if}
 				</span>
 			</div>
+			{#if spot === 'strip'}
+			<!-- h2's strip, unchanged: the film's 28 env pills, the gate on the hop; a tier is done only if it runs the build (home-film.ts) -->
+			<div class="sp-strip" data-spotlight-strip>
+				<StopTrack track={lead.track} size="hero" word={leadWord} recovered={lead.recovered} />
+				{#if leadWhy || lead.age}<span class="sp-swhy">{#if leadWhy}<span>{leadWhy}</span>{/if}{#if lead.age}<span class="sp-age">{bareAge(lead.age)}</span>{/if}</span>{/if}
+			</div>
+			{:else}
 			<div class="sp-line" data-spotlight-line>
 				<Chip role="env" theme={envTheme(lead.tier)} label={lead.tier} wide />
 				<span class="sp-state"><FilmMark mark={lead.mark} recovered={lead.recovered} /><span data-need-word>{leadWord}</span></span>
 				{#if leadWhy}<span class="sp-dot" aria-hidden="true">·</span><span class="sp-why">{leadWhy}</span>{/if}
 				{#if lead.age}<span class="sp-dot" aria-hidden="true">·</span><span class="sp-age">{bareAge(lead.age)}</span>{/if}
 			</div>
+			{/if}
 		</div>
 		{#if rest.length}
 			<div class="q" data-ask-queue>
@@ -93,6 +103,8 @@
 	.sp-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-left: 44px; font-size: 13px; color: var(--k-fg-muted); }
 	.sp-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--k-fg); }
 	.sp-dot { color: var(--k-fg-disabled); }
+	.sp-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-left: 44px; }
+	.sp-swhy { display: inline-flex; align-items: baseline; gap: 12px; min-width: 0; font-size: 13px; color: var(--k-fg-muted); }
 	.sp-why { min-width: 0; }
 	.sp-age { font-size: 12px; color: var(--k-fg-subtle); white-space: nowrap; font-variant-numeric: tabular-nums; }
 	.q { border-top: 1px solid var(--k-line); }
@@ -110,7 +122,7 @@
 		.sp-slash { display: none; }
 		.sp-who { order: 3; margin-left: 44px; }
 		.sp-act { margin-left: 0; flex-basis: 100%; order: 4; }
-		.sp-line { padding-left: 0; }
+		.sp-line, .sp-strip { padding-left: 0; }
 		/* phone: the why takes its own line, no dangling separators */
 		.sp-dot { display: none; }
 		.sp-age { order: 2; }

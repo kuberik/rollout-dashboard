@@ -267,6 +267,7 @@ const SPECS: Spec[] = [
 	fixed('home h2b', '/?opt=h2b'),
 	fixed('home h2c', '/?opt=h2c'),
 	fixed('home h2b pager', '/?opt=h2b&ask=pager'),
+	fixed('home h2b chips', '/?opt=h2b&spot=chips'),
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
 	/* round 8: ?opt=f3b, the refinement awaiting Luka's OK; its lists are ONE column each (data-layout=list), In progress is a grid of cells */
