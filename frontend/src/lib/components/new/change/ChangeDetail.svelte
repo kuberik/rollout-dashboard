@@ -46,7 +46,7 @@
 	import { actionHref, retryActionHref, rowAction, holdWord } from '../rollout-view';
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
-	import { stateKeyOf, worstKey, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
+	import { changeKeyOf, stageKeyOf, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
 	import { classified, statementOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, film = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** changes-r6 `?opt=film` (needs Luka's OK): the App overview's film header (title / build · state pill), the strip with words and its places count, the Summary without the strip's counts */ film?: boolean } = $props();
@@ -105,9 +105,9 @@
 	/* film: the header pill is the change's ONE state (app-state-word.ts over the places it reached): a held change reads HELD, never DEPLOYED */
 	const PILL_ROLE: Partial<Record<StateKey, 'failing' | 'held' | 'deploying' | 'checking'>> = { failed: 'failing', stuck: 'failing', approval: 'held', held: 'held', paused: 'held', rolledBack: 'held', deploying: 'deploying', checking: 'checking' };
 	const filmPill = $derived.by(() => {
-		const ps = stg.lanes.flatMap((l) => l.cells.flatMap((x) => x?.places ?? [])).filter((p) => p.state !== 'notreached' && p.state !== 'notaffected' && p.state !== 'replaced');
-		if (!ps.length) return null;
-		const key = worstKey(ps.map((p) => stateKeyOf(p.state === 'approval' ? 'awaiting-approval' : p.state === 'held' ? 'held-by-rule' : p.state)));
+		const ps = stg.lanes.flatMap((l) => l.cells.flatMap((x) => x?.places ?? [])).filter((p) => stageKeyOf(p.state) !== null);
+		const key = changeKeyOf(ps.map((p) => p.state));
+		if (!key) return null;
 		if (key === 'rest') return { word: 'deployed', role: 'ready' };
 		const rec = key === 'failed' && ps.filter((p) => p.state === 'failed').every((p) => p.recovered);
 		return { word: (key === 'failed' ? failedWord(rec) : STATE_WORD[key]).toLowerCase(), role: PILL_ROLE[key] ?? 'held' };
