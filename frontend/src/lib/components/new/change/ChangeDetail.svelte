@@ -48,9 +48,14 @@
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
 	import { changeKeyOf, stageKeyOf, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
+	import ChangeWhere from './ChangeWhere.svelte';
+	import ChangeJourney from './ChangeJourney.svelte';
+	import { whereOf, journeyOf, rollbackOf } from './where-model';
+	import Banner from '$lib/components/Banner.svelte';
+	import { whereWords } from './where-words';
 	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
 
-	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean } = $props();
+	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean } = $props();
 	const lean = $derived(leanOpt);
 
 	const causes = $derived(heldCauses(scenario));
@@ -104,6 +109,19 @@
 	const prodPl = $derived(stg.lanes.flatMap((l) => l.cells.flatMap((x) => x?.places ?? [])).filter((p) => p.tier === 'prod' && p.state !== 'notaffected' && p.state !== 'replaced'));
 	const prodDone = $derived(prodPl.filter((p) => p.state === 'deployed').length);
 	const carrying = $derived(new Set(places.filter((p) => p.kind === 'running' || p.kind === 'failed').map((p) => p.current).filter(Boolean)).size);
+	/* change-page-why: the focal card's model and the four milestones (where-model.ts); the header chip is the change's ONE key over every place it touches */
+	const where = $derived(why ? whereOf(c, scenario) : null);
+	const journey = $derived(why ? journeyOf(c, scenario) : null);
+	const WHY_ROLE: Partial<Record<StateKey, 'failing' | 'held' | 'deploying' | 'checking'>> = { failed: 'failing', stuck: 'failing', approval: 'held', held: 'held', paused: 'held', rolledBack: 'held', deploying: 'deploying', checking: 'checking' };
+	const whyChip = $derived.by(() => {
+		const k = where?.key;
+		if (!k) return null;
+		if (k === 'rest') return { word: 'Deployed', role: 'ready' };
+		const rec = k === 'failed' && where!.apps.flatMap((a) => a.rows).filter((r) => r.state === 'failed').every((r) => r.recovered);
+		return { word: k === 'failed' ? failedWord(rec) : STATE_WORD[k], role: WHY_ROLE[k] ?? 'held' };
+	});
+	/* a place the change failed on and the controller rolled back: the banner says so when nothing worse is the statement */
+	const rolledBackRows = $derived(where ? where.apps.flatMap((a) => a.rows.filter((r) => r.state === 'rolledBack').map((r) => ({ ...r, app: a.app }))) : []);
 	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): Retry leads for a recovered failure, so it is the phone row's one visible action, not an entry behind "⋯" */
 	const failActs = $derived(failureActs<Act>(!!lead?.row?.failure?.recovered, {
@@ -122,8 +140,11 @@
 <div class="w-full px-4 py-6 sm:px-6" data-change-detail data-truth-kind="change-detail" data-truth-state={st.kind} data-truth-ref={c.refLabel} data-truth-author={c.author ?? ''} {...changeTruth(c, scenario)}>
 	<PageHeader title={c.title}>
 		{#snippet titleAfter()}
+			{#if why}{#if whyChip}<Chip role={whyChip.role as never} label={whyChip.word} class="shrink-0 self-center" />{/if}
+			{:else}
 			<!-- r4: the state beside the title, only when adverse (the strip and the banner say the rest); one coloured chip -->
 			{#if st.kind === 'failed'}<Chip role="issue" label={failedWord(!!lead?.row?.failure?.recovered)} />{:else if st.kind === 'waiting' || st.kind === 'held'}<Chip role="held" label={st.kind === 'held' ? 'Held' : 'Waiting'} />{/if}
+			{/if}
 		{/snippet}
 		{#snippet meta()}
 			<!-- the lead row's facts (CF8): merged ago · people with roles · the 20 mono build the change is in · diffstat · commits; below 640 the people are the author only and the header-row links follow -->
@@ -145,7 +166,7 @@
 			<span data-desktop-only class="contents">{@render links()}</span>
 		{/snippet}
 		{#snippet below()}
-			<ChangeStrip change={c} {scenario} class="mt-4" />
+			{#if !why}<ChangeStrip change={c} {scenario} class="mt-4" />{/if}
 		{/snippet}
 	</PageHeader>
 
@@ -160,6 +181,12 @@
 			<StatementBanner severity="held" title={st.title} message={st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
 				primary={approve ? (approveAct(lead.row ? approvalTarget(lead.row, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(approve), icon: CheckOutline, key: 'approve' }) : undefined}
 				secondary={[{ label: 'Open rollout', href: lead.href, ...(approve ? { quiet: true } : {}), key: 'open-rollout' }]} />
+		{:else if why && rolledBackRows.length}
+			<!-- change-page-why: the change failed and the controller rolled it back: the rollback banner's headline, the place in whereWords, one way to the rollout -->
+			{@const rb = rollbackOf(rolledBackRows[0].href ?? '')}
+			<Banner severity="warning" icon={UndoOutline} title={rb.auto ? 'Rolled back automatically' : `Rolled back in ${whereWords(rolledBackRows.map((r) => ({ tier: r.tier, label: r.label })))}`}
+				move={rb.from && rb.to ? { from: rb.from, to: rb.to } : undefined} line={rb.line ?? undefined}
+				secondary={{ label: 'Open rollout', href: rolledBackRows[0].href ?? undefined, key: 'open-rollout' }} />
 		{:else if st.kind === 'landed' || st.kind === 'healthy'}
 			<!-- CG10: no "Live in 3 prod regions" band: the strip's marks and the Places' rollup say it; a band that restates them costs a card -->
 		{:else}
@@ -173,6 +200,17 @@
 	<!-- r5 sidebars (Luka 2026-11-30): History is the page's object; beside it a FLUID side column (3fr / 2fr, grows with the screen) holds what
 	     is different: the change's commits (only when more than one), what holds it (only when not the banner's own subject) and the Summary timings. Below a
 	     ~1080px body the side cards follow History. -->
+	{#if why && where && journey}
+	<!-- change-page-why: "Where it runs" is the page's object; beside it a FLUID side column (3fr / 2fr) holds the journey, the code and what holds it -->
+	<div class="cd-body mt-4" data-why><div class="cd-split" data-layout="aside-fluid" data-layout-reason="where the change runs beside its journey, its commits and its holds">
+		<ChangeWhere {where} class="cd-where" />
+		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="How far this change has got, and what it is">
+			<ChangeJourney steps={journey} class="cd-journey" />
+			{#if cm.commits.length > 0}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
+			{#if showHold}<HoldingCard {holds} class="cd-hold" />{/if}
+		</aside>
+	</div></div>
+	{:else}
 	<div class="cd-body mt-4"><div class="cd-split" data-layout="aside-fluid" data-layout-reason="the change, its holds and its timings beside its History">
 		<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} class="cd-history min-w-0" />
 		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="What holds this change and what happened to it">
@@ -195,6 +233,7 @@
 			</Card>
 		</aside>
 	</div></div>
+	{/if}
 </div>
 
 <style>
