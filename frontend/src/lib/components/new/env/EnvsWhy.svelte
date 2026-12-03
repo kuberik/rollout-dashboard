@@ -71,8 +71,11 @@
 			if (JSON.stringify(o) !== JSON.stringify(ow)) ow = o;
 		});
 	});
+	/* CONNECTORS never stretch past 96px (their minimum, when larger, wins); on a wide canvas the graph keeps its natural width and is centred (Stages centres its block) */
+	const gapMax = (i: number) => Math.max(gapMin(i), 96);
+	const graphMax = $derived(tw ? cols.length * tw + cols.reduce((n, _, i) => n + (i ? gapMax(i) : 0), 0) : 0);
 	const track = (i: number) => 1 + 2 * i;
-	const gridCols = $derived(cols.map((_, i) => (i ? `minmax(${gapMin(i)}px, 1fr) ` : '') + (tw ? `${tw}px` : 'max-content')).join(' '));
+	const gridCols = $derived(cols.map((_, i) => (i ? `minmax(${gapMin(i)}px, ${gapMax(i)}px) ` : '') + (tw ? `${tw}px` : 'max-content')).join(' '));
 	const anyMulti = $derived(E.some((e) => e.columns.length > 1));
 	const tileRow = $derived(3 + (anyMulti ? 1 : 0));
 	const firstOf = (e: WhyEnv) => cols.findIndex((x) => x.e === e);
@@ -142,7 +145,7 @@
 			{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-why-rollup>{troubled ? `${troubled} ${troubled === 1 ? 'place needs' : 'places need'} a look` : moving ? 'Nothing needs a look' : 'Every place healthy'}</span>{/snippet}
 			<div class="canvas-dots why-canvas min-w-0" class:h={horizontal} bind:clientWidth={w} data-why-canvas data-why-form={horizontal ? 'graph' : 'list'}>
 				<div class="gwrap" class:mb={!horizontal} inert={!horizontal} aria-hidden={!horizontal}>
-				<div class="graph" bind:this={graphEl} bind:offsetWidth={gw} style="grid-template-columns: {gridCols};">
+				<div class="graph" bind:this={graphEl} bind:offsetWidth={gw} style="grid-template-columns: {gridCols};{graphMax ? ` max-width: ${graphMax}px;` : ''}">
 						{#each E as e, k (e.tier)}
 							{@const f = firstOf(e)}
 							<div class="hrow" style="grid-column: {track(f)} / {track(f + e.columns.length - 1) + 1}; grid-row: 1;">{@render chipHead(e)}</div>
@@ -176,7 +179,7 @@
 								<div class="lone" data-env={e.tier} data-lone>
 									<a class="chiplink" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
 									<a class="lw t-ui-sm text-fg" href={hrefOf(p.href)}><span class="mk" aria-hidden="true">{@render mark(p)}</span>{p.word.text}</a>
-									{#if e.entry.window}<span class="le t-meta text-fg-subtle">{e.entry.l1}</span>{/if}
+									<span class="le t-meta text-fg-subtle">{e.entry.l1}</span>
 								</div>
 							{:else}
 							<section class="lenv" data-env={e.tier}>
@@ -218,8 +221,8 @@
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 48px 16px; text-align: center; }
 	/* THE CANVAS (Stages' .stg-canvas): the block centred on the dots */
 	.why-canvas { display: flex; flex-direction: column; justify-content: center; padding: 16px; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
-	.why-canvas.h { padding: 28px 12px; }
-	.graph { display: grid; width: 100%; align-items: start; }
+	.why-canvas.h { padding: 24px 12px; }
+	.graph { display: grid; width: 100%; margin-inline: auto; align-items: start; }
 	.gwrap.mb { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
 	.gwrap.mb .graph { width: max-content; }
 	.why-canvas { position: relative; }
@@ -229,8 +232,8 @@
 	.chiplink { display: inline-flex; }
 	.hair { flex: 1; min-width: 0; height: 1px; margin: 0 12px; background: var(--k-line); }
 	/* the entry: TWO one-line rows under the env tag, never wrapping; they are part of the first column's max-content */
-	.entry { width: max-content; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
-	.e1 { display: inline-flex; align-items: center; gap: 6px; }
+	.entry { width: max-content; display: flex; flex-direction: column; gap: 4px; white-space: nowrap; }
+	.e1 { display: inline-flex; align-items: center; gap: 8px; }
 	.e1 :global(svg) { flex: none; }
 	.wave { display: block; font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: 12px; white-space: nowrap; }
 	/* a column: its tiles, worst first, one gap between */
@@ -239,14 +242,14 @@
 	.tile { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 8px; height: 80px; padding: 0 12px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; }
 	.tile:hover { background: var(--k-hover); }
 	.tile:focus-visible, .wpill:focus-visible, .wrow:focus-visible, .wrow44:focus-visible, .chiplink:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
-	.tile.bad { background: color-mix(in oklab, var(--k-danger-tint) 28%, var(--k-surface)); border-color: var(--k-danger-line); }
+	.tile.bad { background: color-mix(in oklab, var(--k-danger-tint) 28%, var(--k-surface)); }
 	.tile.bad:hover { background: color-mix(in oklab, var(--k-danger-tint) 40%, var(--k-surface)); }
 	.tile.quiet { background: var(--k-ground); border-style: dashed; border-color: var(--k-line-strong); }
 	.mk { display: flex; width: 18px; height: 18px; align-items: center; justify-content: center; }
 	.mk > :global(*) { transform: scale(1.125); }
 	.tx { display: flex; flex-direction: column; min-width: 0; }
 	.nm { align-self: flex-start; width: max-content; font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
-	.l2 { display: block; align-self: flex-start; width: max-content; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 500; margin-top: 2px; }
+	.l2 { display: block; align-self: flex-start; width: max-content; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 500; margin-top: 4px; }
 	.wait circle { fill: none; stroke: var(--k-fg-subtle); stroke-width: 1.5; }
 	/* the rollback mark: StageTallies' own-rb / LookListCard's, an undo glyph in a held-ringed disc */
 	.own-rb { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-held-line); color: var(--k-held-solid); background: var(--k-held-tint); flex: none; }
@@ -260,10 +263,10 @@
 	/* the drawers under the canvas: the card's own rows (44px) */
 	.dh { display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; border-top: 1px solid var(--k-line-subtle); }
 	.drawer { padding: 4px 16px 12px; }
-	.wrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 44px; padding: 4px 8px; border-radius: 6px; }
+	.wrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 44px; padding: 4px 8px; border-radius: 6px; }
 	.wrow:hover { background: var(--k-hover); }
 	.builds { display: inline-flex; align-items: center; gap: 8px; }
-	.cause { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+	.cause { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 	/* THE STACKED LIST (phone): the tiles at 44px+ rows in two columns, the type at the list sizes */
 	.lone { display: flex; align-items: center; gap: 12px; min-height: 44px; min-width: 0; }
 	.lone + .lone { margin-top: -12px; }
@@ -275,7 +278,7 @@
 		.lenv .wave { font-size: 12px; line-height: 16px; margin: 4px 0 0; }
 	.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 	.grid2 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-	.list .tile { grid-template-columns: 16px minmax(0, 1fr); column-gap: 10px; height: auto; min-height: 56px; padding: 6px 10px 6px 12px; }
+	.list .tile { grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; height: auto; min-height: 56px; padding: 8px 12px; }
 	.list .mk, .list .mk > :global(*) { transform: none; width: 16px; height: 16px; }
 	.list .nm { font-size: 14px; line-height: 20px; }
 	.list .l2 { font-size: 12px; line-height: 16px; margin-top: 0; }

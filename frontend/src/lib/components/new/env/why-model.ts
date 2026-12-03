@@ -28,6 +28,8 @@ export type WhyPlace = {
 	/** apps that run here */
 	total: number;
 	parts: Parts;
+	/** apps here that need a PERSON: failing, rolled back, or held by a cause other than the deploy window (a window-held app waits on the clock, not on anyone) */
+	person: number;
 	/** the mark of the worst app here; 'passed' when every app is healthy */
 	mark: StageMark | null;
 	tallies: Tally[];
@@ -93,7 +95,7 @@ const worstMark = (ls: readonly AppLine[]): StageMark | null => { const w = [...
 const LOOK_RANK = ['failing', 'held', 'moving', 'healthy'];
 const rankOf = (a: AppLine, b: AppLine) => LOOK_RANK.indexOf(a.look) - LOOK_RANK.indexOf(b.look);
 
-const isAttn = (p: WhyPlace) => p.parts.failing + p.parts.held + p.parts.rolledBack > 0;
+const isAttn = (p: WhyPlace) => (p.person ?? 0) > 0;
 const isLook = (p: WhyPlace) => p.parts.failing + p.parts.held + p.parts.rolledBack + p.parts.moving > 0;
 /** worst first: failing, then held / rolled back, then moving; the bigger count first, then by name */
 const placeRank = (p: WhyPlace) => (p.parts.failing ? 0 : p.parts.held || p.parts.rolledBack ? 1 : 2);
@@ -163,7 +165,7 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 		const places: WhyPlace[] = [...byPlace.entries()].map(([label, e]) => {
 			const ls = e.rows.map((r) => appLine(r.app, [r.p], causes, r.all));
 			const one = byPlace.size === 1;
-			return { key: `${tier}:${label}`, tier, label: one || label === 'default' ? tier : label, wave: tier === 'prod' ? (e.rows.find((r) => r.p.wave?.multi)?.p.wave?.wave ?? 1) : null, href: !one && tier === 'prod' ? `/envs/prod-${label}` : `/envs/${tier}`, total: ls.length, parts: partsOf(ls), mark: worstMark(ls), tallies: tallies(ls), word: placeWord(ls) };
+			return { key: `${tier}:${label}`, tier, label: one || label === 'default' ? tier : label, wave: tier === 'prod' ? (e.rows.find((r) => r.p.wave?.multi)?.p.wave?.wave ?? 1) : null, href: !one && tier === 'prod' ? `/envs/prod-${label}` : `/envs/${tier}`, total: ls.length, parts: partsOf(ls), person: ls.filter((l) => l.look === 'failing' || l.key === 'rolledBack' || (l.look === 'held' && l.causeKind !== 'schedule')).length, mark: worstMark(ls), tallies: tallies(ls), word: placeWord(ls) };
 		}).sort((a, b) => (a.wave ?? 0) - (b.wave ?? 0) || a.label.localeCompare(b.label));
 		/* WAVES (prod): sub-steps in order */
 		const waveNs = [...new Set(places.map((p) => p.wave).filter((w): w is number => w != null))].sort((a, b) => a - b);
@@ -195,14 +197,17 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 		if (prev) for (const a of here) {
 			const before = a.all.filter((p) => p.tier === prev);
 			if (!before.length) continue;
+			/* an app already entering (deploying / checking at any place here) is on the tiles, not waiting */
+			if (a.places.some((p) => appLine(a.app, [p], causes, a.all).look === 'moving')) continue;
 			const order = appOrder(a.app, hs);
 			const newestBefore = before.map((p) => p.deployedBuild).sort((x, y) => idx(order, y) - idx(order, x))[0] ?? null;
 			const oldestHere = a.places.map((p) => p.deployedBuild).sort((x, y) => idx(order, x) - idx(order, y))[0] ?? null;
 			if (idx(order, newestBefore) <= idx(order, oldestHere)) continue;
 			const l = appLine(a.app, a.places, causes, a.all);
-			/* a waiting app with no other cause while this env's window is closed is held BY the window ("Held", the pause mark); window open: "Next in line" */
-			const cause0 = l.look === 'held' || l.look === 'failing' ? (l.cause ?? l.word) : l.look === 'moving' ? l.word : closed ? 'Held' : null;
-			waiting.push({ app: a.app, from: newestBefore, to: oldestHere, cause: cause0, href: l.href, mark: cause0 === 'Held' ? 'held' : l.look === 'healthy' ? 'passed' : MARK_OF[l.key], rolledBack: l.key === 'rolledBack' });
+			/* the word, in priority: the app's own adverse state here (it keeps the newer build out) > the closed window ("Held", pause mark) > another held cause (pipeline's words) > "Next in line" (null) */
+			const adverse = l.look === 'failing' || l.key === 'rolledBack';
+			const cause0 = adverse ? (l.cause ?? l.word) : closed ? 'Held' : l.look === 'held' ? (l.cause ?? l.word) : null;
+			waiting.push({ app: a.app, from: newestBefore, to: oldestHere, cause: cause0, href: l.href, mark: !adverse && closed ? 'held' : l.look === 'healthy' ? 'passed' : MARK_OF[l.key], rolledBack: l.key === 'rolledBack' });
 		}
 		waiting.sort((x, y) => Number(!x.cause) - Number(!y.cause) || x.app.localeCompare(y.app));
 		/* SETUP: the rules guarding this env, each once */

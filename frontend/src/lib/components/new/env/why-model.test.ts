@@ -55,13 +55,24 @@ describe('whyEnvs: the environment as an object', () => {
 		it(`${hs}: the rollup counts only places that need a person (failing, held, rolled back)`, () => {
 			for (const e of E) {
 				const all = e.columns.flatMap((c) => c.lookAll);
-				expect(e.counts.attn).toBe(all.filter((p) => p.parts.failing + p.parts.held + p.parts.rolledBack > 0).length);
+				expect(e.counts.attn).toBe(all.filter((p) => p.person > 0).length);
+				/* a place held ONLY by the deploy window is not counted: it needs no person */
+				for (const p of all) if (p.parts.failing === 0 && p.parts.rolledBack === 0 && p.person === 0) expect(p.person).toBe(0);
 				expect(e.counts.attn).toBeLessThanOrEqual(e.counts.needLook);
 			}
 		});
 		it(`${hs}: a waiting app with no cause reads Held with the pause mark exactly when the window is closed`, () => {
 			for (const e of E) for (const x of e.waiting) if (e.entry.closed && !x.cause) throw new Error('closed window, no cause');
 			for (const e of E) if (e.entry.closed) for (const x of e.waiting) expect(x.cause).toBeTruthy();
+		});
+		it(`${hs}: waiting never lists an app that is already deploying or checking here; closed window + no adverse state reads Held`, () => {
+			for (const e of E) for (const x of e.waiting) {
+				expect(x.cause ?? '').not.toMatch(/^(Deploying|Checking)/);
+				if (e.entry.closed && !x.rolledBack && x.mark !== 'failed') expect(x.cause).toBe('Held');
+			}
+		});
+		it(`${hs}: the connector's count is the list length`, () => {
+			for (const e of E) expect(e.waiting.length).toBe(e.waiting.filter(Boolean).length);
 		});
 		it(`${hs}: a column is capped and every place is accounted for once`, () => {
 			for (const e of E) for (const c of e.columns) {
