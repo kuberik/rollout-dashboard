@@ -68,13 +68,12 @@
 			<div class="mx" style="--cols:{cols}" data-matrix>
 				<!-- WIDE: the stage line, the wave labels and the healthy counts share the rows' tracks -->
 				<div class="mx-wide">
+					<!-- the film's stage line: ONE hairline through every stage tag; each tag sits centred over its first column (Prod over Wave 1), on the axis its marks share -->
 					<div class="mx-grid mx-h1">
+						<span class="mx-line" style="grid-column: 2 / {M.cols.length + 2}" aria-hidden="true"></span>
 						{#each M.cols as c, i (c.key)}
 							{#if c.first}
-								<div class="mx-stage" style="grid-column: {i + 2} / span {c.span}">
-									<a href={hrefOf(`/envs/${c.tier}`)} aria-label="Open {c.tier}" class="mx-chip"><Chip role="env" theme={envTheme(c.tier)} label={c.tier} wide /></a>
-									<span class="mx-rule" aria-hidden="true"></span>
-								</div>
+								<a href={hrefOf(`/envs/${c.tier}`)} aria-label="Open {c.tier}" class="mx-chip" style="grid-column: {i + 2}"><Chip role="env" theme={envTheme(c.tier)} label={c.tier} wide /></a>
 							{/if}
 						{/each}
 					</div>
@@ -120,7 +119,7 @@
 						{#each M.cols as c (c.key)}
 							<li class="mx-st">
 								<a class="mx-st-label" href={hrefOf(`/envs/${c.tier}`)} aria-label="Open {colLabel(c)}"><Chip role="env" theme={envTheme(c.tier)} label={c.tier} wide />{#if c.wave}<span class="t-ui-sm text-fg-muted">Wave {c.wave}</span>{/if}</a>
-								<span class="t-meta tabular-nums mx-st-bad">{#each adverse(c) as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class={part.ink ? INK[part.ink] : 'text-fg-muted'}>{part.text}</span>{/each}</span>
+								<span class="t-meta tabular-nums mx-st-bad">{#each adverse(c).slice(0, 1) as part (part.text)}<span class={part.ink ? INK[part.ink] : 'text-fg-muted'}>{part.text}</span>{#if adverse(c).length > 1}<span class="text-fg-subtle"> +{adverse(c).slice(1).reduce((n, x) => n + (parseInt(x.text) || 0), 0)}</span>{/if}{/each}</span>
 								<span class="t-meta tabular-nums text-fg-muted mx-count mx-st-ok">{#if c.healthy}<StatusMark state="newest" /><span>{c.healthy} healthy</span>{:else}<span>—</span>{/if}</span>
 							</li>
 						{/each}
@@ -179,14 +178,15 @@
 	.mx-h2 { padding-top: 8px; }
 	.mx-h2 > span, .mx-h3 > span { justify-self: center; }
 	.mx-h3 { padding-top: 8px; padding-bottom: 12px; }
-	.mx-stage { display: flex; align-items: center; gap: 8px; min-width: 0; }
-	.mx-chip { display: inline-flex; }
-	.mx-rule { flex: 1; height: 1px; background: var(--k-line); }
+	.mx-h1 > * { grid-row: 1; }
+	.mx-line { height: 1px; background: var(--k-line); }
+	.mx-chip { position: relative; display: inline-flex; justify-self: center; padding: 0 8px; background: var(--k-surface); border-radius: 4px; }
+	.mx-chip::after { content: ''; position: absolute; inset: -12px 0; }
 	.mx-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--k-line-subtle); }
 	.mx-row + .mx-row { border-top: 1px solid var(--k-line-subtle); }
 	.mx-row:hover { background: var(--k-hover); }
 	.mx-name { grid-column: 1; display: flex; gap: 8px; min-width: 0; min-height: 44px; align-items: center; color: var(--k-fg); }
-	.mx-app { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.mx-app { min-width: 0; overflow-wrap: anywhere; }
 	.mx-ver { flex: none; }
 	.mx-cell { min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; }
 	.mx-state { min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; }
@@ -194,8 +194,8 @@
 	.mx-fold { border-top: 1px solid var(--k-line-subtle); padding: 0 16px; }
 	.mx-fold-btn { min-height: 44px; }
 	.mx-link { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--k-fg); }
-	.mx-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.mx-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.mx-word { flex: none; white-space: nowrap; }
+	.mx-why { min-width: 0; overflow-wrap: anywhere; }
 	.mx-pl :global(.mx-why) { white-space: normal; }
 	.mx-link:focus-visible, .mx-name:focus-visible, .mx-pl:focus-visible, .mx-ap-name:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 

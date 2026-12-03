@@ -28,7 +28,13 @@ export type Matrix = { cols: MCol[]; rows: MRow[]; waves: number; empty: boolean
 /** "Held by payments-svc" -> "payments-svc"; "Held by the deploy window" -> "deploy window" */
 export const causeSubject = (cause: string): string => cause.replace(/^Held by /, '').replace(/^the /, '');
 
-export function whyOf(cells: readonly MCell[], failing: (href: string) => string | null = (h) => failureReason({ group: 'failed', href: h })?.line ?? null): Why | null {
+/** the failure's fact without the check's resource name (the strips' room, health-failures `short`): "error rate 8.2% / 1%"; null when it only says "failing" (the cell already does) */
+export const failingFact = (r: { short?: string; phrase?: string | null } | null): string | null => {
+	const s = r?.short && !/^(failing|recovered)$/.test(r.short) ? r.short : r?.phrase ?? null;
+	return s || null;
+};
+
+export function whyOf(cells: readonly MCell[], failing: (href: string) => string | null = (h) => failingFact(failureReason({ group: 'failed', href: h }))): Why | null {
 	const need = cells.filter((c): c is { line: AppLine; need: true } => !!c?.need);
 	const worst = [...need].sort((a, b) => byLook(a.line, b.line))[0]?.line;
 	if (!worst) return null;
