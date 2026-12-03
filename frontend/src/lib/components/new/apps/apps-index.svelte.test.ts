@@ -7,10 +7,10 @@ import Apps from '../../../../routes/apps/+page.svelte';
 import { respond } from '$lib/demo/respond';
 import { resetDemoState } from '$lib/demo/state';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
-import { rankOfWord, bandOf } from './apps-index';
+import { filmBandOf } from './apps-index';
 
-/** apps-v2 (2026-11-30): /apps rendered on the demo fixtures. The page is ordered by state, carries ONE primary Roll back,
- *  draws its calm apps as ONE single-column list, and every card's word is app-state-word's (or a calm word). */
+/** /apps (f3, the default since round 8) rendered on the demo fixtures: Failing → In progress → Held → At rest, never mixed; ONE primary
+ *  Roll back; the calm apps are ONE single-column list; every word is app-state-word's (or a calm word). */
 afterEach(() => vi.unstubAllGlobals());
 const CALM = new Set(['Deployed', 'Not deployed', 'No releases']);
 
@@ -23,25 +23,29 @@ describe.each(['calm', 'incident', 'wide'] as const)('/apps by state — %s', (s
 		return container;
 	}
 
-	test('sections run failing -> held and in flight -> at rest, and each card sits in the band its word names, in precedence order', async () => {
+	test('the default is f3: sections run failing -> in progress -> held -> at rest, and each app sits in the band its word names', async () => {
 		const c = await mount();
+		expect(c.querySelector('[data-apps-film]')?.getAttribute('data-apps-film')).toBe('f3');
 		const bands = [...c.querySelectorAll('[data-apps-band]')].map((s) => s.getAttribute('data-apps-band'));
-		expect(bands).toEqual(['failing', 'active', 'rest'].filter((b) => bands.includes(b)));
+		expect(bands).toEqual(['failing', 'moving', 'held', 'rest'].filter((b) => bands.includes(b)));
 		for (const s of c.querySelectorAll('[data-apps-band]')) {
-			const ws = [...s.querySelectorAll('[data-app-card]')].map((e) => e.getAttribute('data-app-word')!);
-			for (const w of ws) expect(bandOf(w)).toBe(s.getAttribute('data-apps-band'));
-			if (s.getAttribute('data-apps-band') === 'active') expect(ws.map(rankOfWord)).toEqual([...ws.map(rankOfWord)].sort((a, b) => a - b));
+			for (const e of s.querySelectorAll('[data-app-card]')) expect(filmBandOf(e.getAttribute('data-app-word')!)).toBe(s.getAttribute('data-apps-band'));
 		}
 	});
 
-	test('r5: every held card names its cause with the kind of thing that holds it; a window and a dependency never read alike', async () => {
+	test('no option survives but f3b: the old default, opt1/opt2, c1-c3 and f1/f2 are gone', async () => {
 		const c = await mount();
-		const causes = [...c.querySelectorAll('[data-apt-cause]')];
+		expect(c.querySelector('[data-apps-hero], .ap-grid-lead, .ap-grid-preview, .ap-grid-tile, [data-apt-kind="lead"], [data-apt-kind="tile"], [data-apt-kind="preview"]')).toBeNull();
+	});
+
+	test('r5: every held row names its cause with the kind of thing that holds it; a window and a dependency never read alike', async () => {
+		const c = await mount();
+		const causes = [...c.querySelectorAll('[data-apl-cause]')];
 		for (const e of causes) {
 			const k = e.getAttribute('data-hold-kind');
 			const t = e.textContent ?? '';
 			if (/deploy window|Business hours/i.test(t)) expect(k).toBe('schedule');
-			if (k) { expect(e.querySelector('svg.hkm')).toBeTruthy(); expect(e.querySelector('svg.hkm')!.closest('[data-apt-cause]')).toBe(e); }
+			if (k) { expect(e.querySelector('svg.hkm')).toBeTruthy(); expect(e.querySelector('svg.hkm')!.closest('[data-apl-cause]')).toBe(e); }
 		}
 		const kinds = new Set(causes.map((e) => e.getAttribute('data-hold-kind')).filter(Boolean));
 		if (scenario === 'wide') expect(kinds.size).toBeGreaterThan(0);

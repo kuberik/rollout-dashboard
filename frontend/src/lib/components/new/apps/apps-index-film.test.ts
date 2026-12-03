@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { filmBands, filmBandOf, heldGroupOf, isFilmOpt, type OrderFacts } from './apps-index';
+import { filmBands, filmBandOf, heldGroupOf, type OrderFacts } from './apps-index';
 
 /** round 7 (Luka 2026-12-03 "mixing held and things in progress is weird"): four bands, never mixed, each with one order */
 const f = (app: string, word: string, o: Partial<OrderFacts> = {}): OrderFacts => ({ app, word, since: null, last: null, tier: 0, reach: 0, cause: null, ...o });
@@ -16,10 +16,6 @@ describe('round 7 bands', () => {
 		expect(filmBandOf('Failed')).toBe('failing');
 		expect(filmBandOf('Stuck')).toBe('failing');
 		expect(filmBandOf('Deployed')).toBe('rest');
-	});
-	test('only f1-f3 are options', () => {
-		expect(['f1', 'f2', 'f3'].every(isFilmOpt)).toBe(true);
-		expect(isFilmOpt('c1')).toBe(false);
 	});
 });
 
