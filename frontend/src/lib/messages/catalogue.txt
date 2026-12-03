@@ -812,8 +812,6 @@ lib/components/new/change/ChangeHistory.svelte	code	Pull request
 lib/components/new/change/ChangeHistory.svelte	label	Rolled back
 lib/components/new/change/ChangeHistory.svelte	text	Show … more
 lib/components/new/change/ChangeHistory.svelte	text	Show fewer
-lib/components/new/change/ChangeStrip.svelte	code	Not affected
-lib/components/new/change/ChangeStrip.svelte	code	Not reached
 lib/components/new/change/detail-model.ts	code	: ''} wait… behind this failure
 lib/components/new/change/detail-model.ts	code	… checking
 lib/components/new/change/detail-model.ts	code	… deployed
@@ -868,7 +866,6 @@ lib/components/new/changes-plumb.ts	code	Deploying to …
 lib/components/new/changes-plumb.ts	code	Held before …
 lib/components/new/changes-plumb.ts	code	Needs your approval for …
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
-lib/components/new/Changes.svelte	text	By repo
 lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
