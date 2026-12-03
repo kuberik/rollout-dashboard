@@ -109,7 +109,7 @@
 				<div class="h-8 w-8 animate-spin rounded-full border-b-2 border-fg"></div>
 			</div>
 		{:else if error}
-			<p class="t-body text-danger">{error}</p>
+			<p class="t-body text-fg">{error}</p>
 		{:else if Object.keys(files).length === 0}
 			<p class="t-body text-fg-muted">No manifest was recorded for this build.</p>
 		{:else}

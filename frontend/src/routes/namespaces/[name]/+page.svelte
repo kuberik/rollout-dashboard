@@ -133,7 +133,7 @@
 	}
 	/** The card's one fact, said once: the worst state in the namespace. */
 	const verdict = $derived.by(() => {
-		if (failedCount > 0) return { text: `${failedCount} failing`, ink: 'text-danger' };
+		if (failedCount > 0) return { text: `${failedCount} failing`, ink: 'text-fg' };
 		const held = apps.filter((a) => promotionBlock(a.rollout).blocked).length;
 		if (held > 0) return { text: `${held} held`, ink: nsRowWord('Succeeded', { held: true, rolledBack: false, pinned: false, hasVersion: true }).ink /* the row word's own ink: one state, one colour */ };
 		if (activeCount > 0) return { text: `${activeCount} deploying`, ink: 'text-fg-muted' };

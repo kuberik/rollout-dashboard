@@ -146,7 +146,7 @@
 			tabindex={dialogOpen ? -1 : undefined}
 			class="flex flex-1 flex-col items-center justify-center t-ui-sm gap-1 px-1 py-2 transition-colors
 				{active
-					? 'text-accent-text'
+					? 'text-fg'
 					: 'text-fg-subtle hover:text-fg'}"
 		>
 			<t.icon class="h-5 w-5" />

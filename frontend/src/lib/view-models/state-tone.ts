@@ -44,13 +44,18 @@ export type Tone = {
 };
 
 /** the word ink of a HUE (a rollup that names a hue, not a state: "danger", "held", "muted"); the state rows below read it too */
+/**
+ * NEUTRAL TEXT (Luka 2026-12-03: "i'm more not liking the colored text"): colour lives on the state MARK, the env badges and the app glyphs; no word is
+ * ever coloured. A hue only picks the ink's weight: the adverse and held hues (failing, held, rolled back, stuck) read `text-fg`; the calm ones (moving, at rest) read
+ * `text-fg-muted`. The key names stay (callers still say which hue a word belongs to), the colour is gone. e2e/ink-census.test.ts fails on any coloured text in <main>.
+ */
 export const HUE_INK = {
-	danger: 'text-danger',
-	held: 'text-held',
-	warning: 'text-warning',
-	active: 'text-active',
-	progress: 'text-progress',
-	success: 'text-success',
+	danger: 'text-fg',
+	held: 'text-fg',
+	warning: 'text-fg',
+	active: 'text-fg-muted',
+	progress: 'text-fg-muted',
+	success: 'text-fg-muted',
 	muted: 'text-fg-muted',
 	subtle: 'text-fg-subtle',
 	fg: 'text-fg'

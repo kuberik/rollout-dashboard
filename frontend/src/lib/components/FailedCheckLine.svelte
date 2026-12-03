@@ -73,7 +73,7 @@
 
 <div
 	class="t-meta flex items-start gap-1.5 {compact ? '' : 'check-line'} {body ? 'check-body' : ''} {danger
-		? 'text-danger'
+		? 'text-fg'
 		: 'text-fg-muted'}"
 >
 	{#if check.cls}<CheckGlyph cls={check.cls} class="check-glyph h-3.5 w-3.5 shrink-0 translate-y-0.5" />{:else if recovered}<span class="check-ring shrink-0" data-recovered-glyph><StatusMark state="failed" recovered /></span>{:else}<ExclamationCircleSolid class="check-glyph h-3 w-3 shrink-0 translate-y-0.5" aria-hidden="true" />{/if}
@@ -81,13 +81,13 @@
 		<!-- A message made of several facts ("over a 1% budget · service:orders"): each fact is a unit of the shared dot list, whose dot is clipped when a unit starts a line, so no separator sits at a line edge. -->
 		<span class="dot-list min-w-0 flex-1" data-check-facts>
 			<span class="dot-list-row flex flex-wrap">
-				<span class="min-w-0 max-w-full break-words"><span class={ink ? 'text-fg' : danger ? 'text-danger' : 'text-fg-muted'}>{check.name ?? ''}{check.name ? ':' : ''}</span>{' '}<span class="text-fg-muted">{parts[0]}</span></span>
+				<span class="min-w-0 max-w-full break-words"><span class={ink ? 'text-fg' : danger ? 'text-fg' : 'text-fg-muted'}>{check.name ?? ''}{check.name ? ':' : ''}</span>{' '}<span class="text-fg-muted">{parts[0]}</span></span>
 				{#each parts.slice(1) as part, i (i)}<span class="min-w-0 max-w-full break-words text-fg-muted">{part}</span>{/each}
 			</span>
 		</span>
 	{:else}
 	<span class="min-w-0 break-words {compact ? 'line-clamp-2' : ''}"
-		><span class={ink ? 'text-fg' : danger ? 'text-danger' : 'text-fg-muted'}
+		><span class={ink ? 'text-fg' : danger ? 'text-fg' : 'text-fg-muted'}
 			>{check.name ?? ''}{check.name && check.message ? ':' : ''}</span
 		>
 		{#if check.message}

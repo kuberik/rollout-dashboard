@@ -368,15 +368,15 @@
 						this={href ? 'a' : 'span'}
 						{href}
 						aria-label={href ? (hrefLabel ? `${headTitle}. ${hrefLabel}` : undefined) : undefined}
-						class="t-ui-sm min-w-0 truncate text-fg-muted max-sm:col-start-2 max-sm:row-start-1 {href ? 'tap-link hover:text-accent-text' : ''}"
+						class="t-ui-sm min-w-0 truncate text-fg-muted max-sm:col-start-2 max-sm:row-start-1 {href ? 'tap-link hover:text-fg' : ''}"
 						title={headTitle}>{headTitle}</svelte:element
 					>
 				</span>
 				<span class="flex shrink-0 items-center gap-2 max-sm:col-start-2 max-sm:row-start-2 max-sm:min-w-0">
 					{#if showStats && data}
 						<span class="t-code-sm text-fg-subtle">
-							<span class="text-success">+{data.additions}</span>
-							<span class="text-danger">−{data.deletions}</span>
+							<span class="text-fg-muted">+{data.additions}</span>
+							<span class="text-fg">−{data.deletions}</span>
 							<span class="text-fg-disabled">·</span>
 							{data.changedFiles} file{data.changedFiles !== 1 ? 's' : ''}{#if count > 1}<span
 									class="text-fg-disabled"> · </span
@@ -405,7 +405,7 @@
 				{href}
 				aria-label={href ? (hrefLabel ? `${inner}. ${hrefLabel}` : undefined) : undefined}
 				class="t-ui-sm inline-flex items-center gap-1.5 text-fg-muted {href
-					? 'tap-link hover:text-accent-text'
+					? 'tap-link hover:text-fg'
 					: ''}"
 			>
 				<span class="h-1.5 w-1.5 shrink-0 rounded-full {dotClass}"></span>
@@ -424,8 +424,8 @@
 
 			{#if showStats && data}
 				<span class="t-code-sm text-fg-subtle">
-					<span class="text-success">+{data.additions}</span>
-					<span class="text-danger">−{data.deletions}</span>
+					<span class="text-fg-muted">+{data.additions}</span>
+					<span class="text-fg">−{data.deletions}</span>
 					<!-- The dot-list's own dot ink (fg-disabled), so it never reads
 					     brighter than the separators around it (LOGOPEN r11). -->
 					<span class="text-fg-disabled">·</span>
@@ -479,7 +479,7 @@
 							href={c.url}
 							target="_blank"
 							rel="noopener noreferrer"
-							class="t-code-sm shrink-0 text-accent-text hover:underline"
+							class="t-code-sm shrink-0 text-fg hover:underline"
 							>{shortRevision(c.sha ?? '')}</a
 						>
 						<span class="min-w-0 flex-1 truncate text-fg-muted"

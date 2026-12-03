@@ -2059,7 +2059,7 @@
 							class="whitespace-nowrap {changeMeta.verdictTone === 'live'
 								? 'tone-live'
 								: changeMeta.verdictTone === 'held'
-									? 'text-held'
+									? 'text-fg'
 									: changeMeta.verdictTone === 'failed'
 										? failedVerdictInk(changeSteps)
 										: changeMeta.verdictTone === 'not-built'
@@ -2259,7 +2259,7 @@
 				     app's deepest lag², then the set's size, last. -->
 				{#if (r.needsYou ?? 0) > 0}
 					<span
-						class="t-meta {(r.needsYouLive ?? 0) > 0 ? 'text-danger' : 'text-fg-muted'}"
+						class="t-meta {(r.needsYouLive ?? 0) > 0 ? 'text-fg' : 'text-fg-muted'}"
 						data-meta="needs"
 						title="{r.needsYou} rollout{r.needsYou === 1 ? '' : 's'} here failed or stopped moving"
 						>{r.needsYou} need{r.needsYou === 1 ? 's' : ''} you</span

@@ -297,7 +297,7 @@
 				</div>
 				{#if hb.emphasis && emphasisLabel}<div class="t-meta whitespace-nowrap text-fg-muted">{emphasisLabel}</div>{/if}
 				{#each ms.slice(0, 3) as m (m.key)}
-					<div class="t-meta whitespace-nowrap {m.tone === 'failed' ? 'text-danger' : m.tone === 'rolledBack' ? 'text-fg' : 'text-fg-muted'}">
+					<div class="t-meta whitespace-nowrap {m.tone === 'failed' ? 'text-fg' : m.tone === 'rolledBack' ? 'text-fg' : 'text-fg-muted'}">
 						{m.title ?? markerText(m)}
 					</div>
 				{/each}

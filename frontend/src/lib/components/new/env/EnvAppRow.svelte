@@ -20,8 +20,8 @@
 	import HoldKindMark from '../HoldKindMark.svelte';
 
 	let { line, quiet = false, sites = false }: { line: AppLine; /** the section or group header already says the state ("Failing", "Held by Business hours"): the row drops its word, the mark keeps it */ quiet?: boolean; /** draw prod's regions (the environment page) */ sites?: boolean } = $props();
-	const INK: Record<AppLine['look'], string> = { failing: 'text-danger', held: 'text-held', moving: 'text-fg-muted', healthy: 'text-fg-subtle' };
-	const ink = $derived(line.key === 'rolledBack' ? 'text-warning' : line.look === 'failing' && line.recovered ? 'text-fg-muted' : INK[line.look]);
+	const INK: Record<AppLine['look'], string> = { failing: 'text-fg', held: 'text-fg', moving: 'text-fg-muted', healthy: 'text-fg-subtle' };
+	const ink = $derived(line.key === 'rolledBack' ? 'text-fg' : line.look === 'failing' && line.recovered ? 'text-fg-muted' : INK[line.look]);
 </script>
 
 <li class="ear" class:ear-q={quiet} data-env-app={line.app} data-look={line.look} data-state-key={line.key}>
@@ -78,5 +78,5 @@
 	}
 	/* the marks StatusMark does not own: the same 16px circle, a 1px line and a 10px glyph */
 	.own { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-fg-subtle); color: var(--k-fg-muted); }
-	.own-rb { border-color: var(--k-warning-line); color: var(--k-warning-fg); background: var(--k-warning-tint); }
+	.own-rb { border-color: var(--k-warning-line); color: var(--k-fg); background: var(--k-warning-tint); }
 </style>

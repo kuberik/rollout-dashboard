@@ -126,13 +126,13 @@
 			<a
 				href={allHref}
 				data-all-events
-				class="t-ui-sm block border-t border-line-subtle px-4 py-3 text-accent-text hover:bg-hover"
+				class="t-ui-sm block border-t border-line-subtle px-4 py-3 text-fg hover:bg-hover"
 				>All events ›</a
 			>
 		{:else if events.length > max}
 			<button
 				onclick={() => { showAllEvents = !showAllEvents; }}
-				class="t-ui-sm w-full border-t border-line-subtle px-4 py-2 text-accent-text hover:bg-hover"
+				class="t-ui-sm w-full border-t border-line-subtle px-4 py-2 text-fg hover:bg-hover"
 			>
 				{showAllEvents ? 'Show fewer' : `Show all ${events.length} events`}
 			</button>

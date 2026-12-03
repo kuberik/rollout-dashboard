@@ -151,11 +151,11 @@ describe('palette counts of a recovered-only failure read in neutral ink', { tim
 		rec.live = 'none-of-them';
 		const counts = await search('catalog');
 		expect(counts.length).toBeGreaterThan(0);
-		for (const c of counts) expect(c.className).not.toContain('text-danger');
+		for (const c of counts) expect(c.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 	test('a check failing now keeps the danger ink on its own counts', async () => {
 		rec.live = 'catalog-api';
 		const counts = await search('catalog');
-		expect(counts.some((c) => c.className.includes('text-danger'))).toBe(true);
+		expect(counts.some((c) => c.className.includes('text-fg'))).toBe(true);
 	});
 });

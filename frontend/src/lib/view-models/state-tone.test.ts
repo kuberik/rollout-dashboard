@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { TONE, toneOf, toneInk, hueInk, type ToneState } from './state-tone';
+import { TONE, HUE_INK, toneOf, toneInk, hueInk, type ToneState } from './state-tone';
 
 const ROOT = join(__dirname, '..');
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
@@ -38,9 +38,9 @@ describe('the state-tone table', () => {
 		expect(toneOf('baking')).toBe('checking');
 		expect(toneOf('mystery')).toBeNull();
 		expect(toneInk('mystery')).toBe('text-fg-muted');
-		expect(toneInk('deploying')).toBe('text-active');
-		expect(toneInk('checking')).toBe('text-progress');
-		expect(hueInk('danger')).toBe('text-danger');
+		expect(toneInk('deploying')).toBe('text-fg-muted');
+		expect(toneInk('checking')).toBe('text-fg-muted');
+		expect(hueInk('danger')).toBe('text-fg');
 	});
 });
 
@@ -85,7 +85,8 @@ describe('one table, no local maps', () => {
 	/* files still allowed to keep their own map: none (pass 4 moved the last eight onto HUE_INK / HUE_SOLID / TONE) */
 	const PENDING = new Set<string>(); // empty by design: every leftover moved onto the table; a new exception needs a reason here
 
-	const INKS = ['text-danger', 'text-held', 'text-active', 'text-progress'];
+	/* the hues now share two neutral inks, so a hand-written map is the four WORD hues spelled with their old colour utilities */
+	const INKS = ['text-danger', 'text-held', 'text-success', 'text-progress', 'text-active'];
 	it('no file outside state-tone.ts spells out 3 of the 4 state inks inside a 6-line window', () => {
 		const bad: string[] = [];
 		for (const f of SOURCES) {
@@ -134,5 +135,16 @@ describe('one table, no local maps', () => {
 		expect(src(join(ROOT, 'components/EnvRow.svelte'))).toMatch(/<WaveMark/);
 		expect(src(join(ROOT, 'components/ChangeDot.svelte'))).toMatch(/<WaveMark/);
 		expect(src(join(ROOT, 'components/SiteMark.svelte'))).toMatch(/<WaveMark/);
+	});
+});
+
+describe('neutral ink (Luka 2026-12-03: "i\'m more not liking the colored text")', () => {
+	it('no hue spells its word in a colour: adverse and held read text-fg, calm hues text-fg-muted', () => {
+		for (const [h, ink] of Object.entries(HUE_INK)) expect(ink, h).toMatch(/^text-fg(-muted|-subtle)?$/);
+		for (const h of ['danger', 'held', 'warning'] as const) expect(HUE_INK[h]).toBe('text-fg');
+		for (const h of ['active', 'progress', 'success'] as const) expect(HUE_INK[h]).toBe('text-fg-muted');
+	});
+	it('every TONE word ink is neutral; the mark classes (disc, chip, bg) keep the colour', () => {
+		for (const [k, t] of Object.entries(TONE)) expect(t.ink, k).toMatch(/^text-fg(-muted|-subtle)?$/);
 	});
 });

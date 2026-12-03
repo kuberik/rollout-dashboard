@@ -18,7 +18,7 @@ export function retryOutcome(e: unknown, confirmOpen: boolean): { message: strin
  * The dialog's own callout for a failed confirm (Roll back and Retry draw it identically): the routine note's shape
  * (icon + tinted panel, `rounded-md border p-3`) in the danger role, inset above the footer.
  */
-export const DIALOG_ERROR_CLASS = 't-meta flex items-start gap-2 break-words rounded-md border border-danger-line bg-danger-tint p-3 text-danger';
+export const DIALOG_ERROR_CLASS = 't-meta flex items-start gap-2 break-words rounded-md border border-danger-line bg-danger-tint p-3 text-fg';
 
 /**
  * The sentence for a failed request: `prefix`, then the server's own reason when it sent one ("Failed to change version: <reason>").

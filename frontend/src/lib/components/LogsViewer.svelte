@@ -2960,7 +2960,7 @@
 					     filter the pill row below applies — one control, two
 					     entry points, not a second filter mechanism. The one hue
 					     this header spends: error is a mark that needs a person,
-					     so it alone is `text-danger`. -->
+					     so it alone is `text-fg`. -->
 					<!-- LOGOPEN r8 (coordinator): the error count is stated once, by
 					     the histogram's lead number 60px below. The rollup is the
 					     connection state alone. -->
@@ -3557,7 +3557,7 @@
 									>
 									<span
 										class="{parsed.level === 'error'
-											? 'text-danger'
+											? 'text-fg'
 											: parsed.level === 'warn'
 												? 'text-fg-muted'
 												: 'text-fg-subtle'}"
@@ -3618,7 +3618,7 @@
 												<dt class="t-code-sm truncate text-fg-subtle">{field.key}</dt>
 												<dd
 													class="t-code-sm min-w-0 truncate {tone === 'danger'
-														? 'text-danger'
+														? 'text-fg'
 														: 'text-fg'}"
 													title={field.key === 'pod' ? field.value : undefined}
 												>
@@ -3808,7 +3808,7 @@
 											<dt class="t-code-sm h-4 truncate leading-4 text-fg-subtle">{field.key}</dt>
 											<dd
 												class="t-code-sm h-4 min-w-0 truncate leading-4 {tone === 'danger'
-													? 'text-danger'
+													? 'text-fg'
 													: 'text-fg'}"
 											>
 												{field.value}
@@ -3886,7 +3886,7 @@
 									{/if}
 									<span
 										class="mx-1 w-12 shrink-0 sm:mx-2 {parsed.level === 'error'
-											? 'text-danger'
+											? 'text-fg'
 											: parsed.level === 'warn'
 												? 'text-fg-muted'
 												: 'text-fg-subtle'}"

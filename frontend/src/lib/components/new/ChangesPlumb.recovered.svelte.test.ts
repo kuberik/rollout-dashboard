@@ -29,9 +29,9 @@ describe('ChangesPlumb: the failed marks', () => {
 		const word = (k: string) => c.querySelector(`[data-key="${k}"] .plb-word > span:last-child`)!;
 		expect(word('rec').textContent).toBe('Failed');
 		expect(word('rec').className).toContain('text-fg-muted');
-		expect(word('rec').className).not.toContain('text-danger');
+		expect(word('rec').className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(word('live').textContent).toBe('Failing');
-		expect(word('live').className).toContain('text-danger');
+		expect(word('live').className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 	/* ship-feeds 2026-11-30: the per-service list (a third nesting level) is gone from the index; the row names its worst service and counts the rest,
 	   the change page lists them. A healthy change is the done dot and "Deployed", never the checking clock. */

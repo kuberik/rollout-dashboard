@@ -79,13 +79,13 @@ describe('History: the outcome word follows failing vs failed', { timeout: 30_00
 		open('catalog-api');
 		const el = await headOutcome();
 		await waitFor(() => expect(el.className).toContain('text-fg-muted'), { timeout: 10_000 });
-		expect(el.className).not.toContain('text-danger');
+		expect(el.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 	test('a head deploy whose check is failing now keeps danger ink', async () => {
 		open('orders-hub');
 		const el = await headOutcome();
 		await new Promise((r) => setTimeout(r, 1000));
-		expect(el.className).toContain('text-danger');
+		expect(el.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 });
 
@@ -100,11 +100,11 @@ describe('History: the Deploys rollup failed count follows failing vs failed', {
 	};
 	test('a recovered head deploy: the count is not in danger ink', async () => {
 		open('catalog-api');
-		expect((await count()).querySelector('.text-danger')).toBeNull();
+		expect((await count()).querySelector('.text-fg')).toBeNull();
 	});
 	test('a head deploy failing now: the count is in danger ink', async () => {
 		open('orders-hub');
-		expect((await count()).querySelector('.text-danger')).not.toBeNull();
+		expect((await count()).querySelector('.text-fg')).not.toBeNull();
 	});
 });
 

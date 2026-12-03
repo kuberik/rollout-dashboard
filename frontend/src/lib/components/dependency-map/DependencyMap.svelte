@@ -553,7 +553,9 @@
 	.dm-chip :global(.dm-chip-mark) {
 		flex: none;
 	}
+	/* neutral ink (2026-12-03): the pill keeps its tint and its mark's colour; the range text is plain ink */
 	.dm-chip-text {
+		color: var(--k-fg);
 		font-family: var(--font-mono);
 		font-variant-ligatures: none;
 		font-size: 15px;

@@ -1086,7 +1086,7 @@ textarea {
 	.btn-danger {
 		background-color: var(--k-surface);
 		border-color: var(--k-danger-line);
-		color: var(--k-danger-fg);
+		color: var(--k-fg); /* neutral ink 2026-12-03: the danger line carries the signal */
 	}
 
 	.btn-danger:hover {
@@ -2238,7 +2238,7 @@ html.dark dialog::backdrop {
 }
 .alert-chip-error {
 	background-color: var(--k-danger-tint);
-	color: var(--k-danger-fg);
+	color: var(--k-fg);
 }
 
 

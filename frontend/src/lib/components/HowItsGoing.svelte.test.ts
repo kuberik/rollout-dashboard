@@ -191,8 +191,8 @@ describe('HowItsGoing: the same dt/dd shape across all four scopes', () => {
 				furthestBehind: { entry: null, title: 'nothing behind' }
 			}
 		});
-		// `text-green-700` → `text-success`, the semantic status utility.
-		const dash = container.querySelector('.t-heading.text-success');
+		// `text-green-700` → `text-fg-muted`, the semantic status utility.
+		const dash = container.querySelector('.t-heading.text-fg-muted');
 		expect(dash?.textContent?.trim()).toBe('—');
 	});
 
@@ -207,10 +207,10 @@ describe('HowItsGoing: the same dt/dd shape across all four scopes', () => {
 				failed: { count: 2, title: 'two failed' }
 			}
 		});
-		// envdetail-12 EW7: the figure is ink (a count never takes a hue); the hue is the mark's, `text-danger` on the icon.
+		// envdetail-12 EW7: the figure is ink (a count never takes a hue); the hue is the mark's, `text-fg` on the icon.
 		const figure = container.querySelector('dd[title="two failed"]');
-		expect(figure?.className).toContain('text-fg');
-		expect(figure?.className).not.toContain('text-danger');
+		expect(figure?.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
+		expect(figure?.className).not.toContain('text-fg-subtle');
 		expect(figure?.textContent?.trim()).toBe('2');
 		expect(container.querySelector('svg.text-danger')).not.toBeNull();
 	});

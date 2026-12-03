@@ -156,7 +156,7 @@
 		<span class="stg-mark" aria-hidden="true">{@render mark(p)}</span>
 		<span class="stg-txt flex min-w-0 flex-col">
 			<span class="stg-name flex min-w-0 items-center gap-2 {p.state === 'notreached' ? 'text-fg-muted' : 'text-fg'}">{#if withApp}<AppGlyph name={p.app} size={20} class="shrink-0" /><span>{p.app}</span>{#if p.name !== p.tier && p.name !== 'production'}<span class="t-meta text-fg-subtle">{p.name}</span>{/if}{:else}<span>{p.name}</span>{/if}</span>
-			<span class="stg-l2 {p.state === 'deployed' && !p.ahead ? 'text-success' : placeInk(p)}" title={p.word + (tail ? ' ' + tail : '')}>{#if p.cause}<CauseText parts={p.cause} />{:else}{p.word}{/if}{#if tail}{' '}<span class="stg-build whitespace-nowrap text-fg-muted">{tail}</span>{/if}</span>
+			<span class="stg-l2 {p.state === 'deployed' && !p.ahead ? 'text-fg-muted' : placeInk(p)}" title={p.word + (tail ? ' ' + tail : '')}>{#if p.cause}<CauseText parts={p.cause} />{:else}{p.word}{/if}{#if tail}{' '}<span class="stg-build whitespace-nowrap text-fg-muted">{tail}</span>{/if}</span>
 		</span>
 	</a>
 {/snippet}

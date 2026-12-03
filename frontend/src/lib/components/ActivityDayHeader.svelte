@@ -44,7 +44,7 @@
 		></span>
 	</span>
 	<span class="t-meta shrink-0 tabular-nums text-fg-subtle"
-		>{count} deploy{count === 1 ? '' : 's'}{#if failed}<span class={open > 0 ? 'text-danger' : ''} data-failed-open={open > 0 ? 'true' : 'false'}
+		>{count} deploy{count === 1 ? '' : 's'}{#if failed}<span class={open > 0 ? 'text-fg' : ''} data-failed-open={open > 0 ? 'true' : 'false'}
 			>{' · '}{failed} failed{#if open === 0}{' · resolved'}{/if}</span
 		>{/if}</span
 	>

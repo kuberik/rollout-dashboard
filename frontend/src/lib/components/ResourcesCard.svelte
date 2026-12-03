@@ -253,10 +253,10 @@
 	);
 	const headerIconClass = $derived(
 		failedCount > 0
-			? 'text-danger'
+			? 'text-fg'
 			: notReadyResources.length > 0 || fluxDisagrees
-				? 'text-progress'
-				: 'text-success'
+				? 'text-fg-muted'
+				: 'text-fg-muted'
 	);
 
 	// getPodStatusColor/getPodStatusLabel moved into DeploymentChildren.svelte
@@ -313,7 +313,7 @@
 			</div>
 			{#if replicas}
 				<span
-					class="t-ui-sm shrink-0 tabular-nums {replicas.ready === replicas.total && replicas.total > 0 ? 'text-success' : replicas.ready < replicas.total ? 'text-progress' : 'text-fg-subtle'}"
+					class="t-ui-sm shrink-0 tabular-nums {replicas.ready === replicas.total && replicas.total > 0 ? 'text-fg-muted' : replicas.ready < replicas.total ? 'text-fg-muted' : 'text-fg-subtle'}"
 					title="{replicas.ready}/{replicas.total} pods"
 				>
 					{replicas.ready}/{replicas.total}
@@ -322,8 +322,8 @@
 			{/if}
 			{#if isFailing || isReconciling}
 			<span class="chip t-label shrink-0
-				{isFailing ? 'border-danger-line text-danger'
-				: 'border-progress-line text-progress'}">
+				{isFailing ? 'border-danger-line text-fg'
+				: 'border-progress-line text-fg-muted'}">
 				{resourceStatusWord(resource.status)}
 			</span>
 			{/if}
@@ -388,8 +388,8 @@
 			</div>
 			{#if isFailing || isReconciling}
 			<span class="chip t-label shrink-0
-				{isFailing ? 'border-danger-line text-danger'
-				: 'border-progress-line text-progress'}">
+				{isFailing ? 'border-danger-line text-fg'
+				: 'border-progress-line text-fg-muted'}">
 				{resourceStatusWord(resource.status)}
 			</span>
 			{/if}
@@ -411,12 +411,12 @@
 			<div class="border-t border-line-subtle bg-subtle">
 				{#each urls as url}
 					<div class="flex items-center gap-2 py-1.5 pl-9 pr-4">
-						<ArrowUpRightFromSquareOutline class="h-3 w-3 flex-shrink-0 text-accent-text" />
+						<ArrowUpRightFromSquareOutline class="h-3 w-3 flex-shrink-0 text-fg" />
 						<a
 							href={url}
 							target="_blank"
 							rel="noopener noreferrer"
-							class="t-meta truncate text-accent-text hover:underline"
+							class="t-meta truncate text-fg hover:underline"
 						>{url}</a>
 					</div>
 				{/each}
@@ -454,8 +454,8 @@
 		</div>
 		{#if isFailing || isReconciling}
 		<span class="chip t-label shrink-0
-			{isFailing ? 'border-danger-line text-danger'
-			: 'border-progress-line text-progress'}">
+			{isFailing ? 'border-danger-line text-fg'
+			: 'border-progress-line text-fg-muted'}">
 			{resourceStatusWord(resource.status)}
 		</span>
 		{/if}
@@ -472,24 +472,24 @@
 		{#snippet rollup()}
 			{#if failedCount > 0}
 				{@const reconcilingCount = notReadyResources.filter((r) => r.status === 'Reconciling').length}
-				<span class="t-ui-sm text-danger">
+				<span class="t-ui-sm text-fg">
 					{failedCount} failed{reconcilingCount > 0 ? ` · ${reconcilingCount} reconciling` : ''}
 				</span>
 			{:else if notReadyResources.length > 0 || unreadyHelm.length > 0}
-				<span class="t-ui-sm text-progress">{notReadyResources.length + (notReadyResources.length === 0 ? unreadyHelm.length : 0)} not ready</span>
+				<span class="t-ui-sm text-fg-muted">{notReadyResources.length + (notReadyResources.length === 0 ? unreadyHelm.length : 0)} not ready</span>
 			{:else if fluxDisagrees}
 				<!-- ⛔ EVERY RESOURCE THIS CARD KNOWS ABOUT LOOKS READY, AND FLUX
 				     STILL SAYS OTHERWISE. Named, not silenced — see
 				     `unreadyKustomizations`'s own note above. -->
 				{@const msg = unreadyKustomizations[0]?.status?.conditions?.find((c) => c.type === 'Ready')?.message}
 				<span
-					class="t-ui-sm text-progress"
+					class="t-ui-sm text-fg-muted"
 					title={msg ?? 'Flux has not marked this Kustomization Ready'}
 				>
 					Flux reports issues
 				</span>
 			{:else}
-				<span class="t-ui-sm text-success">{allManagedResources.length}/{allManagedResources.length} ready</span>
+				<span class="t-ui-sm text-fg-muted">{allManagedResources.length}/{allManagedResources.length} ready</span>
 			{/if}
 		{/snippet}
 		<div class="divide-y divide-line-subtle">
@@ -550,7 +550,7 @@
 						<span class="t-code-sm min-w-0 flex-1 truncate text-fg" title="{g.view.name} (HelmRelease)">{g.view.name}</span>
 						{#if g.view.word === 'Pending'}
 							<!-- the same amber outlined chip as a reconciling resource row above, so one card spells pending one way -->
-							<span class="chip t-label shrink-0 border-progress-line text-progress">{g.view.word}</span>
+							<span class="chip t-label shrink-0 border-progress-line text-fg-muted">{g.view.word}</span>
 						{:else}
 							<Chip role={helmChip[g.view.word]} label={g.view.word} dot={false} />
 						{/if}
@@ -571,7 +571,7 @@
 					{/if}
 				</div>
 				{#if g.resources.length === 0}
-					<p class="border-t border-line-subtle px-4 py-3 t-meta {helmNotes[g.key]?.error ? 'text-danger' : 'text-fg-subtle'}" data-testid="helm-group-empty">
+					<p class="border-t border-line-subtle px-4 py-3 t-meta {helmNotes[g.key]?.error ? 'text-fg' : 'text-fg-subtle'}" data-testid="helm-group-empty">
 						{helmEmptyLine(helmNotes[g.key])}
 					</p>
 				{:else}

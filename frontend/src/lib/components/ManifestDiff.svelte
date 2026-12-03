@@ -91,7 +91,7 @@
 					<span class="md-no md-no-new text-fg-subtle" aria-hidden="true">{r.newNo ?? ''}</span>
 					<span class="md-code {r.kind === 'context' ? 'text-fg-muted' : 'text-fg'}"
 						><span class="sr-only">{KIND_WORD[r.kind]} line {r.no}: </span><span
-							class={r.kind === 'add' ? 'text-success' : r.kind === 'del' ? 'text-danger' : ''}
+							class={r.kind === 'add' ? 'text-fg-muted' : r.kind === 'del' ? 'text-fg' : ''}
 							aria-hidden="true">{MARKER[r.kind]}</span
 						>{' '}{#each segments(r) as seg, k (k)}{#if seg.mark}<mark
 									class="md-mark rounded-xs text-fg {r.kind === 'add'

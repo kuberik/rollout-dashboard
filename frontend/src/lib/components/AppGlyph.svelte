@@ -43,10 +43,12 @@
 	const RADIUS: Record<Size, number> = { 16: 4, 20: 6, 24: 6, 32: 8 };
 </script>
 
+<!-- data-ink="glyph": the e2e ink census exempts an app glyph (identity colour, never state) -->
 <span
 	class="app-glyph id{hueIdx} inline-flex shrink-0 items-center justify-center select-none {className}"
 	style="width: {size}px; height: {size}px; border-radius: {RADIUS[size]}px; font-size: {FONT[size]}px; letter-spacing: {TRACK[size]}; font-weight: {WEIGHT[size]}; padding-right: {TRACK[size] === '0' ? '0' : TRACK[size].slice(1)}"
 	aria-hidden="true"
+	data-ink="glyph"
 	data-app-hue={id.hue}
 	data-pending={monogram === null ? '' : undefined}>{monogram ?? ''}</span
 >

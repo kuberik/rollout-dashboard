@@ -125,7 +125,7 @@
 					<span class="st-node mp-dot {xsCls(n.state, n.recovered)}" aria-hidden="true"></span>
 				{:else}
 					<span class="mp-disc {n.state === 'approval' ? 'mp-ask' : ''}" aria-hidden="true"><StepDisc state={n.state} tint={smTint(n.state)} class="h-full w-full" /></span>
-					{#if n.label}<span class="mp-name {lit && FRONTIER.has(n.state) ? 't-ui-sm text-fg' : 't-meta text-fg-subtle'} {n.state === 'failed' && lit ? 'text-danger' : ''}" title={n.label}>{n.label}</span>{/if}
+					{#if n.label}<span class="mp-name {lit && FRONTIER.has(n.state) ? 't-ui-sm text-fg' : 't-meta text-fg-subtle'} {n.state === 'failed' && lit ? 'text-fg' : ''}" title={n.label}>{n.label}</span>{/if}
 				{/if}
 			</li>
 		{/if}

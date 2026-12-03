@@ -19,6 +19,6 @@ describe('a failed Retry reads one way', () => {
 
 describe('the dialog error callout', () => {
 	test('is the routine note shape in the danger role', () => {
-		for (const c of ['rounded-md', 'border', 'p-3', 'flex', 'items-start', 'border-danger-line', 'bg-danger-tint', 'text-danger']) expect(DIALOG_ERROR_CLASS.split(' ')).toContain(c);
+		for (const c of ['rounded-md', 'border', 'p-3', 'flex', 'items-start', 'border-danger-line', 'bg-danger-tint', 'text-fg']) expect(DIALOG_ERROR_CLASS.split(' ')).toContain(c);
 	});
 });

@@ -1297,7 +1297,7 @@ dialog[role='dialog'][aria-modal='true'] {
 }
 /* the phone failure line is ONE line (the row opens for the rest) */
 .ch-fcl-1 .line-clamp-2 { -webkit-line-clamp: 1; }
-.ch-yours { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--k-held-line); border-radius: 4px; background: transparent; color: var(--k-held-fg); font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; flex: none; }
+.ch-yours { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--k-held-line); border-radius: 4px; background: transparent; color: var(--k-fg); font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; flex: none; }
 .ch-rest { display: block; width: 6px; height: 6px; border-radius: 9999px; background: var(--k-fg-subtle); }
 /* an in-row text link keeps a 44px tap box on a phone without growing the line */
 .ch-tap { position: relative; }

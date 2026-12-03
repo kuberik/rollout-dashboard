@@ -23,8 +23,8 @@
 		{:else if tile.mark === 'approval'}<StatusMark state="approval" tone="neutral" />
 		{:else}<StatusMark state={tile.mark} recovered={tile.markRecovered} />{/if}
 	</span>
-	<span class="et-lead {hueInk(tile.lead.ink)}" data-truth="state-lead">{tile.lead.text}{#if tile.lead.you}{' '}<span class="text-held">({tile.lead.you})</span>{/if}</span>
-	{#if tile.parts.length}<span class="et-rest">{#each tile.parts as p, i (i)}{#if i}<span aria-hidden="true">{' · '}</span>{/if}{p.text}{#if p.you}{' '}<span class="text-held">({p.you})</span>{/if}{/each}</span>{/if}
+	<span class="et-lead {hueInk(tile.lead.ink)}" data-truth="state-lead">{tile.lead.text}{#if tile.lead.you}{' '}<span class="text-fg">({tile.lead.you})</span>{/if}</span>
+	{#if tile.parts.length}<span class="et-rest">{#each tile.parts as p, i (i)}{#if i}<span aria-hidden="true">{' · '}</span>{/if}{p.text}{#if p.you}{' '}<span class="text-fg">({p.you})</span>{/if}{/each}</span>{/if}
 </p>
 
 <div class="et-bar" class:ok={tile.calm} role="img" aria-label={tile.label}>

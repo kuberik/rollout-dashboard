@@ -102,7 +102,7 @@ export function getBakeStatusColor(
  * raw `amber-700`/`amber-300` pair of its own — one value, one place it
  * can drift from `AlertPanel`'s.
  */
-export const STUCK_INK = 'text-amber-700 dark:text-amber-300';
+export const STUCK_INK = 'text-fg'; // neutral ink (2026-12-03): the stuck mark carries the amber, the word does not
 
 // Shared translation from the Rollouts-list statusKey vocabulary
 // (succeeded|failed|active|pending) to the bakeStatus values the

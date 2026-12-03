@@ -31,9 +31,9 @@ describe('Facia failure lead ink', () => {
 		const el = lead('search-indexer');
 		expect(el?.textContent).toMatch(/HighLatency|alerts/i);
 		expect(el!.className).toContain('text-fg-muted');
-		expect(el!.className).not.toContain('text-danger');
+		expect(el!.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 	it('a check failing now: danger ink', () => {
-		expect(lead('orders-hub')!.className).toContain('text-danger');
+		expect(lead('orders-hub')!.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 });

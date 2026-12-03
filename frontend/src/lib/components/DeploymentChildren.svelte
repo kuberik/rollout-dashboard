@@ -60,9 +60,9 @@
 	function getPodStatusColor(phase: string, ready: boolean, terminating: boolean): string {
 		if (terminating) return 'text-fg-subtle';
 		if (phase === 'Running' && ready) return 'text-fg-subtle';
-		if (phase === 'Running' && !ready) return 'text-progress';
-		if (phase === 'Pending') return 'text-progress';
-		if (phase === 'Failed') return 'text-danger';
+		if (phase === 'Running' && !ready) return 'text-fg-muted';
+		if (phase === 'Pending') return 'text-fg-muted';
+		if (phase === 'Failed') return 'text-fg';
 		if (phase === 'Succeeded') return 'text-fg-subtle';
 		return 'text-fg-subtle';
 	}
@@ -83,7 +83,7 @@
 			<StatusSpinner size="4" color="gray" /> Loading...
 		</div>
 	{:else if childrenQuery.isError}
-		<p class="t-meta px-4 py-2 text-danger">Failed to load</p>
+		<p class="t-meta px-4 py-2 text-fg">Failed to load</p>
 	{:else}
 		{#each replicaSets as rs}
 			<!-- ReplicaSet row -->
@@ -115,7 +115,7 @@
 				<span
 					class="t-meta shrink-0 tabular-nums {rs.readyReplicas === rs.desiredReplicas
 						? 'text-fg-muted'
-						: 'text-progress'}"
+						: 'text-fg-muted'}"
 				>
 					{rs.readyReplicas}/{rs.desiredReplicas}
 					<span class="text-fg-subtle">pods</span>

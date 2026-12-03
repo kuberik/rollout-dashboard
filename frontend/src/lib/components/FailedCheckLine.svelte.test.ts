@@ -22,24 +22,24 @@ describe('FailedCheckLine', () => {
 	test('the live/open failure (danger=true) renders the glyph and check name in danger ink', () => {
 		const { container } = render(FailedCheckLine, { check, danger: true });
 		const line = container.querySelector('.t-meta');
-		expect(line?.className).toContain('text-danger');
+		expect(line?.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(line?.className).not.toContain('text-fg-muted');
 		const nameSpan = [...container.querySelectorAll('span')].find(
 			(s) => s.textContent === `${check.name}:`
 		);
-		expect(nameSpan?.className).toContain('text-danger');
+		expect(nameSpan?.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 
 	test('a past, resolved failure (danger=false) renders the SAME shape, muted as a whole', () => {
 		const { container } = render(FailedCheckLine, { check, danger: false });
 		const line = container.querySelector('.t-meta');
 		expect(line?.className).toContain('text-fg-muted');
-		expect(line?.className).not.toContain('text-danger');
+		expect(line?.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		const nameSpan = [...container.querySelectorAll('span')].find(
 			(s) => s.textContent === `${check.name}:`
 		);
 		expect(nameSpan?.className).toContain('text-fg-muted');
-		expect(nameSpan?.className).not.toContain('text-danger');
+		expect(nameSpan?.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 
 	test('the glyph, the check name and the message all still render when muted — same shape, not fewer facts', () => {

@@ -327,7 +327,7 @@
 			<p class="t-meta text-fg-subtle">{pinnedByLine}</p>
 		{/if}
 		{#if !isDashboardManaging}
-			<p class="t-meta text-held">
+			<p class="t-meta text-fg">
 				The dashboard is not managing the wantedVersion field. Clearing may conflict with other
 				controllers.
 			</p>

@@ -14,12 +14,12 @@ describe('ActivityDayHeader', () => {
 		const open = render(ActivityDayHeader, { props: { label: 'Today', count: 3, busiest: 3, failed: 1, open: 1 } });
 		const o = open.container.querySelector('[data-failed-open]')!;
 		expect(o.getAttribute('data-failed-open')).toBe('true');
-		expect(o.className).toContain('text-danger');
+		expect(o.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(o.textContent).not.toContain('resolved');
 		const resolved = render(ActivityDayHeader, { props: { label: 'Yesterday', count: 3, busiest: 3, failed: 1, open: 0 } });
 		const r = resolved.container.querySelector('[data-failed-open]')!;
 		expect(r.getAttribute('data-failed-open')).toBe('false');
-		expect(r.className).not.toContain('text-danger');
+		expect(r.className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(r.textContent).toContain('1 failed · resolved');
 	});
 	it('no failure, no failure clause; one deploy is singular', () => {

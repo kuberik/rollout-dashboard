@@ -564,11 +564,11 @@
 	 */
 	function pillClasses(status: NodeStatus): string {
 		return {
-			done: 'border-success-line text-success',
-			running: 'border-active-line text-active',
-			paused: 'border-progress-line text-progress',
-			held: 'border-held-line text-held',
-			failed: 'border-danger-line text-danger',
+			done: 'border-success-line text-fg-muted',
+			running: 'border-active-line text-fg-muted',
+			paused: 'border-progress-line text-fg-muted',
+			held: 'border-held-line text-fg',
+			failed: 'border-danger-line text-fg',
 			pending: 'border-line text-fg-subtle'
 		}[status];
 	}
@@ -672,11 +672,11 @@
 	);
 
 	function testIconColor(phase: string): string {
-		if (phase === 'Succeeded') return 'text-success';
-		if (phase === 'Failed') return 'text-danger';
+		if (phase === 'Succeeded') return 'text-fg-muted';
+		if (phase === 'Failed') return 'text-fg';
 		if (phase === 'Cancelled') return 'text-fg-subtle';
 		if (phase === 'Skipped') return 'text-fg-subtle';
-		if (phase === 'Pending') return 'text-progress';
+		if (phase === 'Pending') return 'text-fg-muted';
 		return 'text-fg-subtle';
 	}
 
@@ -780,7 +780,7 @@
 		>
 			<span aria-hidden="true" class="dpc-bar absolute inset-y-0 left-0 w-0.5 {leftEdgeAccent(node.status, isSelected)}"></span>
 			<span class="relative z-[1] inline-flex">{#key node.status}<PipeMark state={markOf(node)} label={node.statusLabel} pop={popIds.has(node.id)} />{/key}</span>
-			<span class="t-body min-w-0 flex-1 {node.status === 'failed' ? 'text-danger' : 'text-fg'}" data-step-label
+			<span class="t-body min-w-0 flex-1 {node.status === 'failed' ? 'text-fg' : 'text-fg'}" data-step-label
 				>{node.shortLabel}{#if node.weight}<span class="t-meta text-fg-subtle">{' · '}{node.weight.label}</span>{:else if node.detail}<span class="t-meta text-fg-subtle">{' · '}{node.detail}</span>{/if}</span
 			>
 		</button>
@@ -813,7 +813,7 @@
 						>{test.metadata.name}{#if retryCount > 0}<span class="text-fg-subtle tabular-nums">{' · '}{retryCount} {retryCount === 1 ? 'retry' : 'retries'}</span>{/if}</span
 					>
 					{#if phase === 'Failed'}
-						<a href={href(`/rollouts/${cluster}/${namespace}/${name}/logs?tab=tests`)} class="t-ui-sm inline-flex items-center gap-0.5 text-accent-text hover:underline"
+						<a href={href(`/rollouts/${cluster}/${namespace}/${name}/logs?tab=tests`)} class="t-ui-sm inline-flex items-center gap-0.5 text-fg hover:underline"
 							>Logs<ArrowUpRightFromSquareOutline class="h-3 w-3" /></a
 						>
 					{/if}
@@ -825,7 +825,7 @@
 							rel="noopener noreferrer"
 							title={link.vendor ? `${link.label} in ${link.vendor}` : link.label}
 							aria-label={link.vendor ? `${link.label} in ${link.vendor}` : undefined}
-							class="t-ui-sm inline-flex items-center gap-1 text-accent-text hover:underline"
+							class="t-ui-sm inline-flex items-center gap-1 text-fg hover:underline"
 						>
 							<Mark class="h-3 w-3 shrink-0" />{link.label}<ArrowUpRightFromSquareOutline class="h-3 w-3" />
 						</a>
@@ -946,7 +946,7 @@
 				{/if}
 			{/if}
 			{#if sd.isLastStep && sd.hasTests}
-				<p class="t-meta flex items-center gap-1.5 text-warning">
+				<p class="t-meta flex items-center gap-1.5 text-fg">
 					<ExclamationCircleSolid class="h-4 w-4 shrink-0" />
 					Tests on the last step do not run.
 				</p>
@@ -1174,7 +1174,7 @@
 						data-step-state={node.status}
 					>
 						<span class="relative z-[1] inline-flex">{#key node.status}<PipeMark state={markOf(node)} pop={popIds.has(node.id)} />{/key}</span>
-						<span class="t-meta whitespace-nowrap {node.status === 'failed' ? 'text-danger' : isSelected ? 'text-fg' : 'text-fg-muted'}" data-step-label>{node.kind === 'stage' && node.weight ? node.weight.label : node.shortLabel}</span>
+						<span class="t-meta whitespace-nowrap {node.status === 'failed' ? 'text-fg' : isSelected ? 'text-fg' : 'text-fg-muted'}" data-step-label>{node.kind === 'stage' && node.weight ? node.weight.label : node.shortLabel}</span>
 					</button>
 				</li>
 			{/each}

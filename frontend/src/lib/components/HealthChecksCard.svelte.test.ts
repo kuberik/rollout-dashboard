@@ -53,7 +53,7 @@ describe('HealthChecksCard — one status grammar', () => {
 		expect(stateMarks()).toHaveLength(0);
 		const word = failingWord();
 		expect(word).not.toBeUndefined();
-		expect(word!.className).toContain('text-danger');
+		expect(word!.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 		expect(word!.textContent).toBe('Failing');
 	});
 
@@ -79,7 +79,7 @@ describe('HealthChecksCard — one status grammar', () => {
 		});
 		const sub = document.querySelector('[data-testid="hc-sub"]')!;
 		expect(sub.textContent).toBe('Pending');
-		expect(sub.className).toContain('text-progress');
+		expect(sub.className).toContain('text-fg-muted');
 	});
 
 	test('a pending row never prints the controller message as a verdict (batch4 #6)', () => {
@@ -253,9 +253,9 @@ describe('state words and rollup ink', () => {
 		});
 		const parts = Array.from(document.querySelectorAll('span')).filter((s) => /^\d+ (failing|pending|healthy)$/.test(s.textContent ?? '') && s.children.length === 0);
 		const ink = Object.fromEntries(parts.map((s) => [s.textContent!.split(' ')[1], s.className]));
-		expect(ink.failing).toContain('text-danger');
-		expect(ink.pending).not.toContain('text-danger');
-		expect(ink.healthy).not.toContain('text-danger');
+		expect(ink.failing).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
+		expect(ink.pending).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
+		expect(ink.healthy).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 	test('no pending mark spins on load: the pending check is the still amber clock', () => {
 		render(HealthChecksCard, { props: { healthChecks: [hc('probe', 'Pending')] } });

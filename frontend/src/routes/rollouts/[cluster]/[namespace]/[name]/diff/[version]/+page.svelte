@@ -424,8 +424,8 @@
 	<span class="t-meta shrink-0 tabular-nums">
 		{#if r.state === 'added'}<span class="text-fg-subtle">new </span>{/if}
 		{#if r.state === 'removed'}<span class="text-fg-subtle">removed </span>{/if}
-		{#if r.diff.add > 0}<span class="text-success">+{r.diff.add}</span>{/if}
-		{#if r.diff.del > 0}<span class="text-danger">−{r.diff.del}</span>{/if}
+		{#if r.diff.add > 0}<span class="text-fg-muted">+{r.diff.add}</span>{/if}
+		{#if r.diff.del > 0}<span class="text-fg">−{r.diff.del}</span>{/if}
 	</span>
 {/snippet}
 
@@ -636,8 +636,8 @@
 										<span class="t-ui-sm tabular-nums">
 											{#if r.state === 'added'}<span class="text-fg-subtle">new · </span>{/if}
 											{#if r.state === 'removed'}<span class="text-fg-subtle">removed · </span>{/if}
-											{#if r.diff.add > 0}<span class="text-success">+{r.diff.add}</span>{/if}
-											{#if r.diff.del > 0}<span class="text-danger">−{r.diff.del}</span>{/if}
+											{#if r.diff.add > 0}<span class="text-fg-muted">+{r.diff.add}</span>{/if}
+											{#if r.diff.del > 0}<span class="text-fg">−{r.diff.del}</span>{/if}
 										</span>
 									{/snippet}
 									{#if r.parts.length > 0}

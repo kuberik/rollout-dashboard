@@ -174,6 +174,6 @@ describe('ResourcesCard — HelmRelease group with nothing to list', () => {
 		renderHelm({ 'helmrelease/dev/hello-helm': { error: "Couldn't load what this HelmRelease manages (403)." } });
 		const el = screen.getByTestId('helm-group-empty');
 		expect(el).toHaveTextContent("Couldn't load what this HelmRelease manages (403).");
-		expect(el.className).toContain('text-danger');
+		expect(el.className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 	});
 });

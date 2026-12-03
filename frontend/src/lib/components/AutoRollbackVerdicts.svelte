@@ -29,7 +29,7 @@
 			<CheckGlyph cls={r.cls} class="{r.rollsBack && !would ? 'text-danger' : 'text-fg-subtle'} h-3.5 w-3.5 translate-y-0.5" />
 			<span class="flex min-w-0 flex-wrap items-baseline gap-x-2" title={`${r.type ? `${r.type} ${r.ref}` : r.ref} · ${r.why}`}>
 				<span class="t-code-sm min-w-0 text-fg [overflow-wrap:anywhere]">{shortRef(r.ref)}</span>
-				<span class="t-meta whitespace-nowrap {r.rollsBack && !would ? 'text-danger' : 'text-fg-muted'}" data-testid="verdict-word">{would && r.rollsBack ? 'would roll back' : r.word}</span>
+				<span class="t-meta whitespace-nowrap {r.rollsBack && !would ? 'text-fg' : 'text-fg-muted'}" data-testid="verdict-word">{would && r.rollsBack ? 'would roll back' : r.word}</span>
 				{#if r.short}<span class="t-meta whitespace-nowrap text-fg-subtle" data-testid="verdict-short">{r.short}</span>{/if}
 			</span>
 			{#if r.message}<span class="col-start-2 t-meta text-fg-subtle [overflow-wrap:anywhere]">{r.message}</span>{/if}

@@ -32,7 +32,7 @@
 	const accent = (s: Step) => TONE[toneOfStep(s)].bg;
 	/* the disc is StepDisc's: a hold and a todo step draw the clock (the tray never drew a pause here) */
 	const discState = (s: Step) => (s.state === 'done' ? 'done' : s.state === 'fail' ? 'failed' : s.state === 'active' ? (chk(s) ? 'checking' : 'deploying') : 'todo');
-	const chipTone = (s: Step) => (chk(s) ? 'border-progress-line text-progress' : s.state === 'active' ? 'border-active-line text-active' : 'border-line text-fg-subtle');
+	const chipTone = (s: Step) => (chk(s) ? 'border-progress-line text-fg-muted' : s.state === 'active' ? 'border-active-line text-fg-muted' : 'border-line text-fg-subtle');
 </script>
 
 {#if layout === 'strand'}
@@ -48,7 +48,7 @@
 			<div class="relative flex h-11 items-center gap-3 pl-4 pr-3 {on ? 'bg-selected' : ''}">
 				{#if on}<span aria-hidden="true" class="absolute inset-y-0 left-0 w-0.5 {accent(s)}"></span>{/if}
 				<span class="relative z-10 flex h-6 w-6 shrink-0" data-node><StepDisc state={discState(s)} class="h-6 w-6" /></span>
-				<span class="min-w-0 flex-1 truncate {s.state === 'fail' ? 't-card-title text-danger' : on ? 't-card-title text-fg' : 't-body text-fg-muted'}">{s.name}</span>
+				<span class="min-w-0 flex-1 truncate {s.state === 'fail' ? 't-card-title text-fg' : on ? 't-card-title text-fg' : 't-body text-fg-muted'}">{s.name}</span>
 				{#if chipOf(s)}<span class="chip t-label chip-wide shrink-0 {chipTone(s)}">{chipOf(s)}</span>{/if}
 				<span class="sr-only">{WORD[s.state]}</span>
 			</div>
