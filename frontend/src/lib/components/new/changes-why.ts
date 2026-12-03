@@ -56,6 +56,12 @@ const stopName = (col: string) => (col === 'merged' ? 'released' : col);
 /** the failing check's name without the repo prefix the row already prints ("search-indexer-error-rate" -> "error-rate"); the name itself, never a paraphrase */
 export const checkShort = (check: string | null, repo: string): string | null => (check ? (check.startsWith(`${repo}-`) && check.length > repo.length + 1 ? check.slice(repo.length + 1) : check) : null);
 
+/** "Held by payments-svc" -> "by payments-svc" (the hold names its cause, never a bare app); several rules -> the first "+N" (r3, AD r2 D3/D6) */
+export function heldCause(heldBy: string): string {
+	const parts = heldBy.replace(/^Held by (the )?/, '').split(/, /);
+	return `by ${parts[0]}${parts.length > 1 ? ` +${parts.length - 1}` : ''}`;
+}
+
 /** the row's one word and its cause, from the one word table (app-state-word.ts) */
 export function wordOf(p: Pick<PChange, 'state' | 'col'> & { c: Pick<PChange['c'], 'failure' | 'repo'> }, heldBy: string | null): { word: string; cause: string | null; mark: WhyMark } {
 	const s = p.state;
@@ -69,7 +75,7 @@ export function wordOf(p: Pick<PChange, 'state' | 'col'> & { c: Pick<PChange['c'
 		const n = nextStop(p.col);
 		return { word: STATE_WORD.approval, cause: `${s === 'approval-yours' ? 'your approval' : 'approval'}${n ? ` for ${n}` : ''}`, mark: s };
 	}
-	if (s === 'held') return { word: STATE_WORD.held, cause: heldBy ? heldBy.replace(/^Held by (the )?/, '') : null, mark: 'held' };
+	if (s === 'held') return { word: STATE_WORD.held, cause: heldBy ? heldCause(heldBy) : null, mark: 'held' };
 	const k = stateKeyOf(s);
 	if (k === 'deploying' || k === 'checking') return { word: STATE_WORD[k], cause: null, mark: k };
 	return { word: '', cause: null, mark: 'done' };
@@ -117,8 +123,11 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		/* "no release source" stays exactly what plumbOf says (one source) */
 		const noRel = new Map<string, string>();
 		for (const s of plumb.stops) for (const r of s.rows) if (r.noReleases) noRel.set(r.key, r.noReleases);
-		const mineRows = mineP.filter((p) => p.state !== 'landed' && k(p)).map((p) => ({ ...rowOf(p, hs, false, asks), noReleases: noRel.get(p.c.key) ?? null }));
-		const teamRows = teamP.filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true, asks));
+		const mineRows: WhyRow[] = mineP.filter((p) => p.state !== 'landed' && k(p)).map((p) => ({ ...rowOf(p, hs, false, asks), noReleases: noRel.get(p.c.key) ?? null }));
+		const teamAll = teamP.filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true, asks));
+		/* r3: a team change that waits for YOUR approval is yours to act on (Home lists it under Needs you): it moves to Your changes, author kept */
+		mineRows.push(...teamAll.filter((r) => r.state === 'approval-yours'));
+		const teamRows = teamAll.filter((r) => r.state !== 'approval-yours');
 		const teamStops = stopsOf(teamRows);
 		/* a change that needs YOU leads, then the product's severity order */
 		const stopped = teamRows.filter((r) => STOPPED.has(r.state)).sort((a, b) => Number(b.state === 'approval-yours') - Number(a.state === 'approval-yours') || beadRank(a.state) - beadRank(b.state) || a.since - b.since);

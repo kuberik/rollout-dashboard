@@ -119,7 +119,7 @@
 	<ol class="cw-route">
 		{#each stops.filter((s) => s.rows.length) as s (s.col)}
 			<li class="cw-stop" data-stop={s.col}>
-				<div class="cw-head"><span class="cw-node" aria-hidden="true"></span>{@render tag(s.col)}</div>
+				<div class="cw-head"><span class="cw-node" aria-hidden="true"></span>{@render tag(s.col)}<span class="cw-head-n">{s.rows.length}</span></div>
 				<ul class="cw-rows">{#each s.rows as r (r.key)}{@render line(r, folds)}{/each}</ul>
 			</li>
 		{/each}
@@ -137,7 +137,6 @@
 			<div id="in-flight" data-group="In flight"><Card icon={CodeBranchOutline} title="Your changes" padded={false}>
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-why-rollup>{whyRollup(W.mine.counts)}</span>{/snippet}
 				<div class="cw-cq">
-					{@render strip(W.mine.stops.map((s) => ({ col: s.col, n: s.rows.length })), true)}
 					{#if filtered && !W.mine.counts.flying}
 						<div class="flex items-center justify-between gap-3 border-t border-line px-4 py-3" data-filter-empty>
 							<p class="t-ui text-fg-muted">No change of yours matches this filter.</p>
@@ -149,6 +148,8 @@
 					{@render route(W.mine.stops, true)}
 				</div>
 			</Card></div>
+		</div>
+		<div class="cw-side">
 			{#if W.team.counts.flying}
 				<section id="team" data-section="team" data-group="Team">
 					<Card icon={UsersGroupOutline} title="Team" padded={false}>
@@ -170,8 +171,6 @@
 					</Card>
 				</section>
 			{/if}
-		</div>
-		<div class="cw-side">
 			<section id="landed" data-group="Landed">
 				<Card icon={CheckOutline} title="Landed" padded={false}>
 					{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-rollup>{W.landedToday} yours{#if W.teamLanded.length}{' · '}{W.teamLanded.length} team{/if} today</span>{/snippet}
@@ -209,14 +208,16 @@
 
 	/* the strip: five fixed columns, the env tag over its count. Your changes' is the page's focal object (20/600 counts, the film's title-version
 	   size); the team's is the same drawing one step quieter (16/600) */
-	.cw-strip { list-style: none; margin: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 16px; }
+	/* r3: five columns sized to their tags (never clipped), 24 apart, start-aligned at every width: a compact object, not a KPI band */
+	.cw-strip { list-style: none; margin: 0; display: grid; grid-template-columns: repeat(5, auto); justify-content: start; column-gap: 24px; padding: 16px; }
 	.cw-strip-stop { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 	.cw-strip-n { font-size: 16px; line-height: 20px; font-weight: 600; color: var(--k-fg); font-variant-numeric: tabular-nums; }
 	.cw-strip.focal .cw-strip-n { font-size: 20px; line-height: 24px; }
 	.cw-strip-n.zero { font-weight: 500; color: var(--k-fg-subtle); }
 
 	/* the plumb line under the strip: one hairline down the stops that hold something, the stop named by its tag */
-	.cw-route { list-style: none; margin: 0; padding: 0 0 8px; position: relative; border-top: 1px solid var(--k-line-subtle); }
+	.cw-route { list-style: none; margin: 0; padding: 0 0 8px; position: relative; }
+	.cw-head-n { margin-left: 8px; font-size: 14px; font-weight: 600; color: var(--k-fg); font-variant-numeric: tabular-nums; }
 	.cw-route:empty { display: none; }
 	.cw-route::before { content: ''; position: absolute; left: 23.5px; top: 24px; bottom: 24px; width: 1px; background: var(--k-line); }
 	.cw-head { position: relative; display: flex; align-items: center; min-height: 40px; padding: 12px 16px 4px 44px; }
@@ -270,21 +271,28 @@
 	.cw-fold-sum:hover { color: var(--k-fg); }
 
 	/* a phone: the mark and glyph stay (one row anatomy in every card), the person leaves, the word sits over its cause on the right */
+	/* a narrow card (the side column, a phone): title + age on line one, the word and its cause on line two, repo #ref on line three; the
+	   title gets the full width and a check name never breaks (r3, AD r2 D1/D5) */
 	@container (max-width: 560px) {
-		.cw-strip { gap: 4px; padding: 12px; }
-		.cw-strip :global(.chip) { max-width: 100%; }
+		.cw-strip { justify-content: space-between; column-gap: 8px; padding: 12px 16px; }
 		.cw-route::before { left: 19.5px; }
 		.cw-node { left: 16px; }
 		.cw-head { padding-left: 36px; padding-right: 12px; }
-		.cw-row { grid-template-columns: 16px 20px minmax(0, 1fr) auto; padding: 8px 12px 8px 36px; align-items: start; }
-		.cw-flat .cw-row { padding-left: 12px; }
-		.cw-mark, .cw-glyph { padding-top: 2px; }
-		.cw-cause { max-width: 128px; overflow-wrap: anywhere; }
-		.cw-age { display: none; }
-		.cw-age-m { display: inline; }
-		.cw-person { display: none; }
+		.cw-row { grid-template-columns: 16px 20px minmax(0, 1fr) auto; grid-template-areas: 'mark glyph what age'; padding: 8px 16px 8px 36px; align-items: start; }
+		.cw-flat .cw-row { padding-left: 16px; }
+		.cw-mark { grid-area: mark; padding-top: 2px; }
+		.cw-glyph { grid-area: glyph; }
+		.cw-what { grid-area: what; }
+		.cw-age { grid-area: age; padding-top: 2px; }
+		.cw-state { grid-column: 3 / span 2; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; column-gap: 8px; text-align: left; }
+		.cw-state:empty { display: none; }
+		.cw-cause { max-width: none; overflow-wrap: normal; word-break: keep-all; }
+		.cw-cause::before { content: '·'; margin-right: 8px; }
+		.cw-what { display: contents; }
+		.cw-title { grid-column: 3; grid-row: 1; }
+		.cw-meta { grid-column: 3 / span 2; grid-row: 3; }
 		.cw-svcs-n { min-height: 44px; margin: -14px 0; }
-		.cw-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr) auto; min-height: 44px; }
+		.cw-svc { padding: 4px 16px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr) auto; min-height: 44px; }
 		.cw-svc-age { display: none; }
 	}
 </style>
