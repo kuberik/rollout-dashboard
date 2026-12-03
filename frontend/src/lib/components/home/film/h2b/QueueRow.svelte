@@ -2,7 +2,7 @@
 
 <script lang="ts">
 	/**
-	 * QUEUE ROW (exp/home-h2, ?ask=queue; AD r1: "only the lead acts"). One further ask under the Spotlight as ONE link line:
+	 * QUEUE ROW (exp/home-h2; AD r1: "only the lead acts"). One further ask under the Spotlight as ONE link line:
 	 *   mark · glyph · app · ENV ……… the change (or the failure phrase) · age
 	 * No button: the Spotlight holds the page's one action; a queue row opens its rollout. Ages in one style (bare "12m"). Every word
 	 * neutral; hue on the mark, badge and glyph (§5a). Why not NeedRow: it carries a per-row button and h2 keeps it unchanged.
