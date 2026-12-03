@@ -28,6 +28,7 @@
 	 */
 	import { hueInk } from '$lib/view-models/state-tone';
 	import Card from '$lib/components/Card.svelte';
+	import FailureDetails from '$lib/components/FailureDetails.svelte';
 	import { stagesOf } from '../stages/stages-model';
 	import { approveAct } from '../approvals.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -47,7 +48,7 @@
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
 	import { changeKeyOf, stageKeyOf, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
-	import { classified, statementOf, holdsOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
+	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, film = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** changes-r6 `?opt=film` (needs Luka's OK): the App overview's film header (title / build · state pill), the strip with words and its places count, the Summary without the strip's counts */ film?: boolean } = $props();
 	const lean = $derived(leanOpt || film);
@@ -67,7 +68,8 @@
 	const mine = $derived(isViewer(c.author));
 	const multiApp = $derived(c.apps.length > 1);
 	const fr = $derived(st.kind === 'failed' ? lead?.row?.failure ?? null : null);
-	const check = $derived(fr ? { name: fr.check ?? fr.line, message: fr.check ? (fr.message?.split(/;\s/)[0] ?? undefined) : undefined } : null);
+	const fb = $derived(failureBannerOf(fr as never));
+	const check = $derived(fb?.check ?? null);
 	/* changedetail-8 CD3: the banner is the tab's one cause line + age; the ids and the PR live in the pane's dl (Build / Last healthy / Newer builds) */
 	const failTitle = $derived(st.kind === 'failed' && lead?.row ? `Deployment failed in ${st.title.replace(/^Failing in /, '').replace(/-/g, '\u2011')}\u00a0·\u00a0${ago(lead.at ?? lead.row.failure?.since ?? lead.row.since)}` : st.title);
 	const head = $derived(headFacts(c, lead, scenario));
@@ -121,6 +123,7 @@
 	}));
 </script>
 
+{#snippet failDetails()}{#if fb?.ev}<FailureDetails pool={fb.ev.pool} />{/if}{/snippet}
 {#snippet links()}
 	{#if ext}<a href={ext} target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-link="pr"><GithubSolid class="h-4 w-4" aria-hidden="true" />{c.prHref ? 'Open PR' : 'Open commit'}<span aria-hidden="true">↗</span></a>{/if}
 	{#if checks?.href}<a href={checks.href} target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-link="checks">CI checks<span aria-hidden="true">↗</span></a>{/if}
@@ -166,7 +169,7 @@
 	<div class="mt-6 max-sm:mt-4 empty:hidden" data-statement>
 		{#if st.kind === 'failed' && check}
 			<!-- changedetail-9 CE8: the tab's set and order for a failed deploy: [Retry] [Roll back] + the quiet "Open rollout ›"; r34 S1a: the shared StatementBanner owns the shell and the phone action row -->
-			<StatementBanner severity="failed" title={failTitle} {check} recovered={!!lead?.row?.failure?.recovered}
+			<StatementBanner severity="failed" title={failTitle} {check} observations={fb?.observations} message={fb?.message} footnoteLabel={fb?.ev ? 'Details' : undefined} footnoteBody={fb?.ev ? failDetails : undefined} recovered={!!lead?.row?.failure?.recovered}
 				primary={failActs.primary?.key === 'rollback' && back ? (failActs.primary.disabled ? failActs.primary : { ...failActs.primary, title: `Roll back to ${back}` }) : failActs.primary}
 				secondary={failActs.secondary.map((a) => (a.key === 'rollback' && back && !a.disabled ? { ...a, title: `Roll back to ${back}` } : a))} />
 		{:else if (st.kind === 'waiting' || st.kind === 'held') && lead}
