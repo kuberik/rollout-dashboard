@@ -5,7 +5,8 @@
  *   needs    one row per ask: mark, app, tier, the state word (state-words.ts), the change it is about, how long, the one action
  *   tracks   one row per change of yours in flight (not already an ask): where it is on its app's environments, drawn as stops
  *   fleet    homePage's fleet (trouble elsewhere + the last deploys), unchanged
- * A track's stops: every tier before the change's column is `done`; the column is `here` in the change's state; a change WAITING
+ * A track's stops: every tier before the change's column is `done`; the column is `here` in the change's state (a healthy change resting
+ * there: `here` with the done dot); a change WAITING
  * (approval / held) has reached its column and the gate sits on the connector AFTER it (the film's Progress draws the held gate between
  * staging and prod, not on a place). Tiers after are `next`.
  */
@@ -43,7 +44,9 @@ export function trackOf(tiers: readonly string[], col: string, state: BeadState 
 	const at = col === 'merged' ? -1 : ts.indexOf(col);
 	const waits = WAITS.has(state);
 	const stops: Stop[] = ts.map((tier, i) => {
-		if (i < at || (waits && i === at) || (i === at && state === 'healthy')) return { tier, kind: 'done', mark: 'done' };
+		if (i < at || (waits && i === at)) return { tier, kind: 'done', mark: 'done' };
+		/* healthy where it is, moving on later: that stop is still where the change IS (named, raised), with the done dot */
+		if (i === at && state === 'healthy') return { tier, kind: 'here', mark: 'done' };
 		if (i === at) return { tier, kind: 'here', mark: markOf(state) };
 		return { tier, kind: 'next', mark: 'notreached' };
 	});
