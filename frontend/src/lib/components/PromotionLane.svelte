@@ -193,7 +193,7 @@
 				key: `${n.card.ns}/${n.card.name}`,
 				name: siteName(n),
 				wave: multiWave ? (n.card.wave ?? 1) : null,
-				state: n.state === 'held' && n.card.heldCause === 'person' ? (mine(n) ? 'approval-yours' : 'approval') : SITE_STATE[n.state],
+				state: rolledBackNow(n) ? 'rolledBack' : n.state === 'held' && n.card.heldCause === 'person' ? (mine(n) ? 'approval-yours' : 'approval') : SITE_STATE[n.state],
 				recovered: n.state === 'failed' && !!recovered?.(n),
 				word: siteWord(n),
 				detail: siteDetail(n),

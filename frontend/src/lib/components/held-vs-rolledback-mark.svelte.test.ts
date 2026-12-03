@@ -8,11 +8,15 @@ import { feedMark } from '$lib/view-models/feed-row-state';
 const draw = (state: 'held' | 'rolledBack' | 'stuck') => render(WaveMark, { mark: waveMark([{ state }], 'prod') }).container.querySelector('svg')!;
 
 describe('held vs rolled back mark shapes', () => {
-	it('held is the solid disc; rolled back is a ring badge with a back arrow, never a plain disc', () => {
+	it('held is the pause-bars badge (no state word at 390, so no disc that sits beside checking); rolled back is a ring badge with a back arrow', () => {
 		const held = draw('held');
 		const rb = draw('rolledBack');
 		expect(held.querySelector('[data-rolled-back]')).toBeNull();
-		expect(held.querySelector('path[fill]:not([fill="none"])')).not.toBeNull();
+		expect(held.querySelector('circle[data-held]')).not.toBeNull();
+		expect(held.querySelector('path[stroke]')).not.toBeNull();
+		expect(held.querySelector('path[fill]:not([fill="none"])')).toBeNull();
+		const checking = render(WaveMark, { mark: waveMark([{ state: 'checking' }], 'prod') }).container.querySelector('svg')!;
+		expect(checking.querySelector('circle[data-held]')).toBeNull();
 		expect(rb.querySelector('circle[data-rolled-back]')).not.toBeNull();
 		expect(rb.querySelector('path[fill]:not([fill="none"])')).toBeNull();
 		expect(rb.querySelector('path[stroke]')).not.toBeNull();
@@ -25,14 +29,22 @@ describe('held vs rolled back mark shapes', () => {
 	});
 });
 
-describe('paused is its own shape too', () => {
-	it('paused = ring badge with bars; not the held disc, not the rolled-back arrow', () => {
+describe('paused shares the held pause badge, as StatusMark does; the word differs', () => {
+	it('paused = ring badge with bars; not the rolled-back arrow', () => {
 		const p = render(WaveMark, { mark: waveMark([{ state: 'paused' as never }], 'prod') }).container.querySelector('svg')!;
 		const h = draw('held');
 		const rb = draw('rolledBack');
 		expect(p.getAttribute('data-kinds')).toBe('paused');
 		expect(p.querySelector('circle[data-paused]')).not.toBeNull();
-		expect(p.innerHTML).not.toBe(h.innerHTML);
+		expect(h.querySelector('path[stroke]')!.getAttribute('d')).toBe(p.querySelector('path[stroke]')!.getAttribute('d'));
 		expect(p.innerHTML).not.toBe(rb.innerHTML);
+	});
+});
+
+describe('a mixed wave keeps its pie', () => {
+	it('done + held draws wedges, never a badge over the done slice', () => {
+		const m = render(WaveMark, { mark: waveMark([{ state: 'done' }, { state: 'held' }], 'prod') }).container.querySelector('svg')!;
+		expect(m.querySelector('circle[data-held]')).toBeNull();
+		expect(m.querySelectorAll('path[fill]:not([fill="none"])').length).toBe(2);
 	});
 });

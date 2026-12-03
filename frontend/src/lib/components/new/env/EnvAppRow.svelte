@@ -78,5 +78,5 @@
 	}
 	/* the marks StatusMark does not own: the same 16px circle, a 1px line and a 10px glyph */
 	.own { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-fg-subtle); color: var(--k-fg-muted); }
-	.own-rb { border-color: var(--k-warning-line); color: var(--k-fg); background: var(--k-warning-tint); }
+	.own-rb { border-color: var(--k-warning-line); color: var(--k-warning-fg); background: var(--k-warning-tint); }
 </style>

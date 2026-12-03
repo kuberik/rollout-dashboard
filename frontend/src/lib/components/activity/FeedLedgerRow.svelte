@@ -183,8 +183,6 @@
 	:global(.lc-rows > .flr:first-child) .flr-in { border-top: 0; }
 	.flr-mk { grid-area: mk; display: grid; place-items: center; width: 16px; }
 	.flr-dot { width: 10px; height: 10px; border-radius: 9999px; background: var(--k-fg-disabled); }
-	/* CHECKING in light: the product's darker checking ink, as StatusMark's own light pie (progress-fg, 5.7:1 on white; the solid is 1.7:1) */
-	:global(html:not(.dark)) .flr-mk :global([data-kinds='checking'] path) { fill: var(--k-progress-fg); }
 	.flr-id { grid-area: id; display: flex; align-items: center; gap: 8px; min-width: 0; }
 	.flr-nm { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: -0.004em; color: var(--k-fg); overflow-wrap: anywhere; }
 	.flr-nm:hover { text-decoration: underline; }
