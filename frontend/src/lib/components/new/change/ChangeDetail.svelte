@@ -128,7 +128,7 @@
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
 					<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>
 					{#if mine}<span data-people>yours</span>{:else if byWho}<span class="inline-flex min-w-0 items-center gap-2" data-people><Avatar name={byWho} src={avatarSrc(byWho)} size={24} /><span class="min-w-0 truncate">{byWho}{#if mergedBy}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
-					{#if head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}{#if head.stat?.add != null}<span class="t-code-sm ml-2 tabular-nums" data-diff-stat><span class="text-success">+{head.stat.add}</span>{' '}<span class="text-danger">−{head.stat.del}</span></span>{/if}</span>{/if}
+					{#if head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
 				</div></div>
 				<span class="flex flex-wrap items-center gap-x-4 lg:hidden" data-header-links>
 					{#if ext}<a href={ext} target="_blank" rel="noopener noreferrer" class="nav-link inline-flex min-h-11 items-center max-sm:-my-1" data-link="pr-phone"><GithubSolid class="mr-1.5 h-4 w-4" aria-hidden="true" />{c.prHref ? 'Open PR' : 'Open commit'}<span aria-hidden="true" class="ml-1">↗</span></a>{/if}
@@ -171,8 +171,9 @@
 	<div class="cd-body mt-4"><div class="cd-split" data-layout="aside-fluid" data-layout-reason="the change, its holds and its timings beside its History">
 		<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} class="cd-history min-w-0" />
 		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="What holds this change and what happened to it">
-			<!-- a one-commit change draws no card restating its title (the header names it) -->
-			{#if cm.commits.length > 1}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
+			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
+			     its file count and the checks line live (da72c4d5b dropped them with the card) -->
+			{#if cm.commits.length}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
 			{#if showHold}<HoldingCard {holds} class="cd-hold" />{/if}
 			<Card icon={ChartLineUpOutline} title="Summary" verdict="{ago(c.mergedAt)} since {c.prNumber != null ? 'merge' : 'commit'}" padded={false} class="cd-summary">
 				<dl class="divide-y divide-line-subtle">

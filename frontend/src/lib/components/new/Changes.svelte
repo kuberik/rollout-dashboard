@@ -45,6 +45,7 @@
 
 	const P = $derived(changesPage(hs));
 	const b = $derived(P.banner);
+	const byRepo = $derived(page.url.searchParams.get('opt') === 'byrepo');
 </script>
 
 <svelte:head><title>{pageTitle('Changes')}</title></svelte:head>
@@ -80,6 +81,18 @@
 			{#if P.mine.length || P.rest.length}
 				<div class="flex min-w-0 flex-col gap-3">
 					<ChangesPlumb state={hs} />
+					<!-- changes-r6: main's By repo fold (repo cards: where each repo's change stands, "deploys …", "no release source"), removed by da72c4d5b
+					     as a second drawing of In flight. Back ONLY behind ?opt=byrepo until Luka decides (show before removing). -->
+					{#if byRepo && P.mine.length}
+						<details class="cr-fold" id="by-repo" data-group="By repo">
+							<summary class="btn btn-secondary t-ui-sm">By repo <span class="tabular-nums text-fg-subtle">· {P.mine.length} {P.mine.length === 1 ? 'repo' : 'repos'}</span></summary>
+							<div class="pt-3">
+								<RepoGrid>
+									{#each P.mine as r (r.repo)}<RepoCard model={r.card} href={r.href} />{/each}
+								</RepoGrid>
+							</div>
+						</details>
+					{/if}
 				</div>
 			{:else}
 				<div class="empty" data-list-empty data-github-absence={ab?.kind}>
@@ -111,6 +124,8 @@
 
 <style>
 	section { scroll-margin-top: 16px; }
+	.cr-fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+	.cr-fold > summary::-webkit-details-marker { display: none; }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 </style>

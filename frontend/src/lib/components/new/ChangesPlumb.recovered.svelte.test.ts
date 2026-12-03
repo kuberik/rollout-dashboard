@@ -35,11 +35,32 @@ describe('ChangesPlumb: the failed marks', () => {
 	});
 	/* ship-feeds 2026-11-30: the per-service list (a third nesting level) is gone from the index; the row names its worst service and counts the rest,
 	   the change page lists them. A healthy change is the done dot and "Deployed", never the checking clock. */
-	it('services: the row counts them and names the worst; no nested list', () => {
+	/* changes-r6 (Luka 2026-12-03 "missing stuff"): the list is back as a fold, closed by default; "N services" is its toggle */
+	it('services: the row counts them and names the worst; the list is a closed fold that the count opens', async () => {
 		const c = draw([row('multi', { services: [svc('indexer', true), svc('worker', false)], worst: 'worker' })]);
-		expect(c.querySelector('[data-services-count]')!.textContent).toContain('2 services');
+		const t = c.querySelector<HTMLButtonElement>('button[data-services-count]')!;
+		expect(t.textContent).toContain('2 services');
+		expect(t.getAttribute('aria-expanded')).toBe('false');
 		expect(c.querySelector('[data-key="multi"] [data-worst]')!.textContent).toContain('worker');
-		expect(c.querySelector('.plb-svc, .plb-spread')).toBeNull();
+		expect(c.querySelector('.plb-svc')).toBeNull();
+		t.click();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(t.getAttribute('aria-expanded')).toBe('true');
+		const names = [...c.querySelectorAll('[data-services="multi"] [data-service]')].map((e) => e.getAttribute('data-service'));
+		expect(names.sort()).toEqual(['indexer', 'worker']);
+		expect(c.querySelector('[data-service="worker"] .plb-svc-word')!.textContent).toBe('Failing in prod');
+	});
+	it('an idle service reads "In <tier>" with the done dot, never Checking', async () => {
+		const idle = { app: 'idle', tier: 'dev', state: 'checking' as const, next: null, since: 1, href: null, done: false, idle: true };
+		const c = draw([row('m2', { state: 'checking', col: 'dev', services: [idle, { ...idle, app: 'busy', idle: undefined }] })]);
+		c.querySelector<HTMLButtonElement>('button[data-services-count]')!.click();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(c.querySelector('[data-service="idle"] .plb-svc-word')!.textContent).toBe('In dev');
+		expect(c.querySelector('[data-service="busy"] .plb-svc-word')!.textContent).toBe('Checking in dev');
+	});
+	it('a change whose apps have no release source says so on its line', () => {
+		const c = draw([row('nr', { state: 'healthy', col: 'dev', noReleases: 'No release source' })]);
+		expect(c.querySelector('[data-key="nr"] [data-no-releases]')!.textContent).toContain('no release source');
 	});
 	it('healthy: Deployed with the done dot, not a checking clock', () => {
 		const c = draw([row('ok', { state: 'healthy', col: 'dev' })]);

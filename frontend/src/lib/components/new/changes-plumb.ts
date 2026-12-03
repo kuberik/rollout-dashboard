@@ -7,7 +7,7 @@
  *   chips    one per repo with something in flight (count = its in-flight changes); none selected = every repo
  *   landed   landed today, then the at-rest repos whose newest landing is older (one list, newest first)
  */
-import { ago, NOW, type HomeState } from './data';
+import { ago, NOW, noReleasesApp, type HomeState } from './data';
 import { failedWord } from './state-words';
 import { beadRank } from '$lib/view-models/severity';
 import { inScope } from './derivation-scope';
@@ -26,6 +26,8 @@ export type PlumbRow = {
 	worst: string | null; services: Svc[] | null;
 	/** a failed change whose checks are all OK again: the row's mark is the ring */
 	recovered?: boolean;
+	/** changes-r6 (restored from main's By repo card): every app of the change has no release source, so it stops where it is ("no release source") */
+	noReleases?: string;
 };
 export type PlumbStop = { col: string; rows: PlumbRow[] };
 export type PlumbLanded = { key: string; repo: string; ref: string; title: string; href: string; age: string; at: number };
@@ -51,7 +53,8 @@ function plumbOfRaw(hs: HomeState, repos: readonly string[] | PlumbKeep): Plumb 
 	const rows: PlumbRow[] = flying.filter((p) => keepBy({ repo: p.c.repo, ref: p.ref, title: p.c.title })).map((p) => ({
 		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, state: p.state, col: p.col, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p)),
 		worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null,
-		...(p.state === 'failed' && p.c.failure?.recovered ? { recovered: true } : {})
+		...(p.state === 'failed' && p.c.failure?.recovered ? { recovered: true } : {}),
+		...(p.c.apps.length > 0 && p.c.apps.every((a) => !!noReleasesApp(a)) ? { noReleases: noReleasesApp(p.c.apps[0])!.label } : {})
 	}));
 	const stops = STOPS.map((col) => ({ col, rows: rows.filter((r) => r.col === col).sort((a, b) => SEV(a.state) - SEV(b.state) || a.since - b.since) }));
 

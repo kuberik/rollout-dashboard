@@ -13,7 +13,7 @@
 	 * tab, the state-words vocabulary, FilterChip for the repo filter (multi-select, no "All" chip, selection in ?repo=).
 	 * "Landed" (side) = landed today + the at-rest repos, one list.
 	 */
-	import { RocketOutline, CheckOutline } from 'flowbite-svelte-icons';
+	import { RocketOutline, CheckOutline, ChevronDownOutline } from 'flowbite-svelte-icons';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Card from '$lib/components/Card.svelte';
@@ -24,8 +24,9 @@
 	import { isFiltered, EMPTY_QUERY, type FilterQuery, queryString } from '$lib/components/filter/filter-model';
 	import { parseChangeFilter, changeParams, keepChange, changeEntries, changeDefs, changeText } from './changes-filter';
 	import { stateWord } from './state-words';
-	import type { HomeState } from './data';
+	import { ago, type HomeState } from './data';
 	import { plumbOf, serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
+	import type { Svc } from './change/service-spread';
 
 	let { state: hs }: { state: HomeState } = $props();
 	/* the filter lives in the URL (?q=&repo=). `f` is what the page reads; typing updates it at once and the URL follows (replaceState, focus kept);
@@ -47,6 +48,20 @@
 	const rows = $derived(changeEntries(all));
 	const P = $derived(plumbOf(hs, keepChange(f)));
 	const filtered = $derived(isFiltered(f));
+
+	/* changes-r6 (Luka 2026-12-03 "missing stuff"): the per-service list is back as a fold under its row (closed by default, the row stays two
+	   lines); "N services" is the toggle. ?open=<key or "repo #ref"> opens one on load (main's deep link). */
+	let opened = $state<Record<string, boolean>>({});
+	$effect.pre(() => {
+		const o = page.url.searchParams.get('open');
+		if (!o) return;
+		for (const s of P.stops) for (const r of s.rows) if ((r.key === o || `${r.repo} ${r.ref}` === o) && opened[r.key] === undefined) opened[r.key] = true;
+	});
+	/* an idle service (nothing moving at its stop, not done) only falls back to 'checking': it reads "In <tier>", never "Checking" (spreadOf agrees) */
+	const svcWord = (x: Svc) => (x.idle && x.state === 'checking' ? `In ${x.tier}` : serviceWord(x));
+	const svcInk = (x: Svc) => (x.idle && x.state === 'checking' ? 'text-fg-muted' : x.state === 'failed' && x.recovered ? 'text-fg-muted' : x.done || x.state === 'landed' ? 'text-fg-muted' : toneInk(x.state));
+	const svcMark = (x: Svc) => (x.done || x.state === 'landed' || (x.idle && x.state === 'checking') ? { state: 'newest' as const } : mark(x.state, x.tier, !!x.recovered));
+	const sage = (t: number | null) => (t ? ago(new Date(t).toISOString()) : '');
 
 	const word = (r: PlumbRow): [string, string] => {
 		if (r.col === 'merged' && r.state !== 'failed') return ['Not deployed yet', 'text-fg-muted'];
@@ -99,9 +114,21 @@
 										<span class="plb-glyph"><AppGlyph name={it.repo} size={20} /></span>
 										<a href={it.href} class="plb-title tap-link t-ui text-fg">{it.title}</a>
 										<span class="plb-word"><span class="t-ui-sm {w[1]}">{w[0]}</span></span>
-										<span class="plb-sub t-meta text-fg-subtle"><span class="text-fg-muted">{it.repo}</span> <span class="t-code-sm">{it.ref}</span>{#if sv}<span class="plb-svcs-n" data-services-count title={servicesByUrgency(sv).map((x) => `${x.app} ${serviceWord(x).toLowerCase()}`).join(', ')}>{' · '}{sv.length} services</span>{/if}{#if it.worst}<span class="plb-worst" data-worst>{' · '}{it.worst}</span>{/if}</span>
+										<span class="plb-sub t-meta text-fg-subtle"><span class="text-fg-muted">{it.repo}</span> <span class="t-code-sm">{it.ref}</span>{#if it.worst}<span class="plb-worst" data-worst>{' · '}{it.worst}</span>{/if}{#if it.noReleases}<span class="plb-norel" data-no-releases>{' · '}{it.noReleases.toLowerCase()}</span>{/if}{#if sv}{' · '}<button type="button" class="plb-svcs-n tap-link" data-services-count aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>{sv.length} services<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}</span>
 										<span class="plb-age t-meta tabular-nums text-fg-subtle" title="at this stop">{it.age}</span>
 									</div>
+									{#if sv && opened[it.key]}
+										<ul class="plb-svcs" id="svcs-{it.key}" data-services={it.key}>
+											{#each servicesByUrgency(sv) as x (x.app)}
+												<li class="plb-svc" data-service={x.app}>
+													<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
+													<AppGlyph name={x.app} size={16} />
+													<span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' · '}{sage(x.since)}</span>{/if}</span>
+													<span class="plb-svc-word t-ui-sm {svcInk(x)}">{svcWord(x)}</span>
+												</li>
+											{/each}
+										</ul>
+									{/if}
 								{/each}
 							</li>
 						{/each}
@@ -140,7 +167,7 @@
 	   it grows with the screen; never a fixed track). Below that it follows In flight. Two different lists, each one column. */
 	.plb-wrap { container: plbwrap / inline-size; min-width: 0; }
 	.plb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-	@container plbwrap (min-width: 1080px) { .plb { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+	@container plbwrap (min-width: 1080px) { .plb { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } .plb-side { position: sticky; top: 16px; } }
 	.plb-cq { container-type: inline-size; min-width: 0; }
 	.plb-route { list-style: none; margin: 0; padding: 4px 0 8px; position: relative; }
 	.plb-route::before { content: ''; position: absolute; left: 23.5px; top: 26px; bottom: 30px; width: 1px; background: var(--k-line); }
@@ -159,7 +186,16 @@
 	.plb-sub { grid-column: 3; grid-row: 2; line-height: 16px; min-width: 0; overflow-wrap: anywhere; }
 	.plb-word { grid-column: 4; grid-row: 1; justify-self: end; display: inline-flex; white-space: nowrap; }
 	.plb-age { grid-column: 4; grid-row: 2; justify-self: end; line-height: 16px; }
-	.plb-svcs-n { white-space: nowrap; }
+	.plb-svcs-n { white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; position: relative; z-index: 2; color: var(--k-fg-muted); }
+	.plb-svcs-n:hover { color: var(--k-fg); }
+	.plb-svcs-n:focus-visible { outline: 2px solid var(--k-active); outline-offset: 1px; border-radius: 4px; }
+	.plb-svcs-n :global(.plb-chev) { transition: transform 120ms ease; }
+	.plb-svcs-n[aria-expanded='true'] :global(.plb-chev) { transform: rotate(180deg); }
+	/* the fold: one line per service, its mark under the title's x (44 + 16 + 12 + 20 + 12), the word on the row's right edge (one x with the rows above) */
+	.plb-svcs { list-style: none; margin: 0 0 8px; padding: 0; }
+	.plb-svc { display: grid; grid-template-columns: 16px 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 36px; padding: 0 16px 0 104px; }
+	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
+	.plb-svc-word { justify-self: end; white-space: nowrap; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
 	.plb-landed { list-style: none; margin: 0; padding: 4px 0; }
 	.plb-l { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 8px 16px; min-height: 56px; }
@@ -178,5 +214,8 @@
 		.plb-title, .plb-sub { grid-column: 2; }
 		.plb-word { grid-column: 3; grid-row: 1; align-self: start; }
 		.plb-age { grid-column: 3; grid-row: 2; }
+		.plb-svcs-n { min-height: 44px; margin: -14px 0; }
+		.plb-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 16px minmax(0, 1fr); row-gap: 0; min-height: 44px; }
+		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }
 	}
 </style>
