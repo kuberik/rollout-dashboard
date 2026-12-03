@@ -93,7 +93,9 @@
 	.q-all { display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 44px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.q-all:hover { color: var(--k-fg); }
 	.pg { display: inline-flex; align-items: center; gap: 4px; }
-	.pg-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--k-fg-muted); }
+	.pg-btn { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0; border-radius: 6px; color: var(--k-fg-muted); }
+	/* a 44 tap target round the 24 button, so the card header keeps its 47 */
+	.pg-btn::after { content: ''; position: absolute; inset: -10px -4px; }
 	.pg-btn:hover { background: var(--k-hover); color: var(--k-fg); }
 	.pg-btn:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
 	@media (max-width: 639.98px) {
@@ -103,6 +105,5 @@
 		.sp-who { order: 3; margin-left: 44px; }
 		.sp-act { margin-left: 0; flex-basis: 100%; order: 4; }
 		.sp-strip { padding-left: 0; }
-		.pg-btn { width: 44px; height: 44px; }
 	}
 </style>

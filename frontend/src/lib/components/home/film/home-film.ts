@@ -13,7 +13,7 @@
 import { homePage, heldCauseOf, type HomePage, type FleetTrouble, type FleetDeploy } from '$lib/components/new/home-page';
 import { classifyChanges, type PChange } from '$lib/components/new/changes-page';
 import { TIERS } from '$lib/components/new/change-view';
-import { approvalTarget, ago, rollouts, buildInQuestionFacts, type HomeState, type ApprovalTarget } from '$lib/components/new/data';
+import { approvalTarget, ago, rollouts, buildInQuestionFacts, waitClock, type HomeState, type ApprovalTarget } from '$lib/components/new/data';
 import { failedWord, approvalWord, stateWord } from '$lib/components/new/state-words';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 import type { BeadState } from '$lib/view-models/bead';
@@ -88,7 +88,8 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			ref: a.id.ref ?? null, title: a.id.title ?? null,
 			cause: a.failed ? (a.model.fact?.name ?? null) : null,
 			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
-			age: a.model.forAge, ageAt: a.model.forAgeAt,
+			age: a.model.forAge, /* an approval's clock is the wait clock its "for 1h" is printed from (home-page.ts askOf), so askUrgency can order the longest wait first */
+			ageAt: a.model.forAgeAt ?? (a.failed ? null : (waitClock(a.row, hs) ?? null)),
 			href: a.href, rollbackHref: a.rollbackHref, approve: a.failed ? null : approvalTarget(a.row, hs), track
 		};
 	});

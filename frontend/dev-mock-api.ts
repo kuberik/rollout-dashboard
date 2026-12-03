@@ -100,6 +100,14 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/film-app-fixtures')).install();
 		resetDemoState();
 	}
+	/** `MOCK_FIXTURES=home-asks-3` / `home-asks-6` (exp/home-h2) add apps so Home's "Needs you" holds exactly 3 / 6 asks (the base mock has 1): the viewer's own failing and recovered changes plus approvals they can give (home-asks-fixtures.ts). Name them AFTER auto-rollback and film-app, whose registered apps they add to. */
+	{
+		const asks = fixtureFlags.includes('home-asks-6') ? 6 : fixtureFlags.includes('home-asks-3') ? 3 : 0;
+		if (asks) {
+			(await import('./src/lib/demo/home-asks-fixtures')).install(asks);
+			resetDemoState();
+		}
+	}
 	/** `MOCK_FIXTURES=deps-large` adds a 32-service storefront estate (4 places each, 46 contracts, promotion gates, releases in flight, 5 held consumers) for the dependency map (deps-large-fixtures.ts). Mock only. */
 	if (fixtureFlags.includes('deps-large')) {
 		(await import('./src/lib/demo/deps-large-fixtures')).install(true);

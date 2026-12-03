@@ -880,6 +880,9 @@ const VIEWER_AUTHORED: ReadonlySet<string> = new Set([
 	'hf6-04'
 ]);
 
+/** OPT-IN fixture sets (home-asks) name builds that are the viewer's own; called from their `install()` only, so the default set stays pinned. */
+export const addViewerAuthored = (shas: readonly string[]): void => void shas.forEach((s) => (VIEWER_AUTHORED as Set<string>).add(s));
+
 /** The one place "is this sha the viewer's" is decided — see
  *  `VIEWER_AUTHORED`'s own doc for why nothing else may assign `DEMO_LOGIN`. */
 function authorForSha(sha: string, seed: string): string {
