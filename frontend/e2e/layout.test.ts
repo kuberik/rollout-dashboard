@@ -265,6 +265,11 @@ const SPECS: Spec[] = [
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
 	fixed('environments', '/environments', 'ship-envs-v2'),
+	/* exp/envs-film: the film-bar options and main's baseline stay covered while they live behind ?opt */
+	fixed('environments opt film', '/environments?opt=film'),
+	fixed('environments opt film2', '/environments?opt=film2'),
+	fixed('environments opt film3', '/environments?opt=film3'),
+	fixed('environments opt main', '/environments?opt=main'),
 	fixed('activity', '/activity'),
 	fixed('changes', '/changes'),
 	fixed('dependencies', '/dependencies'),

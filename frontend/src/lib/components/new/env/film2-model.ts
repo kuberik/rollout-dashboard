@@ -58,3 +58,6 @@ export function perRow(n: number, step: 'phone' | 'small' | 'mid' | 'wide'): num
 	if (step === 'mid') return n === 4 ? 4 : Math.min(3, n);
 	return Math.min(6, n);
 }
+
+/** the cause's subject for a hold: "Held by payments-svc" → "payments-svc"; a cause that is not "Held by …" (approval) is the word itself, so null */
+export const causeSubject = (l: Pick<AppLine, 'cause'>): string | null => (l.cause && /^Held by /.test(l.cause) ? l.cause.replace(/^Held by /, '') : null);

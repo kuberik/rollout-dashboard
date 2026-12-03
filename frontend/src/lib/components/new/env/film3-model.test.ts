@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { environmentsPipeline, type AppLine, type Pipeline } from './pipeline';
-import { stripNodes, stripStages, lookGroups, groupTitle } from './film3-model';
+import { stripNodes, stripStages, lookGroups, groupTitle, shownCounts } from './film3-model';
 import type { HomeState } from '../data';
 
 const STATES: HomeState[] = ['incident', 'calm'];
@@ -66,7 +66,7 @@ describe('stripNodes', () => {
 			{ key: 'prod-w2', tier: 'prod', wave: 2, look: [], counts: [] }
 		]);
 		const n = stripNodes(P);
-		expect(n.map((x) => x.line)).toEqual(['20 healthy', '1 held', 'No apps']);
+		expect(n.map((x) => x.line)).toEqual(['20 healthy', 'Held', 'No apps']);
 		expect(n.map((x) => x.mark)).toEqual(['newest', 'held', null]);
 		expect(n.map((x) => x.ink)).toEqual([null, 'held', null]);
 		expect(stripStages(P).map((s) => s.span)).toEqual([1, 2]);
@@ -74,5 +74,13 @@ describe('stripNodes', () => {
 	for (const hs of STATES) it(`${hs}: node count equals column count`, () => {
 		const P = environmentsPipeline(hs);
 		expect(stripNodes(P).length).toBe(P.stages.reduce((n, s) => n + s.cols.length, 0));
+	});
+});
+
+describe('shownCounts', () => {
+	const g = (key: string, kind: 'failing' | 'held' | 'moving', n: number) => ({ key, kind, rows: Array.from({ length: n }, () => ({}) as never) });
+	it('the worst groups spend the row budget, the rest fold; in progress is always folded', () => {
+		expect(shownCounts([g('a', 'failing', 2), g('b', 'held', 5), g('c', 'held', 1), g('d', 'moving', 2)])).toEqual({ a: 2, b: 1, c: 0, d: 0 });
+		expect(shownCounts([g('a', 'held', 9)], 9)).toEqual({ a: 3 });
 	});
 });

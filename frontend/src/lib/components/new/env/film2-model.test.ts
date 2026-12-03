@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stageCards, perRow, SLOTS, stageTitle } from './film2-model';
+import { stageCards, perRow, SLOTS, stageTitle, causeSubject } from './film2-model';
 import { environmentsPipeline, type AppLine, type Column, type Pipeline } from './pipeline';
 
 const line = (app: string, look: AppLine['look'] = 'held'): AppLine => ({ app, href: `/apps/${app}`, key: look === 'failing' ? 'failed' : 'held', look, word: 'x', cause: null, version: null, recovered: false, sites: [] });
@@ -59,5 +59,14 @@ describe('perRow', () => {
 		expect(perRow(6, 'wide')).toBe(6);
 		expect(perRow(4, 'wide')).toBe(4);
 		expect(perRow(9, 'wide')).toBe(6);
+	});
+});
+
+describe('causeSubject', () => {
+	it('names what holds, once', () => {
+		expect(causeSubject({ cause: 'Held by payments-svc' })).toBe('payments-svc');
+		expect(causeSubject({ cause: 'Held by Business hours, Payout sign-off' })).toBe('Business hours, Payout sign-off');
+		expect(causeSubject({ cause: 'Waiting for approval' })).toBeNull();
+		expect(causeSubject({ cause: null })).toBeNull();
 	});
 });

@@ -22,7 +22,7 @@
 	import { envTheme } from '../rollout-view';
 	import HoldKindMark from '../HoldKindMark.svelte';
 	import { environmentsPipeline, MARK_OF } from './pipeline';
-	import { stripNodes, stripStages, lookGroups } from './film3-model';
+	import { stripNodes, stripStages, lookGroups, shownCounts } from './film3-model';
 	import type { PageProps } from '../pages';
 
 	let { state: hs }: PageProps = $props();
@@ -30,7 +30,8 @@
 	const nodes = $derived(stripNodes(P));
 	const stages = $derived(stripStages(P));
 	const groups = $derived(lookGroups(P));
-	let openMoving = $state(false);
+	const counts = $derived(shownCounts(groups));
+	let opened = $state<Record<string, boolean>>({});
 	const hasWaves = $derived(P.waves > 0);
 	const INK = { danger: 'text-danger', held: 'text-held', warning: 'text-warning' } as const;
 </script>
@@ -85,24 +86,23 @@
 					{/if}
 				{/snippet}
 				{#if groups.length}
-					<div class="list" data-look-list>
+					<div class="lw"><div class="list" data-look-list>
 						{#each groups as g (g.key)}
+							{@const cap = counts[g.key]}
+							{@const shown = opened[g.key] ? g.rows : g.rows.slice(0, cap)}
 							<section class="grp" data-group={g.key}>
 								<h2 class="gh t-ui-sm text-fg-muted">
-									{#if g.causeKind}<HoldKindMark kind={g.causeKind} />{/if}<span>{g.title}</span><span class="gc tabular-nums text-fg-muted">{g.rows.length}</span>
+									{#if g.causeKind}<HoldKindMark kind={g.causeKind} />{/if}<span>{g.title}</span>
 								</h2>
-								{#if g.kind === 'moving' && !openMoving}
-									<button type="button" class="fold t-ui-sm text-fg-muted" onclick={() => (openMoving = true)} data-look-more={g.rows.length}><span class="tabular-nums">+{g.rows.length} {g.title.toLowerCase()}</span></button>
-								{:else}
 								<ul>
-									{#each g.rows as r (r.app)}
+									{#each shown as r (r.app)}
 										<li class="row" data-look-row={r.app} data-state-key={r.line.key}>
 											<a class="ra" href={hrefOf(r.href)}>
 												<span class="m"><StatusMark state={MARK_OF[r.line.key]} recovered={r.line.recovered} label={r.line.word} /></span>
-												<span class="nm t-ui">{r.app}{#if g.kind === 'moving' && g.title === 'In progress'}<span class="wd t-ui-sm text-fg-muted">· {r.line.word}</span>{/if}</span>
+												<span class="nm t-ui">{r.app}</span>
 												<span class="pl">
 													{#each r.places as p (p.key)}
-														<span class="pc"><Chip role="env" theme={envTheme(p.tier)} label={p.tier} wide />{#if p.wave}<span class="t-ui-sm text-fg-muted">Wave {p.wave}</span>{/if}{#if p.regions.length}<span class="t-code-sm text-fg-muted">{p.regions.join(' · ')}</span>{/if}</span>
+														<span class="pc"><Chip role="env" theme={envTheme(p.tier)} label={p.tier} wide />{#if p.wave || p.regions.length}<span class="t-ui-sm text-fg-muted">{[p.wave ? `Wave ${p.wave}` : '', ...p.regions].filter(Boolean).join(' · ')}</span>{/if}</span>
 													{/each}
 												</span>
 												<span class="ver t-code-sm text-fg-subtle">{r.version ?? ''}</span>
@@ -110,10 +110,12 @@
 										</li>
 									{/each}
 								</ul>
+								{#if shown.length < g.rows.length}
+									<button type="button" class="fold t-ui-sm text-fg-muted" onclick={() => (opened[g.key] = true)} data-look-more={g.rows.length - shown.length}><span class="tabular-nums">+{g.rows.length - shown.length} {g.kind === 'moving' ? g.title.toLowerCase() : g.kind === 'rolledBack' ? 'rolled back' : g.kind}</span></button>
 								{/if}
 							</section>
 						{/each}
-					</div>
+					</div></div>
 				{:else}
 					<p class="quiet t-ui-sm text-fg-subtle" data-look-empty>Nothing needs a look</p>
 				{/if}
@@ -147,27 +149,31 @@
 	}
 	@container f3line (max-width: 479px) { .nodes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-	/* the list: group header, then rows on one set of tracks (mark · app · places · build) */
-	.list { container: f3list / inline-size; display: flex; flex-direction: column; }
+	/* the list: ONE grid of tracks shared by every row through subgrid: edge · mark · name (its own width, up to 30%) · place · build at the end */
+	.lw { container: f3list / inline-size; }
+	.list { display: grid; grid-template-columns: 4px 16px fit-content(30%) minmax(0, 1fr) auto 4px; column-gap: 12px; }
+	.grp, .grp ul, .row, .ra { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
 	.grp + .grp { border-top: 1px solid var(--k-line-subtle); }
-	.gh { display: flex; align-items: center; margin: 0; padding: 12px 16px 4px; font-weight: inherit; }
-	.gc { margin-left: 8px; }
+	.gh { grid-column: 2 / -2; display: flex; align-items: center; margin: 0; padding: 12px 0 4px; font-weight: inherit; }
 	ul { list-style: none; margin: 0; padding: 0; }
 	.row + .row { border-top: 1px solid var(--k-line-subtle); }
-	.ra { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; grid-template-areas: 'm nm pl'; column-gap: 12px; align-items: center; min-height: 44px; padding: 12px 16px; color: var(--k-fg); }
+	.ra { grid-template-rows: auto; align-items: center; min-height: 44px; padding: 12px 0; color: var(--k-fg); }
 	.ra:hover { background: var(--k-hover); }
 	.ra:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
-	.m { grid-area: m; display: inline-flex; }
-	.wd { margin-left: 6px; }
-	.nm { grid-area: nm; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.pl { grid-area: pl; display: flex; flex-wrap: nowrap; gap: 12px; }
+	.m { grid-column: 2; display: inline-flex; }
+	.nm { grid-column: 3; min-width: 0; overflow-wrap: anywhere; }
+	.pl { grid-column: 4; display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
 	.pc { display: inline-flex; align-items: center; gap: 6px; }
-	.ver { grid-area: ver; white-space: nowrap; display: none; }
-	.fold { display: flex; align-items: center; min-height: 44px; width: 100%; padding: 0 16px 0 44px; text-align: left; border-top: 1px solid var(--k-line-subtle); }
+	.ver { grid-column: 5; white-space: nowrap; text-align: right; }
+	.fold { grid-column: 1 / -1; display: flex; align-items: center; min-height: 44px; width: 100%; padding: 0 16px 0 44px; text-align: left; border-top: 1px solid var(--k-line-subtle); }
 	.fold:hover { background: var(--k-hover); }
-	.quiet { padding: 16px; }
-	@container f3list (min-width: 640px) {
-		.ra { grid-template-columns: 16px minmax(0, 2fr) minmax(0, 3fr) 112px; grid-template-areas: 'm nm pl ver'; column-gap: 16px; }
-		.ver { display: block; text-align: right; }
+	/* phone: the build goes first, then the place chip moves under the name; names never truncate */
+	@container f3list (max-width: 639px) {
+		.ver { display: none; }
+		.list { grid-template-columns: 4px 16px minmax(0, 1fr) 4px; }
+		.nm { grid-column: 3; }
+		.pl { grid-column: 3; grid-row: 2; margin-top: 4px; }
+		.m { grid-row: 1; }
 	}
+	.quiet { padding: 16px; }
 </style>

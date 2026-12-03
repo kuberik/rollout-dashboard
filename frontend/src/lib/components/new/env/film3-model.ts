@@ -19,7 +19,7 @@ export type StripNode = {
 	key: string; tier: TierKey; wave: number | null; href: string;
 	/** the mark of the worst state here; null = no apps in this column */
 	mark: NodeMark | null;
-	/** the one line: the worst need ("3 failing", "7 held", "2 deploying") else "20 healthy"; "No apps" for an empty column */
+	/** the one line: the worst state's WORD ("Failing", "Held", "Deploying"; the counts live once, in the card's rollup) else "20 healthy"; "No apps" for an empty column */
 	line: string;
 	ink: NodeInk;
 };
@@ -33,7 +33,7 @@ export function stripNodes(P: Pipeline): StripNode[] {
 		return {
 			key: c.key, tier: c.tier, wave: c.wave, href: s.href,
 			mark: worst ? MARK_OF[worst.key] : c.healthy.length ? 'newest' : null,
-			line: part ? part.text : 'No apps',
+			line: worst ? worst.word : part ? part.text : 'No apps',
 			ink: worst ? (part?.ink ?? null) : null
 		};
 	}));
@@ -72,6 +72,21 @@ export function lookGroups(P: Pipeline): LookGroup[] {
 	const out = [...map.values()];
 	for (const g of out) g.rows.sort((a, b) => a.app.localeCompare(b.app));
 	return out.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || Number(a.title === 'Held') - Number(b.title === 'Held') || b.rows.length - a.rows.length || a.title.localeCompare(b.title));
+}
+
+/** rows one group shows before it folds into "+N" */
+export const GROUP_CAP = 3;
+/** rows the whole list shows before everything else folds (density: the first screen holds about 50 text items); the worst groups spend it first */
+export const ROW_BUDGET = 3;
+/** how many rows each group shows by default, keyed by group; an in-progress group is folded entirely (it needs no look yet) */
+export function shownCounts(groups: readonly Pick<LookGroup, 'key' | 'kind' | 'rows'>[], budget = ROW_BUDGET): Record<string, number> {
+	let left = budget;
+	const out: Record<string, number> = {};
+	for (const g of groups) {
+		const n = g.kind === 'moving' ? 0 : Math.min(g.rows.length, GROUP_CAP, left);
+		out[g.key] = n; left -= n;
+	}
+	return out;
 }
 
 export const LOOK_OF_GROUP: Record<GroupKind, Look> = { failing: 'failing', held: 'held', rolledBack: 'held', moving: 'moving' };
