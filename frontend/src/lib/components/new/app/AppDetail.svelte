@@ -81,7 +81,7 @@
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { approvalIn, rowPlaceName } from '../state-words';
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
-	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, placesInPillState, placesPhrase, tierRank } from './app-model';
+	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, heldAnywhere, placesInPillState, placesPhrase, tierRank } from './app-model';
 
 	let { state: scenario, name, tab = 'overview', release: wanted = null, lean = false, film = false }: { state: HomeState; name: string; /** `?opt=film` (app-page-film, needs Luka's OK): the film-grade refinements (one-line rows, neutral words, bounded side column) */ film?: boolean; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): no Holding card for the one hold the banner already names */ lean?: boolean; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' } = $props();
 	const pipeline = $derived(tab === 'progress');
@@ -267,7 +267,7 @@
 	};
 	/* r5 sidebars (Luka 2026-11-30: "app overview had some sidebar before which was actually good"): the side column's three cards, restored from
 	   before c08aba4c1. Holding only while something holds (no "Nothing held" card), the 7-day Summary only when the week had a deploy. */
-	const gateRows = $derived(holdRows(gates, places, only, name, pins, pinnedVersion(item?.holds ?? [])).filter((r) => r.holding && (r.kind === 'pin' || r.kind === 'paused' || r.held.length > 0)));
+	const gateRows = $derived(holdRows(gates, places, heldAnywhere(places), name, pins, pinnedVersion(item?.holds ?? [])).filter((r) => r.holding && (r.kind === 'pin' || r.kind === 'paused' || r.held.length > 0)));
 	/* ?opt=film (AD r1: one fact once): the side column lists only the holds the banner does not already state. The failing place's
 	   health hold is the failure banner's; a hold the held banner's headline names ("Held by payments-svc in staging") is the banner's. */
 	const filmHolds = $derived(gateRows.filter((r) => !(failRow && r.kind === 'health') && !(waitBanner && String(heldHeadline ?? partsC[0] ?? '').includes(r.name))));
@@ -314,6 +314,13 @@
 	const failEv = $derived(failRow?.failure?.pool ? bannerEvidence(failRow.failure.pool, failRow.failure.pendingN ?? 0, failRow.failure.since ? formatTimeAgoCompact(failRow.failure.since, $now) : null) : null);
 	const failCheck = $derived(failRow?.failure ? { name: failRow.failure.check ?? failRow.failure.line, message: failRow.failure.check ? (failRow.failure.message ?? undefined) : undefined } : null);
 	const failAct = $derived(failRow ? rowAction(failRow) : null);
+	/* ?opt=film: the banner's line is the observation ("HighErrorRate firing") or the check's message; the HealthCheck resource name ("shipping-api-high-error-rate ·") stays in Details */
+	const filmCheck = $derived.by(() => {
+		const c = failEv ? failEv.check : failCheck ?? undefined;
+		if (!film || !c) return c;
+		if ((failEv ? failEv.observations : failRow?.failure?.observations)?.length || failEv?.message) return undefined;
+		return { ...c, name: undefined };
+	});
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): a recovered failure retries first, a failing one rolls back first */
 	const failActs = $derived.by(() => {
 		if (!failRow) return { primary: undefined, secondary: [] as Act[] };
@@ -453,13 +460,17 @@
 					{#if pill && !pillByName}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
 					<!-- exp/overview-film: the film's title row is name · star / build · pill; the "in PROD · DEV · STAGING" run chips left it (the strip below draws where the build runs) -->
 				</span>
+				{#if !film}
 				<a href={href('/environments')} class="nav-link t-ui-sm ml-auto shrink-0 !py-0 max-sm:hidden {pipeline ? '' : 'xl:hidden'}">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
+				{/if}
 			</div>
 			<!-- exp/overview-film: no meta line under the title (the film has none; the Builds tab lists commits, ages and newer builds) -->
 			{#if built && lane && !pipeline}
 				<div class="app-strip flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1" data-app-strip>
 					<div class="min-w-0 basis-full sm:flex-1 sm:basis-0" use:lagFit><PromotionLane {lane} {calm} words yours={!!stateRow?.needsYou} youCan={(n) => { const p = places.find((x) => x.href === hrefFor(n)); return !!p && !!rowFor(p).needsYou; }} mutedRest {hrefFor} {current} sites reserve recovered={(n) => failureRecovered(hrefFor(n))} failedSince={(n) => failureSinceAt(hrefFor(n))} /></div>
-					<a href={href('/environments')} class="nav-link t-ui-sm shrink-0 !py-0 max-sm:mt-1 max-sm:min-h-11 max-sm:items-center sm:max-xl:hidden {film ? 'max-sm:hidden' : ''}">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
+					{#if !film}
+					<a href={href('/environments')} class="nav-link t-ui-sm shrink-0 !py-0 max-sm:mt-1 max-sm:min-h-11 max-sm:items-center sm:max-xl:hidden">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
+					{/if}
 				</div>
 			{/if}
 		</header>
@@ -477,7 +488,7 @@
 			{#if failRow}
 				<div data-ad-statement>
 					{#snippet failDetails()}{#if failEv}<FailureDetails pool={failEv.pool} />{/if}{/snippet}
-					<StatementBanner severity="failed" title={film ? `Deployment failed in ${rowPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={failEv ? failEv.check : failCheck ?? undefined} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failEv ? 'Details' : undefined} footnoteBody={failEv ? failDetails : undefined}
+					<StatementBanner severity="failed" title={film ? `Deployment failed in ${rowPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={filmCheck} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failEv ? 'Details' : undefined} footnoteBody={failEv ? failDetails : undefined}
 						primary={failActs.primary} secondary={failActs.secondary} />
 				</div>
 			{/if}

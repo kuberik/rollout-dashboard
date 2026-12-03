@@ -261,7 +261,14 @@ export function failureReason(row: Pick<RolloutRow, 'group' | 'href'>): FailureR
 /** A failed place whose checks are all OK again (what its Attention card, Fleet row and strip box read as "Failed", not "Failing"): the failure reason's own `recovered`, by href. */
 export const failureRecovered = (href: string): boolean => !!failureReason({ group: 'failed', href })?.recovered;
 /** A failed place with a health check failing right now (its pill reads "FAILING"); false for a deploy failure with no check involved and for all-recovered checks. The `failingNowOf` rule, by href. */
-export const failingNowAt = (href: string): boolean => !!failureReason({ group: 'failed', href })?.pool?.some((c) => c.verdict === 'failing');
+export const failingNowAt = (href: string): boolean => {
+	const r = failureReason({ group: 'failed', href });
+	if (!r) return false;
+	if (r.pool) return r.pool.some((c) => c.verdict === 'failing');
+	/* app-page-film r3 (truth): no live HealthCheck answered but the history entry names a check that fails and nothing says it recovered: the row, banner and ledger
+	   already read it as failing now (failedWord of an unknown recovery is Failing), so the pill does too: one word per failure */
+	return !!r.check && !r.recovered;
+};
 /** THE ONE age of a failed place: when its failure began (the instant the banners and the Health checks card print), null when no health evidence was kept */
 /** the recovered flag of a place that is STILL failed (its newest deploy failed): history of an earlier failure is never "recovered" by the place's later health */
 export const failureRecoveredNow = (href: string): boolean => rawOf(href)?.status.history?.[0]?.bakeStatus === 'Failed' && failureRecovered(href);
