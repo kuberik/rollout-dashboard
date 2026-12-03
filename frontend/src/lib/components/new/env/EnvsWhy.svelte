@@ -36,31 +36,20 @@
 	const WAIT_CAP = 8;
 	const ruleWord: Record<Rule['kind'], string> = { schedule: 'Deploy window', approval: 'Approval', dependency: 'Contract', promotion: 'Promotion', other: 'Rule' };
 
-	/* ONE CONSTANT SCALE (the Progress tab's, 0.8 of the film): tiles are 150..220 wide and 80 tall at every desktop width; the connectors are the grid's fluid gap tracks, so a wide
-	   screen spreads the columns with longer connectors and never grows a size. Below the width where the columns fit at their minimum, the stacked list. */
-	const TILE = { min: 128, max: 220 }, PAD = 12;
-	let w = $state(0);
+	/* CONTENT-SIZED COLUMNS (r3b): a column is as wide as its longest tile or entry row (max-content, names never wrap); its tiles share that width. The connectors take the rest
+	   (min 24; the "N waiting" pill: its width + 2 x 12; the held gate 48). The graph is measured at its natural width (hidden while the list shows); the stacked list takes over only when that
+	   does not fit the canvas. */
+	const PAD = 12;
+	let w = $state(0), gw = $state(0);
 	const cols = $derived(E.flatMap((e) => e.columns.map((c) => ({ e, c }))));
 	const intoTier = (i: number) => i > 0 && cols[i - 1].e.tier !== cols[i].e.tier;
 	const waitingInto = (i: number) => (intoTier(i) ? cols[i].e.waiting.length : 0);
 	const heldInto = (i: number) => intoTier(i) && !!cols[i].e.entry.window && !cols[i].e.entry.window!.open;
-	/* a connector's least length: room for the "N waiting" pill, or the held gate, else just a line */
-	const baseGap = (i: number) => (i === 0 ? 0 : waitingInto(i) ? 76 : heldInto(i) ? 48 : 24);
-	/* the entry line is ONE line that never wraps: an env's span (its columns, their connectors, the connector after it) must hold it, else the connector after it grows by the
-	   difference (6.4px a character at t-meta, plus the mark); the tiles stay one size. The last env has no connector after it, and its 3 waves hold the line. */
-	const lineNeed = (e: WhyEnv) => e.entry.line.length * 6.4 + (e.entry.closed ? 22 : 0) + 8;
-	const gapMin = (i: number) => {
-		if (i === 0) return 0;
-		const e = cols[i - 1].e;
-		if (cols[i].e === e) return baseGap(i);
-		const f = cols.findIndex((x) => x.e === e);
-		let span = 0; for (let j = f; j < i; j++) span += TILE.min + (j > f ? baseGap(j) : 0);
-		return Math.max(baseGap(i), Math.ceil(lineNeed(e) - span));
-	};
-	const minWidth = $derived(cols.reduce((n, _, i) => n + TILE.min + gapMin(i), 0) + 2 * PAD);
-	const horizontal = $derived(w === 0 || w >= minWidth);
+	const gapMin = (i: number) => (i === 0 ? 0 : waitingInto(i) ? 94 : heldInto(i) ? 52 : 24);
+	let horizontal = $state(true);
+	$effect(() => { if (w > 0 && gw > 0) horizontal = gw <= w - 2 * PAD; });
 	const track = (i: number) => 1 + 2 * i;
-	const gridCols = $derived(cols.map((_, i) => (i ? `minmax(${gapMin(i)}px, 1fr) ` : '') + `minmax(${TILE.min}px, ${TILE.max}px)`).join(' '));
+	const gridCols = $derived(cols.map((_, i) => (i ? `minmax(${gapMin(i)}px, ${gapMin(i)}fr) ` : '') + 'max-content').join(' '));
 	const anyMulti = $derived(E.some((e) => e.columns.length > 1));
 	const tileRow = $derived(3 + (anyMulti ? 1 : 0));
 	const firstOf = (e: WhyEnv) => cols.findIndex((x) => x.e === e);
@@ -99,7 +88,10 @@
 {/snippet}
 
 {#snippet entryLine(e: WhyEnv)}
-	<span class="entry t-meta {e.entry.closed || e.entry.window ? 'text-fg-muted' : 'text-fg-subtle'}" data-entry>{#if e.entry.closed}<StatusMark state="held" />{/if}<span>{e.entry.line}</span></span>
+	<span class="entry" data-entry title={e.entry.window?.opens ?? undefined}>
+		<span class="e1 t-ui-sm {e.entry.window ? 'text-fg' : 'text-fg-subtle'}">{#if e.entry.closed}<StatusMark state="held" />{/if}<span>{e.entry.l1}</span></span>
+		{#if e.entry.l2}<span class="e2 t-meta text-fg-subtle">{e.entry.l2}</span>{/if}
+	</span>
 {/snippet}
 
 {#snippet setupBtn(e: WhyEnv)}
@@ -130,12 +122,11 @@
 		<Card icon={ChevronDoubleRightOutline} title="Environments" padded={false}>
 			{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-why-rollup>{troubled ? `${troubled} ${troubled === 1 ? 'place needs' : 'places need'} a look` : 'Every place healthy'}</span>{/snippet}
 			<div class="canvas-dots why-canvas min-w-0" class:h={horizontal} bind:clientWidth={w} data-why-canvas data-why-form={horizontal ? 'graph' : 'list'}>
-				{#if horizontal}
-					<div class="graph" style="grid-template-columns: {gridCols};">
+				<div class="graph" class:measure={!horizontal} inert={!horizontal} aria-hidden={!horizontal} bind:offsetWidth={gw} style="grid-template-columns: {gridCols};">
 						{#each E as e, k (e.tier)}
 							{@const f = firstOf(e)}
 							<div class="hrow" style="grid-column: {track(f)} / {track(f + e.columns.length - 1) + 1}; grid-row: 1;">{@render chipHead(e)}</div>
-							<div class="erow" style="grid-column: {track(f)} / {track(f + e.columns.length - 1) + (k < E.length - 1 ? 2 : 1)}; grid-row: 2;">{@render entryLine(e)}</div>
+							<div class="erow" style="grid-column: {track(f)}; grid-row: 2;">{@render entryLine(e)}</div>
 							{#if e.columns.length > 1}{#each e.columns as c, j (c.key)}<span class="wave text-fg-muted" style="grid-column: {track(f + j)}; grid-row: 3;">Wave {c.wave}</span>{/each}{/if}
 						{/each}
 						{#each cols as { e, c }, i (c.key)}
@@ -147,7 +138,7 @@
 							<div class="col" style="grid-column: {track(i)}; grid-row: {tileRow};" data-col={c.key}>{@render colTiles(e, c)}</div>
 						{/each}
 					</div>
-				{:else}
+				{#if !horizontal}
 					<!-- THE STACKED LIST (phone and any canvas too narrow for the graph): one env per block, the chip and its line, the tiles in 2 columns, "N waiting" as a 44px row -->
 					<div class="list">
 						{#each E as e (e.tier)}
@@ -205,30 +196,33 @@
 	/* THE CANVAS (Stages' .stg-canvas): the block centred on the dots */
 	.why-canvas { display: flex; flex-direction: column; justify-content: center; padding: 16px; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
 	.why-canvas.h { padding: 28px 12px; }
-	.graph { display: grid; width: 100%; align-items: start; justify-content: stretch; }
+	.graph { display: grid; width: max-content; min-width: 100%; align-items: start; }
+	.graph.measure { position: absolute; visibility: hidden; pointer-events: none; min-width: 0; height: 0; overflow: hidden; }
+	.why-canvas { position: relative; }
 	.hrow { min-width: 0; margin-bottom: 8px; }
-	.erow { min-width: 0; min-height: 20px; margin-bottom: 12px; }
+	.erow { min-width: 0; min-height: 40px; margin-bottom: 12px; }
 	.ch { display: flex; align-items: center; min-width: 0; }
 	.chip { display: inline-flex; }
 	.hair { flex: 1; min-width: 0; height: 1px; margin: 0 12px; background: var(--k-line); }
 	.setup-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 6px; margin-right: -6px; border-radius: 6px; white-space: nowrap; }
 	.setup-btn:hover, .setup-btn[aria-expanded='true'] { background: var(--k-hover); color: var(--k-fg); }
-	/* the entry line: ONE line, never wraps (it may run on into the connector's room) */
-	.entry { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-	.entry :global(svg) { flex: none; }
+	/* the entry: TWO one-line rows under the env tag, never wrapping; they are part of the first column's max-content */
+	.entry { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+	.e1 { display: inline-flex; align-items: center; gap: 6px; }
+	.e1 :global(svg) { flex: none; }
 	.wave { display: block; font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: 12px; white-space: nowrap; }
 	/* a column: its tiles, worst first, one gap between */
-	.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+	.col { display: flex; flex-direction: column; gap: 12px; min-width: max-content; }
 	/* TILES (Stages' .stg-tile at the Progress tab's scale, 0.8 of the film): 80 tall, radius 8, a hairline, mark 18, name 17/600, ONE state word 13/500 */
-	.tile { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 10px; height: 80px; padding: 0 8px 0 12px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; }
+	.tile { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 10px; height: 80px; padding: 0 14px 0 14px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; }
 	.tile:hover { background: var(--k-hover); }
 	.tile:focus-visible, .wpill:focus-visible, .setup-btn:focus-visible, .wrow:focus-visible, .wrow44:focus-visible, .chip:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 	.tile.quiet { background: var(--k-ground); border-style: dashed; border-color: var(--k-line-strong); }
 	.mk { display: flex; width: 18px; height: 18px; align-items: center; justify-content: center; }
 	.mk > :global(*) { transform: scale(1.125); }
 	.tx { display: flex; flex-direction: column; min-width: 0; }
-	.nm { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-	.l2 { display: block; font-size: 13px; line-height: 18px; font-weight: 500; margin-top: 2px; }
+	.nm { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+	.l2 { display: block; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 500; margin-top: 2px; }
 	.wait circle { fill: none; stroke: var(--k-fg-subtle); stroke-width: 1.5; }
 	/* the rollback mark: StageTallies' own-rb / LookListCard's, an undo glyph in a held-ringed disc */
 	.own-rb { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-held-line); color: var(--k-held-solid); background: var(--k-held-tint); flex: none; }

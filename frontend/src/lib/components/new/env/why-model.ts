@@ -64,6 +64,8 @@ export type Entry = {
 	wave: { n: number; of: number; word: string } | null;
 	/** ONE short line under the env tag: "Closed to new deploys · opens <clock>", "Open", or "Any time" when no place here has a window */
 	line: string;
+	/** the same line as two one-line rows: row 1 the state ("Closed to new deploys", "Open", "Any time"), row 2 the clock ("opens Mon 09:00 UTC"), null when none */
+	l1: string; l2: string | null;
 	/** the held (pause) mark is drawn beside the line only when the window is closed */
 	closed: boolean;
 };
@@ -179,7 +181,7 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 		const closed = !!window && !window.open;
 		const line = !window ? 'Any time' : window.open ? 'Open' : window.opens ? `Closed to new deploys · ${window.opens}` : 'Closed to new deploys';
 		const entry: Entry = {
-			window, line, closed,
+			window, line, closed, l1: !window ? 'Any time' : window.open ? 'Open' : 'Closed to new deploys', l2: window && !window.open ? window.opens : null,
 			approvals: lines.filter((l) => l.key === 'approval').length,
 			held: places.reduce((n, p) => n + p.parts.held, 0),
 			wave: movingWave ? { n: movingWave.wave, of: waves.length, word: movingWord(here, movingWave.wave, causes) } : null

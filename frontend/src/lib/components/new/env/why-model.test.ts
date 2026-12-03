@@ -65,6 +65,7 @@ describe('whyEnvs: the environment as an object', () => {
 				expect(l === 'Any time' || l === 'Open' || /^Closed to new deploys( · opens .+)?$/.test(l)).toBe(true);
 				expect(e.entry.closed).toBe(/^Closed/.test(l));
 				if (!e.entry.window) expect(l).toBe('Any time');
+				expect(e.entry.l1 + (e.entry.l2 ? ` · ${e.entry.l2}` : '')).toBe(l);
 			}
 		});
 		it(`${hs}: every tile has ONE word: a count and a product state word, never "in progress"`, () => {
