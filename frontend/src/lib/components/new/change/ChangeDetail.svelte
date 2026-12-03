@@ -53,6 +53,8 @@
 	import { whereOf, journeyOf, rollbackOf } from './where-model';
 	import Banner from '$lib/components/Banner.svelte';
 	import { whereWords } from './where-words';
+	import { tierRank } from '$lib/view-models/sites-waves';
+	import { changeCommits } from '../data';
 	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean } = $props();
@@ -78,7 +80,6 @@
 	/* changedetail-8 CD3: the banner is the tab's one cause line + age; the ids and the PR live in the pane's dl (Build / Last healthy / Newer builds) */
 	/* change-page-why: a failure across several services names how many (the rows name which), never a run of regions that drops the apps */
 	const failApps = $derived(why ? new Set(places.filter((p) => p.kind === 'failed').map((p) => p.app)).size : 0);
-	const failTitle = $derived(st.kind === 'failed' && lead?.row ? `Deployment failed in ${failApps > 1 ? `${failApps} apps` : st.title.replace(/^Failing in /, '').replace(/-/g, '\u2011')}\u00a0·\u00a0${ago(lead.at ?? lead.row.failure?.since ?? lead.row.since)}` : st.title);
 	const head = $derived(headFacts(c, lead, scenario));
 	/* ONE approval row per build and cause: the places that wait for the same build (five regions of one app) fold into the first, with a chip each (CE12) */
 	const rows = $derived.by(() => {
@@ -114,19 +115,33 @@
 	/* change-page-why: the focal card's model and the four milestones (where-model.ts); the header chip is the change's ONE key over every place it touches */
 	const where = $derived(why ? whereOf(c, scenario) : null);
 	const journey = $derived(why ? journeyOf(c, scenario) : null);
+	/* ?opt=why: the banner says the chip's word (failedWord from the ONE recovered flag), the place and the failing prod place's own age: "Failing in prod · 17m" / "Failing in 3 apps · 8m" */
+	const whyFailTitle = $derived(why && st.kind === 'failed' && lead ? `${failedWord(!!where?.failedRecovered)} in ${failApps > 1 ? `${failApps} apps` : whereWords(places.filter((p) => p.kind === 'failed').map((p) => ({ tier: p.tier, label: p.label })))}\u00a0·\u00a0${ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since)}` : null);
+	const failTitle = $derived(whyFailTitle ?? (st.kind === 'failed' && lead?.row ? `Deployment failed in ${failApps > 1 ? `${failApps} apps` : st.title.replace(/^Failing in /, '').replace(/-/g, '\u2011')}\u00a0·\u00a0${ago(lead.at ?? lead.row.failure?.since ?? lead.row.since)}` : st.title));
 	const WHY_ROLE: Partial<Record<StateKey, 'failing' | 'held' | 'deploying' | 'checking'>> = { failed: 'failing', stuck: 'failing', approval: 'held', held: 'held', paused: 'held', rolledBack: 'held', deploying: 'deploying', checking: 'checking' };
 	const whyChip = $derived.by(() => {
 		const k = where?.key;
 		if (!k) return null;
 		if (k === 'rest') return { word: 'Deployed', role: 'ready' };
-		const rec = k === 'failed' && where!.apps.flatMap((a) => a.rows).filter((r) => r.state === 'failed').every((r) => r.recovered);
+		const rec = k === 'failed' && where!.failedRecovered;
 		return { word: k === 'failed' ? failedWord(rec) : STATE_WORD[k], role: WHY_ROLE[k] ?? 'held' };
 	});
 	/* a place the change failed on and the controller rolled back: the banner says so when nothing worse is the statement */
-	const rolledBackRows = $derived(where ? where.apps.flatMap((a) => a.rows.filter((r) => r.state === 'rolledBack').map((r) => ({ ...r, app: a.app }))) : []);
+	const rolledBackRows = $derived(where ? where.rolledBack : []);
 	/* ?opt=why: a banner that covers 2+ places has no "Open rollout" (each row and pill links to its own rollout); with one place it keeps it */
 	const coverN = $derived(st.kind === 'failed' ? failed.length : st.kind === 'waiting' || st.kind === 'held' ? places.filter((p) => p.kind === 'waiting').length : rolledBackRows.length);
 	const dropOpen = $derived(why && coverN > 1);
+	/* ?opt=why: places named in the strip's order (staging before prod); a hold is ONE line: "Held by payments-svc in staging" for one rule, "Held by 2 rules: Business hours, Payout sign-off" for several (the cause words are heldCauses', the app page's) */
+	const sortedPlaces = $derived([...places].sort((a, b) => tierRank(a.tier, 0) - tierRank(b.tier, 0)));
+	const whyTitle = $derived(why ? statementOf(c, sortedPlaces, cl.all).title : st.title);
+	const whyHeldTitle = $derived.by(() => {
+		if (!why || st.kind !== 'held' || !holds.length) return whyTitle;
+		if (holds.length > 1) return `Held by ${holds.length} rules: ${holds.map((h) => h.cause.replace(/^(Held by|Waiting on) /, '')).join(', ')}`;
+		return `${holds[0].cause} in ${whereWords(sortedPlaces.filter((p) => p.kind === 'waiting').map((p) => ({ tier: p.tier, label: p.label })))}`;
+	});
+	const mergeSha = $derived(why ? (changeCommits(c, scenario).commits[0]?.sha ?? null) : null);
+	/* the Change card never prints a build or version as the commit: the merge commit's hash, from the change record */
+	const whyCommits = $derived(why ? cm.commits.map((k) => (/^[0-9a-f]{7,40}$/.test(k.sha) || !mergeSha ? k : { ...k, sha: mergeSha })) : cm.commits);
 	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): Retry leads for a recovered failure, so it is the phone row's one visible action, not an entry behind "⋯" */
 	const failActs = $derived(failureActs<Act>(!!lead?.row?.failure?.recovered, {
@@ -157,7 +172,7 @@
 			<!-- r34 r2: at most THREE facts, one .dot-list (never typed "·"): merged ago | people | the build; the diffstat and the files live in the Commits card, the links drop under the meta below lg -->
 			<div class="flex min-w-0 flex-col gap-1" data-meta-block>
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
-					<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>
+					{#if !why}<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/if}
 					{#if mine}<span data-people>yours</span>{:else if byWho}<span class="inline-flex min-w-0 items-center gap-2" data-people><Avatar name={byWho} src={avatarSrc(byWho)} size={24} /><span class="min-w-0 truncate">{byWho}{#if mergedBy && !why}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
 					{#if !why && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{:else if why && where?.sharedBuild}<span class="t-code whitespace-nowrap text-fg" data-head-build>{where.sharedBuild}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
 				</div></div>
@@ -183,7 +198,7 @@
 				secondary={failApps > 1 ? [] : failActs.secondary.filter((a) => !(dropOpen && a.key === 'open-rollout')).map((a) => (a.key === 'rollback' && back && !a.disabled ? { ...a, title: `Roll back to ${back}` } : a))} />
 		{:else if (st.kind === 'waiting' || st.kind === 'held') && lead}
 			<!-- the tab's held banner: the held hue with the pause disc; ONE button, and it says what it does: it navigates (CF1) -->
-			<StatementBanner severity="held" title={st.title} message={st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
+			<StatementBanner severity="held" title={why ? (st.kind === 'held' ? whyHeldTitle : whyTitle) : st.title} message={why ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
 				primary={approve ? (approveAct(lead.row ? approvalTarget(lead.row, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(approve), icon: CheckOutline, key: 'approve' }) : undefined}
 				secondary={dropOpen ? [] : [{ label: 'Open rollout', href: lead.href, ...(approve ? { quiet: true } : {}), key: 'open-rollout' }]} />
 		{:else if why && rolledBackRows.length}
@@ -212,7 +227,7 @@
 		<ChangeWhere {where} class="cd-where" />
 		<div class="cd-sections mt-4" data-layout="sections">
 			<ChangeJourney steps={journey} class="cd-journey" />
-			{#if cm.commits.length > 0}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} prTitle={c.title} omitAuthor={c.author} class="cd-change" />{/if}
+			{#if cm.commits.length > 0}<ChangeCard commits={whyCommits} stat={head.stat} checkText={checkText} prTitle={c.title} omitAuthor={c.author} class="cd-change" />{/if}
 			<!-- the Holding card is not drawn here: the banner names the hold once and the held rows say "Held" (AD r1: "Business hours" said 5 times) -->
 		</div>
 	</div>

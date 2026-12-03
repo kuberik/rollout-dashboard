@@ -39,6 +39,7 @@ import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { oldestFirst, newestFirst, earliest, isNotEarlier } from '$lib/instant';
 import { availableReleases, releaseCandidates, noReleasesOf } from '$lib/releases/registry.svelte';
 import { catalogueOrder, newestOf, behindIn, catalogueBehind } from '$lib/releases/order';
+import { ledgerOf } from './app/app-model';
 import type { NoReleases } from '$lib/releases/catalogue';
 import { formatTimeAgoCompact, buildAge } from '$lib/utils';
 import { HELD_BY_PIN, newerBuildsShown, pinSince, dashboardManagesWantedVersion, WANTED_VERSION_OWNED_REASON } from '$lib/view-models/pin-hold';
@@ -1764,12 +1765,26 @@ type PlaceOfChange = { app: string; place: string; tier: TierKey; build: string 
 export function placesOfChange(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState = 'incident'): PlaceOfChange {
 	return scoped(`poc|${state}|${c.repo}|${c.mergedAt}|${c.title}|${c.apps.join(',')}`, () => placesOfChangeRaw(c, state));
 }
+/**
+ * A build counts as carrying a change only if it is ON THE RELEASE LINE (the app's catalogue order, releases/order.ts: the same order the app page's ledger
+ * uses) AND contains the commit. A build outside the order is the ledger's "Custom build": labelled, never counted, here as there. (An app with no catalogue
+ * at all, a mock or a list not loaded, has no line to be off: every build passes.) Bug found 2026-12-03: orders-api dev runs e936e6f, which the PR's
+ * `containedIn` lists, but the app page calls it a Custom build; the change page counted it as running #105 and said "3 of 3".
+ */
+export const releaseLineOf = (state: HomeState, app: string): ((build: string | null | undefined) => boolean) => {
+	/* the app page's own decision: the ledger's Custom builds (a build off the catalogue's order, or, with no catalogue, any build but the newest deploy); computed ONCE per app */
+	const custom = scoped(`custom|${state}|${app}`, () => new Set(ledgerOf(placeHolds(app, state)).filter((x) => x.custom).map((x) => x.build)));
+	return (build) => !custom.has(shortBuild(build) ?? build ?? '');
+};
 function placesOfChangeRaw(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState): PlaceOfChange {
 	const { contained } = changeBuilds(c);
-	return c.apps.flatMap((app) => placesOf(state, app).map((p) => {
-		const sha = shortRevisionOrNull(rawOf(p.href)?.status.history?.[0]?.version.revision) ?? p.version ?? '';
-		return { app, place: placeLabel({ tier: p.tier, regions: [p.label] }), tier: p.tier, build: buildName(app, p.version), state: p.state, href: p.href, containsChange: contained.includes(sha) && p.state !== 'failed' };
-	}));
+	return c.apps.flatMap((app) => {
+		const onLine = releaseLineOf(state, app);
+		return placesOf(state, app).map((p) => {
+			const sha = shortRevisionOrNull(rawOf(p.href)?.status.history?.[0]?.version.revision) ?? p.version ?? '';
+			return { app, place: placeLabel({ tier: p.tier, regions: [p.label] }), tier: p.tier, build: buildName(app, p.version), state: p.state, href: p.href, containsChange: contained.includes(sha) && p.state !== 'failed' && onLine(p.version) };
+		});
+	});
 }
 /** (hh) The PR's own commits (head commit with the PR's title and author) and, separately, the builds carrying the change. */
 export function changeCommits(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState = 'incident'): { commits: { sha: string; title: string; author: string | null }[]; builds: { app: string; build: string; places: string[] }[] } {
@@ -1788,16 +1803,17 @@ export function historyOfChange(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 
 function historyOfChangeRaw(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState): HistoryOfChange {
 	const { contained } = changeBuilds(c);
 	const out: HistoryOfChange = [];
-	for (const app of c.apps) for (const e of homeModel(state).apps.find((x) => x.app === app)?.envs ?? []) {
+	for (const app of c.apps) { const onLine = releaseLineOf(state, app); for (const e of homeModel(state).apps.find((x) => x.app === app)?.envs ?? []) {
 		const raw = rawOf(e.href);
 		if (!raw || e.state === 'not-deployed') continue;
 		const acts = deployActs(raw as never);
 		(raw.status.history ?? []).forEach((h, i) => {
 			if (!contained.includes(shortRevision(h.version.revision ?? h.version.tag ?? ''))) return;
+			if (!onLine(h.version.version ?? h.version.tag ?? h.version.revision)) return; /* a Custom build never carried the change (releaseLineOf) */
 			const k = acts[i]?.kind;
 			out.push({ app, place: placeLabel({ tier: tierOfEnv(e), regions: [e.label] }), build: shortBuild(h.version.version ?? h.version.tag ?? h.version.revision) ?? '', at: h.timestamp, idx: i, ...(h.id != null ? { id: h.id } : {}), kind: k === 'rollback' ? 'rollback' : k === 'redeploy' ? 'redeploy' : 'deploy', who: h.triggeredBy?.kind === 'User' && h.triggeredBy.name ? RD.pretty(h.triggeredBy.name) ?? 'Automatic' : 'Automatic', outcome: h.bakeStatus ?? 'Succeeded', href: e.href });
 		});
-	}
+	} }
 	return out.sort((x, y) => oldestFirst(x.at, y.at));
 }
 /** (jj) The cost of a failure: the newer builds a place holds behind it, with the PR each one carries and whether it is the viewer's. */

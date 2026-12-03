@@ -21,6 +21,7 @@
 	export type CardCommit = Commit & { add?: number | null; del?: number | null; href?: string | null };
 
 	let { commits, stat = null, checkText = null, title = 'Change', max = null, more = null, prTitle = null, omitAuthor = null, class: className = '' }: { commits: CardCommit[]; /** the card's title (default "Change") */ title?: string; /** cap the rows; the rest is `more` */ max?: number | null; /** the link that stands for the rows past `max` */ more?: { text: string; href: string } | null; /** change page `?opt=why`: the PR's title; a single commit that carries it draws as the short sha and its diffstat only (the title is the page's, the author the header's) */ prTitle?: string | null; /** change page `?opt=why`: an author the header already names; a commit by them does not repeat the face and name */ omitAuthor?: string | null; /** the range's size: additions / deletions when known, always the file count */ stat?: { add: number | null; del: number | null; files: number } | null; checkText?: string | null; class?: string } = $props();
+	const HEX = /^[0-9a-f]{7,40}$/;
 	const lead = $derived(commits.length ? plural(commits.length, 'commit') : '');
 	const tail = $derived([stat ? plural(stat.files, 'file') : '', checkText ?? ''].filter(Boolean).join(' · '));
 	/* one commit named like the PR: its row is the sha and the size, nothing the page already says */
@@ -33,16 +34,18 @@
 	<ul class="divide-y divide-line-subtle">
 	{#each max ? commits.slice(0, max) : commits as k (k.sha + k.title)}
 		{#if bare}
+		{#if HEX.test(k.sha)}<!-- a build or version is never printed as the commit: with no commit hash the row is dropped and the rollup stays -->
 		<li class="cc-bare relative flex min-h-12 items-center gap-3 px-4" data-commit={k.sha} data-commit-bare>
 			<ChangeKindMark kind="commit" label="Commit" />
 			<span class="t-code-sm text-fg-muted">{k.sha}</span>
 			{#if stat?.add != null}<span class="t-meta ml-auto tabular-nums" data-diff-stat><span class="text-fg-muted" data-diff-add>+{stat.add}</span>{' '}<span class="text-fg" data-diff-del>−{stat.del}</span></span>{/if}
 		</li>
+		{/if}
 		{:else}
 		<li class="cc-row relative px-4 py-3" data-commit={k.sha}>
 			<span class="cc-mark flex h-5 items-center justify-center"><ChangeKindMark kind="commit" label="Commit" /></span>
 			<p class="cc-main t-body min-w-0 text-fg [overflow-wrap:anywhere]">{#if k.href}<a href={toHref(k.href)} class="hover:underline before:absolute before:inset-0" data-commit-link>{k.title}</a>{:else}{k.title}{/if}</p>
-			{#if k.sha}<span class="cc-id t-code-sm flex h-5 items-center whitespace-nowrap text-fg-subtle">{k.sha}</span>{/if}
+			{#if k.sha && (!prTitle || HEX.test(k.sha))}<span class="cc-id t-code-sm flex h-5 items-center whitespace-nowrap text-fg-subtle">{k.sha}</span>{/if}
 			{#if k.author && k.author !== omitAuthor}<p class="cc-sub t-meta flex min-w-0 items-center gap-1.5 text-fg-subtle" data-commit-author><Avatar name={k.author} src={avatarSrc(k.author)} size={20} /><span class="min-w-0 break-words text-fg-muted">{k.author}</span>{#if isViewer(k.author)}<span>(you)</span>{/if}{#if k.add != null}<span class="ml-2 tabular-nums" data-commit-stat><span class="text-fg-muted">+{k.add}</span>{' '}<span class="text-fg">−{k.del}</span></span>{/if}</p>{/if}
 		</li>
 		{/if}
