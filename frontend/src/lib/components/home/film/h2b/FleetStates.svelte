@@ -32,7 +32,8 @@
 <Card icon={GridOutline} title="Fleet" padded={false} class="h-full" bodyClass="flex flex-col">
 	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-fleet-rollup>{S.total} apps</span>{/snippet}
 	<div class="fx" data-fleet-states>
-		<ul class="fx-cells m-0 list-none p-0">
+		<!-- data-layout="canvas": four counts of one summary side by side (a stat row), not one list split into columns -->
+		<ul class="fx-cells m-0 list-none p-0" data-layout="canvas">
 			{#each cells as c (c.k)}
 				<li><a class="fx-c" href={c.href} data-fleet-count={c.k} class:fx-zero={!c.n}>
 					<span class="fx-top">{#if c.k === 'failing'}<StatusMark state="failed" />{:else if c.k === 'held'}<StatusMark state="held" />{:else if c.k === 'moving'}<StatusMark state="deploying" />{:else}<FilmMark mark="done" />{/if}<span class="fx-n tabular-nums">{c.n}</span></span>
