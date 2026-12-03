@@ -937,7 +937,7 @@ lib/components/new/data.ts	code	waits on approval
 lib/components/new/env/EnvPage.svelte	text	… healthy
 lib/components/new/env/EnvPage.svelte	text	Nothing runs here yet.
 lib/components/new/env/EnvsFilmCards.svelte	text	… healthy
-lib/components/new/env/EnvsFilmCards.svelte	text	+ … more
+lib/components/new/env/EnvsFilmCards.svelte	text	+ … in progress
 lib/components/new/env/EnvsFilmCards.svelte	text	No environments yet
 lib/components/new/env/EnvsFilmCards.svelte	text	Nothing needs a look
 lib/components/new/env/EnvsFilmCards.svelte	text	Wave …
