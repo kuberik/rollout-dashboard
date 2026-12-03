@@ -18,7 +18,9 @@ describe('WaveMark: a recovered place is the failed disc with its fill taken out
 	it('a failing place is still the solid disc', () => {
 		const svg = ring(false);
 		expect(svg.getAttribute('data-kinds')).toBe('failed');
-		expect(svg.querySelector('path[fill="var(--k-danger-solid)"]')).not.toBeNull();
+		// failed = the solid danger disc (badge circle) carrying a white "!" glyph
+		expect(svg.querySelector('circle[data-badge="failed"][fill="var(--k-danger-solid)"]')).not.toBeNull();
+		expect(svg.querySelector('path[stroke="#fff"], path[fill="#fff"]')).not.toBeNull();
 		expect(svg.querySelector('circle[stroke-width="1.5"]')).toBeNull();
 	});
 	it('in a pie the ring is clipped to its slice', () => {
