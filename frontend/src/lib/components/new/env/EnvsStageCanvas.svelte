@@ -6,11 +6,12 @@
 	 * take up as much space as the entire environment").
 	 * The operator's question: "where along the pipeline does anything need a look?". ONE drawing answers it: the App Progress canvas
 	 * (film5.js `progressPanel`, /apps/<app>/progress) lifted to the fleet. A dotted ground, FOUR equal place blocks (Dev, Test, Staging,
-	 * Prod; the four peers) joined by one connector. A block = [env badge ... N apps] / [mark] counts / a proportion BAND (how many of its
-	 * apps are settled, moving, held, failing: colour on the band and the mark only) / the glyphs of the apps that need a look there.
-	 * Prod's waves are NOT blocks: they are segments of Prod's band, each with its own small mark and number, inside Prod's block, so a
-	 * wave never gets the width or weight of an environment. The first stage with a live failure is the focal block: its mark wears the
-	 * film's ring (the held-gate ring on the Progress frame). The list below names the apps (LookListCard).
+	 * Prod; the four peers) joined by one connector. A block = [env badge ... N apps] / its tallies ([mark] 3 failing, [mark] 3, ...;
+	 * StageTallies) / a proportion BAND of its apps (settled is neutral, so colour lands only where something needs a look). Prod's waves
+	 * are NOT blocks: three short pieces of Prod's band, each with a dot and its number, inside Prod's block, so a wave never gets the
+	 * width or weight of an environment. The first stage with a live failure is the focal block: its first mark wears the film's ring.
+	 * Tracks grow to 400 and the connector takes the rest (2560 / 3840 draw a longer pipeline, not slabs). The list names the apps.
+	 * AD r1 (envs-r8): app glyphs left the blocks (six identity hues beside state marks), rolled back is never dropped, healthy is neutral.
 	 * Why nothing fits: the Progress canvas draws ONE app's places; this draws the fleet per stage. Borrows its place card (radius 10,
 	 * surface on the dotted ground), the 40px connector and the env badge row. Model: stage-model.ts (unit-tested).
 	 */
