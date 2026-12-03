@@ -11,7 +11,7 @@
  *   prod eu-west-1 (w2)    3.26.0  Deploying now
  *   prod us-east-2 (w2)    3.26.0  Succeeded
  *   prod ap-southeast-2    3.24.0  3.26.0 HELD (wave 3: an approval nobody has given, and wave 2 not finished)
- *   prod eu-central-1      3.24.0  same
+ *   prod eu-central-1      3.24.0  wave-3 follower: waits for its leader ap-southeast-2 (the approval holds the leader; held.ts: a chain upstream is a wait, not a hold)
  *
  * Every place has three HealthChecks (a Kustomization, HighLatency, HighErrorRate); Resources come from the generic managed-resources route.
  * Every time is relative to the read (`restamp`): a capture at any moment reads the same ages. Deploys run 3.20 .. 3.28 over ~6 days, so the

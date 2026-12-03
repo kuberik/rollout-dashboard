@@ -51,6 +51,16 @@ describe('shipping-api fixture (MOCK_FIXTURES=film-app)', () => {
 		}
 	});
 
+	it('wave 3: the leader (ap-southeast-2) is held by the approval; its follower (eu-central-1) waits for the leader, as upstreamOf says', () => {
+		const promo = (k: string) => at(k).status.gates.find((x) => x.kind === 'promotion')!;
+		const cand = (k: string) => (at(k).status as unknown as { candidates: { blockedBy: string[] }[] }).candidates[0].blockedBy;
+		/* the leader's promotion gate (wave 2 done) lets 3.26.0 through: only the approval refuses it */
+		expect(promo('prod-ap-southeast-2').allowedVersions).toContain('sa-26');
+		/* the follower takes its version from the leader (sites-waves.ts upstreamOf): its promotion gate allows only what the leader ran */
+		expect(promo('prod-eu-central-1').allowedVersions).not.toContain('sa-26');
+		for (const k of ['prod-ap-southeast-2', 'prod-eu-central-1']) expect(cand(k)).toContain('approval-gate-shipping-api');
+	});
+
 	it('every place has three health checks', () => {
 		for (const k of ['dev', 'staging', 'prod-us-east-1', 'prod-eu-west-1', 'prod-us-east-2', 'prod-ap-southeast-2', 'prod-eu-central-1']) expect(extraOverviewHealthChecks(`shipping-api-${k}`)?.healthChecks).toHaveLength(3);
 	});
