@@ -61,7 +61,7 @@ import { TIERS as TIER_LIST, TIER_RANK as TIER_RANKS } from '$lib/view-models/si
 import { gatePrettyOf } from '$lib/view-models/gate-pretty.svelte';
 import { githubAbsenceSentence } from '$lib/api/github';
 import { formatWhen } from '$lib/display-time';
-import { rolledBackFresh } from '$lib/view-models/auto-rollback';
+import { rolledBackFresh, autoRollbackView, shortRef } from '$lib/view-models/auto-rollback';
 import { deployReason, deployMark } from '$lib/view-models/activity-note';
 import { avatarForLogin } from '$lib/github-avatar';
 import { respondGithub } from '$lib/demo/github-data';
@@ -1228,6 +1228,22 @@ export function healthChecks(row: Pick<RolloutRow, 'href'>): HealthCheckRow[] {
 	}
 	if (!out.some((o) => o.name === 'Flux Deployment')) out.push({ name: 'Flux Deployment', state: 'passing', since: e.timestamp, message: null });
 	return out;
+}
+/**
+ * envs-r8 (coordinator round 2: "every row carries a cause"): the one-fact cause of a place that is ROLLED BACK or PAUSED, for the
+ * Environments list. Rolled back: the check that triggered the controller's rollback (`autoRollbackView`'s first trigger), "<check> failed".
+ * Paused: the HealthCheck whose not-Healthy status stopped the bake clock (the same list the tab's card reads), "<check> not healthy".
+ * null when the data names none.
+ */
+export function settledCause(href: string): string | null {
+	const r = rawOf(href);
+	const v = autoRollbackView(r as never);
+	if (v?.state === 'rolled-back' && v.triggers[0]) return `${shortRef(v.triggers[0].ref)} failed`;
+	const h = hrefParts(href);
+	if (!h) return null;
+	const live = (source().healthChecks ?? []).flatMap((i) => (i.metadata.namespace === h.ns && i.metadata.name === h.name ? i.healthChecks : [])) as unknown as (RawHC & { metadata: { name: string; annotations?: Record<string, string> } })[];
+	const bad = live.find((c) => c.status?.status && c.status.status !== 'Healthy');
+	return bad ? `${bad.metadata.annotations?.['kuberik.com/display-name'] ?? bad.metadata.name} not healthy` : null;
 }
 /** The words of the Overview card's Tests sub-row (DeploymentPipelineCard `testsSubStatus`): Passed · Running · Pending · Failed. `past` = the canary step is behind us. */
 export function testsWord(phases: readonly (string | undefined)[], past: boolean): 'Passed' | 'Running' | 'Pending' | 'Failed' {

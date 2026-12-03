@@ -20,7 +20,7 @@ export type StageMark = (typeof MARK_OF)[keyof typeof MARK_OF] | 'passed';
 export type TallyKind = 'failing' | 'recovered' | 'held' | 'rolledBack' | 'moving' | 'healthy';
 /** one count with its mark: "3 failing" drawn as [failed mark] 3 failing */
 export type Tally = { kind: TallyKind; n: number; text: string; mark: StageMark };
-export type WaveSummary = { wave: number; total: number; parts: Parts; mark: StageMark | null; word: string };
+export type WaveSummary = { wave: number; total: number; parts: Parts; mark: StageMark | null; word: string; /** every count, for the hover ("3 failing · 1 held · 6 deploying") */ counts: string };
 export type StageSummary = {
 	tier: TierKey; href: string;
 	/** apps that run in this stage (each once) */
@@ -81,7 +81,7 @@ export function stageSummaries(P: Pipeline): StageSummary[] {
 			? s.cols.map((c) => {
 				const ls = worstPerApp(colLines(c));
 				const w = ls.find((l) => l.look !== 'healthy');
-				return { wave: c.wave ?? 1, total: ls.length, parts: partsOf(ls), mark: markOf(ls), word: w ? w.word : ls.length ? `${ls.length} healthy` : 'No apps' };
+				return { wave: c.wave ?? 1, total: ls.length, parts: partsOf(ls), mark: markOf(ls), word: w ? w.word : ls.length ? `${ls.length} healthy` : 'No apps', counts: countParts(ls).map((x) => x.text).join(' · ') || 'No apps' };
 			})
 			: [];
 		const live = lines.some((l) => l.look === 'failing' && !l.recovered);
@@ -96,11 +96,11 @@ export const SEGMENTS = ['healthy', 'moving', 'rolledBack', 'held', 'failing'] a
 export type Segment = { kind: (typeof SEGMENTS)[number]; n: number };
 export const segmentsOf = (p: Parts): Segment[] => SEGMENTS.map((kind) => ({ kind, n: p[kind] })).filter((s) => s.n > 0);
 /**
- * a segment's colour, from the ONE tone table: settled spends NO hue (the design language's "healthy spends no hue": a neutral that still
- * reads as filled), so the only colour on the drawing is where something needs a look. A rollback shares the held hue (its banner's).
+ * a segment's colour, from the ONE tone table: settled spends NO hue (the design language's "healthy spends no hue"), at fg-subtle weight so a
+ * settled ring reads full and finished, never the film's hollow "Not reached" (AD r2), so the only colour on the drawing is where something needs a look. A rollback shares the held hue (its banner's).
  */
 export const SEG_COLOR: Record<Segment['kind'], string> = {
-	healthy: 'var(--k-fg-disabled)', moving: TONE.deploying.solid, rolledBack: TONE.held.solid, held: TONE.held.solid, failing: TONE.failed.solid
+	healthy: 'var(--k-fg-subtle)', moving: TONE.deploying.solid, rolledBack: TONE.held.solid, held: TONE.held.solid, failing: TONE.failed.solid
 };
 /** a small mark's fill (a wave's dot): the tone of its worst state; a settled wave is the done green, as StatusMark's check */
 export const markColor = (m: StageMark | null): string =>
