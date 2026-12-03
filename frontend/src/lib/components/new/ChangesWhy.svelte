@@ -229,10 +229,10 @@
 	.cw-row { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) 40px; column-gap: 12px; align-items: center; min-height: 48px; padding: 8px 16px; border-top: 1px solid var(--k-line-subtle); }
 	.cw-row:hover { background: var(--k-hover); }
 	.cw-mark, .cw-glyph { display: inline-flex; }
-	/* under a 1000px card the where-and-why sits on its own line under the title (every row in a card the same shape; the tags form one
-	   column); from 1000px it is a second column at one x, the film's state column (FILM-BAR §6) */
+	/* under an 880px card the where-and-why sits on its own line under the title (every row in a card the same shape; the tags form one
+	   column); from 880px it is a second column at one x, the film's state column (FILM-BAR §6) */
 	.cw-flow { display: flex; flex-direction: column; align-items: flex-start; row-gap: 4px; min-width: 0; }
-	@container (min-width: 1000px) {
+	@container (min-width: 880px) {
 		.cw-flow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 24px; align-items: center; }
 	}
 	.cw-title { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; }
