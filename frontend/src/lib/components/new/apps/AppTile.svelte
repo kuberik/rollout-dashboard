@@ -24,6 +24,8 @@
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import PromotionLane from '$lib/components/PromotionLane.svelte';
 	import CauseText from '$lib/components/CauseText.svelte';
+	import WaveMark from '$lib/components/WaveMark.svelte';
+	import { waveMark } from '$lib/view-models/wave-mark';
 	import HoldKindMark from '../HoldKindMark.svelte';
 	import type { Lane, LaneNode } from '$lib/view-models/promotion-lanes';
 	import type { CardWord } from '../AppCard.svelte';
@@ -63,7 +65,7 @@
 	const label = $derived(`${app}: ${word.word}`);
 </script>
 
-{#snippet wmark()}{#if mark}{#if word.state === 'paused'}<!-- AD r7 R7-AD-2: Paused is not Held: its own shape, the pause bars --><span class="apt-mark-pause" style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark="paused"><i></i><i></i></span>{:else}<span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark={word.state}></span>{/if}{/if}{/snippet}
+{#snippet wmark()}{#if mark}{#if word.state === 'paused' || word.state === 'held' || word.state === 'approval'}<!-- held and paused draw the strip's own badge (WaveMark): one shape in the header and in the strip --><span class="apt-mark-badge" aria-hidden="true" data-apt-mark={word.state}><WaveMark mark={waveMark([{ state: /^rolled/i.test(word.word) ? 'rolledBack' : word.state }])} /></span>{:else}<span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark={word.state}></span>{/if}{/if}{/snippet}
 
 {#snippet strip()}
 	<div class="apt-strip" data-apt-strip><PromotionLane {lane} {hrefFor} sites film {recovered} {rolledBack} /></div>
@@ -182,6 +184,7 @@
 	.apt-tone-f .apt-word { display: inline-flex; align-items: center; gap: 8px; }
 	.apt-mark { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: var(--apt-mark); }
 	.apt-mark-ring { background: transparent; box-shadow: inset 0 0 0 1.5px var(--apt-mark); }
+	.apt-mark-badge { display: inline-flex; flex: none; }
 	.apt-mark-pause { flex: none; display: inline-flex; gap: 2px; width: 8px; height: 8px; }
 	.apt-mark-pause i { width: 3px; height: 8px; border-radius: 1px; background: var(--apt-mark); }
 	/* AD r7 R7-AD-6/10: f cards on the scale: 16 padding, the card name role (16/600); the mark leads the word */

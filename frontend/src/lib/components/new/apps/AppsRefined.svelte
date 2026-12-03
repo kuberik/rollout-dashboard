@@ -123,8 +123,9 @@
 {/snippet}
 
 {#snippet mark(t: RefinedApp, ring = false)}
-	{#if t.word.state === 'paused'}<span class="ar-pause" style="--ar-mark: {solid(t)}" aria-hidden="true" data-ar-mark="paused"><i></i><i></i></span>
-	{:else if ring}<span class="ar-rb" aria-hidden="true" data-ar-mark="ring"><UndoOutline class="h-3 w-3" /></span>
+	<!-- held, paused and rolled back draw the strip's own badges (WaveMark), so a row and its strip say it in one shape: pause bars / back arrow -->
+	{#if ring}<span class="ar-rb" aria-hidden="true" data-ar-mark="ring"><WaveMark mark={waveMark([{ state: 'rolledBack' }])} /></span>
+	{:else if t.word.state === 'paused' || t.word.state === 'held' || t.word.state === 'approval'}<span class="ar-rb" aria-hidden="true" data-ar-mark={t.word.state}><WaveMark mark={waveMark([{ state: t.word.state }])} /></span>
 	{:else}<span class="ar-mark" class:ar-ring={ring} style="--ar-mark: {solid(t)}" aria-hidden="true" data-ar-mark={ring ? 'ring' : t.word.state}></span>{/if}
 {/snippet}
 

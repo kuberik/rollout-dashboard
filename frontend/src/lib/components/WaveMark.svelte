@@ -38,12 +38,12 @@
 		{#each mark.slices as s, i (s.kind)}
 			{#if (s.kind === 'paused' || s.kind === 'held') && single}
 				<!-- HELD and PAUSED draw the product's pause mark (StatusMark's badge on /rollouts, Environments, Home): a tinted ring badge holding two pause bars. At 390 the strip drops its state words and a solid held disc sat ~10deg from the checking disc; the pause bars are a shape no other state has. Rolled back = ring + back arrow. A mixed wave keeps its pie, the slice a solid wedge. With the viewer's ring (`yours`) the badge steps in so the ring keeps its own line. -->
-				<circle data-paused={s.kind === 'paused' ? '' : undefined} data-held={s.kind === 'held' ? '' : undefined} cx="8" cy="8" r={mark.yours ? 5.5 : 6.5} fill="var(--k-warning-tint)" stroke="var(--k-warning-line)" stroke-width="1" />
+				<circle data-paused={s.kind === 'paused' ? '' : undefined} data-held={s.kind === 'held' ? '' : undefined} cx="8" cy="8" r={mark.yours ? 5.5 : 6.5} fill="var(--k-warning-tint)" stroke="var(--k-warning-solid)" stroke-width="1.25" />
 				<path d="M6.5 5.6v4.8M9.5 5.6v4.8" fill="none" stroke="var(--k-warning-fg)" stroke-width="1.6" stroke-linecap="round" />
 			{:else if s.kind === 'rolledBack' && single}
 				<!-- ROLLED BACK shares the held hue (amber), so it differs by SHAPE: a tinted ring badge holding a back arrow, never a plain disc -->
 				<circle data-rolled-back cx="8" cy="8" r="6.5" fill="var(--k-warning-tint)" stroke="var(--k-warning-line)" stroke-width="1" />
-				<path d="M10.4 11.2H7.6a2.4 2.4 0 0 1 0-4.8h3.4M8.6 4.4 6.9 6.4l1.7 2" fill="none" stroke="var(--k-warning-fg)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+				<path d="M3 9h13a5 5 0 0 1 0 10H7M3 9l4-4M3 9l4 4" transform="translate(3.4 3.2) scale(0.42)" fill="none" stroke="var(--k-warning-fg)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
 			{:else if s.kind === 'paused' || s.kind === 'rolledBack'}
 				<path d={slicePath(s.from, s.to, R)} fill={TONE.held.solid} />
 			{:else if s.kind === 'notreached' || s.kind === 'notaffected'}
