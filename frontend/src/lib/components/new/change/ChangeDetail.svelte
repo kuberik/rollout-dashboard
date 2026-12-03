@@ -187,7 +187,7 @@
 		{:else if why && rolledBackRows.length}
 			<!-- change-page-why: the change failed and the controller rolled it back: the rollback banner's headline, the place in whereWords, one way to the rollout -->
 			{@const rb = rollbackOf(rolledBackRows[0].href ?? '')}
-			{#snippet rbAge()}{#if rb.age}<span class="t-meta tabular-nums" data-rollback-age>{rb.age} ago</span>{/if}{/snippet}
+			{#snippet rbAge()}{#if rb.age}<span class="t-meta tabular-nums" data-rollback-age>{rb.age}</span>{/if}{/snippet}
 			<Banner severity="warning" icon={UndoOutline} title={rb.auto ? 'Rolled back automatically' : `Rolled back in ${whereWords(rolledBackRows.map((r) => ({ tier: r.tier, label: r.label })))}`} extra={rbAge}
 				move={rb.from && rb.to ? { from: rb.from, to: rb.to } : undefined} line={rb.line ?? undefined}
 				secondary={dropOpen ? undefined : { label: 'Open rollout', href: rolledBackRows[0].href ?? undefined, key: 'open-rollout' }} />

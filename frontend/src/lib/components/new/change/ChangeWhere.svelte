@@ -62,14 +62,22 @@
 				</li>
 			{/each}
 			{#each aggregates as g (g.key)}
+				{#if g.kind === 'more'}
+				<li class="wi wi-more">
+					<button type="button" class="wa-more wa-more--n tap-zone t-ui text-fg hover:bg-hover" onclick={() => (showAll = true)} aria-expanded={showAll} data-where-more data-where-count={g.count}>
+						<span class="wm-mark"><FilmMark mark={g.mark} recovered={g.recovered} /></span><span>{g.text}</span>
+					</button>
+				</li>
+				{:else}
 				<li class="wi" data-where-aggregate={g.key} data-where-count={g.count}>
 					<div class="wm wm--agg">
 						<span class="wm-mark"><FilmMark mark={g.mark} recovered={g.recovered} /></span>
 						<span class="t-ui wm-agg text-fg">{g.text}</span>
 					</div>
 				</li>
+				{/if}
 			{/each}
-			{#if folded}
+			{#if folded && (showAll || !where.aggregates.some((g) => g.kind === 'more'))}
 				<li class="wi wi-more">
 					<button type="button" class="wa-more t-ui-sm text-fg-muted hover:bg-hover" onclick={() => (showAll = !showAll)} aria-expanded={showAll} data-where-more>
 						{showAll ? 'Show fewer' : 'Show every app'}
@@ -94,6 +102,7 @@
 	.wp { position: relative; display: grid; grid-template-columns: 16px auto minmax(0, 1fr); column-gap: 12px; align-items: center; min-height: 44px; padding: 0 16px 0 44px; }
 	.wa-more { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 16px 0 44px; text-align: left; grid-column: 1 / -1; }
 	.wi-more { grid-template-columns: minmax(0, 1fr); }
+	.wa-more--n { gap: 12px; padding-left: 16px; }
 	@container (min-width: 640px) {
 		/* the film's strip: every row's columns come from the list (subgrid), so all tracks start at one x; the 4px edge tracks + the 12px gap are the card's 16px inset */
 		.wl { grid-template-columns: 4px 16px 20px fit-content(26ch) minmax(0, 1fr) 4px; column-gap: 12px; }

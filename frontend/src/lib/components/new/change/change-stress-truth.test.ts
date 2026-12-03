@@ -38,21 +38,27 @@ describe('a change shipped as 40 services', () => {
 		for (const i of [9, 22, 36]) expect(kind(i, 'waiting'), CHANGE_STRESS_SERVICES[i]).toBe(1);
 		expect(kind(0, 'running')).toBe(5);
 	});
-	it('the main card keeps every failing and waiting service visible', () => {
+	it('the main card keeps every failing service a row and every waiting one counted', () => {
 		const c = findChange(slug, 'incident')!;
 		const shown = new Set(whereOf(c, 'incident').apps.map((a) => a.app));
-		for (const i of [4, 17, 31, 9, 22, 36]) expect(shown.has(CHANGE_STRESS_SERVICES[i]), CHANGE_STRESS_SERVICES[i]).toBe(true);
+		for (const i of [4, 17, 31]) expect(shown.has(CHANGE_STRESS_SERVICES[i]), CHANGE_STRESS_SERVICES[i]).toBe(true);
+		/* a waiting service is a row or counted behind "+N more", never lost */
+		const behind = new Set(whereOf(c, 'incident').aggregates.flatMap((g) => (g.kind === 'more' ? g.apps : [])));
+		for (const i of [9, 22, 36]) expect(shown.has(CHANGE_STRESS_SERVICES[i]) || behind.has(CHANGE_STRESS_SERVICES[i]), CHANGE_STRESS_SERVICES[i]).toBe(true);
 	});
-	it('the card stays the same size: at most MAX_APPS app rows and at most 4 aggregate rows', () => {
+	it('the card stays the same size: at most MAX_APPS app rows, a "+N more" row and the Deployed fold', () => {
 		const w = whereOf(findChange(slug, 'incident')!, 'incident');
 		expect(w.total).toBe(40);
 		expect(w.apps.length).toBeLessThanOrEqual(MAX_APPS);
-		expect(w.aggregates.length).toBeLessThanOrEqual(4);
-		/* the apps at rest are ONE aggregate row, whatever their number */
-		expect(w.aggregates.filter((g) => g.rest).length).toBe(1);
-		expect(w.apps.every((a) => a.state !== 'rest')).toBe(true);
+		expect(w.aggregates.length).toBeLessThanOrEqual(2);
+		expect(w.aggregates.filter((g) => g.kind === 'rest').length).toBe(1);
 		/* a 40-service change draws no place rows (more than 3 apps) */
 		expect(w.apps.every((a) => a.rows.length === 0)).toBe(true);
+		/* every app in the Deployed fold runs the change in every place it has */
+		for (const name of w.aggregates.find((g) => g.kind === 'rest')!.apps) {
+			const a = w.all.find((x) => x.app === name)!;
+			expect(a.pills.every((p) => p.reached && p.state === 'rest'), name).toBe(true);
+		}
 	});
 	it('the fold never hides an adverse or in-flight app: shown + aggregate counts equal the app count per state', () => {
 		const w = whereOf(findChange(slug, 'incident')!, 'incident');

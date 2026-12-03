@@ -58,16 +58,33 @@ describe('where it runs', () => {
 					}
 				}
 	});
-	it('is bounded: at most MAX_APPS app rows, and a change of more than FULL_APPS apps folds the apps at rest into ONE row', () => {
+	it('is bounded: MAX_APPS app rows (failing, held and rolled-back apps always ahead of the cap), the rest ONE "+N more" row', () => {
 		for (const sc of SC)
 			for (const c of all(sc)) {
 				const w = whereOf(c, sc);
-				expect(w.apps.length).toBeLessThanOrEqual(MAX_APPS);
-				if (w.total > FULL_APPS) {
-					expect(w.apps.every((a) => a.state !== 'rest')).toBe(true);
-					expect(w.aggregates.filter((g) => g.rest).length).toBeLessThanOrEqual(1);
-				}
+				if (w.total <= FULL_APPS) { expect(w.aggregates).toEqual([]); continue; }
+				const pri = w.apps.filter((a) => ['failed', 'stuck', 'held', 'rolledBack'].includes(a.state)).length;
+				expect(w.apps.length).toBeLessThanOrEqual(Math.max(MAX_APPS, pri));
+				expect(w.aggregates.filter((g) => g.kind === 'more').length).toBeLessThanOrEqual(1);
+				expect(w.aggregates.filter((g) => g.kind === 'rest').length).toBeLessThanOrEqual(1);
+				/* every failing, held or rolled-back app is a row, never behind +N more */
+				for (const g of w.aggregates) for (const s of Object.keys(g.states)) expect(['failed', 'stuck', 'held', 'rolledBack'], `${sc} ${c.refLabel}`).not.toContain(s);
 			}
+	});
+	it('only an app that runs the change healthily in EVERY place folds into "Deployed everywhere"', () => {
+		let n = 0;
+		for (const sc of SC)
+			for (const c of all(sc)) {
+				const w = whereOf(c, sc);
+				for (const g of w.aggregates.filter((x) => x.kind === 'rest'))
+					for (const name of g.apps) {
+						n++;
+						const a = w.all.find((x) => x.app === name)!;
+						expect(a.state, `${sc} ${c.refLabel} ${name}`).toBe('rest');
+						for (const p of a.pills) { expect(p.reached).toBe(true); expect(p.state).toBe('rest'); }
+					}
+			}
+		void n;
 	});
 	it('the fold never hides an adverse or in-flight app: shown + aggregate counts equal the app count, state by state', () => {
 		for (const sc of SC)

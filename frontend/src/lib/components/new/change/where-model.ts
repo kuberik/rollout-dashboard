@@ -8,8 +8,8 @@
  * Nothing here invents a fact.
  *
  * VOLUME (FILM-BAR §5c, round 2): one row per app, each drawn as the film's environment strip (a pill per tier, one FilmMark per place up to
- * MAX_PILL_MARKS, past that one mark per distinct state with its count). At most MAX_APPS app rows; past that one aggregate row per state
- * ("2 more checking"); with more than FULL_APPS apps the apps at rest are always ONE aggregate row. Nothing adverse or in flight is dropped.
+ * MAX_PILL_MARKS, past that one mark per distinct state with its count). At most MAX_APPS app rows (failing, held and rolled-back apps always sit
+ * ahead of the cap); the rest is ONE "+N more" row; with more than FULL_APPS apps the apps that run the change everywhere are ONE aggregate row.
  * ONE SOURCE for a rollback's age: `rolledBackAge(href)` (data.ts' rolledBackSince), read by the banner, the place row and the Journey.
  */
 import { classified, heldPlacesOf, firstBuildOf, howFacts, spineOf, type Place } from './detail-model';
@@ -91,10 +91,13 @@ export type WhereApp = {
 	/** places that need a person (failed, held, waiting for approval, rolled back), only when the change ships as at most FULL_APPS apps */
 	rows: WhereRow[];
 };
-/** an aggregate row: the apps beyond the cap, one row per state ("2 more checking") or the apps at rest ("30 apps · Deployed everywhere") */
-export type WhereAggregate = { key: string; state: StateKey | 'none'; mark: WhereMark; recovered: boolean; count: number; text: string; rest: boolean };
+/**
+ * an aggregate row. `more`: the apps past the row cap, ONE "+N more" row that is the button to the full list; `rest`: the apps that run the
+ * change healthily in EVERY place they have ("N apps · Deployed everywhere"). `states` is what is behind it, per state (the fold's invariant).
+ */
+export type WhereAggregate = { key: string; kind: 'more' | 'rest'; mark: WhereMark; recovered: boolean; count: number; text: string; states: Record<string, number>; apps: string[] };
 export type Where = {
-	/** the apps drawn as rows (at most MAX_APPS) */
+	/** the apps drawn as rows (MAX_APPS, plus any failing, held or rolled back one past it) */
 	apps: WhereApp[];
 	/** every app, as a row (what "Show every app" draws) */
 	all: WhereApp[];
@@ -108,7 +111,9 @@ export type Where = {
 };
 
 export const FULL_APPS = 3;
-export const MAX_APPS = 8;
+/** app rows drawn before "+N more"; apps that are failing, held or rolled back sit ahead of the cap and never fold */
+export const MAX_APPS = 5;
+const PRIORITY = new Set<StateKey | 'none'>(['failed', 'stuck', 'held', 'rolledBack']);
 export const MAX_PILL_MARKS = 5;
 
 const chipOf = (tier: TierKey, label: string): string => (tier === 'prod' && label && label !== 'production' && label !== 'default' && !label.startsWith('prod-') ? `prod-${label}` : tier === 'prod' ? 'prod' : label || tier);
@@ -185,6 +190,9 @@ function pillOf(tier: TierKey, rows: WhereRow[], newest: string | null, several:
 
 const NEEDS_PERSON = new Set<StateKey | 'none'>(['failed', 'stuck', 'held', 'approval', 'rolledBack']);
 
+/** an app whose every place runs the change healthily, in every tier it has */
+const doneEverywhere = (a: WhereApp): boolean => a.state === 'rest' && a.pills.every((p) => p.reached && p.state === 'rest');
+
 export function whereOf(c: TChange, scenario: HomeState): Where {
 	const { places, unaffected } = classified(c, scenario);
 	const all = [...places, ...unaffected];
@@ -207,26 +215,28 @@ export function whereOf(c: TChange, scenario: HomeState): Where {
 		const several = b.builds.size > 1;
 		const pills = [...new Set(b.rows.map((r) => r.tier))].map((t) => pillOf(t, b.rows.filter((r) => r.tier === t), b.newest, several));
 		const { mark, recovered } = markOfState(state, b.rows);
-		return { app: b.app, build: sharedBuild || several ? null : b.build, state, mark, recovered, pills, rows: few ? b.rows.filter((r) => NEEDS_PERSON.has(r.state)) : [] };
+		return { app: b.app, build: sharedBuild ? null : several ? b.newest : b.build, state, mark, recovered, pills, rows: few ? b.rows.filter((r) => NEEDS_PERSON.has(r.state)) : [] };
 	});
+	/* a place row under the app already says the state of that place: its pill keeps the mark and drops the word */
+	for (const a of apps) for (const p of a.pills) if (a.rows.some((r) => r.tier === p.tier)) p.word = null;
 	if (apps.length > 1) apps.sort((a, b) => RANK[a.state] - RANK[b.state] || a.app.localeCompare(b.app));
 	let shown: WhereApp[] = apps;
 	const aggregates: WhereAggregate[] = [];
 	if (!few) {
-		const need = apps.filter((a) => a.state !== 'rest');
-		const quiet = apps.filter((a) => a.state === 'rest');
-		shown = need.slice(0, MAX_APPS);
-		const over = need.slice(MAX_APPS);
-		for (const s of [...new Set(over.map((a) => a.state))].sort((x, y) => RANK[x] - RANK[y])) {
-			const of = over.filter((a) => a.state === s);
-			const rec = of.every((a) => a.recovered);
-			const word = s === 'failed' ? failedWord(rec) : s === 'none' ? 'Not reached' : STATE_WORD[s as Exclude<StateKey, 'rest'>];
-			aggregates.push({ key: `more|${s}`, state: s, mark: of[0].mark, recovered: rec, count: of.length, text: `${of.length} more ${word.toLowerCase()}`, rest: false });
+		/* only an app that runs the change healthily in EVERY place it has may fold into "Deployed everywhere" */
+		const done = apps.filter(doneEverywhere);
+		const rest = apps.filter((a) => !doneEverywhere(a));
+		const pri = rest.filter((a) => PRIORITY.has(a.state));
+		const other = rest.filter((a) => !PRIORITY.has(a.state));
+		shown = [...pri, ...other.slice(0, Math.max(0, MAX_APPS - pri.length))];
+		const over = other.slice(Math.max(0, MAX_APPS - pri.length));
+		if (over.length) {
+			const states: Record<string, number> = {};
+			for (const a of over) states[a.state] = (states[a.state] ?? 0) + 1;
+			const lead = over[0];
+			aggregates.push({ key: 'more', kind: 'more', mark: lead.mark, recovered: lead.recovered, count: over.length, text: `+${over.length} more`, states, apps: over.map((a) => a.app) });
 		}
-		if (quiet.length) {
-			const everywhere = quiet.every((a) => a.pills.every((p) => p.reached));
-			aggregates.push({ key: 'rest', state: 'rest', mark: 'done', recovered: false, count: quiet.length, text: `${quiet.length} apps · Deployed${everywhere ? ' everywhere' : ''}`, rest: true });
-		}
+		if (done.length) aggregates.push({ key: 'rest', kind: 'rest', mark: 'done', recovered: false, count: done.length, text: `${done.length} ${done.length === 1 ? 'app' : 'apps'} · Deployed everywhere`, states: { rest: done.length }, apps: done.map((a) => a.app) });
 	}
 	const ks = apps.map((a) => a.state).filter((s): s is StateKey => s !== 'none');
 	const prodApps = apps.filter((a) => a.pills.some((p) => p.tier === 'prod'));
@@ -283,6 +293,6 @@ export function stateCounts(w: Where, shown: boolean): Map<string, number> {
 	const m = new Map<string, number>();
 	if (!shown) { for (const a of w.all) m.set(a.state, (m.get(a.state) ?? 0) + 1); return m; }
 	for (const a of w.apps) m.set(a.state, (m.get(a.state) ?? 0) + 1);
-	for (const g of w.aggregates) m.set(g.state, (m.get(g.state) ?? 0) + g.count);
+	for (const g of w.aggregates) for (const [k, n] of Object.entries(g.states)) m.set(k, (m.get(k) ?? 0) + n);
 	return m;
 }
