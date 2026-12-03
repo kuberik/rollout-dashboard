@@ -260,6 +260,10 @@ const SPECS: Spec[] = [
 	fixed('home', '/'),
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
+	/* round 7 (?opt=f1-f3): the held list and the failing rows are ONE column each (data-layout=list), the card sections are grids */
+	fixed('apps f1', '/apps?opt=f1'),
+	fixed('apps f2', '/apps?opt=f2'),
+	fixed('apps f3', '/apps?opt=f3'),
 	fixed('environments', '/environments', 'ship-envs-v2'),
 	fixed('activity', '/activity'),
 	fixed('changes', '/changes'),
