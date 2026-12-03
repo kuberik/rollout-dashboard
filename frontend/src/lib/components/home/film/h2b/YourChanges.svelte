@@ -11,10 +11,10 @@
 	import ChangeLine from './ChangeLine.svelte';
 	import { tracksRollup } from '../rollups';
 	import type { HomeFilm } from '../home-film';
-	let { F, limit = 6, calmPrefix = false }: { F: HomeFilm; limit?: number; calmPrefix?: boolean } = $props();
+	let { F, limit = 5, calmPrefix = false, fill = false }: { F: HomeFilm; limit?: number; calmPrefix?: boolean; /** stretch to the row's height (h2b: the two columns end level) */ fill?: boolean } = $props();
 </script>
 
-<Card icon={CodeBranchOutline} title="Your changes" padded={false} id="your-changes">
+<Card icon={CodeBranchOutline} title="Your changes" padded={false} id="your-changes" class={fill ? "h-full" : ""} bodyClass={fill ? "flex flex-col" : ""}>
 	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if calmPrefix}Nothing needs you{' · '}{/if}{tracksRollup(F)}{#if F.landedToday}{' · '}<a href={F.landedToday.href} class="relative z-[1] hover:text-fg hover:underline" title={F.landedToday.title} data-landed-today>{F.landedToday.count} landed today ›</a>{/if}</span>{/snippet}
 	{#if F.tracks.length}
 		<ul class="m-0 list-none p-0" data-change-lines>{#each F.tracks.slice(0, limit) as t (t.key)}<ChangeLine row={t} />{/each}</ul>
@@ -25,7 +25,7 @@
 </Card>
 
 <style>
-	.yc-more { display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
+	.yc-more { margin-top: auto; display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.yc-more:hover { color: var(--k-fg); }
 	.yc-calm { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); }
 </style>

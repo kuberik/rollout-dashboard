@@ -583,10 +583,29 @@ lib/components/home/film/FleetFilm.svelte	code	… failing
 lib/components/home/film/FleetFilm.svelte	code	… held
 lib/components/home/film/FleetFilm.svelte	text	… more on Rollouts ›
 lib/components/home/film/FleetFilm.svelte	code	… moving
-lib/components/home/film/FleetFilm.svelte	code	… paused
 lib/components/home/film/FleetFilm.svelte	text	All healthy elsewhere
 lib/components/home/film/FleetFilm.svelte	text	Recent deploys
 lib/components/home/film/FleetFilm.svelte	text	Recent deploys ›
+lib/components/home/film/h2b/ask-words.ts	code	… failing
+lib/components/home/film/h2b/ask-words.ts	code	… recovered
+lib/components/home/film/h2b/ask-words.ts	code	… to approve
+lib/components/home/film/h2b/ask-words.ts	code	All clear
+lib/components/home/film/h2b/FleetCauses.svelte	text	… apps
+lib/components/home/film/h2b/FleetCauses.svelte	text	… healthy
+lib/components/home/film/h2b/FleetCauses.svelte	text	View all ›
+lib/components/home/film/h2b/FleetStages.svelte	text	… apps
+lib/components/home/film/h2b/FleetStates.svelte	text	… apps
+lib/components/home/film/h2b/NeedsSpotlight.svelte	text	… of …
+lib/components/home/film/h2b/NeedsSpotlight.svelte	text	+ … more ›
+lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
+lib/components/home/film/h2b/NeedsSpotlight.svelte	aria-label	Next ask
+lib/components/home/film/h2b/NeedsSpotlight.svelte	aria-label	Previous ask
+lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
+lib/components/home/film/h2b/YourChanges.svelte	text	… landed today ›
+lib/components/home/film/h2b/YourChanges.svelte	text	… more on Changes ›
+lib/components/home/film/h2b/YourChanges.svelte	text	… Nothing needs you … … … … …
+lib/components/home/film/h2b/YourChanges.svelte	text	Nothing of yours in flight
+lib/components/home/film/h2b/YourChanges.svelte	title	Your changes
 lib/components/home/film/HomeH1.svelte	text	… landed today ›
 lib/components/home/film/HomeH1.svelte	text	… more on Changes ›
 lib/components/home/film/HomeH1.svelte	title	Needs you

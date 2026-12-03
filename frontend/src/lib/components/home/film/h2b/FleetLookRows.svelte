@@ -10,7 +10,7 @@
 	import { envTheme } from '$lib/components/new/rollout-view';
 	import FilmMark from '../FilmMark.svelte';
 	import type { FleetTrouble } from '$lib/components/new/home-page';
-	let { rows, builds = {}, all, allHref = '/rollouts' }: { rows: FleetTrouble[]; builds?: Record<string, string>; all: string; allHref?: string } = $props();
+	let { rows, builds = {}, all, allHref = '/rollouts', words = true }: { rows: FleetTrouble[]; builds?: Record<string, string>; all: string; allHref?: string; /** false where a count above already says the state (h2b, AD r1: each fact once): name, badge and mark only */ words?: boolean } = $props();
 	const label = (tier: string, place: string) => (!place ? tier : /^(\d+ of )?\d+ regions?$/.test(place) ? tier : `${tier}-${place}`);
 </script>
 
@@ -22,7 +22,7 @@
 				<a href={t.href} class="tap-link fl-app">{t.app}</a>
 				{#if t.places[0]}<Chip role="env" theme={envTheme(t.places[0].tier)} label={label(t.places[0].tier, t.places[0].place)} wide />{/if}
 				{#if builds[t.key]}<span class="fl-build" data-fleet-build>{builds[t.key]}</span>{/if}
-				<span class="fl-word" data-fleet-word>{t.word}</span>
+				{#if words}<span class="fl-word" data-fleet-word>{t.word}</span>{/if}
 			</li>
 		{/each}
 	</ul>
@@ -37,6 +37,6 @@
 	.fl-app { font-size: 14px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
 	.fl-build { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--k-fg-muted); white-space: nowrap; }
 	.fl-word { margin-left: auto; padding-left: 8px; font-size: 12px; font-weight: 500; color: var(--k-fg-muted); text-align: right; }
-	.fl-all { display: flex; align-items: center; min-height: 40px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
+	.fl-all { margin-top: auto; display: flex; align-items: center; min-height: 40px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.fl-all:hover { color: var(--k-fg); }
 </style>

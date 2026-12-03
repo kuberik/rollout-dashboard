@@ -26,8 +26,8 @@
 	<h1 class="sr-only">Home</h1>
 	<div class="hx">
 		{#if F.needs.length}<NeedsSpotlight {F} mode={ask} />{/if}
-		<div class="hx-split" data-layout="aside-fluid" data-layout-reason="main's Home: your work beside the Fleet (Luka kept it 2026-12-03)">
-			<div class="hx-main" data-home-main><YourChanges {F} calmPrefix={!F.needs.length} /></div>
+		<div class="hx-split" class:hx-level={take === 'h2b'} data-layout="aside-fluid" data-layout-reason="main's Home: your work beside the Fleet (Luka kept it 2026-12-03)">
+			<div class="hx-main" data-home-main><YourChanges {F} calmPrefix={!F.needs.length} fill={take === 'h2b'} /></div>
 			<aside class="hx-side" aria-label="Fleet" data-home-side>
 				{#if take === 'h2a'}<FleetStages {hs} {F} />{:else if take === 'h2b'}<FleetStates {hs} {F} />{:else}<FleetCauses {hs} {F} />{/if}
 			</aside>
@@ -41,5 +41,7 @@
 	.hx-main, .hx-side { min-width: 0; }
 	@media (min-width: 1024px) {
 		.hx-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
+		/* h2b (AD r1): the two cards end level */
+		.hx-level { align-items: stretch; }
 	}
 </style>

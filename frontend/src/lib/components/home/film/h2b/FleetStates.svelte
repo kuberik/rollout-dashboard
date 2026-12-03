@@ -4,7 +4,8 @@
 	/**
 	 * FLEET, TAKE H2B: THE FLEET BY STATE (exp/home-h2). Question: "how is everything else, in one look?". Four counts, every app once on
 	 * its worst state (failing · held · moving · healthy), each a mark, a 20/600 figure and one word, each opening /rollouts filtered to it;
-	 * under them ONE bar of the same split (settled spends no hue). Then at most three rows that need a look and "View all".
+	 * under them ONE bar of the same split (settled spends no hue). Then at most three rows that need a look (name, badge, mark: the
+	 * count above already says the state, AD r1) and "View all", held to the card's foot so the two columns end level.
 	 * Reference: Vercel's usage summary (figures over one bar), Linear's cycle scope bar. Model: fleet-summary.ts `fleetStates`.
 	 */
 	import { GridOutline } from 'flowbite-svelte-icons';
@@ -28,7 +29,7 @@
 	]);
 </script>
 
-<Card icon={GridOutline} title="Fleet" padded={false}>
+<Card icon={GridOutline} title="Fleet" padded={false} class="h-full" bodyClass="flex flex-col">
 	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-fleet-rollup>{S.total} apps</span>{/snippet}
 	<div class="fx" data-fleet-states>
 		<ul class="fx-cells m-0 list-none p-0">
@@ -45,7 +46,7 @@
 			</span>
 		{/if}
 	</div>
-	<FleetLookRows rows={look} builds={F.fleetBuilds} all="View all on Rollouts ›" />
+	<FleetLookRows rows={look} builds={F.fleetBuilds} all="View all on Rollouts ›" words={false} />
 </Card>
 
 <style>

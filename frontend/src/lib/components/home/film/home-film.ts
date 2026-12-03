@@ -28,6 +28,8 @@ export type NeedRow = {
 	ref: string | null; title: string | null; cause: string | null; age: string | null; ageAt: string | null;
 	/** who wrote the change ('you' for the viewer); why it waits beyond the approval (the gate's own sentence), as main's ask card printed them */
 	person: string | null; why: string | null;
+	/** exp/home-h2: a failure in the product's own short phrase (FailureReason short / phrase / line), never the raw query the fact line quotes */
+	failPhrase: string | null;
 	/** the build this ask is about, printed only when the same app also has a Fleet row (each row then names its build); null = not printed */
 	build: string | null;
 	href: string; rollbackHref: string | null; approve: ApprovalTarget | null; failed: boolean; track: Track;
@@ -88,6 +90,7 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			ref: a.id.ref ?? null, title: a.id.title ?? null,
 			cause: a.failed ? (a.model.fact?.name ?? null) : null,
 			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
+			failPhrase: a.failed ? (a.row.failure?.line ?? a.row.failure?.phrase ?? a.row.failure?.check ?? null) : null,
 			age: a.model.forAge, /* an approval's clock is the wait clock its "for 1h" is printed from (home-page.ts askOf), so askUrgency can order the longest wait first */
 			ageAt: a.model.forAgeAt ?? (a.failed ? null : (waitClock(a.row, hs) ?? null)),
 			href: a.href, rollbackHref: a.rollbackHref, approve: a.failed ? null : approvalTarget(a.row, hs), track
