@@ -21,6 +21,11 @@
 <span class="sv" data-service-track>
 	{#each pills as p, i (p.tier)}
 		{#if i > 0}<span class="sv-join" class:sv-join--done={p.reached} aria-hidden="true"></span>{/if}
+		{#if p.bare}
+			<svelte:element this={p.href ? 'a' : 'span'} href={p.href ?? undefined} class="sv-bare" data-stop={p.tier} data-stop-state={p.state} data-stop-bare title={p.reached ? `${p.name}: deployed` : `${p.name}: not reached`}>
+				<FilmMark mark={p.marks[0].mark} /><span class="sr-only">{p.name}{p.reached ? '' : ' not reached'}</span>
+			</svelte:element>
+		{:else}
 		<svelte:element this={p.href ? 'a' : 'span'} href={p.href ?? undefined} class="sv-stop sv-stop--{p.reached ? 'rest' : 'next'}" data-stop={p.tier} data-stop-state={p.state} data-stop-word={p.word ?? ''} aria-label="{app} in {p.name}{p.word ? `: ${p.word}` : p.reached ? '' : ': not reached'}">
 			<span class="sv-tier t-ui-sm">{p.name}{#if p.count}<span class="sv-n t-ui-sm" data-stop-count>{' · '}{p.count}</span>{/if}</span>
 			{#if p.build}<span class="sv-build t-code-sm" data-stop-build>{p.build}</span>{/if}
@@ -29,6 +34,7 @@
 			</span>
 			{#if p.word}<span class="sv-word t-ui-sm" data-stop-state-word>{p.word}{#if p.age}<span class="sv-age t-meta" data-stop-age>{' '}{p.age}</span>{/if}</span>{/if}
 		</svelte:element>
+		{/if}
 	{/each}
 </span>
 
@@ -46,6 +52,9 @@
 	.sv-m .sv-n { color: var(--k-fg-muted); }
 	.sv-word { color: var(--k-fg-muted); }
 	.sv-age { color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
+	/* StopTrack's `row` grammar for a multi-app row: a passed tier is a bare mark on the line; its hit area is the 44px slop */
+	.sv-bare { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; }
+	.sv-bare::before { content: ''; position: absolute; inset: -8px -4px; }
 	.sv-stop--next { background: transparent; border-color: var(--k-line); border-style: dashed; }
 	.sv-stop--next .sv-tier { color: var(--k-fg-subtle); }
 	.sv-join { display: block; height: 1px; flex: 1 1 32px; min-width: 32px; max-width: 160px; background: var(--k-line); }
@@ -54,6 +63,7 @@
 	@media (max-width: 639.98px) {
 		.sv { column-gap: 8px; }
 		.sv-join { display: none; }
+		.sv-bare { width: 16px; }
 		.sv-stop { padding: 0 8px; gap: 8px; }
 	}
 </style>

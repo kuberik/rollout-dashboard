@@ -46,7 +46,7 @@ describe('a change shipped as 40 services', () => {
 		const behind = new Set(whereOf(c, 'incident').aggregates.flatMap((g) => (g.kind === 'more' ? g.apps : [])));
 		for (const i of [9, 22, 36]) expect(shown.has(CHANGE_STRESS_SERVICES[i]) || behind.has(CHANGE_STRESS_SERVICES[i]), CHANGE_STRESS_SERVICES[i]).toBe(true);
 	});
-	it('the card stays the same size: at most MAX_APPS app rows and ONE "N more apps" fold', () => {
+	it('the card stays the same size: at most MAX_APPS app rows (the 3 failing ones) and ONE "N more apps" fold', () => {
 		const w = whereOf(findChange(slug, 'incident')!, 'incident');
 		expect(w.total).toBe(40);
 		expect(w.apps.length).toBeLessThanOrEqual(MAX_APPS);

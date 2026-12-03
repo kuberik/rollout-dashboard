@@ -64,10 +64,10 @@ describe('where it runs', () => {
 			for (const c of all(sc)) {
 				const w = whereOf(c, sc);
 				if (w.total <= FULL_APPS) { expect(w.aggregates).toEqual([]); continue; }
-				const pri = w.apps.filter((a) => ['failed', 'stuck', 'held', 'rolledBack'].includes(a.state)).length;
+				const pri = w.apps.filter((a) => ['failed', 'stuck'].includes(a.state)).length;
 				expect(w.apps.length).toBeLessThanOrEqual(Math.max(MAX_APPS, pri));
 				expect(w.aggregates.length).toBeLessThanOrEqual(1);
-				for (const g of w.aggregates) for (const s of Object.keys(g.states)) expect(['failed', 'stuck', 'held', 'rolledBack'], `${sc} ${c.refLabel}`).not.toContain(s);
+				for (const g of w.aggregates) for (const s of Object.keys(g.states)) expect(['failed', 'stuck'], `${sc} ${c.refLabel}`).not.toContain(s);
 			}
 	});
 	it('the fold never hides an adverse or in-flight app: shown + folded counts equal the app count, state by state', () => {
@@ -86,6 +86,23 @@ describe('where it runs', () => {
 				const w = whereOf(c, sc);
 				if (w.sharedBuild) for (const a of w.all) { expect(a.build).toBeNull(); for (const p of a.pills) expect(p.build).toBeNull(); }
 			}
+	});
+});
+
+describe('multi-app rows use StopTrack\'s row grammar', () => {
+	it('past FULL_APPS apps a tier at rest or not reached is a bare mark; only the stopping tier keeps its pill; up to FULL_APPS apps every pill is full', () => {
+		let bare = 0;
+		for (const sc of SC)
+			for (const c of all(sc)) {
+				const w = whereOf(c, sc);
+				for (const a of w.all)
+					for (const p of a.pills) {
+						if (w.total <= FULL_APPS) expect(p.bare).toBe(false);
+						else if (!p.reached || p.state === 'rest') { bare++; expect(p.bare).toBe(true); expect(p.marks.length).toBe(1); }
+						else expect(p.bare).toBe(false);
+					}
+			}
+		expect(bare).toBeGreaterThan(0);
 	});
 });
 

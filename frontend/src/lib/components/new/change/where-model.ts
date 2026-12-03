@@ -83,6 +83,8 @@ export type WherePill = {
 	age: string;
 	/** the tier's place count when it has several ("prod · 5"), so the marks reconcile with the card's count */
 	count: number | null;
+	/** a multi-app row's passed or not-reached tier: StopTrack's `row` grammar, a bare mark on the line (no pill, no tier word); only the stopping tier keeps its pill */
+	bare: boolean;
 };
 export type WhereApp = {
 	app: string;
@@ -115,9 +117,9 @@ export type Where = {
 };
 
 export const FULL_APPS = 3;
-/** app rows drawn before "+N more"; apps that are failing, held or rolled back sit ahead of the cap and never fold */
-export const MAX_APPS = 5;
-const PRIORITY = new Set<StateKey | 'none'>(['failed', 'stuck', 'held', 'rolledBack']);
+/** app rows drawn before "N more apps" when a change ships as more than FULL_APPS apps; failing apps sit ahead of the cap and are never folded, held and rolled-back ones come next if they fit */
+export const MAX_APPS = 3;
+const PRIORITY = new Set<StateKey | 'none'>(['failed', 'stuck']);
 export const MAX_PILL_MARKS = 5;
 
 const chipOf = (tier: TierKey, label: string): string => (tier === 'prod' && label && label !== 'production' && label !== 'default' && !label.startsWith('prod-') ? `prod-${label}` : tier === 'prod' ? 'prod' : label || tier);
@@ -194,7 +196,7 @@ function pillOf(tier: TierKey, rows: WhereRow[], newest: string | null, several:
 		marks = [...g.values()].sort((a, b) => (b.n ?? 0) - (a.n ?? 0) || a.sev - b.sev).map(({ sev: _s, ...m }) => m);
 	}
 	const word = !reached ? (rows.every((r) => r.word === 'Newer build') ? 'Newer build' : null) : state === 'rest' ? null : state === 'failed' ? failedWord(worst.recovered) : state === 'approval' ? (worst.yours ? approvalWord(true) : STATE_WORD.approval) : STATE_WORD[state];
-	return { tier, name: tier, reached, marks, state, word, href: worst.href, build: several && reached && worst.build && worst.build !== newest ? worst.build : null, places: rows.length, age: reached && state !== 'rest' ? worst.age : '', count: rows.length > 1 ? rows.length : null };
+	return { tier, name: tier, reached, marks, state, word, href: worst.href, build: several && reached && worst.build && worst.build !== newest ? worst.build : null, places: rows.length, age: reached && state !== 'rest' ? worst.age : '', count: rows.length > 1 ? rows.length : null, bare: false };
 }
 
 /** an app whose every place runs the change healthily, in every tier it has */
@@ -224,6 +226,8 @@ export function whereOf(c: TChange, scenario: HomeState): Where {
 		const { mark, recovered } = markOfState(state, b.rows);
 		return { app: b.app, build: sharedBuild ? null : several ? b.newest : b.build, state, mark, recovered, pills };
 	});
+	/* more than FULL_APPS apps: a tier at rest, or not reached, is a bare mark on the line; the stopping tier keeps its pill */
+	if (!few) for (const a of apps) for (const p of a.pills) if (!p.reached || p.state === 'rest') { p.bare = true; p.marks = [{ mark: p.reached ? 'done' : 'notreached', recovered: false, n: null }]; }
 	if (apps.length > 1) apps.sort((a, b) => RANK[a.state] - RANK[b.state] || a.app.localeCompare(b.app));
 	let shown: WhereApp[] = apps;
 	const aggregates: WhereAggregate[] = [];
