@@ -16,12 +16,13 @@
 	import { apps, failureRecovered, rolledBackAt, rolledBackSince, heldCauses, type TApp, type TRow } from './data';
 	import { runwayRow, rowAction, actionHref, actionLabel } from './rollout-view';
 	import AppTile, { type TileLine, type TileFailure, type TileAction } from './apps/AppTile.svelte';
-	import { keyOfWord, primaryRollbackIndex, dropWhere, holdKindIndex, filmBands, type OrderFacts } from './apps/apps-index';
+	import { keyOfWord, primaryRollbackIndex, dropWhere, holdKindIndex, filmBands, heldGroupOf, heldGroups, targetWords, type OrderFacts } from './apps/apps-index';
 	import AppLine from './apps/AppLine.svelte';
 	import MarkDot from './apps/MarkDot.svelte';
+	import AppsRefined, { type RefinedPage, type RefinedApp, type HeldGroup } from './apps/AppsRefined.svelte';
 	import './env/held-amber.css';
 	import Card from '$lib/components/Card.svelte';
-	import { causeText } from '$lib/view-models/gate-label';
+	import { causeText, type CausePart } from '$lib/view-models/gate-label';
 	import { TIER_ORDER } from '$lib/view-models/promotion-lanes';
 	import type { CardWord } from './AppCard.svelte';
 	import { page } from '$app/state';
@@ -127,7 +128,7 @@
 	/* ── /apps is round 7's f3 (Luka 2026-12-03 picked it: "apps f3 looks good but can use improvement"). ?opt=f3b is the refinement pass,
 	   shown beside it until Luka OKs it; every other option (the old default, opt1/opt2, c1-c3, f1/f2) is deleted. ── */
 	const opt = $derived(page.url.searchParams.get('opt'));
-	const refined = false;
+	const refined = $derived(opt === 'f3b');
 	type Tile = { a: TApp; word: CardWord; lane: Lane; line: TileLine | null; failure: TileFailure | null; action: TileAction | null; build: string | null };
 	/** the build a calm app runs: its production place's, else its furthest place's */
 	const runsOf = (a: TApp) => (a.placeList.find((p) => p.tier === 'prod' && p.version) ?? [...a.placeList].reverse().find((p) => p.version))?.version ?? a.newest;
@@ -190,6 +191,19 @@
 		const sharedCheck = failing.length > 1 && checks.size === 1 ? ([...checks][0] || null) : null;
 		return { sharedCheck, failing: failing.map((t) => ({ ...t, age: age(t.a) })), moving: b.moving.map((a) => ({ ...mk(a), age: age(a) })), held: b.held.map((a) => ({ ...mk(a), age: age(a) })), rest: b.rest.map(mk) };
 	});
+	/* ── ?opt=f3b (round 8): the same bands as F, drawn by AppsRefined. Extra facts it draws: the target's env and site, and the held cause groups ── */
+	const flat = (t: Tile & { age?: string | null }): RefinedApp => ({ app: t.a.app, word: t.word, lane: t.lane, line: t.line, failure: t.failure, action: t.action, build: t.build, age: t.age ?? null });
+	const targetOf = (a: TApp) => targetWords(a.placeList.find((x) => x.href === a.row?.href), placeWord(a.row?.where) ?? null);
+	/** the cause as a group name: "by Business hours" -> "Business hours" (the card title already says Held) */
+	const causeName = (parts: readonly CausePart[]): CausePart[] => { const [h, ...rest] = parts; return typeof h === 'string' ? [h.replace(/^by\s+/, ''), ...rest] : [...parts]; };
+	const R = $derived.by((): RefinedPage => {
+		const groupOf = (t: (typeof F.held)[number]) => heldGroupOf({ word: t.word.word, cause: t.line?.cause?.length ? causeText(t.line.cause) : null });
+		const groups: HeldGroup[] = heldGroups(F.held, groupOf).map(({ key, items }) => {
+			const t = items[0], rb = keyOfWord(t.word.word) === 'rolledBack';
+			return { key, cause: rb ? [] : t.line?.cause?.length ? causeName(t.line.cause) : [t.word.word], kind: rb ? null : (t.line?.causeKind ?? null), rolledBack: rb, apps: items.map(flat) };
+		});
+		return { sharedCheck: F.sharedCheck, failing: F.failing.map(flat), moving: F.moving.map((t) => ({ ...flat(t), target: targetOf(t.a) })), held: groups, heldCount: F.held.length, rest: F.rest.map(flat) };
+	});
 </script>
 
 {#snippet mapLink()}<a href="/dependencies" class="nav-link ap-map" data-service-map-link aria-label="Service map"><span class="sm:hidden">Map</span><span class="hidden sm:inline">Service map</span> ›</a>{/snippet}
@@ -219,7 +233,9 @@
 
 <div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" data-page="apps" data-truth-page="apps" data-apps-opt={refined ? 'f3b' : 'f3'}>
 	<h1 class="sr-only">Apps</h1>
-	{#if true}
+	{#if refined}
+		<AppsRefined page={R} {nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
+	{:else}
 		<!-- f3: Failing → In progress → Held → At rest. Every word neutral; hue only on marks, env badges, app glyphs -->
 		<div class="ap-page ap-page-film min-w-0" data-apps-page data-apps-film="f3" data-held-amber>
 			<div class="ap-col flex min-w-0 flex-col gap-8">

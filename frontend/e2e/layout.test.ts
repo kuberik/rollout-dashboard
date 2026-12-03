@@ -260,6 +260,8 @@ const SPECS: Spec[] = [
 	fixed('home', '/'),
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
+	/* round 8: ?opt=f3b, the refinement awaiting Luka's OK; its lists are ONE column each (data-layout=list), In progress is a grid of cells */
+	fixed('apps f3b', '/apps?opt=f3b'),
 	fixed('environments', '/environments', 'ship-envs-v2'),
 	/* exp/envs-film: the film-bar options and main's baseline stay covered while they live behind ?opt */
 	fixed('environments opt film', '/environments?opt=film'),

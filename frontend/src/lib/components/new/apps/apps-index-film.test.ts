@@ -54,3 +54,19 @@ describe('round 7 order', () => {
 		expect(b.failing.length + b.moving.length + b.held.length + b.rest.length).toBe(items.length);
 	});
 });
+
+import { heldGroups, targetWords } from './apps-index';
+describe('round 8 (?opt=f3b): the held cause said once, the target env first', () => {
+	test('held apps group by cause in the band order, nothing reordered, Rolled back stays last', () => {
+		const held = [f('a', 'Held', { cause: 'by Business hours' }), f('b', 'Held', { cause: 'by Business hours' }), f('c', 'Held', { cause: 'by payments-svc' }), f('d', 'Rolled back')];
+		const g = heldGroups(held, heldGroupOf);
+		expect(g.map((x) => [x.key, x.items.map((i) => i.app)])).toEqual([['by Business hours', ['a', 'b']], ['by payments-svc', ['c']], ['Rolled back', ['d']]]);
+		expect(g.flatMap((x) => x.items)).toEqual(held);
+	});
+	test('a target reads env first, then the site; a site that repeats the env is dropped', () => {
+		expect(targetWords({ tier: 'prod', env: 'prod', label: 'us-east-1' })).toEqual({ env: 'prod', site: 'us-east-1' });
+		expect(targetWords({ tier: 'prod', env: 'production', label: 'production' })).toEqual({ env: 'prod', site: null });
+		expect(targetWords({ tier: 'dev', env: 'dev', label: 'dev' })).toEqual({ env: 'dev', site: null });
+		expect(targetWords(null, 'staging')).toEqual({ env: 'staging', site: null });
+	});
+});

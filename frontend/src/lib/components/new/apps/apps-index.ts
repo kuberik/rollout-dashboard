@@ -83,3 +83,27 @@ export function filmBands<T>(items: readonly T[], factsOf: (t: T) => OrderFacts)
 	const rest = sort(b.rest, (x, y) => Number(x.reach === 9) - Number(y.reach === 9) || byName(x, y));
 	return { failing, moving, held, rest };
 }
+
+/**
+ * ROUND 8 (?opt=f3b). The held band as cause groups, said once: consecutive held apps that share `heldGroupOf` become one group, in the
+ * band's own order (filmBands already sorts by group, largest first, Rolled back last), so grouping never reorders anything.
+ */
+export function heldGroups<T>(held: readonly T[], groupOf: (t: T) => string): { key: string; items: T[] }[] {
+	const out: { key: string; items: T[] }[] = [];
+	for (const t of held) {
+		const k = groupOf(t);
+		const g = out.find((x) => x.key === k);
+		if (g) g.items.push(t);
+		else out.push({ key: k, items: [t] });
+	}
+	return out;
+}
+
+/** round 8: where an app is going, env first ("prod"), then the site when the env names several ("us-east-1"); a site that only repeats the env is dropped */
+export function targetWords(place: { tier?: string | null; env?: string | null; label?: string | null } | null | undefined, fallback: string | null = null): { env: string | null; site: string | null } {
+	if (!place) return { env: fallback, site: null };
+	const env = place.tier || (place.env === 'production' ? 'prod' : place.env) || fallback;
+	const l = place.label;
+	const site = l && l !== env && l !== place.env && l !== 'production' ? l : null;
+	return { env: env ?? null, site };
+}

@@ -9,9 +9,13 @@
 	 */
 	import { HUE_SOLID } from '$lib/view-models/state-tone';
 	let { tone = 'danger', class: cls = '' }: { tone?: keyof typeof HUE_SOLID; class?: string } = $props();
+	/* Card renders its icon as `<Icon class={iconClass} />` and has no other prop channel, so a Card that wants another hue passes
+	   `iconClass="md-tone-<tone>"` (f3b's four section Cards); an explicit `tone` prop still wins for a direct caller */
+	const fromClass = $derived(/(?:^|\s)md-tone-(\w+)/.exec(cls)?.[1] as keyof typeof HUE_SOLID | undefined);
+	const t = $derived(fromClass && fromClass in HUE_SOLID ? fromClass : tone);
 </script>
 
-<span class="md {cls}" aria-hidden="true" data-section-mark={tone}><span class="md-dot {HUE_SOLID[tone]}"></span></span>
+<span class="md {cls}" aria-hidden="true" data-section-mark={t}><span class="md-dot {HUE_SOLID[t]}"></span></span>
 
 <style>
 	.md { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; }
