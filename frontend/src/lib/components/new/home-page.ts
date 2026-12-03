@@ -17,7 +17,7 @@ import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { approvalIdentity,
 	inbox, rollouts, pinOnlyPlaces, waveOfHref, heldRegionsPhrase, type PinOnlyPlace, fleet24hEvents, ago, isViewer, personOf, waitClock, gateName, regionStates, pretty, buildIdentity, NOW, type HomeState, type TRow
 } from './data';
-import { rowAction, actionHref } from './rollout-view';
+import { rowAction, actionHref, holdWord } from './rollout-view';
 import { chipPlace, changeLineOf } from './rollouts-page';
 import { classifyChanges, groupByRepo, cardOf, tiersOf, type RepoGroup, type Rollup } from './changes-page';
 import { TIERS } from './change-view';
@@ -122,6 +122,12 @@ export function oneWave(ws: ({ n: number; m: number } | null)[] | undefined, pla
 	return w && ws.every((x) => x && x.n === w.n && x.m === w.m) ? w : null;
 }
 
+/** a held row's specific cause, from the one source /rollouts reads (`holdWord`: window name, dependency, approver, else the rule's own name); null when the model names none, never the generic "a rule" */
+export function heldCauseOf(r: Parameters<typeof holdWord>[0], hs: HomeState): `Held by ${string}` | null {
+	const c = holdWord(r, hs) ?? r.word;
+	return /^Held by (?!a rule$)/.test(c) ? (c as `Held by ${string}`) : null;
+}
+
 export function homePage(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	return inScope(() => homePageRaw(hs, starred));
 }
@@ -157,6 +163,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	const mineKeys = new Set(mineP.map((p) => p.ride.row?.key).filter((k): k is string => !!k));
 	const by = new Map<string, FleetTrouble & { since: string }>();
 	/* r5-home: each row's places' waves; a row reads "wave N of M" only when every place it names sits in the SAME wave of one multi-wave tier */
+	const heldCauseRows = new Map<string, string[]>(); /* row key -> the distinct held causes of its rows, first seen first */
 	const waveRows = new Map<string, ({ n: number; m: number } | null)[]>();
 	const reasons = new Map<string, string | null>(); /* app -> its first failed row's check: message (the Failing elsewhere row) */
 	const heldRegions = new Map<string, Map<string, string[]>>(); /* app -> tier -> the regions its held rows name */
@@ -166,7 +173,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 		const k = `${r.app}|${r.group}`;
 		const place = (chipPlace(r) ?? '');
 		const kind = failedRow ? { mark: 'failed' as const, word: failedWord(!!r.failure?.recovered) }
-			: r.group === 'held' ? { mark: 'held' as const, word: (r.paused ? 'Paused' : /^Held by /.test(r.word) ? r.word : 'Held') as FleetTrouble['word'] }
+			: r.group === 'held' ? { mark: 'held' as const, word: (r.paused ? 'Paused' : (heldCauseOf(r, hs) ?? 'Held')) as FleetTrouble['word'] }
 			: r.group === 'approval' ? { mark: 'approval' as const, word: approvalWord(false) as FleetTrouble['word'] }
 			: r.paused ? { mark: 'held' as const, word: 'Paused' as const } : r.state === 'checking' ? { mark: 'checking' as const, word: 'Checking' as const } : { mark: 'deploying' as const, word: 'Deploying' as const };
 		const cl = changeLineOf(r);
@@ -174,6 +181,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 		if (failedRow && !reasons.has(r.app)) reasons.set(r.app, r.failure ? [r.failure.check, r.failure.message || r.failure.line].filter(Boolean).join(': ') || null : null);
 		if (failedRow && !r.failure?.recovered) { x.word = 'Failing'; x.recovered = false; } /* one live failure among the app's failed places makes the row Failing */
 		x.places.push({ tier: r.tier, place });
+		if (r.group === 'held' && !r.paused) { const hc = heldCauseOf(r, hs); if (hc) { const cs = heldCauseRows.get(k) ?? heldCauseRows.set(k, []).get(k)!; if (!cs.includes(hc)) cs.push(hc); } }
 		(waveRows.get(k) ?? waveRows.set(k, []).get(k)!).push(waveOfHref(r.href));
 		x.since = earliest([x.since, r.since]) ?? '';
 		by.set(k, x);
@@ -183,7 +191,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	foldPinIntoFleet(by, heldRegions, pinOnlyPlaces(R.c.m.apps as never, R.rows, new Set([...askKeys, ...mineKeys])));
 	/* a held app's prod chip says the same count the Apps tile, the app page and the rollout page say: "3 of 5 regions" (every cause and the pin once), not the rows' own region count */
 	for (const x of by.values()) if (x.mark === 'held') { const ph = heldRegionsPhrase(x.app, hs); const pr = x.places.find((q) => q.tier === 'prod'); if (ph && pr) pr.place = ph; }
-	const trouble = [...by.values()].sort((a, b) => TROUBLE_ORDER(a.mark) - TROUBLE_ORDER(b.mark) || Number(!!a.recovered) - Number(!!b.recovered) || oldestFirst(a.since, b.since)).map((t0) => { const t = { ...t0, wave: oneWave(waveRows.get(t0.key), t0.places) }; return t.mark === 'failed' ? { ...t, reason: reasons.get(t.app) ?? null } : t; });
+	const trouble = [...by.values()].sort((a, b) => TROUBLE_ORDER(a.mark) - TROUBLE_ORDER(b.mark) || Number(!!a.recovered) - Number(!!b.recovered) || oldestFirst(a.since, b.since)).map((t0) => { const cs = t0.mark === 'held' && t0.word !== 'Paused' ? heldCauseRows.get(t0.key) : undefined; const t = { ...t0, ...(cs && cs.length > 1 ? { word: `${cs[0]} +${cs.length - 1}` as FleetTrouble['word'] } : {}), wave: oneWave(waveRows.get(t0.key), t0.places) }; return t.mark === 'failed' ? { ...t, reason: reasons.get(t.app) ?? null } : t; });
 
 	const failedT = trouble.filter((t) => t.mark === 'failed');
 	const elsewhere: FleetFailing | null = failedT.length
