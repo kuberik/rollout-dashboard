@@ -118,7 +118,7 @@
 	);
 
 	const waveMark = $derived<WaveMarkModel | null>(
-		mark === 'resolved' || mark === 'rolledBack' ? null : { slices: [{ kind: mark, count: 1, share: 1, from: 0, to: 1 }], mixed: false, label: markLabel, yours: false }
+		mark === 'resolved' ? null : { slices: [{ kind: mark, count: 1, share: 1, from: 0, to: 1 }], mixed: false, label: markLabel, yours: false }
 	);
 	const ref = $derived(from && to ? `${from} → ${to}` : (to ?? ''));
 </script>
@@ -126,7 +126,7 @@
 <li class="flr tap-zone" data-feed-row data-mark={mark} title={markLabel} use:onScreen>
 	<div class="flr-in">
 		<span class="flr-mk">
-			{#if waveMark}<WaveMark mark={waveMark} />{:else}<span class="flr-dot" class:flr-dot-rb={mark === 'rolledBack'} role="img" aria-label={markLabel}></span>{/if}
+			{#if waveMark}<WaveMark mark={waveMark} />{:else}<span class="flr-dot" role="img" aria-label={markLabel}></span>{/if}
 		</span>
 		<div class="flr-id">
 			<AppGlyph name={app} size={20} />
@@ -183,10 +183,6 @@
 	:global(.lc-rows > .flr:first-child) .flr-in { border-top: 0; }
 	.flr-mk { grid-area: mk; display: grid; place-items: center; width: 16px; }
 	.flr-dot { width: 10px; height: 10px; border-radius: 9999px; background: var(--k-fg-disabled); }
-	/* ROLLED BACK = the banners' amber (Banner.svelte, severity warning): warning-solid, and in light the banner disc's own step down
-	   (brightness .74: 1.9:1 -> 3.4:1 on white, above the 3:1 a non-text mark needs) */
-	.flr-dot-rb { background: var(--k-warning-solid); }
-	:global(html:not(.dark)) .flr-dot-rb { filter: brightness(0.74); }
 	/* CHECKING in light: the product's darker checking ink, as StatusMark's own light pie (progress-fg, 5.7:1 on white; the solid is 1.7:1) */
 	:global(html:not(.dark)) .flr-mk :global([data-kinds='checking'] path) { fill: var(--k-progress-fg); }
 	.flr-id { grid-area: id; display: flex; align-items: center; gap: 8px; min-width: 0; }

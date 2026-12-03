@@ -29,13 +29,17 @@
 <svg class="wm" width="16" height="16" viewBox="0 0 16 16" role="img" aria-label={mark.label} data-wave-mark data-kinds={mark.slices.map((s) => s.kind).join(' ')}>
 	{#if mark.yours}<circle data-yours cx="8" cy="8" r="6.75" fill="none" stroke={TONE['approval-yours'].ring ?? undefined} stroke-width="1" />{/if}
 	{#if hollow}
-		<circle cx="8" cy="8" r={R - 0.5} fill="none" stroke={TONE[mark.slices[0].kind].solid} stroke-width="1" stroke-dasharray={mark.slices[0].kind === 'notreached' ? '2 1.5' : undefined} />
+		<circle cx="8" cy="8" r={R - 0.5} fill="none" stroke={TONE[mark.slices[0].kind as 'notreached' | 'notaffected'].solid} stroke-width="1" stroke-dasharray={mark.slices[0].kind === 'notreached' ? '2 1.5' : undefined} />
 	{:else}
 		<defs>
 			{#each mark.slices as s, i (s.kind)}<clipPath id="{id}-c{i}"><path d={slicePath(s.from, s.to, R)} /></clipPath>{/each}
 		</defs>
 		{#each mark.slices as s, i (s.kind)}
-			{#if s.kind === 'notreached' || s.kind === 'notaffected'}
+			{#if s.kind === 'rolledBack'}
+				<!-- ROLLED BACK shares the held hue (amber), so it differs by SHAPE: a tinted ring badge holding a back arrow, never a plain disc (held = the solid disc) -->
+				<circle data-rolled-back cx="8" cy="8" r="6.5" fill="var(--k-warning-tint)" stroke="var(--k-warning-line)" stroke-width="1" />
+				<path d="M10.4 11.2H7.6a2.4 2.4 0 0 1 0-4.8h3.4M8.6 4.4 6.9 6.4l1.7 2" fill="none" stroke="var(--k-warning-fg)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+			{:else if s.kind === 'notreached' || s.kind === 'notaffected'}
 				<path d={slicePath(s.from, s.to, R)} fill={TONE[s.kind].solid} fill-opacity="0.3" />
 			{:else if s.kind === 'checking'}
 				<path class="wm-halo" d={slicePath(s.from, s.to, R + 1.5)} fill={TONE.checking.solid} />

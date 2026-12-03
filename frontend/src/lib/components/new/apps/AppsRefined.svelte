@@ -127,7 +127,7 @@
 	{:else}<span class="ar-mark" class:ar-ring={ring} style="--ar-mark: {solid(t)}" aria-hidden="true" data-ar-mark={ring ? 'ring' : t.word.state}></span>{/if}
 {/snippet}
 
-<div class="ar" class:ar-f3c={lanes} data-apps-page data-apps-film={lanes ? 'f3c' : 'f3b'} data-held-amber style="--lanes-w: {lanesW}px">
+<div class="ar" class:ar-f3c={lanes} data-apps-page data-apps-film={lanes ? 'f3c' : 'f3b'} style="--lanes-w: {lanesW}px">
 	{#if P.failing.length}
 		<section id="attention" data-section="failing" data-band="needs" data-apps-band="failing" style="--ar-ic: {toneSolid('failed')}">
 			<Card title="Failing" icon={CloseCircleOutline} iconClass="ar-ic" padded={false}>

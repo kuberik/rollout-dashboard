@@ -5,18 +5,19 @@ import type { FamilyProgressStep } from './changes';
  * plain dot in that state's colour; a wave in mixed states is a pie split by the share of sites in each state. Pure: the slice
  * order is fixed by KIND_ORDER (never by site order), so the same sites always draw the same pie.
  */
-export type MarkSiteState = 'done' | 'checking' | 'deploying' | 'held' | 'approval' | 'approval-yours' | 'failed' | 'stuck' | 'notreached' | 'notaffected';
+export type MarkSiteState = 'done' | 'checking' | 'deploying' | 'held' | 'approval' | 'approval-yours' | 'failed' | 'stuck' | 'rolledBack' | 'notreached' | 'notaffected';
 /** `approval-yours` is an approval the VIEWER can give: the same orange as `approval`, drawn with a ring (state-tone.ts `ring`). */
 /** the kinds that get their own colour: approval folds into held (both are the held orange) */
-export type MarkKind = 'done' | 'checking' | 'deploying' | 'held' | 'stuck' | 'failed' | 'recovered' | 'notreached' | 'notaffected';
+export type MarkKind = 'done' | 'checking' | 'deploying' | 'held' | 'rolledBack' | 'stuck' | 'failed' | 'recovered' | 'notreached' | 'notaffected';
 
 /** `recovered` sits right after `failed`: a wave with both draws one contiguous red half, solid then rim */
-export const KIND_ORDER: MarkKind[] = ['done', 'checking', 'deploying', 'held', 'stuck', 'failed', 'recovered', 'notreached', 'notaffected'];
+export const KIND_ORDER: MarkKind[] = ['done', 'checking', 'deploying', 'held', 'rolledBack', 'stuck', 'failed', 'recovered', 'notreached', 'notaffected'];
 const NOUN: Record<MarkKind, string> = {
 	done: 'deployed',
 	checking: 'checking',
 	deploying: 'deploying',
 	held: 'held',
+	rolledBack: 'rolled back',
 	stuck: 'stuck',
 	failed: 'failing',
 	recovered: 'failed',
