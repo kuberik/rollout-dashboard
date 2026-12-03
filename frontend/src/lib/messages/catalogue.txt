@@ -753,6 +753,7 @@ lib/components/new/approvals.svelte.ts	code	Undo failed, the approval stands
 lib/components/new/ApproveButton.svelte	text	… Approve
 lib/components/new/ApproveButton.svelte	code	Approve all
 lib/components/new/apps-page.ts	code	… yours
+lib/components/new/Apps.svelte	text	… failing …
 lib/components/new/Apps.svelte	code	… yours
 lib/components/new/Apps.svelte	text	Nothing is failing.
 lib/components/new/Apps.svelte	code	Rolled back

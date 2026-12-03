@@ -35,7 +35,7 @@
 	import HoldKindMark from '../HoldKindMark.svelte';
 	import type { Lane, LaneNode } from '$lib/view-models/promotion-lanes';
 	import type { CardWord } from '../AppCard.svelte';
-	import { toneInk } from '$lib/view-models/state-tone';
+	import { toneInk, toneSolid } from '$lib/view-models/state-tone';
 	import { formatTimeAgoCompact } from '$lib/utils';
 
 	let {
@@ -54,7 +54,9 @@
 		ago = null,
 		wide = false,
 		hero = false,
-		tone = 'base'
+		tone = 'base',
+		mark = false,
+		showWord = true
 	}: {
 		kind: 'lead' | 'card' | 'row' | 'tile' | 'preview';
 		app: string;
@@ -78,16 +80,27 @@
 		/** round 6 colour options (?opt=c1|c2|c3, apps-index ORDER_OPTS): base = today; c1 marks only (no tinted area, neutral edges);
 		 *  c2 state hairline (failing cards keep a danger hairline, no fill); c3 one lit object (only the lead keeps its danger surface).
 		 *  In every option the hold's cause is neutral ink: the state word already carries the hue (say it once) */
-		tone?: 'base' | 'c1' | 'c2' | 'c3';
+		tone?: 'base' | 'c1' | 'c2' | 'c3' | 'f';
+		/** round 7 (?opt=f1|f2|f3, Luka 2026-12-03 "i'm more not liking the colored text"): the state word is NEUTRAL ink and a small filled
+		 *  mark before it carries the hue (the film's mark + word). `word: false` drops the word where the section title already says it (Failing). */
+		mark?: boolean;
+		showWord?: boolean;
 	} = $props();
 
 	const calm = $derived(word.state === 'behind' || word.state === 'newest' || word.state === 'none');
-	const ink = $derived(word.state === 'failed' && word.recovered ? toneInk('recovered') : calm ? 'text-fg-muted' : toneInk(word.state));
+	const ink = $derived(tone === 'f' ? 'text-fg-muted' : word.state === 'failed' && word.recovered ? toneInk('recovered') : calm ? 'text-fg-muted' : toneInk(word.state));
+	/** round 7: the word's mark, in the state's solid (a recovered failure is the hollow ring: it was a failure, it is not one now) */
+	const markSolid = $derived(toneSolid(word.state === 'failed' && word.recovered ? 'recovered' : word.state));
+	const markHollow = $derived(word.state === 'failed' && !!word.recovered);
 	const since = $derived(failure?.since ? formatTimeAgoCompact(failure.since) : null);
 	const label = $derived(`${app}: ${word.word}`);
 	/** AD r6 R6-DES-7: an app that never released has no deploy, so c3's "most recent deploy" age is not printed for it (its rows sink below the dated ones) */
 	const calmNone = $derived(word.state === 'none');
 </script>
+
+{#snippet wmark()}{#if mark}{#if word.state === 'paused'}<!-- AD r7 R7-AD-2: Paused is not Held: its own shape, the pause bars --><span class="apt-mark-pause" style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark="paused"><i></i><i></i></span>{:else}<span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark={word.state}></span>{/if}{/if}{/snippet}
+
+{#snippet fmark()}{#if tone === 'f' && word.state === 'failed'}<!-- AD r7 R7-AD-1: a failing app's own mark before its glyph, the held rows' mark slot --><span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark="failed"></span>{/if}{/snippet}
 
 {#snippet strip()}
 	<div class="apt-strip" data-apt-strip><PromotionLane {lane} {hrefFor} sites film {recovered} {rolledBack} /></div>
@@ -149,7 +162,7 @@
 	<li class="apt apt-box apt-lead apt-hero tap-zone apt-hot apt-tone-{tone}" data-app-card={app} data-app-word={word.word} data-apt-kind="lead">
 		<div class="apt-hero-main">
 			<div class="apt-hero-facts">
-				<span class="apt-id"><AppGlyph name={app} size={32} />{@render name('apt-name-lead')}<span class="apt-word apt-word-lead {ink}" data-app-card-word>{word.word}</span></span>
+				<span class="apt-id">{@render fmark()}<AppGlyph name={app} size={32} />{@render name('apt-name-lead')}{#if showWord}<span class="apt-word apt-word-lead {ink}" data-app-card-word>{@render wmark()}{word.word}</span>{/if}</span>
 				<p class="apt-fail" data-apt-failure style="flex-direction: column-reverse">
 					{#if failure.check}<span class="apt-check" title={failure.check}>{failure.check.startsWith(app + '-') ? failure.check.slice(app.length + 1) : failure.check}</span>{/if}
 					{#if failure.message || since}<span class="apt-msg">{failure.message ?? ''}{#if since}<span class="apt-since">{failure.message ? ' · ' : ''}for {since}</span>{/if}</span>{/if}
@@ -174,8 +187,8 @@
 {:else}
 	<li class="apt apt-box apt-{kind} tap-zone apt-tone-{tone}" class:apt-hero={hero} class:apt-hot={word.state === 'failed' && !word.recovered} data-app-card={app} data-app-word={word.word} data-apt-kind={kind}>
 		<div class="apt-head">
-			<span class="apt-id"><AppGlyph name={app} size={kind === 'lead' ? 32 : 24} />{@render name(kind === 'lead' ? 'apt-name-lead' : 'apt-name-card')}</span>
-			<span class="apt-word {ink}" class:apt-word-lead={kind === 'lead'} data-app-card-word>{word.word}</span>
+			<span class="apt-id">{@render fmark()}<AppGlyph name={app} size={kind === 'lead' && tone !== 'f' ? 32 : 24} />{@render name(kind === 'lead' && tone !== 'f' ? 'apt-name-lead' : 'apt-name-card')}</span>
+			{#if showWord}<span class="apt-word {ink}" class:apt-word-lead={kind === 'lead'} data-app-card-word>{@render wmark()}{word.word}</span>{/if}
 		</div>
 		{#if kind === 'lead' && failure}
 			<p class="apt-fail" data-apt-failure style="flex-direction: column-reverse">
@@ -327,6 +340,22 @@
 	:global(.dark) .apt-tone-c2.apt-hero, :global(.dark) .apt-tone-c3.apt-hero { border-color: color-mix(in oklab, var(--k-danger-solid) 55%, var(--k-line)); }
 	:global(.dark) .apt-tone-c3.apt-hero { background: color-mix(in oklab, var(--k-danger-solid) 12%, var(--k-surface)); }
 	.apt-ago { font-family: var(--font-sans); }
+	/* round 7 (?opt=f*): neutral edges and surfaces everywhere (the c1 treatment), the word in neutral ink, its hue on an 8px mark */
+	.apt-tone-f.apt-hot, :global(.dark) .apt-tone-f.apt-hot { border-color: color-mix(in oklab, var(--k-line) 72%, transparent); }
+	:global(.dark) .apt-tone-f.apt-hot { border-color: color-mix(in oklab, var(--k-line) 80%, transparent); }
+	.apt-tone-f.apt-hero, :global(.dark) .apt-tone-f.apt-hero { background: var(--k-surface); border-color: color-mix(in oklab, var(--k-line) 72%, transparent); }
+	:global(.dark) .apt-tone-f.apt-hero { border-color: color-mix(in oklab, var(--k-line) 80%, transparent); }
+	.apt-tone-f .apt-hero-foot { border-top-color: color-mix(in oklab, var(--k-line) 72%, transparent); }
+	.apt-tone-f .apt-cause { color: var(--k-fg); }
+	.apt-tone-f .apt-word { display: inline-flex; align-items: center; gap: 8px; }
+	.apt-mark { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: var(--apt-mark); }
+	.apt-mark-ring { background: transparent; box-shadow: inset 0 0 0 1.5px var(--apt-mark); }
+	.apt-mark-pause { flex: none; display: inline-flex; gap: 2px; width: 8px; height: 8px; }
+	.apt-mark-pause i { width: 3px; height: 8px; border-radius: 1px; background: var(--apt-mark); }
+	/* AD r7 R7-AD-6/10: f cards on the scale: 16 padding, the card name role (16/600) for every card but the one lead; the mark leads the id */
+	.apt-tone-f.apt-card, .apt-tone-f.apt-lead:not(.apt-hero) { padding: 16px; gap: 12px; }
+	.apt-tone-f.apt-hero { padding: 16px; gap: 16px; }
+	.apt-tone-f .apt-id { gap: 12px; }
 	.apt-tone-c1 .apt-cause, .apt-tone-c2 .apt-cause, .apt-tone-c3 .apt-cause { color: var(--k-fg); }
 	.apt-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); font-size: 12px; }
 </style>
