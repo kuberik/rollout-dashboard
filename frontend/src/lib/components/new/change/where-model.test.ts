@@ -1,55 +1,137 @@
 import { describe, it, expect } from 'vitest';
-import { changes, type HomeState, type TChange } from '../data';
+import { changes, historyOfChange, type HomeState, type TChange } from '../data';
 import { classified, heldPlacesOf } from './detail-model';
-import { whereOf, journeyOf, FOLD_TIER, MAX_APPS } from './where-model';
+import { whereOf, journeyOf, MAX_APPS, MAX_PILL_MARKS, FULL_APPS, stateCounts } from './where-model';
 
 /** change-page-why: "Where it runs" and the Journey read the page's ONE place classification; they never say a held or failing place is Deployed. */
 const SC: HomeState[] = ['incident', 'calm', 'quiet'];
-const all = (sc: HomeState) => (changes(sc) as unknown as { items: TChange[] }).items;
+const all = (sc: HomeState) => (changes(sc, { rolledBackLands: true }) as unknown as { items: TChange[] }).items;
+
+const IN_FLIGHT_OR_ADVERSE = ['failed', 'stuck', 'rolledBack', 'held', 'approval', 'deploying', 'checking', 'paused'];
 
 describe('where it runs', () => {
-	it('every held place of the change is a Held row, and no held or failed place reads Deployed', () => {
+	it('every held place of the change reads Held (a pill mark, and a place row when the change ships as few apps), never Deployed', () => {
 		let n = 0;
 		for (const sc of SC)
 			for (const c of all(sc)) {
 				const w = whereOf(c, sc);
-				const rows = w.apps.flatMap((a) => a.rows);
 				const { places } = classified(c, sc);
 				for (const p of heldPlacesOf(places)) {
-					const r = rows.find((x) => x.href === p.href);
-					if (!r) continue; /* folded past MAX_APPS */
+					const app = w.all.find((a) => a.app === p.app)!;
+					const pill = app.pills.find((x) => x.tier === p.tier)!;
 					n++;
-					expect(r.word, `${sc} ${c.refLabel} ${p.href}`).toBe('Held');
+					expect(pill.marks.some((m) => m.mark === 'held'), `${sc} ${c.refLabel} ${p.href}`).toBe(true);
+					const row = app.rows.find((r) => r.href === p.href);
+					if (w.total <= FULL_APPS) expect(row?.word, `${sc} ${c.refLabel} ${p.href}`).toBe('Held');
+					if (row) expect(row.word).not.toBe('Deployed');
 				}
 				for (const p of places.filter((x) => x.kind === 'failed')) {
-					const r = rows.find((x) => x.href === p.href);
-					if (r) expect(r.word, `${sc} ${c.refLabel}`).toMatch(/^Fail/);
+					const row = w.all.find((a) => a.app === p.app)!.rows.find((r) => r.href === p.href);
+					if (row) expect(row.word, `${sc} ${c.refLabel}`).toMatch(/^Fail/);
 				}
 			}
 		expect(n).toBeGreaterThan(0);
 	});
 	it('the words are the product vocabulary, neutral, one word per state', () => {
-		const ok = new Set(['Deployed', 'Checking', 'Deploying', 'Paused', 'Held', 'Waiting', 'Needs your approval', 'Waiting for approval', 'Failing', 'Failed', 'Rolled back', 'Not reached']);
-		for (const sc of SC) for (const c of all(sc)) for (const r of whereOf(c, sc).apps.flatMap((a) => a.rows)) expect(ok.has(r.word), r.word).toBe(true);
+		const rowWords = new Set(['Held', 'Waiting', 'Needs your approval', 'Waiting for approval', 'Failing', 'Failed', 'Rolled back']);
+		const pillWords = new Set(['Checking', 'Deploying', 'Paused', 'Held', 'Waiting', 'Failing', 'Failed', 'Stuck', 'Rolled back']);
+		for (const sc of SC)
+			for (const c of all(sc))
+				for (const a of whereOf(c, sc).all) {
+					for (const r of a.rows) expect(rowWords.has(r.word), r.word).toBe(true);
+					for (const p of a.pills) if (p.word) expect(pillWords.has(p.word), p.word).toBe(true);
+					for (const p of a.pills) if (p.state === 'rest' || p.state === 'none') expect(p.word).toBeNull();
+				}
 	});
-	it('is bounded: a resting tier folds past FOLD_TIER places, and at most MAX_APPS apps are drawn', () => {
+	it('every app has one mark; a tier of more than MAX_PILL_MARKS places draws one mark per distinct state with its count', () => {
+		for (const sc of SC)
+			for (const c of all(sc))
+				for (const a of whereOf(c, sc).all) {
+					expect(a.mark).toBeTruthy();
+					for (const p of a.pills) {
+						expect(p.marks.length).toBeGreaterThan(0);
+						if (p.places > MAX_PILL_MARKS && p.reached) {
+							expect(p.marks.length).toBeLessThanOrEqual(p.places);
+							expect(p.marks.reduce((s, m) => s + (m.n ?? 0), 0)).toBe(p.places);
+						}
+						if (p.places <= MAX_PILL_MARKS) for (const m of p.marks) expect(m.n).toBeNull();
+					}
+				}
+	});
+	it('is bounded: at most MAX_APPS app rows, and a change of more than FULL_APPS apps folds the apps at rest into ONE row', () => {
 		for (const sc of SC)
 			for (const c of all(sc)) {
 				const w = whereOf(c, sc);
 				expect(w.apps.length).toBeLessThanOrEqual(MAX_APPS);
-				for (const a of w.apps)
-					for (const t of new Set(a.rows.map((r) => r.tier))) {
-						const rest = a.rows.filter((r) => r.tier === t && r.state === 'rest' && !r.count);
-						expect(rest.length, `${c.refLabel} ${a.app} ${t}`).toBeLessThanOrEqual(FOLD_TIER);
-					}
+				if (w.total > FULL_APPS) {
+					expect(w.apps.every((a) => a.state !== 'rest')).toBe(true);
+					expect(w.aggregates.filter((g) => g.rest).length).toBeLessThanOrEqual(1);
+				}
 			}
 	});
-	it('the journey is four milestones whatever the change, and Merged is always done', () => {
+	it('the fold never hides an adverse or in-flight app: shown + aggregate counts equal the app count, state by state', () => {
+		for (const sc of SC)
+			for (const c of all(sc)) {
+				const w = whereOf(c, sc);
+				const got = stateCounts(w, true), want = stateCounts(w, false);
+				for (const [s, n] of want) expect(got.get(s) ?? 0, `${sc} ${c.refLabel} ${s}`).toBe(n);
+				expect([...got.values()].reduce((a, b) => a + b, 0)).toBe(w.total);
+				for (const s of IN_FLIGHT_OR_ADVERSE) expect(got.get(s) ?? 0).toBe(want.get(s) ?? 0);
+			}
+	});
+	it('place rows exist only for places that need a person, and only when the change ships as at most FULL_APPS apps', () => {
+		for (const sc of SC)
+			for (const c of all(sc)) {
+				const w = whereOf(c, sc);
+				for (const a of w.all) {
+					if (w.total > FULL_APPS) expect(a.rows).toEqual([]);
+					for (const r of a.rows) expect(['failed', 'stuck', 'held', 'approval', 'rolledBack']).toContain(r.state);
+				}
+			}
+	});
+	it('a build id every app shares is printed once (the header), never on a row', () => {
+		for (const sc of SC)
+			for (const c of all(sc)) {
+				const w = whereOf(c, sc);
+				if (w.sharedBuild) for (const a of w.all) { expect(a.build).toBeNull(); for (const p of a.pills) expect(p.build).toBeNull(); }
+			}
+	});
+});
+
+describe('journey', () => {
+	it('is four milestones whatever the change, and Merged is always done', () => {
 		for (const sc of SC)
 			for (const c of all(sc)) {
 				const j = journeyOf(c, sc);
 				expect(j.map((s) => s.key)).toEqual(['merged', 'built', 'first', 'prod']);
 				expect(j[0].mark).toBe('done');
+			}
+	});
+	it('a milestone is a green check only if it succeeded: a first deploy that failed never reads done', () => {
+		let failedFirst = 0, doneFirst = 0;
+		for (const sc of SC)
+			for (const c of all(sc)) {
+				const h0 = [...historyOfChange(c, sc)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+				const first = journeyOf(c, sc)[2];
+				if (!h0) { expect(first.mark, `${sc} ${c.refLabel}`).toBe('pending'); continue; }
+				if (h0.outcome === 'Failed') { failedFirst++; expect(first.mark, `${sc} ${c.refLabel}`).toBe('failed'); }
+				if (h0.outcome === 'Succeeded') { doneFirst++; expect(first.mark).toBe('done'); }
+			}
+		expect(doneFirst).toBeGreaterThan(0);
+		void failedFirst;
+	});
+	it('production is done only when no prod place of any app waits, fails or was rolled back; its fact is one state word, none when done', () => {
+		for (const sc of SC)
+			for (const c of all(sc)) {
+				const prod = journeyOf(c, sc)[3];
+				const w = whereOf(c, sc);
+				const prodPills = w.all.flatMap((a) => a.pills.filter((p) => p.tier === 'prod'));
+				if (prod.mark === 'done') {
+					expect(prod.fact).toBeNull();
+					for (const p of prodPills) expect(p.state, `${sc} ${c.refLabel}`).toBe('rest');
+				}
+				if (prodPills.some((p) => p.state === 'failed')) expect(prod.mark).toBe('failed');
+				if (prod.fact) expect(prod.fact).not.toMatch(/\d/);
 			}
 	});
 });

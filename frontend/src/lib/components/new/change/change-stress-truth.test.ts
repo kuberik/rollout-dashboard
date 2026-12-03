@@ -4,7 +4,7 @@ import { resetDemoState } from '$lib/demo/state';
 import { install, CHANGE_STRESS_SERVICES } from '$lib/demo/change-stress-fixtures';
 import { installLiveSource, type FleetSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { findChange, classified } from './detail-model';
-import { whereOf } from './where-model';
+import { whereOf, journeyOf, stateCounts, MAX_APPS } from './where-model';
 
 /**
  * change-page-why truth fix (2026-12-03): a change shipped as many services lists EVERY service, not only those with a row that needs a
@@ -42,5 +42,31 @@ describe('a change shipped as 40 services', () => {
 		const c = findChange(slug, 'incident')!;
 		const shown = new Set(whereOf(c, 'incident').apps.map((a) => a.app));
 		for (const i of [4, 17, 31, 9, 22, 36]) expect(shown.has(CHANGE_STRESS_SERVICES[i]), CHANGE_STRESS_SERVICES[i]).toBe(true);
+	});
+	it('the card stays the same size: at most MAX_APPS app rows and at most 4 aggregate rows', () => {
+		const w = whereOf(findChange(slug, 'incident')!, 'incident');
+		expect(w.total).toBe(40);
+		expect(w.apps.length).toBeLessThanOrEqual(MAX_APPS);
+		expect(w.aggregates.length).toBeLessThanOrEqual(4);
+		/* the apps at rest are ONE aggregate row, whatever their number */
+		expect(w.aggregates.filter((g) => g.rest).length).toBe(1);
+		expect(w.apps.every((a) => a.state !== 'rest')).toBe(true);
+		/* a 40-service change draws no place rows (more than 3 apps) */
+		expect(w.apps.every((a) => a.rows.length === 0)).toBe(true);
+	});
+	it('the fold never hides an adverse or in-flight app: shown + aggregate counts equal the app count per state', () => {
+		const w = whereOf(findChange(slug, 'incident')!, 'incident');
+		const got = stateCounts(w, true), want = stateCounts(w, false);
+		for (const [s, n] of want) expect(got.get(s) ?? 0, s).toBe(n);
+		expect([...got.values()].reduce((a, b) => a + b, 0)).toBe(40);
+		expect(want.get('failed')).toBe(3);
+		expect(want.get('approval')).toBe(3);
+		expect(want.get('checking')).toBe(4);
+	});
+	it('the card names its ONE count over every app, not the shown ones, and the journey is not done while prod fails', () => {
+		const c = findChange(slug, 'incident')!;
+		const w = whereOf(c, 'incident');
+		expect(w.rollup).toMatch(/^\d+ of 40 apps in prod$/);
+		expect(journeyOf(c, 'incident')[3].mark).toBe('failed');
 	});
 });

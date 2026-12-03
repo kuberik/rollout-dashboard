@@ -6,9 +6,12 @@
 	 * times or 300; the per-deploy story is /activity's). It replaces the History spine and the Summary timings behind `?opt=why`.
 	 * WHY NOT a new drawing: it IS the rollout Overview's Deployment pipeline card (the film's pipeline): 48px step rows, PipeMark on a 2px
 	 * connector through a 16px mark column (green leaving a finished step), the step name at t-body and its fact in subtle meta after " · ".
+	 * ONE RULE (round 2): the green check means the milestone SUCCEEDED, nothing else; a milestone that failed, waits or was rolled back draws
+	 * the same FilmMark as the place rows above (failed, held, approval, the rollback's undo disc, checking, deploying).
 	 */
 	import Card from '$lib/components/Card.svelte';
 	import PipeMark from '$lib/components/PipeMark.svelte';
+	import FilmMark from '$lib/components/home/film/FilmMark.svelte';
 	import { ChevronDoubleRightOutline } from 'flowbite-svelte-icons';
 	import type { Milestone } from './where-model';
 
@@ -23,7 +26,7 @@
 				{#if i > 0}<span aria-hidden="true" class="jr-line jr-above" class:jr-done={steps[i - 1].mark === 'done'}></span>{/if}
 				{#if i < steps.length - 1}<span aria-hidden="true" class="jr-line jr-below" class:jr-done={s.mark === 'done'}></span>{/if}
 				<div class="flex min-h-12 items-center gap-3 py-2 pl-4 pr-4">
-					<span class="relative z-[1] inline-flex"><PipeMark state={s.mark} /></span>
+					<span class="relative z-[1] inline-flex" data-where-mark={s.mark}>{#if s.mark === 'done' || s.mark === 'pending'}<PipeMark state={s.mark} />{:else}<FilmMark mark={s.mark} />{/if}</span>
 					<span class="t-body min-w-0 flex-1 text-fg">{s.name}{#if s.fact}<span class="t-meta text-fg-subtle">{' · '}<span class={s.factMono ? 't-code-sm' : ''}>{s.fact}</span></span>{/if}</span>
 					{#if s.time}<span class="t-meta whitespace-nowrap tabular-nums text-fg-subtle" data-journey-time>{s.time}</span>{/if}
 				</div>
