@@ -1771,10 +1771,19 @@ export function placesOfChange(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | '
  * at all, a mock or a list not loaded, has no line to be off: every build passes.) Bug found 2026-12-03: orders-api dev runs e936e6f, which the PR's
  * `containedIn` lists, but the app page calls it a Custom build; the change page counted it as running #105 and said "3 of 3".
  */
+const CUSTOM_BUILDS = new WeakMap<object, Map<string, Set<string>>>();
 export const releaseLineOf = (state: HomeState, app: string): ((build: string | null | undefined) => boolean) => {
 	/* the app page's own decision: the ledger's Custom builds (a build off the catalogue's order, or, with no catalogue, any build but the newest deploy); computed ONCE per app */
-	const custom = scoped(`custom|${state}|${app}`, () => new Set(ledgerOf(placeHolds(app, state)).filter((x) => x.custom).map((x) => x.build)));
-	return (build) => !custom.has(shortBuild(build) ?? build ?? '');
+	/* memoised per SOURCE SNAPSHOT, not per derivation scope: the ledger is the costliest read here and a build's place on the release line only changes
+	   with the data (a new snapshot), so /changes and Home pay it once per snapshot (perf: 10 -> 26 ms per calm re-derivation with a per-scope cache) */
+	const src = homeModelRaw('incident') as object; /* the snapshot's ONE built model (home-data's per-source cache, dropped by resetHomeModel), so an in-place fixture change re-derives */
+	let bySrc = CUSTOM_BUILDS.get(src);
+	if (!bySrc) CUSTOM_BUILDS.set(src, (bySrc = new Map()));
+	const k = `${state}|${app}`;
+	let custom = bySrc.get(k);
+	if (!custom) bySrc.set(k, (custom = new Set(ledgerOf(placeHolds(app, state)).filter((x) => x.custom).map((x) => x.build))));
+	const set = custom;
+	return (build) => !set.has(shortBuild(build) ?? build ?? '');
 };
 function placesOfChangeRaw(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState): PlaceOfChange {
 	const { contained } = changeBuilds(c);
