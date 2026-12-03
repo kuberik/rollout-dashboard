@@ -47,7 +47,7 @@
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
 	import { changeKeyOf, stageKeyOf, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
-	import { classified, statementOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
+	import { classified, statementOf, holdsOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, film = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** changes-r6 `?opt=film` (needs Luka's OK): the App overview's film header (title / build · state pill), the strip with words and its places count, the Summary without the strip's counts */ film?: boolean } = $props();
 	const lean = $derived(leanOpt || film);
@@ -60,7 +60,7 @@
 	const cm = $derived(commitsOf(c, scenario, lead));
 	const events = $derived(spineOf(c, scenario, places));
 	const failed = $derived(places.filter((p) => p.kind === 'failed'));
-	const holds = $derived(causes.filter((h) => h.cause !== 'Waiting for approval').map((h) => ({ ...h, rows: h.rows.filter((r) => places.some((p) => p.kind === 'waiting' && p.href === r.href)) })).filter((h) => h.rows.length));
+	const holds = $derived(holdsOf(causes, places));
 	const slugParts = $derived((c.changeHref ?? '').split('/').filter(Boolean));
 	const ref = $derived(c.prNumber != null ? `#${c.prNumber}` : (c.refLabel ?? ''));
 	const ext = $derived(c.prHref ?? c.commitHref);
