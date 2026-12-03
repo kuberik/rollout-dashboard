@@ -432,11 +432,16 @@
 		<!-- HEADER = the Facia's lead head at page scale: 24 name · 20 mono build · the tab's pill · star; meta: Avatar + commit title · newer builds, held per place · age; then the tab's strip -->
 		<header class="flex min-w-0 flex-col gap-3">
 			<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-				<AppGlyph name={item.app} size={24} />
-				<h1 class="t-title min-w-0 break-words text-fg">{item.app}</h1>
-				<!-- ?opt=pill: the pill is the APP's state, so it sits by the app name; the build is quiet meta after the slash (default unchanged) -->
-				{#if pillByName && pill}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
-				<StarToggle app={item.app} class="max-sm:!h-11 max-sm:!w-11 max-sm:-mx-2 max-sm:-my-3.5" />
+				<!-- ?opt=pill: the pill is the APP's state, so it sits by the app name; the build is quiet meta after the slash (default unchanged).
+				     glyph + name + star never part; at phone width the pill wraps UNDER them rather than splitting the star off -->
+				<span class={pillByName ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' : 'contents'} data-app-name-group>
+					<span class={pillByName ? 'flex min-w-0 items-center gap-x-3' : 'contents'} data-app-name-pair>
+						<AppGlyph name={item.app} size={24} />
+						<h1 class="t-title min-w-0 break-words text-fg">{item.app}</h1>
+						<StarToggle app={item.app} class="shrink-0 max-sm:!h-11 max-sm:!w-11 max-sm:-mx-2 max-sm:-my-3.5" />
+					</span>
+					{#if pillByName && pill}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
+				</span>
 				<!-- NOTHING MOVES AS STATE CHANGES: the build row is ONE line at every width. Build and pill never shrink; the "in" env chips fill the rest
 				     and the whole chips that do not fit are hidden (a wrap line the fixed height clips) and counted in "+N" (the full list is its title, and
 				     "All environments"). A line count that follows the state would drop the strip under it (the `done` beat: PROD · DEV · STAGING). -->
