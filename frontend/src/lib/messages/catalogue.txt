@@ -523,9 +523,11 @@ lib/components/filter/QueryBar.svelte	aria-label	Remove … filter
 lib/components/filter/QueryBar.svelte	code	Search and filter
 lib/components/filter/QueryBar.svelte	code	Search or filter
 lib/components/filter/QueryBar.svelte	code	Tip: type …:… or -…:name
-lib/components/FleetCard.svelte	text	… failing
 lib/components/FleetCard.svelte	text	all apps
 lib/components/FleetCard.svelte	text	All healthy elsewhere
+lib/components/FleetCard.svelte	text	No deploys in the last 24 h
+lib/components/FleetCard.svelte	text	Recent deploys
+lib/components/FleetCard.svelte	text	Show all
 lib/components/FleetCard.svelte	text	wave … of …
 lib/components/GateLabel.svelte	text	… from
 lib/components/GateLabel.svelte	aria-label	Open …
@@ -1003,6 +1005,7 @@ lib/components/new/held-chain.ts	code	… is itself waiting on …
 lib/components/new/HoldingCard.svelte	text	Approvals and rules that hold a build appear here.
 lib/components/new/HoldingCard.svelte	text	Nothing is holding a build
 lib/components/new/home-page.ts	code	… to approve
+lib/components/new/home-page.ts	code	Held by …
 lib/components/new/home-page.ts	code	Needs your approval
 lib/components/new/home-page.ts	code	Waiting for approval
 lib/components/new/Home.svelte	text	… landed today ›

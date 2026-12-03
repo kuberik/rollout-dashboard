@@ -38,7 +38,7 @@ export type AskItem = {
 	id: { name: string; ref?: string; title?: string; person?: string; you?: boolean };
 };
 /** `mark` is the StatusMark state of the row: failing, held by a rule, waiting on an approval, or moving (QA #6: an approval-held or moving rollout must show on Home even when it is not the viewer's ask). */
-export type FleetTrouble = { /** r5-home: the tier's wave when the row is one place in a multi-wave tier ("[PROD] wave N of M · <state>"); the change the row moves or holds; since when (ISO) */ wave?: { n: number; m: number } | null; change?: { ref?: string; title: string; person?: string } | null; since?: string; key: string; app: string; failing: boolean; mark: 'failed' | 'held' | 'approval' | 'deploying' | 'checking'; word: 'Failing' | 'Failed' | 'Held' | 'Waiting for approval' | 'Needs your approval' | 'Deploying' | 'Checking' | 'Paused'; href: string; places: { tier: string; place: string }[]; /** a failed row whose every failed place has its checks OK again: the ring, not the solid disc */ recovered?: boolean; /** a failed row: its failing check, the folded "Failing elsewhere" line */ reason?: string | null };
+export type FleetTrouble = { /** r5-home: the tier's wave when the row is one place in a multi-wave tier ("[PROD] wave N of M · <state>"); the change the row moves or holds; since when (ISO) */ wave?: { n: number; m: number } | null; change?: { ref?: string; title: string; person?: string } | null; since?: string; key: string; app: string; failing: boolean; mark: 'failed' | 'held' | 'approval' | 'deploying' | 'checking'; word: 'Failing' | 'Failed' | 'Held' | `Held by ${string}` | `Held by ${string}` | 'Waiting for approval' | 'Needs your approval' | 'Deploying' | 'Checking' | 'Paused'; href: string; places: { tier: string; place: string }[]; /** a failed row whose every failed place has its checks OK again: the ring, not the solid disc */ recovered?: boolean; /** a failed row: its failing check, the folded "Failing elsewhere" line */ reason?: string | null };
 export type FleetDeploy = { key: string; app: string; tier: string; place: string; at: string; age: string; failing: boolean; href: string; /** the app's failed places all have their checks OK again: the ring, not the solid disc */ recovered?: boolean };
 /** Home's "Failing elsewhere" card (the rail's Fleet card cut to its failures): `live` apps failing now; `apps` every failed app that is not the viewer's, live first, with its rollout, tier and failing check. */
 export type FleetFailing = { live: number; apps: { app: string; href: string; tier: string; recovered: boolean; reason: string | null }[] };
@@ -166,9 +166,9 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 		const k = `${r.app}|${r.group}`;
 		const place = (chipPlace(r) ?? '');
 		const kind = failedRow ? { mark: 'failed' as const, word: failedWord(!!r.failure?.recovered) }
-			: r.group === 'held' ? { mark: 'held' as const, word: 'Held' as const }
+			: r.group === 'held' ? { mark: 'held' as const, word: (r.paused ? 'Paused' : /^Held by /.test(r.word) ? r.word : 'Held') as FleetTrouble['word'] }
 			: r.group === 'approval' ? { mark: 'approval' as const, word: approvalWord(false) as FleetTrouble['word'] }
-			: r.state === 'checking' ? (r.paused ? { mark: 'held' as const, word: 'Paused' as const } : { mark: 'checking' as const, word: 'Checking' as const }) : { mark: 'deploying' as const, word: 'Deploying' as const };
+			: r.paused ? { mark: 'held' as const, word: 'Paused' as const } : r.state === 'checking' ? { mark: 'checking' as const, word: 'Checking' as const } : { mark: 'deploying' as const, word: 'Deploying' as const };
 		const cl = changeLineOf(r);
 		const x = by.get(k) ?? { change: cl ? { ref: cl.ref, title: cl.title, person: cl.you ? 'you' : nice(cl.person) } : null, key: k, app: r.app, failing: failedRow, recovered: failedRow && !!r.failure?.recovered, ...kind, href: r.href, places: [] as FleetTrouble['places'], since: r.since ?? '' };
 		if (failedRow && !reasons.has(r.app)) reasons.set(r.app, r.failure ? [r.failure.check, r.failure.message || r.failure.line].filter(Boolean).join(': ') || null : null);

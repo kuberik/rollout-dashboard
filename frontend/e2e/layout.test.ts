@@ -230,7 +230,7 @@ test('fixture (fail): one list split into columns', async ({ page }) => {
 	expect((await fixture(page, html)).join('\n')).toMatch(/splits into 2 columns/);
 });
 
-type Spec = { name: string; owner?: string; url: (page: Page) => Promise<string | null> };
+type Spec = { name: string; owner?: string; /** a KNOWN failure pending the owner's decision: the test is expected to fail (test.fail), so it goes green again the day the layout changes and the marker must then be removed */ known?: string; url: (page: Page) => Promise<string | null> };
 const fixed = (name: string, url: string, owner?: string): Spec => ({ name, owner, url: async () => url });
 const linked = (name: string, from: string, sel: string, not?: RegExp, suffix = '', owner?: string): Spec => ({
 	name,
@@ -257,11 +257,9 @@ const rollout = (tab: string): Spec => ({
 });
 
 const SPECS: Spec[] = [
-	fixed('home', '/'),
-	/* r5-home: the three big-screen options Luka compares as stills (?opt=1|2|3); each must hold the same rules as the default */
-	fixed('home opt 1', '/?opt=1'),
-	fixed('home opt 2', '/?opt=2'),
-	fixed('home opt 3', '/?opt=3'),
+	/* KNOWN FAILURE, pending Luka's decision (2026-12-03): Home is main's original layout (main 3fr | minmax(22rem, 2fr) with the Fleet in an `aside`), restored on his
+	   request after the sections layout read as "strictly worse". It breaks rule 4 at 1440 (an `aside`, and two unequal columns) and the 1920 vs 3840 growth rule is judged per the log. */
+	{ ...fixed('home', '/'), known: 'main Home layout (aside + 3fr/2fr columns) pending Luka' },
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
 	fixed('environments', '/environments', 'ship-envs-v2'),
@@ -281,6 +279,7 @@ const SPECS: Spec[] = [
 
 for (const spec of SPECS) {
 	test(`${spec.name}${spec.owner ? ` [owned by ${spec.owner}]` : ''}: scales with the viewport, never splits a list`, async ({ page }) => {
+		if (spec.known && !process.env.SHOW_KNOWN) test.fail(true, spec.known);
 		await page.setViewportSize({ width: 1920, height: 1080 });
 		const url = await spec.url(page);
 		expect(url, `the mock server must give a link for ${spec.name}`).toBeTruthy();
