@@ -30,23 +30,27 @@ export type WhyRow = {
 	worst: string | null; services: Svc[] | null; noReleases: string | null;
 	/** a team change's author, pretty-printed; null on your own */
 	person: string | null;
+	/** r4: a change resting at its stop (no word, no cause): the page counts it on the stop line and lists it only behind "N at rest" */
+	rest: boolean;
+	/** r4: a change an ask on Home carries (Needs you): counted apart, "10 in flight · 1 to approve", as Home */
+	ask: boolean;
+	/** the approval ask's place key, when this row waits on YOUR approval: "to approve" counts asks, not the changes one approval releases */
+	askKey: string | null;
 	age: string; since: number;
 };
 export type WhyStop = { col: string; rows: WhyRow[] };
-export type WhyCounts = { flying: number; stopped: number; failing: number; held: number; waiting: number };
+export type WhyCounts = { flying: number; stopped: number; failing: number; held: number; waiting: number; /** r4: the asks Home carries apart from "in flight" */ toApprove: number };
 export type ChangesWhy = {
-	mine: { stops: WhyStop[]; counts: WhyCounts };
+	mine: { stops: WhyStop[]; counts: WhyCounts; /** r4: the stopped and moving ones, listed in full (stop order, worst first) */ live: WhyRow[]; /** r4: the resting ones, counted on the stop line, listed behind one fold */ rest: WhyRow[] };
 	landed: PlumbLanded[];
 	landedToday: number;
-	/** the team's changes that landed today, newest first (main's Team cards said "N landed" per repo); the page lists TEAM_LANDED_CAP */
+	/** the team's changes that landed today, newest first (main's Team cards said "N landed" per repo); the page counts them in the Landed rollup (r4) */
 	teamLanded: (PlumbLanded & { person: string | null })[];
-	team: { stops: WhyStop[]; counts: WhyCounts; stopped: WhyRow[]; people: number; perStop: { col: string; n: number }[] };
+	team: { stops: WhyStop[]; counts: WhyCounts; stopped: WhyRow[]; people: number; perStop: { col: string; n: number }[]; /** every team change, flat, in stop order (the fold) */ all: WhyRow[] };
 };
 
 /** how many stopped team changes the digest lists before the rest go behind the fold (§5c) */
-export const TEAM_STOPPED_CAP = 5;
-/** how many of the team's landings today the Landed card lists under yours (§5c: a count carries the rest) */
-export const TEAM_LANDED_CAP = 5;
+export const TEAM_STOPPED_CAP = 3;
 
 const STOPPED = new Set(['failed', 'held', 'approval', 'approval-yours']);
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
@@ -89,29 +93,44 @@ function askOf(p: PChange, asks: TRow[]): TRow | null {
 	return asks.find((a) => (p.c.apps.includes(a.app) || p.c.repo === a.app) && a.group !== 'failed') ?? null;
 }
 
+/** the other hold an approval ask names (sketch-home `alsoApprovalAsk`, the one wording): the window, promotion order, or the rule by name */
+export function alsoOf(ask: Pick<TRow, 'alsoApproval'>): string | null {
+	const a = ask.alsoApproval;
+	if (!a) return null;
+	const kind = a.kind ?? (a.persistent ? 'hold' : 'window');
+	return kind === 'window' ? 'deploy window' : kind === 'order' ? 'promotion order' : `by ${a.other}`;
+}
+
 function rowOf(p: PChange, hs: HomeState, team: boolean, asks: TRow[]): WhyRow {
 	const heldBy = p.state === 'held' && p.ride.row ? heldCauseOf(p.ride.row, hs) : null;
 	/* r2 truth (R1 billing-edge): Home asks the viewer to Approve this change, so the row says the same: Waiting · your approval for <its env> */
 	const ask = askOf(p, asks);
 	const q = ask ? { ...p, state: 'approval-yours' as const } : p;
 	const w0 = wordOf(q, heldBy);
-	const w = ask ? { ...w0, cause: `your approval for ${ask.tier}` } : w0;
+	/* r4 truth (AD r3 blocker): Home's ask names BOTH holds ("Approve now; it deploys when the deploy window opens"), so the cause does too */
+	const w = ask ? { ...w0, cause: [`your approval for ${ask.tier}`, alsoOf(ask)].filter(Boolean).join(' · ') } : w0;
 	return {
 		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, col: p.col, state: q.state, mark: w.mark,
 		recovered: p.state === 'failed' && !!p.c.failure?.recovered, word: w.word, cause: w.cause,
 		worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null, noReleases: null,
-		person: team ? personName(p.c.author ?? p.c.person) : null, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p))
+		person: team ? personName(p.c.author ?? p.c.person) : null, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p)),
+		rest: w.mark === 'done',
+		/* one counting rule with Home (home-film.ts tracks): a change an ask carries (Needs you) is never also "in flight" */
+		ask: !!ask || (!!p.ride.row && asks.some((a) => a.key === p.ride.row!.key)),
+		askKey: ask?.key ?? null
 	};
 }
 
 const stopsOf = (rows: WhyRow[]): WhyStop[] =>
 	STOPS.map((col) => ({ col, rows: rows.filter((r) => r.col === col).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since) }));
 const countsOf = (rows: WhyRow[]): WhyCounts => ({
-	flying: rows.length,
+	/* one counting rule with Home: an ask is "to approve", never "in flight" (Home: "10 in flight" + Needs you "1 to approve") */
+	flying: rows.filter((r) => !r.ask).length,
+	toApprove: new Set(rows.filter((r) => r.askKey).map((r) => r.askKey)).size,
 	stopped: rows.filter((r) => STOPPED.has(r.state)).length,
 	failing: rows.filter((r) => r.state === 'failed' && !r.recovered).length,
-	held: rows.filter((r) => r.state === 'held').length,
-	waiting: rows.filter((r) => r.state === 'approval' || r.state === 'approval-yours').length
+	held: rows.filter((r) => !r.ask && r.state === 'held').length,
+	waiting: rows.filter((r) => !r.ask && (r.state === 'approval' || r.state === 'approval-yours')).length
 });
 
 export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): ChangesWhy {
@@ -123,20 +142,29 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		/* "no release source" stays exactly what plumbOf says (one source) */
 		const noRel = new Map<string, string>();
 		for (const s of plumb.stops) for (const r of s.rows) if (r.noReleases) noRel.set(r.key, r.noReleases);
-		const mineRows: WhyRow[] = mineP.filter((p) => p.state !== 'landed' && k(p)).map((p) => ({ ...rowOf(p, hs, false, asks), noReleases: noRel.get(p.c.key) ?? null }));
+		/* R3-8: a change with no release source has reached nothing: the hollow mark, never the done dot */
+		const mineRows: WhyRow[] = mineP.filter((p) => p.state !== 'landed' && k(p)).map((p) => {
+			const r = rowOf(p, hs, false, asks);
+			const nr = noRel.get(p.c.key) ?? null;
+			return nr && r.mark === 'done' ? { ...r, noReleases: nr, mark: 'notreached' as const } : { ...r, noReleases: nr };
+		});
 		const teamAll = teamP.filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true, asks));
 		/* r3: a team change that waits for YOUR approval is yours to act on (Home lists it under Needs you): it moves to Your changes, author kept */
 		mineRows.push(...teamAll.filter((r) => r.state === 'approval-yours'));
 		const teamRows = teamAll.filter((r) => r.state !== 'approval-yours');
 		const teamStops = stopsOf(teamRows);
 		/* a change that needs YOU leads, then the product's severity order */
-		const stopped = teamRows.filter((r) => STOPPED.has(r.state)).sort((a, b) => Number(b.state === 'approval-yours') - Number(a.state === 'approval-yours') || beadRank(a.state) - beadRank(b.state) || a.since - b.since);
+		const stopped = teamRows.filter((r) => STOPPED.has(r.state)).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since);
 		const day = NOW.toISOString().slice(0, 10);
 		const teamLanded = teamP.filter((p) => p.state === 'landed' && k(p) && sinceOf(p).slice(0, 10) === day)
 			.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), person: personName(p.c.author ?? p.c.person) }))
 			.sort((a, b) => b.at - a.at);
+		const mineStops = stopsOf(mineRows);
+		const flat = (st: WhyStop[]) => st.flatMap((x) => x.rows);
+		/* the ask first (it needs you), then stop order (released -> prod), worst first inside a stop */
+		const live = flat(mineStops).filter((r) => !r.rest).sort((a, b) => Number(b.ask) - Number(a.ask));
 		return {
-			mine: { stops: stopsOf(mineRows), counts: countsOf(mineRows) },
+			mine: { stops: mineStops, counts: countsOf(mineRows), live, rest: flat(mineStops).filter((r) => r.rest) },
 			landed: plumb.landed,
 			/* plumbOf stamps `at` only on today's landings (the at-rest repos carry 0) */
 			landedToday: plumb.landed.filter((l) => l.at > 0).length,
@@ -144,7 +172,8 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 			team: {
 				stops: teamStops, counts: countsOf(teamRows), stopped,
 				people: new Set(teamRows.map((r) => r.person).filter(Boolean)).size,
-				perStop: teamStops.map((s) => ({ col: s.col, n: s.rows.length }))
+				perStop: teamStops.map((s) => ({ col: s.col, n: s.rows.length })),
+				all: flat(teamStops)
 			}
 		};
 	});
@@ -158,5 +187,6 @@ export function whyRollup(c: WhyCounts): string {
 	if (c.failing) parts.push(`${c.failing} ${STATE_WORD.failed.toLowerCase()}`);
 	if (c.waiting) parts.push(`${c.waiting} ${STATE_WORD.approval.toLowerCase()}`);
 	if (c.held) parts.push(`${c.held} ${STATE_WORD.held.toLowerCase()}`);
+	if (c.toApprove) parts.push(`${c.toApprove} to approve`);
 	return parts.join(' · ');
 }

@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
-import { changesWhy, wordOf, whyRollup, checkShort, heldCause, TEAM_STOPPED_CAP } from './changes-why';
+import { changesWhy, wordOf, whyRollup, checkShort, heldCause, alsoOf, TEAM_STOPPED_CAP } from './changes-why';
+import { homeFilm } from '$lib/components/home/film/home-film';
 import { plumbOf, STOPS } from './changes-plumb';
 import { classifyChanges } from './changes-page';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
@@ -32,7 +33,8 @@ for (const hs of ['incident', 'calm'] as const) {
 		expect(W.team.perStop.reduce((n, s) => n + s.n, 0)).toBe(W.team.counts.flying);
 		expect(W.team.perStop.map((s) => s.col)).toEqual([...STOPS]);
 		expect(W.team.stopped.every((r) => ['failed', 'held', 'approval', 'approval-yours'].includes(r.state))).toBe(true);
-		expect(TEAM_STOPPED_CAP).toBe(5);
+		expect(TEAM_STOPPED_CAP).toBe(3);
+		expect(W.team.all.length).toBe(W.team.counts.flying);
 	});
 }
 it('a held change released but not deployed says Held with its cause, never "Not deployed"', () => {
@@ -62,6 +64,31 @@ it('a hold names its cause as "by X", several rules as the first +N', () => {
 	expect(heldCause('Held by the deploy window')).toBe('by deploy window');
 });
 it('the rollup is neutral words from the table', () => {
-	expect(whyRollup({ flying: 10, stopped: 3, failing: 1, held: 2, waiting: 0 })).toBe('10 in flight · 1 failing · 2 held');
-	expect(whyRollup({ flying: 3, stopped: 0, failing: 0, held: 0, waiting: 0 })).toBe('3 in flight');
+	expect(whyRollup({ flying: 10, stopped: 3, failing: 1, held: 2, waiting: 0, toApprove: 0 })).toBe('10 in flight · 1 failing · 2 held');
+	expect(whyRollup({ flying: 3, stopped: 0, failing: 0, held: 0, waiting: 0, toApprove: 0 })).toBe('3 in flight');
+	expect(whyRollup({ flying: 10, stopped: 1, failing: 0, held: 0, waiting: 0, toApprove: 1 })).toBe('10 in flight · 1 to approve');
+});
+it('r4: one counting rule with Home: "in flight" is Your changes on Home, the asks are counted apart', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const W = changesWhy(hs);
+		const H = homeFilm(hs);
+		expect(W.mine.counts.flying).toBe(H.tracks.length);
+		expect(W.mine.counts.toApprove).toBe(H.counts.toApprove);
+	}
+});
+it('r4: the stop line counts every listed change once: the live rows plus the resting fold', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const W = changesWhy(hs);
+		const n = W.mine.stops.reduce((a, s) => a + s.rows.length, 0);
+		expect(W.mine.live.length + W.mine.rest.length).toBe(n);
+		expect(W.mine.rest.every((r) => !r.word && !r.cause)).toBe(true);
+		expect(W.mine.live.every((r) => r.word || r.cause)).toBe(true);
+		/* R3-8: a change with no release source never draws the done dot */
+		for (const r of W.mine.rest.filter((r) => r.noReleases)) expect(r.mark).toBe('notreached');
+	}
+});
+it('r4: an approval ask that also waits on a window names both, as Home does', () => {
+	expect(alsoOf({ alsoApproval: { other: 'Business hours', persistent: false, kind: 'window' } } as never)).toBe('deploy window');
+	expect(alsoOf({ alsoApproval: { other: 'Payout sign-off', persistent: true } } as never)).toBe('by Payout sign-off');
+	expect(alsoOf({ alsoApproval: null } as never)).toBe(null);
 });
