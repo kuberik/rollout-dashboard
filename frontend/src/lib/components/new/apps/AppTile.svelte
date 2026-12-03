@@ -98,7 +98,9 @@
 	const calmNone = $derived(word.state === 'none');
 </script>
 
-{#snippet wmark()}{#if mark}<span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark={word.state}></span>{/if}{/snippet}
+{#snippet wmark()}{#if mark}{#if word.state === 'paused'}<!-- AD r7 R7-AD-2: Paused is not Held: its own shape, the pause bars --><span class="apt-mark-pause" style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark="paused"><i></i><i></i></span>{:else}<span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark={word.state}></span>{/if}{/if}{/snippet}
+
+{#snippet fmark()}{#if tone === 'f' && word.state === 'failed'}<!-- AD r7 R7-AD-1: a failing app's own mark before its glyph, the held rows' mark slot --><span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark="failed"></span>{/if}{/snippet}
 
 {#snippet strip()}
 	<div class="apt-strip" data-apt-strip><PromotionLane {lane} {hrefFor} sites film {recovered} {rolledBack} /></div>
@@ -160,7 +162,7 @@
 	<li class="apt apt-box apt-lead apt-hero tap-zone apt-hot apt-tone-{tone}" data-app-card={app} data-app-word={word.word} data-apt-kind="lead">
 		<div class="apt-hero-main">
 			<div class="apt-hero-facts">
-				<span class="apt-id"><AppGlyph name={app} size={32} />{@render name('apt-name-lead')}{#if showWord}<span class="apt-word apt-word-lead {ink}" data-app-card-word>{@render wmark()}{word.word}</span>{/if}</span>
+				<span class="apt-id">{@render fmark()}<AppGlyph name={app} size={32} />{@render name('apt-name-lead')}{#if showWord}<span class="apt-word apt-word-lead {ink}" data-app-card-word>{@render wmark()}{word.word}</span>{/if}</span>
 				<p class="apt-fail" data-apt-failure style="flex-direction: column-reverse">
 					{#if failure.check}<span class="apt-check" title={failure.check}>{failure.check.startsWith(app + '-') ? failure.check.slice(app.length + 1) : failure.check}</span>{/if}
 					{#if failure.message || since}<span class="apt-msg">{failure.message ?? ''}{#if since}<span class="apt-since">{failure.message ? ' · ' : ''}for {since}</span>{/if}</span>{/if}
@@ -185,7 +187,7 @@
 {:else}
 	<li class="apt apt-box apt-{kind} tap-zone apt-tone-{tone}" class:apt-hero={hero} class:apt-hot={word.state === 'failed' && !word.recovered} data-app-card={app} data-app-word={word.word} data-apt-kind={kind}>
 		<div class="apt-head">
-			<span class="apt-id"><AppGlyph name={app} size={kind === 'lead' ? 32 : 24} />{@render name(kind === 'lead' ? 'apt-name-lead' : 'apt-name-card')}</span>
+			<span class="apt-id">{@render fmark()}<AppGlyph name={app} size={kind === 'lead' && tone !== 'f' ? 32 : 24} />{@render name(kind === 'lead' && tone !== 'f' ? 'apt-name-lead' : 'apt-name-card')}</span>
 			{#if showWord}<span class="apt-word {ink}" class:apt-word-lead={kind === 'lead'} data-app-card-word>{@render wmark()}{word.word}</span>{/if}
 		</div>
 		{#if kind === 'lead' && failure}
@@ -348,6 +350,12 @@
 	.apt-tone-f .apt-word { display: inline-flex; align-items: center; gap: 8px; }
 	.apt-mark { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: var(--apt-mark); }
 	.apt-mark-ring { background: transparent; box-shadow: inset 0 0 0 1.5px var(--apt-mark); }
+	.apt-mark-pause { flex: none; display: inline-flex; gap: 2px; width: 8px; height: 8px; }
+	.apt-mark-pause i { width: 3px; height: 8px; border-radius: 1px; background: var(--apt-mark); }
+	/* AD r7 R7-AD-6/10: f cards on the scale: 16 padding, the card name role (16/600) for every card but the one lead; the mark leads the id */
+	.apt-tone-f.apt-card, .apt-tone-f.apt-lead:not(.apt-hero) { padding: 16px; gap: 12px; }
+	.apt-tone-f.apt-hero { padding: 16px; gap: 16px; }
+	.apt-tone-f .apt-id { gap: 12px; }
 	.apt-tone-c1 .apt-cause, .apt-tone-c2 .apt-cause, .apt-tone-c3 .apt-cause { color: var(--k-fg); }
 	.apt-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); font-size: 12px; }
 </style>

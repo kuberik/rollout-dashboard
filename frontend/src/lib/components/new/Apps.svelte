@@ -24,6 +24,8 @@
 	import AppTile, { type TileLine, type TileFailure, type TileAction } from './apps/AppTile.svelte';
 	import { bandApps, keyOfWord, primaryRollbackIndex, dropWhere, holdKindIndex, orderBands, isOrderOpt, filmBands, isFilmOpt, type OrderFacts } from './apps/apps-index';
 	import AppLine from './apps/AppLine.svelte';
+	import MarkDot from './apps/MarkDot.svelte';
+	import './env/held-amber.css';
 	import Card from '$lib/components/Card.svelte';
 	import { ExclamationCircleOutline } from 'flowbite-svelte-icons';
 	import { causeText } from '$lib/view-models/gate-label';
@@ -227,7 +229,11 @@
 		const p = primaryRollbackIndex(failing);
 		if (p >= 0) failing[p] = { ...failing[p], action: { ...failing[p].action!, primary: true } };
 		const age = (a: TApp) => { const s = sinceOf(a); return s ? formatTimeAgoCompact(s) : null; };
-		return { failing: failing.map((t) => ({ ...t, age: age(t.a) })), moving: b.moving.map(mk), held: b.held.map((a) => ({ ...mk(a), age: age(a) })), rest: b.rest.map(mk) };
+		/* AD r7 R7-AD-4: when every failing app fails the same check, the header names it once and the rows drop it */
+		const bare = (t: Tile) => { const c = t.failure?.check ?? ''; return c.startsWith(t.a.app + '-') ? c.slice(t.a.app.length + 1) : c; };
+		const checks = new Set(failing.map(bare));
+		const sharedCheck = failing.length > 1 && checks.size === 1 ? ([...checks][0] || null) : null;
+		return { sharedCheck, failing: failing.map((t) => ({ ...t, age: age(t.a) })), moving: b.moving.map(mk), held: b.held.map((a) => ({ ...mk(a), age: age(a) })), rest: b.rest.map(mk) };
 	});
 </script>
 
@@ -237,16 +243,23 @@
 	<AppTile {kind} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} line={t.line} failure={t.failure} action={t.action} build={t.build} ago={t.ago} {wide} {hero} tone={ord ?? 'base'} />
 {/snippet}
 
-{#snippet filmHead(title: string, tone: 'danger' | 'active' | 'held' | 'neutral', count: string, first: boolean)}
-	<SectionHeader {title} {tone} rollup={[count]}>{#snippet action()}{#if first}{@render mapLink()}{/if}{/snippet}</SectionHeader>
+{#snippet filmHead(title: string, tone: 'danger' | 'active' | 'held' | 'subtle', count: string, first: boolean, check: string | null = null)}
+	<!-- AD r7 R7-AD-7: ONE header form on the page, the Card header's grammar on the page surface: 47 tall, the mark in the icon's 16px
+	     slot, 14/600 title, the rollup right at 12px (the f3 Failing Card's own header is the same three things in a box) -->
+	<div class="ap-fhead" data-film-head>
+		<MarkDot {tone} />
+		<h2 class="ap-fhead-title">{title}</h2>
+		<span class="ap-fhead-rollup ap-count">{count}{#if check}<span class="ap-count-check">{check}</span>{/if}</span>
+		{#if first}{@render mapLink()}{/if}
+	</div>
 {/snippet}
 
 {#snippet filmTile(t: Tile, kind: 'lead' | 'card', hero = false)}
 	<AppTile {kind} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} line={t.line} failure={t.failure} action={t.action} build={t.build} ago={t.ago} {hero} tone="f" mark={kind === 'card'} showWord={t.word.word !== 'Failing'} />
 {/snippet}
 
-{#snippet failLine(t: Tile & { age?: string | null })}
-	<AppLine kind="fail" app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} failure={t.failure} action={t.action} age={t.age ?? null} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
+{#snippet failLine(t: Tile & { age?: string | null }, showCheck = true)}
+	<AppLine kind="fail" {showCheck} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} failure={t.failure} action={t.action} age={t.age ?? null} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
 {/snippet}
 
 {#snippet head(title: string, icon: Component, rollup: Rollup, first: boolean)}
@@ -265,25 +278,25 @@
 		</div>
 	{:else if film}
 		<!-- round 7 (?opt=f1|f2|f3): Failing → In progress → Held → At rest. Every word neutral; hue only on marks, env badges, app glyphs -->
-		<div class="ap-page min-w-0" data-apps-page data-apps-film={film}>
+		<div class="ap-page ap-page-film min-w-0" data-apps-page data-apps-film={film} data-held-amber>
 			<div class="ap-col flex min-w-0 flex-col gap-8">
 				{#if F.failing.length}
 					<section id="attention" data-section="failing" data-band="needs" data-apps-band="failing">
 						{#if film === 'f3'}
 							<!-- f3: ONE Failing card, the apps as rows inside it; red only on the header mark and each strip's place mark -->
-							<Card title="Failing" icon={ExclamationCircleOutline} iconClass="text-fg-muted" padded={false}>
-								{#snippet rollup()}<span class="ap-count" data-apps-fail-count><span class="ap-count-mark" aria-hidden="true"></span>{F.failing.length} failing</span>{/snippet}
-								<ul class="ap-lines ap-lines-fail ap-lines-boxed" data-layout="list">{#each F.failing as t (t.a.app)}{@render failLine(t)}{/each}</ul>
+							<Card title="Failing" icon={MarkDot} padded={false}>
+								{#snippet rollup()}<span class="ap-count" data-apps-fail-count>{F.failing.length} failing{#if F.sharedCheck}<span class="ap-count-check">{F.sharedCheck}</span>{/if}</span>{/snippet}
+								<ul class="ap-lines ap-lines-fail ap-lines-boxed" data-layout="list">{#each F.failing as t (t.a.app)}{@render failLine(t, !F.sharedCheck)}{/each}</ul>
 							</Card>
 						{:else}
-							{@render filmHead('Failing', 'danger', `${F.failing.length} failing`, true)}
+							{@render filmHead('Failing', 'danger', `${F.failing.length} failing`, true, film === 'f1' ? F.sharedCheck : null)}
 							{#if film === 'f1'}
 								<!-- f1: equal neutral cards; the only red is each strip's place mark -->
-								<ul class="ap-grid ap-grid-lead" data-layout="grid" data-layout-reason="failing apps as equal cards, as many as fit a row">{#each F.failing as t (t.a.app)}{@render filmTile(t, 'lead')}{/each}</ul>
+								<ul class="ap-grid ap-grid-lead" data-layout="grid" data-layout-reason="failing apps as equal cards, as many as fit a row">{#each F.failing as t (t.a.app)}{@render filmTile(F.sharedCheck && t.failure ? { ...t, failure: { ...t.failure, check: null } } : t, 'lead')}{/each}</ul>
 							{:else}
 								<!-- f2: the most urgent app leads as one card; the other failing apps are one-line rows under it -->
 								<ul class="ap-hero" data-apps-hero>{@render filmTile(F.failing[0], 'lead', true)}</ul>
-								{#if F.failing.length > 1}<ul class="ap-lines ap-lines-fail ap-after-hero" data-layout="list">{#each F.failing.slice(1) as t (t.a.app)}{@render failLine(t)}{/each}</ul>{/if}
+								{#if F.failing.length > 1}<ul class="ap-lines ap-lines-fail ap-after-hero" data-layout="list">{#each F.failing.slice(1) as t (t.a.app)}{@render failLine(t, !F.sharedCheck)}{/each}</ul>{/if}
 							{/if}
 						{/if}
 					</section>
@@ -307,7 +320,7 @@
 			</div>
 			{#if F.rest.length}
 				<section id="at-rest" class="ap-rest min-w-0" data-section="at-rest" data-band="at-rest" data-apps-band="rest">
-					{@render filmHead('At rest', 'neutral', plural(F.rest.length, 'app'), false)}
+					{@render filmHead('At rest', 'subtle', plural(F.rest.length, 'app'), false)}
 					<ul class="ap-list" data-layout="list" data-at-rest-list>{#each F.rest as t (t.a.app)}{@render tile(t, 'row')}{/each}</ul>
 				</section>
 			{/if}
@@ -383,15 +396,22 @@
 	.ap-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 	.ap-lines > :global(li + li) { border-top: 1px solid color-mix(in oklab, var(--k-line) 55%, transparent); }
 	.ap-after-hero { margin-top: 8px; }
-	.ap-lines-boxed { padding: 4px 4px; }
+	.ap-lines-boxed { padding: 4px 0; }
 	@container (min-width: 640px) {
 		.ap-lines { display: grid; }
-		.ap-lines-held { grid-template-columns: max-content max-content minmax(0, 1fr) max-content; }
-		.ap-lines-fail { grid-template-columns: max-content minmax(0, max-content) max-content minmax(240px, 1fr) max-content; }
+		.ap-lines-held { grid-template-columns: max-content max-content max-content minmax(0, 1fr); }
+		.ap-lines-fail { grid-template-columns: max-content max-content max-content max-content minmax(240px, 1fr) max-content; }
 		.ap-lines > :global(.apl) { grid-column: 1 / -1; grid-template-columns: subgrid; }
 	}
-	.ap-count { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
-	.ap-count-mark { width: 6px; height: 6px; border-radius: 9999px; background: var(--k-danger-solid); }
+	.ap-count { display: inline-flex; align-items: center; gap: 12px; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
+	.ap-count-check { font-family: var(--font-mono); color: var(--k-fg-muted); }
+	/* the page-surface header: the Card header's grammar without the box (16px inset so the mark sits in the icon's x, as in a Card) */
+	.ap-fhead { display: flex; align-items: center; gap: 8px; min-height: 47px; padding: 0 16px; }
+	.ap-fhead-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--k-fg); }
+	.ap-fhead-rollup { margin-left: auto; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
+	.ap-fhead :global(.ap-map) { margin-left: 12px; }
+	/* AD r7 R7-AD-8: the options keep ONE column of sections at every width (no right-hand At rest column); card grids add tracks instead */
+	@container (min-width: 2200px) { .ap-page.ap-page-film { display: flex; } }
 	/* very wide pages: the two SECTIONS sit side by side as equal fluid columns (the list itself stays one column) */
 	@container (min-width: 2200px) {
 		/* AD r5 A2/A5: the at-rest list gets the share its rows need (a third); the cards get the rest, so a 3-up row never wraps a name */
