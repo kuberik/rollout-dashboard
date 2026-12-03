@@ -28,7 +28,7 @@
 	import Chip from '$lib/components/Chip.svelte';
 
 	export type PlaceView = { row: TRow; pinned: boolean; approve: TRow['action']; slipAction: TRow['action']; toggle: (() => void) | null; open: boolean };
-	let { stops, places, view, rollup: roll = '', noReleases = '', fromHistory = false, phone = false, nested = false, hs = 'incident', onDeploy }: { stops: Stop[]; places: PlaceHold[]; /** how each place is drawn (row, pin, the action it owns, its pipeline toggle) */ view: (p: PlaceHold) => PlaceView; rollup?: string; /** the state word when the app has no releases (no source, or an empty catalogue): no "newest", "custom" or lag words */ noReleases?: string; /** the builds listed come from deploy history, not from a catalogue */ fromHistory?: boolean; phone?: boolean; nested?: boolean; hs?: HomeState; onDeploy: (place: PlaceHold, build: string) => void } = $props();
+	let { film = false, stops, places, view, rollup: roll = '', noReleases = '', fromHistory = false, phone = false, nested = false, hs = 'incident', onDeploy }: { stops: Stop[]; places: PlaceHold[]; /** how each place is drawn (row, pin, the action it owns, its pipeline toggle) */ view: (p: PlaceHold) => PlaceView; rollup?: string; /** the state word when the app has no releases (no source, or an empty catalogue): no "newest", "custom" or lag words */ noReleases?: string; /** the builds listed come from deploy history, not from a catalogue */ fromHistory?: boolean; phone?: boolean; nested?: boolean; hs?: HomeState; onDeploy: (place: PlaceHold, build: string) => void; /** ?opt=film: neutral rollup words (FILM-BAR §5a), one-line place rows */ film?: boolean } = $props();
 
 	let openStops = $state(new Set<string>());
 	let openFolds = $state(new Set<string>());
@@ -45,7 +45,7 @@
 </script>
 
 <Card icon={CodeOutline} title="Builds" padded={false} class="min-w-0">
-	{#snippet rollup()}<!-- the shared dot list: facts joined by a neutral dot that never starts or ends a line --><div class="dot-list t-ui-sm min-w-0 tabular-nums text-fg-subtle"><div class="dot-list-row flex flex-wrap items-center gap-y-0.5" data-builds-rollup>{#each failedWords as w (w)}{#if w.endsWith(' failing')}<span class="inline-flex items-center gap-2 whitespace-nowrap font-medium {hueInk('danger')}" data-failing-part><span class="h-1.5 w-1.5 rounded-full bg-danger-solid" aria-hidden="true"></span>{w}</span>{:else}<span class="whitespace-nowrap">{w}</span>{/if}{/each}<span class="whitespace-nowrap">{noReleases ? noReleases : roll || (phone ? `${onNewest} of ${total} on the newest` : `${onNewest} of ${total} ${total === 1 ? 'place' : 'places'} on the newest build`)}</span></div></div>{/snippet}
+	{#snippet rollup()}<!-- the shared dot list: facts joined by a neutral dot that never starts or ends a line --><div class="dot-list t-ui-sm min-w-0 tabular-nums text-fg-subtle"><div class="dot-list-row flex flex-wrap items-center gap-y-0.5" data-builds-rollup>{#each failedWords as w (w)}{#if w.endsWith(' failing')}<span class="inline-flex items-center gap-2 whitespace-nowrap font-medium {film ? 'text-fg-muted' : hueInk('danger')}" data-failing-part><span class="h-1.5 w-1.5 rounded-full bg-danger-solid" aria-hidden="true"></span>{w}</span>{:else}<span class="whitespace-nowrap">{w}</span>{/if}{/each}<span class="whitespace-nowrap">{noReleases ? noReleases : roll || (phone ? `${onNewest} of ${total} on the newest` : `${onNewest} of ${total} ${total === 1 ? 'place' : 'places'} on the newest build`)}</span></div></div>{/snippet}
 	{#if stops.length}
 		{#if fromHistory}<p class="t-meta border-line-subtle border-b px-4 py-2 text-fg-subtle" data-from-history>Builds from deploy history</p>{/if}
 		<ul class="ledger relative" data-ledger>
@@ -73,7 +73,7 @@
 							</div>
 						{/if}
 					</li>
-					{#each s.places as p (p.href)}{@const v = view(p)}<PlaceRow row={v.row} place={p} pinned={v.pinned} note={noReleasesAt(p.href) ? null : placeNote(s, p)} noReleases={noReleasesAt(p.href)?.label ?? null} wait={ledgerWait(p, places, occupied)} approve={v.approve} open={v.open} {nested} toggle={v.toggle} {hs} slipAction={v.slipAction} />{/each}
+					{#each s.places as p (p.href)}{@const v = view(p)}<PlaceRow row={v.row} place={p} pinned={v.pinned} note={noReleasesAt(p.href) ? null : placeNote(s, p)} noReleases={noReleasesAt(p.href)?.label ?? null} wait={ledgerWait(p, places, occupied)} approve={v.approve} open={v.open} {nested} toggle={v.toggle} {hs} slipAction={v.slipAction} {film} />{/each}
 				{/if}
 			{/each}
 		</ul>

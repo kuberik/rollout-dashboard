@@ -83,7 +83,7 @@
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
 	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, placesInPillState, placesPhrase, tierRank } from './app-model';
 
-	let { state: scenario, name, tab = 'overview', release: wanted = null, lean = false }: { state: HomeState; name: string; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): no Holding card for the one hold the banner already names */ lean?: boolean; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' } = $props();
+	let { state: scenario, name, tab = 'overview', release: wanted = null, lean = false, film = false }: { state: HomeState; name: string; /** `?opt=film` (app-page-film, needs Luka's OK): the film-grade refinements (one-line rows, neutral words, bounded side column) */ film?: boolean; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): no Holding card for the one hold the banner already names */ lean?: boolean; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' } = $props();
 	const pipeline = $derived(tab === 'progress');
 	const pipe = $derived(pipeline ? stagesOf({ kind: 'app', app: name, release: wanted }, scenario) : null);
 	const release = $derived(pipe?.release ? releaseLine(name, scenario, pipe.release) : null);
@@ -487,13 +487,13 @@
 			     DIFFERENT content: what holds, the week, the recent events. Below a ~1100px body the side column follows the ledger. -->
 			<div class="app-body"><div class="app-split" data-layout="aside-fluid" data-layout-reason="app context: holds, the week, recent events beside the ledger">
 				<div id="regions" class="app-places min-w-0 scroll-mt-16" class:app-owned={!!failRow}>
-					<AppBuilds {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
+					<AppBuilds {film} {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
 				</div>
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
-					{#if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} />{/if}
-					{#if deploys7d > 0}<AppPulse deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
-					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} />
+					{#if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
+					{#if deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
+					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={film ? 5 : 6} {film} />
 				</aside>
 			</div></div>
 			{/if}
