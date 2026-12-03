@@ -117,7 +117,8 @@
 	<li class="apt apt-row tap-zone" data-app-card={app} data-app-word={word.word} data-apt-kind="row">
 		<span class="apt-id"><AppGlyph name={app} size={20} />{@render name('apt-name-row')}</span>
 		{@render strip()}
-		<span class="apt-run" data-apt-build>{build ?? ''}</span>
+		<!-- c3 orders the calm list by most recent deploy: the row shows that key, or the order reads as random -->
+		<span class="apt-run" data-apt-build>{build ?? ''}{#if tone === 'c3' && ago}<span class="apt-ago" data-apt-ago>{' · '}{ago}</span>{/if}</span>
 	</li>
 {:else if kind === 'tile'}
 	<li class="apt apt-box apt-tile tap-zone" data-app-card={app} data-app-word={word.word} data-apt-kind="tile">
@@ -319,6 +320,7 @@
 	.apt-tone-c1.apt-hero, .apt-tone-c2.apt-hero, :global(.dark) .apt-tone-c1.apt-hero, :global(.dark) .apt-tone-c2.apt-hero { background: var(--k-surface); }
 	.apt-tone-c1 .apt-hero-foot, .apt-tone-c2 .apt-hero-foot { border-top-color: color-mix(in oklab, var(--k-line) 72%, transparent); }
 	.apt-tone-c2.apt-hot:not(.apt-hero) { border-color: color-mix(in oklab, var(--k-danger-solid) 35%, var(--k-line)); }
+	.apt-ago { font-family: var(--font-sans); }
 	.apt-tone-c1 .apt-cause, .apt-tone-c2 .apt-cause, .apt-tone-c3 .apt-cause { color: var(--k-fg); }
 	.apt-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); font-size: 12px; }
 </style>
