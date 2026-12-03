@@ -22,13 +22,14 @@
 	import { environmentsPipeline, capLook, rowCaps, LOOK_CAP } from './env/pipeline';
 	import type { PageProps } from './pages';
 	import { page } from '$app/state';
-	import EnvironmentsFilm from './env/EnvironmentsFilm.svelte';
-	import EnvironmentsFilm2 from './env/EnvironmentsFilm2.svelte';
-	import EnvironmentsFilm3 from './env/EnvironmentsFilm3.svelte';
+	import EnvsFilmLine from './env/EnvsFilmLine.svelte';
+	import EnvsFilmMatrix from './env/EnvsFilmMatrix.svelte';
+	import EnvsFilmCards from './env/EnvsFilmCards.svelte';
 	import EnvironmentsMain from './env/main/EnvironmentsMain.svelte';
 
 	let { state: hs }: PageProps = $props();
-	/** exp/envs-film: the film-bar options behind ?opt=film|film2|film3, and main's page (truth fixes only) behind ?opt=main; the default is unchanged */
+	/** exp/envs-film: the film-bar options behind ?opt=film (the stage line + one list, the lead after AD r1), film2 (the matrix), film3 (stage cards),
+	    and main's page (truth fixes only) behind ?opt=main; the default is unchanged */
 	const opt = $derived(page.url.searchParams.get('opt'));
 	const P = $derived(environmentsPipeline(hs));
 	const INK = { danger: 'text-danger', held: 'text-held' } as const;
@@ -65,9 +66,9 @@
 	let open = $state<Record<string, boolean>>({});
 </script>
 
-{#if opt === 'film'}<EnvironmentsFilm state={hs} />
-{:else if opt === 'film2'}<EnvironmentsFilm2 state={hs} />
-{:else if opt === 'film3'}<EnvironmentsFilm3 state={hs} />
+{#if opt === 'film'}<EnvsFilmLine state={hs} />
+{:else if opt === 'film2'}<EnvsFilmMatrix state={hs} />
+{:else if opt === 'film3'}<EnvsFilmCards state={hs} />
 {:else if opt === 'main'}<EnvironmentsMain state={hs} />
 {:else}
 <div class="w-full px-4 py-6 sm:px-6" data-environments-page>
