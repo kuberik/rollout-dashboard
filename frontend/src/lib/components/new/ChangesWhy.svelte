@@ -268,8 +268,15 @@
 		.cw-strip { display: flex; justify-content: space-between; gap: 8px; padding: 16px; }
 		.cw-strip-stop { align-items: center; }
 		.cw-join { display: none; }
-		.cw-row { align-items: start; }
-		.cw-mark, .cw-age { padding-top: 2px; }
+		.cw-row { align-items: start; row-gap: 4px; }
+		.cw-mark, .cw-age { padding-top: 2px; grid-row: 1; }
+		.cw-mark { grid-column: 1; }
+		.cw-glyph { grid-column: 2; grid-row: 1; }
+		.cw-age { grid-column: 4; }
+		/* the where-and-why line takes the width under the age too (the title keeps line one) */
+		.cw-flow { display: contents; }
+		.cw-title { grid-column: 3; grid-row: 1; }
+		.cw-why { grid-column: 3 / span 2; grid-row: 2; }
 		.cw-svcs-n { min-height: 44px; margin: -12px 0; vertical-align: middle; }
 		.cw-svc { padding: 4px 16px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr) auto; min-height: 44px; }
 		.cw-svc-age { display: none; }
