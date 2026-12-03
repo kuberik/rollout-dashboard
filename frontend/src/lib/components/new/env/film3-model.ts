@@ -147,6 +147,6 @@ export function tierChips(row: Pick<LookRow, 'places' | 'line' | 'cause'>): Tier
 	return [...m.entries()].map(([tier, xs]) => {
 		const worst = [...xs].sort((a, b) => PLACE_RANK.indexOf(a.state ?? 'rest') - PLACE_RANK.indexOf(b.state ?? 'rest'))[0];
 		const differs = xs.every((x) => x.state !== row.line.key || (x.word ?? '') !== own);
-		return { tier, state: worst.state ?? null, differs, title: xs.map((x) => `${placeName(x)}${x.word ? `: ${x.word}` : ''}`).join(', ') };
+		return { tier, state: worst.state ?? null, differs, title: xs.map((x) => (x.word ? [placeName(x), x.word].join(': ') : placeName(x))).join(', ') };
 	});
 }
