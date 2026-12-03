@@ -122,7 +122,7 @@
 											{#each servicesByUrgency(sv) as x (x.app)}
 												<li class="plb-svc" data-service={x.app}>
 													<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
-													<AppGlyph name={x.app} size={16} />
+													<AppGlyph name={x.app} size={20} />
 													<span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' · '}{sage(x.since)}</span>{/if}</span>
 													<span class="plb-svc-word t-ui-sm {svcInk(x)}">{svcWord(x)}</span>
 												</li>
@@ -193,7 +193,7 @@
 	.plb-svcs-n[aria-expanded='true'] :global(.plb-chev) { transform: rotate(180deg); }
 	/* the fold: one line per service, its mark under the title's x (44 + 16 + 12 + 20 + 12), the word on the row's right edge (one x with the rows above) */
 	.plb-svcs { list-style: none; margin: 0 0 8px; padding: 0; }
-	.plb-svc { display: grid; grid-template-columns: 16px 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 36px; padding: 0 16px 0 104px; }
+	.plb-svc { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 36px; padding: 0 16px 0 104px; }
 	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
 	.plb-svc-word { justify-self: end; white-space: nowrap; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
@@ -215,7 +215,7 @@
 		.plb-word { grid-column: 3; grid-row: 1; align-self: start; }
 		.plb-age { grid-column: 3; grid-row: 2; }
 		.plb-svcs-n { min-height: 44px; margin: -14px 0; }
-		.plb-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 16px minmax(0, 1fr); row-gap: 0; min-height: 44px; }
+		.plb-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr); row-gap: 0; min-height: 44px; }
 		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }
 	}
 </style>
