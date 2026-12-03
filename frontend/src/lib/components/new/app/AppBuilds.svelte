@@ -45,13 +45,13 @@
 </script>
 
 <Card icon={CodeOutline} title="Builds" padded={false} class="min-w-0">
-	{#snippet rollup()}<!-- the shared dot list: facts joined by a neutral dot that never starts or ends a line --><div class="dot-list t-ui-sm min-w-0 tabular-nums text-fg-subtle"><div class="dot-list-row flex flex-wrap items-center gap-y-0.5" data-builds-rollup>{#each failedWords as w (w)}{#if w.endsWith(' failing')}<span class="inline-flex items-center gap-2 whitespace-nowrap font-medium {film ? 'text-fg-muted' : hueInk('danger')}" data-failing-part><span class="h-1.5 w-1.5 rounded-full bg-danger-solid" aria-hidden="true"></span>{w}</span>{:else}<span class="whitespace-nowrap">{w}</span>{/if}{/each}<span class="whitespace-nowrap">{noReleases ? noReleases : roll || (phone ? `${onNewest} of ${total} on the newest` : `${onNewest} of ${total} ${total === 1 ? 'place' : 'places'} on the newest build`)}</span></div></div>{/snippet}
+	{#snippet rollup()}<!-- the shared dot list: facts joined by a neutral dot that never starts or ends a line --><div class="dot-list t-ui-sm min-w-0 tabular-nums text-fg-subtle"><div class="dot-list-row flex flex-wrap items-center gap-y-0.5" data-builds-rollup>{#each (film ? [] : failedWords) as w (w)}{#if w.endsWith(' failing')}<span class="inline-flex items-center gap-2 whitespace-nowrap font-medium {film ? 'text-fg-muted' : hueInk('danger')}" data-failing-part><span class="h-1.5 w-1.5 rounded-full bg-danger-solid" aria-hidden="true"></span>{w}</span>{:else}<span class="whitespace-nowrap">{w}</span>{/if}{/each}<span class="whitespace-nowrap">{noReleases ? noReleases : roll || (phone ? `${onNewest} of ${total} on the newest` : `${onNewest} of ${total} ${total === 1 ? 'place' : 'places'} on the newest build`)}</span></div></div>{/snippet}
 	{#if stops.length}
 		{#if fromHistory}<p class="t-meta border-line-subtle border-b px-4 py-2 text-fg-subtle" data-from-history>Builds from deploy history</p>{/if}
-		<ul class="ledger relative" data-ledger>
+		<ul class="ledger relative" class:film data-ledger>
 			{#each items as it (it.kind === 'fold' ? `fold:${it.key}` : it.stop.key)}
 				{#if it.kind === 'fold'}
-					<li class="fold"><button type="button" class="fold-row t-meta tap-zone w-full text-left" onclick={() => (openFolds = flipIn(openFolds, it.key))} aria-expanded="false"><span class="fold-dash" aria-hidden="true"></span><span class="min-w-0 truncate text-fg-subtle">{it.stops.length} builds not running anywhere</span><span class="t-code-sm text-fg-disabled max-sm:hidden">{it.stops[0].build} – {it.stops[it.stops.length - 1].build}</span></button></li>
+					<li class="fold"><button type="button" class="fold-row t-meta tap-zone w-full text-left" onclick={() => (openFolds = flipIn(openFolds, it.key))} aria-expanded="false"><span class="fold-dash" aria-hidden="true"></span><span class="min-w-0 truncate text-fg-subtle">{it.stops.length} builds not running anywhere</span><span class="t-code-sm text-fg-disabled max-sm:hidden">{it.stops[0].build} – {it.stops[it.stops.length - 1].build}</span><span class="fold-slot" aria-hidden="true"></span></button></li>
 				{:else}
 					{@const s = it.stop}
 					{@const open = openStops.has(s.key)}
@@ -66,7 +66,7 @@
 						</button>
 						{#if open}
 							<div class="disc">
-								{#if s.title}<span class="t-body text-fg">{s.title}</span>{/if}
+								{#if s.title}<span class="t-body text-fg">{#if film && s.pr}#{s.pr}{' '}{/if}{s.title}</span>{/if}
 								<span class="t-meta inline-flex flex-wrap items-center gap-x-2 text-fg-subtle tabular-nums" data-stop-facts>{s.ageLabel}{#if !noReleases && !s.custom && s.index}{' · '}{stopWord(s).toLowerCase()}{/if}</span>
 								<span class="t-meta inline-flex flex-wrap items-center gap-x-2 text-fg-muted">{#if s.author}<Avatar name={s.author} src={avatarSrc(s.author)} size={16} />{s.author}{/if}{#if s.pr}<span class="t-code-sm text-fg-subtle">#{s.pr}</span>{/if}{#if !s.title && !s.author}<span class="text-fg-subtle">No details recorded for this build</span>{/if}</span>
 								{#each s.deployTo.slice(0, 1) as p (p.href)}<button type="button" class="btn btn-secondary btn-xs gap-2 max-sm:min-h-11 max-sm:px-3.5 max-sm:text-sm" aria-label="Deploy {s.build} to {p.place}" onclick={() => onDeploy(p, s.build)}><PlaySolid class="h-3.5 w-3.5" aria-hidden="true" />Deploy</button>{/each}
@@ -113,6 +113,7 @@
 	.stop :global(.s-cv) { grid-column: 3; grid-row: 1; color: var(--k-fg-subtle); opacity: 0; transition: opacity 120ms; }
 	.stop:hover :global(.s-cv), .stop:focus-visible :global(.s-cv), .stop[aria-expanded='true'] :global(.s-cv) { opacity: 1; }
 	.disc { display: grid; gap: 4px; justify-items: start; padding: 0 16px 8px 34px; }
+	.fold-slot { display: none; }
 	.fold-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; min-height: 32px; padding: 0 16px 0 10px; background: var(--k-subtle); }
 	.fold-dash { width: 8px; height: 1px; justify-self: center; background: var(--k-fg-disabled); }
 	@container (min-width: 560px) {
@@ -128,5 +129,28 @@
 		.stop :global(.s-cv) { grid-column: 4; }
 		.disc { padding-left: 170px; }
 		.fold-row { padding-left: 16px; }
+	}
+	/* ?opt=film round 3 (builds layout): one right edge. Every row (build, place, fold) ends in one 28px slot at the card's right padding (16px);
+	   the place state word is right-aligned 8px before it (PlaceRow). Phone: every row one line, 44px; the #PR title is the disclosure's first
+	   line. The dim build (no place runs it) is id only, 32px at >= 560. Spacing on the 4/6/8/12/16/24 scale. */
+	.ledger.film .stop { grid-template-columns: 16px minmax(0, 1fr) 28px; padding: 0 16px 0 12px; min-height: 44px; }
+	.ledger.film .s-main { column-gap: 8px; }
+	.ledger.film .s-ttl { display: none; }
+	.ledger.film .stop :global(.s-cv) { grid-column: 3; justify-self: center; opacity: 1; }
+	.ledger.film .fold-row { grid-template-columns: 16px minmax(0, 1fr) auto 28px; min-height: 44px; padding: 0 16px 0 12px; }
+	.ledger.film .fold-slot { display: block; grid-column: 4; }
+	.ledger.film .disc { padding-left: 36px; }
+	@container (min-width: 560px) {
+		.ledger.film .stop { grid-template-columns: 16px 102px minmax(0, 1fr) 28px; padding: 0 16px; }
+		.ledger.film .stop.empty:not(.newest) { min-height: 32px; }
+		.ledger.film .stop.empty:not(.newest) .s-ttl { display: none; }
+		.ledger.film .stop:not(.empty:not(.newest)) .s-ttl { display: flex; gap: 8px; }
+		.ledger.film .stop :global(.s-cv) { grid-column: 4; }
+		.ledger.film .fold-row { min-height: 32px; padding: 0 16px; }
+		.ledger.film .disc { padding-left: 170px; }
+	}
+	@container (min-width: 640px) {
+		.ledger.film .stop :global(.s-cv) { opacity: 0; }
+		.ledger.film .stop:hover :global(.s-cv), .ledger.film .stop:focus-visible :global(.s-cv), .ledger.film .stop[aria-expanded='true'] :global(.s-cv) { opacity: 1; }
 	}
 </style>

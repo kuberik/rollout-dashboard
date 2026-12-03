@@ -29,3 +29,25 @@ describe('AppBuilds build rows (film)', () => {
 		expect(container.querySelector('[data-stop-facts]')?.textContent).toBe('built 2h ago · 1 build behind');
 	});
 });
+
+describe('AppBuilds ledger (film round 3)', () => {
+	it('a build no place runs is id only on the row (its title stays in the disclosure) and carries no film rollup failing part', async () => {
+		const { container } = render(AppBuilds, { props: { ...props(), film: true } });
+		const rows = container.querySelectorAll('button.stop');
+		expect(rows[1].classList.contains('empty')).toBe(true);
+		expect(rows[1].querySelector('.s-ttl')).not.toBeNull(); // hidden by CSS at every width (.stop.empty:not(.newest) .s-ttl)
+		expect(container.querySelector('[data-failing-part]')).toBeNull();
+		expect(container.querySelector('[data-builds-rollup]')?.textContent).toBe('0 of 0 places on the newest build');
+		await fireEvent.click(rows[1]);
+		expect(container.querySelector('.disc')?.textContent).toContain('#108 Show saved cards first');
+	});
+	it('every ledger row ends in one 28px slot (source pin)', async () => {
+		const { readFileSync } = await import('node:fs');
+		const b = readFileSync('src/lib/components/new/app/AppBuilds.svelte', 'utf8');
+		const p = readFileSync('src/lib/components/new/app/PlaceRow.svelte', 'utf8');
+		expect(b).toContain('.ledger.film .stop { grid-template-columns: 16px minmax(0, 1fr) 28px;');
+		expect(b).toContain('.ledger.film .fold-row { grid-template-columns: 16px minmax(0, 1fr) auto 28px;');
+		expect(p).toContain('.pl.film { grid-template-columns: 16px minmax(0, 1fr) auto auto 28px;');
+		expect(p).toContain('.pl.film .pl-word { grid-column: 4; text-align: right; white-space: nowrap; }');
+	});
+});
