@@ -183,6 +183,8 @@
 	const pill = $derived(headPill ? { word: headPill.word, role: headPill.role } : null);
 	/* the app's ONE state (view-models/app-state-word.ts): the pill, the card and the banner's tone all read it */
 	const appKey = $derived(appKeyOf(places));
+	/* ?opt=pill: the app's state pill beside the app name, not beside the build */
+	const pillByName = $derived(page.url.searchParams.get('opt') === 'pill');
 	const age = $derived(ago(dep?.at));
 	const focusPlace = $derived(places.find((p) => p.href === focus?.href) ?? null);
 	const newer = $derived(focusPlace?.heldBuilds.length ?? 0);
@@ -432,13 +434,15 @@
 			<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
 				<AppGlyph name={item.app} size={24} />
 				<h1 class="t-title min-w-0 break-words text-fg">{item.app}</h1>
+				<!-- ?opt=pill: the pill is the APP's state, so it sits by the app name; the build is quiet meta after the slash (default unchanged) -->
+				{#if pillByName && pill}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
 				<StarToggle app={item.app} class="max-sm:!h-11 max-sm:!w-11 max-sm:-mx-2 max-sm:-my-3.5" />
 				<!-- NOTHING MOVES AS STATE CHANGES: the build row is ONE line at every width. Build and pill never shrink; the "in" env chips fill the rest
 				     and the whole chips that do not fit are hidden (a wrap line the fixed height clips) and counted in "+N" (the full list is its title, and
 				     "All environments"). A line count that follows the state would drop the strip under it (the `done` beat: PROD · DEV · STAGING). -->
 				<span class="flex min-w-0 flex-nowrap items-center gap-x-3 max-lg:basis-full lg:flex-1 lg:basis-[32rem]" data-ad-build-row>
-					{#if build}<span class="t-meta text-fg-disabled max-lg:hidden" aria-hidden="true">/</span><span class="t-code-lg shrink-0 text-fg" data-ad-build>{build}</span>{/if}
-					{#if pill}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
+					{#if build}<span class="t-meta text-fg-disabled max-lg:hidden" aria-hidden="true">/</span><span class="t-code-lg shrink-0 {pillByName ? 'text-fg-muted' : 'text-fg'}" data-ad-build>{build}</span>{/if}
+					{#if pill && !pillByName}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
 					<!-- exp/overview-film: the film's title row is name · star / build · pill; the "in PROD · DEV · STAGING" run chips left it (the strip below draws where the build runs) -->
 				</span>
 				<a href={href('/environments')} class="nav-link t-ui-sm ml-auto shrink-0 !py-0 max-sm:hidden {pipeline ? '' : 'xl:hidden'}">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>

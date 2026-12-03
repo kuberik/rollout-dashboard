@@ -33,6 +33,7 @@
  *  8 step names                              -> stepsOf(): 'Started', 'Stage N', 'Check' exactly as the tab (DeploymentPipelineCard.shortLabel)
  *  9 failure reason                          -> failureReason(): check name + message + the bake phrase, from the rollout's own history
  */
+import { whereWords } from './change/where-words';
 import { findRolloutByPath } from '$lib/rollout-identity';
 import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { oldestFirst, newestFirst, earliest, isNotEarlier } from '$lib/instant';
@@ -1795,8 +1796,7 @@ export function heldBehind(row: Pick<RolloutRow, 'app' | 'href'>): { count: numb
 export function heldUnion(item: Pick<TApp, 'placeList'>): { count: number; sentence: string } | null {
 	const held = item.placeList.filter((p) => { const st = placeStateWithPin(p.state, p.pinned); return st === 'held-by-rule' || st === 'awaiting-approval'; });
 	if (!held.length) return null;
-	const tiers = [...new Set(held.map((p) => p.tier))];
-	return { count: held.length, sentence: `Held in ${tiers.map((t) => placeLabel({ tier: t, regions: held.filter((p) => p.tier === t).map((p) => p.label) })).join(' and ')}` };
+	return { count: held.length, sentence: `Held in ${whereWords(held.map((p) => ({ tier: p.tier, label: p.label })))}` };
 }
 /** The app's production regions held right now, every cause and the pin counted once (`heldUnion`'s prod set): "3 of 5 regions" / "5 regions" when all, null when one region or none is held. Home's Fleet chip and the rollout page's region scope read this one phrase. */
 export function heldRegionsPhrase(app: string, state: HomeState = 'incident'): string | null {

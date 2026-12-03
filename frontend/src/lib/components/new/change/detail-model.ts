@@ -6,6 +6,8 @@
  * v2 r4: ONE count per page (`countsOf`), every place's state/build/age is the TAB's current deploy (`currentAt`), a place the change does
  * not reach is listed as "not affected", the History spine keeps every place's current deploy and waiting events read in the tab's own age.
  */
+import { envFull, whereWords } from './where-words';
+export { envFull, whereWords };
 import { findRolloutByPath } from '$lib/rollout-identity';
 import { shortRevision } from '$lib/version-utils';
 import { inScope } from '../derivation-scope';
@@ -235,12 +237,6 @@ export function failureBannerOf(fr: { check?: string | null; line?: string | nul
  * staging and one prod place). `group === 'held'` = a rule holds it; an approval wait is the approval statement's, not a hold.
  */
 export const heldPlacesOf = (places: Place[]): Place[] => places.filter((p) => p.kind === 'waiting' && p.group === 'held');
-/** where a set of places is, in words: one place by its environment, one tier by its count, several tiers by their names ("production and staging") */
-export function whereWords(ps: { tier: string; label: string }[]): string {
-	if (ps.length === 1) return envFull(ps[0].tier, ps[0].label);
-	if (ps.every((p) => p.tier === ps[0].tier)) return ps[0].tier === 'prod' ? `${ps.length} prod regions` : `${ps.length} places`;
-	return list([...new Set(ps.map((p) => envFull(p.tier, p.label)))]);
-}
 /** the Holding card's groups, narrowed to the held places of THIS change (the one list above) */
 export function holdsOf<H extends { cause: string; rows: { href: string; hrefs?: string[] }[] }>(causes: H[], places: Place[]): H[] {
 	const held = new Set(heldPlacesOf(places).map((p) => p.href));
@@ -267,7 +263,7 @@ export function statementOf(c: TChange, places: Place[], all: Unit[]): Statement
 		/* detail pass 2026-11-08: the one approval word (approvalWord): "Needs your approval" when the viewer can give it, as every list card says; the line is then redundant */
 		const line = null;
 		/* changedetail-10 CF9: the phone's banner is the title and the ONE button; the build id and "you can approve it" are the action's and the row's */
-		return { kind: held ? 'held' : 'waiting', title: `${held ? stateWord('held') : approvalWord(!!c.youApprove)} in ${names(waiting)}${svc(waiting)}`, line, short: null, lead };
+		return { kind: held ? 'held' : 'waiting', title: `${held ? stateWord('held') : approvalWord(!!c.youApprove)} in ${held ? whereWords(waiting) : names(waiting)}${svc(waiting)}`, line, short: null, lead };
 	}
 	const prod = running.filter((p) => p.tier === 'prod');
 	if (prod.length) return { kind: 'landed', title: `Deployed in ${prod.length === 1 ? prod[0].label : `${prod.length} prod regions`}`, line: null, short: null, lead: running[0] };
@@ -682,12 +678,6 @@ export function headFacts(c: TChange, lead: Place | null, scenario: HomeState = 
  * ("eu-west"), which `splitEnvName` would split at its first hyphen into [EU | west]; the badge needs the tier prefix.
  * A label that already is the tier ("dev") or starts with it passes through unchanged.
  */
-export function envFull(tier: string, label: string): string {
-	const l = (label ?? '').trim();
-	/* QA strip r1 (5): a site literally called "production" in prod is the tier itself, never "prod-production" */
-	if (!l || l === tier || l === 'production' || l.startsWith(`${tier}-`)) return l === 'production' ? tier : l || tier;
-	return `${tier}-${l}`;
-}
 
 /* ═══ r4 (BUILD-R4, premium-changes mock): "Where it runs", the place rows GROUPED BY BUILD ═══ */
 /**
