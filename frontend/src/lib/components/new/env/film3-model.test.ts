@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { environmentsPipeline, type AppLine, type Pipeline } from './pipeline';
-import { stripNodes, stripStages, lookRows, splitRows, foldWord, appRollup, placeChips, causeOf } from './film3-model';
+import { stripNodes, stripStages, lookRows, splitRows, foldWord, appRollup, placeChips, causeOf, tierChips, type Place } from './film3-model';
 import type { HomeState } from '../data';
 
 const STATES: HomeState[] = ['incident', 'calm'];
@@ -112,5 +112,32 @@ describe('stripNodes', () => {
 	for (const hs of STATES) it(`${hs}: node count equals column count`, () => {
 		const P = environmentsPipeline(hs);
 		expect(stripNodes(P).length).toBe(P.stages.reduce((n, s) => n + s.cols.length, 0));
+	});
+});
+
+describe('tierChips (envs-r8: a chip says what is true in its environment)', () => {
+	const pl = (tier: 'dev' | 'prod', wave: number | null, state: AppLine['key'], word: string): Place => ({ key: wave ? `${tier}-w${wave}` : tier, tier, wave, state, word });
+	const heldRow = (places: Place[]) => ({ places, line: line({ app: 'a', key: 'held', look: 'held', word: 'Held', cause: 'Held by payments-svc' }), cause: 'payments-svc' });
+	it('a chip in the row own state needs no mark; one in another state is marked with that state', () => {
+		const c = tierChips(heldRow([pl('dev', null, 'held', 'Held by payments-svc'), pl('prod', 1, 'checking', 'Checking')]));
+		expect(c.map((x) => [x.tier, x.differs, x.state])).toEqual([['dev', false, 'held'], ['prod', true, 'checking']]);
+		expect(c[1].title).toBe('prod wave 1: Checking');
+	});
+	it('one chip per environment; its waves in the title; the worst state of its places', () => {
+		const c = tierChips(heldRow([pl('prod', 1, 'failed', 'Failing'), pl('prod', 2, 'checking', 'Checking')]));
+		expect(c.length).toBe(1);
+		expect(c[0].state).toBe('failed');
+		expect(c[0].differs).toBe(true);
+		expect(c[0].title).toBe('prod wave 1: Failing, prod wave 2: Checking');
+	});
+	it('a held place with ANOTHER cause is marked too (held, but not by what the row names)', () => {
+		const c = tierChips(heldRow([pl('dev', null, 'held', 'Held by payments-svc'), pl('prod', null, 'held', 'Held by Business hours')]));
+		expect(c[1].differs).toBe(true);
+	});
+	it('on the fixture, no chip without a mark sits on a place whose state differs from its row', () => {
+		for (const r of lookRows(environmentsPipeline('incident'))) for (const c of tierChips(r)) {
+			const ps = r.places.filter((p) => p.tier === c.tier);
+			if (!c.differs) expect(ps.some((p) => p.state === r.line.key && p.word === (r.line.cause ?? r.line.word)), `${r.app} ${c.tier}`).toBe(true);
+		}
 	});
 });
