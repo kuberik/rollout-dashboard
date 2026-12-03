@@ -33,11 +33,11 @@
 	import { envTheme } from '../rollout-view';
 	import { filmScale, FILM, siteMarkOf, placeInk, type Stages, type StageState, type StagePlace, type StageColumn, type ReleaseLine, type RailItem } from './stages-model';
 
-	let { stages, release = null, rail = null, class: className = '' }: { stages: Stages; /** the selected release's line (app scope): only its change page is read, at the foot of the picker */ release?: ReleaseLine | null; /** the releases in flight (app scope, oldest first): the picker's rows */ rail?: RailItem[] | null; class?: string } = $props();
+	let { stages, release = null, rail = null, class: className = '', title = 'Progress', icon = ChevronDoubleRightOutline, fill = true, height = undefined, picker = true, rollup: rollupOverride = undefined }: { /** ADDITIVE (Home's Now moving; every default keeps the other pages as they were): the card's title and 16px icon; `fill` = the canvas runs to the viewport's bottom (false: its own height, or `height` px at least); `picker` = the release is a menu button (false: plain text); `rollup` replaces the default rollup */ title?: string; icon?: typeof ChevronDoubleRightOutline; fill?: boolean; height?: number; picker?: boolean; rollup?: import('svelte').Snippet; stages: Stages; /** the selected release's line (app scope): only its change page is read, at the foot of the picker */ release?: ReleaseLine | null; /** the releases in flight (app scope, oldest first): the picker's rows */ rail?: RailItem[] | null; class?: string } = $props();
 
 	/* THE PICKER: the rollup's release is a button when there is another release to pick */
 	const inRail = $derived(!!rail?.some((it) => it.build === stages.release));
-	const canPick = $derived(!!stages.release && !!rail && rail.length + (inRail ? 0 : 1) >= 2);
+	const canPick = $derived(picker && !!stages.release && !!rail && rail.length + (inRail ? 0 : 1) >= 2);
 	let pickOpen = $state(false);
 	let pickEl = $state<HTMLElement | null>(null);
 	/* a pick (or any release change) closes the menu */
@@ -115,11 +115,11 @@
 	const upOf = (firstOfTier: boolean, multi: boolean) => (firstOfTier ? L.tierGap + L.chip + L.gap : L.gap) + (multi ? L.wave + 4 : 0);
 	/* the canvas runs to the bottom of the viewport (>= 640px), as the film's card does; measured from where the canvas starts, never animated */
 	let canvasEl = $state<HTMLElement | null>(null);
-	let fill = $state(0);
+	let fillH = $state(0);
 	$effect(() => {
 		const e = canvasEl;
-		if (!e) return;
-		const fit = () => { fill = innerWidth >= 640 ? Math.max(0, Math.floor(innerHeight - (e.getBoundingClientRect().top + scrollY) - 24 - 1)) : 0; };
+		if (!e || !fill) { fillH = 0; return; }
+		const fit = () => { fillH = innerWidth >= 640 ? Math.max(0, Math.floor(innerHeight - (e.getBoundingClientRect().top + scrollY) - 24 - 1)) : 0; };
 		fit();
 		addEventListener('resize', fit);
 		return () => removeEventListener('resize', fit);
@@ -195,8 +195,8 @@
 {/snippet}
 {#snippet parts(ps: Stages['rollup']['parts'])}{#each ps as part, i (part.text)}{#if i > 0}<span class="shrink-0 text-fg-disabled" aria-hidden="true">·</span>{/if}{#if i === 0}<span class="flex min-w-0 items-baseline gap-x-1 whitespace-nowrap">{@render first(part.text)}</span>{:else}<span class="{hueInk(part.ink === 'muted' ? 'subtle' : part.ink)} shrink-0" title={part.text}>{part.text}</span>{/if}{/each}{/snippet}
 
-<Card icon={ChevronDoubleRightOutline} title="Progress" padded={false} class={className}>
-	{#snippet rollup()}<span class="stg-rollup t-card-rollup relative flex min-w-0 flex-nowrap items-baseline justify-end gap-x-1 whitespace-nowrap tabular-nums" bind:this={pickEl} data-stages-rollup><span class="stg-long flex min-w-0 items-baseline gap-x-1">{@render parts(stages.rollup.parts)}</span><span class="stg-short min-w-0 items-baseline gap-x-1" data-stages-rollup-narrow>{@render parts((stages.narrow ?? stages.rollup).parts)}</span>
+<Card {icon} {title} padded={false} class={className}>
+	{#snippet rollup()}{#if rollupOverride}{@render rollupOverride()}{:else}<span class="stg-rollup t-card-rollup relative flex min-w-0 flex-nowrap items-baseline justify-end gap-x-1 whitespace-nowrap tabular-nums" bind:this={pickEl} data-stages-rollup><span class="stg-long flex min-w-0 items-baseline gap-x-1">{@render parts(stages.rollup.parts)}</span><span class="stg-short min-w-0 items-baseline gap-x-1" data-stages-rollup-narrow>{@render parts((stages.narrow ?? stages.rollup).parts)}</span>
 		{#if pickOpen && rail}
 			<!-- THE RELEASES IN FLIGHT (oldest first): a menu under the picker, on press only; a row is one link, `?release=<build>`; the titles wrap, never cut -->
 			<div id="stg-releases" class="stg-menu" role="menu" aria-label="Releases in flight" data-release-picker-list>
@@ -210,8 +210,8 @@
 				{#if release?.href}<div class="flex justify-end border-t border-line-subtle px-3 py-1.5"><a href={toHref(release.href)} class="nav-link t-ui-sm max-sm:min-h-11" data-release-change>View change<ChevronRightOutline class="h-3.5 w-3.5" aria-hidden="true" /></a></div>{/if}
 			</div>
 		{/if}
-	</span>{/snippet}
-	<div class="canvas-dots stg-canvas min-w-0" class:stg-h={horizontal} bind:this={canvasEl} bind:clientWidth={w} style:min-height={fill ? fill + 'px' : undefined} style="--s: {s.toFixed(4)}" data-stages data-stages-form={horizontal ? 'graph' : 'list'}>
+	</span>{/if}{/snippet}
+	<div class="canvas-dots stg-canvas min-w-0" class:stg-h={horizontal} bind:this={canvasEl} bind:clientWidth={w} style:min-height={fillH ? fillH + 'px' : !fill && height ? height + 'px' : undefined} style="--s: {s.toFixed(4)}" data-stages data-stages-form={horizontal ? 'graph' : 'list'}>
 		{#if horizontal}
 			<!-- tiles top-aligned, never stretched to the lane; the header rows and the tiles are placed on explicit tracks -->
 			<div class="stg-graph grid w-full items-start" style="grid-template-columns: {gridCols};">

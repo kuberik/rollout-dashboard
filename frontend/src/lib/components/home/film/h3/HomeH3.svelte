@@ -1,0 +1,56 @@
+<svelte:options runes={true} />
+
+<script lang="ts">
+	/**
+	 * HOME H3 TAKES (exp/home-h3, Luka 2026-12-03 on h2b: "looks very good" but "just cards with mostly text"; wants new content, real visuals).
+	 * Base kept verbatim: the Spotlight with its env strip and the asks queue (NeedsSpotlight, askUrgency). Around it, one take per `opt`:
+	 *   h3a "Live"          Now moving (the product's Progress canvas for the one live rollout) · Up next | Fleet
+	 *   h3b "Your work"     Journey (your latest change, merged → built → envs, with times) · Your changes | Delivery pulse
+	 *   h3c "Estate pulse"  Today by environment (place tiles, today's volume) · Up next | Delivery pulse
+	 * Every component is the same size at 10 or 1,000 deploys a day (FILM-BAR §5c). Spec: .work/review/film-restyle/home-h3/SPEC.md.
+	 */
+	import NeedsSpotlight from '../h2b/NeedsSpotlight.svelte';
+	import YourChanges from '../h2b/YourChanges.svelte';
+	import FleetStates from '../h2b/FleetStates.svelte';
+	import NowMoving from './NowMoving.svelte';
+	import UpNext from './UpNext.svelte';
+	import ChangeJourney from './ChangeJourney.svelte';
+	import DeliveryPulse from './DeliveryPulse.svelte';
+	import EnvPulse from './EnvPulse.svelte';
+	import type { HomeFilm } from '../home-film';
+	import type { HomeState } from '$lib/components/new/data';
+	let { hs, F, opt }: { hs: HomeState; F: HomeFilm; opt: 'h3a' | 'h3b' | 'h3c' } = $props();
+</script>
+
+<div class="h3" data-home-take={opt}>
+	{#if F.needs.length}<NeedsSpotlight {F} />{/if}
+	{#if opt === 'h3a'}
+		<NowMoving {hs} {F} />
+		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="what happens next beside the Fleet: different content, both fluid">
+			<div class="h3-main"><UpNext {hs} {F} /></div>
+			<aside class="h3-side" aria-label="Fleet"><FleetStates {hs} {F} /></aside>
+		</div>
+	{:else if opt === 'h3b'}
+		<ChangeJourney {hs} {F} />
+		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="your changes beside the team's delivery pulse: different content, both fluid">
+			<div class="h3-main"><YourChanges {F} calmPrefix={!F.needs.length} fill /></div>
+			<aside class="h3-side" aria-label="Delivery pulse"><DeliveryPulse /></aside>
+		</div>
+	{:else}
+		<EnvPulse />
+		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="what happens next beside the delivery pulse: different content, both fluid">
+			<div class="h3-main"><UpNext {hs} {F} /></div>
+			<aside class="h3-side" aria-label="Delivery pulse"><DeliveryPulse /></aside>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.h3 { display: flex; flex-direction: column; gap: 24px; }
+	.h3-split { display: flex; flex-direction: column; gap: 16px; }
+	.h3-main, .h3-side { min-width: 0; display: flex; flex-direction: column; }
+	.h3-main > :global(*), .h3-side > :global(*) { flex: 1 1 auto; }
+	@media (min-width: 1024px) {
+		.h3-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; gap: 16px; }
+	}
+</style>
