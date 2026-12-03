@@ -260,10 +260,8 @@ const SPECS: Spec[] = [
 	fixed('home', '/'),
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
-	/* round 7 (?opt=f1-f3): the held list and the failing rows are ONE column each (data-layout=list), the card sections are grids */
-	fixed('apps f1', '/apps?opt=f1'),
-	fixed('apps f2', '/apps?opt=f2'),
-	fixed('apps f3', '/apps?opt=f3'),
+	/* round 8: ?opt=f3b, the refinement awaiting Luka's OK; its lists are ONE column each (data-layout=list), In progress is a grid of cells */
+	fixed('apps f3b', '/apps?opt=f3b'),
 	fixed('environments', '/environments', 'ship-envs-v2'),
 	/* exp/envs-film: the film-bar options and main's baseline stay covered while they live behind ?opt */
 	fixed('environments opt film', '/environments?opt=film'),

@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { filmBands, filmBandOf, heldGroupOf, isFilmOpt, type OrderFacts } from './apps-index';
+import { filmBands, filmBandOf, heldGroupOf, type OrderFacts } from './apps-index';
 
 /** round 7 (Luka 2026-12-03 "mixing held and things in progress is weird"): four bands, never mixed, each with one order */
 const f = (app: string, word: string, o: Partial<OrderFacts> = {}): OrderFacts => ({ app, word, since: null, last: null, tier: 0, reach: 0, cause: null, ...o });
@@ -16,10 +16,6 @@ describe('round 7 bands', () => {
 		expect(filmBandOf('Failed')).toBe('failing');
 		expect(filmBandOf('Stuck')).toBe('failing');
 		expect(filmBandOf('Deployed')).toBe('rest');
-	});
-	test('only f1-f3 are options', () => {
-		expect(['f1', 'f2', 'f3'].every(isFilmOpt)).toBe(true);
-		expect(isFilmOpt('c1')).toBe(false);
 	});
 });
 
@@ -56,5 +52,21 @@ describe('round 7 order', () => {
 	});
 	test('every app lands once', () => {
 		expect(b.failing.length + b.moving.length + b.held.length + b.rest.length).toBe(items.length);
+	});
+});
+
+import { heldGroups, targetWords } from './apps-index';
+describe('round 8 (?opt=f3b): the held cause said once, the target env first', () => {
+	test('held apps group by cause in the band order, nothing reordered, Rolled back stays last', () => {
+		const held = [f('a', 'Held', { cause: 'by Business hours' }), f('b', 'Held', { cause: 'by Business hours' }), f('c', 'Held', { cause: 'by payments-svc' }), f('d', 'Rolled back')];
+		const g = heldGroups(held, heldGroupOf);
+		expect(g.map((x) => [x.key, x.items.map((i) => i.app)])).toEqual([['by Business hours', ['a', 'b']], ['by payments-svc', ['c']], ['Rolled back', ['d']]]);
+		expect(g.flatMap((x) => x.items)).toEqual(held);
+	});
+	test('a target reads env first, then the site; a site that repeats the env is dropped', () => {
+		expect(targetWords({ tier: 'prod', env: 'prod', label: 'us-east-1' })).toEqual({ env: 'prod', site: 'us-east-1' });
+		expect(targetWords({ tier: 'prod', env: 'production', label: 'production' })).toEqual({ env: 'prod', site: null });
+		expect(targetWords({ tier: 'dev', env: 'dev', label: 'dev' })).toEqual({ env: 'dev', site: null });
+		expect(targetWords(null, 'staging')).toEqual({ env: 'staging', site: null });
 	});
 });
