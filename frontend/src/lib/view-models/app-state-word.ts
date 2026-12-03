@@ -55,3 +55,19 @@ export function bannerSeverityOf(key: StateKey): BannerSeverity {
  */
 export const currentRowPaused = (bakeStatus: string | null | undefined, stepPaused: boolean): boolean =>
 	bakeStatus === 'Deploying' && stateKeyOf('deploying', stepPaused) === 'paused';
+
+/**
+ * The key of ONE place as the change strip and the change page's pill draw it (`StageState`: `approval`, `held`, `paused`, ... are the strip's spellings of the
+ * product's `awaiting-approval` / `held-by-rule`). The change page reads its state here, as /apps does through `appKeyOf`: a stage state that is not a
+ * place of this change (`notreached`, `notaffected`, `replaced`) has no key (null).
+ *
+ * What the change's key is NOT: a place that already runs this build and holds a NEWER one reads `deployed` in the strip (the hold is the newer build's), so a
+ * build whose last wave is still checking is CHECKING on its change page while the app, whose worst place holds 4.45, is HELD. Same product, two subjects.
+ */
+export const stageKeyOf = (state: string): StateKey | null =>
+	state === 'notreached' || state === 'notaffected' || state === 'replaced' ? null : stateKeyOf(state === 'approval' ? 'awaiting-approval' : state === 'held' ? 'held-by-rule' : state);
+/** the change's ONE key: the worst of its places' keys */
+export const changeKeyOf = (states: readonly string[]): StateKey | null => {
+	const ks = states.map(stageKeyOf).filter((k): k is StateKey => k !== null);
+	return ks.length ? worstKey(ks) : null;
+};

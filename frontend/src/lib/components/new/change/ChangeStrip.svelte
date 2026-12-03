@@ -24,7 +24,7 @@
 	import type { SiteState } from '$lib/components/SiteMark.svelte';
 	import type { TChange, HomeState } from '../data';
 	import { stagesOf } from '../stages/stages-model';
-	import { stateKeyOf, worstKey, STATE_WORD } from '$lib/view-models/app-state-word';
+	import { changeKeyOf, stageKeyOf, STATE_WORD } from '$lib/view-models/app-state-word';
 	import { failedWord } from '../state-words';
 	import { hueInk } from '$lib/view-models/state-tone';
 	import { summaryInk } from './detail-model';
@@ -35,11 +35,11 @@
 	const SLOT = ['Deployed', 'Checking', 'Deploying', 'Waiting', 'Held', 'Paused', 'Failing', 'Failed', 'Not reached', 'Not affected'];
 	/** film: a tier box's ONE word — the worst place's state word (app-state-word.ts), "Deployed" when every reached place runs it, else the places' own word */
 	const tierWord = (ps: StagePlace[]): { word: string; ink?: string } | null => {
-		const live = ps.filter((p) => p.state !== 'notreached' && p.state !== 'notaffected' && p.state !== 'replaced');
+		const live = ps.filter((p) => stageKeyOf(p.state) !== null);
 		if (!live.length) return ps.length ? { word: ps.every((p) => p.state === 'notaffected' || p.state === 'replaced') ? 'Not affected' : 'Not reached', ink: 'text-fg-subtle' } : null;
-		const key = worstKey(live.map((p) => stateKeyOf(p.state === 'approval' ? 'awaiting-approval' : p.state === 'held' ? 'held-by-rule' : p.state)));
+		const key = changeKeyOf(live.map((p) => p.state))!;
 		if (key === 'rest') return { word: 'Deployed', ink: 'text-fg-muted' };
-		const lead = live.find((p) => stateKeyOf(p.state === 'approval' ? 'awaiting-approval' : p.state === 'held' ? 'held-by-rule' : p.state) === key) ?? live[0];
+		const lead = live.find((p) => stageKeyOf(p.state) === key) ?? live[0];
 		return { word: key === 'failed' ? failedWord(!!lead.recovered) : STATE_WORD[key], ink: siteWordInk(lead) };
 	};
 

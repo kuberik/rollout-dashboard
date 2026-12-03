@@ -19,6 +19,8 @@ import {
 } from '../data';
 import { stateWord, approvalWord, failedWord, failedParts, type FailedPart } from '../state-words';
 import { holdWord as holdText } from '../rollout-view';
+import { bannerEvidence, type BannerEvidence, type CheckView } from '$lib/view-models/health-failures';
+import type { HealthObservation } from '$lib/../types';
 import { changeBySha, homeModel } from '$lib/components/home/sketch/home-data';
 import { rangeJson, pullJson } from '../github-read.svelte';
 import { slots, isViewer, span, folioFacts, type Slot } from '../change-view';
@@ -211,6 +213,39 @@ export function stripOf(c: TChange, scenario: HomeState): Tile[] {
 const list = (xs: string[]) => (xs.length <= 3 ? xs.join(xs.length === 2 ? ' and ' : ', ').replace(/, ([^,]+)$/, ' and $1') : `${xs.length} places`);
 /** `line` = the statement's ONE sentence for a wait (a failure's sentence is `blockLine`); the page's count is `countLine`, printed once in the header (CE2/CE12) */
 export type Statement = { kind: 'failed' | 'waiting' | 'held' | 'landed' | 'healthy'; title: string; line: string | null; /** the phone's cause line (no age: the row carries it once, CF5) */ short: string | null; lead: Place | null };
+/**
+ * The failing banner's check lines, as the rollout Overview words them (view-models/health-failures.ts `bannerEvidence`): the check's display name and
+ * figure, "N health checks failing", never the raw resource name ("payments-gateway-kustomization-health-check") with the controller's message. The
+ * age is the title's, so none is added. Without observations (no pool) the row's own check + line is all there is.
+ */
+/** a check's name for a person: the controller's resource name ("payments-gateway-kustomization-health-check") says its class ("Kustomization health check"); any other name stays as the check wrote it */
+export const checkDisplay = (name: string): string => {
+	const m = /-(kustomization|helmrelease)-health-check$/.exec(name);
+	return m ? `${m[1] === 'helmrelease' ? 'HelmRelease' : 'Kustomization'} health check` : name;
+};
+export function failureBannerOf(fr: { check?: string | null; line?: string | null; message?: string | null; pool?: CheckView[] | null; pendingN?: number | null } | null): { check: { name?: string; message?: string; cls?: string }; observations?: HealthObservation[]; message?: string; ev: BannerEvidence | null } | null {
+	if (!fr) return null;
+	const ev = fr.pool ? bannerEvidence(fr.pool, fr.pendingN ?? 0, null) : null;
+	if (ev) return { check: ev.check, observations: ev.observations, message: ev.message, ev };
+	return { check: { name: fr.check ? checkDisplay(fr.check) : (fr.line ?? undefined), message: fr.check ? (fr.message?.split(/;\s/)[0] ?? undefined) : undefined }, ev: null };
+}
+/**
+ * ONE list of held places. The statement banner ("Held in production and staging"), History's held event ("Held in 2 places") and the
+ * Holding card all read THIS list, so none can count a place the others do not (payout-api #81: History said "2 prod regions" for one
+ * staging and one prod place). `group === 'held'` = a rule holds it; an approval wait is the approval statement's, not a hold.
+ */
+export const heldPlacesOf = (places: Place[]): Place[] => places.filter((p) => p.kind === 'waiting' && p.group === 'held');
+/** where a set of places is, in words: one place by its environment, one tier by its count, several tiers by their names ("production and staging") */
+export function whereWords(ps: { tier: string; label: string }[]): string {
+	if (ps.length === 1) return envFull(ps[0].tier, ps[0].label);
+	if (ps.every((p) => p.tier === ps[0].tier)) return ps[0].tier === 'prod' ? `${ps.length} prod regions` : `${ps.length} places`;
+	return list([...new Set(ps.map((p) => envFull(p.tier, p.label)))]);
+}
+/** the Holding card's groups, narrowed to the held places of THIS change (the one list above) */
+export function holdsOf<H extends { cause: string; rows: { href: string; hrefs?: string[] }[] }>(causes: H[], places: Place[]): H[] {
+	const held = new Set(heldPlacesOf(places).map((p) => p.href));
+	return causes.filter((h) => h.cause !== 'Waiting for approval').map((h) => ({ ...h, rows: h.rows.filter((r) => held.has(r.href) || !!r.hrefs?.some((x) => held.has(x))) })).filter((h) => h.rows.length);
+}
 export function statementOf(c: TChange, places: Place[], all: Unit[]): Statement {
 	/* BUILD-R4: an approval reads "5 of 6 prod regions" (the denominator is every prod region of the app) */
 	const prodN = all.filter((u) => u.tier === 'prod').length;
@@ -469,8 +504,7 @@ export function spineOf(c: TChange, scenario: HomeState, places: Place[]): Ev[] 
 	for (const e of out) if ((e.kind === 'failed' || e.kind === 'rollback') && e.places[0]) { e.words = `${e.words.replace(/ to$/, '')} in ${envFull(e.places[0].tier, e.places[0].label)}`; e.places = []; }
 	/* cs3: a hold says WHERE and WHY in words (no env chip): "Held in staging" + the cause "Waits on payments-svc"; five regions of one tier fold into "in 5 production regions" */
 	for (const e of waits.values()) {
-		const n = e.places.length, t = e.places[0]?.tier;
-		const where = n === 1 ? envFull(e.places[0].tier, e.places[0].label) : t === 'prod' ? `${n} prod regions` : `${n} places`;
+		const where = whereWords(e.places);
 		const p0 = places.find((x) => x.href === e.places[0]?.href);
 		const cause = e.kind === 'held' && p0?.row ? holdText(p0.row, scenario) : null;
 		e.words = `${e.kind === 'held' ? 'Held' : 'Waiting for approval'} in ${where}`;

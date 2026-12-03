@@ -781,7 +781,6 @@ lib/components/new/change-view.ts	code	Waits for
 lib/components/new/change/ChangeDetail.svelte	text	… … ago
 lib/components/new/change/ChangeDetail.svelte	text	… (merged by … )
 lib/components/new/change/ChangeDetail.svelte	text	… of …
-lib/components/new/change/ChangeDetail.svelte	verdict	… since …
 lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
@@ -789,7 +788,6 @@ lib/components/new/change/ChangeDetail.svelte	code	Deployment failed in … · �
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
-lib/components/new/change/ChangeDetail.svelte	code	Waiting for approval
 lib/components/new/change/ChangeDetail.svelte	aria-label	What holds this change and what happened to it
 lib/components/new/change/ChangeHistory.svelte	verdict	… events
 lib/components/new/change/ChangeHistory.svelte	code	CI run
@@ -804,6 +802,7 @@ lib/components/new/change/detail-model.ts	code	… checking
 lib/components/new/change/detail-model.ts	code	… deployed
 lib/components/new/change/detail-model.ts	code	… deploying
 lib/components/new/change/detail-model.ts	code	… has waited …
+lib/components/new/change/detail-model.ts	code	… health check
 lib/components/new/change/detail-model.ts	code	… held
 lib/components/new/change/detail-model.ts	code	… in …
 lib/components/new/change/detail-model.ts	code	… in ……
