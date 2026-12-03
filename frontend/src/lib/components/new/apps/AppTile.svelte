@@ -171,12 +171,12 @@
 	   (surface + strong edge, film5.js `f4-here`) while a calm pill sits on its fill */
 	.apt-strip :global(.env-row) { --env-gap: 16px; column-gap: 16px; }
 	.apt-strip :global(.env-cell--flow + .env-cell--flow::before) { display: block; background-color: var(--k-line-strong); }
-	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'])) {
+	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'], svg[data-kinds*='paused'], svg[data-kinds*='rolledBack'])) {
 		background-color: var(--k-surface);
 		border-color: var(--k-line-strong);
 		box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent);
 	}
-	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck']) .env-name) { color: var(--k-fg); }
+	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'], svg[data-kinds*='paused'], svg[data-kinds*='rolledBack']) .env-name) { color: var(--k-fg); }
 	/* round 7 (?opt=f*): neutral edges and surfaces everywhere (the c1 treatment), the word in neutral ink, its hue on an 8px mark */
 	.apt-tone-f .apt-cause { color: var(--k-fg); }
 	.apt-tone-f .apt-word { display: inline-flex; align-items: center; gap: 8px; }
