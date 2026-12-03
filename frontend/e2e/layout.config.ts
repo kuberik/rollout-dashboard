@@ -8,7 +8,7 @@ import { defineConfig } from '@playwright/test';
 const base = process.env.BASE_URL;
 export default defineConfig({
 	testDir: '.',
-	testMatch: 'layout.test.ts',
+	testMatch: ['layout.test.ts', 'overflow-menu.test.ts'],
 	timeout: 120_000,
 	workers: 1,
 	use: { baseURL: base ?? 'https://localhost:5733', ignoreHTTPSErrors: true },

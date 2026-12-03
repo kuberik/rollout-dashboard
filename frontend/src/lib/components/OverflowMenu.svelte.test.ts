@@ -56,3 +56,18 @@ describe('OverflowMenu keyboard', () => {
 		expect(container.querySelector('[role="menu"]')).toBeNull();
 	});
 });
+
+/* exp/banner-menu: the panel floats. A popover in the top layer, fixed-positioned: it never joins a host's layout and a host's
+   overflow:hidden (the Banner's) cannot clip it. The geometry is pinned in e2e/overflow-menu.test.ts. */
+describe('OverflowMenu floats', () => {
+	it('renders the panel as a manual popover with fixed positioning, not an absolute child', async () => {
+		const r = render(OverflowMenu, { items: [{ label: 'Open rollout', key: 'open', href: '/x' }] });
+		await fireEvent.click(r.container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!);
+		await frames();
+		const panel = r.container.querySelector<HTMLElement>('[role="menu"]')!;
+		expect(panel.getAttribute('popover')).toBe('manual');
+		expect(panel.hasAttribute('data-overflow-panel')).toBe(true);
+		expect(panel.style.position).toBe('fixed');
+		expect(panel.className).not.toMatch(/\babsolute\b/);
+	});
+});
