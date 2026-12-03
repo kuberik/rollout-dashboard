@@ -37,7 +37,8 @@
 	<h1 class="sr-only">Environments</h1>
 	{#if cards.length}
 		<div class="f2-wrap">
-			<ol class="f2-grid" style="--mid:{perRow(cards.length, 'mid')};--wide:{perRow(cards.length, 'wide')}" data-f2-grid>
+			<!-- data-layout="grid": independent stage cards, each its own object (one environment or wave); no list is split across them -->
+			<ol class="f2-grid" data-layout="grid" style="--mid:{perRow(cards.length, 'mid')};--wide:{perRow(cards.length, 'wide')}" data-f2-grid>
 				{#each cards as c (c.key)}
 					<li class="f2-li" data-stage-card={c.key}>
 						<Card title={c.title} titleHref={hrefOf(c.href)} padded={false} class="h-full">

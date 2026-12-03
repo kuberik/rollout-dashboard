@@ -119,7 +119,7 @@
 						{#each M.cols as c (c.key)}
 							<li class="mx-st">
 								<a class="mx-st-label" href={hrefOf(`/envs/${c.tier}`)} aria-label="Open {colLabel(c)}"><Chip role="env" theme={envTheme(c.tier)} label={c.tier} wide />{#if c.wave}<span class="t-ui-sm text-fg-muted">Wave {c.wave}</span>{/if}</a>
-								<span class="t-meta tabular-nums mx-st-bad">{#each adverse(c).slice(0, 1) as part (part.text)}<span class={part.ink ? INK[part.ink] : 'text-fg-muted'}>{part.text}</span>{#if adverse(c).length > 1}<span class="text-fg-subtle"> +{adverse(c).slice(1).reduce((n, x) => n + (parseInt(x.text) || 0), 0)}</span>{/if}{/each}</span>
+								<span class="t-meta tabular-nums mx-st-bad">{#each adverse(c).slice(0, 1) as part (part.text)}<span class={part.ink ? INK[part.ink] : 'text-fg-muted'}>{part.text}</span>{#if adverse(c).length > 1}<span class="text-fg-subtle">{' +'}{adverse(c).slice(1).reduce((n, x) => n + (parseInt(x.text) || 0), 0)}</span>{/if}{/each}</span>
 								<span class="t-meta tabular-nums text-fg-muted mx-count mx-st-ok">{#if c.healthy}<StatusMark state="newest" /><span>{c.healthy} healthy</span>{:else}<span>—</span>{/if}</span>
 							</li>
 						{/each}

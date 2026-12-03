@@ -230,7 +230,7 @@ test('fixture (fail): one list split into columns', async ({ page }) => {
 	expect((await fixture(page, html)).join('\n')).toMatch(/splits into 2 columns/);
 });
 
-type Spec = { name: string; owner?: string; url: (page: Page) => Promise<string | null> };
+type Spec = { name: string; owner?: string; /** a deliberate, documented failure (test.fail): the test fails if it starts passing */ known?: string; url: (page: Page) => Promise<string | null> };
 const fixed = (name: string, url: string, owner?: string): Spec => ({ name, owner, url: async () => url });
 const linked = (name: string, from: string, sel: string, not?: RegExp, suffix = '', owner?: string): Spec => ({
 	name,
@@ -269,7 +269,9 @@ const SPECS: Spec[] = [
 	fixed('environments opt film', '/environments?opt=film'),
 	fixed('environments opt film2', '/environments?opt=film2'),
 	fixed('environments opt film3', '/environments?opt=film3'),
-	fixed('environments opt main', '/environments?opt=main'),
+	/* KNOWN FAILURE, on purpose: ?opt=main is main's own page (2c18ef275) restored as the baseline with truth fixes only; its tile grid
+	   fails the side-column rule at 1440 on main too, and the brief forbids layout changes to it */
+	{ ...fixed('environments opt main', '/environments?opt=main'), known: "main's own layout (the baseline, kept unchanged)" },
 	fixed('activity', '/activity'),
 	fixed('changes', '/changes'),
 	fixed('dependencies', '/dependencies'),
@@ -286,6 +288,7 @@ const SPECS: Spec[] = [
 
 for (const spec of SPECS) {
 	test(`${spec.name}${spec.owner ? ` [owned by ${spec.owner}]` : ''}: scales with the viewport, never splits a list`, async ({ page }) => {
+		test.fail(!!spec.known, spec.known);
 		await page.setViewportSize({ width: 1920, height: 1080 });
 		const url = await spec.url(page);
 		expect(url, `the mock server must give a link for ${spec.name}`).toBeTruthy();

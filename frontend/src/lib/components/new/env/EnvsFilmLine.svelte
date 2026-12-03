@@ -101,7 +101,8 @@
 				{#if rows.length}
 					<div class="lw"><ul class="list" data-look-list>
 						{#each shown as r (r.app)}
-							{@const pc = placeChips(r.places)}
+							{@const pc = placeChips(r.places, 1)}
+							<!-- density pass (coordinator, after AD r1): the row draws the ONE place its word and cause speak for; the other places ride in the single muted +N -->
 							<li class="row" data-look-row={r.app} data-state-key={r.line.key}>
 								<a class="ra" href={hrefOf(r.href)}>
 									<span class="m" title={r.line.word}>
@@ -109,18 +110,18 @@
 										{:else if r.line.key === 'rolledBack'}<span class="own own-rb" role="img" aria-label={r.line.word}><UndoOutline class="h-2.5 w-2.5" aria-hidden="true" /></span>
 										{:else}<StatusMark state={MARK_OF[r.line.key]} recovered={r.line.recovered} label={r.line.word} />{/if}
 									</span>
-									<span class="nm"><span class="t-ui">{r.app}</span>{#if r.version}<span class="ver t-code-sm text-fg-subtle" title={r.versionHeld ? 'The build held back' : 'The build running'}>{r.version}</span>{/if}</span>
+									<span class="nm"><span class="t-ui">{r.app}</span>{#if r.version && r.versionHeld}<span class="ver t-code-sm text-fg-subtle" title="The build held back">{r.version}</span>{/if}<!-- density pass: only the HELD build is named on the row (the fact the hold is about); the running build is on the app page --></span>
 									<span class="sub">
 										<span class="st">
 											<span class="t-ui-sm {wordInk(r)}" data-word>{r.line.word}</span>
 											{#if r.cause || r.reason}<span class="cs t-ui-sm text-fg-muted" data-cause>{#if r.cause && r.causeKind}<HoldKindMark kind={r.causeKind} />{/if}<span>{r.cause ?? r.reason}</span></span>{/if}
-											{#if r.others.length}<span class="t-ui-sm text-fg-subtle tabular-nums" title="Also: {r.others.join(', ')}" data-others>+{r.others.length}</span>{/if}
+											{#if r.others.length}<span class="t-ui-sm text-fg-subtle tabular-nums" title="Also: {r.others.join(', ')}{pc.more.length ? ` · also in ${placeTitle(pc.more)}` : ''}" data-others>+{r.others.length}</span>{/if}
 										</span>
 										<span class="pl">
 											{#each pc.shown as p (p.key)}
 												<span class="pc"><Chip role="env" theme={envTheme(p.tier)} label={p.tier} wide />{#if p.wave}<span class="t-ui-sm text-fg-muted">Wave {p.wave}</span>{/if}</span>
 											{/each}
-											{#if pc.more.length}<span class="t-ui-sm text-fg-subtle tabular-nums" title={placeTitle(pc.more)}>+{pc.more.length}</span>{/if}
+											{#if pc.more.length && !r.others.length}<span class="t-ui-sm text-fg-subtle tabular-nums" title={placeTitle(pc.more)}>+{pc.more.length}</span>{/if}
 										</span>
 									</span>
 								</a>

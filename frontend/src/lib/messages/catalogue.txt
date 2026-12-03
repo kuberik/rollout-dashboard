@@ -935,10 +935,11 @@ lib/components/new/env/EnvsFilmCards.svelte	text	No environments yet
 lib/components/new/env/EnvsFilmCards.svelte	text	Nothing needs a look
 lib/components/new/env/EnvsFilmCards.svelte	text	Wave …
 lib/components/new/env/EnvsFilmLine.svelte	text	A rollout deployed to an environment shows up here.
-lib/components/new/env/EnvsFilmLine.svelte	title	Also: …
+lib/components/new/env/EnvsFilmLine.svelte	title	Also: …{pc.more.length ? ` · also in $…` : ''}
 lib/components/new/env/EnvsFilmLine.svelte	title	Needs a look
 lib/components/new/env/EnvsFilmLine.svelte	text	No environments yet
 lib/components/new/env/EnvsFilmLine.svelte	text	Nothing needs a look
+lib/components/new/env/EnvsFilmLine.svelte	title	The build held back
 lib/components/new/env/EnvsFilmLine.svelte	text	Wave …
 lib/components/new/env/EnvsFilmMatrix.svelte	text	… healthy
 lib/components/new/env/EnvsFilmMatrix.svelte	code	minmax(0,2fr) repeat(…, minmax(0,1fr)) minmax(0,3fr)
