@@ -11,7 +11,7 @@
  *   /changes/github.com/exampleco/fleet-sdk/pull/<n> (n is derived from the repo name; `CHANGE_STRESS_REPO`/the changes feed shows it).
  */
 import { addExtraApps, curated, OWNER, type AppFixture } from './github-data';
-import { setExtraFixtures } from './extra-fixtures';
+import { setExtraFixtures, keepFailed } from './extra-fixtures';
 import { environmentsOf, rolloutsOf, type Fixture } from './release-switch-fixtures';
 import { expandSha, hcAgo } from './mock-data';
 
@@ -73,4 +73,6 @@ const MERGE: Record<string, number> = { [NEW]: 300 };
 export function install(on = true): void {
 	setExtraFixtures('change-stress', on ? { environments: () => FIXTURES.flatMap(environmentsOf), rollouts: () => FIXTURES.flatMap((f, i) => rollouts(f, i)) } : null);
 	if (on) addExtraApps(GH, MERGE);
+	/* the mock's calm healer turns every head `Failed` into `Succeeded` unless the fixture keeps it: the three prod failures ARE this fixture's story */
+	for (const [i, k] of Object.entries(FAILED)) { const f = FIXTURES[Number(i)]; keepFailed(f.places[k].ns, f.app, on); }
 }

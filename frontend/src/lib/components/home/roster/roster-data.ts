@@ -383,7 +383,8 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 		if (!rr.length && !r.reached) continue; /* no release anywhere: not affected */
 		const worst = rr.sort((p, q) => severityRank(p.state) - severityRank(q.state))[0];
 		const hdT = !worst ? heldDownstream(m, rr.length ? [...new Set(rr.map((x) => x.app))] : [r.app], r.ref, r.at) : null;
-		const namesT = rr.length ? [...new Set(rr.map((x) => x.app))] : m.apps.filter((a) => a.app.startsWith(r.app)).map((a) => a.app);
+		/* every service the change ships as (the door's repo prefix), not only the ones with a row that needs a look: fleet-sdk #56 (40 services) listed the 6 that failed or waited (change-page-why 2026-12-03) */
+		const namesT = [...new Set([...m.apps.filter((a) => a.app.startsWith(r.app)).map((a) => a.app), ...rr.map((x) => x.app)])];
 		const g: ChangeGroupKey = hdT ? 'waiting' : !worst ? 'landed' : worst.group === 'failed' ? 'failed' : worst.group === 'approval' || worst.group === 'held' ? 'waiting' : 'moving';
 		const whereT = hdT ? placeWord(hdT.tier, hdT.labels) : '';
 		const heldWordT = hdT && hdT.state === 'held-by-rule' ? R.rows.find((x) => x.state === 'held-by-rule' && namesT.includes(x.app) && x.tier === hdT.tier && /^Held by (?!a rule)/.test(x.word) && x.regions.some((l) => hdT.labels.includes(l)))?.word ?? null : null;
