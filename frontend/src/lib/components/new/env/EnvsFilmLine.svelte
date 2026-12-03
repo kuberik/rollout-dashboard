@@ -43,8 +43,8 @@
 	let opened = $state(false);
 	const shown = $derived(opened ? rows : split.shown);
 	const hasWaves = $derived(P.waves > 0);
-	const INK = { danger: 'text-danger', held: 'text-held', warning: 'text-warning' } as const;
-	const wordInk = (r: LookRow): string => (r.line.key === 'rolledBack' ? 'text-warning' : r.line.look === 'failing' ? (r.line.recovered ? 'text-fg-muted' : 'text-danger') : r.line.look === 'held' ? 'text-held' : 'text-fg-muted');
+	/* no coloured text (Luka 2026-12-03): state words, counts and causes are neutral ink; the mark carries the state */
+	const wordInk = (r: LookRow): string => (r.line.look === 'moving' || (r.line.look === 'failing' && r.line.recovered) ? 'text-fg-muted' : 'text-fg');
 	const placeTitle = (ps: Place[]) => ps.map(placeName).join(', ');
 </script>
 
@@ -81,7 +81,7 @@
 									<span class="tag"><Chip role="env" theme={envTheme(n.tier)} label={n.tier} wide />{#if n.wave}<span class="t-ui-sm text-fg-muted">Wave {n.wave}</span>{/if}</span>
 									<span class="state">
 										{#if n.mark}<StatusMark state={n.mark} label={n.line} />{:else}<span class="none" aria-hidden="true"></span>{/if}
-										<span class="t-ui-sm tabular-nums {n.ink ? INK[n.ink] : n.mark === 'passed' || !n.mark ? 'text-fg-subtle' : 'text-fg-muted'}" data-node-line>{n.line}</span>
+										<span class="t-ui-sm tabular-nums {n.ink ? 'text-fg' : n.mark === 'passed' || !n.mark ? 'text-fg-subtle' : 'text-fg-muted'}" data-node-line>{n.line}</span>
 									</span>
 								</a>
 							</li>
@@ -94,7 +94,7 @@
 				{#snippet rollup()}
 					{#if rollupParts.length}
 						<span class="t-meta tabular-nums" data-look-rollup>
-							{#each rollupParts as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class={part.ink ? INK[part.ink] : ''}>{part.text}</span>{/each}
+							{#each rollupParts as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class="text-fg-muted">{part.text}</span>{/each}
 						</span>
 					{/if}
 				{/snippet}

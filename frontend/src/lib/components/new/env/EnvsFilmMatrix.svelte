@@ -31,9 +31,8 @@
 	const S = $derived(foldRows(M.rows));
 	let open = $state(false);
 	const cols = $derived(`minmax(0,2fr) repeat(${N}, minmax(0,1fr)) minmax(0,3fr)`);
-	const INK = { danger: 'text-danger', held: 'text-held' } as const;
-	const LOOK_INK: Record<AppLine['look'], string> = { failing: 'text-danger', held: 'text-held', moving: 'text-fg-muted', healthy: 'text-fg-subtle' };
-	const ink = (l: AppLine) => (l.key === 'rolledBack' ? 'text-warning' : l.look === 'failing' && l.recovered ? 'text-fg-muted' : LOOK_INK[l.look]);
+	/* no coloured text (Luka 2026-12-03): state words and counts are neutral ink; the mark carries the state */
+	const ink = (l: AppLine) => (l.look === 'moving' || (l.look === 'failing' && l.recovered) ? 'text-fg-muted' : 'text-fg');
 	const adverse = (c: { counts: { text: string; ink: 'danger' | 'held' | null }[] }) => c.counts.filter((x) => !/ healthy$/.test(x.text));
 	/** the phone block's lines: the row's needing cells, with the why on the first cell of the row's worst look */
 	const places = (r: MRow) => {
@@ -61,7 +60,7 @@
 			{#snippet rollup()}
 				{#if P.rollup.length}
 					<span class="t-meta tabular-nums" data-film-rollup>
-						{#each P.rollup as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class={part.ink ? INK[part.ink] : ''}>{part.text}</span>{/each}
+						{#each P.rollup as part, j (part.text)}{#if j}<span class="text-fg-subtle">{' · '}</span>{/if}<span class="text-fg-muted">{part.text}</span>{/each}
 					</span>
 				{/if}
 			{/snippet}
@@ -119,7 +118,7 @@
 						{#each M.cols as c (c.key)}
 							<li class="mx-st">
 								<a class="mx-st-label" href={hrefOf(`/envs/${c.tier}`)} aria-label="Open {colLabel(c)}"><Chip role="env" theme={envTheme(c.tier)} label={c.tier} wide />{#if c.wave}<span class="t-ui-sm text-fg-muted">Wave {c.wave}</span>{/if}</a>
-								<span class="t-meta tabular-nums mx-st-bad">{#each adverse(c).slice(0, 1) as part (part.text)}<span class={part.ink ? INK[part.ink] : 'text-fg-muted'}>{part.text}</span>{#if adverse(c).length > 1}<span class="text-fg-subtle">{' +'}{adverse(c).slice(1).reduce((n, x) => n + (parseInt(x.text) || 0), 0)}</span>{/if}{/each}</span>
+								<span class="t-meta tabular-nums mx-st-bad">{#each adverse(c).slice(0, 1) as part (part.text)}<span class="text-fg-muted">{part.text}</span>{#if adverse(c).length > 1}<span class="text-fg-subtle">{' +'}{adverse(c).slice(1).reduce((n, x) => n + (parseInt(x.text) || 0), 0)}</span>{/if}{/each}</span>
 								<span class="t-meta tabular-nums text-fg-muted mx-count mx-st-ok">{#if c.healthy}<StatusMark state="newest" /><span>{c.healthy} healthy</span>{:else}<span>—</span>{/if}</span>
 							</li>
 						{/each}

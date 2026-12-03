@@ -6,7 +6,7 @@
 import type { AppLine, CountPart, Pipeline } from './pipeline';
 import { TIER_NAME, type TierKey } from '../data';
 
-/** how many needs-a-look rows a card shows; the rest fold behind "+N more" */
+/** the least slots every card has; failing, held and rolled-back rows are never folded (round 5), so the grid grows to the most such rows in any card */
 export const SLOTS = 3;
 
 export type StageCard = {
@@ -21,9 +21,9 @@ export type StageCard = {
 	summary: CountPart[];
 	/** nothing here needs a look */
 	allHealthy: boolean;
-	/** exactly SLOTS entries, the top rows then null (blank slots) */
+	/** the same number of entries in every card (>= SLOTS), the rows then null (blank slots) */
 	slots: (AppLine | null)[];
-	/** needs-a-look rows beyond the slots */
+	/** in-progress rows beyond the slots (the only rows that fold) */
 	more: number;
 	healthy: number;
 	healthyHref: string;
@@ -32,22 +32,27 @@ export type StageCard = {
 export const stageTitle = (tier: TierKey, wave: number | null): string => `${TIER_NAME[tier] ?? tier}${wave ? ` · Wave ${wave}` : ''}`;
 
 export function stageCards(P: Pipeline): StageCard[] {
-	return P.stages.flatMap((st) =>
-		st.cols.map((c): StageCard => {
-			const top = c.look.slice(0, SLOTS);
-			return {
-				key: c.key, tier: c.tier, wave: c.wave,
-				title: stageTitle(c.tier, c.wave),
-				href: st.href,
-				summary: c.counts.filter((p) => !/ healthy$/.test(p.text)),
-				allHealthy: c.look.length === 0,
-				slots: Array.from({ length: SLOTS }, (_, i) => top[i] ?? null),
-				more: Math.max(0, c.look.length - SLOTS),
-				healthy: c.healthy.length,
-				healthyHref: c.healthyHref
-			};
-		})
-	);
+	const cols = P.stages.flatMap((st) => st.cols.map((c) => ({ st, c })));
+	/** failing, held, rolled back (and anything not in progress) always show; only in-progress rows may fold */
+	const fixed = (c: Pipeline['stages'][number]['cols'][number]) => c.look.filter((l) => l.look !== 'moving');
+	const n = Math.max(SLOTS, ...cols.map(({ c }) => fixed(c).length));
+	return cols.map(({ st, c }): StageCard => {
+		const must = fixed(c);
+		const moving = c.look.filter((l) => l.look === 'moving');
+		const room = Math.max(0, n - must.length);
+		const top = [...must, ...moving.slice(0, room)];
+		return {
+			key: c.key, tier: c.tier, wave: c.wave,
+			title: stageTitle(c.tier, c.wave),
+			href: st.href,
+			summary: c.counts.filter((p) => !/ healthy$/.test(p.text)),
+			allHealthy: c.look.length === 0,
+			slots: Array.from({ length: n }, (_, i) => top[i] ?? null),
+			more: Math.max(0, moving.length - room),
+			healthy: c.healthy.length,
+			healthyHref: c.healthyHref
+		};
+	});
 }
 
 /** cards per row at each container step (phone 1, small 2, mid, wide = all in one row, max 6); four cards fit one mid row */
