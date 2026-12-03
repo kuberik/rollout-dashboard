@@ -18,7 +18,7 @@
 	import type { HomeState } from '$lib/components/new/data';
 	let { hs }: { hs: HomeState } = $props();
 	/** the film keeps a card to one screen: the rest of your changes are one click away on /changes */
-	const LIMIT = 8;
+	const LIMIT = 10;
 	const F = $derived(homeFilm(hs));
 	const firstApproval = $derived(F.needs.findIndex((n) => !!n.approve));
 </script>
@@ -38,7 +38,7 @@
 				{/if}
 			</Card>
 			<Card icon={CodeBranchOutline} title="Your changes" padded={false} id="your-changes">
-				{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{tracksRollup(F)}{#if F.landedToday} · <a href={F.landedToday.href} class="relative z-[1] hover:text-fg hover:underline" title={F.landedToday.title} data-landed-today>{F.landedToday.count} landed today ›</a>{/if}</span>{/snippet}
+				{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{tracksRollup(F)}{#if F.landedToday}{' · '}<a href={F.landedToday.href} class="relative z-[1] hover:text-fg hover:underline" title={F.landedToday.title} data-landed-today>{F.landedToday.count} landed today ›</a>{/if}</span>{/snippet}
 				{#if F.tracks.length}
 					<ul class="m-0 list-none p-0" data-section="mine">
 						{#each F.tracks.slice(0, LIMIT) as t (t.key)}<ChangeRow row={t} />{/each}

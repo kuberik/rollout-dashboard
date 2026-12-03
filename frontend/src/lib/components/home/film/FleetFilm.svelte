@@ -6,7 +6,7 @@
 	 * card, which Luka kept). Same model as FleetCard (home-page.ts `fleet`, unit-tested), drawn in the film's row grammar: 44 tall, one line,
 	 * mark at +16, app 14/500 (no glyph: the column is the quiet one; glyphs belong to your work), tier tag, then the neutral state word hard right (FILM-BAR §2/§5a: hue only on the mark, tag, glyph).
 	 * Why not FleetCard: its words take danger ink and its rows are 40 with a wave prefix in muted ink; this take spends the film's row and
-	 * keeps every word neutral. `limit` folds the tail into "N more ›" so the column ends near the main column (no empty block).
+	 * keeps every word neutral. `showDeploys={false}` folds Recent deploys to one link row (h2/h3: the column then ends with the main one). `limit` folds the tail into "N more ›" so the column ends near the main column (no empty block).
 	 */
 	import { GridOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
@@ -16,15 +16,17 @@
 	import type { FleetTrouble, FleetDeploy } from '$lib/components/new/home-page';
 	import type { Mark } from './home-film';
 
-	let { trouble, deploys, limit = 8, deployLimit = 3, showDeploys = true, title = 'Fleet' }: { trouble: FleetTrouble[]; deploys: FleetDeploy[]; limit?: number; deployLimit?: number; showDeploys?: boolean; title?: string } = $props();
+	let { trouble, deploys, limit = 12, deployLimit = 3, showDeploys = true, title = 'Fleet' }: { trouble: FleetTrouble[]; deploys: FleetDeploy[]; limit?: number; deployLimit?: number; showDeploys?: boolean; title?: string } = $props();
 	const label = (tier: string, place: string) => (!place ? tier : /^(\d+ of )?\d+ regions?$/.test(place) ? place.replace(/ (regions?)$/, ` ${tier} $1`) : `${tier}-${place}`);
 	const markOf = (t: FleetTrouble): Mark => (t.mark === 'approval' ? 'approval' : t.mark);
 	const shown = $derived(trouble.slice(0, limit));
 	const rest = $derived(trouble.length - shown.length);
 	const failing = $derived(trouble.filter((t) => t.mark === 'failed' && !t.recovered).length);
-	const held = $derived(trouble.filter((t) => t.mark === 'held' || t.mark === 'approval').length);
+	/* held and paused counted apart, each the rows it labels (AD r1: "5 held" over 4 Held rows and 1 Paused) */
+	const held = $derived(trouble.filter((t) => (t.mark === 'held' && t.word !== 'Paused') || t.mark === 'approval').length);
+	const paused = $derived(trouble.filter((t) => t.word === 'Paused').length);
 	const moving = $derived(trouble.filter((t) => t.mark === 'deploying' || t.mark === 'checking').length);
-	const rollupText = $derived([failing ? `${failing} failing` : '', held ? `${held} held` : '', moving ? `${moving} moving` : ''].filter(Boolean).join(' · '));
+	const rollupText = $derived([failing ? `${failing} failing` : '', held ? `${held} held` : '', paused ? `${paused} paused` : '', moving ? `${moving} moving` : ''].filter(Boolean).join(' · '));
 </script>
 
 <Card icon={GridOutline} {title} padded={false} class="fleet-film">
@@ -45,6 +47,7 @@
 			</ul>
 			{#if rest > 0}<a href="/rollouts" class="ff-more t-meta" data-fleet-more>{rest} more on Rollouts ›</a>{/if}
 		{/if}
+		{#if !showDeploys && deploys.length}<a href="/activity" class="ff-more ff-deploys-link t-meta" data-fleet-deploys-link>Recent deploys ›</a>{/if}
 		{#if showDeploys && deploys.length}
 			<div class="ff-sub t-meta">Recent deploys</div>
 			<ul class="m-0 list-none p-0" data-fleet-deploys>

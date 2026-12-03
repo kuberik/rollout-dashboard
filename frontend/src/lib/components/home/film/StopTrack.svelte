@@ -23,8 +23,9 @@
 	{#if track.gateAfter === -1 && track.gateMark}<span class="st-gate st-gate--lead"><FilmMark mark={track.gateMark} label="Waiting before {track.stops[0]?.tier}" /></span>{/if}
 	{#each track.stops as s, i (s.tier)}
 		{#if i > 0}<span class="st-join" class:st-join--gate={gateAt(i - 1)} class:st-join--done={s.kind !== 'next' || gateAt(i - 1)}>{#if gateAt(i - 1) && track.gateMark}<span class="st-gate"><FilmMark mark={track.gateMark} label="Waiting before {s.tier}" /></span>{/if}</span>{/if}
-		{@const named = size === 'hero' || s.kind === 'here' || (track.gateAfter === i - 1 && !!track.gateMark)}
-		<span class="st-stop st-stop--{s.kind}" class:st-stop--bare={!named} data-stop={s.tier} data-stop-kind={s.kind} title={named ? undefined : s.tier}>
+		{@const own = s.kind === 'here' || (track.gateAfter === i - 1 && !!track.gateMark)}
+		{@const named = size === 'hero' || own}
+		<span class="st-stop st-stop--{s.kind}" class:st-stop--bare={!named} class:st-stop--wide={named && !own} data-stop={s.tier} data-stop-kind={s.kind} title={named ? undefined : s.tier}>
 			{#if named}<span class="st-tier">{s.tier}</span>{:else}<span class="sr-only">{s.tier}</span>{/if}
 			<FilmMark mark={s.mark} recovered={s.kind === 'here' && recovered} />
 			{#if word && (s.kind === 'here' || (track.gateAfter === i - 1 && track.gateMark))}<span class="st-word">{word}</span>{/if}
@@ -46,7 +47,12 @@
 	.st-join { position: relative; display: inline-grid; place-items: center; height: 1px; width: 16px; background: var(--k-line); flex: none; }
 	.st-join--done { background: var(--k-line-strong); }
 	.st-join--gate { width: 28px; height: 1px; }
-	/* the film's own strip size from a tablet up; a phone draws the hero at row size and lets it wrap */
+	/* a phone draws the hero as a row track: one tier word (the place), the passed stops as bare marks (AD r1: no wrapped strip at 390) */
+	@media (max-width: 639.98px) {
+		.st-stop--wide { padding: 0; height: 16px; background: transparent; border: 0; }
+		.st-stop--wide .st-tier { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+	}
+	/* the film's own strip size from a tablet up */
 	@media (min-width: 640px) {
 		.st--hero .st-stop { height: 28px; padding: 0 10px 0 12px; gap: 8px; }
 		.st--hero .st-tier { font-size: 13px; color: var(--k-fg); }

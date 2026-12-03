@@ -36,8 +36,8 @@
 	</span>
 	{#if row.age}<span class="nr-age">{row.age}</span>{/if}
 	<span class="nr-act">
-		{#if row.approve}<ApproveButton target={row.approve} fallbackHref={row.href} class="btn {primary ? 'btn-primary' : 'btn-secondary'} btn-sm" />
-		{:else if row.rollbackHref}<a href={row.rollbackHref} class="btn btn-secondary btn-sm relative z-[1]" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</a>
+		{#if row.approve}<ApproveButton target={row.approve} fallbackHref={row.href} class="btn {primary ? 'btn-primary' : 'btn-secondary'} btn-sm max-sm:min-h-11" />
+		{:else if row.rollbackHref}<a href={row.rollbackHref} class="btn btn-secondary btn-sm relative z-[1] max-sm:min-h-11" data-action="rollback"><UndoOutline class="h-4 w-4" aria-hidden="true" />Roll back</a>
 		{:else}<a href={row.href} class="nav-link relative z-[1]">Open ›</a>{/if}
 	</span>
 </li>

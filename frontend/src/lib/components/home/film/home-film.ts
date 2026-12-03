@@ -26,6 +26,8 @@ export type Track = { stops: Stop[]; /** index of the stop the gate follows (-1 
 export type NeedRow = {
 	key: string; app: string; tier: string; place: string; mark: Mark; recovered: boolean; word: string;
 	ref: string | null; title: string | null; cause: string | null; age: string | null; ageAt: string | null;
+	/** who wrote the change ('you' for the viewer); why it waits beyond the approval (the gate's own sentence), as main's ask card printed them */
+	person: string | null; why: string | null;
 	href: string; rollbackHref: string | null; approve: ApprovalTarget | null; failed: boolean; track: Track;
 };
 export type TrackRow = { key: string; ref: string; title: string; repo: string; app: string; href: string; mark: Mark; recovered: boolean; word: string; age: string; track: Track; where: string };
@@ -83,6 +85,7 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			word: a.failed ? failedWord(recovered) : approvalWord(true),
 			ref: a.id.ref ?? null, title: a.id.title ?? null,
 			cause: a.failed ? (a.model.fact?.name ?? null) : null,
+			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null,
 			age: a.model.forAge, ageAt: a.model.forAgeAt,
 			href: a.href, rollbackHref: a.rollbackHref, approve: a.failed ? null : approvalTarget(a.row, hs), track
 		};
@@ -112,4 +115,15 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			elsewhereMoving: t.filter((x) => x.mark === 'deploying' || x.mark === 'checking').length
 		}
 	};
+}
+
+/**
+ * The LaneBoard's lanes: the asks first (when `needs`), then your changes in flight (at most `limit`). A change resting healthy where it
+ * is carries no word (its raised disc says where; "Deployed" beside a ring ahead reads as finished, AD r1).
+ */
+export function lanesOf(F: Pick<HomeFilm, 'needs' | 'tracks'>, o: { needs: boolean; limit: number }) {
+	return [
+		...(o.needs ? F.needs.map((n) => ({ key: n.key, kind: 'need' as const, app: n.app, name: n.app, refTitle: [n.ref, n.title].filter(Boolean).join(' ') || undefined, href: n.href, word: n.word, track: n.track, recovered: n.recovered, need: n })) : []),
+		...F.tracks.slice(0, o.limit).map((t) => ({ key: t.key, kind: 'change' as const, app: t.app, name: t.title, refTitle: `${t.ref} ${t.title}`, href: t.href, word: t.mark === 'done' ? null : t.word, track: t.track, recovered: t.recovered }))
+	];
 }
