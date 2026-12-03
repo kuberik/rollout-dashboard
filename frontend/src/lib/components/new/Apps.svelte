@@ -128,7 +128,7 @@
 	/* ── /apps is round 7's f3 (Luka 2026-12-03 picked it: "apps f3 looks good but can use improvement"). ?opt=f3b is the refinement pass,
 	   shown beside it until Luka OKs it; every other option (the old default, opt1/opt2, c1-c3, f1/f2) is deleted. ── */
 	const opt = $derived(page.url.searchParams.get('opt'));
-	const refined = $derived(opt === 'f3b');
+	const refined = $derived(opt === 'f3b' || opt === 'f3c');
 	type Tile = { a: TApp; word: CardWord; lane: Lane; line: TileLine | null; failure: TileFailure | null; action: TileAction | null; build: string | null };
 	/** the build a calm app runs: its production place's, else its furthest place's */
 	const runsOf = (a: TApp) => (a.placeList.find((p) => p.tier === 'prod' && p.version) ?? [...a.placeList].reverse().find((p) => p.version))?.version ?? a.newest;
@@ -231,10 +231,10 @@
 	<AppLine kind="fail" {showCheck} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} failure={t.failure} action={t.action} age={t.age ?? null} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
 {/snippet}
 
-<div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" data-page="apps" data-truth-page="apps" data-apps-opt={refined ? 'f3b' : 'f3'}>
+<div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" data-page="apps" data-truth-page="apps" data-apps-opt={refined ? opt : 'f3'}>
 	<h1 class="sr-only">Apps</h1>
 	{#if refined}
-		<AppsRefined page={R} {nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
+		<AppsRefined page={R} lanes={opt === 'f3c'} {nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
 	{:else}
 		<!-- f3: Failing → In progress → Held → At rest. Every word neutral; hue only on marks, env badges, app glyphs -->
 		<div class="ap-page ap-page-film min-w-0" data-apps-page data-apps-film="f3" data-held-amber>
