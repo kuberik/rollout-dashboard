@@ -29,12 +29,16 @@ describe('ChangeDetail side column', () => {
 		const spans = [...f!.parentElement!.children].map((e) => e.textContent);
 		expect(spans[1]).toBe(' · ');
 	});
-	it('draws the commits card only when there is more than one commit', () => {
+	/* changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for one commit: the sha, the file count and the checks line live only there */
+	it('draws the Change card for every change with a commit, a one-commit change included, and its diffstat only there', () => {
+		let one = 0;
 		for (const change of list()) {
 			const { container, unmount } = render(ChangeDetail, { props: { change, scenario: 'incident' } as never });
 			const rows = container.querySelectorAll('[data-commit]').length;
-			expect(rows === 0 || rows > 1).toBe(true);
+			if (rows === 1) one++;
+			expect(container.querySelector('[data-diff-stat]')).toBeNull();
 			unmount();
 		}
+		expect(one).toBeGreaterThan(0);
 	}, 60_000);
 });

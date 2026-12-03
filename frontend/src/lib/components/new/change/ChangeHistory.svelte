@@ -34,8 +34,11 @@
 		multiApp = false,
 		headBuild = null,
 		ciHref = null,
+		film = false,
 		class: className = ''
 	}: {
+		/** changes-r6 `?opt=film` (needs Luka's OK): the film's one-line 48px rows; the second line's facts sit right of the event, the step delta goes */
+		film?: boolean;
 		events: Ev[];
 		/** the header's build: an event prints its build id only when it differs */
 		headBuild?: string | null;
@@ -70,7 +73,7 @@
 </script>
 
 <Card class={className} icon={ClockOutline} title="History" verdict="{events.length} events" padded={false}>
-	<ul class="cdh divide-y divide-line-subtle" data-change-history use:ledgerSpine>
+	<ul class="cdh divide-y divide-line-subtle" class:cdh--film={film} data-change-history use:ledgerSpine>
 		{#each shown as { e, i } (e.key)}
 			{#if gap && i === gap[1]}
 				<li class="cdh-fold py-2 pl-[44px] pr-4"><button type="button" class="btn btn-secondary btn-xs relative z-[2] max-sm:min-h-11" aria-expanded={open} onclick={() => (open = true)}>Show {hidden} more</button></li>
@@ -91,7 +94,7 @@
 						{:else}<StatusMark state="failed" recovered={recoveredEv(e)} />{/if}
 					</span>
 					<span class="cdh-l1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-						<span class="t-ui whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb>{e.words}</span>
+						{#if film && ln && !ln.ext}<a href={ln.href} class="tap-link t-ui whitespace-nowrap hover:underline {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb>{e.words}</a>{:else}<span class="t-ui whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb>{e.words}</span>{/if}
 						{#if e.tier && (e.kind === 'deployed' || e.kind === 'moving' || e.kind === 'redeploy')}<Chip role="env" theme={envTheme(e.tier)} label={e.tier} />{/if}
 						{#if sites}<span class="t-meta min-w-0 [overflow-wrap:anywhere] text-fg-muted" data-ev-sites>{sites}</span>{/if}
 						{#if multiApp && e.app}<span class="t-meta inline-flex shrink-0 items-center gap-1 text-fg-muted" data-ev-app><AppGlyph name={e.app} size={20} class="shrink-0" />{e.app}</span>{/if}
@@ -101,7 +104,7 @@
 						{#if e.build && e.build !== headBuild /* ship-feeds: the header names the build once; a row prints it only when it DIFFERS (a rollback, an older build) */}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-ev-build>{e.build}</span>{/if}
 						{#if showWho(e)}<span class="inline-flex min-w-0 items-center gap-1.5" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="[overflow-wrap:anywhere]">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
 						{#if e.cause || e.from}<span class="min-w-0 [overflow-wrap:anywhere]" data-ev-cause title={[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}>{[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}</span>{/if}
-						{#if ln}<a href={ln.href} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link inline-flex items-center gap-1 whitespace-nowrap text-fg-subtle hover:text-fg" data-ev-link>{ln.text}{#if ln.ext}<ArrowUpRightFromSquareOutline class="h-3 w-3" aria-hidden="true" />{:else}<ChevronRightOutline class="h-3 w-3" aria-hidden="true" />{/if}</a>{/if}
+						{#if ln && !(film && !ln.ext) /* film: the event itself links its rollout; no per-row "Rollout ›" */}<a href={ln.href} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link inline-flex items-center gap-1 whitespace-nowrap text-fg-subtle hover:text-fg" data-ev-link>{ln.text}{#if ln.ext}<ArrowUpRightFromSquareOutline class="h-3 w-3" aria-hidden="true" />{:else}<ChevronRightOutline class="h-3 w-3" aria-hidden="true" />{/if}</a>{/if}
 					</span>
 					<span class="cdh-dt t-meta whitespace-nowrap tabular-nums text-fg-subtle" data-ev-delta>{dt}</span>
 				</div>
@@ -121,4 +124,14 @@
 	.cdh-l2 { grid-row: 2; grid-column: 2; }
 	.cdh-l2:empty { display: none; }
 	.cdh-dt { grid-row: 2; grid-column: 3; justify-self: end; line-height: 16px; }
+	/* film (FILM-BAR §2: every row one line, 48 tall): event | its facts and link, right-aligned and subtle | age; no step delta */
+	.cdh--film .cdh-row { grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+	.cdh--film .cdh-l2 { grid-row: 1; grid-column: 3; justify-content: flex-end; }
+	.cdh--film .cdh-age { grid-column: 4; min-width: 2.5rem; }
+	.cdh--film .cdh-dt { display: none; }
+	@media (max-width: 639px) {
+		.cdh--film .cdh-row { grid-template-columns: 16px minmax(0, 1fr) auto; }
+		.cdh--film .cdh-l2 { grid-row: 2; grid-column: 2; justify-content: flex-start; }
+		.cdh--film .cdh-age { grid-column: 3; }
+	}
 </style>
