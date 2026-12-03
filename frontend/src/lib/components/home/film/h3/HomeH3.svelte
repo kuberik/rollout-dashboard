@@ -17,9 +17,13 @@
 	import ChangeJourney from './ChangeJourney.svelte';
 	import DeliveryPulse from './DeliveryPulse.svelte';
 	import EnvPulse from './EnvPulse.svelte';
+	import { collectJourney } from './journey';
 	import type { HomeFilm } from '../home-film';
 	import type { HomeState } from '$lib/components/new/data';
 	let { hs, F, opt }: { hs: HomeState; F: HomeFilm; opt: 'h3a' | 'h3b' | 'h3c' } = $props();
+	/* one fact once: the change the Journey draws is not also a row under Your changes */
+	const jKey = $derived(opt === 'h3b' ? (collectJourney(hs)?.key ?? null) : null);
+	const Fb = $derived(jKey ? { ...F, tracks: F.tracks.filter((t) => t.key !== jKey), counts: { ...F.counts, tracks: F.tracks.filter((t) => t.key !== jKey).length } } : F);
 </script>
 
 <div class="h3" data-home-take={opt}>
@@ -33,7 +37,7 @@
 	{:else if opt === 'h3b'}
 		<ChangeJourney {hs} {F} />
 		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="your changes beside the team's delivery pulse: different content, both fluid">
-			<div class="h3-main"><YourChanges {F} calmPrefix={!F.needs.length} fill /></div>
+			<div class="h3-main"><YourChanges F={Fb} calmPrefix={!F.needs.length} fill /></div>
 			<aside class="h3-side" aria-label="Delivery pulse"><DeliveryPulse /></aside>
 		</div>
 	{:else}

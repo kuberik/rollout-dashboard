@@ -37,9 +37,9 @@
 				</li>
 			{/each}
 		</ul>
-		{#if U.more}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{/if}
+		{#if U.more}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{:else if U.rows.length < cap}<p class="un-end t-meta" data-up-next-end>Nothing else scheduled</p>{/if}
 	{:else}
-		<p class="un-calm"><FilmMark mark="notreached" /><span>Nothing coming up</span></p>
+		<p class="un-end t-meta" data-up-next-end>Nothing scheduled</p>
 	{/if}
 </Card>
 
@@ -47,18 +47,20 @@
 	.un { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, auto) auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; height: 48px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); }
 	.un:first-child { border-top: 0; }
 	.un:hover { background: var(--k-hover); }
-	.un-app { font-size: 14px; font-weight: 500; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.un-app { font-size: 14px; font-weight: 500; color: var(--k-fg); overflow-wrap: anywhere; }
 	.un-env { position: relative; z-index: 1; display: inline-flex; }
 	.un-glyph { display: inline-flex; }
-	.un-word { font-size: 13px; color: var(--k-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+	.un-word { font-size: 13px; color: var(--k-fg-muted); min-width: 0; }
 	.un-clock { text-align: right; }
 	.un-more { display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.un-more:hover { color: var(--k-fg); }
+	.un-end { margin: 0; display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.un-calm { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); }
-	/* a phone: no glyph (the name carries identity); the name gives way first, the env tag, word and countdown keep their place on the one line */
+	/* a phone: no glyph; name, env tag and countdown on the line, the word wraps under the name (never clipped) */
 	@media (max-width: 639.98px) {
-		.un { column-gap: 8px; padding: 0 12px; grid-template-columns: 16px minmax(max-content, 1fr) auto minmax(0, auto) auto; }
+		.un { height: auto; min-height: 48px; padding: 8px 12px; column-gap: 8px; row-gap: 2px; grid-template-columns: 16px minmax(0, auto) auto minmax(0, 1fr); grid-template-areas: "m a e c" ". w w w"; }
+		.un > :nth-child(1) { grid-area: m; } .un-app { grid-area: a; } .un-env { grid-area: e; } .un-clock { grid-area: c; }
 		.un-glyph { display: none; }
-		.un-word { max-width: 120px; }
+		.un-word { grid-area: w; white-space: normal; overflow: visible; }
 	}
 </style>

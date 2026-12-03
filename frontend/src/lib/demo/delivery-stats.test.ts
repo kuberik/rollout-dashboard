@@ -46,8 +46,17 @@ describe('delivery stats contract (default fixtures)', () => {
 		expect(s.days[13].deploys).toBe(deploys);
 		expect(s.days[13].failed).toBe(failed);
 	});
-	it('earlier weekdays sit in the demo estate range (30-80 a day)', () => {
-		for (const d of s.days.slice(0, 13).filter((x) => isWeekday(x.date))) { expect(d.deploys).toBeGreaterThanOrEqual(30); expect(d.deploys).toBeLessThanOrEqual(80); }
+	it('earlier days follow today\'s pace, weekends lower, failed 2-6%, no "other" tier', () => {
+		const t = s.days[13];
+		const frac = Math.min(1, Math.max(0.25, (NOW.getTime() - new Date(NOW).setHours(0, 0, 0, 0)) / 86_400_000));
+		const pace = t.deploys / frac;
+		for (const d of s.days.slice(0, 13)) {
+			if (isWeekday(d.date)) { expect(d.deploys).toBeGreaterThanOrEqual(pace * 0.84); expect(d.deploys).toBeLessThanOrEqual(pace * 1.16); }
+			else { expect(d.deploys).toBeGreaterThanOrEqual(pace * 0.29); expect(d.deploys).toBeLessThanOrEqual(pace * 0.41); }
+			expect(d.failed / d.deploys).toBeLessThanOrEqual(0.061);
+		}
+		expect(s.envs).not.toContain('other');
+		expect(s.envs.every((e) => ['dev', 'test', 'staging', 'prod'].includes(e))).toBe(true);
 	});
 	it('helpers', () => {
 		expect(apportion(10, [0.45, 0.3, 0.25]).reduce((a, b) => a + b, 0)).toBe(10);
@@ -83,7 +92,7 @@ describe('stress estate', () => {
 	it('scales to about 1,000 deploys today and keeps the payload sane', () => {
 		expect(s.days[13].deploys).toBeGreaterThan(850);
 		expect(s.days[13].deploys).toBeLessThan(1250);
-		for (const d of s.days.slice(0, 13).filter((x) => isWeekday(x.date))) expect(d.deploys).toBeGreaterThan(600);
+		for (const d of s.days.slice(0, 13).filter((x) => isWeekday(x.date))) expect(d.deploys).toBeGreaterThan(s.days[13].deploys * 0.7);
 		expect(JSON.stringify(all).length).toBeLessThan(3_000_000);
 	});
 	afterAll(() => { stress(false); filmApp(false); overviewFilm(false); autoRollback(false); resetDemoState(); });

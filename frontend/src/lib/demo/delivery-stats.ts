@@ -17,11 +17,17 @@
  *    byEnv         the same counts per tier of the rollout's `metadata.labels.environment` (prod-eu-west and prod-us-east both count as prod)
  *  Because it is a count of the served history, it cannot contradict /activity's "Deploys" for the same window.
  *
- *  EARLIER DAYS are SEEDED, deterministic (the date string is the seed), because the fixtures hold only a day or two of history.
- *    deploys       perPlace(N) * N * weekday factor (Sat 0.3, Sun 0.25, Fri 0.85) * jitter 0.85..1.15, N = rollouts served.
- *                  perPlace grows with the estate: 0.5 up to 150 places (the demo fleet, 30-80 a day) to 1.3 at 770 (stress, about 1,000)
- *    failed        3-8% of deploys; rolledBack 30% of failed; lead 35-85 min (null on weekends); recover 12-42 min (null with no failure)
- *    byEnv         deploys split dev 45% / staging 30% / prod 25% (test 30, others 20, renormalised over the envs present); failed likewise
+ *  EARLIER DAYS are SEEDED, deterministic (the date string is the seed), around the SAME pace as today's real count, so the bars
+ *  and the "today" figure never contradict each other. pace = today's deploys / elapsed fraction of the day (clamped to 0.25..1, so
+ *  a count taken at 01:00 is not multiplied by 24).
+ *    deploys       pace * jitter 0.85..1.15 on a weekday, pace * 0.30..0.40 on a weekend day
+ *    failed        2-6% of deploys; rolledBack 30% of failed; lead 35-85 min (null on weekends); recover 12-42 min (null with no failure)
+ *    byEnv         deploys split by TODAY'S per-tier shares (the weights fall back to dev 45 / staging 30 / prod 25 when today has none), so the
+ *                  per-env bars keep the same proportions as today; failed split likewise
+ *  perPlace(N) below is only the fallback pace for an estate with no deploys today at all.
+ *
+ *  TIERS: only dev, test, staging and prod appear in `envs` and `byEnv`. A rollout whose environment label matches none of them
+ *  ('other') is FOLDED INTO staging (the tier tierOf ranks just below it), never shown as a tier of its own; the doc and the counts agree.
  */
 
 export type DeliveryEnvDay = { deploys: number; failed: number };
@@ -39,6 +45,7 @@ export type DeliveryStats = { now: string; envs: string[]; days: DeliveryDay[] }
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const TIER_ORDER = ['dev', 'test', 'staging', 'prod'];
+const FOLD_INTO = 'staging';
 const WEIGHT: Record<string, number> = { dev: 0.45, test: 0.3, staging: 0.3, prod: 0.25 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -80,7 +87,7 @@ const median = (xs: number[]): number | null => {
 /** the tier of a rollout's environment label: `prod-eu-west` and `production` fold to `prod`, so `envs` stays the short tier list */
 const envOf = (r: Obj): string => {
 	const e = String(r.metadata?.labels?.environment ?? 'other').toLowerCase();
-	return TIER_ORDER.find((t) => e === t || e.startsWith(t + '-') || (t === 'prod' && e.startsWith('prod'))) ?? 'other';
+	return TIER_ORDER.find((t) => e === t || e.startsWith(t + '-') || (t === 'prod' && e.startsWith('prod'))) ?? FOLD_INTO;
 };
 const isRollback = (h: Obj): boolean => h.deployKind === 'AutoRollback' || h.deployKind === 'Rollback' || h.rollbackOf != null;
 
@@ -129,20 +136,19 @@ function countToday(rollouts: Obj[], now: Date, envs: string[]): DeliveryDay {
 	return { date: dateKey(now), deploys, failed, rolledBack, leadMinutes: round(median(lead)), recoverMinutes: round(median(recover)), byEnv };
 }
 
-/** one SEEDED earlier day */
-function seededDay(date: Date, places: number, envs: string[]): DeliveryDay {
+/** one SEEDED earlier day, around `pace` (today's projected full-day deploys), split like today (`shares`) */
+function seededDay(date: Date, pace: number, envs: string[], shares: number[]): DeliveryDay {
 	const key = dateKey(date);
 	const rnd = mulberry32(hash(key));
 	const dow = date.getDay();
-	const wf = dow === 6 ? 0.3 : dow === 0 ? 0.25 : dow === 5 ? 0.85 : 1;
-	const deploys = Math.round(places * perPlace(places) * wf * (0.85 + 0.3 * rnd()));
-	const failed = Math.round(deploys * (0.03 + 0.05 * rnd()));
+	const weekend = dow === 6 || dow === 0;
+	const deploys = Math.round(pace * (weekend ? 0.3 + 0.1 * rnd() : 0.85 + 0.3 * rnd()));
+	const failed = Math.round(deploys * (0.02 + 0.04 * rnd()));
 	const rolledBack = Math.round(failed * 0.3);
-	const lead = dow === 0 || dow === 6 ? (rnd(), null) : Math.round(35 + 50 * rnd());
+	const lead = weekend ? (rnd(), null) : Math.round(35 + 50 * rnd());
 	const rec = failed > 0 ? Math.round(12 + 30 * rnd()) : (rnd(), null);
-	const w = envs.map((e) => WEIGHT[e] ?? 0.2);
-	const d = apportion(deploys, w);
-	const f = apportion(failed, w);
+	const d = apportion(deploys, shares);
+	const f = apportion(failed, shares);
 	return { date: key, deploys, failed, rolledBack, leadMinutes: lead, recoverMinutes: rec, byEnv: Object.fromEntries(envs.map((e, i) => [e, { deploys: d[i], failed: Math.min(f[i], d[i]) }])) };
 }
 
@@ -150,14 +156,21 @@ function seededDay(date: Date, places: number, envs: string[]): DeliveryDay {
 export function computeDeliveryStats(rollouts: Obj[], now: Date, days = 14): DeliveryStats {
 	const n = Math.min(60, Math.max(1, Math.floor(days) || 14));
 	const envs = envsOf(rollouts);
+	const today = countToday(rollouts, now, envs);
+	const start = new Date(now);
+	start.setHours(0, 0, 0, 0);
+	const frac = Math.min(1, Math.max(0.25, (now.getTime() - start.getTime()) / 86_400_000));
+	const pace = today.deploys > 0 ? today.deploys / frac : rollouts.length * perPlace(rollouts.length);
+	const todayShares = envs.map((e) => today.byEnv[e].deploys);
+	const shares = todayShares.some((x) => x > 0) ? todayShares : envs.map((e) => WEIGHT[e] ?? 0.2);
 	const out: DeliveryDay[] = [];
 	for (let k = n - 1; k >= 1; k--) {
 		const d = new Date(now);
 		d.setHours(12, 0, 0, 0);
 		d.setDate(d.getDate() - k);
-		out.push(seededDay(d, rollouts.length, envs));
+		out.push(seededDay(d, pace, envs, shares));
 	}
-	out.push(countToday(rollouts, now, envs));
+	out.push(today);
 	return { now: now.toISOString(), envs, days: out };
 }
 

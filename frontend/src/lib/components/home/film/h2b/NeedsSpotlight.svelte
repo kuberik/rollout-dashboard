@@ -64,7 +64,7 @@
 	.sp-build { flex: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 20px; font-weight: 500; color: var(--k-fg-muted); }
 	.sp-slash { flex: none; font-size: 20px; color: var(--k-fg-disabled); }
 	.sp-change { min-width: 0; font-size: 16px; font-weight: 500; color: var(--k-fg-muted); }
-	.sp-mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; color: var(--k-fg-subtle); }
+	.sp-mono { margin-right: 6px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; color: var(--k-fg-subtle); }
 	.sp-who { flex: none; font-size: 12px; color: var(--k-fg-subtle); }
 	.sp-act { margin-left: auto; display: inline-flex; gap: 8px; flex: none; }
 	.sp-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-left: 44px; }

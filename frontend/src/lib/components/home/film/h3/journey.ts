@@ -17,6 +17,7 @@ import type { BeadState } from '$lib/view-models/bead';
 
 export type JourneyStop = { id: string; label: string; kind: 'done' | 'here' | 'next'; mark: Mark; at: number | null; tier: string | null };
 export type Journey = {
+	/** the change's key (the same as its Your changes row's key), so Home can leave it out of that list when both show */
 	key: string; app: string; ref: string; title: string; href: string; stops: JourneyStop[];
 	/** hops[i] joins stops[i] and stops[i+1]: "+6m" or null when an end has no time */
 	hops: (string | null)[]; track: Track;

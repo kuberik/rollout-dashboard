@@ -53,11 +53,11 @@
 	.cj-title { min-width: 0; font-size: 14px; font-weight: 500; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.cj-ref { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; color: var(--k-fg-subtle); white-space: nowrap; }
 	.cj-calm { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); }
-	.cj-track { display: flex; align-items: flex-start; margin: 0; padding: 0; list-style: none; }
+	.cj-track { display: flex; align-items: flex-start; justify-content: flex-start; margin: 0; padding: 0; list-style: none; }
 	.cj-stop { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: none; }
 	.cj-at { font-size: 12px; font-weight: 500; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; min-height: 16px; padding-left: 2px; }
 	/* the connector: StopTrack's 1px hairline (28 tall box, line at its middle) grown to hold the hop label above the line */
-	.cj-join { position: relative; flex: 1 1 32px; min-width: 40px; height: 28px; }
+	.cj-join { position: relative; flex: 1 1 32px; min-width: 40px; max-width: 160px; height: 28px; }
 	.cj-join::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--k-line); }
 	.cj-join--done::after { background: var(--k-line-strong); }
 	.cj-hop { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-size: 11px; font-weight: 500; line-height: 13px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }

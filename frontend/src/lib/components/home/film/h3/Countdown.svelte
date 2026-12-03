@@ -14,15 +14,14 @@
 		const id = setInterval(() => { t = NOW.getTime(); }, 1000);
 		return () => clearInterval(id);
 	});
-	const p2 = (n: number) => String(n).padStart(2, '0');
-	/** 42:07 under an hour, 3:05:09 under a day, 2d 4h beyond */
+	/** "in 2m 56s" under an hour, "in 1h 12m" under a day, "in 2d 4h" beyond */
 	export function clock(ms: number): string {
 		const s = Math.floor(Math.max(0, ms) / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-		if (d > 0) return `${d}d ${h}h`;
-		return h > 0 ? `${h}:${p2(m)}:${p2(s % 60)}` : `${p2(m)}:${p2(s % 60)}`;
+		if (d > 0) return `in ${d}d ${h}h`;
+		return h > 0 ? `in ${h}h ${m}m` : m > 0 ? `in ${m}m ${s % 60}s` : `in ${s % 60}s`;
 	}
 	const left = $derived(dir === 'down' ? at - t : t - at);
-	const text = $derived(dir === 'down' && left <= 0 ? done : clock(left));
+	const text = $derived(dir === 'down' && left <= 0 ? done : dir === 'down' ? clock(left) : clock(left).replace(/^in /, ''));
 </script>
 
 <span class="cd" data-countdown={dir}>{text}</span>

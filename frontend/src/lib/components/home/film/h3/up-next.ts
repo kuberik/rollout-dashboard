@@ -4,28 +4,28 @@
  *   window    a RolloutSchedule's status.nextTransition (source().schedules) for a place whose gate it manages and that holds builds
  *   wave      a place whose predecessor wave is baking: it starts when that bake ends
  *   bake      a place checking its build: the bake ends at bakeStartTime + bakeTime (+ time the clock was held)
- *   approval  an approval waiting on the viewer (F.needs): counts UP from waitClock
+ * Time-driven only: approvals are the queue's job (Needs you), and any app that has an ask is left out (say each fact once).
  * The pure cores (`windowEvents`, `waveEvents`, `bakeEnd`, `orderUpNext`, `capUpNext`) take plain data and are unit-tested; `collectUpNext`
  * only gathers the plain data from the live source. "Now" is NOW (home-data.ts), the clock every Home age counts from.
  */
 import { NOW, source } from '$lib/components/home/sketch/home-data';
-import { rollouts, candidateBuilds, waveInfoOfHref, type HomeState } from '$lib/components/new/data';
+import { rollouts, candidateBuilds, placeHolds, type HomeState } from '$lib/components/new/data';
 import { findRolloutByPath } from '$lib/rollout-identity';
 import { parseGoDuration } from '$lib/utils';
 import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { prettyNameOf } from '$lib/view-models/gate-name';
 import type { Mark, HomeFilm } from '../home-film';
 
-export type UpNextKind = 'window' | 'wave' | 'bake' | 'approval';
+export type UpNextKind = 'window' | 'wave' | 'bake';
 export type UpNextItem = {
 	key: string; kind: UpNextKind; app: string; tier: string; href: string;
 	/** the event word (13 muted) */ word: string;
 	/** a window's name (title only) */ name: string | null;
-	/** ms: when it happens (down) or since when it waits (up) */ at: number; dir: 'down' | 'up';
+	/** ms: when it happens (down) or since when it waits (up) */ at: number; dir: 'down';
 	mark: Mark;
 	/** window: builds held behind it, only when counted */ held: number | null;
 };
-export const WORD: Record<UpNextKind, string> = { window: 'Window opens', wave: 'Next wave', bake: 'Bake ends', approval: 'Approval waiting' };
+export const WORD: Record<UpNextKind, string> = { window: 'Window opens', wave: 'Next wave', bake: 'Bake ends' };
 
 type Sched = { metadata?: { name?: string; namespace?: string; annotations?: Record<string, string> }; spec?: { action?: 'Allow' | 'Deny' }; status?: { active?: boolean; nextTransition?: string; managedGates?: string[] } };
 export type SchedulesIn = ReadonlyMap<string, { rolloutSchedules?: { items?: Sched[] } | null; clusterRolloutSchedules?: { items?: Sched[] } | null }> | null | undefined;
@@ -43,7 +43,8 @@ export function windowEvents(schedules: SchedulesIn, places: PlaceIn[], now: num
 		if (!blocking(s) || !Number.isFinite(at) || at <= now) continue;
 		const managed = new Set(s.status?.managedGates ?? []);
 		for (const p of places) {
-			const hit = p.gates.some((g) => g.passing !== true && (s.metadata?.namespace === p.ns ? managed.has(g.name) : managed.has(`${p.ns}/${g.name}`)));
+			/* a RolloutSchedule lists gate names and only counts in its own namespace; a ClusterRolloutSchedule lists plain names or `namespace/name` */
+			const hit = p.gates.some((g) => g.passing !== true && (managed.has(`${p.ns}/${g.name}`) || (managed.has(g.name) && (!s.metadata?.namespace || s.metadata.namespace === p.ns))));
 			if (!hit) continue;
 			const key = `window|${p.app}|${p.tier}`, prev = out.get(key);
 			if (prev && prev.at <= at) continue;
@@ -84,14 +85,9 @@ export function waveEvents(places: WaveIn[]): UpNextItem[] {
 	return out;
 }
 
-export type ApprovalIn = { key: string; app: string; tier: string; href: string; since: string | null };
-export function approvalEvents(needs: ApprovalIn[]): UpNextItem[] {
-	return needs.filter((n) => n.since && Number.isFinite(Date.parse(n.since))).map((n) => ({ key: `approval|${n.key}`, kind: 'approval' as const, app: n.app, tier: n.tier, href: n.href, word: WORD.approval, name: null, at: Date.parse(n.since!), dir: 'up' as const, mark: 'approval-yours' as const, held: null }));
-}
-
-/** soonest first; approvals last, the longest wait first */
+/** soonest first */
 export function orderUpNext(items: UpNextItem[]): UpNextItem[] {
-	return [...items].sort((a, b) => (a.dir === b.dir ? a.at - b.at : a.dir === 'down' ? -1 : 1));
+	return [...items].sort((a, b) => a.at - b.at);
 }
 export function capUpNext(items: UpNextItem[], cap: number): { rows: UpNextItem[]; more: number } {
 	return { rows: items.slice(0, cap), more: Math.max(0, items.length - cap) };
@@ -100,7 +96,7 @@ export function capUpNext(items: UpNextItem[], cap: number): { rows: UpNextItem[
 /** the live gather: plain data out of the source, then the pure cores. */
 export function collectUpNext(hs: HomeState, F: Pick<HomeFilm, 'needs'>, cap = 4): { rows: UpNextItem[]; more: number } {
 	const now = NOW.getTime();
-	const raws = source().rollouts as unknown as { metadata: { name: string; namespace: string }; spec?: { bakeTime?: string; minBakeTime?: string; wave?: number }; status?: { history?: never[]; gates?: { name: string; passing?: boolean }[] } }[];
+	const raws = source().rollouts as unknown as { metadata: { name: string; namespace: string }; spec?: { bakeTime?: string; minBakeTime?: string }; status?: { history?: never[]; gates?: { name: string; passing?: boolean }[] } }[];
 	const rows = rollouts(hs).rows;
 	const rawOf = (href: string) => (findRolloutByPath(raws as never, href) ?? null) as (typeof raws)[number] | null;
 	const baking = (href: string): number | null => { const r = rawOf(href); const h = r?.status?.history?.[0]; return bakeEnd(h, r?.spec?.bakeTime ?? r?.spec?.minBakeTime, now); };
@@ -109,9 +105,17 @@ export function collectUpNext(hs: HomeState, F: Pick<HomeFilm, 'needs'>, cap = 4
 		const raw = rawOf(r.href);
 		return { app: r.app, tier: r.tier, href: r.href, ns: raw?.metadata.namespace ?? '', gates: raw?.status?.gates ?? [], held: candidateBuilds({ app: r.app, href: r.href }).length };
 	});
-	const bakes: BakeIn[] = rows.filter((r) => r.state === 'checking').map((r) => ({ app: r.app, tier: r.tier, href: r.href, end: baking(r.href) }));
-	const waves: WaveIn[] = rows.map((r) => ({ app: r.app, tier: r.tier, href: r.href, wave: waveInfoOfHref(r.href)?.wave ?? null, waiting: r.group === 'held' || r.group === 'approval', bakeEnd: r.state === 'checking' ? baking(r.href) : null }));
-	const approvals: ApprovalIn[] = F.needs.filter((n) => !n.failed).map((n) => ({ key: n.key, app: n.app, tier: n.tier, href: n.href, since: n.ageAt }));
+	const checking = rows.filter((r) => r.state === 'checking');
+	const bakes: BakeIn[] = checking.map((r) => ({ app: r.app, tier: r.tier, href: r.href, end: baking(r.href) }));
+	/* a waiting wave place is not a roster row (it rests on an older build behind a promotion gate), so it comes from the app's own places: placeHolds */
+	const waves: WaveIn[] = [...new Set(checking.map((r) => r.app))].flatMap((app) => placeHolds(app, hs).map((p) => ({
+		app, tier: p.tier, href: p.href, wave: p.wave?.wave ?? null, waiting: p.holdReason !== null || p.heldBuilds.length > 0, bakeEnd: p.state === 'checking' ? baking(p.href) : null
+	})));
 
-	return capUpNext(orderUpNext([...windowEvents(source().schedules, places, now), ...waveEvents(waves), ...bakeEvents(bakes), ...approvalEvents(approvals)]), cap);
+	const asked = new Set(F.needs.map((n) => n.app));
+	const waveEv = waveEvents(waves);
+	/* a bake whose end is exactly when the next wave starts is that wave's row (one fact once) */
+	const bakeEv = bakeEvents(bakes).filter((b) => !waveEv.some((w) => w.app === b.app && w.at === b.at));
+	const all = [...windowEvents(source().schedules, places, now), ...waveEv, ...bakeEv].filter((e) => !asked.has(e.app));
+	return capUpNext(orderUpNext(all), cap);
 }

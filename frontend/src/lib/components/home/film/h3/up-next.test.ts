@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { windowEvents, waveEvents, bakeEvents, bakeEnd, approvalEvents, orderUpNext, capUpNext, type UpNextItem } from './up-next';
+import { windowEvents, waveEvents, bakeEvents, bakeEnd, orderUpNext, capUpNext, type UpNextItem } from './up-next';
 
 const NOW = Date.parse('2026-12-03T10:00:00Z');
 const sched = (o: Partial<{ action: 'Allow' | 'Deny'; active: boolean; next: string; gates: string[]; ns: string }> = {}) => new Map([['', { rolloutSchedules: { items: [{ metadata: { name: 'biz', namespace: o.ns ?? 'prod-ns', annotations: { 'gate.kuberik.com/pretty-name': 'Business hours' } }, spec: { action: o.action ?? 'Allow' }, status: { active: o.active ?? false, nextTransition: o.next ?? '2026-12-03T12:00:00Z', managedGates: o.gates ?? ['biz-gate'] } }] } }]]);
@@ -16,6 +16,10 @@ describe('windowEvents', () => {
 		expect(windowEvents(sched({ next: '2026-12-03T09:00:00Z' }), [place], NOW)).toEqual([]);
 		expect(windowEvents(sched({ gates: ['other'] }), [place], NOW)).toEqual([]);
 		expect(windowEvents(null, [place], NOW)).toEqual([]);
+	});
+	it('a ClusterRolloutSchedule lists plain gate names', () => {
+		const m = new Map([['', { clusterRolloutSchedules: { items: [{ metadata: { name: 'bh' }, spec: { action: 'Allow' as const }, status: { active: false, nextTransition: '2026-12-03T12:00:00Z', managedGates: ['biz-gate'] } }] } }]]);
+		expect(windowEvents(m, [place], NOW)).toHaveLength(1);
 	});
 	it('a Deny window that is active clears at its transition', () => expect(windowEvents(sched({ action: 'Deny', active: true }), [place], NOW)).toHaveLength(1));
 });
@@ -48,15 +52,10 @@ describe('waveEvents', () => {
 });
 
 describe('order and cap', () => {
-	const it_ = (kind: UpNextItem['kind'], at: number, dir: 'down' | 'up'): UpNextItem => ({ key: kind + at, kind, app: 'a', tier: 'dev', href: '', word: '', name: null, at, dir, mark: 'done', held: null });
-	it('soonest first, approvals last with the longest wait first', () => {
-		const o = orderUpNext([it_('approval', 500, 'up'), it_('bake', 900, 'down'), it_('approval', 100, 'up'), it_('window', 300, 'down')]);
-		expect(o.map((x) => x.key)).toEqual(['window300', 'bake900', 'approval100', 'approval500']);
+	const it_ = (kind: UpNextItem['kind'], at: number, dir: 'down'): UpNextItem => ({ key: kind + at, kind, app: 'a', tier: 'dev', href: '', word: '', name: null, at, dir, mark: 'done', held: null });
+	it('soonest first', () => {
+		const o = orderUpNext([it_('bake', 900, 'down'), it_('window', 300, 'down'), it_('wave', 500, 'down')]);
+		expect(o.map((x) => x.key)).toEqual(['window300', 'wave500', 'bake900']);
 	});
 	it('caps and counts the rest', () => expect(capUpNext(Array.from({ length: 7 }, (_, i) => it_('bake', i, 'down')), 4)).toMatchObject({ more: 3 }));
-	it('approval events count up from waitClock and skip unknown clocks', () => {
-		const e = approvalEvents([{ key: 'k', app: 'a', tier: 'prod', href: 'h', since: '2026-12-03T09:00:00Z' }, { key: 'j', app: 'a', tier: 'prod', href: 'h', since: null }]);
-		expect(e).toHaveLength(1);
-		expect(e[0].dir).toBe('up');
-	});
 });
