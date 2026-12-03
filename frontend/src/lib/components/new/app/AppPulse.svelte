@@ -27,7 +27,7 @@
 	{#snippet rollup()}{/snippet}
 	<dl class="divide-y divide-line-subtle" data-app-record>
 		{#each [['Deploys', String(sum.deploys)], ['Failed', String(sum.failed)], ['Rolled back', String(sum.rolledBack)], ['Last failure', lastFailureAgo ?? 'None']] as [k, v] (k)}
-			<div class="flex h-10 items-center justify-between gap-3 px-4"><dt class="t-ui-sm text-fg-muted">{k}</dt><dd class="t-ui-sm tabular-nums text-fg">{v}</dd></div>
+			<div class="rec-row flex h-10 items-center gap-3 px-4"><dt class="t-ui-sm text-fg-muted">{k}</dt><dd class="t-ui-sm tabular-nums text-fg">{v}</dd></div>
 		{/each}
 	</dl>
 </Card>
@@ -46,3 +46,9 @@
 />
 {/if}
 {/if}
+
+<style>
+	/* app-page-film AD r2: a label and its value stay together at every width (the side column is 2fr: ~900px at 2560); the label track is the
+	   widest label's, so the values line up in one column right of it */
+	.rec-row { display: grid; grid-template-columns: 96px max-content; }
+</style>

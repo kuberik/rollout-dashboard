@@ -459,7 +459,7 @@
 			{#if built && lane && !pipeline}
 				<div class="app-strip flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1" data-app-strip>
 					<div class="min-w-0 basis-full sm:flex-1 sm:basis-0" use:lagFit><PromotionLane {lane} {calm} words yours={!!stateRow?.needsYou} youCan={(n) => { const p = places.find((x) => x.href === hrefFor(n)); return !!p && !!rowFor(p).needsYou; }} mutedRest {hrefFor} {current} sites reserve recovered={(n) => failureRecovered(hrefFor(n))} failedSince={(n) => failureSinceAt(hrefFor(n))} /></div>
-					<a href={href('/environments')} class="nav-link t-ui-sm shrink-0 !py-0 max-sm:mt-1 max-sm:min-h-11 max-sm:items-center sm:max-xl:hidden">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
+					<a href={href('/environments')} class="nav-link t-ui-sm shrink-0 !py-0 max-sm:mt-1 max-sm:min-h-11 max-sm:items-center sm:max-xl:hidden {film ? 'max-sm:hidden' : ''}">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
 				</div>
 			{/if}
 		</header>
@@ -496,7 +496,8 @@
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
 					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
 					{#if film || deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
-					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={film ? 3 : 6} {film} />
+					<!-- ?opt=film (AD r2, REMOVAL: needs Luka's OK): no Recent activity. Its rows repeated the ledger and the banner, and per-deploy history is /activity's (FILM-BAR §5c); the record card keeps the week as counts -->
+					{#if !film}<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} />{/if}
 				</aside>
 			</div></div>
 			{/if}

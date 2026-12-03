@@ -57,6 +57,8 @@
 	.pl { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; column-gap: 6px; align-items: center; min-height: 44px; padding-block: 2px; padding-left: 32px; padding-right: 14px; }
 	.pl-mid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 2px; min-width: 0; }
 	.pl-word { white-space: normal; overflow: visible; text-overflow: clip; text-align: right; }
+	/* ?opt=film (AD r1, 390): every row one line; the word never wraps (the chip track gives way first) */
+	.pl.film .pl-word { white-space: nowrap; }
 	/* the note exists only where the place's tab disagrees with its build row: a phone reads it on its own line under the state word */
 	.pl-note { grid-column: 1 / -1; white-space: normal; text-align: right; }
 	.pl-note:empty { display: none; }
