@@ -936,6 +936,46 @@ lib/components/new/data.ts	code	Waiting on a dependency
 lib/components/new/data.ts	code	waits on approval
 lib/components/new/env/EnvPage.svelte	text	… healthy
 lib/components/new/env/EnvPage.svelte	text	Nothing runs here yet.
+lib/components/new/env/EnvsFilmCards.svelte	text	… healthy
+lib/components/new/env/EnvsFilmCards.svelte	text	+ … more
+lib/components/new/env/EnvsFilmCards.svelte	text	No environments yet
+lib/components/new/env/EnvsFilmCards.svelte	text	Nothing needs a look
+lib/components/new/env/EnvsFilmCards.svelte	text	Wave …
+lib/components/new/env/EnvsFilmLine.svelte	text	A rollout deployed to an environment shows up here.
+lib/components/new/env/EnvsFilmLine.svelte	title	Also: …{pc.more.length ? ` · also in $…` : ''}
+lib/components/new/env/EnvsFilmLine.svelte	title	Needs a look
+lib/components/new/env/EnvsFilmLine.svelte	text	No environments yet
+lib/components/new/env/EnvsFilmLine.svelte	text	Nothing needs a look
+lib/components/new/env/EnvsFilmLine.svelte	title	The build held back
+lib/components/new/env/EnvsFilmLine.svelte	text	Wave …
+lib/components/new/env/EnvsFilmMatrix.svelte	text	… healthy
+lib/components/new/env/EnvsFilmMatrix.svelte	code	minmax(0,2fr) repeat(…, minmax(0,1fr)) minmax(0,3fr)
+lib/components/new/env/EnvsFilmMatrix.svelte	title	Needs a look
+lib/components/new/env/EnvsFilmMatrix.svelte	text	No environments yet
+lib/components/new/env/EnvsFilmMatrix.svelte	text	Nothing needs a look
+lib/components/new/env/EnvsFilmMatrix.svelte	aria-label	Nothing runs here
+lib/components/new/env/EnvsFilmMatrix.svelte	aria-label	Open …
+lib/components/new/env/EnvsFilmMatrix.svelte	text	Wave …
+lib/components/new/env/film-model.ts	code	… · wave …
+lib/components/new/env/film2-model.ts	code	…${wave ?
+lib/components/new/env/film3-model.ts	code	… wave …
+lib/components/new/env/film3-model.ts	code	No apps
+lib/components/new/env/main/environments-page.ts	code	… · ${heldBy(
+lib/components/new/env/main/environments-page.ts	code	… for you
+lib/components/new/env/main/environments-page.ts	code	… healthy
+lib/components/new/env/main/environments-page.ts	code	…: …, … …, … …, … …, … healthy
+lib/components/new/env/main/environments-page.ts	code	)} (failed the bake)
+lib/components/new/env/main/environments-page.ts	code	All … healthy
+lib/components/new/env/main/environments-page.ts	code	in progress
+lib/components/new/env/main/environments-page.ts	code	Waits for …
+lib/components/new/env/main/EnvironmentsMain.svelte	title	Arrived in prod
+lib/components/new/env/main/EnvironmentsMain.svelte	text	Environments appear here as soon as a rollout is deployed to one.
+lib/components/new/env/main/EnvironmentsMain.svelte	text	No environments yet
+lib/components/new/env/main/EnvTile.svelte	text	… arriving
+lib/components/new/env/main/EnvTile.svelte	text	… healthy
+lib/components/new/env/main/EnvTile.svelte	text	Last deploy
+lib/components/new/env/main/EnvTile.svelte	text	No deploys yet
+lib/components/new/env/main/EnvTile.svelte	text	Nothing arriving
 lib/components/new/env/pipeline.ts	code	: tier}
 lib/components/new/env/pipeline.ts	code	… healthy
 lib/components/new/env/pipeline.ts	code	… held

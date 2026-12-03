@@ -21,8 +21,16 @@
 	import EnvAppRow from './env/EnvAppRow.svelte';
 	import { environmentsPipeline, capLook, rowCaps, LOOK_CAP } from './env/pipeline';
 	import type { PageProps } from './pages';
+	import { page } from '$app/state';
+	import EnvsFilmLine from './env/EnvsFilmLine.svelte';
+	import EnvsFilmMatrix from './env/EnvsFilmMatrix.svelte';
+	import EnvsFilmCards from './env/EnvsFilmCards.svelte';
+	import EnvironmentsMain from './env/main/EnvironmentsMain.svelte';
 
 	let { state: hs }: PageProps = $props();
+	/** exp/envs-film: the film-bar options behind ?opt=film (the stage line + one list, the lead after AD r1), film2 (the matrix), film3 (stage cards),
+	    and main's page (truth fixes only) behind ?opt=main; the default is unchanged */
+	const opt = $derived(page.url.searchParams.get('opt'));
 	const P = $derived(environmentsPipeline(hs));
 	const INK = { danger: 'text-danger', held: 'text-held' } as const;
 	const MIN = 180, NODE = 136, GAP = 24;
@@ -58,6 +66,11 @@
 	let open = $state<Record<string, boolean>>({});
 </script>
 
+{#if opt === 'film'}<EnvsFilmLine state={hs} />
+{:else if opt === 'film2'}<EnvsFilmMatrix state={hs} />
+{:else if opt === 'film3'}<EnvsFilmCards state={hs} />
+{:else if opt === 'main'}<EnvironmentsMain state={hs} />
+{:else}
 <div class="w-full px-4 py-6 sm:px-6" data-environments-page>
 	<h1 class="sr-only">Environments</h1>
 	{#if P.empty}
@@ -133,6 +146,7 @@
 		</Card>
 	{/if}
 </div>
+{/if}
 
 <style>
 	.pl-roll { color: inherit; }
