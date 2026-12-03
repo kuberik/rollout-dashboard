@@ -50,6 +50,8 @@ export type WhyColumn = {
 	healthy: number;
 	/** places in `lookAll` that are not merely the healthy single place */
 	needLook: number;
+	/** places that need a PERSON: failing, held or rolled back (deploying / checking places are moving on their own and are not counted) */
+	attn: number;
 	/** no place needs a look: the connector out of the column draws green */
 	clean: boolean;
 };
@@ -80,7 +82,7 @@ export type WhyEnv = {
 	/** the canvas columns: one, or one per wave of Prod */
 	columns: WhyColumn[];
 	/** place basis (an app is counted once per place it runs in), the SAME basis as every tile: the sum of the tiles' counts is the env's count */
-	counts: { failing: number; held: number; rolledBack: number; moving: number; needLook: number };
+	counts: { failing: number; held: number; rolledBack: number; moving: number; needLook: number; attn: number };
 	total: number; tallies: Tally[]; mark: StageMark | null;
 	entry: Entry;
 	waiting: Waiting[];
@@ -91,6 +93,7 @@ const worstMark = (ls: readonly AppLine[]): StageMark | null => { const w = [...
 const LOOK_RANK = ['failing', 'held', 'moving', 'healthy'];
 const rankOf = (a: AppLine, b: AppLine) => LOOK_RANK.indexOf(a.look) - LOOK_RANK.indexOf(b.look);
 
+const isAttn = (p: WhyPlace) => p.parts.failing + p.parts.held + p.parts.rolledBack > 0;
 const isLook = (p: WhyPlace) => p.parts.failing + p.parts.held + p.parts.rolledBack + p.parts.moving > 0;
 /** worst first: failing, then held / rolled back, then moving; the bigger count first, then by name */
 const placeRank = (p: WhyPlace) => (p.parts.failing ? 0 : p.parts.held || p.parts.rolledBack ? 1 : 2);
@@ -101,7 +104,7 @@ export function columnOf(tier: TierKey, wave: number | null, ps: WhyPlace[], cap
 	return {
 		key: wave ? `${tier}-w${wave}` : tier, tier, wave, total: ps.length, lookAll, look: lookAll.slice(0, cap), more: Math.max(0, lookAll.length - cap),
 		healthy: ps.filter((p) => !isLook(p)).length - (solo && !isLook(ps[0]) ? 1 : 0),
-		needLook: ps.filter(isLook).length, clean: !ps.some(isLook)
+		needLook: ps.filter(isLook).length, attn: ps.filter(isAttn).length, clean: !ps.some(isLook)
 	};
 }
 
@@ -197,7 +200,9 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 			const oldestHere = a.places.map((p) => p.deployedBuild).sort((x, y) => idx(order, x) - idx(order, y))[0] ?? null;
 			if (idx(order, newestBefore) <= idx(order, oldestHere)) continue;
 			const l = appLine(a.app, a.places, causes, a.all);
-			waiting.push({ app: a.app, from: newestBefore, to: oldestHere, cause: l.look === 'held' || l.look === 'failing' ? (l.cause ?? l.word) : l.look === 'moving' ? l.word : null, href: l.href, mark: l.look === 'healthy' ? 'passed' : MARK_OF[l.key], rolledBack: l.key === 'rolledBack' });
+			/* a waiting app with no other cause while this env's window is closed is held BY the window ("Held", the pause mark); window open: "Next in line" */
+			const cause0 = l.look === 'held' || l.look === 'failing' ? (l.cause ?? l.word) : l.look === 'moving' ? l.word : closed ? 'Held' : null;
+			waiting.push({ app: a.app, from: newestBefore, to: oldestHere, cause: cause0, href: l.href, mark: cause0 === 'Held' ? 'held' : l.look === 'healthy' ? 'passed' : MARK_OF[l.key], rolledBack: l.key === 'rolledBack' });
 		}
 		waiting.sort((x, y) => Number(!x.cause) - Number(!y.cause) || x.app.localeCompare(y.app));
 		/* SETUP: the rules guarding this env, each once */
@@ -212,7 +217,7 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 		}
 		const columns = waves.length > 1 ? waves.map((w) => columnOf(tier, w.wave, w.places)) : [columnOf(tier, null, places)];
 		const sum = (f: (p: WhyPlace) => number) => places.reduce((n, p) => n + f(p), 0);
-		const counts = { failing: sum((p) => p.parts.failing), held: sum((p) => p.parts.held), rolledBack: sum((p) => p.parts.rolledBack), moving: sum((p) => p.parts.moving), needLook: columns.reduce((n, c) => n + c.needLook, 0) };
+		const counts = { failing: sum((p) => p.parts.failing), held: sum((p) => p.parts.held), rolledBack: sum((p) => p.parts.rolledBack), moving: sum((p) => p.parts.moving), needLook: columns.reduce((n, c) => n + c.needLook, 0), attn: columns.reduce((n, c) => n + c.attn, 0) };
 		return {
 			tier, title: TIER_NAME[tier] ?? tier, href: `/envs/${tier}`, prev, places, waves, columns, counts,
 			total: lines.length, tallies: tallies(lines), mark: worstMark(lines), entry, waiting,

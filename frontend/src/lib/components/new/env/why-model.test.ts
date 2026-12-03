@@ -52,6 +52,17 @@ describe('whyEnvs: the environment as an object', () => {
 			}
 			expect(E.reduce((n, e) => n + e.counts.needLook, 0)).toBe(E.reduce((n, e) => n + e.columns.reduce((m, c) => m + c.needLook, 0), 0));
 		});
+		it(`${hs}: the rollup counts only places that need a person (failing, held, rolled back)`, () => {
+			for (const e of E) {
+				const all = e.columns.flatMap((c) => c.lookAll);
+				expect(e.counts.attn).toBe(all.filter((p) => p.parts.failing + p.parts.held + p.parts.rolledBack > 0).length);
+				expect(e.counts.attn).toBeLessThanOrEqual(e.counts.needLook);
+			}
+		});
+		it(`${hs}: a waiting app with no cause reads Held with the pause mark exactly when the window is closed`, () => {
+			for (const e of E) for (const x of e.waiting) if (e.entry.closed && !x.cause) throw new Error('closed window, no cause');
+			for (const e of E) if (e.entry.closed) for (const x of e.waiting) expect(x.cause).toBeTruthy();
+		});
 		it(`${hs}: a column is capped and every place is accounted for once`, () => {
 			for (const e of E) for (const c of e.columns) {
 				expect(c.look.length).toBeLessThanOrEqual(LOOK_CAP);

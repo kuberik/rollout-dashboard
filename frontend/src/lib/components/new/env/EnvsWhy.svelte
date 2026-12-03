@@ -11,45 +11,64 @@
 	 * the env tag the shared Chip at its normal size); tiles fluid 150 to 220, connectors fluid (the gap tracks), so wide screens spread the columns and never grow a size. "N waiting" is the env-strip pill ON the connector. Nothing new is drawn: the tile, the
 	 * StatusMark, the rollback mark (StageTallies' own-rb), the env chip, the connector, the dotted canvas.
 	 * The operator's questions, left to right = the flow: what needs a look in each env (tiles), can it take a deploy (the line under the env
-	 * chip), what waits to enter it (the connector's label, the list under the canvas), how is it set up (Setup, quiet, under the chip's hairline).
+	 * chip), what waits to enter it (the connector's label, the list under the canvas), how is it set up (the env tag links to /envs/<name>, where setup lives).
 	 * FILM-BAR 5a (no coloured text), 5b (no new shapes), 5c (counts and what's next; tiles capped at 4 + "N more"). Model: why-model.ts.
 	 */
-	import { ChevronDoubleRightOutline, ChevronDownOutline, ChevronRightOutline, UserOutline, GridOutline, UndoOutline } from 'flowbite-svelte-icons';
+	import { ChevronDoubleRightOutline, ChevronDownOutline, ChevronRightOutline, GridOutline, UndoOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import { href as hrefOf } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
-	import HoldKindMark from '../HoldKindMark.svelte';
 	import StageTallies from './StageTallies.svelte';
-	import { whyEnvs, type WhyEnv, type WhyPlace, type WhyColumn, type Rule } from './why-model';
+	import { whyEnvs, type WhyEnv, type WhyPlace, type WhyColumn } from './why-model';
 	import type { PageProps } from '../pages';
 	import './held-amber.css';
 
 	let { state: hs }: PageProps = $props();
 	const E = $derived(whyEnvs(hs));
-	/* the rollup: every place that needs a look (the tiles drawn plus the ones folded into "N more"), one basis for the whole page */
-	const troubled = $derived(E.reduce((n, e) => n + e.counts.needLook, 0));
-	let open = $state<{ tier: string; what: 'waiting' | 'setup' } | null>(null);
-	const toggle = (tier: string, what: 'waiting' | 'setup') => (open = open?.tier === tier && open.what === what ? null : { tier, what });
+	/* the rollup counts only the places that need a PERSON (failing, held, rolled back); deploying / checking places move on their own */
+	const troubled = $derived(E.reduce((n, e) => n + e.counts.attn, 0));
+	const moving = $derived(E.reduce((n, e) => n + e.counts.needLook, 0));
+	let open = $state<{ tier: string; what: 'waiting' } | null>(null);
+	const toggle = (tier: string, what: 'waiting') => (open = open?.tier === tier && open.what === what ? null : { tier, what });
 	const WAIT_CAP = 8;
-	const ruleWord: Record<Rule['kind'], string> = { schedule: 'Deploy window', approval: 'Approval', dependency: 'Contract', promotion: 'Promotion', other: 'Rule' };
 
-	/* CONTENT-SIZED COLUMNS (r3b): a column is as wide as its longest tile or entry row (max-content, names never wrap); its tiles share that width. The connectors take the rest
-	   (min 24; the "N waiting" pill: its width + 2 x 12; the held gate 48). The graph is measured at its natural width (hidden while the list shows); the stacked list takes over only when that
-	   does not fit the canvas. */
-	const PAD = 12;
-	let w = $state(0), gw = $state(0);
+	/* EQUAL TILES (r4): every column is as wide as the WIDEST tile's max-content (names never wrap); the env's entry rows do not widen their column, they may overflow to the right
+	   over the following connector (min = overflow + 8). All connectors share the remaining space equally (each minmax(min, 1fr)). The graph is measured at its natural width in a
+	   0 x 0 clipped box while the list shows (it adds nothing to layout or scroll); the stacked list takes over only when it does not fit the canvas. */
+	const PAD = 12, TILE_X = 2 * 16 + 2 + 18 + 12;
+	let w = $state(0), gw = $state(0), tw = $state(0);
+	let ow = $state<Record<string, number>>({});
+	let graphEl = $state<HTMLElement>();
 	const cols = $derived(E.flatMap((e) => e.columns.map((c) => ({ e, c }))));
 	const intoTier = (i: number) => i > 0 && cols[i - 1].e.tier !== cols[i].e.tier;
 	const waitingInto = (i: number) => (intoTier(i) ? cols[i].e.waiting.length : 0);
 	const heldInto = (i: number) => intoTier(i) && !!cols[i].e.entry.window && !cols[i].e.entry.window!.open;
-	const gapMin = (i: number) => (i === 0 ? 0 : waitingInto(i) ? 94 : heldInto(i) ? 52 : 24);
+	/* the entry rows of the env whose first column is i-1 overflow the tile by this much: that connector is at least that + 8 */
+	const overflowAt = (i: number) => (i > 0 && cols[i - 1].c === cols[i - 1].e.columns[0] ? Math.max(0, (ow[cols[i - 1].e.tier] ?? 0) - tw + 8) : 0);
+	const gapMin = (i: number) => (i === 0 ? 0 : Math.ceil(Math.max(waitingInto(i) ? 116 : heldInto(i) ? 56 : 24, overflowAt(i))));
 	let horizontal = $state(true);
-	$effect(() => { if (w > 0 && gw > 0) horizontal = gw <= w - 2 * PAD; });
+	/* the graph needs: every column + every connector at its minimum (the 1fr share only grows them equally once there is room) */
+	const need = $derived(tw ? cols.length * tw + cols.reduce((n, _, i) => n + gapMin(i), 0) : 0);
+	$effect(() => { if (w > 0 && need > 0) horizontal = need <= w - 2 * PAD; });
+	/* measure the text (hugging spans), not the stretched boxes: tile width = padding + border + mark + gap + the longest name / word of ANY tile */
+	$effect(() => {
+		void E;
+		const g = graphEl; if (!g) return;
+		queueMicrotask(() => {
+			let m = 0;
+			g.querySelectorAll<HTMLElement>('.tile .nm, .tile .l2').forEach((n) => { m = Math.max(m, n.offsetWidth); });
+			const o: Record<string, number> = {};
+			g.querySelectorAll<HTMLElement>('.entry').forEach((n) => { o[n.dataset.tier ?? ''] = n.offsetWidth; });
+			const t = Math.ceil(m + TILE_X);
+			if (t !== tw) tw = t;
+			if (JSON.stringify(o) !== JSON.stringify(ow)) ow = o;
+		});
+	});
 	const track = (i: number) => 1 + 2 * i;
-	const gridCols = $derived(cols.map((_, i) => (i ? `minmax(${gapMin(i)}px, ${gapMin(i)}fr) ` : '') + 'max-content').join(' '));
+	const gridCols = $derived(cols.map((_, i) => (i ? `minmax(${gapMin(i)}px, 1fr) ` : '') + (tw ? `${tw}px` : 'max-content')).join(' '));
 	const anyMulti = $derived(E.some((e) => e.columns.length > 1));
 	const tileRow = $derived(3 + (anyMulti ? 1 : 0));
 	const firstOf = (e: WhyEnv) => cols.findIndex((x) => x.e === e);
@@ -61,7 +80,7 @@
 {/snippet}
 
 {#snippet placeTile(p: WhyPlace)}
-	<a class="tile" href={hrefOf(p.href)} title="{p.label}: {p.tallies.map((t) => t.text).join(' · ')}" data-place={p.key}>
+	<a class="tile" class:bad={p.parts.failing > 0} href={hrefOf(p.href)} title="{p.label}: {p.tallies.map((t) => t.text).join(' · ')}" data-place={p.key}>
 		<span class="mk" aria-hidden="true">{@render mark(p)}</span>
 		<span class="tx"><span class="nm text-fg">{p.label}</span><span class="l2 text-fg-muted" data-tile-word>{p.word.text}</span></span>
 	</a>
@@ -88,21 +107,17 @@
 {/snippet}
 
 {#snippet entryLine(e: WhyEnv)}
-	<span class="entry" data-entry title={e.entry.window?.opens ?? undefined}>
+	<span class="entry" data-entry data-tier={e.tier} title={e.entry.window?.opens ?? undefined}>
 		<span class="e1 t-ui-sm {e.entry.window ? 'text-fg' : 'text-fg-subtle'}">{#if e.entry.closed}<StatusMark state="held" />{/if}<span>{e.entry.l1}</span></span>
 		{#if e.entry.l2}<span class="e2 t-meta text-fg-subtle">{e.entry.l2}</span>{/if}
 	</span>
 {/snippet}
 
-{#snippet setupBtn(e: WhyEnv)}
-	<button type="button" class="setup-btn t-meta text-fg-subtle" aria-expanded={open?.tier === e.tier && open.what === 'setup'} onclick={() => toggle(e.tier, 'setup')} data-setup>Setup<ChevronDownOutline class="h-3 w-3 {open?.tier === e.tier && open.what === 'setup' ? 'rotate-180' : ''}" aria-hidden="true" /></button>
-{/snippet}
 
 {#snippet chipHead(e: WhyEnv)}
 	<div class="ch" data-env-name={e.tier}>
-		<a class="chip" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
+		<a class="chiplink" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
 		<span class="hair" aria-hidden="true"></span>
-		{@render setupBtn(e)}
 	</div>
 {/snippet}
 
@@ -120,9 +135,10 @@
 		</div>
 	{:else}
 		<Card icon={ChevronDoubleRightOutline} title="Environments" padded={false}>
-			{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-why-rollup>{troubled ? `${troubled} ${troubled === 1 ? 'place needs' : 'places need'} a look` : 'Every place healthy'}</span>{/snippet}
+			{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-why-rollup>{troubled ? `${troubled} ${troubled === 1 ? 'place needs' : 'places need'} a look` : moving ? 'Nothing needs a look' : 'Every place healthy'}</span>{/snippet}
 			<div class="canvas-dots why-canvas min-w-0" class:h={horizontal} bind:clientWidth={w} data-why-canvas data-why-form={horizontal ? 'graph' : 'list'}>
-				<div class="graph" class:measure={!horizontal} inert={!horizontal} aria-hidden={!horizontal} bind:offsetWidth={gw} style="grid-template-columns: {gridCols};">
+				<div class="gwrap" class:mb={!horizontal} inert={!horizontal} aria-hidden={!horizontal}>
+				<div class="graph" bind:this={graphEl} bind:offsetWidth={gw} style="grid-template-columns: {gridCols};">
 						{#each E as e, k (e.tier)}
 							{@const f = firstOf(e)}
 							<div class="hrow" style="grid-column: {track(f)} / {track(f + e.columns.length - 1) + 1}; grid-row: 1;">{@render chipHead(e)}</div>
@@ -138,6 +154,7 @@
 							<div class="col" style="grid-column: {track(i)}; grid-row: {tileRow};" data-col={c.key}>{@render colTiles(e, c)}</div>
 						{/each}
 					</div>
+				</div>
 				{#if !horizontal}
 					<!-- THE STACKED LIST (phone and any canvas too narrow for the graph): one env per block, the chip and its line, the tiles in 2 columns, "N waiting" as a 44px row -->
 					<div class="list">
@@ -145,10 +162,19 @@
 							{#if e.waiting.length}
 								<!-- the connector INTO this env: sits between the previous env's block and this env's tag -->
 								<div class="lwait">
-									<button type="button" class="wrow44 t-ui text-fg tabular-nums" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length}>{e.waiting.length} waiting<ChevronDownOutline class="h-3 w-3 text-fg-subtle {open?.tier === e.tier && open.what === 'waiting' ? 'rotate-180' : ''}" aria-hidden="true" /></button>
+									<button type="button" class="wrow44 t-ui-sm text-fg-muted tabular-nums" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length}>{e.waiting.length} waiting<ChevronDownOutline class="h-3 w-3 text-fg-subtle {open?.tier === e.tier && open.what === 'waiting' ? 'rotate-180' : ''}" aria-hidden="true" /></button>
 									{#if openEnv === e && open?.what === 'waiting'}{@render drawer(e)}{/if}
 								</div>
 							{/if}
+							{#if e.counts.attn === 0 && e.places.length === 1 && e.columns[0].look.length === 1}
+								<!-- ONE 44px line: an env whose only place is healthy or moving (nothing for a person to do) -->
+								{@const p = e.columns[0].look[0]}
+								<div class="lone" data-env={e.tier} data-lone>
+									<a class="chiplink" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
+									<a class="lw t-ui-sm text-fg" href={hrefOf(p.href)}><span class="mk" aria-hidden="true">{@render mark(p)}</span>{p.word.text}</a>
+									{#if e.entry.window}<span class="le t-meta text-fg-subtle">{e.entry.l1}</span>{/if}
+								</div>
+							{:else}
 							<section class="lenv" data-env={e.tier}>
 								{@render chipHead(e)}
 								{@render entryLine(e)}
@@ -156,8 +182,8 @@
 									{#if e.columns.length > 1}<span class="wave text-fg-muted">Wave {c.wave}</span>{/if}
 									<div class="grid2" data-col={c.key}>{@render colTiles(e, c)}</div>
 								{/each}
-								{#if openEnv === e && open?.what === 'setup'}{@render drawer(e)}{/if}
-							</section>
+															</section>
+							{/if}
 						{/each}
 					</div>
 				{/if}
@@ -168,7 +194,7 @@
 </div>
 
 {#snippet drawer(e: WhyEnv)}
-	<div class="dh"><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /><span class="t-meta tabular-nums text-fg-muted">{open?.what === 'waiting' ? `${e.waiting.length} waiting` : 'Setup'}</span></div>
+	<div class="dh"><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /><span class="t-meta tabular-nums text-fg-muted">{e.waiting.length} waiting</span></div>
 	{#if open?.what === 'waiting'}
 		<!-- on demand: apps on a newer build in the previous env, what holds each here; capped (FILM-BAR 5c) -->
 		<ul class="drawer m-0 list-none p-0" data-waiting-list>
@@ -176,18 +202,11 @@
 				<li><a class="wrow" href={hrefOf(x.href)}>
 					<AppGlyph name={x.app} size={20} /><span class="t-ui text-fg">{x.app}</span>
 					<span class="builds"><span class="t-code-sm text-fg-muted">{x.to ?? '—'}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{x.from ?? '—'}</span>{#if e.prev}<Chip role="env" theme={envTheme(e.prev)} label={e.prev} />{/if}</span>
-					<span class="cause">{#if x.cause}{#if x.rolledBack}<span class="own-rb" aria-hidden="true"><UndoOutline class="h-2.5 w-2.5" /></span>{:else}<StatusMark state={x.mark} />{/if}<span class="t-ui-sm text-fg-muted">{x.cause}</span>{:else}<span class="t-ui-sm text-fg-subtle">Next in line</span>{/if}</span>
+					<span class="cause">{#if x.cause}{#if x.rolledBack}<span class="own-rb" aria-hidden="true"><UndoOutline class="h-2.5 w-2.5" /></span>{:else}<StatusMark state={x.mark} />{/if}<span class="t-ui-sm text-fg-muted">{x.cause}</span>{:else}<StatusMark state="behind" /><span class="t-ui-sm text-fg-muted">Next in line</span>{/if}</span>
 				</a></li>
 			{/each}
 			{#if e.waiting.length > WAIT_CAP}<li><a class="wrow nav-link t-ui-sm" href={hrefOf(e.href)}>+{e.waiting.length - WAIT_CAP} more<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a></li>{/if}
 		</ul>
-	{:else}
-		<!-- reference, not live: how many waves and places, and the rules that guard the env (no place list) -->
-		<dl class="drawer setup" data-setup-facts>
-			<dt class="t-meta text-fg-subtle">Shape</dt><dd class="t-ui-sm text-fg tabular-nums">{e.setup.waves} {e.setup.waves === 1 ? 'wave' : 'waves'} · {e.setup.places} {e.setup.places === 1 ? 'place' : 'places'}</dd>
-			<dt class="t-meta text-fg-subtle">Rules</dt>
-			<dd class="rules">{#each e.setup.rules as r (r.kind + r.name)}<span class="rule">{#if r.kind === 'schedule'}<HoldKindMark kind="schedule" />{:else if r.kind === 'dependency'}<HoldKindMark kind="dependency" />{:else if r.kind === 'approval'}<UserOutline class="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />{:else if r.kind === 'promotion'}<ChevronDoubleRightOutline class="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />{:else}<HoldKindMark kind="check" />{/if}<span class="t-ui-sm text-fg">{r.name}</span><span class="t-meta text-fg-subtle">{ruleWord[r.kind]}</span></span>{:else}<span class="t-ui-sm text-fg-subtle">None</span>{/each}</dd>
-		</dl>
 	{/if}
 {/snippet}
 
@@ -196,33 +215,34 @@
 	/* THE CANVAS (Stages' .stg-canvas): the block centred on the dots */
 	.why-canvas { display: flex; flex-direction: column; justify-content: center; padding: 16px; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
 	.why-canvas.h { padding: 28px 12px; }
-	.graph { display: grid; width: max-content; min-width: 100%; align-items: start; }
-	.graph.measure { position: absolute; visibility: hidden; pointer-events: none; min-width: 0; height: 0; overflow: hidden; }
+	.graph { display: grid; width: 100%; align-items: start; }
+	.gwrap.mb { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+	.gwrap.mb .graph { width: max-content; }
 	.why-canvas { position: relative; }
 	.hrow { min-width: 0; margin-bottom: 8px; }
-	.erow { min-width: 0; min-height: 40px; margin-bottom: 12px; }
+	.erow { min-width: 0; width: 0; overflow: visible; min-height: 40px; margin-bottom: 12px; }
 	.ch { display: flex; align-items: center; min-width: 0; }
-	.chip { display: inline-flex; }
+	.chiplink { display: inline-flex; }
 	.hair { flex: 1; min-width: 0; height: 1px; margin: 0 12px; background: var(--k-line); }
-	.setup-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 6px; margin-right: -6px; border-radius: 6px; white-space: nowrap; }
-	.setup-btn:hover, .setup-btn[aria-expanded='true'] { background: var(--k-hover); color: var(--k-fg); }
 	/* the entry: TWO one-line rows under the env tag, never wrapping; they are part of the first column's max-content */
-	.entry { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+	.entry { width: max-content; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
 	.e1 { display: inline-flex; align-items: center; gap: 6px; }
 	.e1 :global(svg) { flex: none; }
 	.wave { display: block; font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: 12px; white-space: nowrap; }
 	/* a column: its tiles, worst first, one gap between */
-	.col { display: flex; flex-direction: column; gap: 12px; min-width: max-content; }
+	.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 	/* TILES (Stages' .stg-tile at the Progress tab's scale, 0.8 of the film): 80 tall, radius 8, a hairline, mark 18, name 17/600, ONE state word 13/500 */
-	.tile { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 10px; height: 80px; padding: 0 14px 0 14px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; }
+	.tile { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 12px; height: 80px; padding: 0 16px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; }
 	.tile:hover { background: var(--k-hover); }
-	.tile:focus-visible, .wpill:focus-visible, .setup-btn:focus-visible, .wrow:focus-visible, .wrow44:focus-visible, .chip:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+	.tile:focus-visible, .wpill:focus-visible, .wrow:focus-visible, .wrow44:focus-visible, .chiplink:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+	.tile.bad { background: color-mix(in oklab, var(--k-danger-tint) 28%, var(--k-surface)); border-color: var(--k-danger-line); }
+	.tile.bad:hover { background: color-mix(in oklab, var(--k-danger-tint) 40%, var(--k-surface)); }
 	.tile.quiet { background: var(--k-ground); border-style: dashed; border-color: var(--k-line-strong); }
 	.mk { display: flex; width: 18px; height: 18px; align-items: center; justify-content: center; }
 	.mk > :global(*) { transform: scale(1.125); }
 	.tx { display: flex; flex-direction: column; min-width: 0; }
-	.nm { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
-	.l2 { display: block; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 500; margin-top: 2px; }
+	.nm { align-self: flex-start; width: max-content; font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+	.l2 { display: block; align-self: flex-start; width: max-content; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 500; margin-top: 2px; }
 	.wait circle { fill: none; stroke: var(--k-fg-subtle); stroke-width: 1.5; }
 	/* the rollback mark: StageTallies' own-rb / LookListCard's, an undo glyph in a held-ringed disc */
 	.own-rb { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-held-line); color: var(--k-held-solid); background: var(--k-held-tint); flex: none; }
@@ -230,7 +250,7 @@
 	.cn { position: relative; height: 80px; min-width: 0; }
 	.cn::before { content: ''; position: absolute; top: 39.25px; left: -1px; right: -1px; height: 1.5px; background: var(--k-line-strong); }
 	/* "N waiting" ON the connector into an env: the env-strip pill (radius 6, a neutral hairline, surface fill, neutral ink), the disclosure button */
-	.wpill { position: absolute; z-index: 1; top: 40px; left: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-surface); white-space: nowrap; }
+	.wpill { position: absolute; z-index: 1; top: 40px; left: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-surface); white-space: nowrap; }
 	.wpill:hover, .wpill[aria-expanded='true'] { background: var(--k-hover); }
 	.gate { position: absolute; z-index: 1; top: 40px; left: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--k-held-line); border-radius: 9999px; background: var(--k-surface); }
 	/* the drawers under the canvas: the card's own rows (44px) */
@@ -240,16 +260,15 @@
 	.wrow:hover { background: var(--k-hover); }
 	.builds { display: inline-flex; align-items: center; gap: 8px; }
 	.cause { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
-	.setup { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; align-items: baseline; margin: 0; padding-top: 12px; }
-	.setup dd { margin: 0; }
-	.rules { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-	.rule { display: inline-flex; align-items: center; gap: 6px; }
 	/* THE STACKED LIST (phone): the tiles at 44px+ rows in two columns, the type at the list sizes */
+	.lone { display: flex; align-items: center; gap: 12px; min-height: 44px; min-width: 0; }
+	.lone + .lone { margin-top: -12px; }
+	.lw { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; }
+	.le { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.list { display: flex; flex-direction: column; gap: 24px; }
 	.lenv { display: flex; flex-direction: column; gap: 8px; }
 	.lwait { margin: -8px 0; }
-	.lenv .setup-btn { min-height: 44px; }
-	.lenv .wave { font-size: 12px; line-height: 16px; margin: 4px 0 0; }
+		.lenv .wave { font-size: 12px; line-height: 16px; margin: 4px 0 0; }
 	.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 	.grid2 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 	.list .tile { grid-template-columns: 16px minmax(0, 1fr); column-gap: 10px; height: auto; min-height: 56px; padding: 6px 10px 6px 12px; }
