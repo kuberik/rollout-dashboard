@@ -37,7 +37,8 @@
 	 *  - In progress: the cells sit inside ONE Card on hairlines (the film's one-object canvas, not six floating boxes); names step down to
 	 *    the 14/600 card-title role (FILM-BAR §1, f3 used 16/600); each cell says how long it has been moving, so the order is checkable;
 	 *    the target reads env first, then the site ("prod us-east-1"; f3 mixed "→ us-east-1" and "→ prod").
-	 *  - Time in state is one form everywhere ("for 17m"), right-aligned in one column (f3: "for 17m" in Failing, "1h" in Held).
+	 *  - Time in state is one form everywhere ("for 17m"), in one column right after the what column (one width on the page), so the
+	 *    cause and its age stay together at 3840 and only the action sits on the card's edge (f3: "for 17m" in Failing, "1h" in Held).
 	 *  - Phone: a tighter strip (no 4-stage strip wraps at 390), the Failing rollup fits the header's line.
 	 * Hue: only the marks, the env pills and the app glyphs; every word is neutral ink (FILM-BAR §5a).
 	 * Reuses: Card, MarkDot, AppGlyph, PromotionLane `sites film`, HoldKindMark, CauseText, .btn. New: nothing but this composition.
@@ -189,7 +190,7 @@
 	.ar-rows > li + li { border-top: 1px solid color-mix(in oklab, var(--k-line) 55%, transparent); }
 	.ar-row {
 		display: grid; align-items: center; column-gap: 16px;
-		grid-template-columns: 16px 13rem 20rem minmax(0, 1fr) max-content max-content;
+		grid-template-columns: 16px 13rem 20rem minmax(0, 16rem) 4rem minmax(0, 1fr) max-content;
 		min-height: 40px; padding: 4px 16px; font-size: 12px; line-height: 16px; color: var(--k-fg-muted);
 	}
 	.ar-row:hover, .ar-cell:hover { background: color-mix(in oklab, var(--k-subtle) 60%, transparent); }
@@ -203,8 +204,8 @@
 	.ar-name { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); text-decoration: none; overflow-wrap: anywhere; }
 	.ar-what { display: inline-flex; align-items: baseline; gap: 12px; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg); }
 	.ar-check { font-family: var(--font-mono); font-size: 12px; color: var(--k-fg-muted); }
-	.ar-age { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-	.ar-act { position: relative; z-index: 1; display: flex; justify-content: flex-end; }
+	.ar-age { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.ar-act { grid-column: -2; position: relative; z-index: 1; display: flex; justify-content: flex-end; }
 	.ar-act .btn { gap: 8px; }
 	.ar-act:empty { display: block; }
 	.ar-move { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; color: var(--k-fg-muted); font-size: 12px; }
@@ -247,6 +248,7 @@
 	.ar-cell .ar-move { font-size: 13px; }
 	.ar-cell .ar-build { font-size: 13px; }
 
+	@container (max-width: 1099.98px) { .ar-row { grid-template-columns: 16px 13rem 20rem minmax(0, 1fr) max-content max-content; } }
 	/* below a 760px page the row's six columns do not fit: name …… how long (or Roll back) / what / the strip */
 	@container (max-width: 759.98px) {
 		.ar-row { grid-template-columns: 16px minmax(0, 1fr) auto; row-gap: 6px; column-gap: 12px; padding: 10px 12px; }
