@@ -50,8 +50,8 @@
 	import { changeKeyOf, stageKeyOf, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
 	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
 
-	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, film = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** changes-r6 `?opt=film` (needs Luka's OK): the App overview's film header (title / build · state pill), the strip with words and its places count, the Summary without the strip's counts */ film?: boolean } = $props();
-	const lean = $derived(leanOpt || film);
+	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean } = $props();
+	const lean = $derived(leanOpt);
 
 	const causes = $derived(heldCauses(scenario));
 	const cl = $derived(classified(c, scenario));
@@ -104,16 +104,6 @@
 	const prodPl = $derived(stg.lanes.flatMap((l) => l.cells.flatMap((x) => x?.places ?? [])).filter((p) => p.tier === 'prod' && p.state !== 'notaffected' && p.state !== 'replaced'));
 	const prodDone = $derived(prodPl.filter((p) => p.state === 'deployed').length);
 	const carrying = $derived(new Set(places.filter((p) => p.kind === 'running' || p.kind === 'failed').map((p) => p.current).filter(Boolean)).size);
-	/* film: the header pill is the change's ONE state (app-state-word.ts over the places it reached): a held change reads HELD, never DEPLOYED */
-	const PILL_ROLE: Partial<Record<StateKey, 'failing' | 'held' | 'deploying' | 'checking'>> = { failed: 'failing', stuck: 'failing', approval: 'held', held: 'held', paused: 'held', rolledBack: 'held', deploying: 'deploying', checking: 'checking' };
-	const filmPill = $derived.by(() => {
-		const ps = stg.lanes.flatMap((l) => l.cells.flatMap((x) => x?.places ?? [])).filter((p) => stageKeyOf(p.state) !== null);
-		const key = changeKeyOf(ps.map((p) => p.state));
-		if (!key) return null;
-		if (key === 'rest') return { word: 'deployed', role: 'ready' };
-		const rec = key === 'failed' && ps.filter((p) => p.state === 'failed').every((p) => p.recovered);
-		return { word: (key === 'failed' ? failedWord(rec) : STATE_WORD[key]).toLowerCase(), role: PILL_ROLE[key] ?? 'held' };
-	});
 	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): Retry leads for a recovered failure, so it is the phone row's one visible action, not an entry behind "⋯" */
 	const failActs = $derived(failureActs<Act>(!!lead?.row?.failure?.recovered, {
@@ -132,14 +122,8 @@
 <div class="w-full px-4 py-6 sm:px-6" data-change-detail data-truth-kind="change-detail" data-truth-state={st.kind} data-truth-ref={c.refLabel} data-truth-author={c.author ?? ''} {...changeTruth(c, scenario)}>
 	<PageHeader title={c.title}>
 		{#snippet titleAfter()}
-			{#if film}
-				<!-- changes-r6 film: the App overview's title row (name / 20 mono build · the state pill), one line; the meta line no longer repeats the build -->
-				<span class="flex min-w-0 flex-nowrap items-center gap-x-3 self-center" data-film-build-row>
-					{#if head.build && head.build !== ref}<span class="t-meta text-fg-disabled max-sm:hidden" aria-hidden="true">/</span><span class="t-code-lg shrink-0 text-fg" data-film-build>{head.build}</span>{/if}
-					{#if filmPill}<Chip role={filmPill.role as never} label={filmPill.word} class="shrink-0" />{/if}
-				</span>
 			<!-- r4: the state beside the title, only when adverse (the strip and the banner say the rest); one coloured chip -->
-			{:else if st.kind === 'failed'}<Chip role="issue" label={failedWord(!!lead?.row?.failure?.recovered)} />{:else if st.kind === 'waiting' || st.kind === 'held'}<Chip role="held" label={st.kind === 'held' ? 'Held' : 'Waiting'} />{/if}
+			{#if st.kind === 'failed'}<Chip role="issue" label={failedWord(!!lead?.row?.failure?.recovered)} />{:else if st.kind === 'waiting' || st.kind === 'held'}<Chip role="held" label={st.kind === 'held' ? 'Held' : 'Waiting'} />{/if}
 		{/snippet}
 		{#snippet meta()}
 			<!-- the lead row's facts (CF8): merged ago · people with roles · the 20 mono build the change is in · diffstat · commits; below 640 the people are the author only and the header-row links follow -->
@@ -148,9 +132,8 @@
 			<div class="flex min-w-0 flex-col gap-1" data-meta-block>
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
 					<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>
-					{#if film && cm.commits.length === 1}<span class="whitespace-nowrap tabular-nums" data-film-commit><span class="t-code-sm text-fg-muted">{cm.commits[0].sha}</span>{#if head.stat?.add != null}<span class="t-code-sm ml-2"><span class="text-fg-muted">+{head.stat.add}</span>{' '}<span class="text-fg">−{head.stat.del}</span></span>{/if}{#if head.stat}<span class="ml-2">{plural(head.stat.files, 'file')}</span>{/if}</span>{/if}
 					{#if mine}<span data-people>yours</span>{:else if byWho}<span class="inline-flex min-w-0 items-center gap-2" data-people><Avatar name={byWho} src={avatarSrc(byWho)} size={24} /><span class="min-w-0 truncate">{byWho}{#if mergedBy}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
-					{#if !film && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
+					{#if head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
 				</div></div>
 				<span class="flex flex-wrap items-center gap-x-4 lg:hidden" data-header-links>
 					{#if ext}<a href={ext} target="_blank" rel="noopener noreferrer" class="nav-link inline-flex min-h-11 items-center max-sm:-my-1" data-link="pr-phone"><GithubSolid class="mr-1.5 h-4 w-4" aria-hidden="true" />{c.prHref ? 'Open PR' : 'Open commit'}<span aria-hidden="true" class="ml-1">↗</span></a>{/if}
@@ -162,7 +145,7 @@
 			<span data-desktop-only class="contents">{@render links()}</span>
 		{/snippet}
 		{#snippet below()}
-			<ChangeStrip change={c} {scenario} {film} class="mt-4" />
+			<ChangeStrip change={c} {scenario} class="mt-4" />
 		{/snippet}
 	</PageHeader>
 
@@ -191,13 +174,13 @@
 	     is different: the change's commits (only when more than one), what holds it (only when not the banner's own subject) and the Summary timings. Below a
 	     ~1080px body the side cards follow History. -->
 	<div class="cd-body mt-4"><div class="cd-split" data-layout="aside-fluid" data-layout-reason="the change, its holds and its timings beside its History">
-		<ChangeHistory {events} {multiApp} {film} headBuild={head.build} ciHref={checks?.href ?? null} class="cd-history min-w-0" />
+		<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} class="cd-history min-w-0" />
 		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="What holds this change and what happened to it">
 			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
 			     its file count and the checks line live (da72c4d5b dropped them with the card) -->
-			{#if cm.commits.length > (film ? 1 : 0) /* film: a one-commit change's sha and size sit in the header meta, so no row repeats the title */}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
+			{#if cm.commits.length > 0}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
 			{#if showHold}<HoldingCard {holds} class="cd-hold" />{/if}
-			<Card icon={ChartLineUpOutline} title="Summary" verdict={film ? undefined : `${ago(c.mergedAt)} since ${c.prNumber != null ? 'merge' : 'commit'}`} padded={false} class="cd-summary">
+			<Card icon={ChartLineUpOutline} title="Summary" verdict={`${ago(c.mergedAt)} since ${c.prNumber != null ? 'merge' : 'commit'}`} padded={false} class="cd-summary">
 				<dl class="divide-y divide-line-subtle">
 					<!-- AD r5 (4), only with ?opt=lean until Luka OKs it: places running it / production deployed are the strip's own counts -->
 					{#if !lean}
@@ -205,7 +188,7 @@
 					{#if prodPl.length > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Production places deployed' : 'Production regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{prodDone} of {prodPl.length}</dd></div>{/if}
 					{/if}
 					{#if carrying}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-builds><dt class="t-meta text-fg-subtle">Builds carrying it</dt><dd class="t-ui tabular-nums text-fg">{carrying}</dd></div>{/if}
-					{#each [{ k: `${c.prNumber != null ? 'Merge' : 'Commit'} to first deploy`, v: how.toFirst ?? 'not deployed yet', parts: null }, { k: `${c.prNumber != null ? 'Merge' : 'Commit'} to production`, v: noReleases && !how.toProd ? `won't reach production: ${noReleases.label.toLowerCase()}` : 'not in production yet', parts: how.toProd }, ...(how.failed ? [{ k: 'Failed deploys', v: String(how.failed), parts: null }] : [])].filter((r) => !film || r.parts || !/^(not |won't )/.test(r.v) /* film: a row without a figure is not drawn */) as row (row.k)}
+					{#each [{ k: `${c.prNumber != null ? 'Merge' : 'Commit'} to first deploy`, v: how.toFirst ?? 'not deployed yet', parts: null }, { k: `${c.prNumber != null ? 'Merge' : 'Commit'} to production`, v: noReleases && !how.toProd ? `won't reach production: ${noReleases.label.toLowerCase()}` : 'not in production yet', parts: how.toProd }, ...(how.failed ? [{ k: 'Failed deploys', v: String(how.failed), parts: null }] : [])] as row (row.k)}
 						<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">{row.k}</dt><dd class="t-ui tabular-nums text-right {row.k === 'Failed deploys' && how.failedNow ? 'text-fg' : 'text-fg'}">{#if row.parts}{#each row.parts as part, i (part.text)}{#if i > 0}<span class="text-fg-subtle">{" · "}</span>{/if}<span class={hueInk(summaryInk(part.ink))} data-failing={part.ink === 'danger' ? '' : undefined}>{part.text}</span>{/each}{:else if /^(not |won't )/.test(row.v)}<span class="t-meta text-fg-subtle" data-pending>{row.v}</span>{:else}{row.v}{/if}</dd></div>
 					{/each}
 				</dl>

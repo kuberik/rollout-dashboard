@@ -55,7 +55,7 @@
 
 <FleetGate subject="this change">
 	{#if change}
-		<ChangeDetail {change} {scenario} {checks} lean={page.url.searchParams.get('opt') === 'lean'} film={page.url.searchParams.get('opt') === 'film'} />
+		<ChangeDetail {change} {scenario} {checks} lean={page.url.searchParams.get('opt') === 'lean'} />
 	{:else if !isRepo}
 		{#if ab && ab.kind !== 'loading'}
 			<!-- QA #9 / round 2 C4: the SAME centred empty state /changes draws when GitHub is absent, under the same section header. -->
