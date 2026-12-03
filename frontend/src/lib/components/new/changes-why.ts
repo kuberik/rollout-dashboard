@@ -1,0 +1,129 @@
+/**
+ * CHANGES ?opt=why VIEW-MODEL (exp/changes-list-why, 2026-12-03; the why note: .work/review/film-restyle/CHANGES-WHY.md).
+ * The question only this page answers: "where is each change on its way to prod, and if it is not moving, WHY?" The change (a PR or a
+ * commit) is the unit, across every service it ships as; Home lists five of yours, /rollouts is per place, /activity per deploy.
+ * Pure composition over `classifyChanges` / `plumbOf` (the same stop, state and spread every Changes surface reads); this file adds only:
+ *   - ONE state word per row from app-state-word.ts (Failing / Waiting / Held / Deploying / Checking / Deployed / Not deployed),
+ *   - the row's CAUSE when it is stopped: the failing check, the approval and the place it opens, the hold's own cause (home-page heldCauseOf),
+ *   - the Team digest: per-stop counts, the stopped changes (capped, worst first), and the full list on demand.
+ * FILM-BAR §5c: the digest is the same size at 10 or 1,000 team changes; only the opened fold grows.
+ */
+import { STATE_WORD, stateKeyOf } from '$lib/view-models/app-state-word';
+import { beadRank } from '$lib/view-models/severity';
+import { ago, personName, type HomeState } from './data';
+import { failedWord } from './state-words';
+import { inScope } from './derivation-scope';
+import { classifyChanges, type PChange } from './changes-page';
+import { heldCauseOf } from './home-page';
+import { STOPS, plumbOf, type PlumbKeep, type PlumbLanded } from './changes-plumb';
+import type { Svc } from './change/service-spread';
+
+export type WhyMark = 'failed' | 'held' | 'deploying' | 'checking' | 'approval' | 'approval-yours' | 'done' | 'notreached';
+export type WhyRow = {
+	key: string; repo: string; ref: string; title: string; href: string; col: string; state: string; mark: WhyMark; recovered: boolean;
+	/** one word, neutral ink (FILM-BAR §5a): the mark carries the hue */
+	word: string;
+	/** why it is not moving, short ("HighErrorRate", "your approval for prod", "deploy window"); null when it moves or rests */
+	cause: string | null;
+	/** the service the word belongs to, when the change ships as several and that one is not all of them */
+	worst: string | null; services: Svc[] | null; noReleases: string | null;
+	/** a team change's author, pretty-printed; null on your own */
+	person: string | null;
+	age: string; since: number;
+};
+export type WhyStop = { col: string; rows: WhyRow[] };
+export type WhyCounts = { flying: number; stopped: number; failing: number; held: number; waiting: number };
+export type ChangesWhy = {
+	mine: { stops: WhyStop[]; counts: WhyCounts };
+	landed: PlumbLanded[];
+	landedToday: number;
+	team: { stops: WhyStop[]; counts: WhyCounts; stopped: WhyRow[]; people: number; perStop: { col: string; n: number }[] };
+};
+
+/** how many stopped team changes the digest lists before the rest go behind the fold (§5c) */
+export const TEAM_STOPPED_CAP = 5;
+
+const STOPPED = new Set(['failed', 'held', 'approval', 'approval-yours']);
+const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
+const nextStop = (col: string): string | null => { const i = STOPS.indexOf(col as (typeof STOPS)[number]); return i >= 0 && i < STOPS.length - 1 ? STOPS[i + 1] : null; };
+const stopName = (col: string) => (col === 'merged' ? 'released' : col);
+
+/** the failing check's name without the repo prefix the row already prints ("search-indexer-error-rate" -> "error-rate"); the name itself, never a paraphrase */
+export const checkShort = (check: string | null, repo: string): string | null => (check ? (check.startsWith(`${repo}-`) && check.length > repo.length + 1 ? check.slice(repo.length + 1) : check) : null);
+
+/** the row's one word and its cause, from the one word table (app-state-word.ts) */
+export function wordOf(p: Pick<PChange, 'state' | 'col'> & { c: Pick<PChange['c'], 'failure' | 'repo'> }, heldBy: string | null): { word: string; cause: string | null; mark: WhyMark } {
+	const s = p.state;
+	/* released and not deployed anywhere: no word of a place, unless something stops it at the door (a hold or an approval names its cause) */
+	if (p.col === 'merged' && !STOPPED.has(s)) return { word: 'Not deployed', cause: null, mark: 'notreached' };
+	if (s === 'failed') {
+		const rec = !!p.c.failure?.recovered;
+		return { word: rec ? failedWord(true) : STATE_WORD.failed, cause: checkShort(p.c.failure?.check ?? null, p.c.repo), mark: 'failed' };
+	}
+	if (s === 'approval' || s === 'approval-yours') {
+		const n = nextStop(p.col);
+		return { word: STATE_WORD.approval, cause: `${s === 'approval-yours' ? 'your approval' : 'approval'}${n ? ` for ${n}` : ''}`, mark: s };
+	}
+	if (s === 'held') return { word: STATE_WORD.held, cause: heldBy ? heldBy.replace(/^Held by (the )?/, '') : null, mark: 'held' };
+	const k = stateKeyOf(s);
+	if (k === 'deploying' || k === 'checking') return { word: STATE_WORD[k], cause: null, mark: k };
+	return { word: 'Deployed', cause: null, mark: 'done' };
+}
+
+function rowOf(p: PChange, hs: HomeState, team: boolean): WhyRow {
+	const heldBy = p.state === 'held' && p.ride.row ? heldCauseOf(p.ride.row, hs) : null;
+	const w = wordOf(p, heldBy);
+	return {
+		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, col: p.col, state: p.state, mark: w.mark,
+		recovered: p.state === 'failed' && !!p.c.failure?.recovered, word: w.word, cause: w.cause,
+		worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null, noReleases: null,
+		person: team ? personName(p.c.author ?? p.c.person) : null, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p))
+	};
+}
+
+const stopsOf = (rows: WhyRow[]): WhyStop[] =>
+	STOPS.map((col) => ({ col, rows: rows.filter((r) => r.col === col).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since) }));
+const countsOf = (rows: WhyRow[]): WhyCounts => ({
+	flying: rows.length,
+	stopped: rows.filter((r) => STOPPED.has(r.state)).length,
+	failing: rows.filter((r) => r.state === 'failed' && !r.recovered).length,
+	held: rows.filter((r) => r.state === 'held').length,
+	waiting: rows.filter((r) => r.state === 'approval' || r.state === 'approval-yours').length
+});
+
+export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): ChangesWhy {
+	return inScope(() => {
+		const { mineP, teamP } = classifyChanges(hs);
+		const k = (p: PChange) => keep({ repo: p.c.repo, ref: p.ref, title: p.c.title });
+		const plumb = plumbOf(hs, keep);
+		/* "no release source" stays exactly what plumbOf says (one source) */
+		const noRel = new Map<string, string>();
+		for (const s of plumb.stops) for (const r of s.rows) if (r.noReleases) noRel.set(r.key, r.noReleases);
+		const mineRows = mineP.filter((p) => p.state !== 'landed' && k(p)).map((p) => ({ ...rowOf(p, hs, false), noReleases: noRel.get(p.c.key) ?? null }));
+		const teamRows = teamP.filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true));
+		const teamStops = stopsOf(teamRows);
+		const stopped = teamRows.filter((r) => STOPPED.has(r.state)).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since);
+		return {
+			mine: { stops: stopsOf(mineRows), counts: countsOf(mineRows) },
+			landed: plumb.landed,
+			/* plumbOf stamps `at` only on today's landings (the at-rest repos carry 0) */
+			landedToday: plumb.landed.filter((l) => l.at > 0).length,
+			team: {
+				stops: teamStops, counts: countsOf(teamRows), stopped,
+				people: new Set(teamRows.map((r) => r.person).filter(Boolean)).size,
+				perStop: teamStops.map((s) => ({ col: s.col, n: s.rows.length }))
+			}
+		};
+	});
+}
+
+export { stopName };
+
+/** the card rollup: how many are in flight, then the stopped ones by their word (neutral ink, FILM-BAR §5a); "10 in flight · 1 failing · 2 held" */
+export function whyRollup(c: WhyCounts): string {
+	const parts = [`${c.flying} in flight`];
+	if (c.failing) parts.push(`${c.failing} ${STATE_WORD.failed.toLowerCase()}`);
+	if (c.waiting) parts.push(`${c.waiting} ${STATE_WORD.approval.toLowerCase()}`);
+	if (c.held) parts.push(`${c.held} ${STATE_WORD.held.toLowerCase()}`);
+	return parts.join(' · ');
+}
