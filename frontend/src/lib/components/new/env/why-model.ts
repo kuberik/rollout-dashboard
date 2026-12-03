@@ -125,7 +125,25 @@ export function placeWord(ls: readonly AppLine[]): PlaceWord {
 		const key = (n('deploying') >= n('checking') && n('deploying') > 0 ? 'deploying' : n('checking') > 0 ? 'checking' : mv[0]?.key ?? 'deploying') as 'deploying' | 'checking';
 		return { text: `${n(key)} ${STATE_WORD[key].toLowerCase()}`, kind: t.kind, mark: MARK_OF[key] };
 	}
+	if (t.kind === 'held') {
+		/* HELD says its cause kind: held for approval = the approval word and mark (a person must give it); any other hold (the deploy window, a dependency, a check) = "N held" with the pause mark */
+		const hold = ls.filter((l) => l.look === 'held' && l.key !== 'rolledBack');
+		const ap = hold.filter((l) => l.key === 'approval').length;
+		if (ap > 0 && ap === hold.length) return { text: `${ap} ${STATE_WORD.approval.toLowerCase()}`, kind: t.kind, mark: 'approval' };
+	}
 	return { text: t.text, kind: t.kind, mark: t.mark };
+}
+
+/**
+ * THE ROLLUP, traceable: it names the places it counts, in tile order (env order, column order, worst first). A place counts when a PERSON must act on it
+ * (`person`: failing, rolled back, held by approval / dependency / check, never held by the deploy window alone). 1-3 places are named
+ * ("Needs a look: prod, staging"), more than 3 are counted ("5 places need a look"). Zero: "Nothing needs a look" while something moves, else "Every place healthy".
+ */
+export function rollupOf(E: readonly WhyEnv[]): { places: string[]; text: string } {
+	const places = E.flatMap((e) => e.columns.flatMap((c) => c.lookAll.filter((p) => p.person > 0).map((p) => p.label)));
+	const moving = E.some((e) => e.counts.needLook > 0);
+	const text = places.length === 0 ? (moving ? 'Nothing needs a look' : 'Every place healthy') : places.length <= 3 ? `Needs a look: ${places.join(', ')}` : `${places.length} places need a look`;
+	return { places, text };
 }
 
 /** the catalogue index of a build (oldest first); -1 when it is not in the catalogue */

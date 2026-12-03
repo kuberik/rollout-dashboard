@@ -22,15 +22,14 @@
 	import { href as hrefOf } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
 	import StageTallies from './StageTallies.svelte';
-	import { whyEnvs, type WhyEnv, type WhyPlace, type WhyColumn } from './why-model';
+	import { whyEnvs, rollupOf, type WhyEnv, type WhyPlace, type WhyColumn } from './why-model';
 	import type { PageProps } from '../pages';
 	import './held-amber.css';
 
 	let { state: hs }: PageProps = $props();
 	const E = $derived(whyEnvs(hs));
-	/* the rollup counts only the places that need a PERSON (failing, held, rolled back); deploying / checking places move on their own */
-	const troubled = $derived(E.reduce((n, e) => n + e.counts.attn, 0));
-	const moving = $derived(E.reduce((n, e) => n + e.counts.needLook, 0));
+	/* the rollup names the places that need a PERSON (rollupOf); deploying / checking places move on their own */
+	const roll = $derived(rollupOf(E));
 	let open = $state<{ tier: string; what: 'waiting' } | null>(null);
 	const toggle = (tier: string, what: 'waiting') => (open = open?.tier === tier && open.what === what ? null : { tier, what });
 	const WAIT_CAP = 8;
@@ -87,7 +86,7 @@
 {/snippet}
 
 {#snippet placeTile(p: WhyPlace)}
-	<a class="tile" class:bad={p.parts.failing > 0} href={hrefOf(p.href)} title="{p.label}: {p.tallies.map((t) => t.text).join(' · ')}" data-place={p.key}>
+	<a class="tile" class:bad={p.parts.failing > 0} href={hrefOf(p.href)} title="{p.label}: {p.tallies.map((t) => t.text).join(' · ')}" data-place={p.key} data-person={p.person}>
 		<span class="mk" aria-hidden="true">{@render mark(p)}</span>
 		<span class="tx"><span class="nm text-fg">{p.label}</span><span class="l2 text-fg-muted" data-tile-word>{p.word.text}</span></span>
 	</a>
@@ -142,7 +141,7 @@
 		</div>
 	{:else}
 		<Card icon={ChevronDoubleRightOutline} title="Environments" padded={false}>
-			{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-why-rollup>{troubled ? `${troubled} ${troubled === 1 ? 'place needs' : 'places need'} a look` : moving ? 'Nothing needs a look' : 'Every place healthy'}</span>{/snippet}
+			{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-why-rollup>{roll.text}</span>{/snippet}
 			<div class="canvas-dots why-canvas min-w-0" class:h={horizontal} bind:clientWidth={w} data-why-canvas data-why-form={horizontal ? 'graph' : 'list'}>
 				<div class="gwrap" class:mb={!horizontal} inert={!horizontal} aria-hidden={!horizontal}>
 				<div class="graph" bind:this={graphEl} bind:offsetWidth={gw} style="grid-template-columns: {gridCols};{graphMax ? ` max-width: ${graphMax}px;` : ''}">
@@ -173,13 +172,15 @@
 									{#if openEnv === e && open?.what === 'waiting'}{@render drawer(e)}{/if}
 								</div>
 							{/if}
-							{#if e.counts.attn === 0 && e.places.length === 1 && e.columns[0].look.length === 1}
-								<!-- ONE 44px line: an env whose only place is healthy or moving (nothing for a person to do) -->
+							{#if e.places.length === 1 && e.columns.length === 1 && e.columns[0].look.length === 1}
+								<!-- ONE SHAPE per one-place env (dev, test, staging, whatever its state): ONE 44px row [tag] [mark] word, plus its entry fact as a subtle second row only when it has a window; a failing place tints the row -->
 								{@const p = e.columns[0].look[0]}
-								<div class="lone" data-env={e.tier} data-lone>
-									<a class="chiplink" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
-									<a class="lw t-ui-sm text-fg" href={hrefOf(p.href)}><span class="mk" aria-hidden="true">{@render mark(p)}</span>{p.word.text}</a>
-									<span class="le t-meta text-fg-subtle">{e.entry.l1}</span>
+								<div class="lone" class:bad={p.parts.failing > 0} data-env={e.tier} data-lone>
+									<div class="lone1">
+										<a class="chiplink" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
+										<a class="lw t-ui-sm text-fg" href={hrefOf(p.href)} data-tile-word><span class="mk" aria-hidden="true">{@render mark(p)}</span>{p.word.text}</a>
+									</div>
+									{#if e.entry.window}<span class="le t-meta text-fg-subtle" data-entry-line><span class="le-full">{e.entry.line}</span><span class="le-short">{e.entry.l1.replace(' to new deploys', '')}{e.entry.l2 ? ` · ${e.entry.l2}` : ''}</span></span>{/if}
 								</div>
 							{:else}
 							<section class="lenv" data-env={e.tier}>
@@ -201,14 +202,14 @@
 </div>
 
 {#snippet drawer(e: WhyEnv)}
-	<div class="dh"><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /><span class="t-meta tabular-nums text-fg-muted">{e.waiting.length} waiting</span></div>
+	<div class="dh"><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /><span class="t-meta tabular-nums text-fg-muted">{e.waiting.length} waiting</span>{#if e.prev}<span class="from t-meta text-fg-subtle">From</span><Chip role="env" theme={envTheme(e.prev)} label={e.prev} />{/if}</div>
 	{#if open?.what === 'waiting'}
 		<!-- on demand: apps on a newer build in the previous env, what holds each here; capped (FILM-BAR 5c) -->
 		<ul class="drawer m-0 list-none p-0" data-waiting-list>
 			{#each e.waiting.slice(0, WAIT_CAP) as x (x.app)}
 				<li><a class="wrow" href={hrefOf(x.href)}>
 					<AppGlyph name={x.app} size={20} /><span class="t-ui text-fg">{x.app}</span>
-					<span class="builds"><span class="t-code-sm text-fg-muted">{x.to ?? '—'}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{x.from ?? '—'}</span>{#if e.prev}<Chip role="env" theme={envTheme(e.prev)} label={e.prev} />{/if}</span>
+					<span class="builds"><span class="t-code-sm text-fg-muted">{x.to ?? '—'}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{x.from ?? '—'}</span></span>
 					<span class="cause">{#if x.cause}{#if x.rolledBack}<span class="own-rb" aria-hidden="true"><UndoOutline class="h-2.5 w-2.5" /></span>{:else}<StatusMark state={x.mark} />{/if}<span class="t-ui-sm text-fg-muted">{x.cause}</span>{:else}<StatusMark state="behind" /><span class="t-ui-sm text-fg-muted">Next in line</span>{/if}</span>
 				</a></li>
 			{/each}
@@ -233,9 +234,10 @@
 	.hair { flex: 1; min-width: 0; height: 1px; margin: 0 12px; background: var(--k-line); }
 	/* the entry: TWO one-line rows under the env tag, never wrapping; they are part of the first column's max-content */
 	.entry { width: max-content; display: flex; flex-direction: column; gap: 4px; white-space: nowrap; }
-	.e1 { display: inline-flex; align-items: center; gap: 8px; }
+	.e1 { display: inline-flex; align-items: center; gap: 8px; margin: 0 -4px; padding: 0 4px; background: var(--k-ground); }
+	.e2 { margin: 0 -4px; padding: 0 4px; background: var(--k-ground); width: max-content; }
 	.e1 :global(svg) { flex: none; }
-	.wave { display: block; font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: 12px; white-space: nowrap; }
+	.wave { display: block; width: max-content; font-size: 14px; line-height: 20px; font-weight: 500; margin: 0 -4px 12px; padding: 0 4px; background: var(--k-ground); white-space: nowrap; }
 	/* a column: its tiles, worst first, one gap between */
 	.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 	/* TILES (Stages' .stg-tile at the Progress tab's scale, 0.8 of the film): 80 tall, radius 8, a hairline, mark 18, name 17/600, ONE state word 13/500 */
@@ -268,14 +270,18 @@
 	.builds { display: inline-flex; align-items: center; gap: 8px; }
 	.cause { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 	/* THE STACKED LIST (phone): the tiles at 44px+ rows in two columns, the type at the list sizes */
-	.lone { display: flex; align-items: center; gap: 12px; min-height: 44px; min-width: 0; }
+	.lone { display: flex; flex-direction: column; justify-content: center; min-height: 44px; min-width: 0; container-type: inline-size; border-radius: 8px; }
 	.lone + .lone { margin-top: -12px; }
+	.lone.bad { background: color-mix(in oklab, var(--k-danger-tint) 28%, var(--k-ground)); padding: 0 8px; }
+	.lone1 { display: flex; align-items: center; gap: 12px; min-height: 44px; min-width: 0; }
 	.lw { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; }
-	.le { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.le { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: -8px 0 8px; }
+	.le-short { display: none; }
+	@container (max-width: 270px) { .le-full { display: none; } .le-short { display: inline; } }
 	.list { display: flex; flex-direction: column; gap: 24px; }
 	.lenv { display: flex; flex-direction: column; gap: 8px; }
 	.lwait { margin: -8px 0; }
-		.lenv .wave { font-size: 12px; line-height: 16px; margin: 4px 0 0; }
+		.lenv .wave { font-size: 12px; line-height: 16px; margin: 4px -4px 0; }
 	.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 	.grid2 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 	.list .tile { grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; height: auto; min-height: 56px; padding: 8px 12px; }

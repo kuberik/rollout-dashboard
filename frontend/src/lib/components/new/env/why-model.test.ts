@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { whyEnvs, columnOf, placeWord, LOOK_CAP } from './why-model';
+import { whyEnvs, columnOf, placeWord, rollupOf, LOOK_CAP } from './why-model';
 import { environmentsPipeline } from './pipeline';
 import { stageSummaries } from './stage-model';
 
@@ -129,5 +129,28 @@ describe('columnOf', () => {
 		expect(c.healthy).toBe(0);
 		expect(c.needLook).toBe(0);
 		expect(c.clean).toBe(true);
+	});
+});
+
+describe('rollupOf: the rollup names exactly the places whose tiles are person-needed', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		it(`${hs}: names the person-needed places in tile order; 1-3 named, more counted`, () => {
+			const E = whyEnvs(hs);
+			const want = E.flatMap((e) => e.columns.flatMap((c) => c.lookAll.filter((p) => p.person > 0).map((p) => p.label)));
+			const r = rollupOf(E);
+			expect(r.places).toEqual(want);
+			if (!want.length) expect(r.text).toMatch(/^(Nothing needs a look|Every place healthy)$/);
+			else if (want.length <= 3) expect(r.text).toBe(`Needs a look: ${want.join(', ')}`);
+			else expect(r.text).toBe(`${want.length} places need a look`);
+			/* a place held only by the window is never named */
+			for (const e of E) for (const p of e.places) if (p.person === 0) expect(r.places.filter((x) => x === p.label).length).toBeLessThanOrEqual(want.filter((x) => x === p.label).length);
+		});
+	}
+	const L = (key: string, look: string, causeKind: string | null = null) => ({ app: key + look + causeKind, key, look, word: '', href: '/x', causeKind }) as never;
+	it('a place held only for approval says the approval word with the approval mark; any other hold says N held with the pause mark', () => {
+		expect(placeWord([L('approval', 'held'), L('approval', 'held')])).toMatchObject({ text: '2 waiting', mark: 'approval' });
+		expect(placeWord([L('held', 'held', 'schedule'), L('held', 'held', 'schedule')])).toMatchObject({ text: '2 held', mark: 'held' });
+		expect(placeWord([L('held', 'held', 'dependency')])).toMatchObject({ text: '1 held', mark: 'held' });
+		expect(placeWord([L('approval', 'held'), L('held', 'held', 'schedule')])).toMatchObject({ text: '2 held', mark: 'held' });
 	});
 });
