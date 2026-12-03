@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { trackOf, homeFilm, lanesOf } from './home-film';
+import { trackOf, homeFilm, lanesOf, askUrgency, askRank, meterOf } from './home-film';
 import { homePage } from '$lib/components/new/home-page';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 import { approvalWord, failedWord } from '$lib/components/new/state-words';
@@ -100,5 +100,43 @@ describe('an app that is both an ask and a Fleet row: each row names its build',
 		if (!ask) return;
 		expect(ask.build).toBeTruthy();
 		expect(Object.keys(F.fleetBuilds).some((k) => k.startsWith('billing-edge|'))).toBe(true);
+	});
+});
+
+describe('askUrgency: the one order of the asks (exp/home-h2)', () => {
+	const n = (k: string, o: Partial<{ failed: boolean; recovered: boolean; tier: string; ageAt: string | null }>) => ({ k, failed: false, recovered: false, tier: 'staging', ageAt: null, ...o });
+	it('prod failure, other failure, approvals oldest first, recovered failures last', () => {
+		const out = askUrgency([
+			n('rec', { failed: true, recovered: true, tier: 'prod' }),
+			n('apNew', { ageAt: '2026-12-03T10:00:00Z' }),
+			n('stg', { failed: true }),
+			n('apOld', { ageAt: '2026-12-03T08:00:00Z' }),
+			n('prod', { failed: true, tier: 'prod' })
+		]);
+		expect(out.map((x) => x.k)).toEqual(['prod', 'stg', 'apOld', 'apNew', 'rec']);
+	});
+	it('ranks are 0..3 and ties keep the input order', () => {
+		expect([askRank({ failed: true, recovered: false, tier: 'prod' }), askRank({ failed: true, recovered: false, tier: 'dev' }), askRank({ failed: false, recovered: false, tier: 'prod' }), askRank({ failed: true, recovered: true, tier: 'prod' })]).toEqual([0, 1, 2, 3]);
+		expect(askUrgency([n('a', { failed: true }), n('b', { failed: true })]).map((x) => x.k)).toEqual(['a', 'b']);
+	});
+});
+
+describe('meterOf: a change as segments, no labels per row (exp/home-h2)', () => {
+	const kindsOf = (m: ReturnType<typeof meterOf>) => m.segs.map((s) => s.kind).join(' ');
+	it('a deploying change is AT its column', () => {
+		const m = meterOf(trackOf(['dev', 'staging', 'prod'], 'staging', 'deploying'));
+		expect(kindsOf(m)).toBe('passed at ahead');
+		expect([m.where, m.reached, m.total]).toEqual(['staging', 2, 3]);
+	});
+	it('a waiting change is AT the place its gate guards', () => {
+		const m = meterOf(trackOf(['dev', 'staging', 'prod'], 'staging', 'held'));
+		expect(kindsOf(m)).toBe('passed passed at');
+		expect(m.where).toBe('prod');
+	});
+	it('a change held before its first environment is AT the first one', () => {
+		expect(meterOf(trackOf(['dev', 'prod'], 'merged', 'approval')).where).toBe('dev');
+	});
+	it('every meter has exactly one `at` segment', () => {
+		for (const hs of ['calm', 'incident'] as const) for (const t of homeFilm(hs).tracks) expect(meterOf(t.track).segs.filter((s) => s.kind === 'at')).toHaveLength(1);
 	});
 });

@@ -15,6 +15,7 @@
 	import FilmMark from './FilmMark.svelte';
 	import type { FleetTrouble, FleetDeploy } from '$lib/components/new/home-page';
 	import type { Mark } from './home-film';
+	import { STATE_WORD } from '$lib/view-models/app-state-word';
 
 	let { trouble, deploys, limit = 12, deployLimit = 3, showDeploys = true, title = 'Fleet', builds = {} }: { /** row key -> build, for a row whose app is also an ask on another build (home-film.ts fleetBuilds) */ builds?: Record<string, string>; trouble: FleetTrouble[]; deploys: FleetDeploy[]; limit?: number; deployLimit?: number; showDeploys?: boolean; title?: string } = $props();
 	const label = (tier: string, place: string) => (!place ? tier : /^(\d+ of )?\d+ regions?$/.test(place) ? place.replace(/ (regions?)$/, ` ${tier} $1`) : `${tier}-${place}`);
@@ -26,7 +27,7 @@
 	const held = $derived(trouble.filter((t) => (t.mark === 'held' && t.word !== 'Paused') || t.mark === 'approval').length);
 	const paused = $derived(trouble.filter((t) => t.word === 'Paused').length);
 	const moving = $derived(trouble.filter((t) => t.mark === 'deploying' || t.mark === 'checking').length);
-	const rollupText = $derived([failing ? `${failing} failing` : '', held ? `${held} held` : '', paused ? `${paused} paused` : '', moving ? `${moving} moving` : ''].filter(Boolean).join(' · '));
+	const rollupText = $derived([failing ? `${failing} failing` : '', held ? `${held} held` : '', paused ? `${paused} ${STATE_WORD.paused.toLowerCase()}` : '', moving ? `${moving} moving` : ''].filter(Boolean).join(' · '));
 </script>
 
 <Card icon={GridOutline} {title} padded={false} class="fleet-film">

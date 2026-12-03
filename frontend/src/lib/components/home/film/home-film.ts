@@ -13,7 +13,7 @@
 import { homePage, heldCauseOf, type HomePage, type FleetTrouble, type FleetDeploy } from '$lib/components/new/home-page';
 import { classifyChanges, type PChange } from '$lib/components/new/changes-page';
 import { TIERS } from '$lib/components/new/change-view';
-import { approvalTarget, ago, rollouts, buildInQuestionFacts, type HomeState, type ApprovalTarget } from '$lib/components/new/data';
+import { approvalTarget, ago, rollouts, buildInQuestionFacts, waitClock, type HomeState, type ApprovalTarget } from '$lib/components/new/data';
 import { failedWord, approvalWord, stateWord } from '$lib/components/new/state-words';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 import type { BeadState } from '$lib/view-models/bead';
@@ -28,6 +28,8 @@ export type NeedRow = {
 	ref: string | null; title: string | null; cause: string | null; age: string | null; ageAt: string | null;
 	/** who wrote the change ('you' for the viewer); why it waits beyond the approval (the gate's own sentence), as main's ask card printed them */
 	person: string | null; why: string | null;
+	/** exp/home-h2: a failure in the product's own short phrase (FailureReason short / phrase / line), never the raw query the fact line quotes */
+	failPhrase: string | null;
 	/** the build this ask is about, printed only when the same app also has a Fleet row (each row then names its build); null = not printed */
 	build: string | null;
 	href: string; rollbackHref: string | null; approve: ApprovalTarget | null; failed: boolean; track: Track;
@@ -88,7 +90,9 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			ref: a.id.ref ?? null, title: a.id.title ?? null,
 			cause: a.failed ? (a.model.fact?.name ?? null) : null,
 			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
-			age: a.model.forAge, ageAt: a.model.forAgeAt,
+			failPhrase: a.failed ? (a.row.failure?.line ?? a.row.failure?.phrase ?? a.row.failure?.check ?? null) : null,
+			age: a.model.forAge, /* an approval's clock is the wait clock its "for 1h" is printed from (home-page.ts askOf), so askUrgency can order the longest wait first */
+			ageAt: a.model.forAgeAt ?? (a.failed ? null : (waitClock(a.row, hs) ?? null)),
 			href: a.href, rollbackHref: a.rollbackHref, approve: a.failed ? null : approvalTarget(a.row, hs), track
 		};
 	});
@@ -151,4 +155,36 @@ export function lanesOf(F: Pick<HomeFilm, 'needs' | 'tracks'>, o: { needs: boole
 		...(o.needs ? F.needs.map((n) => ({ key: n.key, kind: 'need' as const, app: n.app, name: n.app, refTitle: [n.ref, n.title].filter(Boolean).join(' ') || undefined, href: n.href, word: n.word, track: n.track, recovered: n.recovered, need: n })) : []),
 		...F.tracks.slice(0, o.limit).map((t) => ({ key: t.key, kind: 'change' as const, app: t.app, name: t.title, refTitle: `${t.ref} ${t.title}`, href: t.href, word: t.mark === 'done' ? null : t.word, track: t.track, recovered: t.recovered }))
 	];
+}
+
+/**
+ * exp/home-h2 (Luka 2026-12-03, "what happens when several things need attention at once"): THE ASK URGENCY ORDER, one function.
+ *   0 a live failure in prod · 1 a live failure anywhere else · 2 an approval, the one waiting longest first · 3 a failure whose checks are OK again
+ * Ties keep the input order (homePage's, itself the roster's urgency). The Spotlight is `askUrgency(needs)[0]`.
+ */
+export function askRank(n: Pick<NeedRow, 'failed' | 'recovered' | 'tier'>): number {
+	if (n.failed && !n.recovered) return n.tier === 'prod' ? 0 : 1;
+	return n.failed ? 3 : 2;
+}
+export function askUrgency<T extends Pick<NeedRow, 'failed' | 'recovered' | 'tier' | 'ageAt'>>(needs: readonly T[]): T[] {
+	const since = (n: T) => (n.ageAt ? Date.parse(n.ageAt) : Number.POSITIVE_INFINITY);
+	return needs.map((n, i) => ({ n, i })).sort((a, b) => askRank(a.n) - askRank(b.n) || (askRank(a.n) === 2 ? since(a.n) - since(b.n) : 0) || a.i - b.i).map((x) => x.n);
+}
+
+/**
+ * exp/home-h2 (Luka: "your changes section looks a bit buggy cramming those environments in"): a change's progress as a METER, no env
+ * labels per row. One segment per environment of its app, in flow order: `passed` (reached and left behind), `at` (where the change is
+ * now: the place it runs in, or the place a gate keeps it out of), `ahead`. `where` names the one environment the row prints; `word` is
+ * the state word (title / aria only: the row's mark already draws it). Model: `trackOf`'s stops, unchanged.
+ */
+export type MeterSeg = { tier: string; kind: 'passed' | 'at' | 'ahead' };
+export type Meter = { segs: MeterSeg[]; where: string; reached: number; total: number };
+export function meterOf(track: Track): Meter {
+	const s = track.stops;
+	/* a waiting change sits AT the place its gate guards (the stop after gateAfter); otherwise at its `here` stop, else past the last done stop */
+	let at = track.gateAfter !== null ? track.gateAfter + 1 : s.findIndex((x) => x.kind === 'here');
+	if (at < 0) { const lastDone = s.map((x) => x.kind).lastIndexOf('done'); at = lastDone; }
+	at = Math.min(Math.max(at, 0), s.length - 1);
+	const segs = s.map((x, i): MeterSeg => ({ tier: x.tier, kind: i === at ? 'at' : i < at && x.kind === 'done' ? 'passed' : i < at ? 'ahead' : 'ahead' }));
+	return { segs, where: s[at]?.tier ?? '', reached: segs.filter((x) => x.kind !== 'ahead').length, total: s.length };
 }

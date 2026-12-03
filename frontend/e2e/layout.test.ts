@@ -262,6 +262,11 @@ const SPECS: Spec[] = [
 	fixed('home h1', '/?opt=h1'),
 	fixed('home h2', '/?opt=h2'),
 	fixed('home h3', '/?opt=h3'),
+	/* exp/home-h2: h2's lower half retaken (one-line changes + a fleet summary), and the pager for several asks */
+	fixed('home h2a', '/?opt=h2a'),
+	fixed('home h2b', '/?opt=h2b'),
+	fixed('home h2c', '/?opt=h2c'),
+	fixed('home h2b pager', '/?opt=h2b&ask=pager'),
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
 	/* round 8: ?opt=f3b, the refinement awaiting Luka's OK; its lists are ONE column each (data-layout=list), In progress is a grid of cells */
