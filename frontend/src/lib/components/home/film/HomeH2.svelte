@@ -43,6 +43,7 @@
 					<div class="sp-title">
 						<AppGlyph name={lead.app} size={32} />
 						<a href={lead.href} class="tap-link sp-name">{lead.app}</a>
+						{#if lead.build}<span class="sp-build" data-need-build>{lead.build}</span>{/if}
 						{#if lead.title || lead.cause}<span class="sp-slash" aria-hidden="true">/</span><span class="sp-change">{#if lead.ref}<span class="sp-mono">{lead.ref}</span> {/if}{lead.cause ?? lead.title}</span>{/if}
 						{#if lead.person}<span class="sp-who">{lead.person}</span>{/if}
 						<span class="sp-act">
@@ -72,7 +73,7 @@
 					{/if}
 				</Card>
 			</div>
-			<aside class="hf-side" aria-label="Fleet" data-home-side><FleetFilm trouble={F.fleet.trouble} deploys={F.fleet.deploys} showDeploys={false} /></aside>
+			<aside class="hf-side" aria-label="Fleet" data-home-side><FleetFilm trouble={F.fleet.trouble} deploys={F.fleet.deploys} showDeploys={false} builds={F.fleetBuilds} /></aside>
 		</div>
 	</div>
 </div>
@@ -92,6 +93,8 @@
 	.sp:hover { background: var(--k-hover); }
 	.sp-title { display: flex; align-items: center; gap: 12px; min-height: 40px; min-width: 0; }
 	.sp-name { flex: none; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; color: var(--k-fg); }
+	/* the film's "/ 4.45.0": the build in the title row, 20/500 mono (only when the Fleet shows this app on another build) */
+	.sp-build { flex: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 20px; font-weight: 500; color: var(--k-fg-muted); }
 	.sp-slash { flex: none; font-size: 20px; color: var(--k-fg-disabled); }
 	.sp-change { min-width: 0; font-size: 16px; font-weight: 500; color: var(--k-fg-muted); }
 	.sp-mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; color: var(--k-fg-subtle); }
@@ -104,7 +107,9 @@
 	@media (max-width: 639.98px) {
 		.sp-title { flex-wrap: wrap; row-gap: 4px; }
 		.sp-change { flex-basis: calc(100% - 44px); margin-left: 44px; order: 2; }
-		.sp-slash { display: none; }
+		/* the film's "/ 4.45.0": the build in the title row, 20/500 mono (only when the Fleet shows this app on another build) */
+	.sp-build { flex: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 20px; font-weight: 500; color: var(--k-fg-muted); }
+	.sp-slash { display: none; }
 		.sp-who { order: 3; margin-left: 44px; }
 		.sp-act { margin-left: 0; flex-basis: 100%; order: 4; }
 		.sp-strip { padding-left: 0; }

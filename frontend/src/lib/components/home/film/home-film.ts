@@ -13,7 +13,7 @@
 import { homePage, heldCauseOf, type HomePage, type FleetTrouble, type FleetDeploy } from '$lib/components/new/home-page';
 import { classifyChanges, type PChange } from '$lib/components/new/changes-page';
 import { TIERS } from '$lib/components/new/change-view';
-import { approvalTarget, ago, type HomeState, type ApprovalTarget } from '$lib/components/new/data';
+import { approvalTarget, ago, rollouts, buildInQuestionFacts, type HomeState, type ApprovalTarget } from '$lib/components/new/data';
 import { failedWord, approvalWord, stateWord } from '$lib/components/new/state-words';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 import type { BeadState } from '$lib/view-models/bead';
@@ -28,10 +28,12 @@ export type NeedRow = {
 	ref: string | null; title: string | null; cause: string | null; age: string | null; ageAt: string | null;
 	/** who wrote the change ('you' for the viewer); why it waits beyond the approval (the gate's own sentence), as main's ask card printed them */
 	person: string | null; why: string | null;
+	/** the build this ask is about, printed only when the same app also has a Fleet row (each row then names its build); null = not printed */
+	build: string | null;
 	href: string; rollbackHref: string | null; approve: ApprovalTarget | null; failed: boolean; track: Track;
 };
 export type TrackRow = { key: string; ref: string; title: string; repo: string; app: string; href: string; mark: Mark; recovered: boolean; word: string; age: string; track: Track; where: string };
-export type HomeFilm = { needs: NeedRow[]; tracks: TrackRow[]; fleet: { trouble: FleetTrouble[]; deploys: FleetDeploy[] }; landedToday: HomePage['landedToday']; calm: boolean;
+export type HomeFilm = { /** Fleet row key -> its build, for the rows whose app is also an ask on a different build (see NeedRow.build) */ fleetBuilds: Record<string, string>; needs: NeedRow[]; tracks: TrackRow[]; fleet: { trouble: FleetTrouble[]; deploys: FleetDeploy[] }; landedToday: HomePage['landedToday']; calm: boolean;
 	counts: { needs: number; failing: number; toApprove: number; tracks: number; elsewhereFailing: number; elsewhereHeld: number; elsewhereMoving: number } };
 
 const tierRank = (t: string) => TIERS.indexOf(t as never);
@@ -85,7 +87,7 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			word: a.failed ? failedWord(recovered) : approvalWord(true),
 			ref: a.id.ref ?? null, title: a.id.title ?? null,
 			cause: a.failed ? (a.model.fact?.name ?? null) : null,
-			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null,
+			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
 			age: a.model.forAge, ageAt: a.model.forAgeAt,
 			href: a.href, rollbackHref: a.rollbackHref, approve: a.failed ? null : approvalTarget(a.row, hs), track
 		};
@@ -106,7 +108,30 @@ export function homeFilm(hs: HomeState): HomeFilm {
 		});
 
 	const t = P.fleet.trouble;
+	/* An app that is both an ask and a Fleet row (billing-edge: 5.8.0-62 waits for your prod approval AND is held in staging by Business hours,
+	   which still runs 5.7.1-61): each row names its build, so the two read as one build in two places, not one place saying two things.
+	   And the ask's track only claims the tiers that RUN the build: a tier on another build is ahead (or held, when it holds this build). */
+	const fleetBuilds: Record<string, string> = {};
+	const R = rollouts(hs);
+	const buildAt = (row: { app: string; href: string; version?: string | null }) => buildInQuestionFacts(row)?.build ?? row.version ?? null;
+	for (const n of needs) {
+		const ask = P.asks.find((a) => a.key === n.key)!;
+		const askBuild = n.failed ? (ask.row.version ?? null) : (n.approve?.build ?? buildAt(ask.row));
+		if (!askBuild) continue;
+		if (!n.failed) n.track = { ...n.track, stops: n.track.stops.map((st) => {
+			if (st.kind !== 'done') return st;
+			const here = R.rows.filter((r) => r.app === n.app && r.tier === st.tier);
+			if (!here.length || here.some((r) => r.version === askBuild)) return st;
+			return here.some((r) => buildAt(r) === askBuild) ? { ...st, kind: 'next' as const, mark: 'held' as const } : { ...st, kind: 'next' as const, mark: 'notreached' as const };
+		}) };
+		for (const f of t.filter((x) => x.app === n.app)) {
+			const row = R.rows.find((r) => r.href === f.href) ?? null;
+			const fb = row ? (row.group === 'failed' ? row.version : buildAt(row)) : null;
+			if (fb) { n.build = askBuild; fleetBuilds[f.key] = fb; }
+		}
+	}
 	return {
+		fleetBuilds,
 		needs, tracks, fleet: P.fleet, landedToday: P.landedToday, calm: P.calm,
 		counts: {
 			needs: needs.length, failing: P.counts.failing, toApprove: P.counts.toApprove, tracks: tracks.length,

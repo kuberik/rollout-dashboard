@@ -16,7 +16,7 @@
 	import type { FleetTrouble, FleetDeploy } from '$lib/components/new/home-page';
 	import type { Mark } from './home-film';
 
-	let { trouble, deploys, limit = 12, deployLimit = 3, showDeploys = true, title = 'Fleet' }: { trouble: FleetTrouble[]; deploys: FleetDeploy[]; limit?: number; deployLimit?: number; showDeploys?: boolean; title?: string } = $props();
+	let { trouble, deploys, limit = 12, deployLimit = 3, showDeploys = true, title = 'Fleet', builds = {} }: { /** row key -> build, for a row whose app is also an ask on another build (home-film.ts fleetBuilds) */ builds?: Record<string, string>; trouble: FleetTrouble[]; deploys: FleetDeploy[]; limit?: number; deployLimit?: number; showDeploys?: boolean; title?: string } = $props();
 	const label = (tier: string, place: string) => (!place ? tier : /^(\d+ of )?\d+ regions?$/.test(place) ? place.replace(/ (regions?)$/, ` ${tier} $1`) : `${tier}-${place}`);
 	const markOf = (t: FleetTrouble): Mark => (t.mark === 'approval' ? 'approval' : t.mark);
 	const shown = $derived(trouble.slice(0, limit));
@@ -41,6 +41,7 @@
 						<FilmMark mark={markOf(t)} recovered={t.mark === 'failed' && t.recovered} />
 						<a href={t.href} class="tap-link ff-app">{t.app}</a>
 						<span class="ff-tags">{#each t.places as p, pi (p.tier + p.place + '#' + pi)}<Chip role="env" theme={envTheme(p.tier)} label={t.wave ? p.tier : label(p.tier, p.place)} wide />{/each}</span>
+						{#if builds[t.key]}<span class="ff-build" data-fleet-build>{builds[t.key]}</span>{/if}
 						<span class="ff-word" data-fleet-word>{t.wave ? `Wave ${t.wave.n} of ${t.wave.m} · ` : ''}{t.word}</span>
 					</li>
 				{/each}
@@ -70,6 +71,7 @@
 	.ff-row:hover { background: var(--k-hover); }
 	.ff-calm:hover { background: none; }
 	.ff-app { font-size: 14px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
+	.ff-build { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--k-fg-muted); white-space: nowrap; }
 	.ff-tags { display: inline-flex; gap: 4px; flex: none; }
 	.ff-word { margin-left: auto; padding-left: 8px; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--k-fg-muted); text-align: right; }
 	.ff-age { color: var(--k-fg-subtle); font-weight: 400; font-variant-numeric: tabular-nums; }

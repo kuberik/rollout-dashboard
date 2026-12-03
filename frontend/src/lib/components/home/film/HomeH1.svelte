@@ -49,7 +49,7 @@
 				{/if}
 			</Card>
 		</div>
-		<aside class="hf-side" aria-label="Fleet" data-home-side><FleetFilm trouble={F.fleet.trouble} deploys={F.fleet.deploys} /></aside>
+		<aside class="hf-side" aria-label="Fleet" data-home-side><FleetFilm trouble={F.fleet.trouble} deploys={F.fleet.deploys} builds={F.fleetBuilds} /></aside>
 	</div>
 </div>
 
