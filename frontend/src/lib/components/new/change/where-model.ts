@@ -96,17 +96,21 @@ const keyOf = (rows: WhereRow[]): StateKey | 'none' => {
 	return ks.length ? worstKey(ks) : 'none';
 };
 
-/** a tier whose places all run the change at rest folds into one row past FOLD_TIER places ("PROD · 12 regions · Deployed") */
+/** a tier whose places all rest (or are all not reached yet) folds into one row past FOLD_TIER places ("PROD · 12 regions · Deployed") */
 function foldTiers(rows: WhereRow[]): WhereRow[] {
 	const out: WhereRow[] = [];
 	const tiers = [...new Set(rows.map((r) => r.tier))];
 	for (const t of tiers) {
 		const of = rows.filter((r) => r.tier === t);
-		const rest = of.filter((r) => r.state === 'rest');
-		if (rest.length > FOLD_TIER) {
-			const others = of.filter((r) => r.state !== 'rest');
-			out.push(...others, { ...rest[0], key: `fold|${t}`, href: null, chip: t, count: `${rest.length} ${t === 'prod' ? 'regions' : 'places'}`, age: '' });
-		} else out.push(...of);
+		let rest = of;
+		for (const st of ['rest', 'none'] as const) {
+			const same = rest.filter((r) => r.state === st);
+			if (same.length > FOLD_TIER) {
+				rest = rest.filter((r) => r.state !== st);
+				rest.push({ ...same[0], key: `fold|${t}|${st}`, href: null, chip: t, count: `${same.length} ${t === 'prod' ? 'regions' : 'places'}`, age: '' });
+			}
+		}
+		out.push(...rest);
 	}
 	return out;
 }
@@ -172,7 +176,7 @@ export function journeyOf(c: TChange, scenario: HomeState): Milestone[] {
 	const prodTime = pm === 'done' || (prodRun.length && pm !== 'pending') ? how.toProd?.[0]?.text ? `+${how.toProd[0].text}` : null : null;
 	return [
 		{ key: 'merged', name: merged, mark: 'done', fact: null, factMono: false, time: `${ago(c.mergedAt)} ago` },
-		{ key: 'built', name: 'Built', mark: rel || builds.length ? 'done' : 'pending', fact: builds.length === 1 ? builds[0] : builds.length ? `${builds.length} builds` : null, factMono: builds.length === 1, time: sinceMerge(rel?.at) },
+		{ key: 'built', name: 'Built', mark: rel || builds.length ? 'done' : 'pending', /* the build id is Where it runs' app row (one fact, once); only a count of several is new here */ fact: builds.length > 1 ? `${builds.length} builds` : null, factMono: false, time: sinceMerge(rel?.at) },
 		{ key: 'first', name: 'First deploy', mark: firstRun ? 'done' : 'pending', fact: firstRun ? chipOf(firstRun.tier, firstRun.label) : null, factMono: false, time: firstRun ? (how.toFirst ? `+${how.toFirst}` : sinceMerge(firstRun.since)) : null },
 		{ key: 'prod', name: 'Production', mark: pm, fact: pfact, factMono: false, time: prodTime }
 	];

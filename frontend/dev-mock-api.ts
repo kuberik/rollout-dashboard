@@ -118,6 +118,11 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/stress-fleet-fixtures')).install(true);
 		resetDemoState();
 	}
+	/** `MOCK_FIXTURES=change-stress` adds ONE monorepo change (exampleco/fleet-sdk) that ships as 40 services in five places each, for the change page at volume (FILM-BAR §5c; change-stress-fixtures.ts). Additive: name it AFTER auto-rollback and film-app. Mock only. */
+	if (fixtureFlags.includes('change-stress')) {
+		(await import('./src/lib/demo/change-stress-fixtures')).install(true);
+		resetDemoState();
+	}
 	/** `MOCK_FIXTURES=deps-calm` serves ONLY the film's calm 17-service estate (one held contract) for the dependency map (deps-calm-fixtures.ts). Exclusive, mock only: run it on its own port. */
 	if (fixtureFlags.includes('deps-calm')) {
 		(await import('./src/lib/demo/deps-calm-fixtures')).install(true);
