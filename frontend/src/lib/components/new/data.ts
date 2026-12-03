@@ -693,6 +693,11 @@ export type AppFailing = { build: string | null; place: string; href: string; li
 export type PlaceCurrency = 'newest' | 'behind' | 'none';
 /** the place's Rollout was automatically rolled back less than a day ago: the rollback banner's own test (`rolledBackFresh`) */
 export const rolledBackAt = (href: string): boolean => rolledBackFresh(rawOf(href) as never, NOW);
+/** round 7 (/apps ?opt=f*): when the controller rolled this place back (its history head's timestamp), null when it did not (inside the fresh window) */
+export const rolledBackSince = (href: string): string | null => {
+	const r = rawOf(href) as unknown as Rollout | null;
+	return r && rolledBackFresh(r as never, NOW) ? (r.status?.history?.[0]?.timestamp ?? null) : null;
+};
 /** a canary step of the place's deploy waits for a person (`stepPausedOf` over the fleet source's KruiseRollouts): every rollout tab's header reads it, so the pill says Paused as the Overview does */
 export const stepPausedAt = (href: string): boolean => {
 	const r = rawOf(href) as unknown as Rollout | null;

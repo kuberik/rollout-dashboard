@@ -116,3 +116,44 @@ export function orderBands<T>(b: Record<Band, T[]>, opt: OrderOpt, factsOf: (t: 
 		: sort(b.rest, (x, y) => Number(x.reach === 9) - Number(y.reach === 9) || newer(x.last, y.last) || byName(x, y));
 	return { failing, active, rest };
 }
+
+/**
+ * APPS ROUND 7 (Luka 2026-12-03: "mixing held and things in progress is weird ... held things shouldn't be the same size / style as the things
+ * actually moving / failing"). Behind `?opt=f1|f2|f3` (the three failing takes share this order); the default keeps `bandApps` until Luka picks.
+ * Four bands, never mixed, each with ONE order rule:
+ *   failing   Failing / Stuck, then Failed (its checks recovered)       longest failing first (oldest `since`), then name
+ *   moving    Deploying / Checking / Paused                           pipeline order: the place nearest users first (prod, staging, dev),
+ *                                                                     then the one that started first (furthest along), then name
+ *   held      Waiting / Held, then Rolled back                        grouped by cause (largest group first, then the cause's name), longest
+ *                                                                     held first inside a group; Rolled back closes the band as its own group
+ *   rest      as c1: by name, never-released apps last
+ * Rolled back sits with Held: it is settled but not on the newest build, and it waits on a person (a fix), as a hold waits on its cause.
+ */
+export type FilmOpt = 'f1' | 'f2' | 'f3';
+export const FILM_OPTS: readonly FilmOpt[] = ['f1', 'f2', 'f3'];
+export const isFilmOpt = (s: string | null | undefined): s is FilmOpt => !!s && (FILM_OPTS as readonly string[]).includes(s);
+export type FilmBand = 'failing' | 'moving' | 'held' | 'rest';
+const MOVING_KEYS = new Set<StateKey>(['deploying', 'checking', 'paused']);
+const HELD_KEYS = new Set<StateKey>(['approval', 'held', 'rolledBack']);
+/** the band of a card word in the round-7 page */
+export const filmBandOf = (word: string): FilmBand => {
+	const k = keyOfWord(word);
+	return k === 'failed' || k === 'stuck' ? 'failing' : MOVING_KEYS.has(k) ? 'moving' : HELD_KEYS.has(k) ? 'held' : 'rest';
+};
+/** the cause group a held app sorts under: its cause, else its word ("Rolled back" is its own group, always last) */
+export const heldGroupOf = (f: Pick<OrderFacts, 'word' | 'cause'>): string => (keyOfWord(f.word) === 'rolledBack' ? f.word : (f.cause ?? f.word));
+
+export function filmBands<T>(items: readonly T[], factsOf: (t: T) => OrderFacts): Record<FilmBand, T[]> {
+	const sort = (list: T[], cmp: (x: OrderFacts, y: OrderFacts) => number) => [...list].sort((p, q) => cmp(factsOf(p), factsOf(q)));
+	const b: Record<FilmBand, T[]> = { failing: [], moving: [], held: [], rest: [] };
+	for (const t of items) b[filmBandOf(factsOf(t).word)].push(t);
+	const failing = sort(b.failing, (x, y) => live(x.word) - live(y.word) || older(x.since, y.since) || byName(x, y));
+	const moving = sort(b.moving, (x, y) => x.tier - y.tier || older(x.since, y.since) || byName(x, y));
+	const size = new Map<string, number>();
+	for (const t of b.held) { const g = heldGroupOf(factsOf(t)); size.set(g, (size.get(g) ?? 0) + 1); }
+	const rb = (f: OrderFacts) => Number(keyOfWord(f.word) === 'rolledBack');
+	const held = sort(b.held, (x, y) => { const gx = heldGroupOf(x), gy = heldGroupOf(y);
+		return rb(x) - rb(y) || size.get(gy)! - size.get(gx)! || gx.localeCompare(gy) || older(x.since, y.since) || byName(x, y); });
+	const rest = sort(b.rest, (x, y) => Number(x.reach === 9) - Number(y.reach === 9) || byName(x, y));
+	return { failing, moving, held, rest };
+}
