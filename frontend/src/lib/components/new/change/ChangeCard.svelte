@@ -24,7 +24,7 @@
 	const lead = $derived(commits.length ? plural(commits.length, 'commit') : '');
 	const tail = $derived([stat ? plural(stat.files, 'file') : '', checkText ?? ''].filter(Boolean).join(' · '));
 	/* one commit named like the PR: its row is the sha and the size, nothing the page already says */
-	const bare = $derived(!!prTitle && commits.length === 1 && commits[0].title.trim() === prTitle.trim());
+	const bare = $derived(!!prTitle && commits.length === 1 && (commits[0].title.trim() === prTitle.trim() || /^Release commit for build/.test(commits[0].title)));
 </script>
 
 <!-- Group's chrome (Card, padded false, divided rows), with the diffstat in GitHub's colours (owner 2026-11-12: "the diff +- lines is not colored") -->
