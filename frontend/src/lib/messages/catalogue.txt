@@ -579,6 +579,45 @@ lib/components/HistorySummaryCard.svelte	code	No failures
 lib/components/HistorySummaryCard.svelte	code	none in range
 lib/components/HistorySummaryCard.svelte	text	Rolled back
 lib/components/HistorySummaryCard.svelte	code	to healthy
+lib/components/home/film/FleetFilm.svelte	code	… failing
+lib/components/home/film/FleetFilm.svelte	code	… held
+lib/components/home/film/FleetFilm.svelte	text	… more on Rollouts ›
+lib/components/home/film/FleetFilm.svelte	code	… moving
+lib/components/home/film/FleetFilm.svelte	text	All healthy elsewhere
+lib/components/home/film/FleetFilm.svelte	text	Recent deploys
+lib/components/home/film/HomeH1.svelte	text	… landed today ›
+lib/components/home/film/HomeH1.svelte	text	… more on Changes ›
+lib/components/home/film/HomeH1.svelte	title	Needs you
+lib/components/home/film/HomeH1.svelte	text	Nothing needs you
+lib/components/home/film/HomeH1.svelte	text	Nothing of yours in flight
+lib/components/home/film/HomeH1.svelte	title	Your changes
+lib/components/home/film/HomeH2.svelte	text	… landed today ›
+lib/components/home/film/HomeH2.svelte	text	… more on Changes ›
+lib/components/home/film/HomeH2.svelte	text	All clear
+lib/components/home/film/HomeH2.svelte	text	merged … ago
+lib/components/home/film/HomeH2.svelte	title	Needs you
+lib/components/home/film/HomeH2.svelte	text	Nothing needs you
+lib/components/home/film/HomeH2.svelte	text	Nothing of yours in flight
+lib/components/home/film/HomeH2.svelte	text	Roll back
+lib/components/home/film/HomeH2.svelte	title	Your changes
+lib/components/home/film/HomeH2.svelte	title	Your newest change
+lib/components/home/film/HomeH3.svelte	code	… in flight
+lib/components/home/film/HomeH3.svelte	text	… landed today ›
+lib/components/home/film/HomeH3.svelte	text	… more on Changes ›
+lib/components/home/film/HomeH3.svelte	code	All clear
+lib/components/home/film/HomeH3.svelte	code	Nothing in flight
+lib/components/home/film/HomeH3.svelte	text	Nothing needs you, nothing in flight
+lib/components/home/film/HomeH3.svelte	text	Roll back
+lib/components/home/film/HomeH3.svelte	label	Waiting before …
+lib/components/home/film/HomeH3.svelte	label	Waiting before the next environment
+lib/components/home/film/HomeH3.svelte	title	Your work
+lib/components/home/film/NeedRow.svelte	text	Open ›
+lib/components/home/film/NeedRow.svelte	text	Roll back
+lib/components/home/film/rollups.ts	code	… in flight
+lib/components/home/film/rollups.ts	code	… to approve
+lib/components/home/film/rollups.ts	code	All clear
+lib/components/home/film/rollups.ts	code	None in flight
+lib/components/home/film/StopTrack.svelte	label	Waiting before …
 lib/components/home/roster/roster-data.ts	code	… … at rest
 lib/components/home/roster/roster-data.ts	code	… in …
 lib/components/home/roster/roster-data.ts	code	… prod regions

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { trackOf, homeFilm } from './home-film';
+import { trackOf, homeFilm, lanesOf } from './home-film';
 import { homePage } from '$lib/components/new/home-page';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 import { approvalWord, failedWord } from '$lib/components/new/state-words';
@@ -64,5 +64,20 @@ describe('homeFilm: the same facts homePage draws, reshaped', () => {
 		expect(tracksRollup({ tracks: [] })).toBe('None in flight');
 		const F = homeFilm('incident');
 		expect(needsRollup(F)).toMatch(/to approve|failing|failed/);
+	});
+});
+
+describe('lanesOf: the LaneBoard lanes', () => {
+	const F = homeFilm('incident');
+	it('asks lead, then changes, at most `limit` changes', () => {
+		const L = lanesOf(F, { needs: true, limit: 3 });
+		expect(L.slice(0, F.needs.length).every((l) => l.kind === 'need')).toBe(true);
+		expect(L.filter((l) => l.kind === 'change').length).toBe(Math.min(3, F.tracks.length));
+	});
+	it('a change resting healthy where it is carries no word (its disc says where; "Deployed" would read as finished)', () => {
+		for (const l of lanesOf(F, { needs: false, limit: 99 })) {
+			const t = F.tracks.find((x) => x.key === l.key)!;
+			expect(l.word).toBe(t.mark === 'done' ? null : t.word);
+		}
 	});
 });
