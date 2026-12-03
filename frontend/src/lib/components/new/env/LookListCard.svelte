@@ -18,7 +18,7 @@
 	import HoldKindMark from '../HoldKindMark.svelte';
 	import { placeHolds, failureReason, settledCause, type HomeState, type TierKey } from '../data';
 	import { MARK_OF, type Pipeline } from './pipeline';
-	import { lookRows, splitRows, foldWord, appRollup, placeChips, placeName, type LookRow, type Place } from './film3-model';
+	import { lookRows, splitRows, foldWord, appRollup, placeChips, placeName, tierChips, type LookRow, type Place } from './film3-model';
 
 	let { P, hs, compact = false }: {
 		P: Pipeline; hs: HomeState;
@@ -42,12 +42,6 @@
 	const shown = $derived(opened ? rows : split.shown);
 	const wordInk = (r: LookRow): string => (r.line.look === 'moving' || (r.line.look === 'failing' && r.line.recovered) ? 'text-fg-muted' : 'text-fg');
 	const placeTitle = (ps: Place[]) => ps.map(placeName).join(', ');
-	/* compact: one chip per environment the row needs a look in (flow order as the places come), its places in the title */
-	const tierChips = (ps: Place[]): { tier: TierKey; title: string }[] => {
-		const m = new Map<TierKey, Place[]>();
-		for (const p of ps) m.set(p.tier, [...(m.get(p.tier) ?? []), p]);
-		return [...m.entries()].map(([tier, xs]) => ({ tier, title: xs.map(placeName).join(', ') }));
-	};
 	/* compact: a group label opens each run of rows that share a state word */
 	const groupHead = (i: number): string | null => {
 		if (!compact) return null;
@@ -72,7 +66,7 @@
 				{@const head = groupHead(i)}
 				{#if head}<li class="gh" data-look-group={r.line.key}><span class="t-ui-sm text-fg-muted">{head}</span></li>{/if}
 				{@const why = r.cause ?? r.reason ?? (compact && (r.line.key === 'rolledBack' || r.line.key === 'paused') ? settledCause(r.href) : null)}
-				{@const tiers = compact ? tierChips(r.places) : []}
+				{@const tiers = compact ? tierChips(r) : []}
 				{@const pc = placeChips(r.places, Math.min(3, Math.max(1, r.lead ?? 1)))}<!-- every place the row's word is true of (up to 3), so a stage's tally is traceable to rows (AD r1) -->
 				<li class="row" data-look-row={r.app} data-state-key={r.line.key}>
 					<a class="ra" href={hrefOf(r.href)}>
@@ -92,7 +86,7 @@
 							<span class="pl">
 								{#if compact}
 									<!-- AD r2: every environment the row needs a look in is a visible chip (Prod's holds are traceable), one per tier, its waves in the title -->
-									{#each tiers as t (t.tier)}<span class="pc" title={t.title}><Chip role="env" theme={envTheme(t.tier)} label={t.tier} wide /></span>{/each}
+									{#each tiers as t (t.tier)}<span class="pc" title={t.title} data-tier-chip={t.tier} data-differs={t.differs ? '' : undefined}>{#if t.differs && t.state}<span class="cm">{#if t.state === 'rolledBack'}<span class="own own-rb" role="img" aria-label={t.title}><UndoOutline class="h-2.5 w-2.5" aria-hidden="true" /></span>{:else}<StatusMark state={MARK_OF[t.state]} label={t.title} />{/if}</span>{/if}<Chip role="env" theme={envTheme(t.tier)} label={t.tier} wide /></span>{/each}
 								{:else}
 									{#each pc.shown as p (p.key)}
 										<span class="pc"><Chip role="env" theme={envTheme(p.tier)} label={p.tier} wide />{#if p.wave}<span class="t-ui-sm text-fg-subtle">Wave {p.wave}</span>{/if}</span>
@@ -132,13 +126,15 @@
 	.cs { display: inline-flex; align-items: center; gap: 4px; }
 	.pl { grid-column: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 	.pc { display: inline-flex; align-items: center; gap: 6px; }
+	.cm { display: inline-flex; flex: none; }
 	/* compact: a group label, on the name's track, as quiet as a meta line */
 	.gh { grid-column: 1 / -1; padding: 8px 16px 0 48px; min-height: 28px; display: flex; align-items: center; }
 	.gh + .row { border-top: 0; }
 	.row + .gh { border-top: 1px solid var(--k-line-subtle); }
-	/* compact: the places take the row's slack, right-aligned, so a wide screen uses its width (AD r2: 17% of the card at 3840) */
-	.compact .pl { justify-content: flex-end; padding-right: 12px; }
-	@container looklist (max-width: 639px) { .compact .pl { justify-content: flex-start; padding-right: 0; } }
+	/* compact (AD r2 + coordinator): the chips sit right after the cause; the width a wide screen adds is shared between the name track
+	   and the space after the chips (both fr), so the row's facts spread with the screen and the cause never floats far from its places */
+	.list.compact { grid-template-columns: 4px 20px minmax(max-content, 1fr) max-content minmax(0, 3fr) 4px; }
+	@container looklist (max-width: 639px) { .list.compact { grid-template-columns: 4px 20px minmax(0, 1fr) 4px; } }
 	.foldrow { grid-column: 1 / -1; border-top: 1px solid var(--k-line-subtle); }
 	.fold { display: flex; align-items: center; min-height: 44px; width: 100%; padding: 0 16px 0 48px; text-align: left; }
 	.fold:hover { background: var(--k-hover); }

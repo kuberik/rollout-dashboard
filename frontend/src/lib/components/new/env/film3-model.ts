@@ -41,7 +41,7 @@ export function stripNodes(P: Pipeline): StripNode[] {
 }
 export const stripStages = (P: Pipeline): StripStage[] => P.stages.map((s) => ({ tier: s.tier, href: s.href, span: s.cols.length }));
 
-export type Place = { key: string; tier: TierKey; wave: number | null };
+export type Place = { key: string; tier: TierKey; wave: number | null; /** the app's state at this place (app-state-word's key) and its word, when known */ state?: AppLine['key']; word?: string };
 export type LookRow = {
 	app: string; href: string;
 	/** the app's worst line: its mark, word and cause */
@@ -87,7 +87,7 @@ export function lookRows(P: Pipeline, deps: RowDeps = {}): LookRow[] {
 		const same = items.filter((x) => x.l.key === line.key && stateWord(x.l) === stateWord(line));
 		const rest = items.filter((x) => !same.includes(x));
 		const others = [...new Set(rest.map((x) => stateWord(x.l)).filter((w) => w !== stateWord(line)))];
-		const places: Place[] = [...same, ...rest].map((x) => ({ key: x.col.key, tier: x.col.tier, wave: x.col.wave }));
+		const places: Place[] = [...same, ...rest].map((x) => ({ key: x.col.key, tier: x.col.tier, wave: x.col.wave, state: x.l.key, word: x.l.cause ?? x.l.word }));
 		const held = line.look === 'held' && line.key !== 'rolledBack' ? deps.heldBuild?.(app, worst.col.tier, worst.col.wave) ?? null : null;
 		rows.push({
 			app, href: line.href, line, cause: causeOf(line), causeKind: line.causeKind ?? null, others, places, lead: same.length,
@@ -122,4 +122,31 @@ export const foldWord = (folded: readonly LookRow[]): string => {
 /** the card's rollup counts APPS, not places: each app counted once on its worst state; only the failing and held parts carry ink */
 export function appRollup(rows: readonly LookRow[]): CountPart[] {
 	return countParts(rows.map((r) => r.line)).filter((p) => p.ink);
+}
+
+/* app-state-word's precedence, worst first (pipeline.ts RANK), to pick a tier's state when its waves differ */
+const PLACE_RANK: AppLine['key'][] = ['failed', 'stuck', 'approval', 'held', 'deploying', 'paused', 'checking', 'rolledBack', 'rest'];
+export type TierChip = {
+	tier: TierKey;
+	/** the app's worst state in this environment */
+	state: AppLine['key'] | null;
+	/** true when that state is NOT the row's own (word and cause): the chip then carries its own mark, so it says what is true there */
+	differs: boolean;
+	/** hover: each place with its state ("prod wave 1: Checking") */
+	title: string;
+};
+/**
+ * envs-r8 (coordinator: "a held row's PROD chip can sit where Prod is in a different state"): ONE chip per environment the row needs a
+ * look in, flow order as the places come. A chip whose environment is in the row's own state needs nothing more (the row's mark says it);
+ * one in another state is marked with that state, so no chip borrows the row's word.
+ */
+export function tierChips(row: Pick<LookRow, 'places' | 'line' | 'cause'>): TierChip[] {
+	const m = new Map<TierKey, Place[]>();
+	for (const p of row.places) m.set(p.tier, [...(m.get(p.tier) ?? []), p]);
+	const own = row.line.cause ?? row.line.word;
+	return [...m.entries()].map(([tier, xs]) => {
+		const worst = [...xs].sort((a, b) => PLACE_RANK.indexOf(a.state ?? 'rest') - PLACE_RANK.indexOf(b.state ?? 'rest'))[0];
+		const differs = xs.every((x) => x.state !== row.line.key || (x.word ?? '') !== own);
+		return { tier, state: worst.state ?? null, differs, title: xs.map((x) => (x.word ? [placeName(x), x.word].join(': ') : placeName(x))).join(', ') };
+	});
 }
