@@ -1876,7 +1876,10 @@ export function heldCauses(state: HomeState, tier?: TierKey): HeldCause[] {
 		/* a window hold: the model's own clock fact, or the place verdict's first refuser being a schedule (the same predicate the row's cause reads) */
 		const vf = verdictAt(r.href, state);
 		const byVerdict = vf?.state === 'held-by-rule' && gateKindOf(vf.first) === 'schedule' ? { label: holdTitleOf(r.href, vf.first, state, r.app, r.key), opensAt: f?.window?.opensAt ?? null } : null;
-		const win = f?.reason === 'clock' ? (f.window ?? byVerdict ?? { label: '', opensAt: null }) : byVerdict;
+		const win0 = f?.reason === 'clock' ? (f.window ?? byVerdict ?? { label: '', opensAt: null }) : byVerdict;
+		/* the schedule join can miss for one place (its fallback label is the generic "a deploy window") while the place's own gate carries the rule's name ("Business hours"): the SAME rule is named one way, by the gate, and only a window with no name anywhere is "the deploy window" */
+		const gateWin = win0 && !windowNameOf(win0.label) ? (rawOf(r.href)?.status?.gates ?? []).filter((g) => !g.passing && gateKindOf(g as never) === 'schedule').map((g) => windowNameOf(prettyOfGate(r.href, g.name) ?? g.displayName)).find((n) => !!n) : null;
+		const win = gateWin ? { ...win0!, label: gateWin } : win0;
 		/* a place whose first refuser is a PROMOTION gate: named by kind and its source environment, drawn (» [STAGING]), never by the controller's sentence */
 		const pg = !win && r.state === 'held-by-rule' ? gateName(r, state) : null; /* gateName never blames a promotion gate while another rule refuses: a promotion label here means it is the ONLY refuser */
 		const promo: Cause | null = pg?.label.kind === 'promotion' ? ['Held by ', pg.label] : null;

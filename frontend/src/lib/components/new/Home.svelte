@@ -35,7 +35,7 @@
 
 <div class="w-full px-4 py-6 max-sm:pt-4 sm:px-6" data-page="home" data-truth-page="home">
 	<h1 class="sr-only">Home</h1>
-	<div class="hm flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:items-start lg:gap-x-6" data-home-page data-calm={P.calm ? '' : undefined}>
+	<div data-layout="aside-fluid" data-layout-reason="main's Home layout, kept per Luka 2026-12-03" class="hm flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:items-start lg:gap-x-6" data-home-page data-calm={P.calm ? '' : undefined}>
 		<div class="flex min-w-0 flex-col gap-8" data-home-main>
 			{#if P.asks.length}
 				<section id="attention" data-section="attention">

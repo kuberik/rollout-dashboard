@@ -3,6 +3,7 @@ import { rollouts, apps, placeHolds, gatesOf, heldCauses, appHolds, holdLead, ap
 import { sentenceOf } from './rollouts-page';
 import { holdRows, pinnedPlaces } from './app/app-model';
 import { installLiveSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import { homePage } from './home-page';
 import { source, resetHomeModel } from '$lib/components/home/sketch/home-data';
 
 /**
@@ -62,6 +63,41 @@ describe('a deploy window is named one way on every surface', () => {
 			installLiveSource({ ...(source() as object), schedules: null } as never);
 			const hc = heldCauses('incident').find((c) => c.rows.some((r) => r.href === prodRow().href));
 			expect(hc?.cause).not.toMatch(/Held by a rule|Gate|check/);
+		});
+	});
+});
+
+describe('one window rule is one name on Home, /rollouts, /environments and the app page', () => {
+	const window_ = (displayName: string): G => ({ name: 'schedule-gate-qqqqq', kind: 'schedule', passing: false, allowedVersions: null, displayName });
+	/* the same ClusterRolloutSchedule "Business hours", with the schedule join present or absent: the name comes from the gate's own display name either way, "the deploy window" only when it has none */
+	for (const joined of [true, false]) {
+		it(`named gate, schedule ${joined ? 'joined' : 'not joined'}: every surface says "Held by Business hours"`, () => {
+			withGates([window_('Business hours')], () => {
+				if (!joined) installLiveSource({ ...(source() as object), schedules: null } as never);
+				const row = prodRow();
+				const hc = heldCauses('incident').find((c) => c.rows.some((r) => r.href === row.href));
+				expect(hc?.cause, '/environments + banner (held causes)').toBe('Held by Business hours');
+				expect(sentenceOf(row, 'incident')[0], '/rollouts row').toMatch(/^Held by Business hours/);
+				expect(appHolds({ app: 'payments-core', holdCauses: [] }, 'incident').some((h) => /^Held by Business hours in /.test(h.text)), 'app page banner').toBe(true);
+				const fleet = homePage('incident').fleet.trouble.filter((t) => t.app === 'payments-core' && t.mark === 'held');
+				for (const t of fleet) expect(t.word, 'Home Fleet').not.toMatch(/deploy window/);
+			});
+		});
+	}
+});
+
+describe('a joined schedule with no name of its own does not rename the rule its gate names', () => {
+	it('the place\'s gate says "Business hours" and the schedule join only has a generic label: every surface says Business hours, never "the deploy window"', () => {
+		const g: G = { name: 'schedule-gate-qqqqq', kind: 'schedule', passing: false, allowedVersions: null, displayName: 'Business hours' };
+		withGates([g], () => {
+			const src = source() as unknown as { schedules?: Map<string, unknown> };
+			const cluster = prodRow().href.split('/')[2];
+			src.schedules = new Map([[cluster, { clusterRolloutSchedules: { items: [{ metadata: {}, spec: { action: 'Allow' }, status: { active: false, nextTransition: '2026-11-12T09:00:00Z', managedGates: [g.name] } }] } }]]);
+			resetHomeModel();
+			const hc = heldCauses('incident').find((c) => c.rows.some((r) => r.href === prodRow().href));
+			expect(hc?.cause).toBe('Held by Business hours');
+			expect(sentenceOf(prodRow(), 'incident')[0]).toMatch(/^Held by Business hours/);
+			for (const t of homePage('incident').fleet.trouble) expect(t.word).not.toMatch(/the deploy window/);
 		});
 	});
 });
