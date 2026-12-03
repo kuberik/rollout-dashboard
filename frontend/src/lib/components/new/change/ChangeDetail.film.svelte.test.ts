@@ -18,7 +18,17 @@ describe('ChangeDetail ?opt=film', () => {
 		expect(c.querySelector('[data-strip-rollup]')!.textContent).toMatch(/of \d+ place/);
 		expect(c.querySelector('aside [data-summary-places]')).toBeNull();
 		expect(c.querySelector('.cdh--film')).not.toBeNull();
+		/* AD r6: no per-row "Rollout ›" (the event links it), no Summary row without a figure */
+		expect([...c.querySelectorAll('[data-ev-link]')].every((a) => a.getAttribute('target') === '_blank')).toBe(true);
+		expect([...c.querySelectorAll('aside [data-pending]')].length).toBe(0);
 	});
+	it('film: a one-commit change carries its sha and size in the header, not a card row repeating the title', () => {
+		for (const change of list()) {
+			const { container: c, unmount } = render(ChangeDetail, { props: { change, scenario: 'incident', film: true } as never });
+			if (c.querySelector('[data-film-commit]')) expect(c.querySelectorAll('[data-commit]').length).toBe(0);
+			unmount();
+		}
+	}, 60_000);
 	it('default: none of it', () => {
 		const c = render(ChangeDetail, { props: { change: pick(), scenario: 'incident' } as never }).container;
 		expect(c.querySelector('[data-film-build-row]')).toBeNull();
