@@ -11,7 +11,7 @@
  * `gatesOf` (the rules), `heldCauses` (a window's opening clock), `appOrder` (the catalogue order that says which build is newer).
  * Pure over the data layer, so it is unit-tested (why-model.test.ts); EnvsWhy.svelte only draws.
  */
-import { apps, placeHolds, heldCauses, gatesOf, appOrder, TIERS, TIER_NAME, type HomeState, type TierKey, type PlaceHold } from '../data';
+import { apps, placeHolds, heldCauses, rollouts, windowOpens, gatesOf, appOrder, TIERS, TIER_NAME, type HomeState, type TierKey, type PlaceHold } from '../data';
 import { appLine, causeIndex, type AppLine, type Causes } from './pipeline';
 import { tallies, partsOf, type Tally, type Parts, type StageMark } from './stage-model';
 import { MARK_OF } from './pipeline';
@@ -31,7 +31,10 @@ export type WhyPlace = {
 	/** the mark of the worst app here; 'passed' when every app is healthy */
 	mark: StageMark | null;
 	tallies: Tally[];
+	/** ONE word for the tile with its count, the worst state of the place ("3 failing", "2 deploying", "Rolled back", "Healthy") and the mark that state uses everywhere else */
+	word: PlaceWord;
 };
+export type PlaceWord = { text: string; kind: Tally['kind']; mark: StageMark };
 export type WhyWave = { wave: number; places: WhyPlace[]; mark: StageMark | null; /** one word: "Healthy", "3 failing", "2 deploying" */ word: string; moving: boolean };
 /** A COLUMN of the canvas (an env, or one wave of Prod): the places that need a look as tiles, worst first, the healthy ones folded to one count. */
 export type WhyColumn = {
@@ -59,10 +62,12 @@ export type Entry = {
 	approvals: number; held: number;
 	/** a wave mid-flight (prod with waves): "Wave 2 of 3" and its moving word; null when no wave moves */
 	wave: { n: number; of: number; word: string } | null;
-	/** ONE short line under the env chip, true to what the window holds versus what still moves ("Window closed · wave 1 still finishing"); null when the env has no window */
-	line: string | null;
+	/** ONE short line under the env tag: "Closed to new deploys · opens <clock>", "Open", or "Any time" when no place here has a window */
+	line: string;
+	/** the held (pause) mark is drawn beside the line only when the window is closed */
+	closed: boolean;
 };
-export type Waiting = { app: string; /** the build in the previous env */ from: string | null; /** the build here */ to: string | null; /** what holds it here, in the pipeline's words; null = it is simply next in line */ cause: string | null; href: string; mark: StageMark };
+export type Waiting = { app: string; /** the build in the previous env */ from: string | null; /** the build here */ to: string | null; /** what holds it here, in the pipeline's words; null = it is simply next in line */ cause: string | null; href: string; mark: StageMark; /** the app is rolled back here: drawn with the undo mark, like the tile */ rolledBack: boolean };
 export type WhyEnv = {
 	tier: TierKey; title: string; href: string;
 	/** the env before this one in flow order (where `waiting` comes from); null for the first */
@@ -98,6 +103,24 @@ export function columnOf(tier: TierKey, wave: number | null, ps: WhyPlace[], cap
 	};
 }
 
+/**
+ * The tile's ONE word (FILM-BAR 6): the worst tally of the place, in the product's state words (STATE_WORD). A moving place never says "in progress": it
+ * takes the dominant moving key's word (Deploying, else Checking) and that key's mark, the same on every estate; one rolled-back app reads "Rolled back".
+ */
+export function placeWord(ls: readonly AppLine[]): PlaceWord {
+	const t = tallies(ls)[0];
+	if (!t) return { text: 'No apps', kind: 'healthy', mark: 'passed' };
+	if (t.kind === 'healthy') return { text: 'Healthy', kind: 'healthy', mark: 'passed' };
+	if (t.kind === 'rolledBack') return { text: t.n === 1 ? STATE_WORD.rolledBack : t.text, kind: t.kind, mark: t.mark };
+	if (t.kind === 'moving') {
+		const mv = ls.filter((l) => l.look === 'moving');
+		const n = (k: string) => mv.filter((l) => l.key === k).length;
+		const key = (n('deploying') >= n('checking') && n('deploying') > 0 ? 'deploying' : n('checking') > 0 ? 'checking' : mv[0]?.key ?? 'deploying') as 'deploying' | 'checking';
+		return { text: `${n(key)} ${STATE_WORD[key].toLowerCase()}`, kind: t.kind, mark: MARK_OF[key] };
+	}
+	return { text: t.text, kind: t.kind, mark: t.mark };
+}
+
 /** the catalogue index of a build (oldest first); -1 when it is not in the catalogue */
 const idx = (order: string[], b: string | null) => (b ? order.indexOf(b) : -1);
 
@@ -106,11 +129,19 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 	const all = apps(hs).items.map((a) => ({ app: a.app, places: placeHolds(a.app, hs) }));
 	const tiers = (TIERS as readonly TierKey[]).filter((t) => all.some((a) => a.places.some((p) => p.tier === t)));
 	const gates = all.map((a) => ({ app: a.app, gates: gatesOf(a.app, hs) }));
-	/* a window's opening clock per env: heldCauses groups every env's rows under one cause and takes the FIRST row's clock, which can miss
-	   (a row without a needs-you fact), so each env asks for its own rows, then falls back to the same rule's clock from any other env */
-	const anyClock = heldCauses(hs).find((h) => h.window?.opens)?.window?.opens ?? null;
+	/* a window's opening clock per env, from the model's own needs-you facts (`window.opensAt`, the schedule's nextTransition), read per ROW: heldCauses keeps only the first
+	   row's clock per cause and a prod row held by approval AND the window carries its clock on the same fact, so reading every row finds prod's. */
+	const R = rollouts(hs);
+	const ny = new Map(R.c.m.fleet.needsYou.map((n) => [`${n.app}@${n.env}`, n]));
 	const windowClock = new Map<string, string>();
-	for (const t of tiers) windowClock.set(t, heldCauses(hs, t).find((h) => h.window?.opens)?.window?.opens ?? anyClock ?? '');
+	for (const r of R.rows) {
+		if (windowClock.has(r.tier)) continue;
+		const n = ny.get(r.key) ?? r.regions.map((g) => ny.get(`${r.app}@${r.tier}-${g}`)).find((x) => !!x);
+		const win = n?.facts.window;
+		const opens = win ? windowOpens(win) : null;
+		if (opens) windowClock.set(r.tier, opens);
+	}
+	for (const t of tiers) if (!windowClock.has(t)) windowClock.set(t, heldCauses(hs, t).find((h) => h.window?.opens)?.window?.opens ?? '');
 
 	return tiers.map((tier, ti): WhyEnv => {
 		const here = all.map((a) => ({ app: a.app, all: a.places, places: a.places.filter((p) => p.tier === tier) })).filter((a) => a.places.length);
@@ -127,7 +158,7 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 		const places: WhyPlace[] = [...byPlace.entries()].map(([label, e]) => {
 			const ls = e.rows.map((r) => appLine(r.app, [r.p], causes, r.all));
 			const one = byPlace.size === 1;
-			return { key: `${tier}:${label}`, tier, label: one || label === 'default' ? tier : label, wave: tier === 'prod' ? (e.rows.find((r) => r.p.wave?.multi)?.p.wave?.wave ?? 1) : null, href: !one && tier === 'prod' ? `/envs/prod-${label}` : `/envs/${tier}`, total: ls.length, parts: partsOf(ls), mark: worstMark(ls), tallies: tallies(ls) };
+			return { key: `${tier}:${label}`, tier, label: one || label === 'default' ? tier : label, wave: tier === 'prod' ? (e.rows.find((r) => r.p.wave?.multi)?.p.wave?.wave ?? 1) : null, href: !one && tier === 'prod' ? `/envs/prod-${label}` : `/envs/${tier}`, total: ls.length, parts: partsOf(ls), mark: worstMark(ls), tallies: tallies(ls), word: placeWord(ls) };
 		}).sort((a, b) => (a.wave ?? 0) - (b.wave ?? 0) || a.label.localeCompare(b.label));
 		/* WAVES (prod): sub-steps in order */
 		const waveNs = [...new Set(places.map((p) => p.wave).filter((w): w is number => w != null))].sort((a, b) => a - b);
@@ -144,12 +175,11 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 		const winHeld = lines.filter((l) => l.causeKind === 'schedule').length;
 		const window = sched.length ? { name: windowNameOf(sched[0].g.name) ?? sched[0].g.name, open: winHeld === 0 && !sched.some((x) => inTier(x.g.holdsAt)), opens: windowClock.get(tier) || null } : null;
 		const movingWave = waves.find((w) => w.moving);
-		const movingN = lines.filter((l) => l.look === 'moving').length;
-		const movingWaves = waves.filter((w) => w.moving).map((w) => w.wave);
-		const still = waves.length > 1 ? (movingWaves.length === 1 ? `wave ${movingWaves[0]} still finishing` : `${movingWaves.length} waves still finishing`) : `${movingN} still finishing`;
-		const line = !window ? null : window.open ? 'Window open' : movingN ? `Window closed · ${still}` : window.opens ? `Window closed · ${window.opens}` : 'Window closed';
+		/* ONE line under the env tag (designer r3): closed -> "Closed to new deploys · opens <clock>" (true beside places still deploying: the tiles already say Deploying), open -> "Open", no window -> "Any time" */
+		const closed = !!window && !window.open;
+		const line = !window ? 'Any time' : window.open ? 'Open' : window.opens ? `Closed to new deploys · ${window.opens}` : 'Closed to new deploys';
 		const entry: Entry = {
-			window, line,
+			window, line, closed,
 			approvals: lines.filter((l) => l.key === 'approval').length,
 			held: places.reduce((n, p) => n + p.parts.held, 0),
 			wave: movingWave ? { n: movingWave.wave, of: waves.length, word: movingWord(here, movingWave.wave, causes) } : null
@@ -165,7 +195,7 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 			const oldestHere = a.places.map((p) => p.deployedBuild).sort((x, y) => idx(order, x) - idx(order, y))[0] ?? null;
 			if (idx(order, newestBefore) <= idx(order, oldestHere)) continue;
 			const l = appLine(a.app, a.places, causes, a.all);
-			waiting.push({ app: a.app, from: newestBefore, to: oldestHere, cause: l.look === 'held' || l.look === 'failing' ? (l.cause ?? l.word) : l.look === 'moving' ? l.word : null, href: l.href, mark: l.look === 'healthy' ? 'passed' : MARK_OF[l.key] });
+			waiting.push({ app: a.app, from: newestBefore, to: oldestHere, cause: l.look === 'held' || l.look === 'failing' ? (l.cause ?? l.word) : l.look === 'moving' ? l.word : null, href: l.href, mark: l.look === 'healthy' ? 'passed' : MARK_OF[l.key], rolledBack: l.key === 'rolledBack' });
 		}
 		waiting.sort((x, y) => Number(!x.cause) - Number(!y.cause) || x.app.localeCompare(y.app));
 		/* SETUP: the rules guarding this env, each once */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { whyEnvs, columnOf, LOOK_CAP } from './why-model';
+import { whyEnvs, columnOf, placeWord, LOOK_CAP } from './why-model';
 import { environmentsPipeline } from './pipeline';
 import { stageSummaries } from './stage-model';
 
@@ -59,15 +59,33 @@ describe('whyEnvs: the environment as an object', () => {
 				expect(c.lookAll.length + c.healthy).toBe(c.total);
 			}
 		});
-		it(`${hs}: the window line is at most six words and never says closed beside a deploy without saying it is finishing`, () => {
+		it(`${hs}: the entry line is one of three shapes; the held mark only when closed`, () => {
 			for (const e of E) {
 				const l = e.entry.line;
-				if (!l) continue;
-				expect(l.replace('·', ' ').split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(7);
-				if (/closed/.test(l) && e.counts.moving) expect(l).toMatch(/finishing/);
+				expect(l === 'Any time' || l === 'Open' || /^Closed to new deploys( · opens .+)?$/.test(l)).toBe(true);
+				expect(e.entry.closed).toBe(/^Closed/.test(l));
+				if (!e.entry.window) expect(l).toBe('Any time');
+			}
+		});
+		it(`${hs}: every tile has ONE word: a count and a product state word, never "in progress"`, () => {
+			for (const e of E) for (const p of e.places) {
+				expect(p.word.text).toMatch(/^(Healthy|Rolled back|\d+ (failing|failed|held|rolled back|deploying|checking|paused|stuck|waiting|healthy))$/);
+				expect(p.word.text).not.toMatch(/in progress/i);
 			}
 		});
 	}
+});
+
+describe('placeWord', () => {
+	const L = (key: string, look: string) => ({ app: key + look, key, look, word: '', href: '/x' }) as never;
+	it('a moving place takes the dominant key: deploying wins a tie, checking when it dominates, mark follows the word', () => {
+		expect(placeWord([L('deploying', 'moving'), L('checking', 'moving')])).toMatchObject({ text: '1 deploying', mark: 'deploying' });
+		expect(placeWord([L('checking', 'moving'), L('checking', 'moving'), L('deploying', 'moving')])).toMatchObject({ text: '2 checking', mark: 'checking' });
+	});
+	it('one rolled-back app reads "Rolled back"; healthy reads "Healthy"', () => {
+		expect(placeWord([L('rolledBack', 'held')]).text).toBe('Rolled back');
+		expect(placeWord([L('rest', 'healthy')]).text).toBe('Healthy');
+	});
 });
 
 describe('columnOf', () => {
