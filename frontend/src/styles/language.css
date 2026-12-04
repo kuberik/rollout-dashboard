@@ -1392,3 +1392,20 @@ html[data-marks='film'] .sm-pm-active .sm-pm-disc { stroke: var(--k-active-line)
 .fh-env { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; margin-right: 6px; }
 .fh-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--k-line-strong); border-radius: 4px; color: var(--k-fg-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 @media (max-width: 639.98px) { .fh-item { border-left: 0; min-height: 36px; } }
+
+/* Fleet variants (exp/fleet, Luka 14:35 "new ideas and few variants": f-list / f-bands / f-regions / upkeep). Token-only shared rows.
+   .fv-qc copies r6's QuickFilters chip geometry (28 tall, radius 6, 12/500; pressed = inverse), so both pages draw one filter chip. */
+.fv-qf { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.fv-qc { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 28px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 6px; background: transparent; color: var(--k-fg-muted); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.fv-qc:hover { background: var(--k-hover); }
+.fv-qc[aria-pressed='true'] { background: var(--k-inverse); border-color: var(--k-inverse); color: var(--k-fg-inverse); }
+.fv-list { list-style: none; margin: 0; padding: 0; }
+.fv-row { display: grid; align-items: center; column-gap: 12px; min-height: 40px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle, var(--k-line)); text-decoration: none; color: inherit; }
+.fv-row:first-child { border-top: 0; }
+.fv-row:hover { background: var(--k-hover); }
+.fv-row[aria-current='true'] { background: var(--k-selected, var(--k-hover)); }
+.fv-cell { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.fv-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 4px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-surface); text-decoration: none; color: var(--k-fg); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
+.fv-chip:hover { border-color: var(--k-line-strong); }
+.fv-chip-more { border-style: dashed; color: var(--k-fg-muted); padding-left: 8px; }
+@media (max-width: 639px) { .fv-qc { min-height: 44px; } .fv-row { min-height: 48px; } }

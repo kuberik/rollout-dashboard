@@ -23,7 +23,8 @@
 	let { cluster, now = Date.now(), onclose }: { cluster: FleetCluster; now?: number; onclose: () => void } = $props();
 	const st = $derived(nodeState(cluster));
 	const f = $derived(cluster.facts);
-	const wins = $derived(windowsOf(liveSource()?.schedules, scheduleKey(cluster), cluster.name));
+	/* one row per window NAME: a window that selects several envs is still one window here */
+	const wins = $derived(windowsOf(liveSource()?.schedules, scheduleKey(cluster), cluster.name).filter((w, i, a) => a.findIndex((x) => x.name === w.name) === i));
 	/* at most 3 apps that need a look, worst first: failing, held, deploying */
 	const asks = $derived(
 		[
@@ -50,12 +51,12 @@
 	<Card icon={ServerOutline} title={cluster.name} titleHref={cluster.href} padded={false} smooth={false}>
 		{#snippet rollup()}<span class="flex items-center gap-1"><WaveMark mark={waveMark([{ state: st.tone }], cluster.name)} /><span class="t-card-rollup text-fg">{st.word}</span><button type="button" class="fp-x" aria-label="Close preview" onclick={onclose}><CloseOutline class="h-4 w-4" /></button></span>{/snippet}
 		<dl class="fp-rows">
-			<div class="fp-row"><dt class="t-meta text-fg-muted">Runs</dt><dd class="flex min-w-0 items-center gap-2">{#each cluster.envs as e (e.tier)}<span class="flex items-center gap-1"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg">{e.places}</span></span>{:else}<span class="t-card-rollup text-fg-muted">No apps</span>{/each}</dd></div>
+			<div class="fp-row"><dt class="t-meta text-fg-muted">Runs</dt><dd class="flex min-w-0 items-center gap-2">{#each cluster.envs as e (e.tier)}<span class="flex items-center gap-1"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg">{e.places} {e.places === 1 ? 'place' : 'places'}</span></span>{:else}<span class="t-card-rollup text-fg-muted">No apps</span>{/each}</dd></div>
 			{#each asks as a (a.app + a.state)}
 				<div class="fp-row"><dt class="flex min-w-0 items-center gap-2"><AppGlyph name={a.app} size={20} class="shrink-0" /><span class="t-ui truncate text-fg">{a.app}</span></dt><dd class="flex items-center gap-1"><WaveMark mark={waveMark([{ state: a.state }], a.app)} /><span class="t-card-rollup text-fg">{a.word}</span></dd></div>
 			{/each}
 			{#if more > 0}<div class="fp-row"><dt class="t-meta text-fg-muted">+{more} more</dt><dd></dd></div>{/if}
-			<div class="fp-row"><dt class="t-meta text-fg-muted">Windows</dt><dd class="flex min-w-0 items-center gap-3">{#each wins.slice(0, 2) as w (w.name)}<span class="flex min-w-0 items-center gap-1"><WaveMark mark={waveMark([{ state: w.open ? 'done' : 'held' }], w.name)} /><span class="t-card-rollup truncate text-fg">{w.name}</span></span>{:else}<span class="t-card-rollup text-fg-muted">None</span>{/each}</dd></div>
+			<div class="fp-row"><dt class="t-meta text-fg-muted">Windows</dt><dd class="flex min-w-0 items-center gap-3">{#each wins.slice(0, 2) as w (w.name + '|' + (w.env ?? ''))}<span class="flex min-w-0 items-center gap-1"><WaveMark mark={waveMark([{ state: w.open ? 'done' : 'held' }], w.name)} /><span class="t-card-rollup truncate text-fg">{w.name}</span></span>{:else}<span class="t-card-rollup text-fg-muted">None</span>{/each}</dd></div>
 			<div class="fp-row"><dt class="t-meta text-fg-muted">Connection</dt><dd class="flex items-center gap-1"><WaveMark mark={waveMark([{ state: reach.state }], 'connection')} /><span class="t-card-rollup text-fg">{reach.word}</span>{#if cluster.lastSeen}<span class="t-card-rollup tabular-nums text-fg-muted">{ago(cluster.lastSeen)}</span>{/if}</dd></div>
 			{#if f}
 				<div class="fp-row"><dt class="t-meta text-fg-muted">kuberik</dt><dd class="flex items-center gap-1"><span class="t-code-sm {f.kuberik === f.kuberikLatest ? 'text-fg' : 'text-fg-muted'}">{f.kuberik}</span>{#if f.kuberik !== f.kuberikLatest}<span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{f.kuberikLatest}</span>{/if}</dd></div>
