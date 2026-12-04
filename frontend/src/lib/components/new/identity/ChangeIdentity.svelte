@@ -19,6 +19,7 @@
 	import type { Snippet } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { avatarSrc, isViewer, personName } from '$lib/components/new/data';
+	import { pretty } from '$lib/components/home/depot/depot-data';
 	import type { ChangeRef } from './identity';
 	let {
 		title = null,
@@ -58,7 +59,8 @@
 		class?: string;
 	} = $props();
 	/* a person is spelled by name; the viewer is "you" (as History and the change card say it), never a login */
-	const who = $derived(author ? (viewerAsYou && isViewer(author) ? 'you' : (personName(author) ?? author)) : null);
+	/* outside a "you" list the viewer is spelled like anyone, by display name (AD opts r2 #2: "danielreed" beside "Tom Becker") */
+	const who = $derived(author ? (isViewer(author) ? (viewerAsYou ? 'you' : (pretty(author) ?? author)) : (personName(author) ?? author)) : null);
 </script>
 
 {#snippet meta()}
@@ -111,7 +113,5 @@
 	.cid-sha { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
 	.cid-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); }
 	.cid-who-n { white-space: nowrap; }
-	/* phone: the avatar carries the author (name in its title); the name would be clipped by the row's time column */
-	@media (max-width: 639px) { .cid-l-stack .cid-who-n { display: none; } }
 	.cid-meta :global(a:focus-visible) { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; border-radius: 4px; }
 </style>

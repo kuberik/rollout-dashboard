@@ -28,7 +28,7 @@
 	import { stateWord } from './state-words';
 	import { ago, type HomeState } from './data';
 	import { serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
-	import { allChanges, legacyScope, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, presetCounts, type ScopeRow, type ScopeLanded } from './changes-scope';
+	import { allChanges, legacyScope, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, type ScopeRow, type ScopeLanded } from './changes-scope';
 	import type { Svc } from './change/service-spread';
 
 	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** ?opt=all: the ONE list opens on `author:me` (Mine is a query, not a section); clearing it shows everyone (?everyone=1 remembers that) */ mineByDefault?: boolean } = $props();
@@ -61,7 +61,8 @@
 	const all = $derived(allChanges(hs));
 	/* the bar's options and the quick filters' counts: every in-flight row and every landed one, unfiltered */
 	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.landed.map(entryOfLanded)]);
-	const counts = $derived(presetCounts(rows));
+	/* AD opts r2 #7: a preset counts what pressing it would leave (within the rest of the query) */
+	const counts = $derived(Object.fromEntries(PRESETS.map((q) => [q.id, rows.filter(keepChangeAuthor(presetActive(f, q) ? f : togglePreset(f, q))).length])) as Record<string, number>);
 	const P = $derived(allChanges(hs, keepChangeAuthor(f), { pinMine: merged }));
 	const filtered = $derived(isFiltered(f));
 	/* the fold rows (AD opts r1 #4): one press reveals the whole stop (or Landed); "Show less" in the same place folds it back */
@@ -90,7 +91,9 @@
 		if (r.col === 'merged' && r.state !== 'failed') return ['Queued', 'text-fg-muted']; /* one word (glanceable rule); the group head says released */
 		/* a failed change whose checks are all OK again: "Failed" in neutral ink beside the ring; failing now keeps the danger word */
 		if (r.state === 'failed' && r.recovered) return [stateWord('failed', { recovered: true }) ?? 'Failed', 'text-fg-muted'];
-		const w = stateWord(r.state === 'approval-yours' ? 'approval' : r.state, { yours: r.state === 'approval-yours' });
+		/* AD opts r2 #9: one state word; an approval (anyone's) is "Waiting", the quick filter's word */
+		if (r.state === 'approval' || r.state === 'approval-yours') return ['Waiting', 'text-fg'];
+		const w = stateWord(r.state, {});
 		/* ship-feeds: a change at rest at its stop (healthy there) is "Deployed", in no hue; the stop header already names the place */
 		if (!w && r.state === 'healthy') return ['Deployed', 'text-fg-muted'];
 		return [w ?? 'In ' + r.col, toneInk(r.state)];
@@ -145,11 +148,12 @@
 			<Card icon={RocketOutline} title="In flight" padded={false}>
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{filtered ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/snippet}
 				{#if filtered && !P.total}
-					<div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3" data-filter-empty>
-						<p class="t-ui text-fg-muted">No change in flight matches this filter.</p>
+					<div class="flex items-center justify-between gap-3 px-4 py-3" data-filter-empty>
+						<p class="t-meta text-fg-subtle">No changes match this filter.</p>
 						<button type="button" class="btn btn-secondary" onclick={() => setFilter(EMPTY_QUERY)} data-filter-clear>Clear filters</button>
 					</div>
 				{/if}
+				{#if !(filtered && !P.total)}
 				<div class="plb-cq">
 					<ol class="plb-route change-rows">
 						{#each P.stops as s (s.col)}
@@ -173,6 +177,7 @@
 						{/each}
 					</ol>
 				</div>
+				{/if}
 			</Card>
 		</div>
 		<section class="plb-side" id="landed" data-group="Landed">
@@ -184,7 +189,7 @@
 					</ul>
 					{#if landedView.more > 0 || (open['landed'] && foldable(P.landed.length, LANDED_CAP))}<button type="button" class="plb-more plb-more-l tap-link fold-ring" data-more="landed" aria-expanded={!!open['landed']} onclick={() => more('landed')}>{#if open['landed']}Show less<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{landedView.more} more landed<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button>{/if}
 				{:else}
-					<p class="t-meta px-4 py-4 text-fg-subtle">Nothing has landed{filtered ? ' in this selection' : ''} yet.</p>
+					<p class="t-meta px-4 py-3 text-fg-subtle" data-filter-empty>{filtered ? 'No changes match this filter.' : 'Nothing has landed yet.'}</p>
 				{/if}
 			</Card>
 		</section>
@@ -198,7 +203,7 @@
 	.plb-more { display: flex; align-items: center; gap: 4px; min-height: 40px; margin: 0; padding: 0 16px 0 76px; width: 100%; border: 0; background: transparent; color: var(--k-fg-muted); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
 	.plb-more:hover { color: var(--k-fg); background: var(--k-hover); }
 	.plb-more:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
-	.plb-more-l { padding-left: 16px; border-top: 1px solid var(--k-line); }
+	.plb-more-l { padding-left: 16px; border-top: 1px solid var(--k-line); min-height: 40px; }
 	@container (max-width: 560px) { .plb-more { padding-left: 36px; min-height: 44px; } .plb-more-l { padding-left: 12px; } }
 	.plb-all { display: flex; flex-direction: column; gap: 12px; min-width: 0; container: plball / inline-size; }
 	/* the filter ends on In flight's right edge (the 3fr track) when Landed sits beside it */
@@ -253,8 +258,10 @@
 	.qf { display: flex; align-items: center; gap: 4px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
 	.qf-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent; background: transparent; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); white-space: nowrap; cursor: pointer; }
 	.qf-chip:hover { background: var(--k-hover); }
-	.qf-chip[aria-pressed='true'] { background: var(--k-hover); border-color: var(--k-line); color: var(--k-fg); }
+	.qf-chip[aria-pressed='true'] { background: var(--k-surface); border-color: var(--k-fg-subtle); color: var(--k-fg); font-weight: 600; }
+	.qf-chip[aria-pressed='true'] .qf-n { color: var(--k-fg-muted); }
 	.qf-chip:focus-visible { outline: 2px solid var(--k-active); outline-offset: 2px; }
 	.qf-n { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
-	@media (max-width: 639.98px) { .qf-chip { height: 44px; } .qf { mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); padding-right: 32px; } }
+	/* phone: every preset in view, wrapping to a second line (AD opts r2 #4: a scrolled-off chip had no hint) */
+	@media (max-width: 639.98px) { .qf-chip { height: 44px; } .qf { flex-wrap: wrap; overflow: visible; } }
 </style>
