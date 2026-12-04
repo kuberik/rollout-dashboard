@@ -47,14 +47,14 @@
 					{#each L.wires as d, i (i)}<path {d} />{/each}
 					{#each L.pulses as p, i (i)}<circle class="fc-pulse" r="3" style="offset-path: path('{p.path}'); animation-delay: {p.delay}s" />{/each}
 				</svg>
-				{#each L.lanes as lane (lane.tier)}
-					<div class="fc-lane" style:left="{lane.x}px" style:top="{L.tagY}px" style:width="{lane.w}px" data-fleet-lane={lane.tier}>
+				{#each L.lanes as lane (lane.tier + lane.y + lane.x)}
+					<div class="fc-lane" style:left="{lane.x}px" style:top="{lane.y}px" style:width="{lane.w}px" data-fleet-lane={lane.tier}>
 						<Chip role="env" theme={envTheme(lane.tier)} label={lane.label} />
 						<span class="fc-hair" aria-hidden="true"></span>
 					</div>
 				{/each}
 				{#each L.groups as g (g.label)}
-					<span class="fc-group t-ui-sm text-fg-muted" style:left="{g.x}px" style:top="{L.groupY}px">{g.label}</span>
+					<span class="fc-group t-ui-sm text-fg-muted" style:left="{g.x}px" style:top="{g.y}px">{g.label}</span>
 				{/each}
 				{#each L.nodes as n (n.name)}
 					<a href={toHref(n.href)} class="fc-node {n.hub ? 'fc-hub' : ''} {n.halo ? `fc-halo fc-halo-${n.halo}` : ''}" style:left="{n.x}px" style:top="{n.y}px" style:width="{n.w}px" style:height="{n.h}px" data-fleet-node={n.name} data-tone={n.tone}>

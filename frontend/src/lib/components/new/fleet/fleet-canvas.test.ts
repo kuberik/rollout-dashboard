@@ -52,3 +52,15 @@ it('the rollup counts clusters that carry a callout', () => {
 	const L = fleetCanvas(fleet([c('hub-eu', [], { role: 'hub' }), c('a', [['dev', 1]], { attention: [{ kind: 'slow', word: 'Slow' }] }), c('b', [['dev', 1]])]), 1288);
 	expect(L.rollup).toEqual({ clusters: 3, attention: 1 });
 });
+it('narrow: the shortest neighbouring lanes stack instead of squeezing nodes below their names', () => {
+	const cs = [c('hub-eu', [], { role: 'hub' }), c('dev-euw1', [['dev', 3]]), c('dev-use1', [['dev', 3]]), c('ci-euw1', [['test', 1]]), c('stage-euw1', [['staging', 2]]), c('edge-euw1', [['prod', 2]], region('eu-west-1')), c('edge-use1', [['prod', 2]], region('us-east-1')), c('edge-aps1', [['prod', 2]], region('ap-south-1'))];
+	const wide = fleetCanvas(fleet(cs), 1200);
+	const narrow = fleetCanvas(fleet(cs), 900);
+	const xs = (L: ReturnType<typeof fleetCanvas>) => new Set(L.nodes.filter((n) => !n.hub).map((n) => n.x)).size;
+	expect(xs(wide)).toBe(6);
+	expect(xs(narrow)).toBeLessThan(6);
+	const ci = narrow.nodes.find((n) => n.name === 'ci-euw1')!;
+	expect(narrow.nodes.some((n) => n !== ci && !n.hub && n.x === ci.x)).toBe(true);
+	expect(narrow.width).toBe(900);
+	expect(narrow.lanes.map((l) => l.label)).toEqual(['DEV', 'TEST', 'STAGING', 'PROD']);
+});
