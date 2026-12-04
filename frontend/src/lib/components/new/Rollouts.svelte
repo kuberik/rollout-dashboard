@@ -32,7 +32,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import RolloutFilters from './rollouts/RolloutFilters.svelte';
-	import RolloutsSide from './rollouts/RolloutsSide.svelte';
+	import RecentLanded from './rollouts/RecentLanded.svelte';
 	import { parseFilter, filterParams, filterList, EMPTY_QUERY } from './rollouts-filter';
 	import type { FilterQuery } from '$lib/components/filter/filter-model';
 	import type { PageProps } from './pages';
@@ -68,24 +68,24 @@
 		f = parseFilter(page.url.searchParams);
 	});
 	const F = $derived(filterList(P, f));
-	/* zero terms are dropped everywhere; a rollup is never empty ("0 rollouts" when nothing matches) */
-	const nFailing = $derived((F.counts.failing ?? 0) + (P.banner ? 1 : 0));
-	const allRollup = $derived.by(() => {
-		const parts: (string | { text: string; fold?: boolean; ink?: 'danger' })[] = [
-			/* the banner's lead counts with the list's Also failing rows; the rollup speaks the group words; a phone keeps failing, held and at rest
-			   (in flight and waiting fold there: their group headers sit just below; SectionHeader never folds the last part) */
-			...(nFailing ? [{ text: `${nFailing} failing`, ink: 'danger' as const }] : []),
-			...(F.counts.moving ? [{ text: `${F.counts.moving} in flight`, fold: true }] : []),
-			...(F.counts.waiting ? [{ text: `${F.counts.waiting} waiting`, fold: true }] : []),
-			...(F.counts.held ? [`${F.counts.held} held`] : []),
-			...(F.counts.rest ? [`${F.counts.rest} at rest`] : [])
-		];
-		return parts.length ? parts : ['0 rollouts'];
-	});
 	/* the banner keeps the shared FailureBanner; only its check line is passed in short (Luka 2026-12-04: no raw check names) */
 	const b = $derived(P.banner ? { ...P.banner, check: shortCheck(P.banner.row.app, P.banner.check) ?? null, evidence: P.banner.evidence ? { ...P.banner.evidence, check: shortCheck(P.banner.row.app, P.banner.evidence.check)! } : P.banner.evidence } : null);
 	/* one row per change; At rest one row per app, capped so the list is the same size at any volume (FILM-BAR §5c) */
 	const C = $derived(changesList({ ...P, ...F }));
+	/* COUNTS COUNT ROWS (craft r1 major, truth r1 #6): each group's count is the rows it lists (changes; At rest: apps, unit named), and the header
+	   rollup says the same numbers, so "13" never sits over 11 rows. The places a row covers are its own chips. */
+	const rowsOf = (k: string) => C.cgroups.find((g) => g.key === k)?.rows.length ?? 0;
+	const nFailing = $derived(rowsOf('failing') + (P.banner ? 1 : 0));
+	const allRollup = $derived.by(() => {
+		const parts: (string | { text: string; fold?: boolean; ink?: 'danger' })[] = [
+			...(nFailing ? [{ text: `${nFailing} failing`, ink: 'danger' as const }] : []),
+			...(rowsOf('moving') ? [{ text: `${rowsOf('moving')} in flight`, fold: true }] : []),
+			...(rowsOf('waiting') ? [{ text: `${rowsOf('waiting')} waiting`, fold: true }] : []),
+			...(rowsOf('held') ? [`${rowsOf('held')} held`] : []),
+			...(C.restByApp.length ? [`${C.restByApp.length} app${C.restByApp.length === 1 ? '' : 's'} at rest`] : [])
+		];
+		return parts.length ? parts : ['0 rollouts'];
+	});
 	const REST_CAP = 10;
 	/* In flight is the one group that grows with deploy volume (nothing in it needs a person): the newest 10, the rest behind one fold (never a fold that hides one or two rows) */
 	const FLIGHT_CAP = 10;
@@ -94,9 +94,6 @@
 	const restShown = $derived(restAll ? C.restByApp : C.restByApp.slice(0, REST_CAP));
 	/** a holder that is itself held (dependency chain): one quiet line under the Held group; none when there is no chain */
 	const chain = $derived(heldChain(heldCauses(hs), fleetGraph(liveSource())));
-	/* the FLUID side column (aside-fluid, 3fr | 1fr from the 1440 viewport; under the list below it): Recent deploys, capped (Luka 2026-11-30:
-	   "either needs to have a sidebar or offer more information on each rollout on bigger screen"; main's side column, restored as a fluid column) */
-	const src = $derived(liveSource());
 </script>
 
 <div class="w-full px-4 py-6 sm:px-6">
@@ -115,9 +112,10 @@
 			{/if}
 			{#if F.groups.length || F.rest.length}
 				<ListCard>
+				<div class="rg" data-row-grid>
 					{#each C.cgroups as g (g.key)}
 						<section class="lc-g" id={g.key === 'moving' ? 'in-flight' : g.key} data-group={g.word}>
-							<div class="lc-gh"><span class="lc-gt">{g.word}</span><span class="lc-gn">{g.places}</span></div>
+							<div class="lc-gh"><span class="lc-gt">{g.word}</span><span class="lc-gn">{g.rows.length}</span></div>
 							<ul class="lc-rows">{#each g.key === 'moving' && !flightAll && g.rows.length > FLIGHT_CAP + 2 ? g.rows.slice(0, FLIGHT_CAP) : g.rows as r (r.key)}<ChangeRowItem row={r} />{/each}</ul>
 							{#if g.key === 'moving' && g.rows.length > FLIGHT_CAP + 2}<div class="rest-more"><button type="button" class="nav-link t-meta" aria-expanded={flightAll} data-flight-more onclick={() => (flightAll = !flightAll)}>{flightAll ? 'Show fewer' : `${g.rows.length - FLIGHT_CAP} more in flight`}</button></div>{/if}
 							{#if g.key === 'held' && chain.length}
@@ -131,11 +129,12 @@
 					{/each}
 					{#if F.rest.length}
 						<section class="lc-g" id="at-rest" data-group="At rest">
-							<div class="lc-gh"><span class="lc-gt">At rest</span><span class="lc-gn">{F.rest.length}</span><span class="lc-gr">{C.restByApp.length} app{C.restByApp.length === 1 ? "" : "s"}</span></div>
+							<div class="lc-gh"><span class="lc-gt">At rest</span><span class="lc-gn">{C.restByApp.length} app{C.restByApp.length === 1 ? "" : "s"}</span></div>
 							<ul class="lc-rows">{#each C.restByApp.length > REST_CAP + 2 ? restShown : C.restByApp as a (a.key)}<RestAppRow app={a} />{/each}</ul>
 							{#if C.restByApp.length > REST_CAP + 2}<div class="rest-more"><button type="button" class="nav-link t-meta" aria-expanded={restAll} data-rest-more onclick={() => (restAll = !restAll)}>{restAll ? 'Show fewer' : `${C.restByApp.length - REST_CAP} more apps at rest`}</button></div>{/if}
 						</section>
 					{/if}
+				</div>
 				</ListCard>
 			{:else if P.groups.length || P.rest.length}
 				<div class="empty" data-list-empty data-filter-empty>
@@ -152,17 +151,31 @@
 				</div>
 			{/if}
 		</section>
-		{#if src}<aside class="side-col min-w-0" aria-label="Recent deploys" data-rollouts-side><RolloutsSide rollouts={src.rollouts} environments={src.environments} /></aside>{/if}
+		{#if P.rest.length}<aside class="side-col min-w-0" aria-label="Recent deploys" data-rollouts-side><RecentLanded rest={P.rest} /></aside>{/if}
 		</div>
 	</div>
 </div>
 
 <style>
 	section { scroll-margin-top: 16px; }
-	/* the side column is FLUID (fr, grows with the screen) from the 1440 viewport (a ~1150px body); below that it follows the list */
+	/* the side column is FLUID (5fr | 2fr) and comes in only once the list keeps every row ONE line beside it (from the 1800 viewport; craft r1 #1:
+	   at 1440 the list takes the width and the side column follows it) */
 	.split { display: flex; flex-direction: column; gap: 32px; }
-	@media (min-width: 1400px) {
-		.split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+	@media (min-width: 1800px) {
+		.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); column-gap: 16px; align-items: start; }
+	}
+	/* the search box runs the list's full width, so its right edge is the card's (craft r1 2560) */
+	[data-rollouts-page] :global(.qb) { max-width: none; }
+	/* THE CARD'S ONE COLUMN GRID: every row (change rows, app rows, opened places) is a subgrid of it, so each column sits at one x in every group.
+	   Meta tracks are sized to their content (capped), the title takes the rest; the age slot is as wide as the row action that replaces it on hover. */
+	@container (min-width: 720px) {
+		.rg { display: grid; column-gap: 16px;
+			grid-template-columns: [s] 0px [mk] 16px [ch] minmax(0, 1fr) [app] fit-content(12rem) [pl] fit-content(15rem) [sn] fit-content(17rem) [end] max-content [x] 0px [e]; }
+		.rg > :global(.lc-g), .rg :global(.lc-rows), .rg > :global(.lc-g > *) { grid-column: 1 / -1; }
+		.rg > :global(.lc-g), .rg :global(.lc-rows) { display: grid; grid-template-columns: subgrid; }
+	}
+	@container (min-width: 1280px) {
+		.rg { grid-template-columns: [s] 0px [mk] 16px [ref] max-content [ch] minmax(0, 1fr) [app] fit-content(14rem) [pl] fit-content(17rem) [sn] fit-content(19rem) [who] fit-content(11rem) [end] max-content [x] 0px [e]; }
 	}
 	.rest-more { padding: 8px 16px 12px 48px; border-top: 1px solid var(--k-line-subtle); }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }

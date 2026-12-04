@@ -17,7 +17,7 @@
 	import CauseText from '$lib/components/CauseText.svelte';
 	import { UndoOutline, PlaySolid } from 'flowbite-svelte-icons';
 	import { truthAttrs } from '../data';
-	import { envTheme, markRecoveredOf, type MarkState } from '../rollout-view';
+	import { envTheme, markRecoveredOf } from '../rollout-view';
 	import ChangeItems from './ChangeItems.svelte';
 	import { atoms } from '$lib/components/atoms/atoms-context';
 	import type { ChangeRow, PlaceTok } from './change-rows';
@@ -31,108 +31,118 @@
 	const more = $derived(Math.max(0, (chg?.items.length ?? 0) > 1 ? (chg?.n ?? 1) - 1 : 0));
 	const who = $derived(chg?.head ?? null);
 	const ref = $derived(chg?.head?.pr && !more ? chg.head.ref : null);
-	/* the places, one chip per tier: one place = "prod-us-east-1", several = "2 prod regions" (Chip splits tier | place) */
+	/* each place is drawn ONE way (craft r1 major, truth r1 #7): one env chip per tier; one place = its region chip ("PROD | us-east-2"), several = the
+	   tier chip + "×N", the places and their states on hover. Never a bare mark: the row mark is the most urgent place, the state column says it. */
 	const tiers = $derived.by(() => {
 		const by = new Map<string, PlaceTok[]>();
 		for (const p of row.places) { const g = by.get(p.tier); if (g) g.push(p); else by.set(p.tier, [p]); }
-		/* the row's places in different states: a tier with several places names only the tier and each place draws its own mark after it (the marks count them) */
-		return [...by.entries()].map(([tier, ps]) => ({ tier, ps, label: ps.length > 1 ? (new Set(row.places.map((p) => p.mark)).size > 1 ? tier : `${ps.length} ${tier} regions`) : ps[0].place ? (/^\d+ regions?$/.test(ps[0].place) ? ps[0].place.replace(/ (regions?)$/, ` ${tier} $1`) : `${tier}-${ps[0].place}`) : tier }));
+		return [...by.entries()].map(([tier, ps]) => {
+			const one = ps.length === 1 ? ps[0] : null;
+			const label = one?.place && !/^\d+ regions?$/.test(one.place) ? `${tier}-${one.place}` : tier;
+			const n = one ? (one.place && /^(\d+) regions?$/.exec(one.place)?.[1]) || null : String(ps.length);
+			const hover = ps.map((p) => `${[p.tier, p.place].filter(Boolean).join(' ')}: ${p.word}`).join('\n');
+			return { tier, ps, label, n, hover };
+		});
 	});
-	/* a per-place mark only when the row's places are not all in one state (the row mark says it otherwise) */
-	const mixed = $derived(new Set(row.places.map((p) => p.mark)).size > 1);
 	const where = $derived(row.places.map((p) => [p.tier, p.place].filter(Boolean).join(' ')).join(', '));
+	/* "+N" opens the OTHER changes of the release only (the head is the row's own title), one identifier kind: #PR refs only when every change has one */
+	const others = $derived.by(() => {
+		const items = (chg?.items ?? []).filter((c) => c.key !== chg?.head?.key);
+		const allPr = items.every((c) => c.pr);
+		return allPr ? items : items.map((c) => ({ ...c, ref: '' }));
+	});
 	let open = $state(false);
 	const uid = $props.id();
-	const markWord: Record<MarkState, string> = { failed: 'failing', approval: 'waiting for approval', held: 'held', deploying: 'deploying', checking: 'checking' };
 </script>
 
 <li class="cr tap-zone" class:open data-key={row.key} data-change-row data-places={row.places.length} data-truth-kind="rollout" data-truth-app={row.app} data-truth-href={row.href} data-truth-group={row.row.group} {...truthAttrs(row.row)}>
 	<div class="cr-in">
 		<span class="cr-mk"><StatusMark state={row.mark} recovered={markRecoveredOf(row.row)} progress={pg?.fraction ?? null} /></span>
+		<span class="cr-ref t-code-sm" data-row-ref>{ref ?? ''}</span>
 		<div class="cr-ch" data-row-change>
-			{#if ref}<span class="cr-ref t-code-sm">{ref}</span>{/if}
-			<a href={row.href} class="tap-link cr-tt" aria-label="{title}, {row.app} in {where}">{title}</a>
-			{#if more}<button type="button" class="cr-more t-meta" aria-expanded={open} aria-controls="chg-{uid}" aria-label="{more} more change{more === 1 ? '' : 's'}" onclick={() => (open = !open)} data-change-count={chg?.n}>+{more}</button>{/if}
+			<a href={row.href} class="tap-link cr-tt" aria-label="{title}, {row.app} in {where}">{title}</a>{#if more}<button type="button" class="cr-more t-meta" aria-expanded={open} aria-controls="chg-{uid}" aria-label="{more} more change{more === 1 ? '' : 's'} in this release" onclick={() => (open = !open)} data-change-count={chg?.n}>+{more}</button>{/if}
 		</div>
 		<span class="cr-where"><span class="cr-app">{row.app}</span>
 		<span class="cr-pl" data-row-places>
 			{#each tiers as t (t.tier)}
-				<span class="cr-tier">
-					<Chip role="env" theme={envTheme(t.tier)} label={t.label} wide />
-					{#if mixed}{#each t.ps as p (p.key)}<a class="cr-pm" href={p.href} title="{p.place ?? p.tier}: {p.word}" aria-label="{p.place ?? p.tier} {markWord[p.mark]}"><StatusMark state={p.mark} /></a>{/each}{/if}
-				</span>
+				<span class="cr-tier" title={t.hover}><Chip role="env" theme={envTheme(t.tier)} label={t.label} wide />{#if t.n}<span class="cr-n t-meta" aria-label="{t.n} places">×{t.n}</span>{/if}</span>
 			{/each}
 		</span></span>
 		<p class="cr-sn" title={row.why ?? undefined}><span class="cr-ld" data-state-word><CauseText parts={row.lead} /></span>{#if row.alsoYours !== undefined}<span class="cr-also" title="Also needs {row.alsoYours ? 'your ' : ''}approval" aria-label="also needs {row.alsoYours ? 'your ' : ''}approval" data-also-approval><StatusMark state="approval" yours={row.alsoYours} /></span>{/if}{#if pg?.words && !row.row.stillChecking}<span class="cr-dt tabular-nums">{pg.words}</span>{/if}{#if row.detail}<span class="cr-dt">{row.detail}</span>{/if}</p>
 		<span class="cr-who t-meta" data-row-author>{#if who?.person}<Avatar name={who.person} src={who.src} size={16} /><span>{who.person}</span>{/if}</span>
-		{#if row.act}
-			{@const Icon = row.act.key === 'retry' ? PlaySolid : UndoOutline}
-			<span class="cr-act" data-row-act={row.act.key}>
-				{#if row.act.href}<a class="btn btn-secondary btn-sm" href={row.act.href} aria-label="{row.act.label} {row.app}"><Icon class="h-4 w-4" aria-hidden="true" />{row.act.label}</a>
-				{:else}<button type="button" class="btn btn-secondary btn-sm" disabled title={row.act.title} aria-label="{row.act.label} {row.app}"><Icon class="h-4 w-4" aria-hidden="true" />{row.act.label}</button>{/if}
-			</span>
-		{/if}
-		<span class="cr-age t-meta">{row.age}</span>
-		{#if more && open}<div class="cr-cl"><ChangeItems items={chg?.items ?? []} id="chg-{uid}" /></div>{/if}
+		<span class="cr-end">
+			<span class="cr-age t-meta">{row.age}</span>
+			{#if row.act}
+				{@const Icon = row.act.key === 'retry' ? PlaySolid : UndoOutline}
+				<span class="cr-act" data-row-act={row.act.key}>
+					{#if row.act.href}<a class="btn btn-secondary btn-sm" href={row.act.href} aria-label="{row.act.label} {row.app}"><Icon class="h-4 w-4" aria-hidden="true" />{row.act.label}</a>
+					{:else}<button type="button" class="btn btn-secondary btn-sm" disabled title={row.act.title} aria-label="{row.act.label} {row.app}"><Icon class="h-4 w-4" aria-hidden="true" />{row.act.label}</button>{/if}
+				</span>
+			{/if}
+		</span>
+		{#if more && open}<div class="cr-cl"><ChangeItems items={others} id="chg-{uid}" /></div>{/if}
 	</div>
 </li>
 
 <style>
-	.cr { position: relative; padding: 0 16px; min-width: 0; }
+	/* WIDE (card >= 720): ONE 48px line. The row is a SUBGRID of the card's one column grid (Rollouts.svelte `.rg`): the meta columns are sized to
+	   their content (capped), the title takes the rest, so every column sits at one x in every group and nothing is stretched (craft r1 #1, 2560). */
+	.cr { position: relative; min-width: 0; padding: 0 16px; }
 	.cr:hover { background: var(--k-hover); }
-	/* WIDE (card >= 720): one line. Columns are fr shares of the card, so every row's columns sit at one x. */
-	.cr-in {
-		display: grid; column-gap: 12px; align-items: center; min-height: 48px; padding: 8px 0; box-sizing: border-box; border-top: 1px solid var(--k-line-subtle);
-		grid-template-columns: 16px minmax(0, 1.55fr) minmax(0, 1.4fr) minmax(0, 1fr) 3rem;
-		grid-template-areas: 'mk ch wh sn age' '. cl cl cl cl';
-	}
+	.cr-in { display: grid; align-items: center; min-height: 48px; box-sizing: border-box; border-top: 1px solid var(--k-line-subtle); min-width: 0; }
 	:global(.cr:first-child) .cr-in { border-top: 0; }
-	.cr-mk { grid-area: mk; display: grid; place-items: center; width: 16px; }
-	.cr-ch { grid-area: ch; min-width: 0; font-size: 14px; line-height: 20px; }
-	.cr-ref { color: var(--k-fg-subtle); display: none; margin-right: 8px; }
-	.cr-tt { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; }
-	.cr-tt:hover { text-decoration: underline; }
+	.cr-mk { grid-column: mk; display: grid; place-items: center; width: 16px; }
+	.cr-ref { grid-column: ref; display: none; color: var(--k-fg-subtle); white-space: nowrap; }
+	.cr-ch { grid-column: ch; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+	.cr-tt { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; border-radius: 4px; }
+	.cr-tt:hover { text-decoration: underline; text-underline-offset: 2px; }
+	.cr-tt:focus-visible, .cr-more:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 	/* "+N": more changes in the same release, a quiet text control (no box); 44px reach */
-	.cr-more { position: relative; margin-left: 6px; padding: 0 2px; border: 0; background: none; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; cursor: pointer; border-radius: 4px; }
+	.cr-more { position: relative; flex: none; padding: 0 2px; border: 0; background: none; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; cursor: pointer; border-radius: 4px; white-space: nowrap; }
 	.cr-more::after { content: ''; position: absolute; inset: -12px -8px; }
 	.cr-more:hover, .cr.open .cr-more { color: var(--k-fg); text-decoration: underline; text-underline-offset: 2px; }
-	.cr-more:focus-visible { outline: 2px solid var(--k-focus, currentColor); outline-offset: 2px; }
-	.cr-where { grid-area: wh; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-	.cr-app { font-size: 14px; line-height: 20px; color: var(--k-fg-muted); min-width: 0; overflow-wrap: anywhere; }
-	.cr-pl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-	.cr-tier { display: inline-flex; align-items: center; gap: 4px; }
-	.cr-pm { position: relative; display: inline-grid; place-items: center; z-index: 1; }
-	.cr-sn { grid-area: sn; margin: 0; font-size: 14px; line-height: 20px; color: var(--k-fg-muted); min-width: 0; overflow-wrap: anywhere; }
+	.cr-where { display: contents; }
+	.cr-app { grid-column: app; font-size: 14px; line-height: 20px; color: var(--k-fg-muted); min-width: 0; overflow-wrap: anywhere; }
+	.cr-pl { grid-column: pl; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+	.cr-tier { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+	.cr-n { color: var(--k-fg-muted); font-variant-numeric: tabular-nums; }
+	.cr-sn { grid-column: sn; margin: 0; font-size: 14px; line-height: 20px; color: var(--k-fg-muted); min-width: 0; white-space: nowrap; }
 	.cr-ld { font-weight: 500; color: var(--k-fg); }
 	.cr-dt { margin-left: 8px; }
 	.cr-also { display: inline-grid; vertical-align: -3px; margin-left: 8px; }
-	.cr-who { grid-area: who; display: none; align-items: center; gap: 6px; min-width: 0; color: var(--k-fg-muted); white-space: nowrap; }
-	.cr-age { grid-area: age; color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.cr-cl { grid-area: cl; min-width: 0; }
-	/* BIG cards (>= 1280): the change's #PR before its title and its author in a column of its own */
-	@container (min-width: 1280px) {
-		.cr-in { grid-template-columns: 16px minmax(0, 1.7fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.55fr) 3rem; grid-template-areas: 'mk ch wh sn who age' '. cl cl cl cl cl'; }
-		.cr-who { display: flex; }
-		.cr-ref { display: inline; }
-	}
-	/* the one quiet action of a failing row: fine pointer = over the state and age on hover / focus (opacity only, nothing moves); touch = its own line */
-	.cr-act { display: flex; justify-content: flex-end; position: relative; z-index: 1; }
-	.cr-act .btn { gap: 6px; }
+	.cr-who { grid-column: who; display: none; align-items: center; gap: 8px; min-width: 0; color: var(--k-fg-muted); white-space: nowrap; }
+	/* the age slot holds the row's one quiet action: on hover / focus the action REPLACES the age (the slot is as wide as the button on every row),
+	   so it never covers the title, the place or the reason (craft r1 #3, truth r1 #8). Touch: no resting row action; the rollout page holds it (truth r1 #1). */
+	.cr-end { grid-column: end; display: grid; justify-items: end; align-items: center; }
+	.cr-end > * { grid-area: 1 / 1; }
+	.cr-age { color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.cr-act { display: flex; position: relative; z-index: 1; opacity: 0; pointer-events: none; }
+	.cr-act .btn { gap: 8px; }
 	@media (hover: hover) and (pointer: fine) {
-		.cr-act { opacity: 0; grid-row: 1; grid-column: sn-start / age-end; justify-self: end; padding-left: 24px; background: linear-gradient(90deg, transparent, var(--k-hover) 24px); }
-		.cr:hover .cr-act, .cr:focus-within .cr-act { opacity: 1; }
+		.cr:hover .cr-act, .cr:focus-within .cr-act { opacity: 1; pointer-events: auto; }
+		.cr:hover .cr-age, .cr:focus-within .cr-age { opacity: 0; }
 	}
-	@media (hover: none), (pointer: coarse) {
-		.cr-act { grid-column: ch-start / age-end; grid-row: 3; justify-self: end; padding-top: 4px; }
+	@media (hover: none), (pointer: coarse) { .cr-act { display: none; } }
+	.cr-cl { grid-column: ch / x; grid-row: 2; min-width: 0; padding-bottom: 8px; }
+	@container (min-width: 720px) {
+		.cr { padding: 0; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+		.cr-in { grid-column: 1 / -1; grid-template-columns: subgrid; }
 	}
-	/* PHONE / narrow card: the change + age, then app + places, then the state */
+	/* BIG cards (>= 1280): the change's #PR in a fixed slot before the title, the author in a column of its own */
+	@container (min-width: 1280px) {
+		.cr-who { display: flex; }
+		.cr-ref { display: block; }
+	}
+	/* PHONE / narrow card: the change (+N) + age, then app + places, then the state; the +N list under the state */
 	@container (max-width: 719px) {
 		.cr { padding: 0 12px; }
-		.cr-in { grid-template-columns: 16px minmax(0, 1fr) auto; grid-template-areas: 'mk ch age' '. cl cl' '. wh wh' '. sn sn'; row-gap: 4px; column-gap: 12px; padding: 12px 0; }
-		.cr-mk { align-self: start; padding-top: 2px; }
-		.cr-app { font-size: 13px; line-height: 18px; }
-		.cr-sn { font-size: 13px; line-height: 18px; }
-		@media (hover: hover) and (pointer: fine) { .cr-act { grid-row: 1; grid-column: ch-start / age-end; } }
-		@media (hover: none), (pointer: coarse) { .cr-act { grid-row: 5; grid-column: ch-start / age-end; } }
+		.cr-in { grid-template-columns: [mk] 16px [ch] minmax(0, 1fr) [end] auto [x]; column-gap: 12px; row-gap: 4px; padding: 12px 0; align-items: start; }
+		.cr-mk { grid-row: 1; padding-top: 2px; }
+		.cr-ch { grid-row: 1; }
+		.cr-end { grid-row: 1; }
+		.cr-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; grid-column: ch / x; grid-row: 2; min-width: 0; }
+		.cr-app { font-size: 13px; line-height: 20px; }
+		.cr-sn { grid-column: ch / x; grid-row: 3; font-size: 13px; line-height: 18px; white-space: normal; }
+		.cr-cl { grid-row: 4; padding-bottom: 0; }
 	}
 </style>

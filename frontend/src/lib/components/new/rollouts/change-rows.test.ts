@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { rolloutsList } from '../rollouts-page';
-import { changesList, mergeByChange, restByApp, shortReason, shortCheck, checkWords } from './change-rows';
+import { changesList, mergeByChange, restByApp, shortReason, shortCheck, checkWords, recentLanded, ageSecs } from './change-rows';
 import { causeText } from '$lib/view-models/gate-label';
 
 /* exp/rollouts-improve (Luka 2026-12-04): one row per change, short reasons, At rest one row per app. */
@@ -66,7 +66,16 @@ it('shortReason / checkWords / shortCheck', () => {
 	expect(shortReason('shipping-api', 'shipping-api-high-error-rate', 'HighErrorRate firing')).toBe('High error rate');
 	expect(shortCheck('search-indexer', { name: 'search-indexer-kustomization-health-check', message: '1 test failed' })).toEqual({ name: '1 test failed', message: undefined });
 	expect(shortCheck('checkout-worker', { name: 'checkout-worker-prometheus-high-error-rate', message: 'error rate 8.9% over a 1% budget; queue depth climbing' }))
-		.toEqual({ name: 'High error rate', message: 'error rate 8.9% over a 1% budget' });
+		.toEqual({ name: 'Error rate 8.9% over 1%', message: undefined });
+});
+
+it('recentLanded: at-rest places only, newest first, one line each, counted in 24h', () => {
+	const L = rolloutsList('incident');
+	const R = recentLanded(L.rest, 8);
+	expect(R.rows.length).toBeLessThanOrEqual(8);
+	for (let i = 1; i < R.rows.length; i++) expect(ageSecs(R.rows[i - 1].age)).toBeLessThanOrEqual(ageSecs(R.rows[i].age));
+	const active = new Set(L.groups.flatMap((g) => g.rows.map((r) => r.href)));
+	for (const r of R.rows) expect(active.has(r.href)).toBe(false);
 });
 
 it('mergeByChange keeps a single-place row as is and restByApp orders laggards first', () => {

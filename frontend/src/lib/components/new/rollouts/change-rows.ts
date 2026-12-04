@@ -115,7 +115,7 @@ function whereOf(ps: RestRow[]): string {
 	return tiers.map((t) => (by.get(t)! > 1 ? `${by.get(t)} ${t} regions` : t)).join(', ');
 }
 /** "11m" / "2h" / "3d" -> seconds (ordering only) */
-function ageSecs(a: string): number {
+export function ageSecs(a: string): number {
 	const m = /^(\d+)\s*([smhdw])/.exec(a);
 	if (!m) return Infinity;
 	return +m[1] * ({ s: 1, m: 60, h: 3600, d: 86400, w: 604800 } as Record<string, number>)[m[2]];
@@ -128,11 +128,22 @@ export function changesList(P: RolloutsPage): ChangesPage {
 	return { ...P, cgroups, restByApp: restByApp(P.rest) };
 }
 
-/** the banner's check line, short (≤ ~10 words): the check's own words (or, for a generic health check, its message alone) + the first clause of the message */
+/** the banner's check line: ONE short reason, said once (truth r1 #4: "Error rate 8.9% over 1%", not "High error rate · error rate 8.9% over a 1% budget").
+ *  The message wins when it restates the check (or the check is a generic health check); otherwise the check's own words. */
 export function shortCheck<T extends { name?: string; message?: string }>(app: string, c: T | null | undefined): T | null | undefined {
 	if (!c?.name) return c;
 	const words = checkWords(c.name, app);
-	const msg = (c.message ?? '').split(/;\s/)[0].trim();
-	if (GENERIC.test(words) && msg) return { ...c, name: msg[0].toUpperCase() + msg.slice(1), message: undefined };
-	return { ...c, name: words, message: msg || undefined };
+	const msg = (c.message ?? '').split(/;\s/)[0].trim().replace(/ over an? (\S+) budget$/i, ' over $1');
+	const restates = !!msg && words.toLowerCase().split(/\s+/).filter((w) => w.length > 3).some((w) => msg.toLowerCase().includes(w));
+	if (msg && (GENERIC.test(words) || restates) && msg.split(/\s+/).length <= 8) return { ...c, name: msg[0].toUpperCase() + msg.slice(1), message: undefined };
+	return { ...c, name: words, message: undefined };
+}
+
+export type Landed = { key: string; app: string; href: string; tier: string; place: string; code: string; age: string; rolledBack: boolean };
+/** the aside's "Recent deploys": the places that LANDED most recently (at rest, newest first), one line each. Only at-rest places, so nothing in it is
+ *  a row of Also failing / In flight / Waiting / Held above (craft r1 #2, truth r1 #9: the aside shows only what the list can't). */
+export function recentLanded(rest: RestRow[], n = 8): { rows: Landed[]; today: number } {
+	const sorted = [...rest].sort((a, b) => ageSecs(a.age) - ageSecs(b.age));
+	const rows = sorted.slice(0, n).map((r) => ({ key: r.key, app: r.app, href: r.href, tier: r.tier, place: r.place, code: r.code, age: r.age, rolledBack: !!r.rolledBack }));
+	return { rows, today: rest.filter((r) => ageSecs(r.age) < 86400).length };
 }
