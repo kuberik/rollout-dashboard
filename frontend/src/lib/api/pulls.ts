@@ -87,6 +87,9 @@ export type PullRequestInfo = {
 	headSha: string | null;
 	/** File count from the same `pulls/{n}` response, no second GitHub call. */
 	changedFiles: number | null;
+	/** The PR's own lines added / removed, from the same `pulls/{n}` response (optional: a backend before this field leaves the change page's +/- out). */
+	additions?: number | null;
+	deletions?: number | null;
 	/**
 	 * ⭐ APPROACH B, ITEM E. Added to this same endpoint's response (design
 	 * doc backend contract) rather than a second call — the PR page's head

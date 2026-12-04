@@ -24,12 +24,13 @@
 	import { startOfDayMs } from '$lib/display-time';
 	import { displayTimeZone } from '$lib/timezone.svelte';
 	import { now } from '$lib/stores/time';
+	import { formatTimeAgoCompact } from '$lib/utils';
 	import { href } from '$lib/paths';
 	import { avatarSrc } from '../data';
 	import { fanIn } from './activity-fan';
 	import type { Rollout, Environment } from '../../../../types';
 
-	let { rollouts, environments = [], limit = 6, recoveredOf = undefined }: { rollouts: Rollout[]; environments?: Environment[]; limit?: number; /** the place's failure is current and its checks are all OK again: the newest failure event takes the recovered ring (history stays resolved) */ recoveredOf?: (r: Rollout) => boolean } = $props();
+	let { rollouts, environments = [], limit = 6, recoveredOf = undefined, film = false }: { /** ?opt=film (app-page-film): one list of at most `limit` one-line rows, no filled day band (FILM-BAR §4: only the banner and the failing row get a fill), one-word verbs, the age in the time track */ film?: boolean; rollouts: Rollout[]; environments?: Environment[]; limit?: number; /** the place's failure is current and its checks are all OK again: the newest failure event takes the recovered ring (history stays resolved) */ recoveredOf?: (r: Rollout) => boolean } = $props();
 
 	type Entry = { key: string; ts: string; kind: ActivityKind; current: boolean; recovered: boolean; env: string; theme: ReturnType<typeof getRolloutEnvironmentTheme>; from: string | null; to: string; actor: Actor; /** places this row stands for (a release's fan-out collapsed, see fanIn) */ n: number };
 	/* a day is the display zone's day: `startOfDayMs` (display-time.ts) is the one bucket rule */
@@ -60,6 +61,9 @@
 		}
 		return fanIn(out.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()));
 	});
+	/* ?opt=film (AD r1): events only. A place's CURRENT live state (checking, deploying, failing, paused, held) is the ledger's row and the banner's, so it is not an activity row too */
+	const LIVE = new Set<ActivityKind>(['checking', 'deploying', 'failed', 'failedHealthCheck', 'paused', 'held']);
+	const landed = $derived(all.filter((e) => !(e.current && LIVE.has(e.kind))));
 	const totals = $derived.by(() => { const m = new Map<string, number>(); for (const e of all) { const k = dayKey(e.ts); m.set(k, (m.get(k) ?? 0) + 1); } return m; });
 	const failed = $derived(all.filter((e) => (e.kind === 'failed' || e.kind === 'failedHealthCheck') && dayKey(e.ts) === dayKey(all[0]?.ts ?? '')).length);
 	const label = (ts: string) => { const d = Math.round((startOfDayMs($now) - startOfDayMs(new Date(ts))) / 86_400_000); return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: displayTimeZone() }); };
@@ -87,6 +91,15 @@
 			<p class="t-meta text-fg-subtle">Deploys and promotions of this app appear here.</p>
 		</div>
 	{:else}
+		{#if film}
+			<ul class="lc-rows" data-activity-film>
+				{#each landed.slice(0, limit) as e (e.key)}
+					{@const vb = activityVerb(e.kind)}
+					<FeedRow bare app="" href="" verb={e.kind === 'failedHealthCheck' ? 'Failed' : bareVerb(e.kind)} tone={vb.tone} live={e.current} markRecovered={e.recovered} chip={e.env ? (e.n > 1 ? `${e.n} ${e.env === 'production' ? 'prod' : e.env} regions` : e.env === 'production' ? 'prod' : e.env) : null} theme={e.theme}
+						from={e.from} to={e.to} actor={e.actor.kind === 'person' ? { ...e.actor, src: avatarSrc(e.actor.name) } : null} age={formatTimeAgoCompact(e.ts, $now)} />
+				{/each}
+			</ul>
+		{:else}
 		{#each groups as g (g.key)}
 			<div class="ac-day t-label flex h-8 items-center border-b border-line-subtle bg-subtle px-4 text-fg-muted">{g.label}</div>
 			<ul class="lc-rows">
@@ -97,8 +110,9 @@
 				{/each}
 			</ul>
 		{/each}
+		{/if}
 		<div class="flex h-11 items-center justify-between gap-3 border-t border-line px-4">
-			<span class="t-meta tabular-nums text-fg-muted">{footLeft}</span>
+			{#if film}<span></span>{:else}<span class="t-meta tabular-nums text-fg-muted">{footLeft}</span>{/if}
 			<a href={href('/activity')} class="t-ui-sm inline-flex items-center gap-1 text-fg hover:underline max-sm:min-h-11">All activity <span aria-hidden="true">→</span></a>
 		</div>
 	{/if}

@@ -74,6 +74,7 @@
 	const href = (app: string) => `/apps/${encodeURIComponent(app)}`;
 	const label = (t: RefinedApp) => `${t.app}: ${t.word.word}`;
 	const solid = (t: RefinedApp) => toneSolid(t.word.state === 'failed' && t.word.recovered ? 'recovered' : t.word.state);
+	const BADGED = new Set<string>(['held', 'paused', 'approval', 'failed', 'stuck', 'checking', 'deploying']);
 	/** the first section on the page carries the Service map link (f3's rule) */
 	const first = $derived(P.failing.length ? 'failing' : P.moving.length ? 'moving' : P.held.length ? 'held' : 'rest');
 
@@ -123,11 +124,13 @@
 {/snippet}
 
 {#snippet mark(t: RefinedApp, ring = false)}
-	{#if t.word.state === 'paused'}<span class="ar-pause" style="--ar-mark: {solid(t)}" aria-hidden="true" data-ar-mark="paused"><i></i><i></i></span>
+	<!-- held, paused and rolled back draw the strip's own badges (WaveMark), so a row and its strip say it in one shape: pause bars / back arrow -->
+	{#if ring}<span class="ar-rb" aria-hidden="true" data-ar-mark="ring"><WaveMark mark={waveMark([{ state: 'rolledBack' }])} /></span>
+	{:else if BADGED.has(t.word.state)}<span class="ar-rb" aria-hidden="true" data-ar-mark={t.word.state}><WaveMark mark={waveMark([{ state: t.word.state as 'held', recovered: t.word.state === 'failed' && !!t.word.recovered }])} /></span>
 	{:else}<span class="ar-mark" class:ar-ring={ring} style="--ar-mark: {solid(t)}" aria-hidden="true" data-ar-mark={ring ? 'ring' : t.word.state}></span>{/if}
 {/snippet}
 
-<div class="ar" class:ar-f3c={lanes} data-apps-page data-apps-film={lanes ? 'f3c' : 'f3b'} data-held-amber style="--lanes-w: {lanesW}px">
+<div class="ar" class:ar-f3c={lanes} data-apps-page data-apps-film={lanes ? 'f3c' : 'f3b'} style="--lanes-w: {lanesW}px">
 	{#if P.failing.length}
 		<section id="attention" data-section="failing" data-band="needs" data-apps-band="failing" style="--ar-ic: {toneSolid('failed')}">
 			<Card title="Failing" icon={CloseCircleOutline} iconClass="ar-ic" padded={false}>
@@ -271,9 +274,8 @@
 	.ar-row-held { grid-template-columns: 16px 13rem minmax(0, 16rem) 4rem; min-height: 32px; padding-top: 2px; padding-bottom: 2px; }
 	.ar-c-mark { display: inline-flex; align-items: center; justify-content: center; width: 16px; }
 	.ar-mark { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: var(--ar-mark); }
+	.ar-rb { display: inline-flex; color: var(--k-warning-fg); }
 	.ar-ring { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ar-mark); }
-	.ar-pause { flex: none; display: inline-flex; gap: 2px; width: 8px; height: 8px; }
-	.ar-pause i { width: 3px; height: 8px; border-radius: 1px; background: var(--ar-mark); }
 	.ar-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
 	.ar-name { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); text-decoration: none; overflow-wrap: anywhere; }
 	.ar-what { display: inline-flex; align-items: baseline; gap: 12px; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg); }
@@ -295,10 +297,10 @@
 	.ar-strip :global(.env-word), .ar-strip :global(.env-word-slot) { display: none; }
 	.ar-strip :global(.env-row.env-row) { justify-content: flex-start; --env-gap: 16px; column-gap: 16px; flex-wrap: nowrap; }
 	.ar-strip :global(.env-cell--flow + .env-cell--flow::before) { display: block; background-color: var(--k-line-strong); }
-	:global(html) .ar-strip :global(.env-row .env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'], svg[data-kinds*='paused'])) {
+	:global(html) .ar-strip :global(.env-row .env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'], svg[data-kinds*='paused'], svg[data-kinds*='rolledBack'])) {
 		background-color: var(--k-surface); border-color: var(--k-line-strong); box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent);
 	}
-	.ar-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'], svg[data-kinds*='paused']) .env-name) { color: var(--k-fg); }
+	.ar-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'], svg[data-kinds*='paused'], svg[data-kinds*='rolledBack']) .env-name) { color: var(--k-fg); }
 
 	/* Held: the cause group row, 32 tall, said once for the apps under it */
 	.ar-group {

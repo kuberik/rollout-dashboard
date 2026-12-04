@@ -32,7 +32,7 @@
 	const wordInk = (l: AppLine) => (l.look === 'moving' || (l.look === 'failing' && l.recovered) ? 'text-fg-muted' : 'text-fg');
 </script>
 
-<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvironmentsFilm2">
+<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-opt="EnvironmentsFilm2">
 	<h1 class="sr-only">Environments</h1>
 	{#if cards.length}
 		<div class="f2-wrap">

@@ -109,7 +109,7 @@
 	const stripInk = (n: LaneNode) => (rolledBackNow(n) ? toneInk('held') : WORD[n.state] ? inkOf(n) : 'text-fg-subtle');
 	const MARKED = new Set<NodeState>(['failed', 'stuck', 'held', 'deploying', 'checking', 'paused']);
 	const markOf = (n: LaneNode): EnvCell['mark'] =>
-		rolledBackNow(n) ? { state: 'held' } : n.state === 'held' && n.card.heldCause === 'person' && mine(n) ? { state: 'approval-yours' } : MARKED.has(n.state) ? { state: (n.state === 'paused' ? 'held' : n.state) as 'failed' | 'stuck' | 'held' | 'deploying' | 'checking', recovered: n.state === 'failed' && !!recovered?.(n) } : undefined;
+		rolledBackNow(n) ? { state: 'rolledBack' } : n.state === 'held' && n.card.heldCause === 'person' && mine(n) ? { state: 'approval-yours' } : MARKED.has(n.state) ? { state: n.state as 'failed' | 'stuck' | 'held' | 'deploying' | 'checking' | 'paused', recovered: n.state === 'failed' && !!recovered?.(n) } : undefined;
 	const prodWorst = $derived(lane.prod.reduce<LaneNode | null>((b, n) => (!b || severityRank(n.state) < severityRank(b.state) ? n : b), null));
 
 	const STATE_NOUN: Record<NodeState, string> = { failed: 'failing', stuck: 'stuck', deploying: 'deploying', checking: 'checking', paused: 'paused', held: 'held', behind: '', newest: '', none: '' };
@@ -175,7 +175,7 @@
 	}
 
 	/* change-strip r1: the tier's sites for EnvRow, in topology order (wave, leader, name), never by state */
-	const SITE_STATE: Record<NodeState, SiteState> = { failed: 'failed', stuck: 'stuck', deploying: 'deploying', checking: 'checking', paused: 'held', held: 'held', behind: 'done', newest: 'done', none: 'notaffected' };
+	const SITE_STATE: Record<NodeState, SiteState> = { failed: 'failed', stuck: 'stuck', deploying: 'deploying', checking: 'checking', paused: 'paused', held: 'held', behind: 'done', newest: 'done', none: 'notaffected' };
 	const siteName = (n: LaneNode) => (n.card.site && n.card.site !== 'default' ? n.card.site : n.tier === 'prod' ? (splitEnvName(n.env).place ?? n.env) : n.env);
 	/* the picker row speaks as the Change page's does: the state word, then the currency ("Deployed · 2 builds behind") */
 	const siteWord = (n: LaneNode) => wordOf(n) || (rolledBackNow(n) ? 'Rolled back' : noRel(n) ? 'No releases' : 'Deployed');
@@ -193,7 +193,7 @@
 				key: `${n.card.ns}/${n.card.name}`,
 				name: siteName(n),
 				wave: multiWave ? (n.card.wave ?? 1) : null,
-				state: n.state === 'held' && n.card.heldCause === 'person' ? (mine(n) ? 'approval-yours' : 'approval') : SITE_STATE[n.state],
+				state: rolledBackNow(n) ? 'rolledBack' : n.state === 'held' && n.card.heldCause === 'person' ? (mine(n) ? 'approval-yours' : 'approval') : SITE_STATE[n.state],
 				recovered: n.state === 'failed' && !!recovered?.(n),
 				word: siteWord(n),
 				detail: siteDetail(n),

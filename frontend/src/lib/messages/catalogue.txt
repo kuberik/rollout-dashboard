@@ -408,10 +408,10 @@ lib/components/DependencyNetwork.svelte	code	… — no Rollout of this name is 
 lib/components/DependencyNetwork.svelte	code	… newer build… available
 lib/components/DependencyNetwork.svelte	code	Checking a rule…
 lib/components/DependencyNetwork.svelte	code	oklch(0.38 0.019 222)
-lib/components/DependencyNetwork.svelte	code	oklch(0.48 0.12 50)
-lib/components/DependencyNetwork.svelte	code	oklch(0.52 0.15 42)
-lib/components/DependencyNetwork.svelte	code	oklch(0.8 0.13 50)
-lib/components/DependencyNetwork.svelte	code	oklch(0.84 0.095 45)
+lib/components/DependencyNetwork.svelte	code	oklch(0.5 0.11 68)
+lib/components/DependencyNetwork.svelte	code	oklch(0.5 0.11 80)
+lib/components/DependencyNetwork.svelte	code	oklch(0.85 0.12 82)
+lib/components/DependencyNetwork.svelte	code	oklch(0.86 0.1 82)
 lib/components/DependencyNetwork.svelte	code	oklch(0.862 0.012 222)
 lib/components/DependencyNetwork.svelte	code	running …
 lib/components/DependencyNetwork.svelte	text	services in one environment
@@ -732,7 +732,6 @@ lib/components/new/app/AppDetail.svelte	aria-label	… context
 lib/components/new/app/AppDetail.svelte	code	(max-width: 639px)
 lib/components/new/app/AppDetail.svelte	text	All environments
 lib/components/new/app/AppDetail.svelte	code	Deploy … to ….
-lib/components/new/app/AppDetail.svelte	title	Deployment failed
 lib/components/new/app/AppDetail.svelte	code	Open rollout
 lib/components/new/app/AppDetail.svelte	code	Retry failed
 lib/components/new/app/AppDetail.svelte	code	Retry started
@@ -742,12 +741,15 @@ lib/components/new/app/AppDetail.svelte	headline	This app does not exist
 lib/components/new/app/AppDetail.svelte	text	View logs
 lib/components/new/app/AppGates.svelte	aria-label	… details of …
 lib/components/new/app/AppGates.svelte	text	… Held by
+lib/components/new/app/AppGates.svelte	text	… Held by … … … …
 lib/components/new/app/AppGates.svelte	text	… holding
 lib/components/new/app/AppGates.svelte	text	How to approve
+lib/components/new/app/AppPulse.svelte	title	Last … days
 lib/components/new/app/PlaceRow.svelte	aria-label	… in …
 lib/components/new/app/PlaceRow.svelte	aria-label	… the deployment pipeline of … in …
 lib/components/new/app/PlaceRow.svelte	text	… Waiting for
 lib/components/new/app/PlaceRow.svelte	title	Held by the pin
+lib/components/new/app/PlaceRow.svelte	title	Waiting for …
 lib/components/new/AppCard.svelte	code	No releases
 lib/components/new/AppCard.svelte	code	Not deployed
 lib/components/new/ApprovalLayer.svelte	code	left:…px;width:…px;${below ?
@@ -795,16 +797,20 @@ lib/components/new/change-view.ts	code	Landed in …
 lib/components/new/change-view.ts	code	not reached
 lib/components/new/change-view.ts	code	Roll back
 lib/components/new/change-view.ts	code	Waits for
+lib/components/new/change/ChangeDetail.svelte	code	: st.title.replace(/^Failing in /, '').replace(/-/g, '‑')} · …
 lib/components/new/change/ChangeDetail.svelte	text	… … ago
 lib/components/new/change/ChangeDetail.svelte	text	… (merged by … )
 lib/components/new/change/ChangeDetail.svelte	text	… of …
+lib/components/new/change/ChangeDetail.svelte	code	…${heldAge ?
 lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
-lib/components/new/change/ChangeDetail.svelte	code	Deployment failed in … · …
+lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
+lib/components/new/change/ChangeDetail.svelte	code	Rolled back
+lib/components/new/change/ChangeDetail.svelte	code	Rolled back automatically
 lib/components/new/change/ChangeDetail.svelte	aria-label	What holds this change and what happened to it
 lib/components/new/change/ChangeHistory.svelte	verdict	… events
 lib/components/new/change/ChangeHistory.svelte	code	CI run
@@ -812,8 +818,11 @@ lib/components/new/change/ChangeHistory.svelte	code	Pull request
 lib/components/new/change/ChangeHistory.svelte	label	Rolled back
 lib/components/new/change/ChangeHistory.svelte	text	Show … more
 lib/components/new/change/ChangeHistory.svelte	text	Show fewer
-lib/components/new/change/ChangeStrip.svelte	code	Not affected
-lib/components/new/change/ChangeStrip.svelte	code	Not reached
+lib/components/new/change/ChangeJourney.svelte	verdict	… of … steps
+lib/components/new/change/ChangeWhere.svelte	code	16px 32px fit-content(26ch)…… fit-content(200px) minmax(0, 1fr) 16px
+lib/components/new/change/ChangeWhere.svelte	code	40px auto
+lib/components/new/change/ChangeWhere.svelte	text	Show fewer
+lib/components/new/change/ChangeWhere.svelte	title	Where it runs
 lib/components/new/change/detail-model.ts	code	: ''} wait… behind this failure
 lib/components/new/change/detail-model.ts	code	… checking
 lib/components/new/change/detail-model.ts	code	… deployed
@@ -856,6 +865,16 @@ lib/components/new/change/detail-model.ts	code	Rolled back to
 lib/components/new/change/detail-model.ts	code	Waiting for approval
 lib/components/new/change/detail-model.ts	code	Wave … …
 lib/components/new/change/detail-model.ts	code	Wave … deployed
+lib/components/new/change/ServiceTrack.svelte	text	… deployed
+lib/components/new/change/ServiceTrack.svelte	aria-label	… in …{p.word ? `: $…` : p.reached ? '' : ': not reached'}{p.countText ? `, $…` : ''}
+lib/components/new/change/ServiceTrack.svelte	title	…: deployed
+lib/components/new/change/where-model.ts	code	… apps
+lib/components/new/change/where-model.ts	code	… more app…
+lib/components/new/change/where-model.ts	code	… of …
+lib/components/new/change/where-model.ts	code	… of … place…
+lib/components/new/change/where-model.ts	code	First deploy
+lib/components/new/change/where-model.ts	code	Newer build
+lib/components/new/change/where-model.ts	code	Not reached
 lib/components/new/change/where-words.ts	code	… … places
 lib/components/new/change/where-words.ts	code	… places
 lib/components/new/change/where-words.ts	code	… prod regions
@@ -868,7 +887,13 @@ lib/components/new/changes-plumb.ts	code	Deploying to …
 lib/components/new/changes-plumb.ts	code	Held before …
 lib/components/new/changes-plumb.ts	code	Needs your approval for …
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
-lib/components/new/Changes.svelte	text	By repo
+lib/components/new/changes-why.ts	code	… in flight
+lib/components/new/changes-why.ts	code	… to approve
+lib/components/new/changes-why.ts	code	…${n ?
+lib/components/new/changes-why.ts	code	deploy window
+lib/components/new/changes-why.ts	code	Not deployed
+lib/components/new/changes-why.ts	code	promotion order
+lib/components/new/changes-why.ts	code	your approval for …
 lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
@@ -881,6 +906,19 @@ lib/components/new/ChangesPlumb.svelte	code	Not deployed yet
 lib/components/new/ChangesPlumb.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesPlumb.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumb.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesWhy.svelte	text	… at rest
+lib/components/new/ChangesWhy.svelte	code	… at this stop
+lib/components/new/ChangesWhy.svelte	text	… more in flight
+lib/components/new/ChangesWhy.svelte	text	… services
+lib/components/new/ChangesWhy.svelte	text	… yours … … … team … in 24h
+lib/components/new/ChangesWhy.svelte	text	Clear filters
+lib/components/new/ChangesWhy.svelte	text	No change of yours matches this filter.
+lib/components/new/ChangesWhy.svelte	text	Nothing of the team's is stopped
+lib/components/new/ChangesWhy.svelte	text	Nothing of yours in flight
+lib/components/new/ChangesWhy.svelte	text	Nothing of yours landed … yet
+lib/components/new/ChangesWhy.svelte	label	Search and filter changes
+lib/components/new/ChangesWhy.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesWhy.svelte	title	Your changes
 lib/components/new/data.ts	code	… behind
 lib/components/new/data.ts	code	… build… held
 lib/components/new/data.ts	code	… checking …
@@ -982,6 +1020,20 @@ lib/components/new/env/EnvsStageCanvas.svelte	title	Wave …: …
 lib/components/new/env/EnvsStageRings.svelte	text	A rollout deployed to an environment shows up here.
 lib/components/new/env/EnvsStageRings.svelte	text	No environments yet
 lib/components/new/env/EnvsStageRings.svelte	title	Wave …: …
+lib/components/new/env/EnvsWhy.svelte	text	… more
+lib/components/new/env/EnvsWhy.svelte	text	… need a look
+lib/components/new/env/EnvsWhy.svelte	text	… waiting
+lib/components/new/env/EnvsWhy.svelte	code	.tile .nm, .tile .l2
+lib/components/new/env/EnvsWhy.svelte	text	+ … more
+lib/components/new/env/EnvsWhy.svelte	code	minmax(…px, …px)
+lib/components/new/env/EnvsWhy.svelte	text	need a look
+lib/components/new/env/EnvsWhy.svelte	text	No environments yet
+lib/components/new/env/EnvsWhy.svelte	text	Wave …
+lib/components/new/env/EnvWhy.svelte	text	… waiting
+lib/components/new/env/EnvWhy.svelte	text	holds …
+lib/components/new/env/EnvWhy.svelte	text	No rules: deploys enter any time
+lib/components/new/env/EnvWhy.svelte	text	one wave
+lib/components/new/env/EnvWhy.svelte	text	Wave …
 lib/components/new/env/film-model.ts	code	… · wave …
 lib/components/new/env/film2-model.ts	code	…${wave ?
 lib/components/new/env/film3-model.ts	code	… wave …
@@ -1017,6 +1069,20 @@ lib/components/new/env/pipeline.ts	code	In progress
 lib/components/new/env/pipeline.ts	code	Waiting for approval
 lib/components/new/env/stage-model.ts	code	… healthy
 lib/components/new/env/stage-model.ts	code	No apps
+lib/components/new/env/why-model.ts	code	… need approval
+lib/components/new/env/why-model.ts	code	… places need a look
+lib/components/new/env/why-model.ts	code	1 place needs a look
+lib/components/new/env/why-model.ts	code	Any time
+lib/components/new/env/why-model.ts	code	Closed to new deploys
+lib/components/new/env/why-model.ts	code	Closed to new deploys · …
+lib/components/new/env/why-model.ts	code	Every place healthy
+lib/components/new/env/why-model.ts	code	In progress
+lib/components/new/env/why-model.ts	code	Needs approval
+lib/components/new/env/why-model.ts	code	No apps
+lib/components/new/env/why-model.ts	code	No place needs a look
+lib/components/new/env/WhyWaitingRows.svelte	text	… waiting
+lib/components/new/env/WhyWaitingRows.svelte	text	+ … more
+lib/components/new/env/WhyWaitingRows.svelte	text	Next in line
 lib/components/new/Environments.svelte	text	… healthy
 lib/components/new/Environments.svelte	text	… Wave … …
 lib/components/new/Environments.svelte	text	A rollout deployed to an environment shows up here.
@@ -1337,7 +1403,12 @@ lib/components/StuckBadge.svelte	code	… version…
 lib/components/StuckBadge.svelte	code	Stuck — … for …
 lib/components/StuckBadge.svelte	code	Stuck — … release… waiting for ……
 lib/components/StuckBadge.svelte	code	Stuck — …behind … (advanced … ago)
+lib/components/WaveMark.svelte	code	M12 4a8 8 0 1 1-8 8
+lib/components/WaveMark.svelte	code	M12 6v7M12 18h.01
+lib/components/WaveMark.svelte	code	M12 7v5l3 2
+lib/components/WaveMark.svelte	code	M3 9h13a5 5 0 0 1 0 10H7M3 9l4-4M3 9l4 4
 lib/components/WaveMark.svelte	code	M8 8L8 …A… … 0 0 1 … 8Z
+lib/components/WaveMark.svelte	code	M9 5.5v13M15 5.5v13
 lib/deployment-timeline-logic.ts	code	clusterActivation: empty cluster
 lib/display-time.ts	code	${d.toLocaleString(undefined, { timeZone: displayTimeZone() })} …
 lib/environment-theme.ts	code	--rollout-theme-accent: …
@@ -2187,6 +2258,7 @@ lib/view-models/wave-mark.ts	code	M… …L…A… … 0 … 1 …Z
 lib/view-models/wave-mark.ts	code	no sites
 lib/view-models/wave-mark.ts	code	not affected
 lib/view-models/wave-mark.ts	code	not reached
+lib/view-models/wave-mark.ts	code	rolled back
 lib/view-models/wave-reference.testkit.ts	code	wave 1 (eu-central, us-east-1)
 lib/view-models/window-words.ts	code	Held by
 lib/view-models/window-words.ts	code	Held by …

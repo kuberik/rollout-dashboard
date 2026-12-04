@@ -361,7 +361,7 @@ export function carrierRange(c: TChange, scenario: HomeState): CarrierRange | nu
 	} catch { return null; }
 }
 /** the PR's diffstat from the PR endpoint when the mock serves one (the deploy's range is NOT the PR's) */
-function statOf(c: TChange, scenario: HomeState): { add: number; del: number; files: number } | null {
+export function statOf(c: TChange, scenario: HomeState): { add: number; del: number; files: number } | null {
 	void scenario;
 	const m = /\/pull\/(\d+)$/.exec(c.prHref ?? '');
 	if (!m) return null;

@@ -21,7 +21,8 @@
 	import RepoGrid from '$lib/components/RepoGrid.svelte';
 	import RepoCard from '$lib/components/RepoCard.svelte';
 	import RepoCells from '$lib/components/RepoCells.svelte';
-		import ChangesPlumb from './ChangesPlumb.svelte';
+	import ChangesPlumb from './ChangesPlumb.svelte';
+	import ChangesWhy from './ChangesWhy.svelte';
 	import { approvalTarget, truthAttrs } from './data';
 	import { changesPage } from './changes-page';
 	import { page } from '$app/state';
@@ -44,8 +45,11 @@
 	});
 
 	const P = $derived(changesPage(hs));
+	/* changes-list-why (2026-12-03): the page rebuilt from its "why visit" note (CHANGES-WHY.md) behind ?opt=why. It folds Attention into
+	   the rows (each stopped change names its cause) and Team into one digest card; the default stays as is until Luka OKs it.
+	   Removal behind the opt: the Attention cards and the Team repo-card grid (needs Luka's OK). */
+	const why = $derived(page.url.searchParams.get('opt') === 'why');
 	const b = $derived(P.banner);
-	const byRepo = $derived(page.url.searchParams.get('opt') === 'byrepo');
 </script>
 
 <svelte:head><title>{pageTitle('Changes')}</title></svelte:head>
@@ -59,7 +63,7 @@
 			</div>
 		{/if}
 
-		{#if P.attention.length}
+		{#if P.attention.length && !why}
 			<section id="attention" data-section="attention">
 				<SectionHeader title="Attention" icon={InboxOutline} rollup={P.attentionRollup} />
 				<AttentionBand count={P.attention.length} cols={2}>
@@ -77,22 +81,12 @@
 		{/if}
 
 		<section id="your-changes" data-section="mine">
-			<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />
-			{#if P.mine.length || P.rest.length}
+			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
+			{#if why}
+				<ChangesWhy state={hs} />
+			{:else if P.mine.length || P.rest.length}
 				<div class="flex min-w-0 flex-col gap-3">
 					<ChangesPlumb state={hs} />
-					<!-- changes-r6: main's By repo fold (repo cards: where each repo's change stands, "deploys …", "no release source"), removed by da72c4d5b
-					     as a second drawing of In flight. Back ONLY behind ?opt=byrepo until Luka decides (show before removing). -->
-					{#if byRepo && P.mine.length}
-						<details class="cr-fold" id="by-repo" data-group="By repo">
-							<summary class="btn btn-secondary t-ui-sm">By repo <span class="tabular-nums text-fg-subtle">· {P.mine.length} {P.mine.length === 1 ? 'repo' : 'repos'}</span></summary>
-							<div class="pt-3">
-								<RepoGrid>
-									{#each P.mine as r (r.repo)}<RepoCard model={r.card} href={r.href} />{/each}
-								</RepoGrid>
-							</div>
-						</details>
-					{/if}
 				</div>
 			{:else}
 				<div class="empty" data-list-empty data-github-absence={ab?.kind}>
@@ -111,7 +105,7 @@
 			{/if}
 		</section>
 
-		{#if P.team.length}
+		{#if P.team.length && !why}
 			<section id="team" data-section="team">
 				<SectionHeader title="Team" icon={UsersGroupOutline} rollup={P.teamRollup} />
 				<RepoGrid team>
@@ -124,8 +118,6 @@
 
 <style>
 	section { scroll-margin-top: 16px; }
-	.cr-fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-	.cr-fold > summary::-webkit-details-marker { display: none; }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 </style>

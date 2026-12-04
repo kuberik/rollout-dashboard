@@ -25,7 +25,6 @@
 	import StageTallies from './StageTallies.svelte';
 	import LookListCard from './LookListCard.svelte';
 	import type { PageProps } from '../pages';
-	import './held-amber.css';
 
 	let { state: hs }: PageProps = $props();
 	const P = $derived(environmentsPipeline(hs));
@@ -33,7 +32,7 @@
 	const appsWord = (n: number) => `${n} ${n === 1 ? 'app' : 'apps'}`;
 </script>
 
-<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvsStageCanvas">
+<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-opt="EnvsStageCanvas">
 	<h1 class="sr-only">Environments</h1>
 	{#if P.empty}
 		<div class="empty" data-list-empty>

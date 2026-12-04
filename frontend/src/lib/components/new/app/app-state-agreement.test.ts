@@ -49,6 +49,14 @@ describe('card word, header pill and banner tone come from one state', () => {
 				expect(s.tone, `${sc}/${a.app} tone`).toBe(s.key === 'held' || s.key === 'paused' ? 'held' : s.key === 'approval' ? 'approval' : s.key === 'checking' ? 'checking' : 'info');
 			}
 	});
+	it('a failing app never reads DEPLOYED in the pill, wherever the failing place is (app-page-film AD r1: staging fails while prod is deployed)', () => {
+		for (const sc of ['incident', 'calm', 'quiet'] as const)
+			for (const a of apps(sc).items) {
+				const s = surfaces(a.app, sc);
+				if (s.key !== 'failed') continue;
+				expect(['FAILED', 'FAILING'], `${sc}/${a.app} pill`).toContain(s.pill);
+			}
+	});
 	it('a held app is never DEPLOYED or CHECKING and never gets the blue info tone', () => {
 		for (const sc of ['incident', 'calm', 'quiet'] as const)
 			for (const a of apps(sc).items) {

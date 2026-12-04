@@ -70,3 +70,5 @@ export const extraListKustomizations = (): Obj[] => overviewHooks?.list?.().kust
 export const extraListKruise = (): Obj[] => overviewHooks?.list?.().kruiseRollouts ?? [];
 export const extraManaged = (ns: string): Obj[] | undefined => overviewHooks?.managed(ns);
 export const extraOverviewHealthChecks = (ns: string): Obj | undefined => overviewHooks?.healthChecks(ns);
+/** the installed overview hooks, so a later fixture set (shipping-api) can answer its own namespaces and fall through to the earlier set (basket-api) for the rest */
+export const getExtraOverview = (): OverviewHooks | null => overviewHooks;

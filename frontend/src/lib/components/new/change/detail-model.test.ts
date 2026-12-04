@@ -133,9 +133,9 @@ describe('change detail model (one model with the Changes list)', () => {
 			.filter((x) => x.kind === 'waiting')
 			.map((x) => waitClock(x.row!, 'incident', x.build)!)
 			.sort()[0];
-		/* change-stages r2: ONE clock, asked for the change's build (never before it reached the gate) */
+		/* change-page-why r4: a waiting place is aged by THIS change's build's wait (since it was held here), the figure /apps/<app> prints (app-model placeAge) */
 		expect([w.build, w.at]).toEqual(['c0d3e88', oldest]);
-		expect(oldest).toBe('2026-10-24T14:56:26.893Z'); // the oldest of the five waiting places, clamped to c0d3e88's arrival upstream (r2), not the lead's
+		expect(oldest).toBe('2026-10-24T14:56:26.893Z'); // the oldest of the waiting places' wait clocks for the change's build
 	});
 	it("#37 (CD5, re-pinned r6 CG6): build subject = the tab's commit (danielreed, the PR title); the change subject stays the PR's", () => {
 		const { c, places } = at(P37, 'incident');
