@@ -273,6 +273,7 @@ const SPECS: Spec[] = [
 	fixed('environments opt e1', '/environments?opt=e1'),
 	fixed('environments opt e2', '/environments?opt=e2'),
 	fixed('environments opt why', '/environments?opt=why'),
+	fixed('env page opt why', '/envs/prod?opt=why'),
 	/* KNOWN FAILURE, on purpose: ?opt=main is main's own page (2c18ef275) restored as the baseline with truth fixes only; its tile grid
 	   fails the side-column rule at 1440 on main too, and the brief forbids layout changes to it */
 	{ ...fixed('environments opt main', '/environments?opt=main'), known: "main's own layout (the baseline, kept unchanged)" },

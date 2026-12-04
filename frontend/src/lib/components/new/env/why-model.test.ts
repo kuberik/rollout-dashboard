@@ -6,7 +6,8 @@ import { respond } from '../../../demo/respond';
 import { resetDemoState } from '../../../demo/state';
 import { installLiveSource, type FleetSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import type { NetworkSchedules } from '$lib/api/schedules';
-import { whyEnvs, columnOf, placeWord, rollupOf, LOOK_CAP } from './why-model';
+import { whyEnvs, columnOf, placeWord, rollupOf, opensInOf, LOOK_CAP, PAGE_LOOK_CAP } from './why-model';
+import { byLook } from './pipeline';
 import { environmentsPipeline } from './pipeline';
 import { stageSummaries } from './stage-model';
 
@@ -198,5 +199,35 @@ describe('tiles and rollup agree on held (demo and stress estates)', () => {
 			}
 			expect(r.places.length).toBe(tilesNeedingPerson);
 		}, 60000);
+		it(`${name} / ${hs}: a place's apps are exactly those needing a look, worst first; the page cap widens the columns; opensIn rides on a published window`, () => {
+			on();
+			const E = whyEnvs(hs);
+			for (const e of E) for (const p of e.places) {
+				expect(p.apps.length, p.key).toBe(p.parts.failing + p.parts.held + p.parts.rolledBack + p.parts.moving);
+				expect(p.apps.every((l) => l.look !== 'healthy')).toBe(true);
+				expect([...p.apps].sort(byLook).map((l) => l.app)).toEqual(p.apps.map((l) => l.app));
+			}
+			const P = whyEnvs(hs, PAGE_LOOK_CAP);
+			expect(PAGE_LOOK_CAP).toBe(8);
+			for (const e of P) for (const c of e.columns) {
+				expect(c.look.length).toBeLessThanOrEqual(PAGE_LOOK_CAP);
+				expect(c.look.length + c.more).toBe(c.lookAll.length);
+			}
+			/* same truth at any cap: counts and rollup never move */
+			expect(rollupOf(P).text).toBe(rollupOf(E).text);
+			for (const e of E) { const w = e.entry.window; if (w) expect(w.opensIn === null || /^in \d+[smhdy]|^in \d+mo$/.test(w.opensIn)).toBe(true); }
+		}, 60000);
 	}
+});
+
+describe('opensInOf: the relative half of a window opening', () => {
+	const now = new Date('2026-12-04T01:00:00Z');
+	it('reads forwards in compact units; null when unknown, past or unparseable', () => {
+		expect(opensInOf('2026-12-04T08:00:00Z', now)).toBe('in 7h');
+		expect(opensInOf('2026-12-04T01:25:00Z', now)).toBe('in 25m');
+		expect(opensInOf('2026-12-06T01:00:00Z', now)).toBe('in 2d');
+		expect(opensInOf(null, now)).toBeNull();
+		expect(opensInOf('2026-12-04T00:00:00Z', now)).toBeNull();
+		expect(opensInOf('nope', now)).toBeNull();
+	});
 });

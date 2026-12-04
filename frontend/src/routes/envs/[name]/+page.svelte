@@ -15,6 +15,8 @@
 	import FleetGate from '$lib/components/new/FleetGate.svelte';
 	import EnvPage from '$lib/components/new/env/EnvPage.svelte';
 	import { envView, suggestEnv } from '$lib/components/new/env/pipeline';
+	import EnvWhy from '$lib/components/new/env/EnvWhy.svelte';
+	import { whyEnvs } from '$lib/components/new/env/why-model';
 
 	const envName = $derived(page.params.name as string);
 	const state = $derived(scenarioOf(page.url));
@@ -23,8 +25,12 @@
 <svelte:head><title>{pageTitle(envName)}</title></svelte:head>
 
 <FleetGate subject="this environment">
+	<!-- ?opt=why: the env page as an object (EnvWhy) for a tier the model knows; every other name (and no opt) renders the default page -->
+	{@const whyTier = page.url.searchParams.get('opt') === 'why' ? whyEnvs(state).find((e) => e.tier === envName)?.tier ?? null : null}
 	{@const V = envView(state, envName)}
-	{#if V}
+	{#if whyTier}
+		<EnvWhy {state} tier={whyTier} />
+	{:else if V}
 		<EnvPage {V} />
 	{:else}
 		{@const near = suggestEnv(envName, state)}

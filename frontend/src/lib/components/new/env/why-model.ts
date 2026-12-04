@@ -12,7 +12,8 @@
  * Pure over the data layer, so it is unit-tested (why-model.test.ts); EnvsWhy.svelte only draws.
  */
 import { apps, placeHolds, heldCauses, rollouts, windowOpens, gatesOf, appOrder, TIERS, TIER_NAME, type HomeState, type TierKey, type PlaceHold } from '../data';
-import { appLine, causeIndex, type AppLine, type Causes } from './pipeline';
+import { appLine, causeIndex, byLook, type AppLine, type Causes } from './pipeline';
+import { formatTimeAgoCompact } from '$lib/utils';
 import { tallies, partsOf, type Tally, type Parts, type StageMark } from './stage-model';
 import { MARK_OF } from './pipeline';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
@@ -30,6 +31,8 @@ export type WhyPlace = {
 	parts: Parts;
 	/** apps here that need a PERSON: failing, rolled back, or held by a cause other than the deploy window (a window-held app waits on the clock, not on anyone) */
 	person: number;
+	/** the apps here that need a look (the place's lines after ruleLine(), never the healthy ones), worst first (pipeline `byLook`); the env page's tile drawer lists them */
+	apps: AppLine[];
 	/** the mark of the worst app here; 'passed' when every app is healthy */
 	mark: StageMark | null;
 	tallies: Tally[];
@@ -58,10 +61,19 @@ export type WhyColumn = {
 	clean: boolean;
 };
 export const LOOK_CAP = 4;
+/** the env page draws up to this many tiles per column (the index keeps LOOK_CAP) */
+export const PAGE_LOOK_CAP = 8;
+/** "in 7h": how long until a window opens, in the product's compact units (`formatTimeAgoCompact` read forwards; formatWhen's `relative` only speaks of the past); null when the instant is unknown or not in the future */
+export function opensInOf(opensAt: string | null | undefined, now: Date = new Date()): string | null {
+	if (!opensAt) return null;
+	const t = new Date(opensAt);
+	if (Number.isNaN(t.getTime()) || t.getTime() <= now.getTime()) return null;
+	return `in ${formatTimeAgoCompact(now.toISOString(), t)}`;
+}
 export type Rule = { kind: 'schedule' | 'approval' | 'dependency' | 'promotion' | 'other'; name: string; /** apps it holds in this env right now */ holding: number };
 export type Entry = {
 	/** the env's deploy window: null when no place here has one (deploys any time) */
-	window: { name: string; open: boolean; /** "opens Mon 09:00 UTC", when the controller published the transition */ opens: string | null } | null;
+	window: { name: string; open: boolean; /** "opens Mon 09:00 UTC", when the controller published the transition */ opens: string | null; /** the relative half of the opening instant ("in 7h"); null when unknown */ opensIn: string | null } | null;
 	/** apps here waiting for a person's approval, and apps held by a rule a person must clear (dependency, check, a failure upstream); never the window alone (r7) */
 	approvals: number; held: number;
 	/** a wave mid-flight (prod with waves): "Wave 2 of 3" and its moving word; null when no wave moves */
@@ -160,7 +172,7 @@ export function rollupOf(E: readonly WhyEnv[]): { places: string[]; text: string
 /** the catalogue index of a build (oldest first); -1 when it is not in the catalogue */
 const idx = (order: string[], b: string | null) => (b ? order.indexOf(b) : -1);
 
-export function whyEnvs(hs: HomeState): WhyEnv[] {
+export function whyEnvs(hs: HomeState, cap = LOOK_CAP): WhyEnv[] {
 	const causes: Causes = causeIndex(hs);
 	const all = apps(hs).items.map((a) => ({ app: a.app, places: placeHolds(a.app, hs) }));
 	const tiers = (TIERS as readonly TierKey[]).filter((t) => all.some((a) => a.places.some((p) => p.tier === t)));
@@ -170,12 +182,13 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 	const R = rollouts(hs);
 	const ny = new Map(R.c.m.fleet.needsYou.map((n) => [`${n.app}@${n.env}`, n]));
 	const windowClock = new Map<string, string>();
+	const windowIn = new Map<string, string | null>();
 	for (const r of R.rows) {
 		if (windowClock.has(r.tier)) continue;
 		const n = ny.get(r.key) ?? r.regions.map((g) => ny.get(`${r.app}@${r.tier}-${g}`)).find((x) => !!x);
 		const win = n?.facts.window;
 		const opens = win ? windowOpens(win) : null;
-		if (opens) windowClock.set(r.tier, opens);
+		if (opens) { windowClock.set(r.tier, opens); windowIn.set(r.tier, opensInOf(win!.opensAt)); }
 	}
 	for (const t of tiers) if (!windowClock.has(t)) windowClock.set(t, heldCauses(hs, t).find((h) => h.window?.opens)?.window?.opens ?? '');
 
@@ -194,7 +207,7 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 		const places: WhyPlace[] = [...byPlace.entries()].map(([label, e]) => {
 			const ls = e.rows.map((r) => ruleLine(appLine(r.app, [r.p], causes, r.all)));
 			const one = byPlace.size === 1;
-			return { key: `${tier}:${label}`, tier, label: one || label === 'default' ? tier : label, wave: tier === 'prod' ? (e.rows.find((r) => r.p.wave?.multi)?.p.wave?.wave ?? 1) : null, href: !one && tier === 'prod' ? `/envs/prod-${label}` : `/envs/${tier}`, total: ls.length, parts: partsOf(ls), person: ls.filter((l) => l.look === 'failing' || l.look === 'held').length, mark: worstMark(ls), tallies: tallies(ls), word: placeWord(ls) };
+			return { key: `${tier}:${label}`, tier, label: one || label === 'default' ? tier : label, wave: tier === 'prod' ? (e.rows.find((r) => r.p.wave?.multi)?.p.wave?.wave ?? 1) : null, href: !one && tier === 'prod' ? `/envs/prod-${label}` : `/envs/${tier}`, total: ls.length, parts: partsOf(ls), person: ls.filter((l) => l.look === 'failing' || l.look === 'held').length, apps: ls.filter((l) => l.look !== 'healthy').sort(byLook), mark: worstMark(ls), tallies: tallies(ls), word: placeWord(ls) };
 		}).sort((a, b) => (a.wave ?? 0) - (b.wave ?? 0) || a.label.localeCompare(b.label));
 		/* WAVES (prod): sub-steps in order */
 		const waveNs = [...new Set(places.map((p) => p.wave).filter((w): w is number => w != null))].sort((a, b) => a - b);
@@ -209,7 +222,7 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 		const inTier = (ps: string[]) => ps.some((p) => placeNames.has(p));
 		const sched = envGates.filter((x) => x.g.kind === 'schedule' && inTier(x.g.places));
 		const winHeld = lines.filter((l) => l.causeKind === 'schedule').length;
-		const window = sched.length ? { name: windowNameOf(sched[0].g.name) ?? sched[0].g.name, open: winHeld === 0 && !sched.some((x) => inTier(x.g.holdsAt)), opens: windowClock.get(tier) || null } : null;
+		const window = sched.length ? { name: windowNameOf(sched[0].g.name) ?? sched[0].g.name, open: winHeld === 0 && !sched.some((x) => inTier(x.g.holdsAt)), opens: windowClock.get(tier) || null, opensIn: windowIn.get(tier) ?? null } : null;
 		const movingWave = waves.find((w) => w.moving);
 		/* ONE line under the env tag (designer r3): closed -> "Closed to new deploys · opens <clock>" (true beside places still deploying: the tiles already say Deploying), open -> "Open", no window -> "Any time" */
 		const closed = !!window && !window.open;
@@ -251,7 +264,7 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 			if (inTier(x.g.holdsAt)) r.holding += 1;
 			rules.set(k, r);
 		}
-		const columns = waves.length > 1 ? waves.map((w) => columnOf(tier, w.wave, w.places)) : [columnOf(tier, null, places)];
+		const columns = waves.length > 1 ? waves.map((w) => columnOf(tier, w.wave, w.places, cap)) : [columnOf(tier, null, places, cap)];
 		const sum = (f: (p: WhyPlace) => number) => places.reduce((n, p) => n + f(p), 0);
 		const counts = { failing: sum((p) => p.parts.failing), held: sum((p) => p.parts.held), rolledBack: sum((p) => p.parts.rolledBack), moving: sum((p) => p.parts.moving), needLook: columns.reduce((n, c) => n + c.needLook, 0), attn: columns.reduce((n, c) => n + c.attn, 0) };
 		return {

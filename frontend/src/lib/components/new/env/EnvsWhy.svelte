@@ -14,20 +14,32 @@
 	 * chip), what waits to enter it (the connector's label, the list under the canvas), how is it set up (the env tag links to /envs/<name>, where setup lives).
 	 * FILM-BAR 5a (no coloured text), 5b (no new shapes), 5c (counts and what's next; tiles capped at 4 + "N more"). Model: why-model.ts.
 	 */
-	import { ChevronDoubleRightOutline, ChevronRightOutline, GridOutline, UndoOutline } from 'flowbite-svelte-icons';
+	import { ChevronDoubleRightOutline, GridOutline, UndoOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
-	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import { href as hrefOf } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
 	import StageTallies from './StageTallies.svelte';
-	import { whyEnvs, rollupOf, type WhyEnv, type WhyPlace, type WhyColumn } from './why-model';
+	import WhyWaitingRows from './WhyWaitingRows.svelte';
+	import { whyEnvs, rollupOf, PAGE_LOOK_CAP, type WhyEnv, type WhyPlace, type WhyColumn } from './why-model';
+	import { MARK_OF } from './pipeline';
+	import AppGlyph from '$lib/components/AppGlyph.svelte';
+	import { ChevronRightOutline } from 'flowbite-svelte-icons';
+	import type { TierKey } from '../data';
 	import type { PageProps } from '../pages';
 	import './held-amber.css';
 
-	let { state: hs }: PageProps = $props();
-	const E = $derived(whyEnvs(hs));
+	/* PAGE MODE (`only`): the env page's centrepiece (EnvWhy): this env's row alone, tiles up to PAGE_LOOK_CAP, no page wrapper, no env link, no waiting pill (the Waiting card shows it);
+	   a tile with apps needing a look opens them under the canvas (one at a time). Index mode (no `only`) is the /environments row set. */
+	let { state: hs, only }: PageProps & { only?: TierKey } = $props();
+	const E = $derived(only ? whyEnvs(hs, PAGE_LOOK_CAP).filter((e) => e.tier === only) : whyEnvs(hs));
+	let pick = $state<string | null>(null);
+	const togglePick = (k: string) => (pick = pick === k ? null : k);
+	const pickPlace = $derived(only && pick ? E.flatMap((e) => e.places).find((p) => p.key === pick) ?? null : null);
+	const pickEnv = $derived(pickPlace ? E[0] : null);
+	/* "opens 08:00 · in 7h": the page appends the relative half the index leaves out */
+	const l2Of = (e: WhyEnv) => (e.entry.l2 ? e.entry.l2 + (only && e.entry.window?.opensIn ? ` · ${e.entry.window.opensIn}` : '') : null);
 	/* the rollup names the places that need a PERSON (rollupOf); deploying / checking places move on their own */
 	const roll = $derived(rollupOf(E));
 	let open = $state<{ tier: string; what: 'waiting' } | null>(null);
@@ -86,24 +98,36 @@
 {/snippet}
 
 {#snippet placeTile(p: WhyPlace)}
+	{#if only && p.apps.length}
+		<button type="button" class="tile" class:bad={p.parts.failing > 0} aria-expanded={pick === p.key} onclick={() => togglePick(p.key)} title="{p.label}: {p.tallies.map((t) => t.text).join(' · ')}" data-place={p.key} data-person={p.person}>
+			<span class="mk" aria-hidden="true">{@render mark(p)}</span>
+			<span class="tx"><span class="nm text-fg">{p.label}</span><span class="l2 text-fg-muted" data-tile-word>{p.word.text}</span></span>
+		</button>
+	{:else if only}
+		<span class="tile" data-place={p.key} data-person={p.person}>
+			<span class="mk" aria-hidden="true">{@render mark(p)}</span>
+			<span class="tx"><span class="nm text-fg">{p.label}</span><span class="l2 text-fg-muted" data-tile-word>{p.word.text}</span></span>
+		</span>
+	{:else}
 	<a class="tile" class:bad={p.parts.failing > 0} href={hrefOf(p.href)} title="{p.label}: {p.tallies.map((t) => t.text).join(' · ')}" data-place={p.key} data-person={p.person}>
 		<span class="mk" aria-hidden="true">{@render mark(p)}</span>
 		<span class="tx"><span class="nm text-fg">{p.label}</span><span class="l2 text-fg-muted" data-tile-word>{p.word.text}</span></span>
 	</a>
+	{/if}
 {/snippet}
 
 {#snippet healthyTile(n: number, href: string)}
-	<a class="tile" href={hrefOf(href)} data-healthy-tile>
+	<svelte:element this={only ? 'span' : 'a'} class="tile" href={only ? undefined : hrefOf(href)} data-healthy-tile>
 		<span class="mk" aria-hidden="true"><StatusMark state="passed" /></span>
 		<span class="tx"><span class="nm text-fg">{n} {n === 1 ? 'place' : 'places'}</span><span class="l2 text-fg-muted">Healthy</span></span>
-	</a>
+	</svelte:element>
 {/snippet}
 
 {#snippet moreTile(n: number, href: string)}
-	<a class="tile quiet" href={hrefOf(href)} data-more-tile>
+	<svelte:element this={only ? 'span' : 'a'} class="tile quiet" href={only ? undefined : hrefOf(href)} data-more-tile>
 		<span class="mk" aria-hidden="true"><svg class="wait" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.25" /></svg></span>
 		<span class="tx"><span class="nm text-fg-muted">{n} more</span><span class="l2 text-fg-muted">need a look</span></span>
-	</a>
+	</svelte:element>
 {/snippet}
 
 {#snippet colTiles(e: WhyEnv, c: WhyColumn)}
@@ -115,21 +139,23 @@
 {#snippet entryLine(e: WhyEnv)}
 	<span class="entry" data-entry data-tier={e.tier} title={e.entry.window?.opens ?? undefined}>
 		<span class="e1 t-ui-sm {e.entry.window ? 'text-fg' : 'text-fg-subtle'}">{#if e.entry.closed}<StatusMark state="held" />{/if}<span>{e.entry.l1}</span></span>
-		{#if e.entry.l2}<span class="e2 t-meta text-fg-subtle">{e.entry.l2}</span>{/if}
+		{#if e.entry.l2}<span class="e2 t-meta text-fg-subtle">{l2Of(e)}</span>{/if}
 	</span>
 {/snippet}
 
 
 {#snippet entryOne(e: WhyEnv)}
 	<!-- r7: the phone's ONE drawing of the window, for every env alike: one muted line, the pause mark when closed -->
-	<div class="lec" data-entry-line data-tier={e.tier}><span class="le t-meta text-fg-subtle">{#if e.entry.closed}<StatusMark state="held" />{/if}<span class="le-full">{e.entry.line}</span><span class="le-short">{e.entry.l1.replace(' to new deploys', '')}{e.entry.l2 ? ` · ${e.entry.l2}` : ''}</span></span></div>
+	<div class="lec" data-entry-line data-tier={e.tier}><span class="le t-meta text-fg-subtle">{#if e.entry.closed}<StatusMark state="held" />{/if}<span class="le-full">{e.entry.line}{only && e.entry.l2 && e.entry.window?.opensIn ? ` · ${e.entry.window.opensIn}` : ''}</span><span class="le-short">{e.entry.l1.replace(' to new deploys', '')}{e.entry.l2 ? ` · ${l2Of(e)}` : ''}</span></span></div>
 {/snippet}
 
 {#snippet chipHead(e: WhyEnv)}
+	{#if only}<!-- page mode: the page header already shows the env chip (one fact once); the canvas starts at the window line -->{:else}
 	<div class="ch" data-env-name={e.tier}>
-		<a class="chiplink" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
+		<a class="chiplink" href={hrefOf(e.href + "?opt=why")}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
 		<span class="hair" aria-hidden="true"></span>
 	</div>
+	{/if}
 {/snippet}
 
 {#snippet waitingPill(i: number)}
@@ -137,29 +163,28 @@
 	<button type="button" class="wpill t-ui-sm tabular-nums text-fg" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length} data-tier={e.tier}>{e.waiting.length} waiting</button>
 {/snippet}
 
-<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvsWhy">
-	<h1 class="sr-only">Environments</h1>
+{#snippet body()}
 	{#if !E.length}
 		<div class="empty" data-list-empty>
 			<GridOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
 			<p class="t-ui text-fg">No environments yet</p>
 		</div>
 	{:else}
-		<Card icon={ChevronDoubleRightOutline} title="Environments" padded={false}>
+		<Card icon={ChevronDoubleRightOutline} title={only ? 'Places' : 'Environments'} padded={false}>
 			{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-why-rollup>{roll.text}</span>{/snippet}
 			<div class="canvas-dots why-canvas min-w-0" class:h={horizontal} bind:clientWidth={w} data-why-canvas data-why-form={horizontal ? 'graph' : 'list'}>
 				<div class="gwrap" class:mb={!horizontal} inert={!horizontal} aria-hidden={!horizontal}>
 				<div class="graph" bind:this={graphEl} bind:offsetWidth={gw} style="grid-template-columns: {gridCols};{graphMax ? ` max-width: ${graphMax}px;` : ''}">
 						{#each E as e, k (e.tier)}
 							{@const f = firstOf(e)}
-							<div class="hrow" style="grid-column: {track(f)} / {track(f + e.columns.length - 1) + 1}; grid-row: 1;">{@render chipHead(e)}</div>
+							{#if !only}<div class="hrow" style="grid-column: {track(f)} / {track(f + e.columns.length - 1) + 1}; grid-row: 1;">{@render chipHead(e)}</div>{/if}
 							<div class="erow" style="grid-column: {track(f)}; grid-row: 2;">{@render entryLine(e)}</div>
 							{#if e.columns.length > 1}{#each e.columns as c, j (c.key)}<span class="wave text-fg-muted" style="grid-column: {track(f + j)}; grid-row: 3;">Wave {c.wave}</span>{/each}{/if}
 						{/each}
 						{#each cols as { e, c }, i (c.key)}
 							{#if i > 0}
 								<div class="cn" style="grid-column: {track(i) - 1}; grid-row: {tileRow};" data-connector>
-									{#if waitingInto(i)}{@render waitingPill(i)}{/if}
+									{#if waitingInto(i) && !only}{@render waitingPill(i)}{/if}
 								</div>
 							{/if}
 							<div class="col" style="grid-column: {track(i)}; grid-row: {tileRow};" data-col={c.key}>{@render colTiles(e, c)}</div>
@@ -170,12 +195,12 @@
 					<!-- THE STACKED LIST (phone and any canvas too narrow for the graph): one env per block, the chip and its line, the tiles in 2 columns, "N waiting" as a 44px row -->
 					<div class="list">
 						{#each E as e (e.tier)}
-							{#if e.waiting.length}
+							{#if e.waiting.length && !only}
 								<!-- the connector INTO this env: sits between the previous env's block and this env's tag -->
 								<div class="lwait">
 									<!-- r7: the desktop connector turned upright: a 1.5px line between the two envs with the same "N waiting" pill on it (44px tap row), never a select-like box -->
 									<button type="button" class="wrow44" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length}><span class="vpill t-ui-sm tabular-nums text-fg">{e.waiting.length} waiting</span></button>
-									{#if openEnv === e && open?.what === 'waiting'}{@render drawer(e)}{/if}
+									{#if openEnv === e && open?.what === 'waiting'}<WhyWaitingRows env={e} cap={WAIT_CAP} flush />{/if}
 								</div>
 							{/if}
 							{#if e.places.length === 1 && e.columns.length === 1 && e.columns[0].look.length === 1}
@@ -183,8 +208,14 @@
 								{@const p = e.columns[0].look[0]}
 								<div class="lone" class:bad={p.parts.failing > 0} data-env={e.tier} data-lone>
 									<div class="lone1">
-										<a class="chiplink" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
+										{#if only}{:else}<a class="chiplink" href={hrefOf(e.href + '?opt=why')}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>{/if}
+										{#if only && p.apps.length}
+											<button type="button" class="lw t-ui-sm text-fg" aria-expanded={pick === p.key} onclick={() => togglePick(p.key)} data-tile-word><span class="mk" aria-hidden="true">{@render mark(p)}</span>{p.word.text}</button>
+										{:else if only}
+											<span class="lw t-ui-sm text-fg" data-tile-word><span class="mk" aria-hidden="true">{@render mark(p)}</span>{p.word.text}</span>
+										{:else}
 										<a class="lw t-ui-sm text-fg" href={hrefOf(p.href)} data-tile-word><span class="mk" aria-hidden="true">{@render mark(p)}</span>{p.word.text}</a>
+										{/if}
 									</div>
 									{#if e.entry.window}{@render entryOne(e)}{/if}
 								</div>
@@ -202,27 +233,35 @@
 					</div>
 				{/if}
 			</div>
-			{#if horizontal && openEnv}{@render drawer(openEnv)}{/if}
+			{#if horizontal && openEnv && open?.what === 'waiting'}<WhyWaitingRows env={openEnv} cap={WAIT_CAP} />{/if}
+			{#if pickPlace && pickEnv}{@render placeApps(pickPlace, pickEnv)}{/if}
 		</Card>
 	{/if}
-</div>
-
-{#snippet drawer(e: WhyEnv)}
-	<div class="dh">{#if e.prev}<Chip role="env" theme={envTheme(e.prev)} label={e.prev} /><span class="text-fg-subtle" aria-hidden="true">→</span>{/if}<Chip role="env" theme={envTheme(e.tier)} label={e.tier} /><span class="t-meta tabular-nums text-fg-muted">{e.waiting.length} waiting</span></div>
-	{#if open?.what === 'waiting'}
-		<!-- on demand: apps on a newer build in the previous env, what holds each here; capped (FILM-BAR 5c) -->
-		<ul class="drawer m-0 list-none p-0" data-waiting-list>
-			{#each e.waiting.slice(0, WAIT_CAP) as x (x.app)}
-				<li><a class="wrow" href={hrefOf(x.href)}>
-					<AppGlyph name={x.app} size={20} /><span class="t-ui text-fg">{x.app}</span>
-					<span class="builds"><span class="t-code-sm text-fg-muted">{x.to ?? '—'}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{x.from ?? '—'}</span></span>
-					<span class="cause">{#if x.cause}{#if x.rolledBack}<span class="own-rb" aria-hidden="true"><UndoOutline class="h-2.5 w-2.5" /></span>{:else}<StatusMark state={x.mark} />{/if}<span class="t-ui-sm text-fg-muted">{x.cause}</span>{:else}<StatusMark state="behind" /><span class="t-ui-sm text-fg-muted">Next in line</span>{/if}</span>
-				</a></li>
-			{/each}
-			{#if e.waiting.length > WAIT_CAP}<li><a class="wrow nav-link t-ui-sm" href={hrefOf(e.href)}>+{e.waiting.length - WAIT_CAP} more<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a></li>{/if}
-		</ul>
-	{/if}
 {/snippet}
+
+{#snippet placeApps(p: WhyPlace, e: WhyEnv)}
+	<!-- PAGE MODE: the apps of one place that need a look, in the waiting rows' shape (WhyWaitingRows): glyph, name, mark + one word; each row opens the app's rollout; capped -->
+	<div class="pdh" data-place-apps={p.key}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /><span class="t-ui-sm text-fg">{p.label}</span><span class="t-meta tabular-nums text-fg-muted">{p.apps.length} need a look</span></div>
+	<ul class="pdrawer m-0 list-none p-0">
+		{#each p.apps.slice(0, WAIT_CAP) as l (l.app)}
+			<li><a class="prow" href={hrefOf(l.href)}>
+				<AppGlyph name={l.app} size={20} /><span class="t-ui text-fg">{l.app}</span>
+				<span class="pcause">{#if l.key === 'rolledBack'}<span class="own-rb" aria-hidden="true"><UndoOutline class="h-2.5 w-2.5" /></span>{:else}<StatusMark state={MARK_OF[l.key]} />{/if}<span class="t-ui-sm text-fg-muted">{l.cause ?? l.word}</span></span>
+			</a></li>
+		{/each}
+		{#if p.apps.length > WAIT_CAP}<li><a class="prow nav-link t-ui-sm" href={hrefOf('/rollouts')}>+{p.apps.length - WAIT_CAP} more<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a></li>{/if}
+	</ul>
+{/snippet}
+
+{#if only}
+	{@render body()}
+{:else}
+	<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvsWhy">
+		<h1 class="sr-only">Environments</h1>
+		{@render body()}
+	</div>
+{/if}
+
 
 <style>
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 48px 16px; text-align: center; }
@@ -249,7 +288,7 @@
 	/* TILES (Stages' .stg-tile at the Progress tab's scale, 0.8 of the film): 80 tall, radius 8, a hairline, mark 18, name 17/600, ONE state word 13/500 */
 	.tile { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 8px; height: 80px; padding: 0 12px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); min-width: 0; }
 	.tile:hover { background: var(--k-hover); }
-	.tile:focus-visible, .wpill:focus-visible, .wrow:focus-visible, .wrow44:focus-visible, .chiplink:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+	.tile:focus-visible, .wpill:focus-visible, .wrow44:focus-visible, .chiplink:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 	.tile.bad { background: color-mix(in oklab, var(--k-danger-tint) 28%, var(--k-surface)); }
 	.tile.bad:hover { background: color-mix(in oklab, var(--k-danger-tint) 40%, var(--k-surface)); }
 	.tile.quiet { background: var(--k-ground); border-style: dashed; border-color: var(--k-line-strong); }
@@ -258,6 +297,17 @@
 	.tx { display: flex; flex-direction: column; min-width: 0; }
 	.nm { align-self: flex-start; width: max-content; font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
 	.l2 { display: block; align-self: flex-start; width: max-content; white-space: nowrap; font-size: 13px; line-height: 18px; font-weight: 500; margin-top: 4px; }
+	button.tile { text-align: left; font: inherit; color: inherit; width: 100%; cursor: pointer; }
+	button.tile:hover, button.tile[aria-expanded='true'] { background: var(--k-hover); }
+	button.tile.bad:hover, button.tile.bad[aria-expanded='true'] { background: color-mix(in oklab, var(--k-danger-tint) 40%, var(--k-surface)); }
+	button.lw { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+	/* the page's place-apps drawer: the same rows as WhyWaitingRows (.dh / .drawer / .wrow), 44px, glyph + name left, mark + one word right */
+	.pdh { display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; border-top: 1px solid var(--k-line-subtle); }
+	.pdrawer { padding: 4px 16px 12px; }
+	.prow { display: flex; align-items: center; gap: 8px 12px; min-height: 44px; padding: 4px 8px; border-radius: 6px; }
+	.prow:hover { background: var(--k-hover); }
+	.prow:focus-visible, button.tile:focus-visible, button.lw:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+	.pcause { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
 	.wait circle { fill: none; stroke: var(--k-fg-subtle); stroke-width: 1.5; }
 	/* the rollback mark: StageTallies' own-rb / LookListCard's, an undo glyph in a held-ringed disc */
 	.own-rb { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-held-line); color: var(--k-held-solid); background: var(--k-held-tint); flex: none; }
@@ -266,14 +316,7 @@
 	.cn::before { content: ''; position: absolute; top: 39.25px; left: -1px; right: -1px; height: 1.5px; background: var(--k-line-strong); }
 	/* "N waiting" ON the connector into an env: the env-strip pill (radius 6, a neutral hairline, surface fill, neutral ink), the disclosure button */
 	.wpill { position: absolute; z-index: 1; top: 40px; left: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-surface); white-space: nowrap; }
-	.wpill:hover, .wpill[aria-expanded='true'] { background: var(--k-hover); }
-	/* the drawers under the canvas: the card's own rows (44px) */
-	.dh { display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; border-top: 1px solid var(--k-line-subtle); }
-	.drawer { padding: 4px 16px 12px; }
-	.wrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 44px; padding: 4px 8px; border-radius: 6px; }
-	.wrow:hover { background: var(--k-hover); }
-	.builds { display: inline-flex; align-items: center; gap: 8px; }
-	.cause { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+	.wpill:hover, .wpill[aria-expanded='true'] { background: linear-gradient(var(--k-hover), var(--k-hover)), var(--k-surface); }
 	/* THE STACKED LIST (phone): the tiles at 44px+ rows in two columns, the type at the list sizes */
 	.lone { display: flex; flex-direction: column; justify-content: center; min-height: 44px; min-width: 0; container-type: inline-size; border-radius: 8px; }
 	.lone + .lone { margin-top: -12px; }
@@ -300,7 +343,5 @@
 	.wrow44 { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0; background: none; }
 	.wrow44::before { content: ''; position: absolute; left: 16px; top: -8px; bottom: -8px; width: 1.5px; background: var(--k-line-strong); }
 	.vpill { position: relative; display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-surface); white-space: nowrap; }
-	.wrow44:hover .vpill, .wrow44[aria-expanded='true'] .vpill { background: var(--k-hover); }
-	.lenv .drawer, .lwait .drawer { padding-left: 0; padding-right: 0; }
-	.lenv .dh, .lwait .dh { padding-left: 0; padding-right: 0; }
+	.wrow44:hover .vpill, .wrow44[aria-expanded='true'] .vpill { background: linear-gradient(var(--k-hover), var(--k-hover)), var(--k-surface); }
 </style>
