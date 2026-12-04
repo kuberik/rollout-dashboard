@@ -80,17 +80,16 @@
 	.un-more { display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.un-more:hover { color: var(--k-fg); }
 	.un-end { margin: 0; display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
-	/* a narrow CARD (the side column at 1280/1440, a phone), not a narrow viewport: one 48px line, so the env chip drops (the mark and the word say it);
-	   narrower still the glyph drops too. Wide cards keep every cell. */
+	/* a narrow CARD (the side column at 1280/1440, a phone), not a narrow viewport: one 48px line, so the env chip drops (the mark and the word say it).
+	   Wide cards keep every cell. */
 	@container (max-width: 519.98px) {
 		.un-list { grid-template-columns: 4px 16px 20px minmax(0, 1fr) auto auto 4px; column-gap: 12px; }
 		.un-env { display: none; }
 		.un-word { font-size: 12px; }
 		.un-ph > :nth-child(3) { grid-column: 4 / 7; }
 	}
+	/* narrower still the gaps close to 8; the glyph stays (identity, exp/identity: a service is its glyph + name on every surface) */
 	@container (max-width: 359.98px) {
-		.un-list { grid-template-columns: 4px 16px minmax(0, 1fr) auto auto 4px; column-gap: 8px; }
-		.un-glyph { display: none; }
-		.un-ph > :nth-child(3) { grid-column: 3 / 6; }
+		.un-list { column-gap: 8px; }
 	}
 </style>

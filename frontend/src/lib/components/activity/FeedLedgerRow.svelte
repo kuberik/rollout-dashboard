@@ -28,6 +28,8 @@
 	import { commitQueryOptions } from '$lib/api/commit';
 	import { buildTitle } from '$lib/view-models/build-title';
 	import { shortRevision } from '$lib/version-utils';
+	import ChangeIdentity from '$lib/components/new/identity/ChangeIdentity.svelte';
+	import { bareCommitTitle, changeRef, prFromCommitTitle } from '$lib/components/new/identity/identity';
 	import type { FeedMark } from '$lib/view-models/feed-row-state';
 	import type { WaveMark as WaveMarkModel } from '$lib/view-models/wave-mark';
 	import type { EnvironmentTheme } from '$lib/environment-theme';
@@ -121,6 +123,11 @@
 		{ slices: [{ kind: mark === 'resolved' ? 'recovered' : mark, count: 1, share: 1, from: 0, to: 1 }], mixed: false, label: markLabel, yours: false }
 	);
 	const ref = $derived(from && to ? `${from} → ${to}` : (to ?? ''));
+	/* identity: the change's ref and author come from its commit; the actor is the person who deployed it */
+	const changeId = $derived(commit ? changeRef({ prNumber: prFromCommitTitle(title), sha: commit.sha, commitHref: commitQuery.data?.htmlUrl ?? null, repo: `${commit.owner}/${commit.repo}` }) : null);
+	const author = $derived(titleState === 'title' ? (commitQuery.data?.author ?? null) : null);
+	const who = $derived(author ?? (actor?.kind === 'person' ? actor.name : null));
+	const deployer = $derived(actor && actor.kind === 'person' && author && actor.name.toLowerCase() !== author.toLowerCase() ? actor : null);
 </script>
 
 <li class="flr tap-zone" data-feed-row data-mark={mark} title={markLabel} use:onScreen>
@@ -133,25 +140,26 @@
 			<a {href} class="tap-link flr-nm">{app}</a>
 		</div>
 		<div class="flr-meta">
-			<span class="flr-state"><span class="flr-word" data-feed-word>{word}</span>{#if wordKind}<span class="flr-kind" data-feed-kind>{` · ${wordKind}`}</span>{/if}</span>
+			<span class="flr-state"><span class="flr-wl"><span class="flr-word" data-feed-word>{word}</span>{#if wordKind}<span class="flr-kind" data-feed-kind>{` · ${wordKind}`}</span>{/if}</span>{#if to}<span class="flr-ref flr-ref-w t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}</span>
 			<span class="flr-env">
 				{#if chip}<Chip role="env" {theme} label={chip} />{:else if envText}<span class="t-meta flr-envt">{envText}</span>{/if}
 			</span>
-			{#if to}<span class="flr-ref t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}
-			{#if actor}<span class="flr-who-in t-meta"><Avatar name={actor.name} src={actor.src} kind={actor.kind} size={16} /><span>{actor.name}</span></span>{/if}
+			{#if to}<span class="flr-ref flr-ref-n t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}
 		</div>
+		<!-- identity (exp/identity): the change cell is the change, spelled like every list: its title, then #PR (or the short sha of a direct
+		     commit) · its author; the person who deployed it, when that is someone else, after. The build → build moved to the deploy's own
+		     cell (under the state word): a version never stands beside a change title. The app is the row's lead. -->
 		<div class="flr-change">
 			{#if titleState === 'title'}
-				<span class="flr-title" data-feed-title>{title}</span>
+				<span class="flr-title" data-feed-title>{bareCommitTitle(title ?? '')}</span>
 			{:else if titleState === 'pending'}
 				<span class="flr-title"><SkeletonBar width="w-56" height="h-3.5" inline /></span>
 			{:else if titleState === 'sha' && commit}
 				<span class="flr-title t-code-sm text-fg-subtle">{shortRevision(commit.sha)}</span>
 			{/if}
-			{#if to || actor}<span class="flr-sub">
-				{#if to}<span class="flr-ref t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}
-				{#if actor}<span class="flr-who t-meta"><Avatar name={actor.name} src={actor.src} kind={actor.kind} size={16} /><span class="flr-who-n">{actor.name}</span></span>{/if}
-			</span>{/if}
+			{#if (titleState === 'title' && changeId) || who}<ChangeIdentity layout="meta" ref={titleState === 'title' ? changeId : null} author={who} class="flr-sub">
+				{#snippet tail()}{#if deployer}<span class="flr-by" data-feed-deployer><Avatar name={deployer.name} src={deployer.src} kind={deployer.kind} size={16} /><span>deployed by {deployer.name}</span></span>{/if}{/snippet}
+			</ChangeIdentity>{/if}
 		</div>
 		<span class="flr-age t-meta">{age}</span>
 		<span class="flr-ch">
@@ -194,11 +202,12 @@
 	.flr-envt { color: var(--k-fg-muted); }
 	.flr-ref { color: var(--k-fg-subtle); display: inline-flex; flex-wrap: wrap; min-width: 0; }
 	.flr-from, .flr-to, .flr-arr { white-space: pre; }
-	.flr-who-in { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); }
 	.flr-change { grid-area: change; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	.flr-change:empty { display: none; }
 	.flr-title { font-size: 14px; line-height: 20px; color: var(--k-fg-muted); overflow-wrap: anywhere; }
-	.flr-sub { display: none; }
+	.flr-change :global(.flr-sub) { display: flex; }
+	.flr-ref-w { display: none; }
+	.flr-by { display: inline-flex; align-items: center; gap: 6px; }
 	.flr-age { grid-area: age; color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.flr-ch { grid-area: ch; display: grid; place-items: center; width: 32px; margin: -6px 0; }
 	.flr-tg { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 6px; color: var(--k-fg-subtle); }
@@ -223,13 +232,11 @@
 		}
 		/* the meta strip dissolves into the row's own tracks */
 		.flr-meta { display: contents; }
-		.flr-state { grid-area: word; white-space: normal; }
+		.flr-state { grid-area: word; white-space: normal; display: flex; flex-direction: column; gap: 2px; }
+		.flr-ref-w { display: inline-flex; }
 		.flr-env { grid-area: env; }
-		.flr-meta > .flr-ref, .flr-who-in { display: none; }
-		.flr-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+		.flr-meta > .flr-ref { display: none; }
 		.flr-change:empty { display: flex; }
-		.flr-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); min-width: 0; }
-		.flr-who-n { overflow-wrap: anywhere; }
 		.flr-ch { margin: 0; }
 		.flr-detail { padding-left: 32px; }
 	}

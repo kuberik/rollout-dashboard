@@ -124,6 +124,7 @@ lib/CommandPalette.svelte	code	Your pull requests
 lib/components/activity-filter.ts	code	In flight
 lib/components/activity-filter.ts	code	Rolled back
 lib/components/activity/FeedLedgerRow.svelte	code	400px 0px
+lib/components/activity/FeedLedgerRow.svelte	text	deployed by …
 lib/components/activity/FeedLedgerRow.svelte	code	Show details
 lib/components/activity/FeedRow.svelte	code	Show details
 lib/components/ActivityDayHeader.svelte	text	… … failed … … …
@@ -836,6 +837,7 @@ lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
+lib/components/new/change/ChangeDetail.svelte	text	merged by …
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
@@ -928,7 +930,6 @@ lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
 lib/components/new/ChangesPlumb.svelte	text	… services
-lib/components/new/ChangesPlumb.svelte	title	at this stop
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
 lib/components/new/ChangesPlumb.svelte	text	No change in flight matches this filter.

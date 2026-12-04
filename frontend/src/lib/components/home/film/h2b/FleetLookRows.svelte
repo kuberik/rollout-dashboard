@@ -6,6 +6,7 @@
 	 * mark · app · env tag ……… the one word. Then "View all" to the full list. Every word neutral; hue on the mark and the tag (§5a).
 	 * Builds as h2's Fleet rows print them (home-film.ts fleetBuilds: an app that is also an ask names its build on both rows).
 	 */
+	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import { envTheme } from '$lib/components/new/rollout-view';
 	import FilmMark from '../FilmMark.svelte';
@@ -19,9 +20,9 @@
 		{#each rows as t (t.key)}
 			<li class="fl-row tap-zone" data-fleet-row="look" data-truth-app={t.app}>
 				<FilmMark mark={t.mark} recovered={t.mark === 'failed' && t.recovered} />
-				<a href={t.href} class="tap-link fl-app">{t.app}</a>
+				<AppGlyph name={t.app} size={20} /><a href={t.href} class="tap-link fl-app">{t.app}</a>
 				{#if t.places[0]}<Chip role="env" theme={envTheme(t.places[0].tier)} label={label(t.places[0].tier, t.places[0].place)} wide />{/if}
-				{#if builds[t.key]}<span class="fl-build" data-fleet-build>{builds[t.key]}</span>{/if}
+				<!-- identity (exp/identity): no build here: a version stands only on rollout and app pages -->
 				{#if words}<span class="fl-word" data-fleet-word>{t.word}</span>{/if}
 			</li>
 		{/each}
@@ -36,7 +37,6 @@
 	.fl-row:first-child { border-top: 0; }
 	.fl-row:hover { background: var(--k-hover); }
 	.fl-app { font-size: 14px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
-	.fl-build { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--k-fg-muted); white-space: nowrap; }
 	.fl-word { margin-left: auto; padding-left: 8px; font-size: 12px; font-weight: 500; color: var(--k-fg-muted); text-align: right; }
 	.fl-more { border-top: 1px solid var(--k-line-subtle); }
 	.fl-more a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; color: var(--k-fg-subtle); }

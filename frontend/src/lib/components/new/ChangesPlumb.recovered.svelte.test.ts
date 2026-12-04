@@ -26,7 +26,7 @@ describe('ChangesPlumb: the failed marks', () => {
 	});
 	it('row word: a recovered failure reads Failed in neutral ink, failing now reads Failing in danger ink', () => {
 		const c = draw([row('rec', { recovered: true }), row('live', {})]);
-		const word = (k: string) => c.querySelector(`[data-key="${k}"] .plb-word > span:last-child`)!;
+		const word = (k: string) => c.querySelector(`[data-key="${k}"] .crow-word`)!;
 		expect(word('rec').textContent).toBe('Failed');
 		expect(word('rec').className).toContain('text-fg-muted');
 		expect(word('rec').className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
@@ -64,7 +64,7 @@ describe('ChangesPlumb: the failed marks', () => {
 	});
 	it('healthy: Deployed with the done dot, not a checking clock', () => {
 		const c = draw([row('ok', { state: 'healthy', col: 'dev' })]);
-		expect(c.querySelector('[data-key="ok"] .plb-word > span:last-child')!.textContent).toBe('Deployed');
-		expect(c.querySelector('[data-key="ok"] .plb-mark')!.innerHTML).not.toMatch(/checking|warning/i);
+		expect(c.querySelector('[data-key="ok"] .crow-word')!.textContent).toBe('Deployed');
+		expect(c.querySelector('[data-key="ok"] .crow-mark')!.innerHTML).not.toMatch(/checking|warning/i);
 	});
 });
