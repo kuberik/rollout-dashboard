@@ -471,7 +471,7 @@
 							>{errorsInWindow.toLocaleString()}</span
 						> <span class="text-fg-muted">{errorsInWindow === 1 ? 'error' : 'errors'}</span></span
 					>
-				{/if}<span class="t-code-lg hidden leading-6 sm:inline">{errorsInWindow.toLocaleString()}</span
+				{/if}<span class="t-code hidden font-medium leading-6 sm:inline">{errorsInWindow.toLocaleString()}</span
 				><span class="t-ui-sm hidden sm:ml-1 sm:inline">{errorsInWindow === 1 ? 'error' : 'errors'}</span>
 				</button>
 			{:else}
@@ -480,7 +480,7 @@
 					><span class={errorsInWindow > 0 ? 'text-fg' : 'text-fg-muted'}
 						>{errorsInWindow.toLocaleString()}</span
 					> <span class="text-fg-muted">{errorsInWindow === 1 ? 'error' : 'errors'}</span></span
-				><span class="t-code-lg hidden leading-6 sm:inline">{errorsInWindow.toLocaleString()}</span
+				><span class="t-code hidden font-medium leading-6 sm:inline">{errorsInWindow.toLocaleString()}</span
 				><span class="t-ui-sm hidden sm:ml-1 sm:inline">{errorsInWindow === 1 ? 'error' : 'errors'}</span>
 				</span>
 			{/if}
@@ -635,7 +635,7 @@
 	   `.build-id` precedent. */
 	.lead-phone {
 		font-family: var(--font-mono);
-		font-size: 16px;
+		font-size: 14px;
 		line-height: 20px;
 		font-weight: 600;
 	}
