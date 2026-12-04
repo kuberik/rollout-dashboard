@@ -575,12 +575,13 @@ lib/components/HistorySummaryCard.svelte	text	Rolled back
 lib/components/HistorySummaryCard.svelte	code	to healthy
 lib/components/home/film/h2b/ask-words.ts	code	… failing
 lib/components/home/film/h2b/ask-words.ts	code	… recovered
-lib/components/home/film/h2b/ask-words.ts	code	… to approve
 lib/components/home/film/h2b/ask-words.ts	code	All clear
+lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
 lib/components/home/film/h2b/FleetStates.svelte	text	… apps
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	+ … more ›
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
+lib/components/home/film/h2b/NeedsSpotlight.svelte	code	Window opens
 lib/components/home/film/h2b/YourChanges.svelte	text	… landed today ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… more on Changes ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… Nothing needs you … … … … …
@@ -593,35 +594,26 @@ lib/components/home/film/h3/Countdown.svelte	code	in …d …h
 lib/components/home/film/h3/Countdown.svelte	code	in …h …m
 lib/components/home/film/h3/Countdown.svelte	code	in …m …s
 lib/components/home/film/h3/DeliveryPulse.svelte	title	Delivery pulse
-lib/components/home/film/h3/DeliveryPulse.svelte	text	last 14 days
 lib/components/home/film/h3/DeliveryPulse.svelte	text	No history yet
-lib/components/home/film/h3/EnvPulse.svelte	text	… deploys
-lib/components/home/film/h3/EnvPulse.svelte	text	… failed
-lib/components/home/film/h3/EnvPulse.svelte	label	…: deploys, last … days
 lib/components/home/film/h3/EnvPulse.svelte	text	No history yet
-lib/components/home/film/h3/EnvPulse.svelte	title	Today by environment
 lib/components/home/film/h3/HomeH3.svelte	aria-label	Delivery pulse
+lib/components/home/film/h3/HomeH3.svelte	aria-label	Fleet and what happens next
 lib/components/home/film/h3/journey.ts	code	+…d …h
 lib/components/home/film/h3/journey.ts	code	+…h …m
 lib/components/home/film/h3/journey.ts	code	${new Date(at).toLocaleDateString('en-GB', { ...o, weekday: 'short' })} …
 lib/components/home/film/h3/NowMoving.svelte	text	… · deployed … ago
-lib/components/home/film/h3/NowMoving.svelte	text	… moving
-lib/components/home/film/h3/NowMoving.svelte	text	… of …
-lib/components/home/film/h3/NowMoving.svelte	text	… places
 lib/components/home/film/h3/NowMoving.svelte	text	Nothing moving
 lib/components/home/film/h3/NowMoving.svelte	title	Now moving
-lib/components/home/film/h3/pulse.ts	code	…, last … days: …
+lib/components/home/film/h3/pulse.ts	code	… days
+lib/components/home/film/h3/pulse.ts	code	…-day median
 lib/components/home/film/h3/pulse.ts	code	Change failure rate
-lib/components/home/film/h3/pulse.ts	code	Deploys / day
 lib/components/home/film/h3/pulse.ts	code	Median time to prod
 lib/components/home/film/h3/pulse.ts	code	Time to recover
 lib/components/home/film/h3/up-next.ts	code	Bake ends
 lib/components/home/film/h3/up-next.ts	code	Deploy window
 lib/components/home/film/h3/up-next.ts	code	Next wave
 lib/components/home/film/h3/up-next.ts	code	Window opens
-lib/components/home/film/h3/UpNext.svelte	text	… … … … held …
 lib/components/home/film/h3/UpNext.svelte	text	+ … more ›
-lib/components/home/film/h3/UpNext.svelte	text	Nothing else scheduled
 lib/components/home/film/h3/UpNext.svelte	text	Nothing scheduled
 lib/components/home/film/h3/UpNext.svelte	title	Up next
 lib/components/home/film/rollups.ts	code	… in flight
