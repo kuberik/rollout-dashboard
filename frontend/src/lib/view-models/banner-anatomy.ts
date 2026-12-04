@@ -306,7 +306,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 		case 'rolling-back':
 			push(facts, has(i.from) && has(i.to) ? { label: 'Version', values: [{ as: 'move', from: i.from, to: i.to }] } : fact('Version', chip(i.to ?? i.version, true)));
 			/* the film's words: "HighErrorRate failed" */
-			push(facts, has(i.check ?? i.cause) ? { label: 'Cause', values: [{ as: 'chip', text: (i.check ?? i.cause)!, mono: true, plain: true }, { as: 'text', text: 'failed' }] } : null);
+			push(facts, has(i.check ?? i.cause) ? { label: 'Cause', values: [{ as: 'chip', text: (i.check ?? i.cause)!, plain: true }, { as: 'text', text: 'failed' }] /* a check's name is a name, regular type (coordinator 2026-12-04) */ } : null);
 			push(facts, W());
 			break;
 		case 'pinned':

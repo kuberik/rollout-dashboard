@@ -115,6 +115,7 @@
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import FailurePanel from '$lib/components/FailurePanel.svelte';
 	import { autoRollbackView, ROLLBACK_FRESH_MS, failedBakeHeld, triggerSentence, verdictDetailRows, shortRef } from '$lib/view-models/auto-rollback';
+	import { recordChecksOfVerdicts } from '$lib/view-models/banner-record';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { measuredOf } from '$lib/view-models/health-failures';
 	import Banner from '$lib/components/Banner.svelte';
@@ -3371,6 +3372,7 @@
 					title={readyBanner?.title ?? 'Deploy refused'}
 					line={readyShown ? readyLine(readyShown) : undefined}
 					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact).filter((r) => !(v2Ready && (r.key === 'Since' || r.key === 'Controller'))) /* AD r3 M1: Details adds only new facts (the age is a token) and ONE next step */ : undefined}
+					record={readyShown && v2Ready ? { facts: readyRows(readyShown, formatTimeAgoCompact).filter((r) => r.key === 'next' || r.key === 'object' || r.key === 'Reason').map((r) => ({ label: r.name, value: r.text ?? '', mono: r.key === 'Reason' })) } : undefined}
 					secondary={copyFieldAct}
 					anatomy={v2Ready}
 					dataTour="ready-banner"
@@ -3769,6 +3771,7 @@
 								move={{ from: failedName, to: autoRolled.target }}
 								line={skippedSentence(autoRolled.rollback.autoRollback) || triggerSentence(autoRolled.triggers)}
 								rows={[...verdictDetailRows([...autoRolled.triggers, ...autoRolled.spared]), ...skippedDetailRows(autoRolled.rollback.autoRollback, cluster, name)]}
+								record={{ checks: recordChecksOfVerdicts([...autoRolled.triggers, ...autoRolled.spared], (ref) => healthChecks.find((h) => h.metadata?.name === ref.slice(ref.lastIndexOf('/') + 1))?.metadata?.annotations?.['kuberik.com/display-name']), facts: skippedDetailRows(autoRolled.rollback.autoRollback, cluster, name).map((r) => ({ label: r.name, value: r.text ?? '' })), link: { label: 'Open history', href: rolloutPath(cluster, namespace, name, 'history') } }}
 								secondary={canModify && failedBakeHeld(rollout, autoRolled.failed.version.tag)
 									? {
 											label: 'Deploy anyway',

@@ -22,6 +22,7 @@
 	import { autoRollbackView, shortRef, notRolledBackSentence, retryPrimary, failureTitle, warningOnly, warningSentence, verdictDetailRows } from '$lib/view-models/auto-rollback';
 	import { blockedWhy, consumerNowLookup, nowSafeView, breakDetailRows } from '$lib/view-models/rollback-deps';
 	import { rolloutPath } from '$lib/source-dashboard';
+	import { recordChecksOfPool, type BannerRecord as BannerRecordT } from '$lib/view-models/banner-record';
 	import { poolOf, worstOf, failingNowList, failingSummary, type SnapCheck } from '$lib/view-models/health-failures';
 
 	interface Props {
@@ -245,6 +246,17 @@
 		const kind = warn ? 'warning-check-failed' : pool.some((c) => c.verdict === 'failing') ? 'check-failing' : check ? 'check-failed' : 'deploy-failed'; /* failing = a check fails NOW (the /rollouts banner's `failingNowOf` rule); one that stopped or recovered reads failed */
 		return bannerAnatomy({ kind, check, note: notRolled ? 'not rolled back' : null, measured: allRecovered || warn ? null : measuredOf(worst?.row?.obs), version: failed?.version ? getDisplayVersion(failed.version as never) : null, age: agoOf(failureSince(pool) ?? (failed as { bakeEndTime?: string } | undefined)?.bakeEndTime ?? failed?.timestamp, $now), blocks: relation ? [relation.name] : dependencyBlock && !nowSafe ? dependencyBlock.breaks.map((b) => b.name) : [] });
 	});
+	/* banner v2 Details (Luka 14:28): the checks with their figure against budget and since, why it was not rolled back, the logs */
+	const v2Record = $derived.by((): BannerRecordT => {
+		const warnNames = new Set((notRolled?.rows ?? []).filter((r) => (r as { severity?: string }).severity === 'Warning').map((r) => shortRef(r.ref)));
+		const checks = recordChecksOfPool(pool, (iso) => agoOf(iso, $now) ?? '').map((c) => (c.state === 'failing' && warnNames.has(c.name) ? { ...c, state: 'warning' as const, word: 'Warning' } : c));
+		const why = notRolled ? notRolledBackSentence(notRolled.reason, notRolled.failed, notRolled.rows) : null;
+		return {
+			checks,
+			facts: why ? [{ label: 'Not rolled back', value: why }] : [],
+			link: rollout?.metadata?.namespace && rollout?.metadata?.name ? { label: 'Open logs', href: rolloutPath(cluster ?? '', rollout.metadata.namespace, rollout.metadata.name, 'logs') } : null
+		};
+	});
 	const retryFirst = $derived(retryPrimary({ allRecovered, notRolledBackReason: notRolled?.reason }));
 	const retryAct = $derived({ label: 'Retry', icon: RefreshOutline, id: 'failure-retry-btn', key: 'retry', disabled: actionsPending, onclick: () => handleRetry() });
 	const rollbackAct = $derived({ label: 'Roll back', icon: UndoOutline, id: 'failure-rollback-btn', key: 'rollback', disabled: actionsPending || !isDashboardManagingWantedVersion, onclick: () => handleRollback(), ...(isDashboardManagingWantedVersion ? {} : { ...(canHover.current ? {} : { title: WANTED_VERSION_OWNED_REASON }), describedBy: 'failure-owned-reason' }) });
@@ -297,6 +309,7 @@
 	rows={detailRows}
 	shape={relation ? relationShape : undefined}
 	anatomy={v2Anatomy}
+	record={v2Record}
 	detailsBody={notRolled ? undefined : evidenceBody}
 	primary={dependencyBlock ? (nowSafe ? (rollbackShown ? anywayAct : undefined) : canUpdate ? retryAct : undefined) : retryFirst ? (canUpdate ? retryAct : undefined) : rollbackShown ? rollbackAct : undefined}
 	secondary={dependencyBlock ? (nowSafe ? (canUpdate ? retryAct : undefined) : openConsumerAct ?? undefined) : retryFirst ? (rollbackShown ? rollbackAct : undefined) : canUpdate ? retryAct : undefined}

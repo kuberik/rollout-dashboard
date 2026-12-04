@@ -53,6 +53,7 @@
 	import { page } from '$app/state';
 	import { BanOutline, HeartOutline, ShareNodesOutline, CalendarWeekOutline, UserOutline, ShieldCheckOutline, UndoOutline, ChevronDoubleRightOutline, LockSolid, QuestionCircleOutline } from 'flowbite-svelte-icons';
 	import Chip from './Chip.svelte';
+	import BannerRecord from './BannerRecord.svelte';
 	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
 	import type { BannerAnatomy, BannerGlyph } from '$lib/view-models/banner-anatomy';
 
@@ -79,6 +80,8 @@
 		body?: Snippet;
 		/** Details rows, aligned in shared columns */
 		rows?: DetailRow[];
+		/** banner v2: the opened Details as a designed record (checks, facts, one way out); replaces rows/detailsBody/line in v2 */
+		record?: import('$lib/view-models/banner-record').BannerRecord;
 		/** more Details than rows (a conflict, evidence, a record) */
 		detailsBody?: Snippet;
 		/** the disclosure's word; `Details` unless a set can be counted */
@@ -186,7 +189,10 @@
 		const ws = wordsOf(shown.line.replace(/`/g, ''));
 		return ws.length > 0 && ws.filter((w) => have.has(w)).length / ws.length >= 0.7;
 	});
-	const hasDetails = $derived(rows.length > 0 || !!detailsBody || (!!anat && ((!!shown.line && !lineRepeats) || !!shown.body)));
+	/* v2: a designed record replaces the legacy rows/body (?details=a|b picks the take) */
+	const record = $derived(anat && shown.record && ((shown.record.checks?.length ?? 0) + (shown.record.facts?.length ?? 0) > 0) ? shown.record : undefined);
+	const recordVariant = $derived.by<'a' | 'b'>(() => { try { return page.url.searchParams.get('details') === 'b' ? 'b' : 'a'; } catch { return 'a'; } });
+	const hasDetails = $derived(!!record || rows.length > 0 || !!detailsBody || (!!anat && ((!!shown.line && !lineRepeats) || !!shown.body)));
 	const hasTag = $derived(rows.some((r) => r.tag));
 	const plain = (a?: Act): Act | undefined => (a && v2 && a.after ? { ...a, after: false } : a); /* v2 (AD r2 D9): the primary is always last */ // icons only where one genuinely fits: the caller decides (Roll back, Approve, Retry, Copy); links keep their trailing chevron
 	const primaryIn = $derived(plain(shown.primary));
@@ -253,7 +259,7 @@
 												{#if v.as === 'env'}<Chip role="env" theme={envThemeOf(v.tier)} label={v.label ?? v.tier} wide />
 												{:else if f.more && v.as === 'chip'}<span class="bn-fchip bn-fval bn-more text-fg-muted">{v.text}</span>
 												{:else if v.as === 'chip' && v.mono && !v.plain}<span class="bn-fchip bn-fval bn-mono text-fg">{v.text}</span>
-												{:else if v.as === 'chip'}<span class="bn-fval bn-name text-fg" class:bn-mono={v.mono || f.label === 'Check'}>{v.text}</span>
+												{:else if v.as === 'chip'}<span class="bn-fval bn-name text-fg" class:bn-mono={v.mono}>{v.text}</span>
 												{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old bn-fval bn-mono" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip bn-fval bn-mono text-fg">{v.to}</span>
 												{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fval bn-name text-fg">{n}</span>{/each}
 												{:else if v.text === '→'}<ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="then" />
@@ -297,6 +303,7 @@
 					</div>
 					{#if hasDetails}
 						<div class="bn-panel" id={panelId} hidden={!detailsOpen} data-banner-panel>
+							{#if record}<BannerRecord {record} variant={recordVariant} />{:else}
 							{#if rows.length > 0}
 								<ul class="bn-rows t-body" class:bn-rows--tag={hasTag}>
 									{#each rows as r (r.key)}
@@ -314,6 +321,7 @@
 							{/if}
 							{#if detailsBody}<div class="bn-body min-w-0 t-body text-fg-muted">{@render detailsBody()}</div>{/if}
 							{#if anat && ((shown.line && !lineRepeats) || shown.body)}<div class="bn-body min-w-0 t-body text-fg-muted [overflow-wrap:anywhere]" data-banner-line>{#if shown.body}{@render shown.body()}{:else}{#each lineParts as p, i (i)}{#if p.code}<span class="t-code text-fg">{p.text}</span>{:else}{p.text}{/if}{/each}{/if}</div>{/if}
+							{/if}
 						</div>
 					{/if}
 					{#if hasActions}
@@ -729,11 +737,16 @@
 	.bn--v2 .bn-fchip.bn-mono {
 		font-size: 12px;
 	}
-	/* a failure: red only on the mark (FILM-BAR §4: the banner's only fill is the warn tint), a neutral surface and line */
-	.bn--v2[data-severity='critical'] {
-		background: var(--k-surface);
-		border-color: var(--k-line-strong, var(--k-line));
-	}
+	/* v2 severity fields (Luka 2026-12-04 14:28 "why is this banner neutrally colored?", coordinator: every banner a muted severity tint,
+	   film-tuned so stacked banners never read as a wall of red). The hue is the field and the line; the text stays neutral ink.
+	   Light: each tint mixed down into the surface to the film's warn depth (45%); dark: the film's 58% for amber, red a step under it. */
+	:global(html:not(.dark)) .bn--v2[data-severity='critical'] { --h-mix: 40%; }
+	:global(html:not(.dark)) .bn--v2[data-severity='info'] { --h-mix: 45%; }
+	:global(html:not(.dark)) .bn--v2[data-severity='success'] { --h-mix: 45%; }
+	:global(.dark) .bn--v2[data-severity='critical'] { --h-mix: 48%; }
+	:global(.dark) .bn--v2[data-severity='held'] { --h-mix: 58%; }
+	:global(.dark) .bn--v2[data-severity='info'] { --h-mix: 40%; }
+	:global(.dark) .bn--v2[data-severity='success'] { --h-mix: 40%; }
 	/* a name: the film's unboxed cause, neutral ink */
 	.bn-fv--wrap {
 		flex-wrap: wrap;

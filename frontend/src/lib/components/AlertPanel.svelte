@@ -68,6 +68,8 @@
 		anatomy?: import('$lib/view-models/banner-anatomy').BannerAnatomy;
 		/** banner v2: Details as label/value rows (the refused banner's record), passed to the shell */
 		rows?: import('$lib/view-models/detail-rows').DetailRow[];
+		/** banner v2: the opened Details as a designed record, passed to the shell */
+		record?: import('$lib/view-models/banner-record').BannerRecord;
 	}
 
 	// actionBar, follow and compact are accepted from old callers and deliberately ignored
@@ -138,4 +140,5 @@
 	dataTour={p.dataTour}
 	anatomy={p.anatomy}
 	rows={p.rows}
+	record={p.record}
 />
