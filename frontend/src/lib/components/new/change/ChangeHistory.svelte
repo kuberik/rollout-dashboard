@@ -23,7 +23,7 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import { ledgerSpine } from '$lib/ledger-spine';
-	import { avatarSrc, ago, failureRecoveredNow } from '../data';
+	import { avatarSrc, ago, failureRecoveredNow, personName } from '../data';
 	import { href as toHref } from '$lib/paths';
 	import { newestFailureEvents } from '$lib/view-models/failure-currency';
 	import { envTheme } from '../rollout-view';
@@ -167,7 +167,7 @@
 					<span class="cdh-age t-meta flex h-5 items-center justify-end whitespace-nowrap tabular-nums text-fg-subtle" title={clock(e.at)} data-ev-age>{ago(e.at)}</span>
 					<span class="cdh-l2 t-meta flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted">
 						{#if e.build && e.build !== headBuild /* ship-feeds: the header names the build once; a row prints it only when it DIFFERS (a rollback, an older build) */}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-ev-build>{e.build}</span>{/if}
-						{#if showWho(e)}<span class="inline-flex min-w-0 items-center gap-1.5" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="[overflow-wrap:anywhere]">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
+						{#if showWho(e)}<span class="inline-flex min-w-0 items-center gap-1.5" data-ev-who>{#if !isViewer(e.who)}<Avatar name={personName(e.who) ?? e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="[overflow-wrap:anywhere]">{isViewer(e.who) ? 'you' : (personName(e.who) ?? e.who)}</span></span>{/if}
 						{#if e.cause || e.from}<span class="min-w-0 [overflow-wrap:anywhere]" data-ev-cause title={[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}>{[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}</span>{/if}
 						{#if ln}<a href={ln.href} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link inline-flex items-center gap-1 whitespace-nowrap text-fg-subtle hover:text-fg" data-ev-link>{ln.text}{#if ln.ext}<ArrowUpRightFromSquareOutline class="h-3 w-3" aria-hidden="true" />{:else}<ChevronRightOutline class="h-3 w-3" aria-hidden="true" />{/if}</a>{/if}
 					</span>

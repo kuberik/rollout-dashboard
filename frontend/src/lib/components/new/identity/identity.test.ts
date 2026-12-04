@@ -27,3 +27,14 @@ describe('identity: one spelling per object', () => {
 		expect(prFromCommitTitle('Fix totals')).toBeNull();
 	});
 });
+
+import { serviceOf } from './identity';
+describe('serviceOf', () => {
+	it('names the worst service of a multi-service change, the rest as +N', () => {
+		expect(serviceOf({ c: { apps: ['a', 'b', 'c', 'd'], repo: 'o/platform' }, worst: 'c', services: [1, 2, 3, 4] })).toEqual({ app: 'c', more: 3 });
+	});
+	it('a one-service change is that service, never the repo', () => {
+		expect(serviceOf({ c: { apps: ['web'], repo: 'o/platform' } })).toEqual({ app: 'web', more: 0 });
+		expect(serviceOf({ c: { apps: ['x', 'y'], repo: 'o/p' }, ride: { app: 'y' } })).toEqual({ app: 'y', more: 1 });
+	});
+});

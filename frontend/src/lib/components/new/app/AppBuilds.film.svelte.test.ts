@@ -4,7 +4,7 @@ import AppBuilds from './AppBuilds.svelte';
 
 /** overview-film (builds lane): the build row as the landing film draws it. mark · id · title #PR · author · NEW (exp/identity: the change's one spelling); the lag and the age live in the
  *  stop's disclosure, never as columns on the row. */
-const stop = (build: string, index: number, title: string, pr: number) => ({ key: build, build, title, author: 'Mark Collins', created: null, age: '2h', ageLabel: 'built 2h ago', pr, index, custom: false, places: [], deployTo: [] });
+const stop = (build: string, index: number, title: string, pr: number) => ({ key: build, build, title, author: 'Mark Collins', created: null, age: '2h', ageLabel: 'built 2h ago', pr, sha: null, index, custom: false, places: [], deployTo: [] });
 const props = () => ({ stops: [stop('4.46.0', 0, 'Add Apple Pay to checkout', 112), stop('4.45.0', 1, 'Show saved cards first', 108)], places: [], view: () => ({}) as never, onDeploy: () => {} });
 
 describe('AppBuilds build rows (film)', () => {

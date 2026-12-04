@@ -310,12 +310,19 @@ export function commitsOf(c: TChange, scenario: HomeState, lead: Place | null = 
 	/* changedetail-9 CE2: the commit is the build that FIRST carried the change (c0d3e88), also while a NEWER build (f4a2c19) waits; only a change no place has run yet reads the waiting build's head */
 	if (!commits.length && lead?.kind === 'waiting' && lead.row) {
 		const w = candidateBuilds(lead.row).find((h) => h.build === lead.build) ?? buildInQuestionFacts(lead.row);
-		if (w) commits = [{ sha: first?.build ?? w.build, title: w.title ?? '', author: w.author }];
+		/* identity r1: the commit's id is a sha (a direct commit's own), never the build's version */
+		if (w) commits = [{ sha: c.prNumber == null && /^[0-9a-f]{7,40}$/i.test(c.ref ?? '') ? c.ref : (first?.build ?? w.build), title: w.title ?? '', author: w.author }];
 	}
 	/* an app with no mocked range: the change's own head commit (the PR's) stands */
 	if (!commits.length) commits = changeCommits(c, scenario).commits;
 	/* CE6: a PR page always shows its commit: the PR's own head (title and author) when no range is mocked */
 	if (!commits.length && c.title) commits = [{ sha: '', title: c.title, author: c.author }];
+	/* identity r1 (exp/identity): a direct commit IS the change, so its author is the change's author (the one every page prints:
+	   Home, Attention, History); a build range that names someone else for the same sha does not get a second spelling */
+	if (c.prNumber == null && c.author) {
+		const sha = (c.ref ?? '').replace(/^#/, '').toLowerCase();
+		if (sha.length >= 7) commits = commits.map((k) => (k.sha && k.sha.toLowerCase().startsWith(sha) ? { ...k, author: c.author } : k));
+	}
 	const by = new Map<string, Build>();
 	/* CE6: EVERY build that carries the change, incl. the one a failing place runs (its deploy of the change is in History) */
 	const hist = historyOfChange(c, scenario);

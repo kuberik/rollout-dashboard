@@ -37,11 +37,12 @@ describe('ChangesPlumb: the failed marks', () => {
 	   the change page lists them. A healthy change is the done dot and "Deployed", never the checking clock. */
 	/* changes-r6 (Luka 2026-12-03 "missing stuff"): the list is back as a fold, closed by default; "N services" is its toggle */
 	it('services: the row counts them and names the worst; the list is a closed fold that the count opens', async () => {
-		const c = draw([row('multi', { services: [svc('indexer', true), svc('worker', false)], worst: 'worker' })]);
+		const c = draw([row('multi', { services: [svc('indexer', true), svc('worker', false)], worst: 'worker', app: 'worker', more: 1 })]);
 		const t = c.querySelector<HTMLButtonElement>('button[data-services-count]')!;
-		expect(t.textContent).toContain('2 services');
+		expect(t.textContent).toContain('+1');
+		expect(t.getAttribute('aria-label')).toBe('2 services');
 		expect(t.getAttribute('aria-expanded')).toBe('false');
-		expect(c.querySelector('[data-key="multi"] [data-worst]')!.textContent).toContain('worker');
+		expect(c.querySelector('[data-key="multi"] [data-meta-app]')!.textContent).toContain('worker');
 		expect(c.querySelector('.plb-svc')).toBeNull();
 		t.click();
 		await new Promise((r) => setTimeout(r, 0));
@@ -60,7 +61,7 @@ describe('ChangesPlumb: the failed marks', () => {
 	});
 	it('a change whose apps have no release source says so on its line', () => {
 		const c = draw([row('nr', { state: 'healthy', col: 'dev', noReleases: 'No release source' })]);
-		expect(c.querySelector('[data-key="nr"] [data-no-releases]')!.textContent).toContain('no release source');
+		expect(c.querySelector('[data-key="nr"] .crow-word')!.textContent).toBe('No release source');
 	});
 	it('healthy: Deployed with the done dot, not a checking clock', () => {
 		const c = draw([row('ok', { state: 'healthy', col: 'dev' })]);
