@@ -24,7 +24,9 @@
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import { type SiteState } from '$lib/components/SiteMark.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
-	import { waveMark } from '$lib/view-models/wave-mark';
+	import { waveMark, waveOptOf, nodeMark } from '$lib/view-models/wave-mark';
+	import NodeMark from '$lib/components/NodeMark.svelte';
+	import { page } from '$app/state';
 	import EnvSitePicker from '$lib/components/EnvSitePicker.svelte';
 	import type { Bead } from '$lib/view-models/bead';
 
@@ -113,6 +115,8 @@
 		class?: string;
 	} = $props();
 
+	/** ?opt=wavemark | wavedots | wavebar (Luka 2026-12-04): a multi-site box draws ONE mark object instead of a pie per wave (wave-mark.ts) */
+	const waveOpt = $derived(waveOptOf(page?.url?.searchParams));
 	let openKey = $state<string | null>(null);
 	let anchors = $state<Record<string, HTMLElement | undefined>>({});
 	const cols = $derived(lanes ? Math.max(0, ...lanes.map((l) => l.cells.length)) : 0);
@@ -149,12 +153,18 @@
 {/snippet}
 
 {#snippet sitesOf(c: EnvCell, lk: string)}
+	{@const ss = c.sites ?? []}
+	{#if waveOpt && ss.length > 1}
+		<!-- ?opt=wavemark | wavedots | wavebar: ONE mark object for the node (NodeMark), never a pie per wave -->
+		<span class="env-sites" data-env-sites data-wave-opt={waveOpt}><NodeMark sites={ss} opt={waveOpt} label={c.label} stageRow="{lk}|{c.key}" /></span>
+	{:else}
 	<span class="env-sites" data-env-sites>
 		{#each wavesOf(c.sites ?? []) as g, gi (gi)}
 			{@const w = g[0].wave}
 			<span class="env-site" class:env-site--here={g.some((x) => x.here)} class:env-site--here-ring={g.some((x) => x.here) && waveMark(g).slices.some((x) => x.kind === 'recovered')} data-stage-row="{lk}|{c.key}|{w ? 'wave' + w : 'tier'}" data-stage-state={waveMark(g).slices.map((x) => x.kind).join('+')}><WaveMark mark={waveMark(g, w ? 'Wave ' + w : c.label)} /></span>
 		{/each}
 	</span>
+	{/if}
 {/snippet}
 
 {#snippet boxOf(c: EnvCell, lk: string)}
@@ -185,7 +195,19 @@
 		>
 			<span class="env-name t-ui-sm {c.hot || c.current ? 'text-fg' : 'text-fg-muted'}">{c.label}</span>
 			{@render sitesOf(c, lk)}
-			{@render wordOf(c)}
+			{#if waveOpt === 'wavemark' && many}
+				{@const nm = nodeMark(ss)!}
+				<!-- ?opt=wavemark: the word, then the count right after it ("Deploying 1 of 3": 1 of the 3 sites is in the mark's state). The slot
+				     reserves the widest word WITH the widest count, so nothing moves and no gap opens between word and count. A phone drops the
+				     word (as every sites box does) and keeps the count beside the mark. -->
+				<span class="env-word-slot env-word-slot--count" data-env-word-slot>
+					{#each c.wordSlot ?? [c.word ?? ''] as g (g)}<span class="env-word-ghost" aria-hidden="true"><span class="t-ui-sm">{g}</span><span class="env-count-gap t-card-rollup tabular-nums">{nm.countSlot}</span></span>{/each}
+					<span class="env-word-count"><span class="env-word t-ui-sm {c.wordInk ?? 'text-fg-muted'}">{c.word ?? ''}</span><span class="env-count-gap t-card-rollup tabular-nums text-fg-subtle" data-env-count>{nm.countText}</span></span>
+				</span>
+				<span class="env-count-phone t-card-rollup tabular-nums text-fg-subtle" aria-hidden="true">{nm.countText}</span>
+			{:else}
+				{@render wordOf(c)}
+			{/if}
 			{#if c.fact}<span class="env-fact {c.factKind === 'detail' ? 'env-detail' : 'env-lag'} t-meta tabular-nums text-fg-subtle">{c.fact}</span>{/if}
 		</svelte:element>
 		{#if many}<EnvSitePicker sites={ss} title={c.label} sub={pickerSub(ss)} anchor={anchors[pk]} id="sp-{pk}" bind:open={() => openKey === pk, (v) => (openKey = v ? pk : openKey === pk ? null : openKey)} />{/if}
@@ -429,6 +451,29 @@
 	button.env-box:not(.env-box--current):hover,
 	button.env-box[aria-expanded='true']:not(.env-box--current) {
 		background-color: var(--k-hover);
+	}
+	/* ?opt=wavemark | wavedots | wavebar (Luka 2026-12-04, one mark per node) */
+	.env-count-gap {
+		margin-left: 6px;
+	}
+	.env-word-count {
+		display: inline-flex;
+		align-items: baseline;
+	}
+	.env-word-slot--count .env-word-ghost {
+		display: inline-flex;
+		align-items: baseline;
+	}
+	.env-count-phone {
+		display: none;
+		flex: none;
+	}
+	@container (max-width: 379.98px) {
+		.env-count-phone { display: inline; }
+	}
+	/* "here" is drawn by NodeMark's own ring; the film strip carries it on the raised box instead */
+	.env-row--film :global(.nm-here) {
+		box-shadow: none;
 	}
 	/* AD strip r1 (2): "here" is the fill and the ring, never a weight: a bold name widened the box 3px and moved the next one across tabs */
 	.env-box--sites.env-box--current .env-name {

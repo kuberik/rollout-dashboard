@@ -56,7 +56,9 @@
 	import { toneSolid } from '$lib/view-models/state-tone';
 	import Chip from '$lib/components/Chip.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
-	import { waveMark } from '$lib/view-models/wave-mark';
+	import { waveMark, waveOptOf, DOTS_CAP } from '$lib/view-models/wave-mark';
+	import NodeMark from '$lib/components/NodeMark.svelte';
+	import { page as appPage } from '$app/state';
 	import { envTheme } from '../rollout-view';
 	import { laneColumns, laneMarks, type LaneCol } from './lane-columns';
 
@@ -84,7 +86,14 @@
 	const colsOf = (ts: readonly RefinedApp[]) => laneColumns(ts.map((t) => t.lane));
 	const C = $derived({ failing: colsOf(P.failing), moving: colsOf(P.moving), held: colsOf(heldApps), rest: colsOf(P.rest) });
 	/** a column's width: a stage 80 (the STAGING chip and 8 of air), a region 88, prod as one column as many waves as its widest row */
+	/** ?opt=wavemark | wavedots | wavebar: a prod lane cell draws ONE mark object (NodeMark) for all its sites, never a pie per wave */
+	const waveOpt = $derived(waveOptOf(appPage?.url?.searchParams));
+	const sitesIn = (cell: { sites: unknown[] }[]) => cell.reduce((n, m) => n + m.sites.length, 0);
+	function optW(n: number): number {
+		return waveOpt === 'wavemark' ? 8 + 16 + 6 + 44 : waveOpt === 'wavedots' ? 8 + 18 * Math.min(n, DOTS_CAP) + (n > DOTS_CAP ? 28 : 0) : 8 + 40 + 8;
+	}
 	function widths(cols: LaneCol[], ts: readonly RefinedApp[]): number[] {
+		if (waveOpt) return cols.map((c, i) => c.region ? REGION_W : c.tier === 'prod' ? Math.max(LANE_W, ...ts.map((t) => { const n = sitesIn(laneMarks(t.lane, cols)[i]); return n > 1 ? optW(n) : LANE_W; })) : LANE_W);
 		return cols.map((c, i) => c.region ? REGION_W : c.tier === 'prod' ? Math.max(LANE_W, 8 + WAVE_W * Math.max(1, ...ts.map((t) => laneMarks(t.lane, cols)[i].length))) : LANE_W);
 	}
 	const W = $derived({ failing: widths(C.failing, P.failing), moving: widths(C.moving, P.moving), held: widths(C.held, heldApps), rest: widths(C.rest, P.rest) });
@@ -102,7 +111,11 @@
 {#snippet laneCells(t: RefinedApp, cols: LaneCol[])}
 	<span class="ar-lanes" data-apt-strip data-lanes>
 		{#each laneMarks(t.lane, cols, recovered) as cell, i (cols[i].key)}
+			{#if waveOpt && sitesIn(cell) > 1}
+				<span class="ar-lane" data-lane={cols[i].key}><NodeMark sites={cell.flatMap((m) => m.sites)} opt={waveOpt} label={cols[i].key} count /></span>
+			{:else}
 			<span class="ar-lane" data-lane={cols[i].key}>{#each cell as m (m.label)}<span class="ar-lane-mk" title="{m.label}: {m.sites.length} place{m.sites.length === 1 ? '' : 's'}"><WaveMark mark={waveMark(m.sites, m.label)} /></span>{/each}</span>
+			{/if}
 		{/each}
 	</span>
 {/snippet}
