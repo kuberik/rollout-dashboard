@@ -80,6 +80,10 @@
 	import { bannerEvidence } from '$lib/view-models/health-failures';
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { approvalIn, rowPlaceName } from '../state-words';
+	import { splitEnvName } from '$lib/env-badge';
+	/** ?opt=film AD r4: the failure banner names the place the way its ledger chip does: a region by its own name ("eu-west-2", the chip's
+	 *  right half, never "prod-eu-west-2", which clipped at 390), a bare tier by the tier ("staging") */
+	const filmPlaceName = (r: Parameters<typeof rowPlaceName>[0]): string => { const n = rowPlaceName(r); return splitEnvName(n).place ?? n; };
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
 	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, heldAnywhere, placesInPillState, placesPhrase, tierRank } from './app-model';
 
@@ -488,7 +492,7 @@
 			{#if failRow}
 				<div data-ad-statement>
 					{#snippet failDetails()}{#if failEv}<FailureDetails pool={failEv.pool} />{/if}{/snippet}
-					<StatementBanner severity="failed" title={film ? `Deployment failed in ${rowPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={filmCheck} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failEv ? 'Details' : undefined} footnoteBody={failEv ? failDetails : undefined}
+					<StatementBanner severity="failed" title={film ? `Deployment failed in ${filmPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={filmCheck} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failEv ? 'Details' : undefined} footnoteBody={failEv ? failDetails : undefined}
 						primary={failActs.primary} secondary={failActs.secondary} />
 				</div>
 			{/if}
