@@ -50,10 +50,12 @@
 	.id { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 	@media (max-width: 1023.98px) { .in { min-height: 44px; } }
 	/* PHONE / narrow: mark . name + tag . age, then the state word under the name (12/500; the detail lives on the rollout) */
-	.sn { grid-column: 2; grid-row: 2; display: flex; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
+	.id { grid-column: 2; grid-row: 1; }
+	.sn { grid-column: 2 / 4; grid-row: 2; display: flex; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.sn .dt { display: none; }
-	.mk { grid-row: 1; }
-	.ag { grid-row: 1; }
+	.wd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.mk { grid-column: 1; grid-row: 1; }
+	.ag { grid-column: 3; grid-row: 1; }
 	/* a wide card: one subgrid of the list (RolloutsR6 .rows), so the tag, the state word and the age sit at ONE x down the whole list */
 	@media (min-width: 1024px) {
 		.r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
