@@ -284,9 +284,21 @@
 	.stg-compact.stg-h .stg-name { font-size: 14px; line-height: 20px; letter-spacing: 0; }
 	.stg-compact.stg-h .stg-l2 { font-size: 12px; line-height: 16px; margin-top: 2px; }
 	.stg-compact .stg-wave { font-size: 12px; line-height: 16px; }
-	.stg-compact.stg-h { padding: calc(16px * var(--s)) calc(28px * var(--s)); }
-	.stg-compact .stg-hrow { margin-bottom: calc(12px * var(--s)); }
-	.stg-compact .stg-wrow { margin-bottom: calc(10px * var(--s)); }
+	/* Home (compact), film audit 2026-12-04: on-scale spacing (no scaled 15.2/10.4/12.8/22.4), radii 8 (no inner 7), and the live tile's
+	   focus is the film's halo (a soft ring), not a blue outline; the Progress tab keeps its scaled film block */
+	.stg-compact.stg-h { padding: 16px 24px; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+	.stg-compact .stg-hrow { margin-bottom: 12px; }
+	.stg-compact .stg-wrow { margin-bottom: 8px; }
+	.stg-compact.stg-h .stg-row { grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; min-height: 64px; padding: 8px 12px 8px 16px; }
+	/* the connector and the gate meet the first row's mark centre (a 64px row: 32px down) */
+	.stg-compact .stg-link::before, .stg-compact .stg-pass::before, .stg-compact .stg-entry { top: 31.25px; }
+	.stg-compact.stg-h .stg-gate { top: 32px; }
+	.stg-compact.stg-h .stg-mark { width: 20px; height: 20px; }
+	.stg-compact.stg-h .stg-mark > :global(*) { transform: scale(1.25); }
+	.stg-compact.stg-h .stg-l2 { margin-top: 4px; }
+	.stg-compact .stg-tile > :global(a:first-of-type) { border-top-left-radius: 8px; border-top-right-radius: 8px; }
+	.stg-compact .stg-tile > :global(a:last-child) { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+	.stg-compact .stg-tile.is-live { border-color: var(--k-line); box-shadow: 0 0 0 4px oklch(0.6 0.19 262 / 0.14), 0 0 16px -2px oklch(0.6 0.19 262 / 0.28); }
 	.stg-hrow { margin-bottom: calc(26px * var(--s)); }
 	.stg-wrow { margin-bottom: calc(22px * var(--s)); }
 	.stg-chip { display: inline-flex; zoom: 1.35; }

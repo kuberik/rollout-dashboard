@@ -16,14 +16,17 @@
 	import QueueRow from './QueueRow.svelte';
 	import StopTrack from '../StopTrack.svelte';
 	import { askUrgency, type HomeFilm } from '../home-film';
-	import { asksRollup, bareAge } from './ask-words';
+	import { asksRollup, bareAge, spotlightText } from './ask-words';
 	let { F, cap = 3 }: { F: HomeFilm; cap?: number } = $props();
 	const asks = $derived(askUrgency(F.needs));
 	const lead = $derived(asks[0] ?? null);
 	const rest = $derived(asks.slice(1));
 	const leadWord = $derived(lead ? (lead.failed ? lead.word : stateWord('approval', { compact: true })) : null);
 	/* one state word; a failure in its product phrase, never the raw query */
-	const leadWhy = $derived(lead ? (lead.failed ? lead.failPhrase : lead.opensAt ? 'Window opens' : lead.why) : null);
+	const why0 = $derived(lead ? (lead.failed ? lead.failPhrase : lead.opensAt ? 'Window opens' : lead.why) : null);
+	/* each fact once: the check is named in the title row or the reason, never both (ask-words `spotlightText`) */
+	const text = $derived(lead ? spotlightText(lead, why0) : { change: null, why: null });
+	const leadWhy = $derived(text.why);
 </script>
 
 {#if lead}
@@ -34,7 +37,7 @@
 				<AppGlyph name={lead.app} size={32} />
 				<a href={lead.href} class="tap-link sp-name">{lead.app}</a>
 				{#if lead.build}<span class="sp-build" data-need-build>{lead.build}</span>{/if}
-				{#if lead.title || lead.cause}<span class="sp-slash" aria-hidden="true">/</span><span class="sp-change">{#if lead.ref}<span class="sp-mono">{lead.ref}</span>{' '}{/if}{lead.cause ?? lead.title}</span>{/if}
+				{#if text.change}<span class="sp-slash" aria-hidden="true">/</span><span class="sp-change">{#if lead.ref}<span class="sp-mono">{lead.ref}</span>{' '}{/if}{text.change}</span>{/if}
 				{#if lead.person}<span class="sp-who">{lead.person}</span>{/if}
 				<span class="sp-act">
 					{#if lead.approve}<ApproveButton target={lead.approve} fallbackHref={lead.href} class="btn btn-primary btn-sm max-sm:min-h-11" />

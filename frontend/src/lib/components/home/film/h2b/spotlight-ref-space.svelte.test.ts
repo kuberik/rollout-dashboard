@@ -13,11 +13,28 @@ const need = (over: Record<string, unknown>): any => ({
 });
 
 it.each([
-	['a cause', {}, '#24 High error rate'],
+	['a cause', { title: null, failPhrase: 'error rate 8.9%' }, '#24 High error rate'],
 	['a title', { cause: null, failed: false, mark: 'approval' }, '#24 Show saved cards first']
 ])('the ref and %s are separated by a space', (_n, over, text) => {
 	const F: any = { needs: [need(over)], tracks: [], fleet: { trouble: [], deploys: [] }, counts: {} };
 	const { container } = render(NeedsSpotlight, { props: { F } });
 	const line = container.querySelector('.sp-change')?.textContent ?? '';
 	expect(line).toBe(text);
+});
+
+it('a failure names its check once: the change title in the title row, the check in the reason (Luka 2026-12-04)', () => {
+	const chk = 'checkout-worker-prometheus-high-error-rate';
+	const F: any = { needs: [need({ ref: '#14', cause: chk, title: 'Batch the ledger writes', failPhrase: `${chk}: error rate 8.9%` })], tracks: [], fleet: { trouble: [], deploys: [] }, counts: {} };
+	const { container } = render(NeedsSpotlight, { props: { F } });
+	expect(container.querySelector('.sp-change')?.textContent).toBe('#14 Batch the ledger writes');
+	expect(container.textContent!.split(chk).length - 1).toBe(1);
+});
+
+it('without a change title the row keeps the check and the reason drops its "<check>: " prefix', () => {
+	const chk = 'checkout-worker-prometheus-high-error-rate';
+	const F: any = { needs: [need({ ref: '#14', cause: chk, title: null, failPhrase: `${chk}: error rate 8.9%` })], tracks: [], fleet: { trouble: [], deploys: [] }, counts: {} };
+	const { container } = render(NeedsSpotlight, { props: { F } });
+	expect(container.querySelector('.sp-change')?.textContent).toBe(`#14 ${chk}`);
+	expect(container.textContent!.split(chk).length - 1).toBe(1);
+	expect(container.textContent).toContain('error rate 8.9%');
 });
