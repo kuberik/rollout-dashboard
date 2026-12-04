@@ -145,5 +145,6 @@
 		.sp { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 		.pvw { display: block; position: sticky; top: 16px; min-width: 0; }
 	}
-	@media (max-width: 639.98px) { .vt { height: 44px; } }
+	/* phone: the views scroll sideways; the last one fades at the edge so the row reads as more than the screen (AD r2 M5) */
+	@media (max-width: 639.98px) { .vt { height: 44px; } .vw { mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); padding-right: 32px; } }
 </style>
