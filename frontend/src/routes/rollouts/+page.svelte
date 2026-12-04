@@ -4,9 +4,12 @@
 	import { pageTitle } from '$lib/page-title';
 	import { scenarioOf } from '$lib/components/new/scenario';
 	import Rollouts from '$lib/components/new/Rollouts.svelte';
+	/* exp/rollouts-improve (2026-12-04): the page improved in place is the default; the previous default stays at ?opt=before (verbatim markup) */
+	import RolloutsBefore from '$lib/components/new/RolloutsBefore.svelte';
 	import FleetGate from '$lib/components/new/FleetGate.svelte';
 	const state = $derived(scenarioOf(page.url));
+	const before = $derived(page.url.searchParams.get('opt') === 'before');
 </script>
 
 <svelte:head><title>{pageTitle('Rollouts')}</title></svelte:head>
-<FleetGate><Rollouts {state} /></FleetGate>
+<FleetGate>{#if before}<RolloutsBefore {state} />{:else}<Rollouts {state} />{/if}</FleetGate>

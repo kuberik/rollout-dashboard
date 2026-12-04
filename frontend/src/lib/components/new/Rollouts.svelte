@@ -21,7 +21,9 @@
 	import { GridOutline, ListOutline } from 'flowbite-svelte-icons';
 	import FailureBanner from './FailureBanner.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
-	import StrandRow from './StrandRow.svelte';
+	import ChangeRowItem from './rollouts/ChangeRowItem.svelte';
+	import RestAppRow from './rollouts/RestAppRow.svelte';
+	import { changesList, shortCheck } from './rollouts/change-rows';
 	import ListCard from './ListCard.svelte';
 	import { truthAttrs, heldCauses } from './data';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
@@ -68,11 +70,6 @@
 	const F = $derived(filterList(P, f));
 	/* zero terms are dropped everywhere; a rollup is never empty ("0 rollouts" when nothing matches) */
 	const nFailing = $derived((F.counts.failing ?? 0) + (P.banner ? 1 : 0));
-	/* the strand track is as wide as the longest strand on the page (MiniPipeline xs: (n - 1) x 22 + 10, folded past 10 nodes), so the sentence follows the strand */
-	const strandW = $derived.by(() => {
-		const n = Math.min(10, Math.max(2, ...P.groups.flatMap((g) => g.rows.map((r) => r.nodes.length)), ...P.rest.map((r) => r.nodes?.length ?? 0)));
-		return (n - 1) * 22 + 10;
-	});
 	const allRollup = $derived.by(() => {
 		const parts: (string | { text: string; fold?: boolean; ink?: 'danger' })[] = [
 			/* the banner's lead counts with the list's Also failing rows; the rollup speaks the group words; a phone keeps failing, held and at rest
@@ -85,12 +82,20 @@
 		];
 		return parts.length ? parts : ['0 rollouts'];
 	});
-	const b = $derived(P.banner);
+	/* the banner keeps the shared FailureBanner; only its check line is passed in short (Luka 2026-12-04: no raw check names) */
+	const b = $derived(P.banner ? { ...P.banner, check: shortCheck(P.banner.row.app, P.banner.check) ?? null, evidence: P.banner.evidence ? { ...P.banner.evidence, check: shortCheck(P.banner.row.app, P.banner.evidence.check)! } : P.banner.evidence } : null);
+	/* one row per change; At rest one row per app, capped so the list is the same size at any volume (FILM-BAR §5c) */
+	const C = $derived(changesList({ ...P, ...F }));
+	const REST_CAP = 10;
+	/* In flight is the one group that grows with deploy volume (nothing in it needs a person): the newest 10, the rest behind one fold */
+	const FLIGHT_CAP = 10;
+	let flightAll = $state(false);
+	let restAll = $state(false);
+	const restShown = $derived(restAll ? C.restByApp : C.restByApp.slice(0, REST_CAP));
 	/** a holder that is itself held (dependency chain): one quiet line under the Held group; none when there is no chain */
 	const chain = $derived(heldChain(heldCauses(hs), fleetGraph(liveSource())));
-	/* r5 (Luka: "either needs to have a sidebar or offer more information on each rollout on bigger screen"): two answers, both built.
-	   ?opt=1 (default) richer rows: a wide card adds each change's author (and its PR). ?opt=2 a FLUID side column (3fr | 1fr, from 1800px) with Recent deploys. */
-	const opt = $derived(page.url.searchParams.get('opt') === '2' ? 2 : 1);
+	/* the FLUID side column (aside-fluid, 3fr | 1fr from the 1440 viewport; under the list below it): Recent deploys, capped (Luka 2026-11-30:
+	   "either needs to have a sidebar or offer more information on each rollout on bigger screen"; main's side column, restored as a fluid column) */
 	const src = $derived(liveSource());
 </script>
 
@@ -102,18 +107,19 @@
 			</div>
 		{/if}
 
-		<div class="flex min-w-0 flex-col" class:side={opt === 2} data-rollouts-split data-opt={opt} {...opt === 2 ? { 'data-layout': 'sections' } : {}}>
-		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list style:--lr-strand="{strandW}px">
+		<div class="split min-w-0" data-rollouts-split data-layout="aside-fluid" data-layout-reason="Recent deploys: what landed, beside the list of what is moving (different content)">
+		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list>
 			<SectionHeader title="All rollouts" icon={GridOutline} rollup={allRollup} />
 			{#if P.groups.length || P.rest.length}
 				<div class="mb-4"><RolloutFilters {P} filter={f} onchange={setFilter} /></div>
 			{/if}
 			{#if F.groups.length || F.rest.length}
 				<ListCard>
-					{#each F.groups as g (g.key)}
+					{#each C.cgroups as g (g.key)}
 						<section class="lc-g" id={g.key === 'moving' ? 'in-flight' : g.key} data-group={g.word}>
-							<div class="lc-gh"><span class="lc-gt">{g.word}</span><span class="lc-gn">{g.rows.length}</span></div>
-							<ul class="lc-rows">{#each g.rows as r (r.key)}<StrandRow row={r} rich={opt === 1} />{/each}</ul>
+							<div class="lc-gh"><span class="lc-gt">{g.word}</span><span class="lc-gn">{g.places}</span></div>
+							<ul class="lc-rows">{#each g.key === 'moving' && !flightAll ? g.rows.slice(0, FLIGHT_CAP) : g.rows as r (r.key)}<ChangeRowItem row={r} />{/each}</ul>
+							{#if g.key === 'moving' && g.rows.length > FLIGHT_CAP}<div class="rest-more"><button type="button" class="nav-link t-meta" aria-expanded={flightAll} data-flight-more onclick={() => (flightAll = !flightAll)}>{flightAll ? 'Show fewer' : `${g.rows.length - FLIGHT_CAP} more in flight`}</button></div>{/if}
 							{#if g.key === 'held' && chain.length}
 								<div class="chain" data-held-chain>
 									{#each chain as c (c.text)}
@@ -125,8 +131,9 @@
 					{/each}
 					{#if F.rest.length}
 						<section class="lc-g" id="at-rest" data-group="At rest">
-							<div class="lc-gh"><span class="lc-gt">At rest</span><span class="lc-gn">{F.rest.length}</span><span class="lc-gr">{F.restApps} app{F.restApps === 1 ? "" : "s"}</span></div>
-							<ul class="lc-rows">{#each F.rest as r (r.key)}<StrandRow rest={r} rich={opt === 1} />{/each}</ul>
+							<div class="lc-gh"><span class="lc-gt">At rest</span><span class="lc-gn">{F.rest.length}</span><span class="lc-gr">{C.restByApp.length} app{C.restByApp.length === 1 ? "" : "s"}</span></div>
+							<ul class="lc-rows">{#each restShown as a (a.key)}<RestAppRow app={a} />{/each}</ul>
+							{#if C.restByApp.length > REST_CAP}<div class="rest-more"><button type="button" class="nav-link t-meta" aria-expanded={restAll} data-rest-more onclick={() => (restAll = !restAll)}>{restAll ? 'Show fewer' : `${C.restByApp.length - REST_CAP} more apps at rest`}</button></div>{/if}
 						</section>
 					{/if}
 				</ListCard>
@@ -145,19 +152,19 @@
 				</div>
 			{/if}
 		</section>
-		{#if opt === 2 && src}<aside class="side-col min-w-0" aria-label="Recent deploys" data-rollouts-side><RolloutsSide rollouts={src.rollouts} environments={src.environments} /></aside>{/if}
+		{#if src}<aside class="side-col min-w-0" aria-label="Recent deploys" data-rollouts-side><RolloutsSide rollouts={src.rollouts} environments={src.environments} /></aside>{/if}
 		</div>
 	</div>
 </div>
 
 <style>
 	section { scroll-margin-top: 16px; }
-	/* ?opt=2: the side column is FLUID (fr, grows with the screen) and only from 1800px; below that the page is the one list */
-	.side-col { display: none; }
-	@media (min-width: 1800px) {
-		.side { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
-		.side-col { display: block; position: sticky; top: 24px; }
+	/* the side column is FLUID (fr, grows with the screen) from the 1440 viewport (a ~1150px body); below that it follows the list */
+	.split { display: flex; flex-direction: column; gap: 32px; }
+	@media (min-width: 1400px) {
+		.split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
 	}
+	.rest-more { padding: 8px 16px 12px 48px; border-top: 1px solid var(--k-line-subtle); }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 	.chain { padding: 8px 16px 12px; border-top: 1px solid var(--k-line); }
