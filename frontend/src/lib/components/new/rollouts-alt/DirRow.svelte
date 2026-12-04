@@ -27,7 +27,7 @@
 	const attrs = $derived(item.src.kind === 'active' ? truthAttrs(item.src.row.row) : { 'data-truth-state': 'healthy', 'data-truth-group': 'rest' });
 </script>
 
-<li class="dr" data-dir-row data-key={item.key} data-state={item.state} data-truth-kind="rollout" data-truth-app={item.name} data-truth-href={item.href} {...attrs}>
+<li class="dr tap-zone" data-dir-row data-key={item.key} data-state={item.state} data-truth-kind="rollout" data-truth-app={item.name} data-truth-href={item.href} {...attrs}>
 	<div class="in">
 		<span class="lead">
 			<span class="mk">{#if item.mark === 'done'}<FilmMark mark="done" />{:else if item.mark === 'rolledback'}<FilmMark mark="back" />{:else}<StatusMark state={item.mark} recovered={item.recovered} />{/if}</span>
@@ -67,13 +67,16 @@
 	@container (min-width: 720px) and (max-width: 1099px) { .dt, .sk, .vr { display: none; } }
 	/* PHONE: mark . name . age; then [ENV] region and the state word. */
 	@container (max-width: 719px) {
-		.in { grid-template-columns: 16px minmax(0, 1fr) minmax(auto, 40%); column-gap: 12px; row-gap: 4px; padding: 12px 0; align-items: start; }
+		.in { grid-template-columns: 16px minmax(0, 1fr) minmax(3rem, 45%); column-gap: 12px; row-gap: 4px; padding: 12px 0; align-items: start; }
 		.lead { grid-column: 1; grid-row: 1; }
 		.nm { grid-column: 2; grid-row: 1; }
 		.ag { grid-column: 3; grid-row: 1; line-height: 20px; }
-		.ev { grid-column: 2; grid-row: 2; flex-wrap: wrap; }
+		.ev { grid-column: 2; grid-row: 2; flex-wrap: nowrap; min-width: 0; }
+		.pl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 		.sn { grid-column: 3; grid-row: 2; justify-self: end; text-align: right; line-height: 16px; }
-		.wd { white-space: normal; }
+		/* two lines, always: the word keeps one line (ellipsis; the whole clause is on the rollout) */
+		.sn { min-width: 0; max-width: 100%; }
+		.wd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 		.dt, .vr, .sk { display: none; }
 	}
 
