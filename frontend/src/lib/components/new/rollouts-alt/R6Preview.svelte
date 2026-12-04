@@ -108,7 +108,7 @@
 				<li class="dep" data-build-kind={d.kind}>
 					<span class="mk">{#if d.mark === 'done'}<FilmMark mark="done" />{:else}<StatusMark state={d.mark} />{/if}</span>
 					{#if d.version}<span class="dv">{d.version}</span>{/if}
-					<span class="dc" class:dc-wide={!d.version}>{#if d.change}<ChangeIdentity title={d.change.title} ref={d.change.ref} author={d.change.person} layout="inline" />{/if}</span>
+					<span class="dc" class:dc-wide={!d.version}>{#if d.change}<ChangeIdentity title={d.change.title} ref={d.change.ref} author={d.change.person} layout="stack" />{/if}</span>
 					<span class="dw">{d.word}</span>
 					<span class="da">{d.age}</span>
 				</li>
@@ -143,7 +143,7 @@
 	.dw { grid-column: 4; }
 	.da { grid-column: 5; }
 	.dc :global(.cid) { min-width: 0; }
-	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; }
+	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 4px 0; }
 	.dv { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); white-space: nowrap; }
 	.dw { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.da { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; text-align: right; }

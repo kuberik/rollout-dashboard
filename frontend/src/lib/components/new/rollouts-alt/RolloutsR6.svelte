@@ -6,13 +6,14 @@
 	 * ROLE: find one rollout fast in a compact list and read its film pipeline without leaving the page.
 	 * Who: the on-call and the developer who knows the name (or the env, or "mine") and wants the state and the change at once.
 	 *   QueryBar (the shared searchbar)  ·  saved views: All · Needs you · Mine · Prod · Held, each a count
-	 *   >= 1440  data-layout="aside-fluid" 3fr | 2fr: the finder list Card (rows 40: mark . name . env tag + region . age; ↑/↓ moves, Enter opens,
-	 *            ?sel= keeps the selection on reload) | the Preview Card for the selected rollout, sticky.
-	 *   < 1440   no preview: the list alone, a row tap opens the rollout (preview = navigation).
+	 *   >= 1024  data-layout="aside-fluid" 3fr | 2fr: the finder list Card (rows 44: identity . state . where . age, ROW-SPEC-r6; ↑/↓ moves, Enter opens,
+	 *            ?sel= keeps the selection on reload) | the Preview Card for the selected rollout, sticky; the first row (the top needs-you one) preselected.
+	 *   < 1024   the list alone; a row tap opens the preview as a sheet (R6Sheet: bottom < 640, right 640-1023), never a silent navigation.
 	 * NEW BY DESIGN: R6Row (a finder row: no existing row is one line of mark, name, tag, age) and R6Preview (no existing card shows one rollout
 	 * beside a list). Reuses Card, QueryBar (RolloutFilters), StatusMark/FilmMark, Chip env tag, StopTrack, AppGlyph, nav-link, .btn.
 	 * Scale: the list shows 50 then "Show N more" in place; the preview is one object of constant size.
 	 */
+	import type { Snippet } from 'svelte';
 	import { ListOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import { page } from '$app/state';
@@ -23,20 +24,25 @@
 	import { EMPTY_QUERY, queryString, type FilterQuery } from '$lib/components/filter/filter-model';
 	import R6Row from './R6Row.svelte';
 	import R6Preview from './R6Preview.svelte';
-	import { r6Base, r6Filter, CAP, selectedKey, moveSel, viewQuery, parseR6, r6Params, r6Text, type ViewId } from './r6-model';
+	import R6Sheet from './R6Sheet.svelte';
+	import { apps } from '../data';
+	import { laneOf } from '../Footprint.svelte';
+	import { r6Base, r6Filter, CAP, selectedKey, moveSel, viewQuery, parseR6, r6Params, r6Text, placesOf, type ViewId } from './r6-model';
 	import type { PageProps } from '../pages';
 
-	let { state: hs }: PageProps = $props();
+	let { state: hs, header }: PageProps & { header?: Snippet } = $props();
 	const nowMs = $derived((void $now, NOW.getTime()));
 
 	/* the query and the selection live in the URL (?q=&state=&env=&ns=&needs=&by=&sel=); same echo rule as Rollouts.svelte. A saved view is
 	   only a preset query: it writes its token into the bar, so the bar is the ONE filter source */
 	let f = $state<FilterQuery>(parseR6(page.url.searchParams));
 	let written = page.url.search;
-	const sel = $derived(page.url.searchParams.get('sel'));
+	/* M1: the selection is local state (an arrow press never waits for the URL round trip); the URL follows, and an outside change of ?sel= wins */
+	let sel = $state<string | null>(page.url.searchParams.get('sel'));
 	let urlTimer: ReturnType<typeof setTimeout> | undefined;
 	function write(nextF: FilterQuery, nextSel: string | null) {
 		f = nextF;
+		sel = nextSel;
 		const p = r6Params(page.url.searchParams, nextF);
 		p.delete('view');
 		if (nextSel) p.set('sel', nextSel); else p.delete('sel');
@@ -51,27 +57,51 @@
 		if (cur === written) return;
 		written = cur;
 		f = parseR6(page.url.searchParams);
+		sel = page.url.searchParams.get('sel');
 	});
 
 	/* derive once: the fleet half follows the state (and the clock by the minute, for the ages), a keystroke only re-filters */
 	let limit = $state(CAP);
 	const minute = $derived(Math.floor(nowMs / 60000));
 	const B = $derived(r6Base(hs, minute * 60000));
-	const M = $derived(r6Filter(B, f, limit));
-	const key = $derived(selectedKey(M.rows, sel));
+	const M = $derived(r6Filter(B, f, limit, sel));
+	const key = $derived(selectedKey(M.rows, sel, B.asks));
 	const cur = $derived(M.rows.find((r) => r.key === key) ?? null);
 	const filtered = $derived(M.matched !== M.D.total);
 
-	/* the split is >= 1440 (AD r2: at 1280 the preview squeezed the row's word and the strip): only there does a click select (below, the link is followed) and ↑/↓ move */
+	/* column C: the app's lane (the preview's own), built lazily for the rows on screen only, once per app */
+	const A = $derived(apps(hs));
+	const laneCache = $derived(new Map<string, ReturnType<typeof laneOf>['lane'] | null>());
+	function whereOf(it: { name: string; tier: string }) {
+		if (!laneCache.has(it.name)) {
+			const a = A.items.find((x) => x.app === it.name);
+			laneCache.set(it.name, a ? laneOf(a, A.R.c.m as never, A.R.c.events as never).lane : null);
+		}
+		return placesOf(laneCache.get(it.name) ?? null, it.tier);
+	}
+
+	/* the split is >= 1024; below it a row tap opens the sheet. ↑/↓ move only in the split */
 	let split = $state(false);
+	let sheet = $state(false);
 	$effect(() => {
-		const mq = matchMedia('(min-width: 1440px)');
+		const mq = matchMedia('(min-width: 1024px)');
 		const on = () => (split = mq.matches);
 		on();
 		mq.addEventListener('change', on);
 		return () => mq.removeEventListener('change', on);
 	});
 	const select = (k: string | null) => write(f, k);
+	function tap(k: string) { select(k); if (!split) sheet = true; }
+	/* ↑/↓ from the search bar while its panel is closed move the selection too (capture: before the bar would open its panel) */
+	function barkey(e: KeyboardEvent) {
+		if (!split || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.metaKey || e.ctrlKey || e.altKey) return;
+		const t = e.target as HTMLElement | null;
+		if (!t?.closest('.qb') || document.querySelector('.qb-panel')) return;
+		const k = moveSel(M.rows, key, e.key === 'ArrowDown' ? 1 : -1);
+		if (!k) return;
+		e.preventDefault(); e.stopPropagation();
+		select(k);
+	}
 	function onkey(e: KeyboardEvent) {
 		if (!split || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
 		const t = e.target as HTMLElement | null;
@@ -91,7 +121,7 @@
 	const pick = (id: ViewId) => { write(viewQuery(id), null); limit = CAP; };
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onkeydowncapture={barkey} />
 
 <div class="w-full px-4 py-6 sm:px-6" data-rollouts-page data-page="rollouts-r6">
 	<h1 class="sr-only">Rollouts</h1>
@@ -101,15 +131,16 @@
 		<div class="qbw mb-4"><QueryBar rows={M.all} defs={M.defs} text={r6Text} query={f} onchange={(n) => write(n, null)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
 		<div class="vw" role="tablist" aria-label="Saved views" data-r6-views>
 			{#each M.views as v (v.id)}
-				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>{v.label}<span class="vn">{v.count}</span></button>
+				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>{v.label}<span class="vn">{v.count.toLocaleString('en-US')}</span></button>
 			{/each}
 		</div>
+		{#if header}<div class="mb-4" data-r6-header-slot>{@render header()}</div>{/if}
 		<div class="sp" data-layout="aside-fluid" data-layout-reason="Finder list beside the preview of the selected rollout: different content, one object">
 			<section class="min-w-0" data-rollout-list data-r6-list>
 				{#if M.rows.length}
 					<Card icon={ListOutline} title="Rollouts" padded={false}>
 						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{M.more || filtered ? `${M.rows.length.toLocaleString('en-US')} of ${(M.more ? M.matched : M.D.total).toLocaleString('en-US')}` : M.D.total.toLocaleString('en-US')}</span>{/snippet}
-						<ul class="rows" data-row-grid>{#each M.rows as it (it.key)}<R6Row item={it} selected={split && it.key === key} {split} onselect={select} />{/each}</ul>
+						<ul class="rows" data-row-grid>{#each M.rows as it (it.key)}<R6Row item={it} selected={split && it.key === key} where={whereOf(it)} onselect={tap} />{/each}</ul>
 						{#if M.more}<div class="more"><button type="button" class="btn btn-secondary btn-sm" data-r6-more onclick={() => (limit += CAP)}>Show {Math.min(CAP, M.more)} more</button></div>{/if}
 					</Card>
 				{:else}
@@ -120,8 +151,9 @@
 					</div>
 				{/if}
 			</section>
-			{#if cur}<aside class="pvw" aria-label="Preview" data-r6-aside><R6Preview item={cur} {hs} /></aside>{/if}
+			{#if cur && split}<aside class="pvw" aria-label="Preview" data-r6-aside><R6Preview item={cur} {hs} /></aside>{/if}
 		</div>
+		{#if cur && sheet && !split}<R6Sheet onclose={() => (sheet = false)}><R6Preview item={cur} {hs} /></R6Sheet>{/if}
 	{/if}
 </div>
 
@@ -129,7 +161,10 @@
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 	.rows { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
-	@media (min-width: 1024px) { .rows { grid-template-columns: 4px 16px minmax(8rem, max-content) max-content minmax(0, 1fr) max-content 4px; column-gap: 12px; /* 4 + gap 12 = the card's 16 inset */ } }
+	/* the four columns of ROW-SPEC-r6 (>= 640); the 0-wide edge tracks + the 16 gap = the card's 16 inset */
+	@media (min-width: 640px) { .rows { grid-template-columns: 0 minmax(9rem, 1.2fr) minmax(8rem, 1fr) max-content max-content 0; column-gap: 16px; } }
+	/* the spec's tracks (15rem / 12rem) once the list is wide enough for them; the 1024-1279 split gives the list ~470-600 */
+	@media (min-width: 1280px) { .rows { grid-template-columns: 0 minmax(15rem, 1.2fr) minmax(12rem, 1fr) max-content max-content 0; } }
 	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
 	.qbw :global(.qb) { max-width: none; }
 	.more { padding: 8px 16px 12px; border-top: 1px solid var(--k-line-subtle); }
@@ -140,8 +175,7 @@
 	.vt:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 	.vn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.sp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
-	.pvw { display: none; }
-	@media (min-width: 1440px) {
+	@media (min-width: 1024px) {
 		.sp { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 		.pvw { display: block; position: sticky; top: 16px; min-width: 0; }
 	}
