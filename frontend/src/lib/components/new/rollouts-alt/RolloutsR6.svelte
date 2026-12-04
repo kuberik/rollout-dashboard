@@ -2,7 +2,7 @@
 
 <script lang="ts">
 	/**
-	 * /ROLLOUTS ALTERNATIVE r6 "Search + preview" (?opt=r6; WHY.md §7.7), Linear's peek / Vercel's deployment drawer.
+	 * /ROLLOUTS ALTERNATIVE r6 "Search + preview" (?opt=r6; WHY.md §7.7; v2 after Luka 13:21: the product QueryBar with tokens, the preview = the film overview at card scale).
 	 * ROLE: find one rollout fast in a compact list and read its film pipeline without leaving the page.
 	 * Who: the on-call and the developer who knows the name (or the env, or "mine") and wants the state and the change at once.
 	 *   QueryBar (the shared searchbar)  ·  saved views: All · Needs you · Mine · Prod · Held, each a count
@@ -19,28 +19,25 @@
 	import { goto } from '$app/navigation';
 	import { now } from '$lib/stores/time';
 	import { NOW } from '../data';
-	import { rolloutsList } from '../rollouts-page';
-	import RolloutFilters from '../rollouts/RolloutFilters.svelte';
-	import { parseFilter, filterParams, EMPTY_QUERY } from '../rollouts-filter';
-	import { queryString, type FilterQuery } from '$lib/components/filter/filter-model';
+	import QueryBar from '$lib/components/filter/QueryBar.svelte';
+	import { EMPTY_QUERY, queryString, type FilterQuery } from '$lib/components/filter/filter-model';
 	import R6Row from './R6Row.svelte';
 	import R6Preview from './R6Preview.svelte';
-	import { r6Page, selectedKey, moveSel, previewTrack, viewQuery, type ViewId } from './r6-model';
+	import { r6Page, selectedKey, moveSel, viewQuery, parseR6, r6Params, r6Text, type ViewId } from './r6-model';
 	import type { PageProps } from '../pages';
 
 	let { state: hs }: PageProps = $props();
 	const nowMs = $derived((void $now, NOW.getTime()));
-	const P = $derived(rolloutsList(hs));
 
-	/* the filter, the saved view and the selection live in the URL (?q=&state=&env=&ns=&view=&sel=); same echo rule as Rollouts.svelte */
-	let f = $state<FilterQuery>(parseFilter(page.url.searchParams));
+	/* the query and the selection live in the URL (?q=&state=&env=&ns=&needs=&by=&sel=); same echo rule as Rollouts.svelte. A saved view is
+	   only a preset query: it writes its token into the bar, so the bar is the ONE filter source */
+	let f = $state<FilterQuery>(parseR6(page.url.searchParams));
 	let written = page.url.search;
-	const view = $derived(page.url.searchParams.get('view'));
 	const sel = $derived(page.url.searchParams.get('sel'));
-	function write(nextF: FilterQuery, nextView: string | null, nextSel: string | null) {
+	function write(nextF: FilterQuery, nextSel: string | null) {
 		f = nextF;
-		const p = filterParams(page.url.searchParams, nextF);
-		if (nextView) p.set('view', nextView); else p.delete('view');
+		const p = r6Params(page.url.searchParams, nextF);
+		p.delete('view');
 		if (nextSel) p.set('sel', nextSel); else p.delete('sel');
 		written = queryString(p);
 		void goto(`${page.url.pathname}${written}${page.url.hash}`, { replaceState: true, keepFocus: true, noScroll: true });
@@ -49,14 +46,13 @@
 		const cur = page.url.search;
 		if (cur === written) return;
 		written = cur;
-		f = parseFilter(page.url.searchParams);
+		f = parseR6(page.url.searchParams);
 	});
 
 	let showAll = $state(false);
-	const M = $derived(r6Page(hs, nowMs, f, view, 'state', showAll));
+	const M = $derived(r6Page(hs, nowMs, f, showAll));
 	const key = $derived(selectedKey(M.rows, sel));
 	const cur = $derived(M.rows.find((r) => r.key === key) ?? null);
-	const track = $derived(cur ? previewTrack(hs, cur) : null);
 	const filtered = $derived(M.matched !== M.D.total);
 
 	/* the split is >= 1280: only there does a click select (below, the link is followed) and ↑/↓ move */
@@ -68,7 +64,7 @@
 		mq.addEventListener('change', on);
 		return () => mq.removeEventListener('change', on);
 	});
-	const select = (k: string | null) => write(f, view, k);
+	const select = (k: string | null) => write(f, k);
 	function onkey(e: KeyboardEvent) {
 		if (!split || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
 		const t = e.target as HTMLElement | null;
@@ -84,7 +80,8 @@
 			void goto(cur!.href);
 		}
 	}
-	const pick = (id: ViewId) => { const q = viewQuery(id); write(q.f, q.view, null); showAll = false; };
+	const HINTS: Record<string, string> = { state: 'In flight, Waiting, Held, At rest' };
+	const pick = (id: ViewId) => { write(viewQuery(id), null); showAll = false; };
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -94,7 +91,7 @@
 	{#if M.D.empty}
 		<div class="empty" data-list-empty><ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" /><p class="t-ui text-fg">No rollouts yet</p><p class="t-meta text-fg-subtle">Rollouts appear here as soon as one is deployed.</p></div>
 	{:else}
-		<div class="qbw mb-4"><RolloutFilters {P} filter={f} onchange={(n) => write(n, view === 'needs' || view === 'mine' ? view : null, null)} /></div>
+		<div class="qbw mb-4"><QueryBar rows={M.all} defs={M.defs} text={r6Text} query={f} onchange={(n) => write(n, null)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
 		<div class="vw" role="tablist" aria-label="Saved views" data-r6-views>
 			{#each M.views as v (v.id)}
 				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>{v.label}<span class="vn">{v.count}</span></button>
@@ -112,11 +109,11 @@
 					<div class="empty" data-list-empty data-filter-empty>
 						<ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
 						<p class="t-ui text-fg">No rollouts match</p>
-						<button type="button" class="btn btn-secondary btn-sm mt-3" onclick={() => write(EMPTY_QUERY, null, null)}>Clear filters</button>
+						<button type="button" class="btn btn-secondary btn-sm mt-3" onclick={() => write(EMPTY_QUERY, null)}>Clear filters</button>
 					</div>
 				{/if}
 			</section>
-			{#if cur && track}<aside class="pvw" aria-label="Preview" data-r6-aside><R6Preview item={cur} {track} /></aside>{/if}
+			{#if cur}<aside class="pvw" aria-label="Preview" data-r6-aside><R6Preview item={cur} {hs} /></aside>{/if}
 		</div>
 	{/if}
 </div>

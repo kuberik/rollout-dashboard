@@ -2,87 +2,149 @@
 
 <script lang="ts">
 	/**
-	 * R6 PREVIEW (rollouts-alt r6, Linear's peek / Vercel's deployment drawer). Role: the selected rollout at a glance, without leaving the list.
-	 * Why new: no existing card shows ONE rollout beside a list; it borrows the film's pieces and Card (47 header) and draws nothing of its own:
-	 *   title row   AppGlyph . name 14/600 . env tag . region . version (mono 13)                      mark + state word
-	 *   env strip   the app's own film strip (StopTrack hero: dev > staging > prod, this rollout's tier raised, a gate on the hairline when it waits)
-	 *   reason      the state's one line (neutral ink)
-	 *   record      40px one-line rows: Change (#PR title . author) . Version (mono) . Deploys (count, last 7 days): facts, not a chart
-	 *   actions     "Open rollout" nav-link . Roll back (the one, when failing)
-	 * One object, constant size at 10 or 1,000 rollouts.
+	 * R6 PREVIEW (rollouts-alt r6, v2 after Luka 13:21 "preview could be better ... you're copying linear"). Role: ONE rollout at a glance,
+	 * drawn as the film's rollout overview at card scale, not a property list. Built only from the film's own pieces:
+	 *   title row   AppIdentity (identity convention) . env tag + region                                     mark + state word (12/500)
+	 *   hero        the app's film env strip (PromotionLane `film`: every env of the app as a pill with its marks, THIS place raised,
+	 *               its sites as marks in wave order = the live wave / site progress)
+	 *   statement   when it is not at rest: the banner's grammar at card scale, a 14/600 headline + ONE chips line (the cause), the one
+	 *               action at the right (Roll back / Retry). Held is the film banner's muted amber; failing stays neutral, red only on the mark.
+	 *   change      the change it carries, ChangeIdentity inline (title . #PR . author), the version mono at the right
+	 *   deploys     the last 3 deploys as the film's 32px place rows (mark . version mono . word . age): constant size at 10 or 1,000
+	 *   footer      Open rollout ›
+	 * Why new: no card shows ONE rollout beside a list. Lineage: "film overview at card scale" (r6 v2), a name not used before in this lane.
 	 */
-	import { EyeOutline, UndoOutline, PlaySolid } from 'flowbite-svelte-icons';
+	import { EyeOutline, UndoOutline, PlaySolid, ChevronRightOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
-	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import CauseText from '$lib/components/CauseText.svelte';
 	import FilmMark from '$lib/components/home/film/FilmMark.svelte';
-	import StopTrack from '$lib/components/home/film/StopTrack.svelte';
+	import PromotionLane from '$lib/components/PromotionLane.svelte';
+	import AppIdentity from '../identity/AppIdentity.svelte';
+	import ChangeIdentity from '../identity/ChangeIdentity.svelte';
+	import { changeRef } from '../identity/identity';
+	import { laneOf } from '../Footprint.svelte';
+	import { apps, rawAt, failureRecovered, type HomeState } from '../data';
 	import { envTheme } from '../rollout-view';
-	import type { DirItem } from './dir-model';
-	import type { Track } from '$lib/components/home/film/home-film';
+	import { getDisplayVersion, formatTimeAgoCompact } from '$lib/utils';
+	import { now } from '$lib/stores/time';
+	import { wordText, type DirItem } from './dir-model';
+	import type { Rollout } from '../../../../types';
 
-	let { item, track }: { item: DirItem; track: Track } = $props();
-	const who = $derived(item.change ? [item.change.ref, item.change.person].filter(Boolean).join(' · ') : '');
+	let { item, hs }: { item: DirItem; hs: HomeState } = $props();
 	const act = $derived(item.act);
-	const deploys = $derived(item.spark.slice(-7).reduce((n, c) => n + c, 0));
+	const word = $derived(wordText(item.word));
+
+	/* the hero: the app page's own strip, the film look, this rollout's box raised */
+	const A = $derived(apps(hs));
+	const appItem = $derived(A.items.find((a) => a.app === item.name) ?? null);
+	const lane = $derived(appItem ? laneOf(appItem, A.R.c.m as never, A.R.c.events as never).lane : null);
+	const rname = $derived(item.href.split(/[?#]/)[0]!.split('/').filter(Boolean).pop() ?? item.name);
+	const hrefFor = (n: { card: unknown }) => (n.card as { href?: string }).href ?? '';
+
+	/* the last three deploys of THIS rollout, newest first (status.history) */
+	type Dep = { key: string; version: string; mark: 'done' | 'failed' | 'deploying' | 'checking'; word: string; age: string };
+	const MARK: Record<string, Dep['mark']> = { Succeeded: 'done', Failed: 'failed', Deploying: 'deploying', InProgress: 'checking', Baking: 'checking', BakeTimeRetrying: 'checking' };
+	const WORD: Record<Dep['mark'], string> = { done: 'Healthy', failed: 'Failed', deploying: 'Deploying', checking: 'Checking' };
+	const deps = $derived.by((): Dep[] => {
+		const raw = rawAt(item.href) as unknown as Rollout | null;
+		const h = raw?.status?.history ?? [];
+		return h.slice(0, 3).map((e, i) => {
+			const mark = MARK[e.bakeStatus ?? ''] ?? 'done';
+			return { key: `${i}-${e.timestamp}`, version: getDisplayVersion(e.version as never), mark, word: e.bakeStatus === 'Cancelled' ? 'Cancelled' : WORD[mark], age: formatTimeAgoCompact(e.timestamp, $now) };
+		});
+	});
+	const ref = $derived(item.change?.ref ? changeRef({ ref: item.change.ref }) : null);
+	const tone = $derived(item.state === 'held' || item.state === 'waiting' ? 'held' : item.state === 'failing' ? 'bad' : 'calm');
+	const statement = $derived(item.state !== 'rest' && item.state !== 'progress');
 </script>
 
 <Card icon={EyeOutline} title="Preview" padded={false}>
+	{#snippet rollup()}<a class="nav-link t-ui-sm op" href={item.href} data-r6-open>Open rollout<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>{/snippet}
 	<div class="pv" data-r6-preview data-key={item.key}>
 		<div class="ti">
-			<AppGlyph name={item.name} size={20} />
-			<span class="nm">{item.name}</span>
+			<AppIdentity name={item.name} />
 			<Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />
 			{#if item.place}<span class="pl">{item.place}</span>{/if}
-		</div>
-		<div class="st" data-r6-state>
-			<span class="mk">{#if item.mark === 'done'}<FilmMark mark="done" />{:else if item.mark === 'rolledback'}<FilmMark mark="back" />{:else}<StatusMark state={item.mark} recovered={item.recovered} />{/if}</span>
-			<span class="wd">{#if typeof item.word === 'string'}{item.word}{:else}<CauseText parts={item.word} />{/if}</span>
-			{#if item.detail}<span class="dt" title={item.detail}>{item.detail}</span>{/if}
-		</div>
-		<div class="tk" data-r6-track><StopTrack {track} size="hero" /></div>
-	</div>
-	<!-- the record: the film card's one-line 40px rows (the app page's "Last 7 days" grammar), facts not a chart -->
-	<dl class="rec" data-r6-record>
-		<div class="rr"><dt>Change</dt><dd>{#if item.change}<span class="ct">{item.change.title}</span>{#if who}<span class="cw">{who}</span>{/if}{:else}<span class="cw">None moving</span>{/if}</dd></div>
-		<div class="rr"><dt>Version</dt><dd class="mono">{item.version || '—'}</dd></div>
-		<div class="rr"><dt>Deploys</dt><dd><span class="tabular-nums">{deploys}</span><span class="cw">last 7 days</span></dd></div>
-	</dl>
-	<div class="pv pv-ac">
-		<div class="ac">
-			<a class="nav-link t-ui-sm" href={item.href} data-r6-open>Open rollout ›</a>
-			{#if act}
-				{@const Icon = act.key === 'retry' ? PlaySolid : UndoOutline}
-				{#if act.href}<a class="btn btn-secondary btn-sm" href={act.href} data-row-act={act.key}><Icon class="h-4 w-4" aria-hidden="true" />{act.label}</a>
-				{:else}<button type="button" class="btn btn-secondary btn-sm" disabled title={act.title} data-row-act={act.key}><Icon class="h-4 w-4" aria-hidden="true" />{act.label}</button>{/if}
+			{#if !statement}
+				<span class="st" data-r6-state>
+					<span class="mk">{#if item.mark === 'done'}<FilmMark mark="done" />{:else if item.mark === 'rolledback'}<FilmMark mark="back" />{:else}<StatusMark state={item.mark} recovered={item.recovered} />{/if}</span>
+					<span class="wd">{#if typeof item.word === 'string'}{item.word}{:else}<CauseText parts={item.word} />{/if}</span>
+				</span>
 			{/if}
 		</div>
+		{#if lane}
+			<div class="hero" data-r6-strip><PromotionLane {lane} film words youAreHere current={{ ns: item.ns, name: rname }} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
+		{/if}
+		{#if statement}
+			<!-- the banner's grammar at card scale: headline + one chips line, the one action at the right -->
+			<div class="sm sm-{tone}" data-r6-statement>
+				<span class="mk"><StatusMark state={item.mark === 'done' || item.mark === 'rolledback' ? 'held' : item.mark} recovered={item.recovered} /></span>
+				<div class="sb">
+					<p class="sh">{word}</p>
+					{#if item.detail}<p class="sl"><span class="chipline">{item.detail}</span></p>{/if}
+				</div>
+				{#if act}
+					{@const Icon = act.key === 'retry' ? PlaySolid : UndoOutline}
+					{#if act.href}<a class="btn btn-secondary btn-sm" href={act.href} data-row-act={act.key}><Icon class="h-4 w-4" aria-hidden="true" />{act.label}</a>
+					{:else}<button type="button" class="btn btn-secondary btn-sm" disabled title={act.title} data-row-act={act.key}><Icon class="h-4 w-4" aria-hidden="true" />{act.label}</button>{/if}
+				{/if}
+			</div>
+		{/if}
 	</div>
+	{#if item.change || item.version}
+		<div class="sub" data-r6-change>
+			<span class="sub-t">Change</span>
+			<div class="chg">
+				{#if item.change}<ChangeIdentity title={item.change.title} {ref} author={item.change.person} layout="inline" />{:else}<span class="muted">No change moving</span>{/if}
+				{#if item.version}<span class="vs">{item.version}</span>{/if}
+			</div>
+		</div>
+	{/if}
+	{#if deps.length}
+		<div class="sub" data-r6-deploys>
+			<span class="sub-t">Last deploys</span>
+			<ul class="deps">
+				{#each deps as d (d.key)}
+					<li class="dep">
+						<span class="mk">{#if d.mark === 'done'}<FilmMark mark="done" />{:else}<StatusMark state={d.mark} />{/if}</span>
+						<span class="dv">{d.version}</span>
+						<span class="dw">{d.word}</span>
+						<span class="da">{d.age}</span>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 </Card>
 
 <style>
 	.pv { display: flex; flex-direction: column; gap: 16px; padding: 16px; min-width: 0; }
 	.ti { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
-	.nm { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: -0.004em; color: var(--k-fg); overflow-wrap: anywhere; }
+	.ti :global(.aid-name) { font-weight: 600; }
 	.pl { font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
-	.vs { margin-left: auto; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
-	.st { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; line-height: 16px; color: var(--k-fg); }
-	/* the app glyph in the film's one blue (the product glyph hashes a hue per app; the film draws one) */
-	.ti :global(.app-glyph[data-ink]) { --h: 262; }
-	.rec { margin: 0; border-top: 1px solid var(--k-line-subtle); }
-	.rr { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 40px; padding: 0 16px; border-bottom: 1px solid var(--k-line-subtle); }
-	.rr dt { font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
-	.rr dd { margin: 0; display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg); }
-	.rr dd .ct { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.mono { font-family: var(--font-mono, ui-monospace, monospace); }
-	.pv-ac { padding-top: 12px; padding-bottom: 12px; }
+	.st { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
 	.mk { display: inline-grid; flex: none; }
-	.wd { font-weight: 500; }
-	.dt { color: var(--k-fg-subtle); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.tk { overflow-x: auto; scrollbar-width: none; }
-	.cw { color: var(--k-fg-subtle); white-space: nowrap; }
-	.ac { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-	.ac .btn { gap: 8px; }
+	.hero { min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
+	.op { gap: 4px; }
+	/* the statement: the film banner at card scale (radius 8, 12 inset); held = the banner's muted amber, failing neutral (red only on the marks) */
+	.sm { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-surface-2, var(--k-hover)); }
+	.sm-held { background: color-mix(in oklch, oklch(0.8 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in oklch, oklch(0.75 0.05 80) 40%, var(--k-line)); }
+	:global(.dark) .sm-held { background: color-mix(in oklch, oklch(0.42 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in oklch, oklch(0.5 0.05 80) 40%, var(--k-line)); }
+	.sb { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+	.sh { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.sl { margin: 0; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.sm .btn { flex: none; gap: 8px; }
+	.sub { border-top: 1px solid var(--k-line-subtle); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+	.sub-t { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-subtle); }
+	.chg { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+	.chg :global(.cid) { flex: 1 1 auto; min-width: 0; }
+	.muted { font-size: 13px; line-height: 20px; color: var(--k-fg-subtle); }
+	.vs { margin-left: auto; flex: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
+	.deps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) max-content; column-gap: 12px; }
+	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 32px; }
+	.dv { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); white-space: nowrap; }
+	.dw { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
+	.da { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; text-align: right; }
 </style>

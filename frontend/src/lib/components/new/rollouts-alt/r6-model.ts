@@ -1,66 +1,79 @@
 /**
- * r6 "Search + preview" view-model (rollouts-improve alt, 2026-12-04). Pure composition over dir-model (one DirItem per rollout):
- *   views    the saved views `All / Needs you / Mine / Prod / Held`, each a preset and a count over the WHOLE fleet (counts never move with the search)
- *              All        no filter
- *              Needs you  Failing, or Waiting on THIS viewer's approval (DirItem.yours, the product's own "needs you")
- *              Mine       rollouts a change of the viewer's rides (classifyChanges.mineP, the set Home and Changes call "yours")
- *              Prod       env:prod   (a real filter token: the search bar shows it)
- *              Held       state:held (a real filter token)
- *            Needs you and Mine have no token (the QueryBar has no "yours" property), so they live in ?view= beside the filter.
- *   rows     the viewed + searched items (dirPage's own semantics), the first CAP shown, `more` the rest
- *   preview  the app's film env strip for the selected rollout: trackOf over the app's own tiers, this rollout's tier `here`
+ * r6 "Search + preview" view-model (rollouts-improve alt, 2026-12-04; v2 after Luka 13:21 "we're not using the search bar that we've built
+ * before - one that has query"). Pure composition over dir-model (one DirItem per rollout) and the shared QueryBar's filter model:
+ *   defs     the current page's properties (state, env, ns, cluster: rollouts-filter rolloutDefs, the same words and slugs) + two of r6's own,
+ *            so EVERY saved view is a real token in the bar:
+ *              needs:you   Home's asks (home-page asksOf: the viewer's failures + approvals), so the count is Home's Needs you, never a rival
+ *              by:me       rollouts a change of the viewer's rides (classifyChanges.mineP, the set Home and Changes call "yours")
+ *   views    `All / Needs you / Mine / Prod / Held`: each a preset QUERY (picking one writes its token into the bar; typing that token lights it)
+ *            with a count over the WHOLE fleet (counts never move with the search)
+ *   rows     the items the query keeps, in state order, the first CAP shown, `more` the rest
  *   sel      the selected key (URL ?sel=), falling back to the first row when it is absent or filtered away
  */
 import { classifyChanges } from '../changes-page';
+import { asksOf } from '../home-page';
 import { rollouts, type HomeState } from '../data';
 import { trackOf, type Track } from '$lib/components/home/film/home-film';
 import { TIERS } from '$lib/view-models/sites-waves';
-import { dirPage, type DirItem, type DirPage, type SortKey } from './dir-model';
-import { EMPTY_QUERY, type FilterQuery } from '$lib/components/filter/filter-model';
+import { dirPage, type DirItem, type DirPage } from './dir-model';
+import { rolloutDefs, type Entry } from '../rollouts-filter';
+import { EMPTY_QUERY, matches, parseQuery, queryParams, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 
 export type ViewId = 'all' | 'needs' | 'mine' | 'prod' | 'held';
 export type R6View = { id: ViewId; label: string; count: number; active: boolean };
 export const CAP = 50;
 
-const has = (f: FilterQuery, key: string, v: string) => f.clauses.some((c) => c.key === key && c.op === 'is' && c.values.length === 1 && c.values[0] === v);
-const only = (f: FilterQuery, key: string, v: string): boolean => has(f, key, v) && f.clauses.length === 1 && !f.q.trim();
-const setClause = (key: string, v: string): FilterQuery => ({ q: '', clauses: [{ key, op: 'is', values: [v] }] });
-
-/** the view a URL + filter spell */
-export function activeView(view: string | null, f: FilterQuery): ViewId {
-	if (view === 'needs' || view === 'mine') return view;
-	if (only(f, 'env', 'prod')) return 'prod';
-	if (only(f, 'state', 'held')) return 'held';
-	return 'all';
-}
-/** the filter + ?view= a saved view writes (picking a view replaces the search) */
-export function viewQuery(id: ViewId): { f: FilterQuery; view: string | null } {
-	if (id === 'prod') return { f: setClause('env', 'prod'), view: null };
-	if (id === 'held') return { f: setClause('state', 'held'), view: null };
-	return { f: EMPTY_QUERY, view: id === 'all' ? null : id };
-}
-
+/** the rollouts behind Home's Needs you (asksOf, the ONE list of asks), by href */
+export const askHrefs = (hs: HomeState): Set<string> => new Set(asksOf(hs).map((a) => a.row.href));
 /** the rollouts (hrefs) a change of the viewer's rides */
 export const mineHrefs = (hs: HomeState): Set<string> => new Set(classifyChanges(hs).mineP.map((p) => p.ride.href));
-export const needsYou = (i: DirItem) => i.state === 'failing' || i.yours;
 
-export function viewCounts(all: readonly DirItem[], mine: Set<string>): Record<ViewId, number> {
-	return { all: all.length, needs: all.filter(needsYou).length, mine: all.filter((i) => mine.has(i.href)).length, prod: all.filter((i) => i.tier === 'prod').length, held: all.filter((i) => i.state === 'held').length };
+export type R6Ctx = { asks: Set<string>; mine: Set<string> };
+/** the bar's properties: the current page's own (a DirItem carries state, tier, ns and cluster under the same names as Entry) + needs:you, by:me */
+export function r6Defs(all: readonly DirItem[], ctx: R6Ctx): FacetDef<DirItem>[] {
+	const base = rolloutDefs(all as unknown as Entry[]) as unknown as FacetDef<DirItem>[];
+	return [
+		...base,
+		{ key: 'needs', label: 'Needs', of: (i) => (ctx.asks.has(i.href) ? 'you' : ''), values: ['you'], single: true, word: (v: string) => v },
+		{ key: 'by', label: 'Change by', of: (i) => (ctx.mine.has(i.href) ? 'me' : ''), values: ['me'], single: true, word: (v: string) => v }
+	];
 }
+/** every key the URL can spell (cluster always parses, as on the current page) */
+const URL_KEYS = ['state', 'env', 'ns', 'cluster', 'needs', 'by'].map((key) => ({ key }));
+export function parseR6(params: URLSearchParams): FilterQuery {
+	const q = parseQuery(params, URL_KEYS.map((d) => ({ ...d, values: d.key === 'needs' ? ['you'] : d.key === 'by' ? ['me'] : undefined })));
+	return { ...q, clauses: q.clauses.map((c) => (c.key === 'env' ? { ...c, values: c.values.map((v) => v.toLowerCase()) } : c)) };
+}
+export const r6Params = (params: URLSearchParams, f: FilterQuery): URLSearchParams => queryParams(params, f, URL_KEYS);
+/** what a search matches: the name, the namespace, the version (the current page's entryText) */
+export const r6Text = (i: DirItem): string[] => [i.name, i.ns, i.version];
 
-export type R6Page = { views: R6View[]; D: DirPage; rows: DirItem[]; more: number; matched: number };
+const clause = (key: string, v: string): FilterQuery => ({ q: '', clauses: [{ key, op: 'is', values: [v] }] });
+const VIEW_Q: Record<ViewId, FilterQuery> = { all: EMPTY_QUERY, needs: clause('needs', 'you'), mine: clause('by', 'me'), prod: clause('env', 'prod'), held: clause('state', 'held') };
+const LABEL: Record<ViewId, string> = { all: 'All', needs: 'Needs you', mine: 'Mine', prod: 'Prod', held: 'Held' };
+const isEmpty = (f: FilterQuery) => !f.q.trim() && !f.clauses.some((c) => c.values.length);
+const sameAs = (f: FilterQuery, v: FilterQuery) => !f.q.trim() && f.clauses.length === 1 && v.clauses.length === 1 && f.clauses[0]!.key === v.clauses[0]!.key && f.clauses[0]!.op === 'is' && f.clauses[0]!.values.length === 1 && f.clauses[0]!.values[0] === v.clauses[0]!.values[0];
+/** the view a query spells (All only when the bar is empty; any other mix is no view) */
+export function activeView(f: FilterQuery): ViewId | null {
+	if (isEmpty(f)) return 'all';
+	return (['needs', 'mine', 'prod', 'held'] as ViewId[]).find((v) => sameAs(f, VIEW_Q[v])) ?? null;
+}
+/** the query a saved view writes into the bar (picking a view replaces the search) */
+export const viewQuery = (id: ViewId): FilterQuery => VIEW_Q[id];
 
-export function r6Page(hs: HomeState, nowMs: number, f: FilterQuery, view: string | null, sort: SortKey = 'state', showAll = false): R6Page {
-	const D = dirPage(hs, nowMs, f, sort);
-	const mine = mineHrefs(hs);
-	const id = activeView(view, f);
-	const n = viewCounts(D.all, mine);
-	const kept = id === 'needs' ? D.shown.filter(needsYou) : id === 'mine' ? D.shown.filter((i) => mine.has(i.href)) : D.shown;
+export type R6Page = { views: R6View[]; D: DirPage; all: DirItem[]; defs: FacetDef<DirItem>[]; rows: DirItem[]; more: number; matched: number };
+
+export function r6Page(hs: HomeState, nowMs: number, f: FilterQuery, showAll = false): R6Page {
+	const D = dirPage(hs, nowMs, EMPTY_QUERY, 'state');
+	const all = D.all;
+	const defs = r6Defs(all, { asks: askHrefs(hs), mine: mineHrefs(hs) });
+	const keep = (q: FilterQuery) => (isEmpty(q) ? all : all.filter((i) => matches(i, q, defs, r6Text)));
+	const kept = keep(f);
 	const rows = showAll || kept.length <= CAP + 2 ? kept : kept.slice(0, CAP);
-	const label: Record<ViewId, string> = { all: 'All', needs: 'Needs you', mine: 'Mine', prod: 'Prod', held: 'Held' };
+	const id = activeView(f);
 	// a view with nothing in it is not offered, except All: a tab that always shows an empty list is noise
-	const views = (['all', 'needs', 'mine', 'prod', 'held'] as ViewId[]).filter((v) => v === 'all' || n[v] > 0 || v === id).map((v) => ({ id: v, label: label[v], count: n[v], active: v === id }));
-	return { views, D, rows, more: kept.length - rows.length, matched: kept.length };
+	const views = (['all', 'needs', 'mine', 'prod', 'held'] as ViewId[]).map((v) => ({ id: v, label: LABEL[v], count: v === 'all' ? all.length : keep(VIEW_Q[v]).length, active: v === id })).filter((v) => v.id === 'all' || v.count > 0 || v.active);
+	return { views, D, all, defs, rows, more: kept.length - rows.length, matched: kept.length };
 }
 
 /** the selected key: the URL's when it is in the list, else the first row's */
