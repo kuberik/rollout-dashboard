@@ -183,7 +183,33 @@
 - **Environment ORDER is drawn as the rollout Overview's boxed environment lane, everywhere; dots are only for stages inside one rollout.** (owner, 2026-11-03: *"environment like old rollout overview"*, after a mock replaced the lane with dot steps.) Every place that shows ONE app's dev → test → staging → prod (Apps tiles, Changes repo lines, Home/Inbox asks) uses the lane's cell grammar at its own size — not the fleet-level /environments page, which keeps its own drawing (owner, 2026-11-08); `MiniPipeline`/step strands never stand for environments.
 - **Every tier chip keeps its identity colour** (DEV/TEST/STAGING/PROD). (owner, 2026-11-03: *"all chips get color"* — decided against PROD-only colour.)
 - **List group names — one vocabulary on every page** (owner delegated, 2026-11-03: *"something nice, premium"*). Short nouns, sentence case, no "Needs …" phrasing in headings: **Attention** (failing, or an approval a person must give), **In flight** (deploying or checking), **Waiting** (on someone else's approval), **Held** (a rule holds it), **At rest** (healthy, nothing moving). The viewer-scoped page is renamed **Inbox** (nav item, route title; owner invited a rename 2026-11-03) — the dev-tool convention for "what is waiting on me" (Graphite's PR inbox, Linear's Inbox), it already wears the inbox icon, and it frees "needs" from every heading. The phrase "Needs you" survives only inside sentences. `Needs a person` / `Needs attention` / `In motion` / `Running itself` / `Waiting on someone` / `Held by a rule` are retired as group headings.
+- **Identity: one spelling per object (2026-12-04, Luka).** A service is AppGlyph + name; a change is its title over `app · #PR · author`; a version only on rollout and app pages; mono only for a sha or a version; change rows share one grid. See the section of that name below.
 - When you discover a design constraint from user feedback, add it here immediately without waiting to be asked.
+
+## Identity: one spelling per object (2026-12-04, Luka; exp/identity)
+
+Luka: *"we don't have a consistent choice whether to display user's github icon, or PR number or whether we display repo name for that
+service ... very weird for user to identify what's what"*, and on Home "Your changes": *"you're not organizing row in any shape ... looks
+messy when it's all just displayed inline"*. Binding on every page:
+
+- **Service** = AppGlyph + app name, always (`AppIdentity`). A row, a table cell, a fleet line, an Up next line: the glyph is never dropped
+  to save width. The repo shows only where repo ≠ app, and on the change page (`showRepo="always"`, as `owner/repo`).
+- **Change** = its title, then ONE meta line in ONE order (`ChangeIdentity`):
+  1. the app (text; the row's glyph is its lead);
+  2. `#PR`, linked to GitHub, sans with tabular figures; a short sha (mono) only for a direct commit with no PR;
+  3. the author: avatar (the GitHub picture where the product has it, initials otherwise) + name.
+  Leave out the author in "Your changes" (it is the viewer) and the app on a page that IS the app. Never glue the ref to the title or to a
+  check name ("#24High error rate", "#14 checkout-worker-…"): the ref lives in the meta line.
+- **Version** (`5.8.0-62`) only on rollout and app pages, never beside a change title (Home's Spotlight and Fleet rows, /activity's change
+  cell, the change page header). /activity keeps the deploy's build → build under its state word, the deploy's own cell.
+- **Mono** only for a sha and a version. A countdown ("in 2d 20h"), a `#PR`, an age are the sans face with tabular figures.
+- **Change rows** share one grid (`ChangeRow` in a list with `class="change-rows"`, `styles/language.css`):
+  `glyph 20 | title over meta | ENV tag | mark 16 | word | time (right)`. Every row is a subgrid, so tags, marks, words and times sit at one
+  x down the list whatever the title's length. A list grouped by environment (its head names the env) leaves the tag cell empty; a list
+  with no state (Landed) leaves mark and word empty. Each cell names its track, so a hidden cell never shifts the next one.
+- Content ≤14px, the film's type roles (title 14/500, meta 13, word and time 12/500), film chips.
+- Code: `lib/components/new/identity/` (`identity.ts` is the pure ref rule, `changeRef`; tests beside it). No ad hoc markup for a service or
+  a change: a new surface imports these.
 
 ## Rollout list visual treatment
 

@@ -32,6 +32,8 @@ export type NeedRow = {
 	ref: string | null; title: string | null; cause: string | null; age: string | null; ageAt: string | null;
 	/** who wrote the change ('you' for the viewer); why it waits beyond the approval (the gate's own sentence), as main's ask card printed them */
 	person: string | null; why: string | null;
+	/** identity (exp/identity): the change's author LOGIN (null for the viewer), its repo and the PR/commit URL, so the meta line is ChangeIdentity's */
+	author: string | null; repo: string | null; refHref: string | null;
 	/** exp/home-h2: a failure in the product's own short phrase (FailureReason short / phrase / line), never the raw query the fact line quotes */
 	failPhrase: string | null;
 	/** the build this ask is about, printed only when the same app also has a Fleet row (each row then names its build); null = not printed */
@@ -40,7 +42,7 @@ export type NeedRow = {
 	opensAt: number | null;
 	href: string; rollbackHref: string | null; approve: ApprovalTarget | null; failed: boolean; track: Track;
 };
-export type TrackRow = { key: string; ref: string; title: string; repo: string; app: string; href: string; mark: Mark; recovered: boolean; word: string; age: string; track: Track; where: string };
+export type TrackRow = { key: string; ref: string; title: string; repo: string; app: string; href: string; /** identity (exp/identity): the PR number and the PR or commit URL the meta line links */ prNumber: number | null; refHref: string | null; mark: Mark; recovered: boolean; word: string; age: string; track: Track; where: string };
 export type HomeFilm = { /** Fleet row key -> its build, for the rows whose app is also an ask on a different build (see NeedRow.build) */ fleetBuilds: Record<string, string>; needs: NeedRow[]; tracks: TrackRow[]; fleet: { trouble: FleetTrouble[]; deploys: FleetDeploy[] }; landedToday: HomePage['landedToday']; calm: boolean; /** the viewer's GitHub changes are still loading: draw skeletons, no count, no "Nothing" (loading.ts) */ loading: boolean;
 	counts: { needs: number; failing: number; toApprove: number; tracks: number; elsewhereFailing: number; elsewhereHeld: number; elsewhereMoving: number } };
 
@@ -103,6 +105,8 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			ref: by ? by.ref : (a.id.ref ?? null), title: by ? by.c.title : (a.id.title ?? null),
 			cause: a.failed ? (a.model.fact?.name ?? null) : null,
 			person: by ? (isViewer(by.c.who) ? 'you' : personName(by.c.who)) : a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
+			author: by ? (isViewer(by.c.who) ? null : (by.c.author ?? by.c.who ?? null)) : a.id.you ? null : (a.id.person ?? null), repo: by ? by.c.repo : (p?.c.repo ?? null),
+			refHref: by ? (by.c.prHref ?? by.c.commitHref ?? null) : p && p.ref === a.id.ref ? (p.c.prHref ?? p.c.commitHref ?? null) : null,
 			failPhrase: a.failed ? (a.row.failure?.line ?? a.row.failure?.phrase ?? a.row.failure?.check ?? null) : null,
 			age: a.model.forAge, /* an approval's clock is the wait clock its "for 1h" is printed from (home-page.ts askOf), so askUrgency can order the longest wait first */
 			ageAt: a.model.forAgeAt ?? (a.failed ? null : (waitClock(a.row, hs) ?? null)),
@@ -121,7 +125,7 @@ export function homeFilm(hs: HomeState): HomeFilm {
 		.map((p) => {
 			const recovered = p.state === 'failed' && !!p.c.failure?.recovered;
 			return {
-				key: p.c.key, ref: p.ref, title: p.c.title, repo: p.c.repo, app: p.c.apps[0] ?? p.c.repo.split('/').pop() ?? p.c.repo,
+				key: p.c.key, ref: p.ref, title: p.c.title, repo: p.c.repo, app: p.c.apps[0] ?? p.c.repo.split('/').pop() ?? p.c.repo, prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null,
 				href: p.c.changeHref ?? p.c.href, mark: markOf(p.state, recovered), recovered, word: wordOf(p, hs, recovered), age: ago(p.c.mergedAt) ?? '',
 				track: trackOf(p.c.tiers ?? [], p.col, p.state), where: p.c.where ?? ''
 			};

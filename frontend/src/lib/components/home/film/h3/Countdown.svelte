@@ -2,7 +2,7 @@
 
 <script lang="ts">
 	/**
-	 * COUNTDOWN (exp/home-h3). Role: the one live number of an Up next row, mono 13 tabular neutral ink. It ticks once per second on its own
+	 * COUNTDOWN (exp/home-h3). Role: the one live number of an Up next row, 13 tabular neutral ink (sans: mono is only for a sha or a version). It ticks once per second on its own
 	 * interval and reads the product's clock (NOW, home-data.ts), so nothing above it re-derives. `down` counts to `at`; at 0 it shows
 	 * `done` until the next data poll drops the row (no invented state). `up` counts a wait since `at`.
 	 */
@@ -27,5 +27,6 @@
 <span class="cd" data-countdown={dir}>{text}</span>
 
 <style>
-	.cd { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--k-fg); white-space: nowrap; }
+	/* identity (exp/identity): mono is for a sha and a version only; a countdown is the sans face with tabular figures */
+	.cd { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--k-fg); white-space: nowrap; }
 </style>

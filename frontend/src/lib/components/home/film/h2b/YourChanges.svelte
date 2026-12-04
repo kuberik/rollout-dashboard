@@ -21,7 +21,7 @@
 		<!-- loading: three 48px rows (ChangeLine's height), no count, no calm sentence; the card does not move when the data lands -->
 		<ul class="m-0 list-none p-0" aria-hidden="true" data-yc-loading>{#each [0, 1, 2] as i (i)}<li class="yc-sk"><SkeletonBar width="w-4" height="h-4" /><SkeletonBar width="w-48" height="h-3.5" /></li>{/each}</ul>
 	{:else if F.tracks.length}
-		<ul class="yc-list m-0 list-none p-0" data-change-lines>{#each F.tracks.slice(0, limit) as t (t.key)}<ChangeLine row={t} />{/each}</ul>
+		<ul class="change-rows" data-change-lines>{#each F.tracks.slice(0, limit) as t (t.key)}<ChangeLine row={t} />{/each}</ul>
 		{#if F.tracks.length > limit}<a href="/changes" class="yc-more t-meta" data-more-changes>{F.tracks.length - limit} more on Changes ›</a>{/if}
 	{:else}
 		<p class="yc-calm"><FilmMark mark="notreached" /><span>Nothing of yours in flight</span></p>
@@ -29,8 +29,6 @@
 </Card>
 
 <style>
-	/* ONE grid for the rows (ChangeLine is its subgrid; 4px pad tracks + 12px gap = the 16px gutter, as UpNext): glyph · title · env tag · mark · time line up across rows */
-	.yc-list { display: grid; grid-template-columns: 4px 20px minmax(0, 1fr) max-content 16px max-content 4px; column-gap: 12px; }
 	.yc-more { margin-top: auto; display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.yc-more:hover { color: var(--k-fg); }
 	.yc-sk { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); }

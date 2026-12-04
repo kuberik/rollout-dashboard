@@ -52,7 +52,7 @@ export type PChange = {
 	worst?: string;
 };
 
-export type AttentionItem = { key: string; p: PChange; model: AttentionModel; href: string; openHref: string; rollbackHref: string | null; /** the rollout the failure is on (where Retry lives), not the change page */ retryHref?: string; yours: boolean; id: { name: string; ref: string; person?: string; you: boolean }; card: RepoCardModel };
+export type AttentionItem = { key: string; p: PChange; model: AttentionModel; href: string; openHref: string; rollbackHref: string | null; /** the rollout the failure is on (where Retry lives), not the change page */ retryHref?: string; yours: boolean; id: { name: string; ref: string; person?: string; you: boolean; repo?: string }; card: RepoCardModel };
 export type RepoGroup = { repo: string; changes: PChange[]; landed: PChange[]; flying: number; worst: number; href: string };
 export type RestRepo = { key: string; repo: string; href: string; ref: string; title: string; age: string };
 export type Banner = { p: PChange; title: string; check: { name: string; message: string } | null; line: string | null; change: ChangeLine; openHref: string; rollbackHref: string | null; recovered?: boolean; meta: BannerMeta };
@@ -207,7 +207,7 @@ function changesPageRaw(hs: HomeState): ChangesPage {
 		const one: RepoGroup = { repo: p.c.repo, changes: [p], landed: [], flying: 1, worst: 0, href: '' };
 		return {
 			key: p.c.key, p, model, href: p.c.changeHref ?? p.ride.href, openHref: p.c.changeHref ?? p.ride.href, rollbackHref: failed ? rollbackOf(p) : null, retryHref: p.ride.href, yours: !failed,
-			id: { name: p.ride.app, ref: p.ref, person: you ? undefined : person ?? undefined, you },
+			id: { name: p.ride.app, ref: p.ref, person: you ? undefined : person ?? undefined, you, repo: p.c.repo },
 			card: cardOf(one, TIERS.filter((t) => p.c.tiers.includes(t)))
 		};
 	});
