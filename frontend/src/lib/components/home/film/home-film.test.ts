@@ -3,6 +3,7 @@ import { trackOf, homeFilm, askUrgency, askRank, meterOf } from './home-film';
 import { homePage } from '$lib/components/new/home-page';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 import { approvalWord, failedWord } from '$lib/components/new/state-words';
+import { rollouts, buildInQuestionFacts } from '$lib/components/new/data';
 import { needsRollup, tracksRollup } from './rollups';
 
 const kinds = (t: ReturnType<typeof trackOf>) => t.stops.map((s) => `${s.tier}:${s.kind}:${s.mark}`);
@@ -123,5 +124,32 @@ describe('meterOf: a change as segments, no labels per row (exp/home-h2)', () =>
 	});
 	it('every meter has exactly one `at` segment', () => {
 		for (const hs of ['calm', 'incident'] as const) for (const t of homeFilm(hs).tracks) expect(meterOf(t.track).segs.filter((s) => s.kind === 'at')).toHaveLength(1);
+	});
+});
+
+describe('the Spotlight strip tells the truth about the app (exp/home-strip-truth)', () => {
+	for (const hs of ['incident', 'calm', 'quiet', 'home-asks-3', 'home-asks-6'] as const) {
+		it(`${hs}: a strip draws only tiers the app has, and marks one done only if it runs the ask's build`, () => {
+			const R = rollouts(hs as never);
+			const F = homeFilm(hs as never);
+			for (const n of F.needs) {
+				const rows = R.rows.filter((r) => r.app === n.app);
+				const has = new Set<string>(rows.map((r) => r.tier));
+				const ask = homePage(hs as never).asks.find((a) => a.key === n.key)!;
+				const build = n.failed ? ask.row.version : (n.approve?.build ?? buildInQuestionFacts(ask.row)?.build ?? ask.row.version);
+				for (const st of n.track.stops) {
+					expect(has.has(st.tier), `${n.app}: ${st.tier} is not a tier of the app`).toBe(true);
+					if (st.kind === 'done' && build) {
+						const runs = rows.filter((r) => r.tier === st.tier).some((r) => r.version === build || buildInQuestionFacts(r)?.build === build);
+						expect(runs, `${n.app}: ${st.tier} drawn done but does not run ${build}`).toBe(true);
+					}
+				}
+			}
+		});
+	}
+	it('a change that has not reached any tier draws the gate before the first stop, nothing done', () => {
+		const t = trackOf(['staging', 'prod'], 'merged', 'approval-yours');
+		expect(t.gateAfter).toBe(-1);
+		expect(t.stops.every((s) => s.kind === 'next')).toBe(true);
 	});
 });
