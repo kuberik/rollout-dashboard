@@ -44,6 +44,8 @@ const twoProd = (i: number) => i < 8 || (i >= 76 && i < 96);
 
 /** the six deploy windows (name, hours ahead of the read it next opens) */
 const WINDOWS = [['eu-deploy-window', 0.4], ['us-deploy-window', 1.5], ['payments-freeze', 2.8], ['apac-deploy-window', 4], ['weekday-morning', 5.5], ['release-train', 7]] as const;
+/* the windows' pretty names, region codes in caps ("EU deploy window", never "Eu deploy window") */
+const WINDOW_PRETTY: Record<string, string> = { 'eu-deploy-window': 'EU deploy window', 'us-deploy-window': 'US deploy window', 'payments-freeze': 'Payments freeze', 'apac-deploy-window': 'APAC deploy window', 'weekday-morning': 'Weekday morning', 'release-train': 'Release train' };
 const gateOfWindow = (app: string, w: number) => `${WINDOWS[w][0]}-${app}`;
 
 function rng(seed: number) {
@@ -207,7 +209,7 @@ export function stressSchedules(): Obj[] {
 	return WINDOWS.map(([name, hours], w) => ({
 		apiVersion: 'kuberik.com/v1alpha1',
 		kind: 'ClusterRolloutSchedule',
-		metadata: { name, annotations: { 'gate.kuberik.com/pretty-name': name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()) } },
+		metadata: { name, annotations: { 'gate.kuberik.com/pretty-name': WINDOW_PRETTY[name] } },
 		spec: { action: 'Allow', timezone: 'Europe/Zagreb', rules: [{ name: 'window', timeRange: { start: '09:00', end: '18:00' }, daysOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'] }] },
 		status: {
 			active: false,

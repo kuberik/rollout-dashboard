@@ -37,6 +37,6 @@
 	@media (max-width: 639.98px) { .yc-sk { min-height: 82px; } } /* a phone row is 77-97 (titles wrap): the mean of the four */
 	.yc-sk:first-child { border-top: 0; }
 	.yc-calm { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); }
-	/* the rollup link's hit area, 44 tall, without growing the line */
-	:global([data-landed-today])::after { content: ''; position: absolute; inset: -15px -10px; }
+	/* the rollup link's own box is 44 tall (a measured tap target, not a pseudo-element), its negative margin keeps the 16px line */
+	:global([data-landed-today]) { display: inline-flex; align-items: center; min-height: 44px; margin: -14px 0; }
 </style>

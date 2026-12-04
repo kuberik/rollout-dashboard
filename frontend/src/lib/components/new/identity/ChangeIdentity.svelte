@@ -61,8 +61,12 @@
 {#snippet meta()}
 	<span class="cid-mw"><span class="cid-meta" data-change-meta>
 		{#if lead}{@render lead()}{/if}
-		{#if app}<span class="cid-item cid-app" data-meta-app>{app}{#if appMore}<span class="cid-more">{@render appMore()}</span>{/if}</span>{/if}
+		<!-- the service and its #PR are one unit (coordinator 2026-12-04, "#32" alone on a phone's third line): they never part, and when room
+		     runs out the service name truncates, never the #PR or the +N -->
+		{#if app || ref}<span class="cid-pair">
+		{#if app}<span class="cid-item cid-app" data-meta-app><span class="cid-app-n">{app}</span>{#if appMore}<span class="cid-more">{@render appMore()}</span>{/if}</span>{/if}
 		{#if ref}<span class="cid-item" data-meta-ref={ref.kind}>{#if ref.href}<a href={ref.href} target="_blank" rel="noopener noreferrer" class="cid-ref" class:cid-sha={ref.kind === 'sha'} title={ref.kind === 'pr' ? `Pull request ${ref.label} on GitHub` : `Commit ${ref.label} on GitHub`}>{ref.label}</a>{:else}<span class="cid-ref" class:cid-sha={ref.kind === 'sha'}>{ref.label}</span>{/if}</span>{/if}
+		</span>{/if}
 		{#if who && author}<span class="cid-item" data-meta-author={author}><span class="cid-who"><Avatar name={who} src={avatarSrc(author)} size={16} /><span class="cid-who-n">{who}</span></span></span>{/if}
 		{#if tail}{@render tail()}{/if}
 	</span></span>
@@ -82,7 +86,7 @@
 	.cid-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); }
 	.cid-l-inline .cid-title { flex: 0 1 auto; }
 	.cid-strong { font-weight: 600; }
-	.cid-meta { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); white-space: nowrap; }
+	.cid-meta { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; min-width: 0; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); white-space: nowrap; }
 	.cid-l-inline .cid-meta, .cid-l-inline .cid-mw { flex: none; }
 	/* the change page's header meta wraps rather than lose the author */
 	.cid-mw { display: flex; min-width: 0; }
@@ -102,6 +106,12 @@
 	.cid-meta :global(> * + *)::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--k-fg-disabled); }
 	.cid-item { display: inline-flex; align-items: center; min-width: 0; }
 	.cid-app { color: var(--k-fg-muted); }
+	/* service + ref: one nowrap unit that may shrink; only the service name gives way (ellipsis) */
+	.cid-meta > .cid-pair { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; }
+	.cid-pair > :global(* + *)::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--k-fg-disabled); }
+	.cid-pair > .cid-app { flex: 0 1 auto; }
+	.cid-pair > :global([data-meta-ref]) { flex: none; }
+	.cid-app-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.cid-more { margin-left: 4px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.cid-ref { position: relative; z-index: 1; color: var(--k-fg-muted); font-variant-numeric: tabular-nums; }
 	a.cid-ref:hover { color: var(--k-fg); text-decoration: underline; }

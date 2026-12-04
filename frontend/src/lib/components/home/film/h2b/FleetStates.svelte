@@ -58,6 +58,11 @@
 	.fx--bare { padding: 6px 16px; }
 	/* groups sized to their content (a count and its word never part), whole groups wrap when they cannot fit; never stretched to quarters */
 	.fx-cells { display: flex; flex-wrap: wrap; gap: 0 12px; }
+	/* a phone card (~326 wide) cannot hold the four groups on one line (demo 347, stress 383): a designed 2x2 at two fixed x instead of a
+	   ragged wrap ("12 Healthy" alone on line 2) */
+	@media (max-width: 639.98px) {
+		.fx-cells { display: grid; grid-template-columns: repeat(2, max-content); gap: 0 24px; }
+	}
 	.fx-c { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 8px; min-height: 44px; padding: 8px; margin: -4px -8px; border-radius: 8px; }
 	.fx-c:hover { background: var(--k-hover); }
 	.fx-c:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
