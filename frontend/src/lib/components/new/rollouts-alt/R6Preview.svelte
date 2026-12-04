@@ -43,6 +43,10 @@
 	const appItem = $derived(A.items.find((a) => a.app === item.name) ?? null);
 	const lane = $derived(appItem ? laneOf(appItem, A.R.c.m as never, A.R.c.events as never).lane : null);
 	const hrefFor = (n: { card: unknown }) => (n.card as { href?: string }).href ?? '';
+	/* N1: the lane's `current` matches a node by its card ns + name; a regional place's card.ns is its own label, so take both from the node
+	   whose href is THIS rollout's (the tier holding the selected region is then the raised pill, as for a one-place tier) */
+	const here = $derived(lane ? Object.values(lane.byTier).flat().find((n) => !!n && hrefFor(n) === item.href) ?? null : null);
+	const current = $derived(here ? { ns: here.card.ns, name: here.card.name } : { ns: item.tier, name: item.name });
 
 	/* the last three deploys of THIS rollout, newest first (status.history) */
 	type Dep = { key: string; version: string; mark: 'done' | 'failed' | 'deploying' | 'checking'; word: string; age: string };
@@ -84,7 +88,7 @@
 			{#if item.place}<span class="pl">{item.place}</span>{/if}
 		</div>
 		{#if lane}
-			<div class="hero" data-r6-strip><PromotionLane {lane} film sites youAreHere current={{ ns: item.tier, name: item.name }} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
+			<div class="hero" data-r6-strip><PromotionLane {lane} film sites youAreHere {current} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
 		{/if}
 		{#if statement}
 			<!-- the banner's grammar at card scale: headline + one chips line, the one action at the right -->
@@ -131,6 +135,8 @@
 	.hero :global(.env-cell.env-cell--flow + .env-cell--flow::before) { display: block; }
 	/* M1: the selected place's pill drops its word (the list row's word is the statement's headline; the mark stays) */
 	.hero :global(.env-box--current .env-word) { display: none; }
+	/* N2: in the ~450px aside the strip is ONE line: the other pills carry their dot only (the state is the dot; the selected place's word is the row's) */
+	.hero :global(.env-word-slot), .hero :global(.env-word) { display: none; }
 	/* M3: the current place raised as in the film rollback frame (EnvRow's film rule is scoped to .env-box--current; restated here so a
 	   pill that does not take that class path still gets it): surface, 1px strong neutral edge, 1px shadow */
 	.hero :global(.env-box--current) { background-color: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent); }
