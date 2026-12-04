@@ -24,7 +24,7 @@ import { setExtraFixtures, keepFailed } from './extra-fixtures';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
 type Obj = Record<string, unknown>;
-const WORDS = ['atlas', 'basket', 'cargo', 'delta', 'ember', 'fable', 'garnet', 'harbor', 'iris', 'juniper', 'kestrel', 'lumen', 'meadow', 'nimbus', 'orchid', 'pebble', 'quartz', 'raven', 'summit', 'tundra'];
+const WORDS = ['atlas', 'bracket', 'cargo', 'delta', 'ember', 'fable', 'garnet', 'harbor', 'iris', 'juniper', 'kestrel', 'lumen', 'meadow', 'nimbus', 'orchid', 'pebble', 'quartz', 'raven', 'summit', 'tundra'];
 const KINDS = ['api', 'svc', 'web', 'worker', 'sync', 'index', 'gateway', 'core', 'feed', 'hub'];
 export const STRESS_SERVICES: readonly string[] = Array.from({ length: 200 }, (_, i) => `${WORDS[i % 20]}-${KINDS[Math.floor(i / 20)]}`);
 const LAST = 3;

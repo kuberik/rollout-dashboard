@@ -15,6 +15,7 @@ import {
 	type TRow, type HomeState
 } from './data';
 import { markOf, markRecoveredOf, tabEnv, rowAction, actionHref, runwayRow, byFailRank, retryActionHref, type MarkState } from './rollout-view';
+import { inScope } from './derivation-scope';
 import { nodesOfSteps, type MiniNode } from './mini-pipeline';
 import { holdWordParts } from './rollout-view';
 import { approvalWord, attentionRollupOf } from './state-words';
@@ -205,7 +206,11 @@ function restRows(rows: TRow[], restApps: { app: string }[], hs: HomeState, sett
 	return out.map(({ o: _o, ...x }) => { const rep = x.app === prev; prev = x.app; return { ...x, rep }; });
 }
 
+/** one derivation scope per page pass: compass / rollouts / places were rebuilt per caller (stress: ~900 ms each, 3x) */
 export function rolloutsPage(hs: HomeState, o: { settled?: boolean } = {}): RolloutsPage {
+	return inScope(() => rolloutsPageRaw(hs, o));
+}
+function rolloutsPageRaw(hs: HomeState, o: { settled?: boolean } = {}): RolloutsPage {
 	const R = rollouts(hs);
 	const rows = R.rows;
 	const failedRows = byFailRank(rows.filter((r) => r.group === 'failed'));
@@ -247,6 +252,9 @@ export function attentionRollup(P: { failing: number; recovered: number; toAppro
  * The banner keeps the page's one primary Roll back; the lead is not repeated in the list (one fact, once).
  */
 export function rolloutsList(hs: HomeState, o: { settled?: boolean } = {}): RolloutsPage {
+	return inScope(() => rolloutsListRaw(hs, o));
+}
+function rolloutsListRaw(hs: HomeState, o: { settled?: boolean } = {}): RolloutsPage {
 	const P = rolloutsPage(hs, o);
 	const failing = P.attention.filter((a) => a.row.group === 'failed').map((a) => failingRow(a.row, hs));
 	const yours = P.attention.filter((a) => a.row.group !== 'failed').map((a) => strandRow(a.row, hs));
