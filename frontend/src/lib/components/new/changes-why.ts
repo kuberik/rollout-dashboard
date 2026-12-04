@@ -39,14 +39,26 @@ export type WhyRow = {
 	age: string; since: number;
 };
 export type WhyStop = { col: string; rows: WhyRow[] };
-export type WhyCounts = { flying: number; stopped: number; failing: number; held: number; waiting: number; /** r4: the asks Home carries apart from "in flight" */ toApprove: number };
+export type WhyCounts = {
+	/** r5 (AD r4 D5): "in flight" is what moves or is stopped on its way; a change resting at its stop is never also "in flight" (it is counted as "at rest") */
+	flying: number;
+	/** r5: the changes resting at their stop (the "N at rest" fold) */
+	rest: number;
+	stopped: number; failing: number; held: number; waiting: number; /** r4: the asks Home carries apart from "in flight" */ toApprove: number };
+/** r5 (AD r4 D3): the team's stopped changes that share one where-and-why (stop, word, cause) are drawn under that line ONCE */
+export type WhyGroup = { key: string; col: string; mark: WhyMark; recovered: boolean; word: string; cause: string | null; rows: WhyRow[] };
 export type ChangesWhy = {
 	mine: { stops: WhyStop[]; counts: WhyCounts; /** r4: the stopped and moving ones, listed in full (stop order, worst first) */ live: WhyRow[]; /** r4: the resting ones, counted on the stop line, listed behind one fold */ rest: WhyRow[] };
 	landed: PlumbLanded[];
 	landedToday: number;
 	/** the team's changes that landed today, newest first (main's Team cards said "N landed" per repo); the page counts them in the Landed rollup (r4) */
 	teamLanded: (PlumbLanded & { person: string | null })[];
-	team: { stops: WhyStop[]; counts: WhyCounts; stopped: WhyRow[]; people: number; perStop: { col: string; n: number }[]; /** every team change, flat, in stop order (the fold) */ all: WhyRow[] };
+	team: {
+		stops: WhyStop[]; counts: WhyCounts; stopped: WhyRow[]; people: number; perStop: { col: string; n: number }[];
+		/** every team change, flat, in stop order */ all: WhyRow[];
+		/** r5: the first TEAM_STOPPED_CAP stopped changes, grouped by their one where-and-why line (said once per group) */ groups: WhyGroup[];
+		/** r5 (AD r4 P3): the fold holds only what the digest did not already show ("N more") */ more: WhyRow[];
+	};
 };
 
 /** how many stopped team changes the digest lists before the rest go behind the fold (§5c) */
@@ -60,10 +72,11 @@ const stopName = (col: string) => (col === 'merged' ? 'released' : col);
 /** the failing check's name without the repo prefix the row already prints ("search-indexer-error-rate" -> "error-rate"); the name itself, never a paraphrase */
 export const checkShort = (check: string | null, repo: string): string | null => (check ? (check.startsWith(`${repo}-`) && check.length > repo.length + 1 ? check.slice(repo.length + 1) : check) : null);
 
-/** "Held by payments-svc" -> "by payments-svc" (the hold names its cause, never a bare app); several rules -> the first "+N" (r3, AD r2 D3/D6) */
+/** "Held by payments-svc" -> "by payments-svc" (the hold names its cause, never a bare app); several rules are each named (r5, AD r4 P4:
+ *  "+1" explained nothing on a phone, where there is no tooltip): "by Business hours · Payout sign-off" */
 export function heldCause(heldBy: string): string {
 	const parts = heldBy.replace(/^Held by (the )?/, '').split(/, /);
-	return `by ${parts[0]}${parts.length > 1 ? ` +${parts.length - 1}` : ''}`;
+	return `by ${parts.join(' · ')}`;
 }
 
 /** the row's one word and its cause, from the one word table (app-state-word.ts) */
@@ -124,8 +137,9 @@ function rowOf(p: PChange, hs: HomeState, team: boolean, asks: TRow[]): WhyRow {
 const stopsOf = (rows: WhyRow[]): WhyStop[] =>
 	STOPS.map((col) => ({ col, rows: rows.filter((r) => r.col === col).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since) }));
 const countsOf = (rows: WhyRow[]): WhyCounts => ({
-	/* one counting rule with Home: an ask is "to approve", never "in flight" (Home: "10 in flight" + Needs you "1 to approve") */
-	flying: rows.filter((r) => !r.ask).length,
+	/* an ask is "to approve", never "in flight" (Home: Needs you "1 to approve"); r5 (AD r4 D5): a resting change is "at rest", never "in flight" */
+	flying: rows.filter((r) => !r.ask && !r.rest).length,
+	rest: rows.filter((r) => !r.ask && r.rest).length,
 	toApprove: new Set(rows.filter((r) => r.askKey).map((r) => r.askKey)).size,
 	stopped: rows.filter((r) => STOPPED.has(r.state)).length,
 	failing: rows.filter((r) => r.state === 'failed' && !r.recovered).length,
@@ -155,31 +169,50 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		const teamStops = stopsOf(teamRows);
 		/* a change that needs YOU leads, then the product's severity order */
 		const stopped = teamRows.filter((r) => STOPPED.has(r.state)).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since);
-		const day = NOW.toISOString().slice(0, 10);
-		const teamLanded = teamP.filter((p) => p.state === 'landed' && k(p) && sinceOf(p).slice(0, 10) === day)
+		/* r5: "landed" counts the last 24 hours, not the UTC calendar day: just after midnight the day rule said "0 yours" over rows that
+		   landed 30 minutes earlier (the rows and the count now read one window) */
+		const DAY = 24 * 3600000;
+		const within = (iso: string | null | undefined) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) && NOW.getTime() - t < DAY; };
+		const teamLanded = teamP.filter((p) => p.state === 'landed' && k(p) && within(sinceOf(p)))
 			.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), person: personName(p.c.author ?? p.c.person) }))
 			.sort((a, b) => b.at - a.at);
 		const mineStops = stopsOf(mineRows);
+		/* plumbOf stamps `at` only on the calendar day's landings; the rest get their own clock back from the change, then newest first */
+		const landedAt = new Map(mineP.filter((p) => p.state === 'landed').map((p) => [`${p.c.repo} ${p.ref}`, Date.parse(sinceOf(p))]));
+		const landed = plumb.landed.map((l) => ({ ...l, at: l.at || landedAt.get(`${l.repo} ${l.ref}`) || 0 })).sort((a, b) => b.at - a.at);
 		const flat = (st: WhyStop[]) => st.flatMap((x) => x.rows);
 		/* the ask first (it needs you), then stop order (released -> prod), worst first inside a stop */
 		const live = flat(mineStops).filter((r) => !r.rest).sort((a, b) => Number(b.ask) - Number(a.ask));
 		return {
 			mine: { stops: mineStops, counts: countsOf(mineRows), live, rest: flat(mineStops).filter((r) => r.rest) },
-			landed: plumb.landed,
-			/* plumbOf stamps `at` only on today's landings (the at-rest repos carry 0) */
-			landedToday: plumb.landed.filter((l) => l.at > 0).length,
+			landed,
+			landedToday: landed.filter((l) => l.at > 0 && NOW.getTime() - l.at < DAY).length,
 			teamLanded,
 			team: {
 				stops: teamStops, counts: countsOf(teamRows), stopped,
 				people: new Set(teamRows.map((r) => r.person).filter(Boolean)).size,
 				perStop: teamStops.map((s) => ({ col: s.col, n: s.rows.length })),
-				all: flat(teamStops)
+				all: flat(teamStops),
+				groups: groupsOf(stopped.slice(0, TEAM_STOPPED_CAP)),
+				more: flat(teamStops).filter((r) => !stopped.slice(0, TEAM_STOPPED_CAP).includes(r))
 			}
 		};
 	});
 }
 
 export { stopName };
+
+/** group rows (already in their order) by stop + word + cause; a group keeps the place of its first row */
+export function groupsOf(rows: WhyRow[]): WhyGroup[] {
+	const out: WhyGroup[] = [];
+	for (const r of rows) {
+		const key = `${r.col}|${r.mark}|${r.recovered}|${r.word}|${r.cause ?? ''}`;
+		const g = out.find((x) => x.key === key);
+		if (g) g.rows.push(r);
+		else out.push({ key, col: r.col, mark: r.mark, recovered: r.recovered, word: r.word, cause: r.cause, rows: [r] });
+	}
+	return out;
+}
 
 /** the card rollup: how many are in flight, then the stopped ones by their word (neutral ink, FILM-BAR §5a); "10 in flight · 1 failing · 2 held" */
 export function whyRollup(c: WhyCounts): string {

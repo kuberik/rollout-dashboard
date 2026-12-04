@@ -16,7 +16,9 @@ for (const hs of ['incident', 'calm'] as const) {
 		const own = <T extends { person: string | null }>(rows: T[]) => rows.filter((r) => !r.person);
 		expect(own(W.mine.stops.flatMap((s) => s.rows)).length).toBe(P.total);
 		for (const s of P.stops) expect(own(W.mine.stops.find((x) => x.col === s.col)!.rows).map((r) => r.key).sort()).toEqual(s.rows.map((r) => r.key).sort());
-		expect(W.landed).toEqual(P.landed);
+		/* the same landings as the default page, newest first (r5: each with its own clock) */
+		expect(W.landed.map((l) => l.key).sort()).toEqual(P.landed.map((l) => l.key).sort());
+		for (let i = 1; i < W.landed.length; i++) expect(W.landed[i - 1].at).toBeGreaterThanOrEqual(W.landed[i].at);
 	});
 	it(`${hs}: every word comes from the one word table, and only a stopped row carries a cause`, () => {
 		const W = changesWhy(hs);
@@ -29,12 +31,19 @@ for (const hs of ['incident', 'calm'] as const) {
 		const W = changesWhy(hs);
 		const flying = classifyChanges(hs).teamP.filter((p) => p.state !== 'landed');
 		const moved = W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person).length;
-		expect(W.team.counts.flying + moved).toBe(flying.length);
-		expect(W.team.perStop.reduce((n, s) => n + s.n, 0)).toBe(W.team.counts.flying);
+		expect(W.team.all.length + moved).toBe(flying.length);
+		/* r5 (AD r4 D5): "in flight" and "at rest" never overlap; with the asks they are every team change */
+		expect(W.team.counts.flying + W.team.counts.rest).toBe(W.team.all.filter((r) => !r.ask).length);
+		expect(W.team.perStop.reduce((n, s) => n + s.n, 0)).toBe(W.team.all.length);
 		expect(W.team.perStop.map((s) => s.col)).toEqual([...STOPS]);
 		expect(W.team.stopped.every((r) => ['failed', 'held', 'approval', 'approval-yours'].includes(r.state))).toBe(true);
 		expect(TEAM_STOPPED_CAP).toBe(3);
-		expect(W.team.all.length).toBe(W.team.counts.flying);
+		/* r5 (AD r4 P3/D3): the fold holds only what the digest did not show; each shown change is drawn once, its where-and-why once per group */
+		const shown = W.team.groups.flatMap((g) => g.rows);
+		expect(shown.length).toBe(Math.min(TEAM_STOPPED_CAP, W.team.stopped.length));
+		expect(W.team.more.length + shown.length).toBe(W.team.all.length);
+		for (const r of shown) expect(W.team.more.includes(r)).toBe(false);
+		expect(new Set(W.team.groups.map((g) => g.key)).size).toBe(W.team.groups.length);
 	});
 }
 it('a held change released but not deployed says Held with its cause, never "Not deployed"', () => {
@@ -60,19 +69,21 @@ it('a team change Home asks YOU to approve sits in Your changes, worded Waiting 
 });
 it('a hold names its cause as "by X", several rules as the first +N', () => {
 	expect(heldCause('Held by payments-svc')).toBe('by payments-svc');
-	expect(heldCause('Held by Business hours, Payout sign-off')).toBe('by Business hours +1');
+	/* r5 (AD r4 P4): every hold is named; "+1" explained nothing on a phone */
+	expect(heldCause('Held by Business hours, Payout sign-off')).toBe('by Business hours · Payout sign-off');
 	expect(heldCause('Held by the deploy window')).toBe('by deploy window');
 });
 it('the rollup is neutral words from the table', () => {
-	expect(whyRollup({ flying: 10, stopped: 3, failing: 1, held: 2, waiting: 0, toApprove: 0 })).toBe('10 in flight · 1 failing · 2 held');
-	expect(whyRollup({ flying: 3, stopped: 0, failing: 0, held: 0, waiting: 0, toApprove: 0 })).toBe('3 in flight');
-	expect(whyRollup({ flying: 10, stopped: 1, failing: 0, held: 0, waiting: 0, toApprove: 1 })).toBe('10 in flight · 1 to approve');
+	expect(whyRollup({ flying: 10, rest: 2, stopped: 3, failing: 1, held: 2, waiting: 0, toApprove: 0 })).toBe('10 in flight · 1 failing · 2 held');
+	expect(whyRollup({ flying: 3, rest: 0, stopped: 0, failing: 0, held: 0, waiting: 0, toApprove: 0 })).toBe('3 in flight');
+	expect(whyRollup({ flying: 4, rest: 6, stopped: 1, failing: 0, held: 0, waiting: 0, toApprove: 1 })).toBe('4 in flight · 1 to approve');
 });
-it('r4: one counting rule with Home: "in flight" is Your changes on Home, the asks are counted apart', () => {
+it('r5: Home\'s tracks are /changes\' in flight plus at rest; the asks are counted apart', () => {
 	for (const hs of ['incident', 'calm'] as const) {
 		const W = changesWhy(hs);
 		const H = homeFilm(hs);
-		expect(W.mine.counts.flying).toBe(H.tracks.length);
+		expect(W.mine.counts.flying + W.mine.counts.rest).toBe(H.tracks.length);
+		expect(W.mine.counts.rest).toBe(W.mine.rest.length);
 		expect(W.mine.counts.toApprove).toBe(H.counts.toApprove);
 	}
 });
