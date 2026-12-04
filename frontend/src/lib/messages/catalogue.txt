@@ -947,10 +947,8 @@ lib/components/new/Changes.svelte	text	Show less
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
 lib/components/new/ChangesAttention.svelte	text	Roll back
-lib/components/new/ChangesBefore.svelte	text	… … more to look at
+lib/components/new/ChangesBefore.svelte	code	… … waiting
 lib/components/new/ChangesBefore.svelte	code	… failing
-lib/components/new/ChangesBefore.svelte	text	… Show less
-lib/components/new/ChangesBefore.svelte	code	… to approve
 lib/components/new/ChangesBefore.svelte	text	No changes of yours yet
 lib/components/new/ChangesBefore.svelte	title	Your changes
 lib/components/new/ChangesBefore.svelte	text	Your changes show up here once released, until they reach prod.
