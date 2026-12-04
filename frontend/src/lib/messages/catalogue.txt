@@ -927,6 +927,8 @@ lib/components/new/changes-plumb.ts	code	Needs your approval for …
 lib/components/new/changes-plumb.ts	code	Not deployed yet
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
 lib/components/new/changes-scope.ts	code	… failing
+lib/components/new/changes-scope.ts	code	In prod
+lib/components/new/changes-scope.ts	code	Landed today
 lib/components/new/changes-team-rows.ts	code	… landed
 lib/components/new/changes-team-rows.ts	code	not reached
 lib/components/new/changes-why.ts	code	… in flight
@@ -945,6 +947,10 @@ lib/components/new/Changes.svelte	text	Show less
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
 lib/components/new/ChangesAttention.svelte	text	Roll back
+lib/components/new/ChangesBefore.svelte	text	… … more to look at
+lib/components/new/ChangesBefore.svelte	code	… failing
+lib/components/new/ChangesBefore.svelte	text	… Show less
+lib/components/new/ChangesBefore.svelte	code	… to approve
 lib/components/new/ChangesBefore.svelte	text	No changes of yours yet
 lib/components/new/ChangesBefore.svelte	title	Your changes
 lib/components/new/ChangesBefore.svelte	text	Your changes show up here once released, until they reach prod.
@@ -973,8 +979,8 @@ lib/components/new/ChangesTeamList.svelte	text	… services
 lib/components/new/ChangesTeamList.svelte	text	… Show less
 lib/components/new/ChangesTeamList.svelte	text	Clear filters
 lib/components/new/ChangesTeamList.svelte	title	In flight
-lib/components/new/ChangesTeamList.svelte	text	No change in flight matches this filter.
-lib/components/new/ChangesTeamList.svelte	text	Nothing has landed … yet.
+lib/components/new/ChangesTeamList.svelte	text	No changes match this filter.
+lib/components/new/ChangesTeamList.svelte	aria-label	Quick filters
 lib/components/new/ChangesTeamList.svelte	label	Search and filter changes
 lib/components/new/ChangesTeamList.svelte	placeholder	Search or filter changes
 lib/components/new/ChangesTeamRows.svelte	text	… more … …
