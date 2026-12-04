@@ -66,4 +66,6 @@
 	@media (min-width: 1024px) {
 		.h3-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
 	}
+	/* h3c from 1280: the side column never narrower than the Fleet's one count line (four groups at 200 apps, ~400 + 32 gutter); fluid above */
+	@media (min-width: 1280px) { .h3-cols { grid-template-columns: minmax(0, 3fr) minmax(432px, 2fr); } }
 </style>

@@ -18,7 +18,7 @@
 	import FleetLookRows from './FleetLookRows.svelte';
 	import type { HomeState } from '$lib/components/new/data';
 	import type { HomeFilm } from '../home-film';
-	let { hs, F, bar = true }: { hs: HomeState; F: HomeFilm; /** h3c (film audit 2026-12-04): no 4-colour segmented bar, a foreign shape that repeats the counts above it; `/` keeps it until Luka OKs */ bar?: boolean } = $props();
+	let { hs, F, bar = true }: { hs: HomeState; F: HomeFilm; /** h3c (film audit 2026-12-04): false = no 4-colour segmented bar (a foreign shape repeating the counts above it) and no mark on Healthy (healthy spends no hue), so the four groups hold one line at 1440 on 200 apps; `/` keeps both until Luka OKs */ bar?: boolean } = $props();
 	const S = $derived(fleetStates(environmentsPipeline(hs)));
 	const look = $derived(lookRows(F.fleet.trouble));
 	/* "4 Failing" over three rows: the rest is one tap away (stress 18 -> "+15 more") */
@@ -38,7 +38,7 @@
 		<ul class="fx-cells m-0 list-none p-0" data-layout="canvas">
 			{#each cells as c (c.k)}
 				<li><a class="fx-c" href={c.href} data-fleet-count={c.k} class:fx-zero={!c.n}>
-					<span class="fx-top">{#if c.k === 'failing'}<StatusMark state="failed" />{:else if c.k === 'held'}<StatusMark state="held" />{:else if c.k === 'moving'}<StatusMark state="deploying" />{:else}<FilmMark mark="done" />{/if}<span class="fx-n tabular-nums">{c.n}</span></span>
+					<span class="fx-top">{#if c.k === 'failing'}<StatusMark state="failed" />{:else if c.k === 'held'}<StatusMark state="held" />{:else if c.k === 'moving'}<StatusMark state="deploying" />{:else if bar}<FilmMark mark="done" />{/if}<span class="fx-n tabular-nums">{c.n}</span></span>
 					<span class="fx-w">{c.word}</span>
 				</a></li>
 			{/each}
@@ -55,7 +55,7 @@
 <style>
 	.fx { display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 20px; }
 	/* groups sized to their content (a count and its word never part), whole groups wrap when they cannot fit; never stretched to quarters */
-	.fx-cells { display: flex; flex-wrap: wrap; gap: 0 16px; }
+	.fx-cells { display: flex; flex-wrap: wrap; gap: 0 12px; }
 	.fx-c { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 8px; min-height: 44px; padding: 8px; margin: -4px -8px; border-radius: 8px; }
 	.fx-c:hover { background: var(--k-hover); }
 	.fx-c:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
