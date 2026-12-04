@@ -68,7 +68,7 @@
 							<div class="disc">
 								{#if s.title}<span class="t-body text-fg">{#if film && s.pr}#{s.pr}{' '}{/if}{s.title}</span>{/if}
 								<span class="t-meta inline-flex flex-wrap items-center gap-x-2 text-fg-subtle tabular-nums" data-stop-facts>{s.ageLabel}{#if !noReleases && !s.custom && s.index}{' · '}{stopWord(s).toLowerCase()}{/if}</span>
-								<span class="t-meta inline-flex flex-wrap items-center gap-x-2 text-fg-muted">{#if s.author}<Avatar name={s.author} src={avatarSrc(s.author)} size={16} />{s.author}{/if}{#if s.pr}<span class="t-code-sm text-fg-subtle">#{s.pr}</span>{/if}{#if !s.title && !s.author}<span class="text-fg-subtle">No details recorded for this build</span>{/if}</span>
+								<span class="t-meta inline-flex flex-wrap items-center gap-x-2 text-fg-muted">{#if s.author}<Avatar name={s.author} src={avatarSrc(s.author)} size={16} />{s.author}{/if}{#if s.pr && !film}<span class="t-code-sm text-fg-subtle">#{s.pr}</span>{/if}{#if !s.title && !s.author}<span class="text-fg-subtle">No details recorded for this build</span>{/if}</span>
 								{#each s.deployTo.slice(0, 1) as p (p.href)}<button type="button" class="btn btn-secondary btn-xs gap-2 max-sm:min-h-11 max-sm:px-3.5 max-sm:text-sm" aria-label="Deploy {s.build} to {p.place}" onclick={() => onDeploy(p, s.build)}><PlaySolid class="h-3.5 w-3.5" aria-hidden="true" />Deploy</button>{/each}
 							</div>
 						{/if}
@@ -136,7 +136,7 @@
 	.ledger.film .stop { grid-template-columns: 16px minmax(0, 1fr) 28px; padding: 0 16px 0 12px; min-height: 44px; }
 	.ledger.film .s-main { column-gap: 8px; }
 	.ledger.film .s-ttl { display: none; }
-	.ledger.film .stop :global(.s-cv) { grid-column: 3; justify-self: center; opacity: 1; }
+	.ledger.film .stop :global(.s-cv) { grid-column: 3; justify-self: end; opacity: 1; } /* phone: the chevron's right edge is the place words' right edge (x = card - 16) */
 	.ledger.film .fold-row { grid-template-columns: 16px minmax(0, 1fr) auto 28px; min-height: 44px; padding: 0 16px 0 12px; }
 	.ledger.film .fold-slot { display: block; grid-column: 4; }
 	.ledger.film .disc { padding-left: 36px; }

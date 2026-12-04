@@ -101,6 +101,13 @@
 	.pl.film .pl-word { grid-column: 4; text-align: right; white-space: nowrap; }
 	.pl.film .pl-note, .pl.film .pl-age { display: none; }
 	.pl.film .pl-tog { grid-column: 5; justify-self: center; margin: 0; }
+	/* ?opt=film AD r3 (390): a phone place row has no pipeline toggle (its chip opens the place's rollout, which draws the pipeline): the word ends at
+	   the card's right padding, the same x as the build rows' chevrons, and "PROD ap-southeast-2 · Waiting for approval" fits unclipped */
+	@container (max-width: 559.98px) {
+		.pl.film { grid-template-columns: 16px minmax(0, 1fr) auto auto; }
+		.pl.film .pl-tog { display: none; }
+		.pl.film .pl-chip { overflow: visible; }
+	}
 	@container (min-width: 560px) {
 		.pl.film { min-height: 32px; padding-left: 44px; }
 		.pl.film .pl-word { text-align: right; }
