@@ -33,6 +33,20 @@ export type Fleet = { environments?: readonly Environment[] | null; rollouts?: r
 /** a build whose bake failed upstream in a place's wave chain; `rolledBack` = the failing site has since replaced it (failedHereVerdict.rolledBackAt) */
 export type WaveFailure = { rev: string; rolledBack: boolean };
 
+/* changes-why perf: `list.find((x) => ns && name match)` per rollout over the whole fleet list (O(R^2)); the FIRST match by (namespace, name) through an index built once per list */
+const NSNAME = new WeakMap<object, Map<string, unknown>>();
+function firstByNsName<T>(list: readonly T[], tag: string, ns: (x: T) => string | undefined, name: (x: T) => string | undefined): (n: string | undefined, nm: string | undefined) => T | undefined {
+	let byTag = NSNAME.get(list) as Map<string, Map<string, T>> | undefined;
+	if (!byTag) NSNAME.set(list, (byTag = new Map()));
+	let idx = byTag.get(tag);
+	if (!idx) {
+		byTag.set(tag, (idx = new Map()));
+		for (const x of list) { const k = `${ns(x)}\u0000${name(x)}`; if (!idx.has(k)) idx.set(k, x); }
+	}
+	const m = idx;
+	return (n, nm) => m.get(`${n}\u0000${nm}`);
+}
+
 const TOPOS = new WeakMap<readonly Environment[], ReturnType<typeof buildTopology>>();
 const topologyOf = (all: readonly Environment[]): ReturnType<typeof buildTopology> => {
 	let t = TOPOS.get(all);
@@ -55,7 +69,8 @@ export function waveFailures(rollout: RolloutLike | null | undefined, fleet?: Fl
 	const ros = (fleet?.rollouts ?? []) as readonly RolloutLike[];
 	const name = rollout?.metadata?.name, ns = rollout?.metadata?.namespace;
 	if (!name || !ns || !all.length) return [];
-	const env = all.find((e) => e.metadata?.namespace === ns && e.spec?.rolloutRef?.name === name);
+	const env = firstByNsName(all, 'env', (e) => e.metadata?.namespace, (e) => e.spec?.rolloutRef?.name)(ns, name);
+	const roBy = firstByNsName(ros, 'ro', (r) => r.metadata?.namespace ?? undefined, (r) => r.metadata?.name ?? undefined);
 	if (!env) return [];
 	const topo = topologyOf(all).get(deployNameOf(env));
 	const out = new Map<string, boolean>();
@@ -64,7 +79,7 @@ export function waveFailures(rollout: RolloutLike | null | undefined, fleet?: Fl
 	const siteSays = (tier: string, site: string, rev: string): { failed: boolean; rolledBack: boolean } | null => {
 		const node = topo?.tiers.find((t) => t.tier === tier)?.waves.flatMap((w) => w.sites).find((s) => s.site === site);
 		const ref = node?.env?.spec?.rolloutRef?.name;
-		const ro = ref ? ros.find((r) => r.metadata?.name === ref && r.metadata?.namespace === node!.env!.metadata?.namespace) : null;
+		const ro = ref ? roBy(node!.env!.metadata?.namespace, ref) : null;
 		if (!ro) return null;
 		const entry = ro.status?.history?.find((h) => shaNamesBuild(rev, h?.version));
 		if (!entry?.version) return { failed: false, rolledBack: false };
@@ -96,7 +111,7 @@ export function waveFailures(rollout: RolloutLike | null | undefined, fleet?: Fl
 	];
 	for (const { site, activeOnly } of sites) {
 		const ref = site.env?.spec?.rolloutRef?.name;
-		const ro = ref ? ros.find((r) => r.metadata?.name === ref && r.metadata?.namespace === site.env!.metadata?.namespace) : null;
+		const ro = ref ? roBy(site.env!.metadata?.namespace, ref) : null;
 		for (const h of ro?.status?.history ?? []) {
 			const rev = h?.version?.revision;
 			if (!rev || h.bakeStatus !== 'Failed') continue;

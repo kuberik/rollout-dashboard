@@ -11,7 +11,8 @@
 	import type { Act } from '$lib/components/ActRow.svelte';
 	import StatementBanner from '$lib/components/StatementBanner.svelte';
 	import { UndoOutline, RefreshOutline } from 'flowbite-svelte-icons';
-	import { retryActionHref } from './rollout-view';
+	import { retryActionHref, envTheme } from './rollout-view';
+	import Chip from '$lib/components/Chip.svelte';
 	import { failureActs } from '$lib/view-models/failure-actions';
 	import { rollbackOwnedReason } from './data';
 	import type { Snippet } from 'svelte';
@@ -46,7 +47,8 @@
 	}));
 </script>
 
-{#snippet regionChip()}{#if region}<span class="bn-chip t-code-sm" data-banner-region title="{region.env} · {region.place}">{region.place}</span>{/if}{/snippet}
+<!-- the region is drawn as the env tag every list draws a place with (one drawing per place; rollouts-improve r2), not a mono box -->
+{#snippet regionChip()}{#if region}<span class="inline-flex" data-banner-region title="{region.env} · {region.place}"><Chip role="env" theme={envTheme(region.env)} label="{region.env}-{region.place}" wide /></span>{/if}{/snippet}
 {#snippet details()}{#if extra}<div class="mb-2">{@render extra()}</div>{/if}{#if b.evidence}<FailureDetails pool={b.evidence.pool} />{/if}{/snippet}
 <StatementBanner {anatomy} severity="failed" title={bannerTitle} shape={region ? regionChip : undefined} recovered={!!b.recovered} check={b.evidence ? b.evidence.check : b.check ?? undefined} observations={b.evidence?.observations}
 	message={sentence} change={b.change ? { ...b.change, build: b.meta.build ?? undefined } : undefined}

@@ -41,6 +41,32 @@ export function rolloutMatchesEnvironment(rollout: RolloutLike, env: Environment
 	);
 }
 
+/* changes-why perf: `rollouts.find((r) => rolloutMatchesEnvironment(r, env))` and its mirror ran once per environment / rollout over the whole other list (O(E x R),
+   a second of the first derivation on the stress fleet). The same match (cluster, namespace, name; the FIRST in list order wins) through an index built once per list. */
+const keyOf = (cluster: string, ns: string | undefined, name: string | undefined) => `${cluster}\u0000${ns ?? '\u0001'}\u0000${name ?? '\u0001'}`;
+const rolloutIdx = new WeakMap<object, Map<string, RolloutLike>>();
+const envIdx = new WeakMap<object, Map<string, EnvironmentLike>>();
+/** the first rollout of `rollouts` that `rolloutMatchesEnvironment(r, env)` is true for */
+export function rolloutOfEnvironment<R extends RolloutLike>(rollouts: readonly R[], env: EnvironmentLike): R | undefined {
+	let idx = rolloutIdx.get(rollouts);
+	if (!idx) {
+		idx = new Map();
+		for (const r of rollouts) { const k = keyOf(sourceClusterName(r), r.metadata?.namespace, r.metadata?.name); if (!idx.has(k)) idx.set(k, r); }
+		rolloutIdx.set(rollouts, idx);
+	}
+	return idx.get(keyOf(sourceClusterName(env), env.metadata?.namespace, env.spec?.rolloutRef?.name)) as R | undefined;
+}
+/** the first environment of `environments` that `rolloutMatchesEnvironment(rollout, e)` is true for */
+export function environmentOfRollout<E extends EnvironmentLike>(environments: readonly E[], rollout: RolloutLike): E | undefined {
+	let idx = envIdx.get(environments);
+	if (!idx) {
+		idx = new Map();
+		for (const e of environments) { const k = keyOf(sourceClusterName(e), e.metadata?.namespace, e.spec?.rolloutRef?.name); if (!idx.has(k)) idx.set(k, e); }
+		envIdx.set(environments, idx);
+	}
+	return idx.get(keyOf(sourceClusterName(rollout), rollout.metadata?.namespace, rollout.metadata?.name)) as E | undefined;
+}
+
 // Build a rollout detail route with the cluster name embedded in the path, e.g.
 // /rollouts/prod/checkout-prod/checkout-app[/history]. The cluster name is
 // resolved to a URL server-side by the proxy, so no ?dashboard=<url> is needed.

@@ -127,6 +127,8 @@ export const legacyPolicyAt = (href: string): string | null => {
 /** an app none of whose rollouts has releases (by rollout name): its changes cannot be promoted */
 export const noReleasesApp = (app: string): NoReleases | undefined => { const rs = raws().filter((r) => r.metadata.name === app); const ns = rs.map((r) => noReleasesOf(r as unknown as Rollout)); return rs.length > 0 && ns.every(Boolean) ? ns[0]! : undefined; };
 const rawOf = (href: string) => { approvalRev(); return hrefParts(href) ? findRolloutByPath(raws(), href) : null; };
+/** rollouts-alt r4-r6 (2026-12-04): the raw Rollout behind a row (its status.history feeds the 7-day deploy sparkline) */
+export const rawAt = (href: string) => rawOf(href);
 
 /** Why Roll back is refused on the rollout behind `href` (a rollout path, a query allowed): another controller owns its wanted version. The ONE reason every Roll back entry point (cards, banners, tiles, the palette) disables with; null when the dashboard may pin. */
 export const rollbackOwnedReason = (href: string | null | undefined): string | null => {
@@ -1357,7 +1359,7 @@ export function stepDetail(row: Pick<RolloutRow, 'state' | 'href' | 'since' | 'g
 /** The tab's state pill (rolloutStateChip on the deployed entry, upper-cased as drawn; FAILING while a check fails now, FAILED once recovered or when no check was involved) and its gate-holding count ("1 gate holding", "1 of 5 gates holding"; null when no gate holds). */
 export function tabPill(row: Pick<RolloutRow, 'href'> & { state?: string; pipeline?: EnvPipeline | null }): { word: string; role: string; holding: string | null } {
 	const st = rawOf(row.href)?.status;
-	const chip = rolloutStateChip(st?.history?.[0]?.bakeStatus ?? null, st?.history?.[0], failingNowAt(row.href), !!row.pipeline?.stepPaused, row.state);
+	const chip = rolloutStateChip(st?.history?.[0]?.bakeStatus ?? null, st?.history?.[0], failingNowAt(row.href), !!row.pipeline?.stepPaused, row.state, rolledBackAt(row.href));
 	const cand = liveCands(st)?.[0]?.tag ?? liveCands(st)?.[0]?.version;
 	const gs = st?.gates ?? [];
 	const n = gs.filter((g) => g.allowedVersions != null && !!cand && !g.allowedVersions.includes(cand)).length;
