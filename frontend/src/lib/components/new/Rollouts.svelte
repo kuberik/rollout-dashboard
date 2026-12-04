@@ -87,7 +87,7 @@
 	/* one row per change; At rest one row per app, capped so the list is the same size at any volume (FILM-BAR §5c) */
 	const C = $derived(changesList({ ...P, ...F }));
 	const REST_CAP = 10;
-	/* In flight is the one group that grows with deploy volume (nothing in it needs a person): the newest 10, the rest behind one fold */
+	/* In flight is the one group that grows with deploy volume (nothing in it needs a person): the newest 10, the rest behind one fold (never a fold that hides one or two rows) */
 	const FLIGHT_CAP = 10;
 	let flightAll = $state(false);
 	let restAll = $state(false);
@@ -118,8 +118,8 @@
 					{#each C.cgroups as g (g.key)}
 						<section class="lc-g" id={g.key === 'moving' ? 'in-flight' : g.key} data-group={g.word}>
 							<div class="lc-gh"><span class="lc-gt">{g.word}</span><span class="lc-gn">{g.places}</span></div>
-							<ul class="lc-rows">{#each g.key === 'moving' && !flightAll ? g.rows.slice(0, FLIGHT_CAP) : g.rows as r (r.key)}<ChangeRowItem row={r} />{/each}</ul>
-							{#if g.key === 'moving' && g.rows.length > FLIGHT_CAP}<div class="rest-more"><button type="button" class="nav-link t-meta" aria-expanded={flightAll} data-flight-more onclick={() => (flightAll = !flightAll)}>{flightAll ? 'Show fewer' : `${g.rows.length - FLIGHT_CAP} more in flight`}</button></div>{/if}
+							<ul class="lc-rows">{#each g.key === 'moving' && !flightAll && g.rows.length > FLIGHT_CAP + 2 ? g.rows.slice(0, FLIGHT_CAP) : g.rows as r (r.key)}<ChangeRowItem row={r} />{/each}</ul>
+							{#if g.key === 'moving' && g.rows.length > FLIGHT_CAP + 2}<div class="rest-more"><button type="button" class="nav-link t-meta" aria-expanded={flightAll} data-flight-more onclick={() => (flightAll = !flightAll)}>{flightAll ? 'Show fewer' : `${g.rows.length - FLIGHT_CAP} more in flight`}</button></div>{/if}
 							{#if g.key === 'held' && chain.length}
 								<div class="chain" data-held-chain>
 									{#each chain as c (c.text)}
@@ -132,8 +132,8 @@
 					{#if F.rest.length}
 						<section class="lc-g" id="at-rest" data-group="At rest">
 							<div class="lc-gh"><span class="lc-gt">At rest</span><span class="lc-gn">{F.rest.length}</span><span class="lc-gr">{C.restByApp.length} app{C.restByApp.length === 1 ? "" : "s"}</span></div>
-							<ul class="lc-rows">{#each restShown as a (a.key)}<RestAppRow app={a} />{/each}</ul>
-							{#if C.restByApp.length > REST_CAP}<div class="rest-more"><button type="button" class="nav-link t-meta" aria-expanded={restAll} data-rest-more onclick={() => (restAll = !restAll)}>{restAll ? 'Show fewer' : `${C.restByApp.length - REST_CAP} more apps at rest`}</button></div>{/if}
+							<ul class="lc-rows">{#each C.restByApp.length > REST_CAP + 2 ? restShown : C.restByApp as a (a.key)}<RestAppRow app={a} />{/each}</ul>
+							{#if C.restByApp.length > REST_CAP + 2}<div class="rest-more"><button type="button" class="nav-link t-meta" aria-expanded={restAll} data-rest-more onclick={() => (restAll = !restAll)}>{restAll ? 'Show fewer' : `${C.restByApp.length - REST_CAP} more apps at rest`}</button></div>{/if}
 						</section>
 					{/if}
 				</ListCard>

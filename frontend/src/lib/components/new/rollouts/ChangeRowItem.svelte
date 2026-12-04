@@ -19,9 +19,13 @@
 	import { truthAttrs } from '../data';
 	import { envTheme, markRecoveredOf, type MarkState } from '../rollout-view';
 	import ChangeItems from './ChangeItems.svelte';
+	import { atoms } from '$lib/components/atoms/atoms-context';
 	import type { ChangeRow, PlaceTok } from './change-rows';
 
 	let { row }: { row: ChangeRow } = $props();
+	/* the check timer ("3 min left"), as StrandRow reads it: the lead place's bake progress */
+	const AT = atoms();
+	const pg = $derived(row.mark === 'checking' && AT.progress ? (AT.progress.get(row.href.split('/').filter(Boolean).slice(2, 4).join('/')) ?? null) : null);
 	const chg = $derived(row.change ?? null);
 	const title = $derived(chg?.title || row.app);
 	const more = $derived(Math.max(0, (chg?.items.length ?? 0) > 1 ? (chg?.n ?? 1) - 1 : 0));
@@ -44,7 +48,7 @@
 
 <li class="cr tap-zone" class:open data-key={row.key} data-change-row data-places={row.places.length} data-truth-kind="rollout" data-truth-app={row.app} data-truth-href={row.href} data-truth-group={row.row.group} {...truthAttrs(row.row)}>
 	<div class="cr-in">
-		<span class="cr-mk"><StatusMark state={row.mark} recovered={markRecoveredOf(row.row)} /></span>
+		<span class="cr-mk"><StatusMark state={row.mark} recovered={markRecoveredOf(row.row)} progress={pg?.fraction ?? null} /></span>
 		<div class="cr-ch" data-row-change>
 			{#if ref}<span class="cr-ref t-code-sm">{ref}</span>{/if}
 			<a href={row.href} class="tap-link cr-tt" aria-label="{title}, {row.app} in {where}">{title}</a>
@@ -59,7 +63,7 @@
 				</span>
 			{/each}
 		</span></span>
-		<p class="cr-sn" title={row.why ?? undefined}><span class="cr-ld" data-state-word><CauseText parts={row.lead} /></span>{#if row.alsoYours !== undefined}<span class="cr-also" title="Also needs {row.alsoYours ? 'your ' : ''}approval" aria-label="also needs {row.alsoYours ? 'your ' : ''}approval" data-also-approval><StatusMark state="approval" yours={row.alsoYours} /></span>{/if}{#if row.detail}<span class="cr-dt">{row.detail}</span>{/if}</p>
+		<p class="cr-sn" title={row.why ?? undefined}><span class="cr-ld" data-state-word><CauseText parts={row.lead} /></span>{#if row.alsoYours !== undefined}<span class="cr-also" title="Also needs {row.alsoYours ? 'your ' : ''}approval" aria-label="also needs {row.alsoYours ? 'your ' : ''}approval" data-also-approval><StatusMark state="approval" yours={row.alsoYours} /></span>{/if}{#if pg?.words && !row.row.stillChecking}<span class="cr-dt tabular-nums">{pg.words}</span>{/if}{#if row.detail}<span class="cr-dt">{row.detail}</span>{/if}</p>
 		<span class="cr-who t-meta" data-row-author>{#if who?.person}<Avatar name={who.person} src={who.src} size={16} /><span>{who.person}</span>{/if}</span>
 		{#if row.act}
 			{@const Icon = row.act.key === 'retry' ? PlaySolid : UndoOutline}
