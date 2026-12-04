@@ -292,7 +292,7 @@
 	.stg-chip { display: inline-flex; zoom: 1.35; }
 	.stg-h .stg-chip { zoom: calc(1.35 * var(--s)); }
 	.stg-hair { margin-left: 12px; }
-	.stg-wave { display: block; font-size: max(12px, calc(17px * var(--s))); line-height: 1.2; font-weight: 500; }
+	.stg-wave { display: block; font-size: 13px; line-height: 1.2; font-weight: 500; }
 
 	/* TILES AND ROWS (the film: rx 10 -> the card radius 8; a 100px row; the mark's centre 30px in, the text 54px in) */
 	.stg-tile { position: relative; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); container-type: inline-size; }
@@ -307,8 +307,8 @@
 	.stg-h .stg-mark > :global(*) { transform: scale(calc(1.375 * var(--s))); }
 	.stg-name { font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
 	.stg-l2 { font-size: 12px; line-height: 16px; font-weight: 500; overflow-wrap: anywhere; }
-	.stg-h .stg-name { font-size: max(14px, calc(21px * var(--s))); line-height: 1.25; letter-spacing: -0.01em; }
-	.stg-h .stg-l2 { font-size: max(11px, calc(16px * var(--s))); line-height: 1.3; margin-top: calc(3px * var(--s)); }
+	.stg-h .stg-name { font-size: 14px; line-height: 1.25; }
+	.stg-h .stg-l2 { font-size: 12px; line-height: 1.3; margin-top: calc(3px * var(--s)); }
 	.stg-build { font-variant-numeric: tabular-nums; }
 	.stg-tile > :global(a:first-of-type) { border-top-left-radius: 7px; border-top-right-radius: 7px; }
 	.stg-tile > :global(a:last-child) { border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }

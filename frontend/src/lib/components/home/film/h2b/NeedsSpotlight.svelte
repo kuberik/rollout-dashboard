@@ -61,9 +61,9 @@
 	.sp:hover { background: var(--k-hover); }
 	.sp:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 	.sp-title { display: flex; align-items: center; gap: 12px; min-height: 40px; min-width: 0; }
-	.sp-name { flex: none; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; color: var(--k-fg); }
-	.sp-build { flex: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 20px; font-weight: 500; color: var(--k-fg-muted); }
-	.sp-slash { flex: none; font-size: 14px; color: var(--k-fg-disabled); }
+	.sp-name { flex: none; font-size: 14px; font-weight: 600; line-height: 20px; color: var(--k-fg); }
+	.sp-build { flex: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; font-weight: 500; color: var(--k-fg-muted); }
+	.sp-slash { flex: none; font-size: 13px; color: var(--k-fg-disabled); }
 	.sp-change { min-width: 0; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); }
 	.sp-mono { margin-right: 6px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; color: var(--k-fg-subtle); }
 	.sp-who { flex: none; font-size: 12px; color: var(--k-fg-subtle); }

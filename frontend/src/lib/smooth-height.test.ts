@@ -57,3 +57,46 @@ describe('holdHeight', () => {
 		expect(node.style.minHeight).toBe('');
 	});
 });
+
+import { smoothHeight } from './smooth-height';
+
+describe('smoothHeight: user folds snap, live data glides', () => {
+	beforeEach(() => {
+		vi.stubGlobal('ResizeObserver', FakeRO);
+		vi.stubGlobal('matchMedia', () => ({ matches: false }));
+		vi.stubGlobal('window', new EventTarget());
+		vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 0));
+		vi.stubGlobal('cancelAnimationFrame', () => {});
+	});
+	afterEach(() => vi.unstubAllGlobals());
+	const mk = () => {
+		const node = {
+			style: { height: '', overflow: '', transition: '' },
+			firstElementChild: { offsetHeight: 0, offsetWidth: 300 },
+			addEventListener() {},
+			removeEventListener() {}
+		} as unknown as HTMLElement;
+		const a = smoothHeight(node, { settleMs: 0 });
+		fire(100); // initial report
+		return { node, a };
+	};
+
+	it('a fold click produces no height transition', async () => {
+		const { node, a } = mk();
+		window.dispatchEvent(new Event('click'));
+		fire(300); // the fold opened
+		await new Promise((r) => requestAnimationFrame(r));
+		expect(node.style.transition).toBe('');
+		expect(node.style.height).toBe('');
+		a.destroy?.();
+	});
+
+	it('live growth with no gesture still glides', async () => {
+		const { node, a } = mk();
+		await new Promise((r) => setTimeout(r, 1100)); // gesture window long past
+		fire(300);
+		await new Promise((r) => requestAnimationFrame(r));
+		expect(node.style.transition).toContain('height 300ms');
+		a.destroy?.();
+	});
+});
