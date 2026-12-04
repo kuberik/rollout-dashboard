@@ -2202,6 +2202,8 @@ lib/view-models/rollout-gates.ts	code	starts …
 lib/view-models/rollout-gates.ts	code	to … until the pin is cleared
 lib/view-models/rollout-gates.ts	code	until …
 lib/view-models/rollout-state-chip.ts	code	A canary step waits for a person to continue
+lib/view-models/rollout-state-chip.ts	code	A newer build is held by a rule
+lib/view-models/rollout-state-chip.ts	code	A newer build waits for an approval
 lib/view-models/rollout-state-chip.ts	code	The new version is live; the bake clock is stopped while a health check is not healthy
 lib/view-models/skip-rule.ts	code	… lets
 lib/view-models/skip-rule.ts	code	… lets each rollout's held build through once.

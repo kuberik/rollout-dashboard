@@ -57,7 +57,7 @@
 	.fx-c:hover { background: var(--k-hover); }
 	.fx-c:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 	.fx-top { display: inline-flex; align-items: center; gap: 8px; }
-	.fx-n { font-size: 20px; font-weight: 600; line-height: 1.2; color: var(--k-fg); }
+	.fx-n { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--k-fg); }
 	.fx-w { font-size: 12px; font-weight: 500; color: var(--k-fg-muted); padding-left: 24px; }
 	.fx-zero .fx-n, .fx-zero .fx-w { color: var(--k-fg-subtle); }
 	.fx-bar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; }

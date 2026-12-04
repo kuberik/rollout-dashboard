@@ -189,7 +189,7 @@
 			{#snippet children(ready)}
 				{@const reasons = ready ? reasonsOf(rolloutsPage(scenarioOf(page.url))) : new Map()}
 				<!-- The shell crumb already says "Rollouts / <namespace>", so no eyebrow. -->
-				<PageHeader title={namespace} class="mb-5" metaSeparated>
+				<PageHeader title={namespace} srOnlyTitle class="mb-5" metaSeparated>
 					{#snippet meta()}
 						<span>{apps.length} rollout{apps.length === 1 ? '' : 's'}</span>
 						{#if lastDeploy}<span>last deploy {formatTimeAgo(lastDeploy, $now)}</span>{/if}

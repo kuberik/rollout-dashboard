@@ -854,7 +854,7 @@
 							<span class="t-meta mt-2 shrink-0 text-fg-subtle max-sm:hidden">{focus.env}</span>
 						{/if}
 						<p class="t-meta mt-2 text-fg-muted sm:mt-3.5">
-							{#if focus.build}runs <span class="t-code-lg ml-1 text-fg">{focus.build}</span
+							{#if focus.build}runs <span class="t-code ml-1 text-fg">{focus.build}</span
 								>{:else}never deployed{/if}
 						</p>
 						<!-- ⭐ ONE HELD LINE (Gatehouse, 2026-11-12): the builds held here, named once on the canvas. Calm says nothing. -->

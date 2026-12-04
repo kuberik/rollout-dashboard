@@ -739,7 +739,7 @@ function cardVerdict(c: RolloutCard): PlaceVerdict | null {
 	return isTrailing(c) || c.bakeStatus === 'Deploying' || c.bakeStatus === 'InProgress' || c.stuck != null ? pv : null;
 }
 
-function appEnvState(c: RolloutCard): EnvState {
+export function appEnvState(c: RolloutCard): EnvState {
 	if (c.statusKey === 'failed' || c.checkFailure != null) return 'failed';
 	// QA #7 (2026-11-09): "rolled back" is the QUIET place state (SEVERITY in
 	// state-words.ts ranks it below held/checking/deploying). It used to sit
