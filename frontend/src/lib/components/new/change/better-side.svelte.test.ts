@@ -73,3 +73,21 @@ describe('?side=a|b: the drawn Summary', () => {
 		unmount();
 	});
 });
+
+describe('?side=c: the PR\'s own facts, no second drawing of where it runs', () => {
+	const pr = { number: 108, title: 'x', htmlUrl: 'https://github.com/exampleco/checkout-api/pull/108', author: 'paul-stevens', state: 'merged', mergedAt: null, mergeCommitSha: 'b4550b3d0d07b53de01716c22bd51cd5702ab972', base: 'main', containedIn: [], containedInAll: true, containedInUnknown: false, openedAt: '2026-12-01T00:00:00Z', headSha: null, changedFiles: 1, additions: 24, deletions: 6, checks: { state: 'success', total: 2, failed: 0, url: 'https://github.com/exampleco/checkout-api/pull/108/checks' } };
+	it('size bar, merge commit into its base, checks as one dot each spelled in words, timing as labelled figures, links; never a bare "k of n" or a pipeline', () => {
+		const { container, unmount } = render(ChangeDetail, { props: { change: chg('held'), scenario: 'incident', better: true, side: 'c', prInfo: pr } as never });
+		const side = container.querySelector('[data-side="c"]')!;
+		expect(side.querySelector('[data-diff-stat]')!.textContent).toContain('+24');
+		expect(side.textContent).toContain('Merged into main');
+		expect(side.querySelectorAll('[data-check-row] [data-wave-mark]').length).toBe(2);
+		expect(side.textContent).toContain('All 2 checks passing');
+		const rail = container.querySelector('aside.cd-rail')!;
+		expect(rail.querySelector('[data-side-timing]')!.textContent).toContain('Merged → first deploy');
+		expect(rail.querySelector('[data-side-pipeline]')).toBeNull();
+		expect(rail.textContent).not.toMatch(/(^|[^\w])\d+ of \d+(?! checks)/);
+		expect(rail.querySelector('[data-link="side-pr"]')!.getAttribute('href')).toContain('/pull/');
+		unmount();
+	});
+});

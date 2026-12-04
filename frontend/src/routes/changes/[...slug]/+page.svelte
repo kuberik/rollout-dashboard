@@ -55,7 +55,7 @@
 
 <FleetGate subject="this change">
 	{#if change}
-		<ChangeDetail {change} {scenario} {checks} lean={page.url.searchParams.get('opt') === 'lean'} why={page.url.searchParams.get('opt') === 'why'} better={page.url.searchParams.get('opt') === 'better'} side={(['a', 'b'] as const).find((v) => v === page.url.searchParams.get('side')) ?? null} />
+		<ChangeDetail {change} {scenario} {checks} lean={page.url.searchParams.get('opt') === 'lean'} why={page.url.searchParams.get('opt') === 'why'} better={page.url.searchParams.get('opt') === 'better'} side={(['a', 'b', 'c'] as const).find((v) => v === page.url.searchParams.get('side')) ?? null} prInfo={pr?.data ?? null} />
 	{:else if !isRepo}
 		{#if ab && ab.kind !== 'loading'}
 			<!-- QA #9 / round 2 C4: the SAME centred empty state /changes draws when GitHub is absent, under the same section header. -->

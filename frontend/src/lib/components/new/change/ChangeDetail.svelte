@@ -55,6 +55,7 @@
 	import { changeKeyOf, stageKeyOf, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
 	import ChangeWhere from './ChangeWhere.svelte';
 	import ChangeSide from './ChangeSide.svelte';
+	import ChangeFacts from './ChangeFacts.svelte';
 	import { sideTiers, type SideTiming } from './side-model';
 	import { prRefOf, checkRowOf } from './pr-ref';
 	import ChangeJourney from './ChangeJourney.svelte';
@@ -65,7 +66,7 @@
 	import { changeCommits } from '../data';
 	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, statOf, type Place, type Ev } from './detail-model';
 
-	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false, better = false, side: sideOpt = null }: { change: TChange; /** ?side=a|b (Luka 2026-12-04 "the sidebar just looks too plain", needs his pick): the Summary drawn (ChangeSide), the Change card on the identity line; ?opt=better only */ side?: 'a' | 'b' | null; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean; /** change-page-rich `?opt=better` (needs Luka's OK): the DEFAULT page, improved: the strip is ChangeWhere's grammar unboxed, one-line History capped at 6, the Change card carries the PR's own diffstat and checks, the Summary counts read the strip's model */ better?: boolean } = $props();
+	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false, better = false, side: sideOpt = null, prInfo = null }: { change: TChange; /** ?side=c: GitHub's pulls/{n} for this PR (opened, base, size, checks), null for a direct commit or until it answers */ prInfo?: import('$lib/api/pulls').PullRequestInfo | null; /** ?side=a|b (Luka 2026-12-04 "the sidebar just looks too plain", needs his pick): the Summary drawn (ChangeSide), the Change card on the identity line; ?opt=better only */ side?: 'a' | 'b' | 'c' | null; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean; /** change-page-rich `?opt=better` (needs Luka's OK): the DEFAULT page, improved: the strip is ChangeWhere's grammar unboxed, one-line History capped at 6, the Change card carries the PR's own diffstat and checks, the Summary counts read the strip's model */ better?: boolean } = $props();
 	/** the banner's why-headlines and the Where model serve both options */
 	const wb = $derived(why || better);
 	const lean = $derived(leanOpt);
@@ -229,6 +230,7 @@
 	const checkRow = $derived(better && checks?.text ? { text: checks.text, state: checkRowOf(checks.text) } : null);
 	/* ?side=a|b: the drawn Summary reads the SAME stages (dots) and the SAME instants (howFacts) the old rows printed */
 	const side = $derived(better && where ? sideOpt : null);
+	/* ?side=c reads the same instants (sTiming) without drawing them */
 	const sTiers = $derived(side && where ? sideTiers(stg, where.rolledBack) : []);
 	const sTiming = $derived.by((): SideTiming => {
 		const adverse = how.toProd?.find((x) => x.ink !== 'fg') ?? null;
@@ -359,6 +361,11 @@
 	<div class="cd-body mt-4"><div class="cd-split" data-layout="aside-fluid" data-layout-reason="the change, its holds and its timings beside its History">
 		<ChangeHistory events={historyEvents} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} compact={better} headerWho={better && !mine ? c.author : null} max={6} moreHref="/activity" class="cd-history min-w-0" />
 		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="What holds this change and what happened to it">
+			{#if side === 'c'}
+			<!-- ?side=c (Luka 18:25): the PR's own facts, timing as labelled figures, links; where it runs is the main column's alone -->
+			{#if better ? showHoldB : showHold}<HoldingCard {holds} class="cd-hold" />{/if}
+			<ChangeFacts sha={(prInfo?.mergeCommitSha ?? cardCommits.find((k) => /^[0-9a-f]{7,40}$/.test(k.sha))?.sha ?? null)?.slice(0, 7) ?? null} base={prInfo?.base ?? null} add={prInfo?.additions ?? whyStat?.add ?? null} del={prInfo?.deletions ?? whyStat?.del ?? null} files={prInfo?.changedFiles ?? whyStat?.files ?? null} commits={Math.max(1, cm.commits.length)} openFor={prInfo?.openedAt && c.mergedAt ? how.span(prInfo.openedAt, c.mergedAt) : null} checks={prInfo?.checks ? { total: prInfo.checks.total, failed: prInfo.checks.failed, state: prInfo.checks.state as never, href: prInfo.checks.url ?? null } : null} toFirst={sTiming.toFirst} firstToProd={sTiming.firstToProd} lead={sTiming.lead} pendingProd={sTiming.pendingProd} builds={carrying} prHref={ext} prLabel={c.prNumber != null ? `Pull request #${c.prNumber}` : 'Commit on GitHub'} appHref={c.apps.length === 1 ? `/apps/${c.apps[0]}` : null} appName={c.apps.length === 1 ? c.apps[0] : null} />
+			{:else}
 			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
 			     its file count and the checks line live (da72c4d5b dropped them with the card) -->
 			{#if cm.commits.length > 0}{#if better}<ChangeCard commits={cardCommits} facts={!!side} stat={whyStat} prTitle={c.title} omitAuthor={c.author} {checkRow} reserve={side ? !!c.prHref : true} class="cd-change" />{:else}<ChangeCard commits={cm.commits} stat={whyStat} checkText={checkText} class="cd-change" />{/if}{/if}
@@ -392,6 +399,7 @@
 				</dl>
 				{/if}
 			</Card>
+			{/if}
 			{/if}
 		</aside>
 	</div></div>
