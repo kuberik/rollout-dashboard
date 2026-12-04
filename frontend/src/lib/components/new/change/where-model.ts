@@ -124,6 +124,8 @@ export type Where = {
 	sharedBuild: string | null;
 	/** r5: the apps that run the change in every prod place they have, of the apps that have a prod tier (the rollup's "2 of 4 apps in prod"; Journey's Production reads the same pair) */
 	prodApps: { n: number; of: number };
+	/** ?opt=better: the Summary's counts, from the SAME rows the strip draws (never a second model): places that run the change of every place, those held or waiting, those failing; production places that finished a deploy of every production place (the pills' own "k of n") */
+	counts: { run: number; of: number; held: number; failing: number; prod: { n: number; of: number } };
 };
 
 export const FULL_APPS = 3;
@@ -265,7 +267,10 @@ export function whereOf(c: TChange, scenario: HomeState): Where {
 	/* r5 (M2, one count once): with several apps the prod pair ("2 of 4") is Journey's Production fact; the card's rollup states a different fact, how many apps the change ships as */
 	const rollup = apps.length > 1 ? `${apps.length} apps` : [`${runN} of ${all.length} place${all.length === 1 ? '' : 's'}`, ...failedParts(failN, recN)].join(' · ');
 	const failedRecovered = failedPl.length > 0 && failedPl.every((p) => !!(p.row ?? p.tabRow)?.failure?.recovered);
-	return { apps: shown, all: apps, aggregates, total: apps.length, rollup, key: ks.length ? worstKey(ks) : null, failedRecovered, rolledBack: built.flatMap((b) => b.rows.filter((r) => r.state === 'rolledBack').map((r) => ({ app: b.app, tier: r.tier, label: r.label, href: r.href }))), sharedBuild, prodApps: { n: inProd, of: prodApps.length } };
+	const heldN = built.flatMap((b) => b.rows).filter((r) => r.state === 'held' || r.state === 'approval').length;
+	const prodRows = built.flatMap((b) => b.rows.filter((r) => r.tier === 'prod'));
+	const counts = { run: runN, of: all.length, held: heldN, failing: failN, prod: { n: prodRows.filter((r) => r.state === 'rest').length, of: prodRows.length } };
+	return { counts, apps: shown, all: apps, aggregates, total: apps.length, rollup, key: ks.length ? worstKey(ks) : null, failedRecovered, rolledBack: built.flatMap((b) => b.rows.filter((r) => r.state === 'rolledBack').map((r) => ({ app: b.app, tier: r.tier, label: r.label, href: r.href }))), sharedBuild, prodApps: { n: inProd, of: prodApps.length } };
 }
 
 /* ═══ Journey: four fixed milestones (merged, built, first deploy, production), the same size for 3 deploys or 300 ═══ */

@@ -1,0 +1,130 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { render } from '@testing-library/svelte';
+import { respond } from '$lib/demo/respond';
+import { resetDemoState } from '$lib/demo/state';
+import { install as installRb } from '$lib/demo/auto-rollback-fixtures';
+import { install as installFilm } from '$lib/demo/film-app-fixtures';
+import { install as installStress } from '$lib/demo/change-stress-fixtures';
+import { installLiveSource, type FleetSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import { findChange, statOf, spineOf, classified } from './detail-model';
+import { whereOf } from './where-model';
+import { prRefOf } from './pr-ref';
+import ChangeDetail from './ChangeDetail.svelte';
+
+let gh: { changes: { repo: string; htmlUrl: string; title?: string }[] };
+beforeAll(() => {
+	installRb(true); installFilm(true); installStress(true);
+	resetDemoState();
+	const l = JSON.parse(respond('GET', '/api/rollouts').body ?? '{}');
+	gh = JSON.parse(respond('GET', '/api/github/changes?days=365').body!);
+	installLiveSource({ rollouts: l.rollouts.items, environments: l.environments.items, rolloutDependencies: l.rolloutDependencies, kustomizations: [], kruiseRollouts: [], changes: gh.changes, changesState: 'ok', healthChecks: null, github: { configured: true, connected: true, login: 'danielreed' }, me: 'danielreed', now: new Date() } as unknown as FleetSource);
+});
+afterAll(() => { installLiveSource(null); installStress(false); installFilm(false); installRb(false); resetDemoState(); });
+
+/* PR numbers shift when a fixture app is added: find each case by repo + title */
+const CASES: Record<string, [string, string]> = { multi: ['platform-telemetry', 'Bump the shared platform-telemetry client to v3'], held: ['checkout-api', 'Fix tax calculation for EU regions'], held2: ['payout-api', 'Add a sign-off step for payouts over the daily limit'], failed: ['search-indexer', 'Boost in-stock items in results'], rolledback: ['cart-service', 'Fix stale totals after a coupon is removed'], landed: ['orders-api', 'Fix decimal rounding in order totals'], stress: ['fleet-sdk', 'Bump the shared fleet SDK to v5'] };
+const chg = (k: string) => {
+	const [repo, title] = CASES[k];
+	const c = gh.changes.find((x) => x.htmlUrl.includes(`/exampleco/${repo}/`) && x.title === title)!;
+	return findChange('github.com/exampleco/' + c.htmlUrl.replace('https://github.com/exampleco/', '').replace('/commit/', '/'), 'incident')!;
+};
+const draw = (k: string, mode: 'default' | 'why' | 'better') => render(ChangeDetail, { props: { change: chg(k), scenario: 'incident', why: mode === 'why', better: mode === 'better' } as never });
+
+describe('the PR reference, every version of the page', () => {
+	for (const mode of ['default', 'why', 'better'] as const) {
+		it(`${mode}: a PR reads owner/repo#n and links to the PR; a direct commit reads repo@sha7 and links to the commit`, () => {
+			const pr = draw('held', mode);
+			const a = pr.container.querySelector('[data-pr-ref]') as HTMLAnchorElement;
+			expect(a.textContent!.trim()).toMatch(/^exampleco\/checkout-api#\d+$/);
+			expect(a.getAttribute('href')).toBe(chg('held').prHref);
+			expect(a.getAttribute('target')).toBe('_blank');
+			expect(a.getAttribute('rel')).toContain('noopener');
+			pr.unmount();
+			const cm = draw('rolledback', mode);
+			const b = cm.container.querySelector('[data-pr-ref]') as HTMLAnchorElement;
+			expect(b.textContent!.trim()).toMatch(/^cart-service@[0-9a-f]{7}$/);
+			expect(b.getAttribute('href')).toBe(chg('rolledback').commitHref ?? chg('rolledback').prHref);
+			cm.unmount();
+		});
+	}
+	it('prRefOf: owner/repo#n for a PR, repo@7-char sha for a commit', () => {
+		expect(prRefOf({ prHref: 'https://github.com/exampleco/checkout-api/pull/108', commitHref: null, prNumber: 108, refLabel: '#108' })?.text).toBe('exampleco/checkout-api#108');
+		expect(prRefOf({ prHref: null, commitHref: 'https://github.com/exampleco/cart-service/commit/a10483e9b2c4d5e6f708192a3b4c5d6e7f8091a2', prNumber: null, refLabel: 'a10483e' })?.text).toBe('cart-service@a10483e');
+	});
+});
+
+describe('?opt=better', () => {
+	it('History is one 48px line per event, at most 6, then ONE fold row to /activity (stress fixture)', () => {
+		const c = chg('stress');
+		expect(spineOf(c, 'incident', classified(c, 'incident').places).length).toBeGreaterThan(6);
+		const { container } = draw('stress', 'better');
+		const h = container.querySelector('[data-history-compact]')!;
+		expect(h.querySelectorAll('[data-ev-line]').length).toBe(6);
+		const more = h.querySelectorAll('[data-history-more]');
+		expect(more.length).toBe(1);
+		expect(more[0].getAttribute('href')).toMatch(/\/activity$/);
+		expect(h.querySelectorAll('li').length).toBe(7);
+		expect(h.querySelector('[data-ev-delta], .cdh-l2, button')).toBeNull();
+		expect(container.querySelector('.cdh')).toBeNull();
+	});
+	it('the header names the change author and History\'s Merged row names the same person', () => {
+		for (const k of ['held', 'held2', 'failed', 'landed', 'multi']) {
+			const c = chg(k);
+			const { container, unmount } = draw(k, 'better');
+			const merged = spineOf(c, 'incident', classified(c, 'incident').places).find((e) => e.kind === 'merged')!;
+			const who = container.querySelector('[data-people]')?.getAttribute('data-people-name') ?? null;
+			expect(who, k).toBeTruthy();
+			if (who) { expect(who, k).toBe(c.author); expect(merged.who, k).toBe(who); }
+			if (container.querySelector('[data-merged-by]')) expect(merged.who).not.toBe(c.author);
+			unmount();
+		}
+	});
+	it('the Change card prints the page\'s own diffstat (the PR\'s, statOf)', () => {
+		const c = chg('held');
+		const want = statOf(c, 'incident');
+		const { container } = draw('held', 'better');
+		const roll = container.querySelector('[data-change-rollup]')!.textContent!.replace(/\s+/g, ' ');
+		/* statOf is the PR's own diffstat (null until GitHub answers, as in this test): the card never shows a different one */
+		if (!want) expect(roll).not.toMatch(/[+]\d/);
+		if (want) { expect(roll).toContain(`+${want.add} −${want.del}`); expect(roll).toContain(`${want.files} file`); }
+		const card = container.querySelector('[data-commit-bare]');
+		if (card && want) expect(card.textContent).toContain(`+${want.add}`);
+	});
+	it('Summary counts agree with the strip: same place counts, same production total', () => {
+		for (const k of ['held', 'held2', 'failed', 'landed', 'multi', 'stress']) {
+			const c = chg(k);
+			const w = whereOf(c, 'incident');
+			const prodPills = w.all.flatMap((a) => a.pills).filter((p) => p.tier === 'prod');
+			const prodOf = prodPills.reduce((n, p) => n + p.places, 0);
+			expect(w.counts.prod.of, k).toBe(prodOf);
+			const { container, unmount } = draw(k, 'better');
+			const prod = container.querySelector('[data-summary-prod] dd')?.textContent?.trim();
+			if (prodOf > 1) expect(prod, k).toBe(`${w.counts.prod.n} of ${prodOf}`);
+			const places = container.querySelector('[data-summary-places] dd')!.textContent!;
+			expect(places, k).toContain(`${w.counts.run} of ${w.counts.of}`);
+			/* a single-app change: the strip's rollup is the same pair */
+			if (w.all.length === 1) expect(w.rollup).toContain(`${w.counts.run} of ${w.counts.of}`);
+			unmount();
+		}
+	});
+	it('the strip is one row per app, never two columns', () => {
+		for (const k of ['multi', 'stress', 'held']) {
+			const { container, unmount } = draw(k, 'better');
+			const rows = [...container.querySelectorAll('[data-where-bare] [data-where-app]')];
+			const apps = rows.map((r) => r.getAttribute('data-where-app'));
+			expect(new Set(apps).size, k).toBe(apps.length);
+			expect(container.querySelector('[data-where-bare] ul')!.className).toContain('wl');
+			expect(container.querySelector('[data-where-bare]')!.closest('.card, [data-card]')).toBeNull();
+			expect(container.querySelectorAll('[data-where-bare]').length).toBe(1);
+			unmount();
+		}
+		const stress = draw('stress', 'better').container;
+		expect(stress.querySelectorAll('[data-where-bare] [data-where-app]').length).toBeLessThanOrEqual(3 + 3);
+		expect(stress.querySelector('[data-where-bare] [data-where-more]')).not.toBeNull();
+	});
+	it('keeps the fluid aside marker and the default and why layouts', () => {
+		expect(draw('held', 'better').container.querySelector('[data-layout="aside-fluid"]')).not.toBeNull();
+		expect(draw('held', 'default').container.querySelector('[data-history-compact]')).toBeNull();
+		expect(draw('held', 'why').container.querySelector('[data-where-bare]')).toBeNull();
+	});
+});

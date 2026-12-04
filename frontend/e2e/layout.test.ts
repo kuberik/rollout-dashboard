@@ -292,6 +292,10 @@ const SPECS: Spec[] = [
 	fixed('change page opt why', '/changes/github.com/exampleco/checkout-api/pull/103?opt=why'),
 	fixed('change page opt why multi', '/changes/github.com/exampleco/platform-telemetry/pull/28?opt=why'),
 	fixed('change page opt why held2', '/changes/github.com/exampleco/payout-api/pull/81?opt=why'),
+	/* change-page-rich: ?opt=better, the default page improved: strip unboxed, History 3fr | side 2fr (data-layout=aside-fluid), awaiting Luka's OK */
+	fixed('change page opt better', '/changes/github.com/exampleco/checkout-api/pull/108?opt=better'),
+	fixed('change page opt better multi', '/changes/github.com/exampleco/platform-telemetry/pull/28?opt=better'),
+	fixed('change page opt better held2', '/changes/github.com/exampleco/payout-api/pull/81?opt=better'),
 	namespace,
 	rollout(''),
 	rollout('/gates'),

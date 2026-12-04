@@ -49,6 +49,7 @@
 	import { failedWord } from '../state-words';
 	import { changeKeyOf, stageKeyOf, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
 	import ChangeWhere from './ChangeWhere.svelte';
+	import { prRefOf, checkRowOf } from './pr-ref';
 	import ChangeJourney from './ChangeJourney.svelte';
 	import { whereOf, journeyOf, rollbackOf } from './where-model';
 	import Banner from '$lib/components/Banner.svelte';
@@ -57,7 +58,9 @@
 	import { changeCommits } from '../data';
 	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, statOf, type Place } from './detail-model';
 
-	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean } = $props();
+	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false, better = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean; /** change-page-rich `?opt=better` (needs Luka's OK): the DEFAULT page, improved: the strip is ChangeWhere's grammar unboxed, one-line History capped at 6, the Change card carries the PR's own diffstat and checks, the Summary counts read the strip's model */ better?: boolean } = $props();
+	/** the banner's why-headlines and the Where model serve both options */
+	const wb = $derived(why || better);
 	const lean = $derived(leanOpt);
 
 	const causes = $derived(heldCauses(scenario));
@@ -79,7 +82,7 @@
 	const check = $derived(fb?.check ?? null);
 	/* changedetail-8 CD3: the banner is the tab's one cause line + age; the ids and the PR live in the pane's dl (Build / Last healthy / Newer builds) */
 	/* change-page-why: a failure across several services names how many (the rows name which), never a run of regions that drops the apps */
-	const failApps = $derived(why ? new Set(places.filter((p) => p.kind === 'failed').map((p) => p.app)).size : 0);
+	const failApps = $derived(wb ? new Set(places.filter((p) => p.kind === 'failed').map((p) => p.app)).size : 0);
 	const head = $derived(headFacts(c, lead, scenario));
 	/* ONE approval row per build and cause: the places that wait for the same build (five regions of one app) fold into the first, with a chip each (CE12) */
 	const rows = $derived.by(() => {
@@ -113,10 +116,10 @@
 	const prodDone = $derived(prodPl.filter((p) => p.state === 'deployed').length);
 	const carrying = $derived(new Set(places.filter((p) => p.kind === 'running' || p.kind === 'failed').map((p) => p.current).filter(Boolean)).size);
 	/* change-page-why: the focal card's model and the four milestones (where-model.ts); the header chip is the change's ONE key over every place it touches */
-	const where = $derived(why ? whereOf(c, scenario) : null);
+	const where = $derived(wb ? whereOf(c, scenario) : null);
 	const journey = $derived(why ? journeyOf(c, scenario) : null);
 	/* ?opt=why: the banner says the chip's word (failedWord from the ONE recovered flag), the place and the failing prod place's own age: "Failing in prod · 17m" / "Failing in 3 apps · 8m" */
-	const whyFailTitle = $derived(why && st.kind === 'failed' && lead ? `${failedWord(!!where?.failedRecovered)} in ${failApps > 1 ? `${failApps} apps` : whereWords(places.filter((p) => p.kind === 'failed').map((p) => ({ tier: p.tier, label: p.label })))}\u00a0·\u00a0${ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since)}` : null);
+	const whyFailTitle = $derived(wb && st.kind === 'failed' && lead ? `${failedWord(!!where?.failedRecovered)} in ${failApps > 1 ? `${failApps} apps` : whereWords(places.filter((p) => p.kind === 'failed').map((p) => ({ tier: p.tier, label: p.label })))}\u00a0·\u00a0${ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since)}` : null);
 	const failTitle = $derived(whyFailTitle ?? (st.kind === 'failed' && lead?.row ? `Deployment failed in ${failApps > 1 ? `${failApps} apps` : st.title.replace(/^Failing in /, '').replace(/-/g, '\u2011')}\u00a0·\u00a0${ago(lead.at ?? lead.row.failure?.since ?? lead.row.since)}` : st.title));
 	const WHY_ROLE: Partial<Record<StateKey, 'failing' | 'held' | 'deploying' | 'checking'>> = { failed: 'failing', stuck: 'failing', approval: 'held', held: 'held', paused: 'held', rolledBack: 'held', deploying: 'deploying', checking: 'checking' };
 	const whyChip = $derived.by(() => {
@@ -130,12 +133,12 @@
 	const rolledBackRows = $derived(where ? where.rolledBack : []);
 	/* ?opt=why: a banner that covers 2+ places has no "Open rollout" (each row and pill links to its own rollout); with one place it keeps it */
 	const coverN = $derived(st.kind === 'failed' ? failed.length : st.kind === 'waiting' || st.kind === 'held' ? places.filter((p) => p.kind === 'waiting').length : rolledBackRows.length);
-	const dropOpen = $derived(why && coverN > 1);
+	const dropOpen = $derived(wb && coverN > 1);
 	/* ?opt=why: places named in the strip's order (staging before prod); a hold is ONE line: "Held by payments-svc in staging" for one rule, "Held by 2 rules: Business hours, Payout sign-off" for several (the cause words are heldCauses', the app page's) */
 	const sortedPlaces = $derived([...places].sort((a, b) => tierRank(a.tier, 0) - tierRank(b.tier, 0)));
-	const whyTitle = $derived(why ? statementOf(c, sortedPlaces, cl.all).title : st.title);
+	const whyTitle = $derived(wb ? statementOf(c, sortedPlaces, cl.all).title : st.title);
 	const whyHeldTitle = $derived.by(() => {
-		if (!why || st.kind !== 'held' || !holds.length) return whyTitle;
+		if (!wb || st.kind !== 'held' || !holds.length) return whyTitle;
 		const names = [...new Map(holds.flatMap((h) => h.cause.replace(/^(Held by|Waiting on) /, '').replace(/\s·.*$/, '').split(/,\s*/)).map((n) => n.replace(/\s+/g, ' ').trim()).filter(Boolean).map((n) => [n.toLowerCase(), n] as const)).values()];
 		if (names.length > 1) return `Held by ${names.length} rules: ${names.join(', ')}`;
 		return `${holds[0].cause.replace(/^Waiting on /, 'Held by ')} in ${whereWords(sortedPlaces.filter((p) => p.kind === 'waiting').map((p) => ({ tier: p.tier, label: p.label })))}`;
@@ -145,21 +148,28 @@
 	const whyId = $derived(why ? (where?.sharedBuild ?? mergeSha) : null);
 	/* r4: the age the banner above already prints (the failed headline's, or the rollback's); a Where row with the same age does not repeat it */
 	/* r5: a hold's banner carries its age like the failed one ("Held by payments-svc in staging · 1h"): the held row's own clock (waitClock of THIS change's build), so the row prints neither word nor age */
-	const heldAge = $derived(!why || !where || (st.kind !== 'waiting' && st.kind !== 'held') ? '' : (where.all.find((a) => a.state === 'held' || a.state === 'approval')?.age ?? ''));
-	const bannerAge = $derived(!why ? '' : st.kind === 'failed' && lead ? ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) : st.kind === 'waiting' || st.kind === 'held' ? heldAge : rolledBackRows.length ? rollbackOf(rolledBackRows[0].href ?? '').age : '');
+	const heldAge = $derived(!wb || !where || (st.kind !== 'waiting' && st.kind !== 'held') ? '' : (where.all.find((a) => a.state === 'held' || a.state === 'approval')?.age ?? ''));
+	const bannerAge = $derived(!wb ? '' : st.kind === 'failed' && lead ? ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) : st.kind === 'waiting' || st.kind === 'held' ? heldAge : rolledBackRows.length ? rollbackOf(rolledBackRows[0].href ?? '').age : '');
 	const heldBannerTitle = $derived(`${st.kind === 'held' ? whyHeldTitle : whyTitle}${heldAge ? `\u00a0·\u00a0${heldAge}` : ''}`);
 	/* r5 (R4-W, binding): the headline of the banner the page draws; a Where row whose state word it already says drops the word */
-	const whyBannerTitle = $derived(!why ? '' : st.kind === 'failed' && check ? (failTitle ?? '') : (st.kind === 'waiting' || st.kind === 'held') && lead ? heldBannerTitle : rolledBackRows.length ? (rollbackOf(rolledBackRows[0].href ?? '').auto ? 'Rolled back automatically' : 'Rolled back') : '');
+	const whyBannerTitle = $derived(!wb ? '' : st.kind === 'failed' && check ? (failTitle ?? '') : (st.kind === 'waiting' || st.kind === 'held') && lead ? heldBannerTitle : rolledBackRows.length ? (rollbackOf(rolledBackRows[0].href ?? '').auto ? 'Rolled back automatically' : 'Rolled back') : '');
 	/* r5 (R4B-5, binding): the ages the page already prints (the banner's, the shown Where rows'): Journey does not repeat one on First deploy / Production */
 	const shownAges = $derived(!why || !where ? [] : [bannerAge, ...where.apps.map((a) => (a.age !== bannerAge ? a.age : ''))].filter(Boolean));
 	/* r5 (R4A-6, binding): the header's +/- is the PR's own diffstat (GitHub's pulls/{n}), else the lead deploy's range */
 	/* r5 T1: ONE source each, never a value that flips after load: the +/- is the PR's own diffstat for a PR (absent until GitHub answers, never the deploy range's first) and the commit's range for a bare commit */
-	const whyStat = $derived(!why ? null : c.prHref ? statOf(c, scenario) : head.stat?.add != null ? { add: head.stat.add, del: head.stat.del ?? 0, files: head.stat.files } : null);
+	const whyStat = $derived(!wb ? null : c.prHref ? statOf(c, scenario) : head.stat?.add != null ? { add: head.stat.add, del: head.stat.del ?? 0, files: head.stat.files } : null);
 	/* r5 T1 (truth): the header's person is the change's author as the PR / changes record names it (c.author: loaded with the page, the same name /changes
 	   and GitHub print). The commit-range author arrives ~1s later from another source and differed (#103: paul-stevens, then sam-oliver), so it is not used here */
-	const whyBy = $derived(why ? (mine ? null : (c.author ?? null)) : null);
+	const whyBy = $derived(wb ? (mine ? null : (c.author ?? null)) : null);
 	/* r5 (R4B-3, binding): the title never breaks inside a hyphenated name (platform-telemetry): a non-breaking hyphen, and text-wrap: pretty */
 	const whyTitleText = $derived(why ? c.title.replace(/(\w)-(?=\w)/g, '$1\u2011') : c.title);
+	/* ?opt=better: ONE merge record: History's Merged row (spineOf) names who merged; the header says "merged by" only when it is not the author it names */
+	const mergeWho = $derived(better ? (events.find((e) => e.kind === 'merged')?.who ?? null) : null);
+	const mergedByB = $derived(better && !mine && mergeWho && mergeWho !== 'Automatic' && c.author && mergeWho !== c.author ? mergeWho : null);
+	const prRef = $derived(prRefOf(c));
+	const checkRow = $derived(better && checks?.text ? { text: checks.text, state: checkRowOf(checks.text) } : null);
+	/* ?opt=better Summary: the strip's own model (whereOf); partial production ("2 of 4 apps") when some apps, not all, run it in production */
+	const prodPartial = $derived(where && where.prodApps.of > 1 && where.prodApps.n > 0 && where.prodApps.n < where.prodApps.of ? `${where.prodApps.n} of ${where.prodApps.of} apps` : null);
 	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): Retry leads for a recovered failure, so it is the phone row's one visible action, not an entry behind "⋯" */
 	const failActs = $derived(failureActs<Act>(!!lead?.row?.failure?.recovered, {
@@ -175,7 +185,7 @@
 	{#if checks?.href}<a href={checks.href} target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-link="checks">CI checks<span aria-hidden="true">↗</span></a>{/if}
 {/snippet}
 
-<div class="w-full px-4 py-6 sm:px-6" data-why-page={why ? '' : undefined} data-change-detail data-truth-kind="change-detail" data-truth-state={st.kind} data-truth-ref={c.refLabel} data-truth-author={c.author ?? ''} {...changeTruth(c, scenario)}>
+<div class="w-full px-4 py-6 sm:px-6" data-why-page={why ? '' : undefined} data-better-page={better ? '' : undefined} data-change-detail data-truth-kind="change-detail" data-truth-state={st.kind} data-truth-ref={c.refLabel} data-truth-author={c.author ?? ''} {...changeTruth(c, scenario)}>
 	<PageHeader title={whyTitleText}>
 		{#snippet titleAfter()}
 			{#if why}{#if whyChip}<Chip role={whyChip.role as never} label={whyChip.word} class="shrink-0 self-center" />{/if}
@@ -183,6 +193,8 @@
 			<!-- r4: the state beside the title, only when adverse (the strip and the banner say the rest); one coloured chip -->
 			{#if st.kind === 'failed'}<Chip role="issue" label={failedWord(!!lead?.row?.failure?.recovered)} />{:else if st.kind === 'waiting' || st.kind === 'held'}<Chip role="held" label={st.kind === 'held' ? 'Held' : 'Waiting'} />{/if}
 			{/if}
+			<!-- the source of the change, every version of the page (owner 2026-12-04): owner/repo#108 for a PR, repo@a10483e for a commit; on a phone it drops under the title -->
+			{#if prRef}<a href={prRef.href} target="_blank" rel="noopener noreferrer" class="t-code-sm inline-flex shrink-0 items-center gap-1.5 self-center text-fg-muted hover:text-fg max-sm:min-h-11 max-sm:basis-full" data-pr-ref data-pr-ref-kind={prRef.kind}><GithubSolid class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="min-w-0 break-all">{prRef.text}</span></a>{/if}
 		{/snippet}
 		{#snippet meta()}
 			<!-- the lead row's facts (CF8): merged ago · people with roles · the 20 mono build the change is in · diffstat · commits; below 640 the people are the author only and the header-row links follow -->
@@ -191,7 +203,7 @@
 			<div class="flex min-w-0 flex-col gap-1" data-meta-block>
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
 					{#if !why}<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/if}
-					{#if mine}<span class={why ? 'text-fg-muted' : ''} data-people>yours</span>{:else if (why ? whyBy : byWho)}{@const who = (why ? whyBy : byWho)!}<span class="inline-flex min-w-0 items-center gap-2 {why ? 'text-fg-muted' : ''}" data-people data-people-name={who}><Avatar name={who} src={avatarSrc(who)} size={24} /><span class="min-w-0 truncate">{who}{#if mergedBy && !why}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
+					{#if mine}<span class={why ? 'text-fg-muted' : ''} data-people>yours</span>{:else if (wb ? whyBy : byWho)}{@const who = (wb ? whyBy : byWho)!}<span class="inline-flex min-w-0 items-center gap-2 {wb ? 'text-fg-muted' : ''}" data-people data-people-name={who}><Avatar name={who} src={avatarSrc(who)} size={24} /><span class="min-w-0 truncate">{who}{#if mergedByB}<span class="text-fg-subtle" data-merged-by>{' '}(merged by {mergedByB})</span>{:else if mergedBy && !wb}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
 					{#if !why && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{:else if why && whyId}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-head-build>{whyId}</span>{/if}
 						{#if why && whyStat}<span class="t-code-sm whitespace-nowrap text-fg-subtle" data-diff-stat>+{whyStat.add} −{whyStat.del}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
 				</div></div>
@@ -205,7 +217,7 @@
 			<span data-desktop-only class="contents">{@render links()}</span>
 		{/snippet}
 		{#snippet below()}
-			{#if !why}<ChangeStrip change={c} {scenario} class="mt-4" />{/if}
+			{#if better && where}<ChangeWhere {where} {bannerAge} bannerTitle={whyBannerTitle} bare class="mt-4" />{:else if !why}<ChangeStrip change={c} {scenario} class="mt-4" />{/if}
 		{/snippet}
 	</PageHeader>
 
@@ -217,10 +229,10 @@
 				secondary={failApps > 1 ? [] : failActs.secondary.filter((a) => !(dropOpen && a.key === 'open-rollout')).map((a) => (a.key === 'rollback' && back && !a.disabled ? { ...a, title: `Roll back to ${back}` } : a))} />
 		{:else if (st.kind === 'waiting' || st.kind === 'held') && lead}
 			<!-- the tab's held banner: the held hue with the pause disc; ONE button, and it says what it does: it navigates (CF1) -->
-			<StatementBanner severity="held" title={why ? heldBannerTitle : st.title} message={why ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
+			<StatementBanner severity="held" title={wb ? heldBannerTitle : st.title} message={wb ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
 				primary={approve ? (approveAct(lead.row ? approvalTarget(lead.row, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(approve), icon: CheckOutline, key: 'approve' }) : undefined}
 				secondary={dropOpen ? [] : [{ label: 'Open rollout', href: lead.href, ...(approve ? { quiet: true } : {}), key: 'open-rollout' }]} />
-		{:else if why && rolledBackRows.length}
+		{:else if wb && rolledBackRows.length}
 			<!-- change-page-why: the change failed and the controller rolled it back: the rollback banner's headline, the place in whereWords, one way to the rollout -->
 			{@const rb = rollbackOf(rolledBackRows[0].href ?? '')}
 			{#snippet rbAge()}{#if rb.age}<span class="t-meta tabular-nums" data-rollback-age>{rb.age}</span>{/if}{/snippet}
@@ -250,13 +262,23 @@
 	</div>
 	{:else}
 	<div class="cd-body mt-4"><div class="cd-split" data-layout="aside-fluid" data-layout-reason="the change, its holds and its timings beside its History">
-		<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} class="cd-history min-w-0" />
+		<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} compact={better} max={6} moreHref="/activity" class="cd-history min-w-0" />
 		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="What holds this change and what happened to it">
 			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
 			     its file count and the checks line live (da72c4d5b dropped them with the card) -->
-			{#if cm.commits.length > 0}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}
+			{#if cm.commits.length > 0}{#if better}<ChangeCard commits={cm.commits} stat={whyStat} prTitle={c.title} omitAuthor={c.author} {checkRow} class="cd-change" />{:else}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}{/if}
 			{#if showHold}<HoldingCard {holds} class="cd-hold" />{/if}
 			<Card icon={ChartLineUpOutline} title="Summary" verdict={`${ago(c.mergedAt)} since ${c.prNumber != null ? 'merge' : 'commit'}`} padded={false} class="cd-summary">
+				{#if better && where}
+				<dl class="divide-y divide-line-subtle" data-summary-better>
+					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-places><dt class="t-meta text-fg-subtle">Places running it</dt><dd class="t-ui tabular-nums text-fg">{where.counts.run} of {where.counts.of}{#if where.counts.held}{' · '}{where.counts.held} held{/if}{#if where.counts.failing}{' · '}{where.counts.failing} failing{/if}</dd></div>
+					{#if where.counts.prod.of > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Production places deployed' : 'Production regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{where.counts.prod.n} of {where.counts.prod.of}</dd></div>{/if}
+					{#if carrying}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-builds><dt class="t-meta text-fg-subtle">Builds carrying it</dt><dd class="t-ui tabular-nums text-fg">{carrying}</dd></div>{/if}
+					<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">{c.prNumber != null ? 'Merge' : 'Commit'} to first deploy</dt><dd class="t-ui tabular-nums text-right text-fg">{#if how.toFirst}{how.toFirst}{:else}<span class="t-meta text-fg-subtle" data-pending>not deployed yet</span>{/if}</dd></div>
+					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-toprod><dt class="t-meta text-fg-subtle">{c.prNumber != null ? 'Merge' : 'Commit'} to production</dt><dd class="t-ui tabular-nums text-right text-fg">{#if how.toProd || prodPartial}{[...(how.toProd ?? []).map((x) => x.text), ...(prodPartial ? [prodPartial] : [])].join(' · ')}{:else}<span class="t-meta text-fg-subtle" data-pending>{noReleases ? `won't reach production: ${noReleases.label.toLowerCase()}` : 'not in production yet'}</span>{/if}</dd></div>
+					{#if how.failed}<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">Failed deploys</dt><dd class="t-ui tabular-nums text-right text-fg">{how.failed}</dd></div>{/if}
+				</dl>
+				{:else}
 				<dl class="divide-y divide-line-subtle">
 					<!-- AD r5 (4), only with ?opt=lean until Luka OKs it: places running it / production deployed are the strip's own counts -->
 					{#if !lean}
@@ -268,6 +290,7 @@
 						<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">{row.k}</dt><dd class="t-ui tabular-nums text-right {row.k === 'Failed deploys' && how.failedNow ? 'text-fg' : 'text-fg'}">{#if row.parts}{#each row.parts as part, i (part.text)}{#if i > 0}<span class="text-fg-subtle">{" · "}</span>{/if}<span class={hueInk(summaryInk(part.ink))} data-failing={part.ink === 'danger' ? '' : undefined}>{part.text}</span>{/each}{:else if /^(not |won't )/.test(row.v)}<span class="t-meta text-fg-subtle" data-pending>{row.v}</span>{:else}{row.v}{/if}</dd></div>
 					{/each}
 				</dl>
+				{/if}
 			</Card>
 		</aside>
 	</div></div>

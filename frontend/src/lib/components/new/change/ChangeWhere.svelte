@@ -27,7 +27,7 @@
 	import ServiceTrack from './ServiceTrack.svelte';
 	import type { Where } from './where-model';
 
-	let { where, bannerAge = '', bannerTitle = '', class: className = '' }: { where: Where; /** the age the banner above already prints (failed / rollback headline): a row's age equal to it is not repeated */ bannerAge?: string; /** the banner's headline: a row's state word it starts with is not repeated */ bannerTitle?: string; class?: string } = $props();
+	let { where, bannerAge = '', bannerTitle = '', bare = false, class: className = '' }: { where: Where; /** ?opt=better: the same rows and grammar as the strip under the page title, with no card, no hairlines and a 40px row pitch (a strip is not a card); the app glyph and name only when the change ships as more than one app */ bare?: boolean; /** the age the banner above already prints (failed / rollback headline): a row's age equal to it is not repeated */ bannerAge?: string; /** the banner's headline: a row's state word it starts with is not repeated */ bannerTitle?: string; class?: string } = $props();
 	/** the banner's headline already says this word ("Failing in 3 apps · 4h" says Failing; "Held by …" says Held; "Rolled back automatically" says Rolled back) */
 	const saidByBanner = (w: string): boolean => !!w && !!bannerTitle && (bannerTitle === w || bannerTitle.startsWith(w + ' ') || bannerTitle.startsWith(w + ' '));
 	let showAll = $state(false);
@@ -41,18 +41,19 @@
 	const tierCols = $derived(tiers.map((_, k) => (k ? '40px auto' : 'auto')).join(' '));
 	const stateCol = $derived(col0 + Math.max(0, 2 * tiers.length - 1));
 	/* 16 edge | 20 glyph + 12 | name | [build] | tiers with fixed 40px joins | the state word (<= 200, right after the last tier) | 1fr | 16 edge */
-	const cols = $derived(`16px 32px fit-content(26ch)${hasBuild ? ' auto' : ''}${tierCols ? ' ' + tierCols : ''} fit-content(200px) minmax(0, 1fr) 16px`);
+	const named = $derived(!bare || where.total > 1);
+	const cols = $derived(`${bare ? '0px' : '16px'} ${named ? '32px fit-content(26ch)' : '0px 0px'}${hasBuild ? ' auto' : ''}${tierCols ? ' ' + tierCols : ''} fit-content(200px) minmax(0, 1fr) ${bare ? '0px' : '16px'}`);
 </script>
 
-<Card icon={ServerOutline} title="Where it runs" verdict={where.rollup} padded={false} class="min-w-0 {className}">
-	<div class="wh" data-where>
-		<ul class="wl" class:wl--build={hasBuild} style:--cols={cols} style:--sc={stateCol}>
+{#snippet rows()}
+	<div class="wh {bare ? 'min-w-0 ' + className : ''}" data-where data-where-bare={bare ? '' : undefined}>
+		<ul class="wl" class:wl--build={hasBuild} class:wl--bare={bare} class:wl--solo={!named} style:--cols={cols} style:--sc={stateCol}>
 			{#each list as a (a.app)}
 				{@const said = saidByBanner(a.word)}
 				<li class="wi" data-where-app={a.app} data-where-state={a.state} data-where-mark={a.mark}>
-					<div class="wm tap-zone hover:bg-hover">
-						<span class="wm-glyph"><AppGlyph name={a.app} size={20} /></span>
-						<a href="/apps/{a.app}" class="tap-link t-ui wm-name min-w-0 truncate text-fg" data-where-name>{a.app}</a>
+					<div class="wm tap-zone {bare ? '' : 'hover:bg-hover'}">
+						{#if named}<span class="wm-glyph"><AppGlyph name={a.app} size={20} /></span>
+						<a href="/apps/{a.app}" class="tap-link t-ui wm-name min-w-0 truncate text-fg {bare ? 'hover:underline' : ''}" data-where-name>{a.app}</a>{:else}<a href="/apps/{a.app}" class="tap-link sr-only" data-where-name>{a.app}</a>{/if}
 						{#if hasBuild}<span class="t-code-sm wm-build whitespace-nowrap text-fg-muted" data-where-build>{a.build ?? ''}</span>{/if}
 						<span class="wm-track"><ServiceTrack pills={a.pills} app={a.app} {tiers} {col0} /></span>
 						<span class="wm-state" data-where-state-word={said ? '' : a.word}>{#if !said}<span class="t-ui-sm text-fg-muted">{a.word}</span>{/if}{#if a.age && a.age !== bannerAge}<span class="t-meta tabular-nums text-fg-subtle" data-where-age>{said ? '' : ' '}{a.age}</span>{/if}</span>
@@ -76,7 +77,10 @@
 			{/if}
 		</ul>
 	</div>
-</Card>
+{/snippet}
+{#if bare}{@render rows()}{:else}
+<Card icon={ServerOutline} title="Where it runs" verdict={where.rollup} padded={false} class="min-w-0 {className}">{@render rows()}</Card>
+{/if}
 
 <style>
 	.wh { container-type: inline-size; }
@@ -96,6 +100,11 @@
 	.wm-track :global(a) { z-index: 1; }
 	.wl--build .wm-track { grid-row: 3; }
 	.wm--fold { min-height: 48px; }
+	/* ?opt=better: the strip unboxed: no hairline, no edge padding; a solo app has no name line, so its strip leads and the state word follows */
+	.wl--bare .wi { box-shadow: none; }
+	.wl--bare .wm { padding: 4px 0; }
+	.wl--solo .wm-track { grid-row: 1; }
+	.wl--solo .wm-state { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
 	.wm--fold .wm-agg { grid-column: 2 / -1; grid-row: 1; }
 	@container (min-width: 640px) {
 		.wl { grid-template-columns: var(--cols); column-gap: 0; }
@@ -107,5 +116,9 @@
 		.wl--build .wm-track { grid-row: auto; }
 		.wm-state { grid-column: var(--sc); justify-self: start; padding-left: 16px; }
 		.wm--fold .wm-agg { grid-column: 3 / -2; }
+		/* row pitch 40 (the pill is 28) */
+		.wl--bare .wm { min-height: 40px; padding: 0; }
+		.wl--bare .wm--fold { min-height: 40px; }
+		.wl--solo .wm-state { grid-column: var(--sc); grid-row: 1; justify-self: start; }
 	}
 </style>

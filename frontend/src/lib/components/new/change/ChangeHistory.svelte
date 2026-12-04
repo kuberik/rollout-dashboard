@@ -24,6 +24,7 @@
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import { ledgerSpine } from '$lib/ledger-spine';
 	import { avatarSrc, ago, failureRecoveredNow } from '../data';
+	import { href as toHref } from '$lib/paths';
 	import { newestFailureEvents } from '$lib/view-models/failure-currency';
 	import { envTheme } from '../rollout-view';
 	import { isViewer, clock, span } from '../change-view';
@@ -34,6 +35,9 @@
 		multiApp = false,
 		headBuild = null,
 		ciHref = null,
+		compact = false,
+		max = 6,
+		moreHref = null,
 		class: className = ''
 	}: {
 		events: Ev[];
@@ -43,6 +47,10 @@
 		multiApp?: boolean;
 		/** the CI run of the change's build (the Released event links it) */
 		ciHref?: string | null;
+		/** ?opt=better: ONE 48px line per event (mark · verb · env · app · regions · who · age), no spine, no deltas, no second line; at most `max` rows, the rest ONE fold row to `moreHref` (never an in-place expand) */
+		compact?: boolean;
+		max?: number;
+		moreHref?: string | null;
 		class?: string;
 	} = $props();
 	const FOLD = 10;
@@ -67,10 +75,44 @@
 	const newestFail = $derived(newestFailureEvents(events));
 	const recoveredEv = (e: Ev) => !!e.href && newestFail.has(e) && failureRecoveredNow(e.href);
 	const showWho = (e: Ev) => !!e.who && e.who !== 'Automatic';
+	/* compact: a person is named only on Merged and Approved rows (a deploy's actor is the controller's) */
+	const compactWho = (e: Ev) => showWho(e) && (e.kind === 'merged' || /approv/i.test(e.words));
+	const lineEvents = $derived(compact ? events.slice(0, max) : []);
+	const earlier = $derived(compact ? Math.max(0, events.length - max) : 0);
+	const spine = (node: HTMLElement) => (compact ? undefined : ledgerSpine(node));
 </script>
 
 <Card class={className} icon={ClockOutline} title="History" verdict="{events.length} events" padded={false}>
-	<ul class="cdh divide-y divide-line-subtle" data-change-history use:ledgerSpine>
+	{#if compact}
+	<ul class="divide-y divide-line-subtle" data-change-history data-history-compact>
+		{#each lineEvents as e (e.key)}
+			{@const ln = linkOf(e)}
+			{@const sites = sitesText(e)}
+			<li data-ev={e.kind} data-place={e.place ?? undefined}>
+				<div class="tap-zone flex min-h-12 items-center gap-3 px-4 hover:bg-hover" data-ev-line>
+					<span class="flex h-5 w-4 shrink-0 items-center justify-center">
+						{#if e.kind === 'released'}<ChangeKindMark kind="build" label="Released" />
+						{:else if e.kind === 'merged'}<ChangeKindMark kind={e.words === 'Committed' ? 'commit' : 'merge'} label={e.words} />
+						{:else if e.kind === 'rollback'}<ChangeKindMark kind="rollback" label="Rolled back" />
+						{:else if e.kind === 'deployed' || e.kind === 'redeploy'}<BakeStatusIcon bakeStatus="Succeeded" size="small" />
+						{:else if e.kind === 'moving'}<StatusMark state={/checking/i.test(e.words) ? 'checking' : 'deploying'} />
+						{:else if e.kind === 'waiting'}<StatusMark state="approval" tone="held" />
+						{:else if e.kind === 'held'}<StatusMark state="held" />
+						{:else}<StatusMark state="failed" recovered={recoveredEv(e)} />{/if}
+					</span>
+					{#if ln}<a href={ln.ext ? ln.href : toHref(ln.href)} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb data-ev-link>{e.words}</a>{:else}<span class="t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb>{e.words}</span>{/if}
+					{#if e.tier && (e.kind === 'deployed' || e.kind === 'moving' || e.kind === 'redeploy')}<Chip role="env" theme={envTheme(e.tier)} label={e.tier} class="shrink-0" />{/if}
+					{#if multiApp && e.app}<span class="t-meta inline-flex min-w-0 shrink items-center gap-1 text-fg-muted" data-ev-app><AppGlyph name={e.app} size={16} class="shrink-0" /><span class="truncate">{e.app}</span></span>{/if}
+					{#if sites}<span class="t-meta min-w-0 truncate text-fg-muted max-sm:hidden" data-ev-sites>{sites}</span>{/if}
+					{#if compactWho(e)}<span class="t-meta inline-flex min-w-0 items-center gap-1.5 text-fg-muted max-sm:hidden" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="truncate">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
+					<span class="t-meta ml-auto shrink-0 whitespace-nowrap tabular-nums text-fg-subtle" title={clock(e.at)} data-ev-age>{ago(e.at)}</span>
+				</div>
+			</li>
+		{/each}
+		{#if earlier > 0 && moreHref}<li><a href={toHref(moreHref)} class="nav-link t-ui-sm flex min-h-12 items-center px-4" data-history-more>{earlier} earlier {earlier === 1 ? 'event' : 'events'}<ChevronRightOutline class="ml-1 h-3 w-3" aria-hidden="true" /></a></li>{/if}
+	</ul>
+	{:else}
+	<ul class="cdh divide-y divide-line-subtle" data-change-history use:spine>
 		{#each shown as { e, i } (e.key)}
 			{#if gap && i === gap[1]}
 				<li class="cdh-fold py-2 pl-[44px] pr-4"><button type="button" class="btn btn-secondary btn-xs relative z-[2] max-sm:min-h-11" aria-expanded={open} onclick={() => (open = true)}>Show {hidden} more</button></li>
@@ -109,6 +151,7 @@
 		{/each}
 		{#if open && events.length > FOLD}<li class="py-2 pl-[44px] pr-4"><button type="button" class="btn btn-secondary btn-xs relative z-[2] max-sm:min-h-11" aria-expanded={open} onclick={() => (open = false)}>Show fewer</button></li>{/if}
 	</ul>
+	{/if}
 </Card>
 
 <style>

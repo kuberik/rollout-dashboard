@@ -12,6 +12,8 @@
 	import Card from '$lib/components/Card.svelte';
 	import ChangeKindMark from './ChangeKindMark.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import StatusMark from '$lib/components/StatusMark.svelte';
+	import BakeStatusIcon from '$lib/components/BakeStatusIcon.svelte';
 	import { avatarSrc } from '../data';
 	import { isViewer, plural } from '../change-view';
 	import type { Commit } from './detail-model';
@@ -20,7 +22,7 @@
 	/** a commit row may also carry its own diffstat and the change page it links to (the App page's "In this release" reuses this card) */
 	export type CardCommit = Commit & { add?: number | null; del?: number | null; href?: string | null };
 
-	let { commits, stat = null, checkText = null, title = 'Change', max = null, more = null, prTitle = null, omitAuthor = null, class: className = '' }: { commits: CardCommit[]; /** the card's title (default "Change") */ title?: string; /** cap the rows; the rest is `more` */ max?: number | null; /** the link that stands for the rows past `max` */ more?: { text: string; href: string } | null; /** change page `?opt=why`: the PR's title; a single commit that carries it draws as the short sha and its diffstat only (the title is the page's, the author the header's) */ prTitle?: string | null; /** change page `?opt=why`: an author the header already names; a commit by them does not repeat the face and name */ omitAuthor?: string | null; /** the range's size: additions / deletions when known, always the file count */ stat?: { add: number | null; del: number | null; files: number } | null; checkText?: string | null; class?: string } = $props();
+	let { commits, stat = null, checkText = null, checkRow = null, title = 'Change', max = null, more = null, prTitle = null, omitAuthor = null, class: className = '' }: { commits: CardCommit[]; /** the card's title (default "Change") */ title?: string; /** cap the rows; the rest is `more` */ max?: number | null; /** the link that stands for the rows past `max` */ more?: { text: string; href: string } | null; /** change page `?opt=why`: the PR's title; a single commit that carries it draws as the short sha and its diffstat only (the title is the page's, the author the header's) */ prTitle?: string | null; /** change page `?opt=why`: an author the header already names; a commit by them does not repeat the face and name */ omitAuthor?: string | null; /** the range's size: additions / deletions when known, always the file count */ stat?: { add: number | null; del: number | null; files: number } | null; checkText?: string | null; /** ?opt=better: the PR's checks as a row (a mark + a neutral word) instead of text in the rollup */ checkRow?: { text: string; state: 'done' | 'failed' | 'checking' | 'none' } | null; class?: string } = $props();
 	const HEX = /^[0-9a-f]{7,40}$/;
 	const lead = $derived(commits.length ? plural(commits.length, 'commit') : '');
 	const tail = $derived([stat ? plural(stat.files, 'file') : '', checkText ?? ''].filter(Boolean).join(' · '));
@@ -50,6 +52,12 @@
 		</li>
 		{/if}
 	{/each}
+	{#if checkRow}
+		<li class="flex min-h-12 items-center gap-3 px-4" data-check-row data-check-state={checkRow.state}>
+			<span class="flex h-5 w-4 shrink-0 items-center justify-center">{#if checkRow.state === 'done'}<BakeStatusIcon bakeStatus="Succeeded" size="small" />{:else if checkRow.state === 'failed'}<StatusMark state="failed" />{:else if checkRow.state === 'checking'}<StatusMark state="checking" />{/if}</span>
+			<span class="t-ui-sm text-fg-muted">{checkRow.text.charAt(0).toUpperCase() + checkRow.text.slice(1)}</span>
+		</li>
+	{/if}
 	</ul>
 	{#if more && max && commits.length > max}<a href={toHref(more.href)} class="nav-link t-ui-sm flex min-h-11 items-center border-t border-line-subtle px-4" data-commit-more>{more.text}</a>{/if}
 </Card>
