@@ -114,6 +114,7 @@
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import type { Snippet } from 'svelte';
 	import { storyAnatomy, type StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
+	import { page } from '$app/state';
 	import { formatOpens } from '$lib/api/schedules';
 	import { now as clockNow } from '$lib/stores/time';
 
@@ -202,6 +203,18 @@
 
 	const gates = $derived(showRules ? story.gates : []);
 
+	/* banner v2 (AD r3 M1/M2): Details = the refused banner's label/value rows: the rule id once (mono), then ONE next step; nothing the facts row says */
+	const v2Rows = $derived.by(() => {
+		try { if (page.url.searchParams.get('banner') !== 'v2') return undefined; } catch { return undefined; }
+		const ids = (story.gates ?? []).map((g) => g.id);
+		const res = (story.resolution ?? '').trim();
+		const until = /until then (?:the only way forward is )?(.+?)\.?$/i.exec(res)?.[1];
+		const next = until ? until.charAt(0).toUpperCase() + until.slice(1) : res.split(/(?<=\.)\s+/).pop()?.replace(/\.$/, '') ?? '';
+		return [
+			...(ids.length ? [{ key: 'rule', name: ids.length > 1 ? 'Rules' : 'Rule', text: ids.join(', '), textMono: true }] : []),
+			...(next ? [{ key: 'next', name: 'Next step', text: next }] : [])
+		];
+	});
 	const anatomy = $derived(storyAnatomy(story, { ...ctx, opens: ctx.opens ?? (story.clearsAt ? formatOpens(story.clearsAt, $clockNow) : null) }));
 
 	const hasSecondaryFact = $derived(!!secondaryFact);
@@ -317,15 +330,16 @@
 <AlertPanel
 	severity={story.severity === 'warning' ? 'pinned' : story.severity}
 	title={titleOverride ?? story.headline}
-	message={story.kindPending || hasSecondaryFact ? undefined : (story.line ?? story.consequence)}
-	messageBody={story.kindPending
+	message={v2Rows ? undefined : story.kindPending || hasSecondaryFact ? undefined : (story.line ?? story.consequence)}
+	messageBody={v2Rows ? undefined : story.kindPending
 		? consequencePending
 		: hasSecondaryFact
 			? consequenceWithSecondaryFact
 			: undefined}
-	footnote={gates.length === 0 ? story.resolution : undefined}
-	footnoteBody={gates.length === 0 ? undefined : gateBody}
-	footnoteCount={gates.length === 0 ? undefined : gates.length}
+	footnote={v2Rows ? undefined : gates.length === 0 ? story.resolution : undefined}
+	footnoteBody={v2Rows ? undefined : gates.length === 0 ? undefined : gateBody}
+	footnoteCount={v2Rows ? undefined : gates.length === 0 ? undefined : gates.length}
+	rows={v2Rows}
 	{icon}
 	{anatomy}
 	{actions}

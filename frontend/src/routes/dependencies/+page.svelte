@@ -557,7 +557,7 @@ import { heldHereGates } from '$lib/view-models/held';
 					footnote={lanes.oldestSince ? `Oldest hold ${ageOf(lanes.oldestSince, now)}, newest ${ageOf(lanes.newestSince, now)} ago. ${lanes.heldLinks} of ${lanes.totalLinks} links held.` : undefined}
 				>
 					{#snippet actions()}
-						<a class={page.url.searchParams.get('banner') === 'v2' ? 'btn btn-secondary btn-sm' : 'nav-link'} data-action="open-top" href={href(`/rollouts/${topBlocker.node.cluster}/${topBlocker.node.namespace}/${topBlocker.node.name}`)}>Open {topBlocker.node.name} ›</a>
+						<a class={page.url.searchParams.get('banner') === 'v2' ? 'btn btn-secondary btn-sm gap-1.5' : 'nav-link'} data-action="open-top" href={href(`/rollouts/${topBlocker.node.cluster}/${topBlocker.node.namespace}/${topBlocker.node.name}`)}>{#if page.url.searchParams.get('banner') === 'v2'}Open rollout<span aria-hidden="true" class="shrink-0">›</span>{:else}Open {topBlocker.node.name} ›{/if}</a>
 					{/snippet}
 				</AlertPanel>
 			</div>

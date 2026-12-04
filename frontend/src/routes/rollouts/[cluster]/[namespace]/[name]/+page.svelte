@@ -3370,7 +3370,7 @@
 					severity="critical"
 					title={readyBanner?.title ?? 'Deploy refused'}
 					line={readyShown ? readyLine(readyShown) : undefined}
-					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact) : undefined}
+					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact).filter((r) => !(v2Ready && (r.key === 'Since' || r.key === 'Controller'))) /* AD r3 M1: Details adds only new facts (the age is a token) and ONE next step */ : undefined}
 					secondary={copyFieldAct}
 					anatomy={v2Ready}
 					dataTour="ready-banner"

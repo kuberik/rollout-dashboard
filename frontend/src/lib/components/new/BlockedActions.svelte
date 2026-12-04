@@ -20,8 +20,8 @@
 </script>
 
 <a href={gatesHref} class="btn btn-secondary btn-sm gap-1.5" data-gates-link>
-	{v2 ? 'Open gates' : 'Gates'}
-	<ChevronRightOutline class="h-3 w-3" />
+	{#if v2}Open gates<span aria-hidden="true" class="shrink-0">›</span>{:else}Gates
+	<ChevronRightOutline class="h-3 w-3" />{/if}
 </a>
 {#if slotState === 'approve' && typeof ask === 'object' && ask}
 	<span in:fade={{ duration: 150 }}><ApproveButton target={ask as ApprovalTarget} class="btn btn-primary btn-sm" icon scope /></span>

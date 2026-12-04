@@ -55,6 +55,7 @@
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { measuredOf } from '$lib/view-models/health-failures';
 	import { failingNowAt } from '$lib/components/new/data';
+	import { page } from '$app/state';
 	import { heldAnatomy, holdOfCause, whereOfRows, withApps } from '../app/banner-kind';
 	import { whereWords } from './where-words';
 	import { tierRank } from '$lib/view-models/sites-waves';
@@ -130,6 +131,16 @@
 		const w = whereOfRows(regionsOf(f));
 		const a = bannerAnatomy({ kind: lead.row?.failure?.recovered || !(lead.row && failingNowAt(lead.row.href)) ? 'check-failed' : 'check-failing', app: appsOf(f)[0] ?? null, env: w.tiers[0] ?? null, place: w.place, check: check?.name ?? null, measured: lead.row?.failure?.recovered ? null : measuredOf(fb?.observations?.[0]), result: lead.row?.failure?.recovered ? null : (check?.message ?? null), version: lead.build, age: ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) });
 		return withApps(a, appsOf(f), w.tiers);
+	});
+	/* banner v2 (AD r3 B1): the most severe kind on the page leads. A place whose CURRENT deploy (a newer build) fails makes the header
+	   chip read Failing, so the v2 banner states that failure, not the approval wait behind it; no action for another build's failure but Open rollout */
+	const v2Page = $derived.by(() => { try { return page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
+	const newerFail = $derived(v2Page && st.kind !== 'failed' && where?.key === 'failed' ? (places.find((p) => p.newerFails && p.tabRow) ?? null) : null);
+	const newerFailAnat = $derived.by(() => {
+		const r = newerFail?.tabRow;
+		if (!newerFail || !r) return undefined;
+		const w = whereOfRows(regionsOf([newerFail]));
+		return bannerAnatomy({ kind: r.failure?.recovered || !failingNowAt(r.href) ? 'check-failed' : 'check-failing', env: w.tiers[0] ?? null, place: w.place, check: r.failure?.check ?? null, age: ago(r.failure?.since ?? r.since) });
 	});
 	const heldAnat = $derived.by(() => {
 		if (st.kind !== 'waiting' && st.kind !== 'held') return undefined;
@@ -238,7 +249,9 @@
 	</PageHeader>
 
 	<div class="mt-6 max-sm:mt-4 empty:hidden" data-statement>
-		{#if st.kind === 'failed' && check}
+		{#if newerFail && newerFailAnat}
+			<StatementBanner anatomy={newerFailAnat} severity="failed" title={newerFail.label} secondary={[{ label: 'Open rollout', href: newerFail.href, key: 'open-rollout' }]} />
+		{:else if st.kind === 'failed' && check}
 			<!-- changedetail-9 CE8: the tab's set and order for a failed deploy: [Retry] [Roll back] + the quiet "Open rollout ›"; r34 S1a: the shared StatementBanner owns the shell and the phone action row -->
 			<StatementBanner anatomy={failAnatomy} severity="failed" title={failTitle} {check} observations={fb?.observations} message={fb?.message} footnoteLabel={fb?.ev ? 'Details' : undefined} footnoteBody={fb?.ev ? failDetails : undefined} recovered={!!lead?.row?.failure?.recovered}
 				primary={failApps > 1 ? undefined : failActs.primary?.key === 'rollback' && back ? (failActs.primary.disabled ? failActs.primary : { ...failActs.primary, title: `Roll back to ${back}` }) : failActs.primary}

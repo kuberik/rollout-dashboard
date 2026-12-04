@@ -66,6 +66,8 @@
 		open?: boolean;
 		/** banner v2 (`?banner=v2`): the kind's anatomy, passed to the shell */
 		anatomy?: import('$lib/view-models/banner-anatomy').BannerAnatomy;
+		/** banner v2: Details as label/value rows (the refused banner's record), passed to the shell */
+		rows?: import('$lib/view-models/detail-rows').DetailRow[];
 	}
 
 	// actionBar, follow and compact are accepted from old callers and deliberately ignored
@@ -135,4 +137,5 @@
 	class={p.class ?? 'mb-4'}
 	dataTour={p.dataTour}
 	anatomy={p.anatomy}
+	rows={p.rows}
 />

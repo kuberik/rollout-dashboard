@@ -178,7 +178,15 @@
 	const detailsLabel = $derived(shown.detailsLabel ?? 'Details');
 	/* v2: the sentence the facts row replaced is not deleted: it opens under Details */
 	const lineParts = $derived((shown.line ?? '').split('`').map((text, i) => ({ text, code: i % 2 === 1 })).filter((p) => p.text));
-	const hasDetails = $derived(rows.length > 0 || !!detailsBody || (!!anat && (!!shown.line || !!shown.body)));
+	/* v2 (AD r3 M1): Details adds only new facts: the sentence the facts row replaced stays out of Details when the row already says it */
+	const wordsOf = (t: string) => t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+	const lineRepeats = $derived.by(() => {
+		if (!anat || !shown.line) return false;
+		const have = new Set(wordsOf(anat.facts.map((f) => f.values.map((v) => (v.as === 'move' ? `${v.from} ${v.to}` : v.as === 'people' ? v.names.join(' ') : v.as === 'env' ? (v.label ?? v.tier) : v.text)).join(' ')).join(' ')));
+		const ws = wordsOf(shown.line.replace(/`/g, ''));
+		return ws.length > 0 && ws.filter((w) => have.has(w)).length / ws.length >= 0.7;
+	});
+	const hasDetails = $derived(rows.length > 0 || !!detailsBody || (!!anat && ((!!shown.line && !lineRepeats) || !!shown.body)));
 	const hasTag = $derived(rows.some((r) => r.tag));
 	const plain = (a?: Act): Act | undefined => (a && v2 && a.after ? { ...a, after: false } : a); /* v2 (AD r2 D9): the primary is always last */ // icons only where one genuinely fits: the caller decides (Roll back, Approve, Retry, Copy); links keep their trailing chevron
 	const primaryIn = $derived(plain(shown.primary));
@@ -249,7 +257,7 @@
 												{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old bn-fval bn-mono" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip bn-fval bn-mono text-fg">{v.to}</span>
 												{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fval bn-name text-fg">{n}</span>{/each}
 												{:else if v.text === '→'}<ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="then" />
-												{:else}<span class="bn-fval text-fg-muted tabular-nums" class:bn-mono={v.mono}>{v.text}</span>{/if}
+												{:else}<span class="bn-fval tabular-nums {v.mono ? 'text-fg' : 'text-fg-muted'}" class:bn-mono={v.mono}>{v.text}</span>{/if}
 											{/each}
 										</dd>
 									</div>
@@ -299,13 +307,13 @@
 												<span class="bn-name min-w-0 truncate text-fg {r.mono ? 't-code' : ''}" title={r.name}>{r.name}</span>
 											{/if}
 											{#if hasTag}<span class="bn-tag t-ui-sm whitespace-nowrap {r.tone === 'danger' ? 'text-fg' : 'text-fg-muted'}">{r.tag ?? ''}</span>{/if}
-											<span class="bn-text min-w-0 text-fg-muted [overflow-wrap:anywhere]">{r.text ?? ''}</span>
+											<span class="bn-text min-w-0 [overflow-wrap:anywhere] {r.textMono ? 't-code text-fg' : 'text-fg-muted'}">{r.text ?? ''}</span>
 										</li>
 									{/each}
 								</ul>
 							{/if}
 							{#if detailsBody}<div class="bn-body min-w-0 t-body text-fg-muted">{@render detailsBody()}</div>{/if}
-							{#if anat && (shown.line || shown.body)}<div class="bn-body min-w-0 t-body text-fg-muted [overflow-wrap:anywhere]" data-banner-line>{#if shown.body}{@render shown.body()}{:else}{#each lineParts as p, i (i)}{#if p.code}<span class="t-code text-fg">{p.text}</span>{:else}{p.text}{/if}{/each}{/if}</div>{/if}
+							{#if anat && ((shown.line && !lineRepeats) || shown.body)}<div class="bn-body min-w-0 t-body text-fg-muted [overflow-wrap:anywhere]" data-banner-line>{#if shown.body}{@render shown.body()}{:else}{#each lineParts as p, i (i)}{#if p.code}<span class="t-code text-fg">{p.text}</span>{:else}{p.text}{/if}{/each}{/if}</div>{/if}
 						</div>
 					{/if}
 					{#if hasActions}
@@ -823,11 +831,17 @@
 			order: 2;
 		}
 		.bn-facts {
-			column-gap: 12px;
+			column-gap: 8px; /* AD r3 N3: the film's rollback line ([2.4.0] → [2.3.0] cart-smoke-test failed) holds one row at 390 */
 			row-gap: 4px;
 		}
 		.bn-fact {
 			gap: 6px;
+		}
+		.bn-fv {
+			gap: 4px;
+		}
+		.bn-fchip {
+			padding: 1px 4px;
 		}
 	}
 	@container (min-width: 640px) {
