@@ -29,7 +29,7 @@
 	import { hueInk } from '$lib/view-models/state-tone';
 	import Card from '$lib/components/Card.svelte';
 	import FailureDetails from '$lib/components/FailureDetails.svelte';
-	import { stagesOf } from '../stages/stages-model';
+	import { stagesOf, prodTally } from '../stages/stages-model';
 	import { approveAct } from '../approvals.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import StatementBanner from '$lib/components/StatementBanner.svelte';
@@ -97,11 +97,7 @@
 	/* the action track exists only when a row SHOWS an action: the open lead's lives in the statement, a folded row's is its first row's (ages end at one x, CF6) */
 	const leadOpen = $derived(st.kind === 'failed' || st.kind === 'waiting' || st.kind === 'held');
 	const reserve = $derived(rows.some((r, i) => (i > 0 || !leadOpen) && !!r.p.row && !!rowAction(r.p.row)));
-	/* CE5: people with roles. The commit in focus names its author; the change's author merged it. A build's "Release commit" is no person's PR. */
-	const commitBy = $derived(cm.commits[0] && !/^Release commit for build/.test(cm.commits[0].title) ? cm.commits[0].author : null);
-	const mergedBy = $derived(!mine && !!commitBy && !!c.author && commitBy !== c.author);
-	const people = $derived(mine ? 'yours' : commitBy && c.author && commitBy !== c.author ? `by ${commitBy} · merged by ${c.author}` : c.author ? `by ${c.author}` : '');
-	const byWho = $derived(mine ? null : commitBy && c.author && commitBy !== c.author ? commitBy : (c.author ?? null));
+	/* CE5 / truth 2026-12-04: the header's person is the PR's own author (c.author) in every version; "merged by" is History's merge record (mergeWho below) */
 	const back = $derived(rollbackTo(st.kind === 'failed' ? lead : null));
 	const backHref = $derived(lead?.row?.action?.kind === 'rollback' ? actionHref(lead.row.action) : lead ? `${lead.href}?action=rollback` : null);
 	/* a check line that says "passing" while the change fails in production would be a lie: only the link survives a failure */
@@ -112,8 +108,9 @@
 	const stg = $derived(stagesOf({ kind: 'change', change: c }, scenario));
 	const reach = $derived(stg.rollup);
 	/* production counts a FINISHED deploy (checking / deploying has not reached it yet) */
-	const prodPl = $derived(stg.lanes.flatMap((l) => l.cells.flatMap((x) => x?.places ?? [])).filter((p) => p.tier === 'prod' && p.state !== 'notaffected' && p.state !== 'replaced'));
-	const prodDone = $derived(prodPl.filter((p) => p.state === 'deployed').length);
+	/* ONE production tally (stages-model prodTally) for every version: the places, and the strip's marks (one per wave) so "0 of 5" beside 3 marks says "3 waves" */
+	const prod = $derived(prodTally(stg));
+	const prodText = $derived(`${prod.n} of ${prod.of}${!multiApp && prod.marks > 1 && prod.marks !== prod.of ? ` · ${prod.marks} waves` : ''}`);
 	const carrying = $derived(new Set(places.filter((p) => p.kind === 'running' || p.kind === 'failed').map((p) => p.current).filter(Boolean)).size);
 	/* change-page-why: the focal card's model and the four milestones (where-model.ts); the header chip is the change's ONE key over every place it touches */
 	const where = $derived(wb ? whereOf(c, scenario) : null);
@@ -157,15 +154,15 @@
 	const shownAges = $derived(!why || !where ? [] : [bannerAge, ...where.apps.map((a) => (a.age !== bannerAge ? a.age : ''))].filter(Boolean));
 	/* r5 (R4A-6, binding): the header's +/- is the PR's own diffstat (GitHub's pulls/{n}), else the lead deploy's range */
 	/* r5 T1: ONE source each, never a value that flips after load: the +/- is the PR's own diffstat for a PR (absent until GitHub answers, never the deploy range's first) and the commit's range for a bare commit */
-	const whyStat = $derived(!wb ? null : c.prHref ? statOf(c, scenario) : head.stat?.add != null ? { add: head.stat.add, del: head.stat.del ?? 0, files: head.stat.files } : null);
+	const whyStat = $derived(c.prHref ? statOf(c, scenario) : head.stat?.add != null ? { add: head.stat.add, del: head.stat.del ?? 0, files: head.stat.files } : null);
 	/* r5 T1 (truth): the header's person is the change's author as the PR / changes record names it (c.author: loaded with the page, the same name /changes
 	   and GitHub print). The commit-range author arrives ~1s later from another source and differed (#103: paul-stevens, then sam-oliver), so it is not used here */
-	const whyBy = $derived(wb ? (mine ? null : (c.author ?? null)) : null);
+	const whyBy = $derived(mine ? null : (c.author ?? null));
 	/* r5 (R4B-3, binding): the title never breaks inside a hyphenated name (platform-telemetry): a non-breaking hyphen, and text-wrap: pretty */
 	const whyTitleText = $derived(why ? c.title.replace(/(\w)-(?=\w)/g, '$1\u2011') : c.title);
 	/* ?opt=better: ONE merge record: History's Merged row (spineOf) names who merged; the header says "merged by" only when it is not the author it names */
-	const mergeWho = $derived(better ? (events.find((e) => e.kind === 'merged')?.who ?? null) : null);
-	const mergedByB = $derived(better && !mine && mergeWho && mergeWho !== 'Automatic' && c.author && mergeWho !== c.author ? mergeWho : null);
+	const mergeWho = $derived(!why ? (events.find((e) => e.kind === 'merged')?.who ?? null) : null);
+	const mergedByB = $derived(!why && !mine && mergeWho && mergeWho !== 'Automatic' && c.author && mergeWho !== c.author ? mergeWho : null);
 	const prRef = $derived(prRefOf(c));
 	const checkRow = $derived(better && checks?.text ? { text: checks.text, state: checkRowOf(checks.text) } : null);
 	/* ?opt=better Summary: the strip's own model (whereOf); partial production ("2 of 4 apps") when some apps, not all, run it in production */
@@ -203,7 +200,7 @@
 			<div class="flex min-w-0 flex-col gap-1" data-meta-block>
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
 					{#if !why}<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/if}
-					{#if mine}<span class={why ? 'text-fg-muted' : ''} data-people>yours</span>{:else if (wb ? whyBy : byWho)}{@const who = (wb ? whyBy : byWho)!}<span class="inline-flex min-w-0 items-center gap-2 {wb ? 'text-fg-muted' : ''}" data-people data-people-name={who}><Avatar name={who} src={avatarSrc(who)} size={24} /><span class="min-w-0 truncate">{who}{#if mergedByB}<span class="text-fg-subtle" data-merged-by>{' '}(merged by {mergedByB})</span>{:else if mergedBy && !wb}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
+					{#if mine}<span class={why ? 'text-fg-muted' : ''} data-people>yours</span>{:else if whyBy}{@const who = whyBy}<span class="inline-flex min-w-0 items-center gap-2 {wb ? 'text-fg-muted' : ''}" data-people data-people-name={who}><Avatar name={who} src={avatarSrc(who)} size={24} /><span class="min-w-0 truncate">{who}{#if mergedByB}<span class="text-fg-subtle {better ? '' : 'max-sm:hidden'}" data-merged-by>{' '}(merged by {mergedByB})</span>{/if}</span></span>{/if}
 					{#if !why && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{:else if why && whyId}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-head-build>{whyId}</span>{/if}
 						{#if why && whyStat}<span class="t-code-sm whitespace-nowrap text-fg-subtle" data-diff-stat>+{whyStat.add} −{whyStat.del}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
 				</div></div>
@@ -266,13 +263,13 @@
 		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="What holds this change and what happened to it">
 			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
 			     its file count and the checks line live (da72c4d5b dropped them with the card) -->
-			{#if cm.commits.length > 0}{#if better}<ChangeCard commits={cm.commits} stat={whyStat} prTitle={c.title} omitAuthor={c.author} {checkRow} class="cd-change" />{:else}<ChangeCard commits={cm.commits} stat={head.stat} checkText={checkText} class="cd-change" />{/if}{/if}
+			{#if cm.commits.length > 0}{#if better}<ChangeCard commits={cm.commits} stat={whyStat} prTitle={c.title} omitAuthor={c.author} {checkRow} class="cd-change" />{:else}<ChangeCard commits={cm.commits} stat={whyStat} checkText={checkText} class="cd-change" />{/if}{/if}
 			{#if showHold}<HoldingCard {holds} class="cd-hold" />{/if}
 			<Card icon={ChartLineUpOutline} title="Summary" verdict={`${ago(c.mergedAt)} since ${c.prNumber != null ? 'merge' : 'commit'}`} padded={false} class="cd-summary">
 				{#if better && where}
 				<dl class="divide-y divide-line-subtle" data-summary-better>
 					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-places><dt class="t-meta text-fg-subtle">Places running it</dt><dd class="t-ui tabular-nums text-fg">{where.counts.run} of {where.counts.of}{#if where.counts.held}{' · '}{where.counts.held} held{/if}{#if where.counts.failing}{' · '}{where.counts.failing} failing{/if}</dd></div>
-					{#if where.counts.prod.of > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Production places deployed' : 'Production regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{where.counts.prod.n} of {where.counts.prod.of}</dd></div>{/if}
+					{#if prod.of > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Production places deployed' : 'Production regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{prodText}</dd></div>{/if}
 					{#if carrying}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-builds><dt class="t-meta text-fg-subtle">Builds carrying it</dt><dd class="t-ui tabular-nums text-fg">{carrying}</dd></div>{/if}
 					<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">{c.prNumber != null ? 'Merge' : 'Commit'} to first deploy</dt><dd class="t-ui tabular-nums text-right text-fg">{#if how.toFirst}{how.toFirst}{:else}<span class="t-meta text-fg-subtle" data-pending>not deployed yet</span>{/if}</dd></div>
 					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-toprod><dt class="t-meta text-fg-subtle">{c.prNumber != null ? 'Merge' : 'Commit'} to production</dt><dd class="t-ui tabular-nums text-right text-fg">{#if how.toProd || prodPartial}{[...(how.toProd ?? []).map((x) => x.text), ...(prodPartial ? [prodPartial] : [])].join(' · ')}{:else}<span class="t-meta text-fg-subtle" data-pending>{noReleases ? `won't reach production: ${noReleases.label.toLowerCase()}` : 'not in production yet'}</span>{/if}</dd></div>
@@ -283,7 +280,7 @@
 					<!-- AD r5 (4), only with ?opt=lean until Luka OKs it: places running it / production deployed are the strip's own counts -->
 					{#if !lean}
 					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-places><dt class="t-meta text-fg-subtle">Places running it</dt><dd class="t-ui tabular-nums">{#each reach.parts as part, i (part.text)}{#if i > 0}<span class="text-fg-subtle">{" · "}</span>{/if}<span class={hueInk(summaryInk(part.ink))}>{i === 0 ? (part.short ?? part.text) : part.text}</span>{/each}</dd></div>
-					{#if prodPl.length > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Production places deployed' : 'Production regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{prodDone} of {prodPl.length}</dd></div>{/if}
+					{#if prod.of > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Production places deployed' : 'Production regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{prodText}</dd></div>{/if}
 					{/if}
 					{#if carrying}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-builds><dt class="t-meta text-fg-subtle">Builds carrying it</dt><dd class="t-ui tabular-nums text-fg">{carrying}</dd></div>{/if}
 					{#each [{ k: `${c.prNumber != null ? 'Merge' : 'Commit'} to first deploy`, v: how.toFirst ?? 'not deployed yet', parts: null }, { k: `${c.prNumber != null ? 'Merge' : 'Commit'} to production`, v: noReleases && !how.toProd ? `won't reach production: ${noReleases.label.toLowerCase()}` : 'not in production yet', parts: how.toProd }, ...(how.failed ? [{ k: 'Failed deploys', v: String(how.failed), parts: null }] : [])] as row (row.k)}

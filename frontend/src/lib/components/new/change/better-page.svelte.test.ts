@@ -9,6 +9,7 @@ import { installLiveSource, type FleetSource } from '$lib/components/home/sketch
 import { findChange, statOf, spineOf, classified } from './detail-model';
 import { whereOf } from './where-model';
 import { prRefOf } from './pr-ref';
+import { stagesOf, prodTally } from '../stages/stages-model';
 import ChangeDetail from './ChangeDetail.svelte';
 
 let gh: { changes: { repo: string; htmlUrl: string; title?: string }[] };
@@ -99,7 +100,7 @@ describe('?opt=better', () => {
 			expect(w.counts.prod.of, k).toBe(prodOf);
 			const { container, unmount } = draw(k, 'better');
 			const prod = container.querySelector('[data-summary-prod] dd')?.textContent?.trim();
-			if (prodOf > 1) expect(prod, k).toBe(`${w.counts.prod.n} of ${prodOf}`);
+			if (prodOf > 1) expect(prod, k).toMatch(new RegExp(`^${w.counts.prod.n} of ${prodOf}( · \\d+ waves)?$`));
 			const places = container.querySelector('[data-summary-places] dd')!.textContent!;
 			expect(places, k).toContain(`${w.counts.run} of ${w.counts.of}`);
 			/* a single-app change: the strip's rollup is the same pair */
@@ -126,5 +127,43 @@ describe('?opt=better', () => {
 		expect(draw('held', 'better').container.querySelector('[data-layout="aside-fluid"]')).not.toBeNull();
 		expect(draw('held', 'default').container.querySelector('[data-history-compact]')).toBeNull();
 		expect(draw('held', 'why').container.querySelector('[data-where-bare]')).toBeNull();
+	});
+});
+
+describe('truth (2026-12-04): one production tally, the PR\'s own author and diffstat', () => {
+	it('the Summary\'s production count is the strip\'s model: n / of agree with whereOf, and the strip\'s wave marks are named when they differ ("0 of 5 · 3 waves")', () => {
+		for (const k of Object.keys(CASES)) {
+			const c = chg(k);
+			const t = prodTally(stagesOf({ kind: 'change', change: c }, 'incident'));
+			expect({ n: t.n, of: t.of }, k).toEqual(whereOf(c, 'incident').counts.prod);
+		}
+		const held = prodTally(stagesOf({ kind: 'change', change: chg('held') }, 'incident'));
+		expect(held).toEqual({ n: 0, of: 5, marks: 3 });
+		for (const mode of ['default', 'better'] as const) {
+			const r = draw('held', mode);
+			expect(r.container.querySelector('[data-summary-prod] dd')!.textContent!.trim(), mode).toBe('0 of 5 · 3 waves');
+			if (mode === 'default') expect(r.container.querySelectorAll('[data-stage-row^="checkout-api|prod|wave"]').length).toBe(held.marks);
+			r.unmount();
+		}
+	});
+	it('every version names the PR\'s author (c.author), never the deploy range\'s; the range\'s own commit is by the same person', () => {
+		const c = chg('held');
+		expect(c.author).toBe('paul-stevens');
+		for (const mode of ['default', 'why', 'better'] as const) {
+			const r = draw('held', mode);
+			expect(r.container.querySelector('[data-people]')!.getAttribute('data-people-name'), mode).toBe('paul-stevens');
+			expect(r.container.textContent, mode).not.toContain('sam-oliver');
+			r.unmount();
+		}
+	});
+	it('the PR fixture pins #108\'s diffstat (seeded by its merge commit, so a PR renumbering cannot move it): +24 −6, 1 file', () => {
+		const c = chg('held');
+		const n = c.prNumber;
+		const pull = JSON.parse(respond('GET', `/api/github/pulls/exampleco/checkout-api/${n}`).body!);
+		expect({ add: pull.additions, del: pull.deletions, files: pull.changedFiles, author: pull.author }).toEqual({ add: 24, del: 6, files: 1, author: 'paul-stevens' });
+		installLiveSource(null);
+		try { expect(statOf(c, 'incident')).toEqual({ add: 24, del: 6, files: 1 }); } finally {
+			installLiveSource({ rollouts: JSON.parse(respond('GET', '/api/rollouts').body!).rollouts.items, environments: JSON.parse(respond('GET', '/api/rollouts').body!).environments.items, rolloutDependencies: JSON.parse(respond('GET', '/api/rollouts').body!).rolloutDependencies, kustomizations: [], kruiseRollouts: [], changes: gh.changes, changesState: 'ok', healthChecks: null, github: { configured: true, connected: true, login: 'danielreed' }, me: 'danielreed', now: new Date() } as unknown as FleetSource);
+		}
 	});
 });
