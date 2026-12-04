@@ -28,12 +28,20 @@
 		const vw = document.body.clientWidth || document.documentElement.clientWidth;
 		const m = vw < 640 ? 16 : 8;
 		const vh = document.documentElement.clientHeight;
-		const w = panel.offsetWidth, h = panel.offsetHeight;
+		/* wavemark AD r3 (N2): a 12-site panel ran 131px past the fold on a phone, under the tab bar. The panel never extends past the viewport
+		   (less the phone tab bar): it caps its height there and scrolls inside. */
+		const bar = document.querySelector<HTMLElement>('nav.safe-area-bottom.fixed');
+		const floor = vh - 8 - (bar && getComputedStyle(bar).display !== 'none' ? bar.offsetHeight : 0);
+		panel.style.maxHeight = '';
+		const w = panel.offsetWidth, full = panel.offsetHeight;
 		const left = Math.min(Math.max(m, r.left), Math.max(m, vw - w - m));
 		const below = r.bottom + 6;
-		const top = below + h > vh - 8 && r.top - h - 6 > 8 ? r.top - h - 6 : below;
+		const above = r.top - 6 - 8;
+		const fitsBelow = below + full <= floor;
+		const top = fitsBelow || above < full ? below : r.top - full - 6;
 		panel.style.left = `${left}px`;
 		panel.style.top = `${top}px`;
+		if (top === below && !fitsBelow) panel.style.maxHeight = `${Math.max(160, floor - below)}px`;
 	}
 	function close(refocus = false) {
 		open = false;
@@ -103,6 +111,8 @@
 		border-radius: 8px;
 		background-color: var(--k-surface);
 		box-shadow: var(--k-shadow-overlay);
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 	.sp-head {
 		display: flex;
