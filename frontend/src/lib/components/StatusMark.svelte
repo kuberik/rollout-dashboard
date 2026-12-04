@@ -111,7 +111,7 @@
 			<path d={piePath} class="sm-pm-pie" />
 		</svg>
 	{:else if ring}
-		<span class="inline-flex h-4 w-4 items-center justify-center rounded-full {recoveredMark ? 'ring-[1.5px]' : 'ring-1'} ring-inset {ring}">
+		<span class="inline-flex h-4 w-4 items-center justify-center rounded-full {recoveredMark ? 'ring-[1.5px]' : 'ring-1'} ring-inset {ring}" data-sm-ring={resolved ? 'resolved' : recoveredMark ? 'recovered' : state}>
 			{#if state === 'held' || state === 'paused'}
 				<!-- Held and paused, a thin pause at the "!"'s optical weight (AD held v3): bars
 				     ~8px of the 16px circle, 3px apart, 1.5px stroke. -->
