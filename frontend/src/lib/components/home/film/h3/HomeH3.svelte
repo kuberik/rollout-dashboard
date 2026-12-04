@@ -31,7 +31,7 @@
 	{#if opt === 'h3a'}
 		<NowMoving {hs} {F} />
 		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="what happens next beside the Fleet: different content, both fluid">
-			<div class="h3-main"><UpNext {hs} {F} /></div>
+			<div class="h3-main"><YourChanges {F} calmPrefix={!F.needs.length} /><UpNext {hs} {F} /></div>
 			<aside class="h3-side" aria-label="Fleet"><FleetStates {hs} {F} /></aside>
 		</div>
 	{:else if opt === 'h3b'}
@@ -44,7 +44,7 @@
 		<EnvPulse />
 		<!-- r3 (AD r2: busy; Home stopped naming failing apps): the Delivery pulse cards repeated the chart's bars, so the Fleet (h2b's) sits beside Up next -->
 		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="what happens next beside the Fleet: different content, both fluid">
-			<div class="h3-main"><UpNext {hs} {F} /></div>
+			<div class="h3-main"><YourChanges {F} calmPrefix={!F.needs.length} /><UpNext {hs} {F} /></div>
 			<aside class="h3-side" aria-label="Fleet"><FleetStates {hs} {F} /></aside>
 		</div>
 	{/if}
@@ -55,6 +55,8 @@
 	.h3-split { display: flex; flex-direction: column; gap: 16px; }
 	/* cards take their own height (SPEC-R2 D5): no stretch; YourChanges (h3b) keeps its own `fill` */
 	.h3-main, .h3-side { min-width: 0; display: flex; flex-direction: column; }
+	/* r3 (FILM-BAR "too minimal", 2026-12-04): h2b's Your changes stays; Up next stacks under it */
+	.h3-main { gap: 16px; }
 	@media (min-width: 1024px) {
 		.h3-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
 	}
