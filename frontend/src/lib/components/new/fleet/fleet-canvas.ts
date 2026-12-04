@@ -53,7 +53,7 @@ export type CanvasLayout = {
 	rollup: { clusters: number; attention: number };
 };
 
-export const G = { pad: 24, padL: 36, gap: 24, minCol: 148, maxCol: 260, nodeH: 76, nodeGap: 16, callH: 24, callGap: 12, hubH: 76, maxPerCol: 5 } as const;
+export const G = { pad: 24, padL: 24, gap: 24, minCol: 148, maxCol: 260, nodeH: 76, nodeGap: 16, callH: 24, callGap: 12, hubH: 76, maxPerCol: 5 } as const;
 
 const TIERS = ['dev', 'test', 'staging', 'prod'];
 const GROUPS = ['EMEA', 'Americas', 'APAC'] as const;

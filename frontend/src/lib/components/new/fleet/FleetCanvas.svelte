@@ -30,7 +30,7 @@
 </script>
 
 <Card icon={ServerOutline} title="Clusters" padded={false} smooth={false}>
-	{#snippet rollup()}<span class="t-card-rollup flex items-baseline gap-1 whitespace-nowrap tabular-nums text-fg-muted" data-fleet-rollup><span class="text-fg">{fleet.clusters.length}</span> clusters{#if L?.rollup.attention}<span class="text-fg-disabled" aria-hidden="true">·</span><span class="text-fg">{L.rollup.attention}</span> need attention{/if}</span>{/snippet}
+	{#snippet rollup()}<span class="t-card-rollup flex items-baseline gap-1 whitespace-nowrap tabular-nums text-fg-muted" data-fleet-rollup><span class="text-fg">{fleet.clusters.length}</span> clusters<span class="text-fg-disabled" aria-hidden="true">·</span><span class="text-fg">{fleet.envs.length}</span> environments</span>{/snippet}
 	<div class="canvas-dots fc-canvas" bind:clientWidth={w} data-layout="canvas" data-fleet-canvas>
 		{#if L}
 			<div class="fc-stage" style:height="{L.height}px" style:width="{L.width}px">
@@ -70,7 +70,7 @@
 
 <!-- NEEDS A PERSON: the answer without reading the map. One row per cluster problem fixed on the machine (cluster · cause · detail), worst first. -->
 <Card icon={ExclamationCircleOutline} title="Needs attention" padded={false} smooth={false} class="mt-4">
-	{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-fleet-attention-rollup>{rows.length ? `${rows.length} cluster problem${rows.length === 1 ? '' : 's'}` : 'None'}</span>{/snippet}
+	{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-fleet-attention-rollup>{rows.length ? `${rows.length} to fix` : 'None'}</span>{/snippet}
 	{#if rows.length}
 		<ul class="fc-list" data-fleet-attention>
 			{#each rows as r (r.name + r.cause)}
