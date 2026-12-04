@@ -86,9 +86,7 @@ export function capRows<T>(rows: readonly T[], batches = 0, cap = STOP_CAP): { s
 }
 export const capLanded = <T,>(rows: readonly T[], batches = 0) => capRows(rows, batches, LANDED_CAP);
 
-/** the rollup: the unit is the change; the people behind the others' changes follow */
-export function changesRollup(P: Pick<ScopePlumb, 'total' | 'people'>): string[] {
-	const out = [`${P.total} ${P.total === 1 ? 'change' : 'changes'}`];
-	if (P.people) out.push(`${P.people} ${P.people === 1 ? 'person' : 'people'}`);
-	return out;
+/** the rollup: the unit is the change, and only the change (no people count: no ownership framing, Luka 2026-12-04) */
+export function changesRollup(P: Pick<ScopePlumb, 'total'>): string[] {
+	return [`${P.total} ${P.total === 1 ? 'change' : 'changes'}`];
 }

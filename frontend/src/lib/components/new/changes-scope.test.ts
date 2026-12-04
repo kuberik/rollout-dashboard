@@ -35,6 +35,6 @@ it('bounded per stop, folds open whole batches', () => {
 	expect(capRows(rows, 9).more).toBe(0);
 });
 it('the rollup names the unit', () => {
-	expect(changesRollup({ total: 1, people: 0 })).toEqual(['1 change']);
-	expect(changesRollup({ total: 7, people: 3 })).toEqual(['7 changes', '3 people']);
+	expect(changesRollup({ total: 1 })).toEqual(['1 change']);
+	expect(changesRollup({ total: 7 })).toEqual(['7 changes']);
 });
