@@ -63,7 +63,7 @@
 			{#if c.role === 'hub'}<span class="t-label shrink-0 text-fg-subtle">Hub</span>{/if}
 		</a>
 		<div class="fm-state"><span class="t-ui-sm text-fg-muted">{stateWord(c)}{#if down && seen} · last seen {seen}{/if}</span></div>
-		<a href={href(c.rolloutsHref)} class="fm-row2 t-meta hover:bg-hover text-fg-muted">{c.places} {c.places === 1 ? 'place' : 'places'} · {c.apps} {c.apps === 1 ? 'app' : 'apps'}{#if c.regions.length && !big} · {c.regions.length} {c.regions.length === 1 ? 'region' : 'regions'}{/if}</a>
+		<a href={href(c.rolloutsHref)} class="fm-row2 t-meta hover:bg-hover text-fg-muted"><span>{c.places} {c.places === 1 ? 'place' : 'places'} · {c.apps} {c.apps === 1 ? 'app' : 'apps'}{#if c.regions.length && !big} · {c.regions.length} {c.regions.length === 1 ? 'region' : 'regions'}{/if}</span></a>
 		{#if big && c.regions.length > 1}
 			<ul class="fm-regions" aria-label="Regions of {c.name}">
 				{#each f.shown as r (r)}<li class="t-meta text-fg-muted fm-region">{r}</li>{/each}
