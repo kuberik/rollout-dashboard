@@ -307,7 +307,7 @@
 												<span class="bn-name min-w-0 truncate text-fg {r.mono ? 't-code' : ''}" title={r.name}>{r.name}</span>
 											{/if}
 											{#if hasTag}<span class="bn-tag t-ui-sm whitespace-nowrap {r.tone === 'danger' ? 'text-fg' : 'text-fg-muted'}">{r.tag ?? ''}</span>{/if}
-											<span class="bn-text min-w-0 [overflow-wrap:anywhere] {r.textMono ? 't-code text-fg' : 'text-fg-muted'}">{r.text ?? ''}</span>
+											<span class="bn-text min-w-0 [overflow-wrap:anywhere] {r.textMono ? 'bn-text--mono text-fg' : 'text-fg-muted'}">{r.text ?? ''}</span>
 										</li>
 									{/each}
 								</ul>
@@ -543,6 +543,10 @@
 		grid-column: 1 / -1;
 		padding: 0 16px 12px 48px;
 		order: 5;
+	}
+	/* a rule id in Details: mono 13, the facts row's id size (AD r4 nit) */
+	.bn-text--mono {
+		font: 400 13px/20px var(--font-mono);
 	}
 	.bn-panel[hidden] {
 		display: none;

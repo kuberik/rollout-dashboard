@@ -209,7 +209,7 @@
 		const ids = (story.gates ?? []).map((g) => g.id);
 		const res = (story.resolution ?? '').trim();
 		const until = /until then (?:the only way forward is )?(.+?)\.?$/i.exec(res)?.[1];
-		const next = until ? until.charAt(0).toUpperCase() + until.slice(1) : res.split(/(?<=\.)\s+/).pop()?.replace(/\.$/, '') ?? '';
+		const next = until && /hand-started deploy/i.test(until) ? 'Deploy by hand to bypass the check' : until ? until.charAt(0).toUpperCase() + until.slice(1) : res.split(/(?<=\.)\s+/).pop()?.replace(/\.$/, '') ?? '';
 		return [
 			...(ids.length ? [{ key: 'rule', name: ids.length > 1 ? 'Rules' : 'Rule', text: ids.join(', '), textMono: true }] : []),
 			...(next ? [{ key: 'next', name: 'Next step', text: next }] : [])
