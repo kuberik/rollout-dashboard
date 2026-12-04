@@ -78,7 +78,7 @@
 	$effect.pre(() => {
 		const o = page.url.searchParams.get('open');
 		if (!o) return;
-		for (const s of P.stops) for (const r of s.rows) if ((r.key === o || `${r.repo} ${r.ref}` === o) && opened[r.key] === undefined) opened[r.key] = true;
+		for (const r of [...P.stops.flatMap((s) => s.rows), ...P.rest]) if ((r.key === o || `${r.repo} ${r.ref}` === o) && opened[r.key] === undefined) opened[r.key] = true;
 	});
 	/* an idle service (nothing moving at its stop, not done) only falls back to 'checking': it reads "In <tier>", never "Checking" (spreadOf agrees) */
 	const svcWord = (x: Svc) => (x.idle && x.state === 'checking' ? `In ${x.tier}` : serviceWord(x));
@@ -107,20 +107,22 @@
 {#snippet prow(it: PlumbRow, rest: boolean)}
 	{@const w = word(it)}
 	{@const sv = it.services}
-	<ChangeRow app={it.app ?? repoName(it.repo)} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={null}
-		word={rest && w[0] === 'Deployed' ? `Deployed to ${it.col}` : w[0]} wordClass={rest ? 'text-fg-subtle' : w[1]} age={it.age} ageTitle="at this stop" class="plb-row" attrs={{ 'data-state': it.state, 'data-key': it.key }}>
+	{#snippet svcMore()}{#if sv}<button type="button" class="plb-svcs-n" data-services-count aria-label="{sv.length} services" aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>+{sv.length - 1}<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}{/snippet}
+	<!-- identity r1: "No release source" is the row's state word (bead.ts), not a meta item; the services are "worst +N" in the meta line -->
+	<ChangeRow app={it.app ?? repoName(it.repo)} appMore={sv ? svcMore : undefined} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={null}
+		word={it.noReleases ?? (rest && w[0] === 'Deployed' ? `Deployed to ${it.col}` : w[0])} wordClass={rest ? 'text-fg-subtle' : w[1]} age={it.age} ageTitle="at this stop" class="plb-row" attrs={{ 'data-state': it.state, 'data-key': it.key }}>
 		{#snippet mark()}<StatusMark {...rowMark(it)} />{/snippet}
-		{#snippet tail()}{#if it.worst}<span class="plb-worst" data-worst>{it.worst}</span>{/if}{#if it.noReleases}<span class="plb-norel" data-no-releases>{it.noReleases.toLowerCase()}</span>{/if}{#if sv}<span><button type="button" class="plb-svcs-n" data-services-count aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>{sv.length} services<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button></span>{/if}{/snippet}
 	</ChangeRow>
 	{#if sv && opened[it.key]}
 		<li class="plb-svcs-li">
 		<ul class="plb-svcs" class:rest id="svcs-{it.key}" data-services={it.key}>
 			{#each servicesByUrgency(sv) as x (x.app)}
+				<!-- identity r1: a service sub-row sits on the parent change-rows grid: glyph + name under the title, its mark, word and age in the row's own columns -->
 				<li class="plb-svc" data-service={x.app}>
+					<span class="plb-svc-id"><AppGlyph name={x.app} size={20} /><span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}</span></span>
 					<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
-					<AppGlyph name={x.app} size={20} />
-					<span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' \u00b7 '}{sage(x.since)}</span>{/if}</span>
-					<span class="plb-svc-word t-ui-sm {svcInk(x)}">{svcWord(x)}</span>
+					<span class="plb-svc-word {svcInk(x)}">{svcWord(x)}</span>
+					<span class="plb-svc-age">{sage(x.since) ?? ''}</span>
 				</li>
 			{/each}
 		</ul>
@@ -167,6 +169,27 @@
 								<ul class="plb-rows">{#each s.rows as it (it.key)}{@render prow(it, false)}{/each}</ul>
 							</li>
 						{/each}
+						{#if P.rest.length}
+							<!-- identity r3: the changes resting at the stop they reached (healthy there, short of their last env) are Your changes
+							     too, but not in flight (Home's rule): one fold, on the same grid -->
+							<li class="plb-stop plb-rest" data-stop="rest">
+								<div class="plb-head">
+									<button type="button" class="plb-rest-t" aria-expanded={restOpen} aria-controls="plb-rest-rows" onclick={() => (restOpen = !restOpen)} data-rest-toggle>
+										<span class="t-ui-sm tabular-nums text-fg-muted">{P.rest.length} at rest</span><ChevronDownOutline class="plb-chev h-3.5 w-3.5 text-fg-subtle" aria-hidden="true" />
+									</button>
+								</div>
+								{#if restOpen}
+									<ul class="plb-rows" id="plb-rest-rows">
+										{#each P.rest as it (it.key)}
+											<ChangeRow app={it.app ?? repoName(it.repo)} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={null}
+												word={it.noReleases ?? `In ${it.col}`} wordClass="text-fg-muted" age={it.age} ageTitle="at this stop" class="plb-row" attrs={{ 'data-state': it.state, 'data-key': it.key }}>
+												{#snippet mark()}<StatusMark {...markOf(it.state, it.col, !!it.recovered)} />{/snippet}
+											</ChangeRow>
+										{/each}
+									</ul>
+								{/if}
+							</li>
+						{/if}
 					</ol>
 					{#if P.rest.length}
 						<button type="button" class="plb-restdiv plb-restfold" data-at-rest-divider aria-expanded={restOpen} aria-controls="plb-rest" onclick={toggleRest}>
@@ -226,7 +249,13 @@
 	.plb-stop.empty .plb-head { min-height: 24px; padding-top: 4px; padding-bottom: 0; }
 	.plb-stop.empty .plb-node { top: 10px; background: var(--k-surface); box-shadow: inset 0 0 0 1.5px var(--k-fg-disabled), 0 0 0 4px var(--k-surface); }
 	.plb-stop + .plb-stop .plb-head { margin-top: 4px; }
-	.plb-svcs-li { grid-column: 1 / -1; list-style: none; }
+	.plb-svcs-li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; list-style: none; }
+	.plb-svcs { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; list-style: none; margin: 0 0 8px; padding: 0; }
+	.plb-svc { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 36px; }
+	.plb-svc-id { grid-column: 3; display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 4px; }
+	.plb-svc .plb-mark { grid-column: 5; display: inline-flex; }
+	.plb-svc-word { grid-column: 6; font-size: 12px; font-weight: 500; white-space: nowrap; }
+	.plb-svc-age { grid-column: 7; justify-self: end; padding-left: 4px; font-size: 12px; color: var(--k-fg-subtle); white-space: nowrap; font-variant-numeric: tabular-nums; }
 	.plb-route :global(.plb-row) { border-top: 0; }
 	.plb-mark { display: inline-flex; }
 	.plb-svcs-n { white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; position: relative; z-index: 2; color: var(--k-fg-muted); }
@@ -236,9 +265,6 @@
 	.plb-svcs-n :global(.plb-chev) { transition: transform 120ms ease; }
 	.plb-svcs-n[aria-expanded='true'] :global(.plb-chev) { transform: rotate(180deg); }
 	/* the fold: one line per service, its mark under the title's x (44 + 16 + 12 + 20 + 12), the word on the row's right edge (one x with the rows above) */
-	.plb-svcs { list-style: none; margin: 0 0 8px; padding: 0; }
-	.plb-svc { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 36px; padding: 0 16px 0 104px; }
-	.plb-svcs.rest .plb-svc { padding-left: 76px; }
 	/* r2 D2: the At rest divider (t-label) and its list: same rows, fg-muted ink, no route line (they left their stop) */
 	.plb-restdiv { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; padding: 12px 16px 4px; border-top: 1px solid var(--k-line); }
 	.plb-restfold { width: 100%; padding-bottom: 12px; text-align: left; background: none; border-left: 0; border-right: 0; border-bottom: 0; cursor: pointer; position: relative; align-items: center; }
@@ -248,7 +274,6 @@
 	.plb-restfold[aria-expanded='true'] :global(.plb-chev) { transform: rotate(180deg); }
 	.plb-rest { --plb-pl: 16px; padding-bottom: 4px; }
 	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
-	.plb-svc-word { justify-self: end; white-space: nowrap; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
 	.plb-landed { padding: 4px 0; }
 	.plb-restdiv.plb-earlier { padding-left: 16px; padding-right: 16px; }
@@ -262,9 +287,8 @@
 		.plb-route.change-rows { grid-template-columns: 28px 20px minmax(0, 1fr) 0 16px 0 max-content 8px; }
 		.plb-route :global(.crow-word) { display: none; }
 		.plb-restdiv { padding-left: 12px; padding-right: 12px; }
-		.plb-svcs.rest .plb-svc { padding-left: 12px; }
 		.plb-svcs-n { min-height: 44px; margin: -14px 0; }
-		.plb-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr); row-gap: 0; min-height: 44px; }
-		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }
+		.plb-svc { min-height: 44px; }
+		.plb-svc-word { display: none; }
 	}
 </style>

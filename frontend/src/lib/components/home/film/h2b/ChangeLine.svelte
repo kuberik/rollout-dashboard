@@ -21,8 +21,9 @@
 	const ref = $derived(changeRef({ prNumber: row.prNumber, prHref: row.refHref, commitHref: row.refHref, ref: row.ref, repo: row.repo }));
 </script>
 
+{#snippet more()}+{row.more}{/snippet}
 <!-- identity (exp/identity): ONE ChangeRow, a subgrid of YourChanges' `change-rows` list. "Your changes": no author (the viewer). -->
-<ChangeRow app={row.app} title={row.title} href={row.href} {ref} author={null} tier={M.where || null} age={bareAge(row.age)}
+<ChangeRow app={row.app} appMore={row.more ? more : undefined} title={row.title} href={row.href} {ref} author={null} tier={M.where || null} age={bareAge(row.age)}
 	attrs={{ 'data-change-line': '', 'data-truth-change': row.key, 'data-change-where': M.where, 'data-change-word': row.word, 'data-reached': `${M.reached}/${M.total}` }}>
 	{#snippet mark()}<FilmMark mark={row.mark} recovered={row.recovered} label={said} />{/snippet}
 </ChangeRow>

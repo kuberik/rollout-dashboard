@@ -63,12 +63,11 @@
 							<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
 							<!-- identity (exp/identity): the change as every list spells it, title then #PR · author (the app is this page; the build is the id
 							     column, which an app page may print). Plain text: the row is a disclosure button, so the PR link lives on the change page. -->
-							{#if s.title}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
+							{#if s.title}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 							<ChevronDownOutline class="s-cv h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" />
 						</button>
 						{#if open}
 							<div class="disc">
-								{#if s.title}<span class="t-body text-fg">{s.title}</span>{/if}
 								<span class="t-meta inline-flex flex-wrap items-center gap-x-2 text-fg-subtle tabular-nums" data-stop-facts>{s.ageLabel}{#if !noReleases && !s.custom && s.index}{' · '}{stopWord(s).toLowerCase()}{/if}</span>
 								{#if !s.title && !s.author}<span class="t-meta text-fg-subtle">No details recorded for this build</span>{/if}<!-- the #PR and the author are the row's meta line (each fact once) -->
 								{#each s.deployTo.slice(0, 1) as p (p.href)}<button type="button" class="btn btn-secondary btn-xs gap-2 max-sm:min-h-11 max-sm:px-3.5 max-sm:text-sm" aria-label="Deploy {s.build} to {p.place}" onclick={() => onDeploy(p, s.build)}><PlaySolid class="h-3.5 w-3.5" aria-hidden="true" />Deploy</button>{/each}

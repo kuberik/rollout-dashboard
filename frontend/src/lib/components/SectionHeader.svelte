@@ -32,6 +32,7 @@
 		tone = 'neutral',
 		level = 2,
 		film = false,
+		titleRole = 'heading',
 		id = undefined,
 		dataTour = undefined,
 		icon = undefined,
@@ -46,6 +47,8 @@
 		level?: 2 | 3;
 		/** the film's no-large-text rule (Luka 2026-12-04): on a page with no visible title the section title takes the 14/600 card-title role, not the 16/600 heading. */
 		film?: boolean;
+		/** 'card': the film's 14/600 card-title role (identity r1 AD ruling: no section heading above the card title on /activity); default 16/600 */
+		titleRole?: 'heading' | 'card';
 		id?: string;
 		dataTour?: string;
 		/** r39 (kit `section()`): a 16px leading icon in place of the dot — the dialect on the page SURFACE (icon · 16/600 title …… rollup). */
@@ -69,7 +72,7 @@
 	{:else}
 		<span class="section-dot {DOT[tone]} {rolled ? 'mt-[13px]' : ''}" aria-hidden="true"></span>
 	{/if}
-	<svelte:element this={level === 3 ? 'h3' : 'h2'} {id} data-tour={dataTour} class="{film ? 't-card-title' : 't-heading'} text-fg {rolled ? 'mt-1 whitespace-nowrap' : ''}">
+	<svelte:element this={level === 3 ? 'h3' : 'h2'} {id} data-tour={dataTour} class="{film || titleRole === 'card' ? 't-card-title' : 't-heading'} text-fg {rolled ? 'mt-1 whitespace-nowrap' : ''}">
 		{title}
 	</svelte:element>
 	{#if count !== null && count !== undefined}

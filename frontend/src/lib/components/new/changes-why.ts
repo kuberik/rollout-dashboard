@@ -8,6 +8,7 @@
  *   - the Team digest: per-stop counts, the stopped changes (capped, worst first), and the full list on demand.
  * FILM-BAR §5c: the digest is the same size at 10 or 1,000 team changes; only the opened fold grows.
  */
+import { serviceOf } from './identity/identity';
 import { STATE_WORD, stateKeyOf } from '$lib/view-models/app-state-word';
 import { beadRank } from '$lib/view-models/severity';
 import { ago, personName, NOW, inbox, heldCarriesChange, type HomeState, type TRow } from './data';
@@ -129,7 +130,7 @@ function rowOf(p: PChange, hs: HomeState, team: boolean, asks: TRow[]): WhyRow {
 	const w = ask ? { ...w0, cause: [`your approval for ${ask.tier}`, alsoOf(ask)].filter(Boolean).join(' · ') } : w0;
 	return {
 		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, col: p.col, state: q.state, mark: w.mark,
-		app: p.c.apps[0] ?? p.c.repo.split('/').pop() ?? p.c.repo,
+		app: serviceOf(p).app, /* identity r1: the service whose state the row shows, one rule with Home and /changes */
 		recovered: p.state === 'failed' && !!p.c.failure?.recovered, word: w.word, cause: w.cause,
 		worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null, noReleases: null,
 		person: team ? personName(p.c.author ?? p.c.person) : null, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p)),
@@ -163,15 +164,15 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		const noRel = new Map<string, string>();
 		for (const s of plumb.stops) for (const r of s.rows) if (r.noReleases) noRel.set(r.key, r.noReleases);
 		/* R3-8: a change with no release source has reached nothing: the hollow mark, never the done dot */
-		const mineRows: WhyRow[] = mineP.filter((p) => p.state !== 'landed' && k(p)).map((p) => {
+		/* identity r3 (Luka ruling): Your changes holds ONLY what the viewer wrote; a change someone else wrote that waits on the viewer stays
+		   with its author (team rows; Home carries it under Needs you, /changes under Attention) */
+		const mineRows: WhyRow[] = mineP.filter((p) => p.authored && p.state !== 'landed' && k(p)).map((p) => {
 			const r = rowOf(p, hs, false, asks);
 			const nr = noRel.get(p.c.key) ?? null;
 			return nr && r.mark === 'done' ? { ...r, noReleases: nr, mark: 'notreached' as const } : { ...r, noReleases: nr };
 		});
-		const teamAll = teamP.filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true, asks));
-		/* r3: a team change that waits for YOUR approval is yours to act on (Home lists it under Needs you): it moves to Your changes, author kept */
-		mineRows.push(...teamAll.filter((r) => r.state === 'approval-yours'));
-		const teamRows = teamAll.filter((r) => r.state !== 'approval-yours');
+		const teamAll = [...teamP, ...mineP.filter((p) => !p.authored)].filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true, asks));
+		const teamRows = teamAll;
 		const teamStops = stopsOf(teamRows);
 		/* a change that needs YOU leads, then the product's severity order */
 		const stopped = teamRows.filter((r) => STOPPED.has(r.state)).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since);
@@ -187,7 +188,7 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		const teamShown = new Set(teamGroups.flatMap((g) => [...g.rows, ...g.extra]));
 		const mineStops = stopsOf(mineRows);
 		/* plumbOf stamps `at` only on the calendar day's landings; the rest get their own clock back from the change, then newest first */
-		const landedAt = new Map(mineP.filter((p) => p.state === 'landed').map((p) => [`${p.c.repo} ${p.ref}`, Date.parse(sinceOf(p))]));
+		const landedAt = new Map(mineP.filter((p) => p.authored && p.state === 'landed').map((p) => [`${p.c.repo} ${p.ref}`, Date.parse(sinceOf(p))]));
 		const landed = plumb.landed.map((l) => ({ ...l, at: l.at || landedAt.get(`${l.repo} ${l.ref}`) || 0 })).sort((a, b) => b.at - a.at);
 		const flat = (st: WhyStop[]) => st.flatMap((x) => x.rows);
 		/* the ask first (it needs you), then stop order (released -> prod), worst first inside a stop */

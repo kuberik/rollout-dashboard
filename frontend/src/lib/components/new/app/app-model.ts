@@ -28,7 +28,7 @@ import {
 	type HomeState,
 	ago,
 	builtAgo,
-	buildIdentity,
+	buildIdentity, buildSha,
 	type PlaceHold,
 	type GateInfo,
 	type TRow,
@@ -463,6 +463,8 @@ export type Stop = {
 	/** the build's own age, labelled ("built 11mo ago"): what the Builds card prints, so a bare "11mo" never reads as the place's or a wait's clock */
 	ageLabel: string;
 	pr: number | null;
+	/** the commit sha the build was cut from: its ref when it has no PR (a direct commit, the root build) */
+	sha: string | null;
 	/** index in the sequence = builds behind the newest; null for a custom build */ index:
 		| number
 		| null;
@@ -560,6 +562,7 @@ export function ledgerOf(places: PlaceHold[]): Stop[] {
 			age: ago(i?.created),
 			ageLabel: builtAgo(i?.created),
 			pr: buildIdentity(build, places[0]?.href)?.pr ?? null,
+			sha: buildSha(build, places[0]?.href),
 			index,
 			custom,
 			places: byTopology(places.filter((p) => p.deployedBuild === build)),

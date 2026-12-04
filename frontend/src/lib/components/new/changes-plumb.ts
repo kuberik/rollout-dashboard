@@ -9,12 +9,13 @@
  */
 import { ago, NOW, noReleasesApp, rollouts, isViewer, type HomeState, type TRow } from './data';
 import { asksOf } from './home-page';
+import { serviceOf } from './identity/identity';
 import { stateKeyOf, worstKey, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
 import { isInFlight } from './in-flight';
 import { failedWord, stateWord } from './state-words';
 import { beadRank } from '$lib/view-models/severity';
 import { inScope } from './derivation-scope';
-import { classifyChanges, changesPage, type PChange } from './changes-page';
+import { yourChangesP, changesPage, type PChange } from './changes-page';
 import type { Svc } from './change/service-spread';
 import { TIERS as TIER_LIST } from '$lib/view-models/sites-waves';
 
@@ -26,7 +27,7 @@ const SEV = (s: string): number => beadRank(s);
 export type PlumbRow = {
 	key: string; repo: string; ref: string; title: string; href: string; state: string; col: string; age: string; since: number;
 	/** identity (exp/identity): the service the meta line names (the one app, or the repo for a change that ships several) and the PR/commit URL */
-	app?: string; prNumber?: number | null; refHref?: string | null;
+	app?: string; /** the other services the change ships ("+N") */ more?: number; prNumber?: number | null; refHref?: string | null;
 	/** the service named under the state word (a multi-service change whose worst service is not every service) */
 	worst: string | null; services: Svc[] | null;
 	/** a failed change whose checks are all OK again: the row's mark is the ring */
@@ -66,8 +67,8 @@ export const countsWords = (c: PlumbCounts): string => [c.inFlight && `${c.inFli
 /** the last 24 hours, Home's landedToday rule */
 export const withinDay = (iso: string | null | undefined): boolean => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) && NOW.getTime() - t < 24 * 3600000; };
 
-/** identity (exp/identity): the one app a change ships (its repo's name when it ships several, or none is known) and its PR/commit link */
-const idOf = (p: PChange) => ({ app: p.c.apps.length === 1 ? p.c.apps[0] : (p.c.repo.split('/').pop() ?? p.c.repo), prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null });
+/** identity (exp/identity, r1): the service whose state the row shows (+N for the others it ships, never the repo) and its PR/commit link */
+const idOf = (p: PChange) => ({ ...serviceOf(p), prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null });
 const appOfRest = (ps: PChange[], repo: string, ref: string): string => { const p = ps.find((x) => x.c.repo === repo && x.ref === ref); return p ? idOf(p).app : (repo.split('/').pop() ?? repo); };
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
 
@@ -77,7 +78,8 @@ export function plumbOf(hs: HomeState, repos: readonly string[] | PlumbKeep = []
 	return inScope(() => plumbOfRaw(hs, repos));
 }
 function plumbOfRaw(hs: HomeState, repos: readonly string[] | PlumbKeep): Plumb {
-	const { mineP } = classifyChanges(hs);
+	/* identity r3: Your changes = the changes the viewer wrote (one membership with Home) */
+	const mineP = yourChangesP(hs);
 	const P = changesPage(hs);
 	const keepBy: PlumbKeep = typeof repos === 'function' ? repos : (c) => !repos.length || repos.includes(c.repo);
 	/* r2 D8: an ask somebody ELSE's change carries lives in Attention only (Home's Needs you); it is never a row here */

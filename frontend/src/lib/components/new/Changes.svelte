@@ -26,6 +26,7 @@
 	import { ChevronDownOutline } from 'flowbite-svelte-icons';
 	import { truthAttrs } from './data';
 	import { changesPage } from './changes-page';
+	import { yourChanges } from './your-changes';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { PageProps } from './pages';
@@ -46,6 +47,9 @@
 	});
 
 	const P = $derived(changesPage(hs));
+	/* identity r3: Your changes counts as Home does (one model, new/your-changes.ts): what is in flight, then what rests at its stop */
+	const Y = $derived(yourChanges(hs));
+	const yourRollup = $derived([`${Y.inFlight.size} in flight`, ...(Y.rest.size ? [`${Y.rest.size} at rest`] : [])]);
 	/* changes-list-why (2026-12-03): the page rebuilt from its "why visit" note (CHANGES-WHY.md) behind ?opt=why. It folds Attention into
 	   the rows (each stopped change names its cause) and Team into one digest card; the default stays as is until Luka OKs it.
 	   Removal behind the opt: the Attention cards and the Team repo-card grid (needs Luka's OK). */
@@ -85,7 +89,7 @@
 		{/if}
 
 		<section id="your-changes" data-section="mine">
-			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={[reposWord]} />{/if}
+			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={yourRollup} />{/if}
 			{#if why}
 				<ChangesWhy state={hs} />
 			{:else if P.mine.length || P.rest.length}

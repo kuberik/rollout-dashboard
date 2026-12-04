@@ -26,6 +26,7 @@
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import { ChevronDownOutline } from 'flowbite-svelte-icons';
 	import { commitQueryOptions } from '$lib/api/commit';
+	import { commitPullsQueryOptions } from '$lib/api/commit-pulls';
 	import { buildTitle } from '$lib/view-models/build-title';
 	import { shortRevision } from '$lib/version-utils';
 	import ChangeIdentity from '$lib/components/new/identity/ChangeIdentity.svelte';
@@ -124,7 +125,12 @@
 	);
 	const ref = $derived(from && to ? `${from} → ${to}` : (to ?? ''));
 	/* identity: the change's ref and author come from its commit; the actor is the person who deployed it */
-	const changeId = $derived(commit ? changeRef({ prNumber: prFromCommitTitle(title), sha: commit.sha, commitHref: commitQuery.data?.htmlUrl ?? null, repo: `${commit.owner}/${commit.repo}` }) : null);
+	/* identity r1 (exp/identity): a change that came through a PR is spelled #PR (GitHub's "pull requests associated with a commit"), a sha only for a direct commit */
+	const pullsQuery = createQuery(() =>
+		commitPullsQueryOptions({ owner: commit?.owner ?? '', repo: commit?.repo ?? '', sha: commit?.sha ?? '', cluster: commit?.cluster, enabled: wantsTitle && seen && titleState === 'title' })
+	);
+	const pull = $derived(pullsQuery.data?.find((x) => x.state === 'merged') ?? pullsQuery.data?.[0] ?? null);
+	const changeId = $derived(commit ? changeRef({ prNumber: pull?.number ?? prFromCommitTitle(title), prHref: pull?.htmlUrl ?? null, sha: commit.sha, commitHref: commitQuery.data?.htmlUrl ?? null, repo: `${commit.owner}/${commit.repo}` }) : null);
 	const author = $derived(titleState === 'title' ? (commitQuery.data?.author ?? null) : null);
 	const who = $derived(author ?? (actor?.kind === 'person' ? actor.name : null));
 	const deployer = $derived(actor && actor.kind === 'person' && author && actor.name.toLowerCase() !== author.toLowerCase() ? actor : null);

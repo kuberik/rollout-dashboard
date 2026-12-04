@@ -78,8 +78,8 @@
 	/* the change page is the one place the repo always shows: owner/repo from the change's own address (github.com/<owner>/<repo>/…) */
 	const idRepo = $derived(slugParts[1] === 'github.com' && slugParts[2] && slugParts[3] ? `${slugParts[2]}/${slugParts[3]}` : c.repo);
 	/* identity (exp/identity): the meta line's ref and app, worked out by the one rule every list uses */
-	const headRef = $derived(changeRef({ prNumber: c.prNumber, prHref: c.prHref, commitHref: c.commitHref, ref: c.refLabel, repo: idRepo }));
 	const idApp = $derived(c.apps.length === 1 ? c.apps[0] : repoName(c.repo));
+	const headRef = $derived(changeRef({ prNumber: c.prNumber, prHref: c.prHref, commitHref: c.commitHref, ref: c.refLabel, repo: idRepo }));
 	const mine = $derived(isViewer(c.author));
 	const multiApp = $derived(c.apps.length > 1);
 	const fr = $derived(st.kind === 'failed' ? lead?.row?.failure ?? null : null);
@@ -103,7 +103,8 @@
 	const leadOpen = $derived(st.kind === 'failed' || st.kind === 'waiting' || st.kind === 'held');
 	const reserve = $derived(rows.some((r, i) => (i > 0 || !leadOpen) && !!r.p.row && !!rowAction(r.p.row)));
 	/* CE5: people with roles. The commit in focus names its author; the change's author merged it. A build's "Release commit" is no person's PR. */
-	const commitBy = $derived(cm.commits[0] && !/^Release commit for build/.test(cm.commits[0].title) ? cm.commits[0].author : null);
+	/* identity r1: a direct commit has one person, the change's author (no "merged by": nothing was merged) */
+	const commitBy = $derived(c.prNumber != null && cm.commits[0] && !/^Release commit for build/.test(cm.commits[0].title) ? cm.commits[0].author : null);
 	const mergedBy = $derived(!mine && !!commitBy && !!c.author && commitBy !== c.author);
 	const people = $derived(mine ? 'yours' : commitBy && c.author && commitBy !== c.author ? `by ${commitBy} · merged by ${c.author}` : c.author ? `by ${c.author}` : '');
 	const byWho = $derived(mine ? null : commitBy && c.author && commitBy !== c.author ? commitBy : (c.author ?? null));
@@ -202,7 +203,7 @@
 				     (links to GitHub) · author, then the people roles and when. No build beside the title: it lives on the rollout and app pages. -->
 				<ChangeIdentity layout="meta" ref={headRef} author={mine ? null : byWho} class="cd-id">
 					{#snippet lead()}<span data-meta-app><AppIdentity name={idApp} repo={idRepo} showRepo="always" tone="muted" /></span>{/snippet}
-					{#snippet tail()}{#if mine}<span data-people>yours</span>{/if}{#if mergedBy}<span class="max-sm:hidden" data-merged-by>merged by {personName(c.author) ?? c.author}</span>{/if}<span data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/snippet}
+					{#snippet tail()}{#if mine}<span data-people>yours</span>{/if}<span data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/snippet}
 				</ChangeIdentity>
 				{:else}
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">

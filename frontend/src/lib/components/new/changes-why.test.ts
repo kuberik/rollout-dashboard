@@ -34,7 +34,9 @@ for (const hs of ['incident', 'calm'] as const) {
 	});
 	it(`${hs}: the team digest counts every team change once, and lists at most the cap`, () => {
 		const W = changesWhy(hs);
-		const flying = classifyChanges(hs).teamP.filter((p) => p.state !== 'landed');
+		const C = classifyChanges(hs);
+		/* identity r3: a change the viewer did not write is a team row, even when it waits on the viewer */
+		const flying = [...C.teamP, ...C.mineP.filter((p) => !p.authored)].filter((p) => p.state !== 'landed');
 		const moved = W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person).length;
 		expect(W.team.all.length + moved).toBe(flying.length);
 		/* r5 (AD r4 D5): "in flight" and "at rest" never overlap; with the asks they are every team change */
@@ -71,11 +73,10 @@ it('a failing row names its check without the repo prefix the row already prints
 	expect(checkShort('HighErrorRate', 'checkout-api')).toBe('HighErrorRate');
 	expect(checkShort(null, 'x')).toBe(null);
 });
-it('a team change Home asks YOU to approve sits in Your changes, worded Waiting · your approval', () => {
+it('identity r3: a change someone else wrote that waits on YOU is a team row (Needs you / Attention carry it), never in Your changes', () => {
 	for (const hs of ['incident', 'calm'] as const) {
 		const W = changesWhy(hs);
-		expect(W.team.stopped.some((r) => r.state === 'approval-yours')).toBe(false);
-		for (const r of W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person)) expect(r.cause).toMatch(/^your approval/);
+		expect(W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person)).toEqual([]);
 	}
 });
 it('a hold names its cause as "by X", several rules as the first +N', () => {
@@ -96,7 +97,8 @@ it('r5: Home\'s tracks are /changes\' in flight plus at rest; the asks are count
 		const H = homeFilm(hs);
 		expect(W.mine.counts.flying + W.mine.counts.rest).toBe(H.tracks.length);
 		expect(W.mine.counts.rest).toBe(W.mine.rest.length);
-		expect(W.mine.counts.toApprove).toBe(H.counts.toApprove);
+		/* the asks Home counts are other people's changes too (identity r3): Your changes counts only its own */
+		expect(W.mine.counts.toApprove).toBeLessThanOrEqual(H.counts.toApprove);
 	}
 });
 it('r4: the stop line counts every listed change once: the live rows plus the resting fold', () => {

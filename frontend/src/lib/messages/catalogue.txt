@@ -837,7 +837,6 @@ lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
-lib/components/new/change/ChangeDetail.svelte	text	merged by …
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
@@ -927,6 +926,7 @@ lib/components/new/changes-plumb.ts	code	Held before …
 lib/components/new/changes-plumb.ts	code	Needs your approval for …
 lib/components/new/changes-plumb.ts	code	Not deployed yet
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
+lib/components/new/changes-scope.ts	code	… failing
 lib/components/new/changes-team-rows.ts	code	… landed
 lib/components/new/changes-team-rows.ts	code	not reached
 lib/components/new/changes-why.ts	code	… in flight
@@ -936,6 +936,8 @@ lib/components/new/changes-why.ts	code	deploy window
 lib/components/new/changes-why.ts	code	Not deployed
 lib/components/new/changes-why.ts	code	promotion order
 lib/components/new/changes-why.ts	code	your approval for …
+lib/components/new/Changes.svelte	code	… at rest
+lib/components/new/Changes.svelte	code	… in flight
 lib/components/new/Changes.svelte	text	… more repos
 lib/components/new/Changes.svelte	text	All apps
 lib/components/new/Changes.svelte	text	No changes of yours yet
@@ -946,7 +948,8 @@ lib/components/new/ChangesAttention.svelte	text	Roll back
 lib/components/new/ChangesBefore.svelte	text	No changes of yours yet
 lib/components/new/ChangesBefore.svelte	title	Your changes
 lib/components/new/ChangesBefore.svelte	text	Your changes show up here once released, until they reach prod.
-lib/components/new/ChangesPlumb.svelte	text	… services
+lib/components/new/ChangesPlumb.svelte	text	… at rest
+lib/components/new/ChangesPlumb.svelte	aria-label	… services
 lib/components/new/ChangesPlumb.svelte	code	… today
 lib/components/new/ChangesPlumb.svelte	text	At rest
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
@@ -964,19 +967,19 @@ lib/components/new/ChangesPlumbBefore.svelte	code	Not deployed yet
 lib/components/new/ChangesPlumbBefore.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesPlumbBefore.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumbBefore.svelte	placeholder	Search or filter changes
-lib/components/new/ChangesTeamList.svelte	text	… more at …
-lib/components/new/ChangesTeamList.svelte	text	… more landed
-lib/components/new/ChangesTeamList.svelte	text	… of …
+lib/components/new/ChangesTeamList.svelte	text	… … more at …
+lib/components/new/ChangesTeamList.svelte	text	… … more landed
 lib/components/new/ChangesTeamList.svelte	text	… services
+lib/components/new/ChangesTeamList.svelte	text	… Show less
 lib/components/new/ChangesTeamList.svelte	text	Clear filters
 lib/components/new/ChangesTeamList.svelte	title	In flight
 lib/components/new/ChangesTeamList.svelte	text	No change in flight matches this filter.
-lib/components/new/ChangesTeamList.svelte	code	Not deployed yet
 lib/components/new/ChangesTeamList.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesTeamList.svelte	label	Search and filter changes
 lib/components/new/ChangesTeamList.svelte	placeholder	Search or filter changes
-lib/components/new/ChangesTeamRows.svelte	text	… more …
+lib/components/new/ChangesTeamRows.svelte	text	… more … …
 lib/components/new/ChangesTeamRows.svelte	text	All apps
+lib/components/new/ChangesTeamRows.svelte	text	Show less …
 lib/components/new/ChangesWhy.svelte	text	… at rest
 lib/components/new/ChangesWhy.svelte	code	… at this stop
 lib/components/new/ChangesWhy.svelte	text	… more in flight
