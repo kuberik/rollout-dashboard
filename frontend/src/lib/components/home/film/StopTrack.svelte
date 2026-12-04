@@ -20,14 +20,14 @@
 </script>
 
 <span class="st st--{size}" data-stop-track>
-	{#if track.gateAfter === -1 && track.gateMark}<span class="st-gate st-gate--lead"><FilmMark mark={track.gateMark} label="Waiting before {track.stops[0]?.tier}" /></span>{/if}
+	{#if track.gateAfter === -1 && track.gateMark}<span class="st-gate st-gate--lead"><FilmMark dot mark={track.gateMark} label="Waiting before {track.stops[0]?.tier}" /></span>{/if}
 	{#each track.stops as s, i (s.tier)}
-		{#if i > 0}<span class="st-join" class:st-join--gate={gateAt(i - 1)} class:st-join--done={s.kind !== 'next' || gateAt(i - 1)}>{#if gateAt(i - 1) && track.gateMark}<span class="st-gate"><FilmMark mark={track.gateMark} label="Waiting before {s.tier}" /></span>{/if}</span>{/if}
+		{#if i > 0}<span class="st-join" class:st-join--gate={gateAt(i - 1)} class:st-join--done={s.kind !== 'next' || gateAt(i - 1)}>{#if gateAt(i - 1) && track.gateMark}<span class="st-gate"><FilmMark dot mark={track.gateMark} label="Waiting before {s.tier}" /></span>{/if}</span>{/if}
 		{@const own = s.kind === 'here' || (track.gateAfter === i - 1 && !!track.gateMark)}
 		{@const named = size === 'hero' || own}
 		<span class="st-stop st-stop--{s.kind}" class:st-stop--bare={!named} class:st-stop--wide={named && !own} data-stop={s.tier} data-stop-kind={s.kind} title={named ? undefined : s.tier}>
 			{#if named}<span class="st-tier">{s.tier}</span>{:else}<span class="sr-only">{s.tier}</span>{/if}
-			<span class="st-m" class:st-m--ahead={s.mark === 'notreached'}><FilmMark mark={s.mark} recovered={s.kind === 'here' && recovered} /></span>
+			<span class="st-m" class:st-m--ahead={s.mark === 'notreached'}><FilmMark dot mark={s.mark} recovered={s.kind === 'here' && recovered} /></span>
 			{#if word && (s.kind === 'here' || (track.gateAfter === i - 1 && track.gateMark))}<span class="st-word">{word}</span>{/if}
 		</span>
 	{/each}
