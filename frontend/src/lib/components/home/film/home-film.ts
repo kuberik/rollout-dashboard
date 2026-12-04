@@ -17,7 +17,7 @@ import { opensAtForHref } from './window-clock';
 import { homePage, heldCauseOf, type HomePage, type FleetTrouble, type FleetDeploy } from '$lib/components/new/home-page';
 import { classifyChanges, type PChange } from '$lib/components/new/changes-page';
 import { TIERS } from '$lib/components/new/change-view';
-import { approvalTarget, ago, rollouts, buildInQuestionFacts, waitClock, type HomeState, type ApprovalTarget } from '$lib/components/new/data';
+import { approvalTarget, ago, isViewer, personName, rollouts, buildInQuestionFacts, waitClock, type HomeState, type ApprovalTarget } from '$lib/components/new/data';
 import { failedWord, approvalWord, stateWord } from '$lib/components/new/state-words';
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 import type { BeadState } from '$lib/view-models/bead';
@@ -85,8 +85,12 @@ export function homeFilm(hs: HomeState): HomeFilm {
 	for (const p of [...mineP, ...teamP]) if (p.ride.row && !byRow.has(p.ride.row.key)) byRow.set(p.ride.row.key, p);
 
 	const Roll = rollouts(hs);
+	/* An approval releases the change(s) behind its gate, and /changes lists THOSE changes (Attention). Home names the first of them, in
+	   /changes' own order, so one ask is the same ref, title and person on both pages (stress: "#46 Paul Stevens", not the build's #70). */
+	const askedBy = (key: string): PChange | null => mineP.find((p) => p.state === 'approval-yours' && p.ride.row?.key === key) ?? null;
 	const needs: NeedRow[] = P.asks.map((a) => {
 		const p = byRow.get(a.key);
+		const by = a.failed ? null : askedBy(a.key);
 		/* the app's OWN environments (the rollouts it has), never a tier it lacks: a strip draws only what exists */
 		const own = ordered(Roll.rows.filter((r) => r.app === a.app).map((r) => r.tier));
 		const tiers = own.length ? own : p?.c.tiers?.length ? p.c.tiers : TIERS.slice(0, tierRank(a.row.tier) + 1);
@@ -96,9 +100,9 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			key: a.key, app: a.app, tier: a.row.tier, place: a.model.place, failed: a.failed, recovered,
 			mark: a.failed ? 'failed' : 'approval-yours',
 			word: a.failed ? failedWord(recovered) : approvalWord(true),
-			ref: a.id.ref ?? null, title: a.id.title ?? null,
+			ref: by ? by.ref : (a.id.ref ?? null), title: by ? by.c.title : (a.id.title ?? null),
 			cause: a.failed ? (a.model.fact?.name ?? null) : null,
-			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
+			person: by ? (isViewer(by.c.who) ? 'you' : personName(by.c.who)) : a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
 			failPhrase: a.failed ? (a.row.failure?.line ?? a.row.failure?.phrase ?? a.row.failure?.check ?? null) : null,
 			age: a.model.forAge, /* an approval's clock is the wait clock its "for 1h" is printed from (home-page.ts askOf), so askUrgency can order the longest wait first */
 			ageAt: a.model.forAgeAt ?? (a.failed ? null : (waitClock(a.row, hs) ?? null)),

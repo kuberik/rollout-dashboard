@@ -20,7 +20,7 @@
 import { ckAllowedFrom, upstreamPlaces } from './mock-data';
 import { registeredExtraApps, registerExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures, setExtraOverview, getExtraOverview, keepFailed } from './extra-fixtures';
-import { anchoredBakeStart } from './anchored-bake';
+import { anchoredBakeStart, anchoredBakeTime } from './anchored-bake';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
 type Obj = Record<string, unknown>;
@@ -103,7 +103,7 @@ function historyOf(key: string): Obj[] {
 		const id = i + 1;
 		const base: Obj = { id, version: ver(s.n), timestamp: ago(s.at), deployKind: 'Automatic', triggeredBy: SYSTEM, bakeStatus: s.status };
 		if (s.status === 'Succeeded') Object.assign(base, { bakeStartTime: ago(s.at - 2), bakeEndTime: ago(s.at - 8) });
-		if (s.status === 'InProgress') Object.assign(base, { bakeStartTime: anchoredBakeStart(ns, 5), bakeStatusMessage: 'checking' });
+		if (s.status === 'InProgress') Object.assign(base, { bakeStartTime: anchoredBakeStart(ns), bakeStatusMessage: 'checking' });
 		if (s.status === 'Deploying') Object.assign(base, { bakeStatus: 'Deploying', bakeStatusMessage: 'Waiting for health checks to become healthy before starting bake.' });
 		if (s.status === 'Failed') {
 			const staging = key === 'staging';
@@ -122,7 +122,7 @@ function shape(r: Obj, envs: unknown[]): Obj {
 	const key = KEYS.find((k) => NS(k) === m.namespace)!;
 	const p = placeOf(key);
 	const hist = historyOf(key);
-	const spec: Obj = { ...(r.spec as Obj), bakeTime: '5m', healthCheckSelector: { matchLabels: { app: APP } }, ...(p.tier === 'prod' ? { autoRollback: { minSeverity: 'Critical' } } : {}) };
+	const spec: Obj = { ...(r.spec as Obj), bakeTime: anchoredBakeTime((r.metadata as { namespace: string }).namespace), healthCheckSelector: { matchLabels: { app: APP } }, ...(p.tier === 'prod' ? { autoRollback: { minSeverity: 'Critical' } } : {}) };
 	const st = r.status as Obj;
 	const availableReleases = SHIPPING.releases.map((x, i) => ({ ...x, created: ago(CREATED[i]) }));
 	const succeeded = (k: string) => historyOf(k).filter((h) => h.bakeStatus === 'Succeeded').map((h) => (h.version as { tag: string }).tag);

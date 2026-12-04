@@ -30,9 +30,9 @@
 
 <style>
 	.cl { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 48px; padding: 8px 16px; border-top: 1px solid var(--k-line-subtle); }
-	.cl-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+	.cl-line { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 12px; min-width: 0; }
 	.cl:first-child { border-top: 0; }
 	.cl:hover { background: var(--k-hover); }
-	.cl-title { min-width: 0; font-size: 14px; font-weight: 500; color: var(--k-fg); overflow-wrap: anywhere; }
-	.cl-where { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+	.cl-title { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500; color: var(--k-fg); }
+	.cl-where { flex: none; position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 </style>

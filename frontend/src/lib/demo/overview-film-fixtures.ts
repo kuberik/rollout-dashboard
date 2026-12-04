@@ -21,7 +21,7 @@
  */
 import { registerExtraApps, registeredExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures, setExtraOverview } from './extra-fixtures';
-import { anchoredBakeStart } from './anchored-bake';
+import { anchoredBakeStart, anchoredBakeTime } from './anchored-bake';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
 type Obj = Record<string, unknown>;
@@ -51,7 +51,7 @@ const appOf = (ns: string) => (ns === PAUSED_NS ? INV : APP);
 function shape(r: Obj): Obj {
 	const m = r.metadata as { namespace: string };
 	if (!ours(m.namespace)) return r;
-	return { ...r, spec: { ...(r.spec as Obj), bakeTime: '5m', healthCheckSelector: { matchLabels: { app: appOf(m.namespace) } } } };
+	return { ...r, spec: { ...(r.spec as Obj), bakeTime: m.namespace === CHECK_NS ? anchoredBakeTime(m.namespace) : '5m', healthCheckSelector: { matchLabels: { app: appOf(m.namespace) } } } };
 }
 const rollouts = (): Obj[] => [...rolloutsOf(BASKET), ...rolloutsOf(INVOICE)].map((r) => shape(r as Obj));
 
@@ -63,7 +63,7 @@ function restamp(r: Obj): void {
 	const head = (r.status as { history?: Obj[] } | undefined)?.history?.[0];
 	if (!want || !head) return;
 	head.timestamp = ago(want.at);
-	if (want.bake != null) head.bakeStartTime = anchoredBakeStart(m!.namespace!, 5);
+	if (want.bake != null) head.bakeStartTime = anchoredBakeStart(m!.namespace!);
 	else delete head.bakeStartTime;
 }
 

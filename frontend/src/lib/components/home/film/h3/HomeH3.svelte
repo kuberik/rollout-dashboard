@@ -29,10 +29,15 @@
 <div class="h3" data-home-take={opt}>
 	{#if F.needs.length}<NeedsSpotlight {F} />{/if}
 	{#if opt === 'h3a'}
-		<NowMoving {hs} {F} />
-		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="what happens next beside the Fleet: different content, both fluid">
-			<div class="h3-main"><YourChanges {F} calmPrefix={!F.needs.length} /><UpNext {hs} {F} /></div>
+		<!-- r4 (AD r3: the failures fell below the fold under a full-width live canvas): the live canvas sits beside the Fleet, then Your changes beside Up next.
+		     Phone order: Spotlight, live canvas, Fleet, Your changes, Up next -->
+		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="the live canvas beside the Fleet: different content, both fluid">
+			<div class="h3-main"><NowMoving {hs} {F} /></div>
 			<aside class="h3-side" aria-label="Fleet"><FleetStates {hs} {F} /></aside>
+		</div>
+		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="your changes beside what happens next: different content, both fluid">
+			<div class="h3-main"><YourChanges {F} calmPrefix={!F.needs.length} /></div>
+			<aside class="h3-side" aria-label="Up next"><UpNext {hs} {F} /></aside>
 		</div>
 	{:else if opt === 'h3b'}
 		<ChangeJourney {hs} {F} />
@@ -41,11 +46,15 @@
 			<aside class="h3-side" aria-label="Delivery pulse"><DeliveryPulse /></aside>
 		</div>
 	{:else}
-		<EnvPulse />
-		<!-- r3 (AD r2: busy; Home stopped naming failing apps): the Delivery pulse cards repeated the chart's bars, so the Fleet (h2b's) sits beside Up next -->
-		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="what happens next beside the Fleet: different content, both fluid">
-			<div class="h3-main"><YourChanges {F} calmPrefix={!F.needs.length} /><UpNext {hs} {F} /></div>
+		<!-- r4 (AD r3: the failures fell below the fold under a full-width deploys chart): the deploys chart sits beside the Fleet, then Your changes beside Up next.
+		     Phone order: Spotlight, deploys chart, Fleet, Your changes, Up next -->
+		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="the deploys chart beside the Fleet: different content, both fluid">
+			<div class="h3-main"><EnvPulse /></div>
 			<aside class="h3-side" aria-label="Fleet"><FleetStates {hs} {F} /></aside>
+		</div>
+		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="your changes beside what happens next: different content, both fluid">
+			<div class="h3-main"><YourChanges {F} calmPrefix={!F.needs.length} /></div>
+			<aside class="h3-side" aria-label="Up next"><UpNext {hs} {F} /></aside>
 		</div>
 	{/if}
 </div>

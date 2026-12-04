@@ -19,11 +19,14 @@ import { changesWhy } from '$lib/components/new/changes-why';
 import { isInFlight } from '$lib/components/new/in-flight';
 import { homeFilm } from './home-film';
 import { tracksRollup } from './rollups';
+import { changesPage } from '$lib/components/new/changes-page';
+import { asksRollup } from './h2b/ask-words';
 
 vi.mock('$app/state', () => ({ page: { params: {}, url: new URL('http://localhost/'), route: { id: null }, status: 200, error: null, data: {}, form: null } }));
 
 type Estate = 'demo' | 'stress' | 'stress-fleet';
 function serve(estate: Estate, changesState: 'ok' | 'loading' = 'ok') {
+	stressFleet(false); stress(false); /* an estate never inherits the previous test's */
 	autoRollback(true); overviewFilm(true); resetDemoState(); filmApp(); resetDemoState();
 	if (estate === 'stress') { stress(true); resetDemoState(); }
 	if (estate === 'stress-fleet') { stressFleet(true); resetDemoState(); }
@@ -49,6 +52,30 @@ for (const estate of ['demo', 'stress', 'stress-fleet'] as Estate[])
 		expect(F.tracks.length).toBe(W.mine.counts.flying);
 		expect(F.tracks.map((t) => t.key).sort()).toEqual([...W.mine.live, ...W.mine.rest].filter(isInFlight).map((r) => r.key).sort());
 		expect(tracksRollup(F)).toBe(`${W.mine.counts.flying} in flight`);
+	}, 240_000);
+
+/* Home truth (2026-12-04): Home's asks (approvals, one per gate) and /changes' Attention (the changes behind them) are one set seen two ways. */
+for (const estate of ['demo', 'stress', 'stress-fleet'] as Estate[])
+	it(`${estate}: every approval Home asks for is on /changes' Attention, named as /changes names it`, () => {
+		serve(estate);
+		const F = homeFilm('incident');
+		const P = changesPage('incident');
+		const approvals = F.needs.filter((n) => !n.failed);
+		expect(approvals.length).toBeGreaterThan(0);
+		const rowKey = (a: (typeof P.attention)[number]) => a.p.ride.row?.key;
+		for (const n of approvals) {
+			const first = P.attention.find((a) => rowKey(a) === n.key);
+			expect(first, `${n.key} is on /changes Attention`).toBeTruthy();
+			expect(n.ref).toBe(first!.id.ref);
+			expect(n.title).toBe(first!.p.c.title);
+			expect(n.person ?? undefined).toBe(first!.id.you ? 'you' : first!.id.person);
+		}
+		/* the same gates: Home's count of approvals = the distinct gates behind /changes' Attention (which counts the changes, so it may be larger) */
+		const gates = new Set(P.attention.filter((a) => a.yours).map(rowKey));
+		expect(approvals.length).toBe(gates.size);
+		expect(P.counts.toApprove).toBeGreaterThanOrEqual(approvals.length);
+		/* the words differ where the units differ: Home counts approvals, /changes counts changes to approve */
+		expect(asksRollup(F.needs)).toContain(`${approvals.length} approval`);
 	}, 240_000);
 
 for (const estate of ['demo', 'stress'] as Estate[])

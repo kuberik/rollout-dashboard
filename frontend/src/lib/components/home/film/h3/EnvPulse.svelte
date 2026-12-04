@@ -12,7 +12,6 @@
 	import { onMount } from 'svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
-	import StatusMark from '$lib/components/StatusMark.svelte';
 	import ActivityChart from '$lib/components/charts/ActivityChart.svelte';
 	import { ChartOutline } from 'flowbite-svelte-icons';
 	import { envTheme } from '$lib/components/new/rollout-view';
@@ -33,13 +32,12 @@
 	<div class="ep" data-env-pulse data-state={S === undefined ? 'loading' : S ? 'ready' : 'empty'}>
 		{#if S}
 			<ActivityChart {buckets} plotMax={140} yLabels={false} ariaLabel="Deploys, one bar per day for the last {buckets.length} days, today last" />
-			<div class="ep-line t-ui-sm" data-env-today aria-label="Today by environment">
+			<div class="ep-line t-ui-sm" data-env-today aria-label="Today by environment (failures are the red caps on the bars)">
 				<span class="ep-today t-meta">Today</span>
 				{#each envs as t (t.env)}
 					<span class="ep-env" data-env-tile={t.env}>
 						<Chip role="env" theme={envTheme(t.env)} label={t.env} />
 						<span class="ep-count tabular-nums" data-env-count>{t.deploys.toLocaleString('en-US')}</span>
-						{#if t.failed > 0}<span class="ep-failed" title="{t.failed} failed" aria-label="{t.failed} failed"><StatusMark state="failed" /><span class="tabular-nums text-fg-muted">{t.failed}</span></span>{/if}
 					</span>
 				{/each}
 			</div>
@@ -57,7 +55,6 @@
 	.ep-env { display: inline-flex; align-items: center; gap: 8px; }
 	.ep-today { color: var(--k-fg-muted); }
 	.ep-count { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); }
-	.ep-failed { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 500; }
 	.ep-sk { height: 176px; background: var(--k-line-subtle); border-radius: 4px; opacity: 0.5; }
 	.ep-empty { display: flex; align-items: center; justify-content: center; margin: 0; min-height: 176px; }
 </style>

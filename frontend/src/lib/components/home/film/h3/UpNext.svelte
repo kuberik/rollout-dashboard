@@ -38,7 +38,7 @@
 <Card icon={ClockOutline} title="Up next" padded={false} id="up-next">
 	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if loading}<SkeletonBar width="w-20" height="h-3" inline />{:else}{total ? `${total} coming` : 'Nothing scheduled'}{/if}</span>{/snippet}
 	{#if U.rows.length}
-		<ul class="un-list m-0 list-none p-0" data-up-next>
+		<div class="un-box"><ul class="un-list m-0 list-none p-0" data-up-next>
 			{#each U.rows as r (r.key)}
 				<li class="un tap-zone" data-up-next-row={r.kind} title={r.name ?? undefined}>
 					<FilmMark mark={r.mark} />
@@ -50,7 +50,7 @@
 				</li>
 			{/each}
 			{#if loading && U.rows.length < cap}<li class="un un-ph" aria-hidden="true" data-up-next-loading><span></span><span></span><SkeletonBar width="w-32" height="h-3.5" /></li>{/if}
-		</ul>
+		</ul></div>
 		{#if U.more}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{/if}
 	{:else if loading}
 		<ul class="m-0 list-none p-0" aria-hidden="true" data-up-next-loading><li class="un-sk"><SkeletonBar width="w-4" height="h-4" /><SkeletonBar width="w-48" height="h-3.5" /></li></ul>
@@ -61,6 +61,7 @@
 
 <style>
 	/* ONE grid on the list: every row is a subgrid of it, so name / tag / event / clock line up across rows (4px pad tracks + 12px gap = the 16px card gutter) */
+	.un-box { container-type: inline-size; }
 	.un-list { display: grid; grid-template-columns: 4px 16px 20px max-content auto minmax(0, 1fr) auto 4px; column-gap: 12px; }
 	.un { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; height: 48px; border-top: 1px solid var(--k-line-subtle); }
 	.un > :global(.fm) { grid-column: 2; }
@@ -78,12 +79,17 @@
 	.un-more { display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.un-more:hover { color: var(--k-fg); }
 	.un-end { margin: 0; display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
-	/* a phone: one 48px line, mark, name, env tag, countdown; the event word and the glyph drop (the mark and the tag say it) */
-	@media (max-width: 639.98px) {
-		/* one 48px line: mark, name, event word, countdown; the env chip and the glyph drop (the mark and the word say it) */
-		.un-list { grid-template-columns: 4px 16px minmax(0, 1fr) auto auto 4px; column-gap: 8px; }
-		.un-glyph, .un-env { display: none; }
+	/* a narrow CARD (the side column at 1280/1440, a phone), not a narrow viewport: one 48px line, so the env chip drops (the mark and the word say it);
+	   narrower still the glyph drops too. Wide cards keep every cell. */
+	@container (max-width: 519.98px) {
+		.un-list { grid-template-columns: 4px 16px 20px minmax(0, 1fr) auto auto 4px; column-gap: 12px; }
+		.un-env { display: none; }
 		.un-word { font-size: 12px; }
+		.un-ph > :nth-child(3) { grid-column: 4 / 7; }
+	}
+	@container (max-width: 359.98px) {
+		.un-list { grid-template-columns: 4px 16px minmax(0, 1fr) auto auto 4px; column-gap: 8px; }
+		.un-glyph { display: none; }
 		.un-ph > :nth-child(3) { grid-column: 3 / 6; }
 	}
 </style>

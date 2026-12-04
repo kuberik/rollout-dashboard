@@ -15,7 +15,7 @@ import { shortRevision } from '$lib/version-utils';
 import { oldestFirst } from '$lib/instant';
 import { beadRank } from '$lib/view-models/severity';
 import {
-	changes, rollouts, ago, isViewer, personOf, personName, waitClock, avatarSrc, regionStates, type HomeState, type TChange, type TRow, type TierKey, noReleasesApp
+	changes, rollouts, ago, isViewer, approvalIdentity, personOf, personName, waitClock, avatarSrc, regionStates, type HomeState, type TChange, type TRow, type TierKey, noReleasesApp
 } from './data';
 import { rides, waitsOnMe, rideAction, ownTier, TIERS, type Ride } from './change-view';
 import { dedupeCommitOfPr } from './change-cards';
@@ -77,7 +77,7 @@ const SEV = (s: string): number => beadRank(s);
 
 /** a ride's own state as a bead state: an approval the viewer can give is `approval-yours` */
 function beadState(r: Ride): BeadState {
-	if (r.state === 'approval') return rideAction(r)?.kind === 'approve' ? 'approval-yours' : 'approval';
+	if (r.state === 'approval') return rideAction(r)?.kind === 'approve' || !!r.row?.needsYou ? 'approval-yours' : 'approval';
 	return r.state as BeadState;
 }
 /** the column a change sits in: a held/waiting change in the tier it reached (null = merged, not deployed yet), a moving / failing one where it is */
@@ -115,7 +115,19 @@ export function classifyChanges(hs: HomeState): { mineP: PChange[]; teamP: PChan
 function classifyChangesRaw(hs: HomeState): { mineP: PChange[]; teamP: PChange[]; leadKey: string | null } {
 	const C = changes(hs, { rolledBackLands: true });
 	const R = rollouts(hs);
-	const live = dedupeCommitOfPr(C.items.filter((i) => !i.rolledBack));
+	/* Home truth (2026-12-04): an approval the viewer can give names ONE change (data.ts approvalIdentity: the build the gate holds). That
+	   change also needs the viewer, even when its own place is a different, held one (billing-edge 5.8.0-62: held in staging, its prod
+	   approval waits on the viewer). Without this Home said "1 to approve" and Changes listed no Attention. The change then waits at
+	   the approval's place: same row, same state, one set. */
+	const approvals = R.rows.filter((r) => r.needsYou && r.group !== 'failed');
+	const asksMe = (i: TChange): TRow | null => {
+		if (i.group === 'failed' || i.group === 'landed' || waitsOnMe(i, R.rows)) return null;
+		return approvals.find((r) => i.apps.includes(r.app) && !!i.title && approvalIdentity(r).title === i.title) ?? null;
+	};
+	const live = dedupeCommitOfPr(C.items.filter((i) => !i.rolledBack)).map((i): TChange => {
+		const r = asksMe(i);
+		return r ? { ...i, mine: true, group: 'waiting', glyph: 'approval', href: r.href, youApprove: true } : i;
+	});
 	const isMine = (i: TChange) => i.mine || waitsOnMe(i, R.rows);
 	const mineAll = live.filter(isMine);
 	const teamAll = live.filter((i) => !isMine(i));

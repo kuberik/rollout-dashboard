@@ -14,7 +14,7 @@ import { findRolloutByPath } from '$lib/rollout-identity';
 import { parseGoDuration } from '$lib/utils';
 import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { prettyNameOf } from '$lib/view-models/gate-name';
-import type { Mark, HomeFilm } from '../home-film';
+import { askUrgency, type Mark, type HomeFilm } from '../home-film';
 import { windowFor, type SchedulesIn } from '../window-clock';
 
 export type UpNextKind = 'window' | 'wave' | 'bake';
@@ -132,5 +132,7 @@ export function collectUpNext(hs: HomeState, F: Pick<HomeFilm, 'needs'>, cap = 4
 	/* a bake whose end is exactly when the next wave starts is that wave's row (one fact once) */
 	const bakeEv = bakeEvents(bakes).filter((b) => !waveEv.some((w) => w.app === b.app && w.at === b.at));
 	const all = [...foldWindows(windowEvents(source().schedules, places, now)), ...waveEv, ...bakeEv].filter((e) => !asked.has(e.app) || e.kind === 'window');
-	return capUpNext(orderUpNext(all), cap);
+	/* say each fact once: the Spotlight already states the lead ask's window with its countdown */
+	const leadOpens = askUrgency(F.needs)[0]?.opensAt ?? null;
+	return capUpNext(orderUpNext(all.filter((e) => !(e.kind === 'window' && leadOpens !== null && e.at === leadOpens))), cap);
 }

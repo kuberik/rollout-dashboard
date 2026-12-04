@@ -28,7 +28,7 @@
  */
 import { addExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures, keepFailed } from './extra-fixtures';
-import { anchoredBakeStart } from './anchored-bake';
+import { anchoredBakeStart, anchoredBakeTime } from './anchored-bake';
 import { build, environmentsOf, rolloutsOf, type Fixture } from './release-switch-fixtures';
 
 type Obj = Record<string, unknown>;
@@ -133,7 +133,7 @@ function shape(i: number, f: Fixture, r: Obj, msm: number): Obj {
 			version: { tag: rel(n).tag, version: rel(n).version, revision: rel(n).revision, created: availableReleases[n - 1].created },
 			timestamp: ago(age),
 			bakeStatus: status,
-			...(status === 'Deploying' ? {} : { bakeStartTime: status === 'InProgress' ? anchoredBakeStart(place.ns, 3) : ago(age - 1) }),
+			...(status === 'Deploying' ? {} : { bakeStartTime: status === 'InProgress' ? anchoredBakeStart(place.ns) : ago(age - 1) }),
 			...(status === 'Succeeded' ? { bakeEndTime: ago(Math.max(age - 6, 0.5)) } : {}),
 			...(status === 'Deploying' ? { bakeStatusMessage: 'Waiting for health checks to become healthy before starting bake.' } : {}),
 			...head,
@@ -150,7 +150,7 @@ function shape(i: number, f: Fixture, r: Obj, msm: number): Obj {
 			{ id: 5, version: { tag: rel(4).tag, version: rel(4).version, revision: rel(4).revision, created: availableReleases[3].created }, timestamp: ago(fa + 12), bakeStatus: 'Failed', bakeStartTime: ago(fa + 11), bakeEndTime: ago(fa - 5), bakeStatusMessage: '1 of 5 monitors alerting', deployKind: 'Automatic', triggeredBy: { kind: 'System', name: 'System' } }
 		);
 	}
-	const out: Obj = { ...r, status: { ...st, availableReleases, history } };
+	const out: Obj = { ...r, ...(history.some((h) => h.bakeStatus === 'InProgress') ? { spec: { ...(r.spec as Obj), minBakeTime: anchoredBakeTime(place.ns) } } : {}), status: { ...st, availableReleases, history } };
 	if (place.tier !== 'prod' || place.wave !== 1) return out;
 	const gates = [...((st.gates as Obj[]) ?? [])];
 	const newest = rel(LAST).tag;

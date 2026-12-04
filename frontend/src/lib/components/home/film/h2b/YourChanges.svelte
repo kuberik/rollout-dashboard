@@ -29,9 +29,11 @@
 </Card>
 
 <style>
-	.yc-more { margin-top: auto; display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
+	.yc-more { margin-top: auto; display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.yc-more:hover { color: var(--k-fg); }
 	.yc-sk { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); }
 	.yc-sk:first-child { border-top: 0; }
 	.yc-calm { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); }
+	/* the rollup link's hit area, 44 tall, without growing the line */
+	:global([data-landed-today])::after { content: ''; position: absolute; inset: -15px -10px; }
 </style>

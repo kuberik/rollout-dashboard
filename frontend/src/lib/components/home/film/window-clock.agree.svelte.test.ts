@@ -16,7 +16,8 @@ import { install as stress } from '$lib/demo/stress-fixtures';
 import { install as stressFleet } from '$lib/demo/stress-fleet-fixtures';
 import { installLiveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { fixtureSource } from '$lib/components/home/sketch/home-data';
-import { homeFilm } from './home-film';
+import { homeFilm, askUrgency } from './home-film';
+import { opensAtForHref } from './window-clock';
 import { collectUpNext } from './h3/up-next';
 
 vi.mock('$app/state', () => ({ page: { params: {}, url: new URL('http://localhost/'), route: { id: null }, status: 200, error: null, data: {}, form: null } }));
@@ -48,5 +49,10 @@ for (const estate of ['demo', 'stress'] as Estate[])
 		const rows = collectUpNext('incident' as never, F, 1000).rows.filter((r) => r.kind === 'window').map((r) => r.at);
 		const held = F.needs.filter((n) => n.opensAt !== null);
 		if (estate === 'demo') expect(held.length).toBeGreaterThan(0);
-		for (const n of held) expect(rows).toContain(n.opensAt);
+		const lead = askUrgency(F.needs)[0];
+		for (const n of held) {
+			expect(n.opensAt).toBe(opensAtForHref(n.href)); /* the Spotlight's instant IS the shared helper's */
+			if (n.key === lead.key) expect(rows).not.toContain(n.opensAt); /* the lead's window is stated once, in the Spotlight */
+			else expect(rows).toContain(n.opensAt);
+		}
 	}, 240_000);
