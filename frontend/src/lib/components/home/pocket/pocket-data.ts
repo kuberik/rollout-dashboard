@@ -276,8 +276,41 @@ export function riser(c: Compass): Station[] {
 const chgList = () => source().changes as unknown as { repo: string; number?: number; title: string; htmlUrl: string; author: string; mergedAt: string; mergeCommitSha: string }[];
 const pretty = (login: string) =>
 	login.includes('-') ? login.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') : login === 'danielreed' ? 'Daniel Reed' : login;
-export type ChangeRow = { key: string; ref: string; title: string; app: string; who: string; mine: boolean; at: string; reached: TierKey | null; href: string };
+export type ChangeRow = { key: string; ref: string; title: string; app: string; who: string; mine: boolean; at: string; reached: TierKey | null; href: string; /** the merge commit's short sha (the revision a build of this change carries) */ sha?: string };
 export type ChangesDoor = { merged24: number; mine24: number; reach: Record<TierKey | 'none', number>; rows: ChangeRow[] };
+const RAW_BY_PATH = new WeakMap<object, Map<string, Raw>>();
+/** the revision (else tag) of the build a rollout runs or is rolling out now (`status.history[0]`), by the rollout's path (`/rollouts/<cluster>/<namespace>/<name>`); '' when unknown */
+export function currentRevisionOfHref(href: string, depth = 0): string {
+	const list = rawList();
+	let idx = RAW_BY_PATH.get(list);
+	if (!idx) { idx = new Map(list.map((r) => [`${r.metadata.namespace}/${r.metadata.name}`, r] as const)); RAW_BY_PATH.set(list, idx); }
+	const m = /\/([^/?#]+)\/([^/?#]+)(?:[?#].*)?$/.exec(href);
+	const h = m ? idx.get(`${m[1]}/${m[2]}`)?.status.history?.[depth] : undefined;
+	return h ? h.version.revision ?? h.version.tag ?? '' : '';
+}
+/** every change a place's current build CARRIES: the changes of its repo merged after the change of the build it replaced, up to the change of this build
+ *  (a build can ride several merged PRs that were never released alone: basket-api 4.46.0 carries #29, #30 and #31). Head first; just the head when the previous build names no change. */
+export function carriedChangesOfHref(href: string, app: string): ChangeRow[] {
+	const rev = currentRevisionOfHref(href);
+	const head = rev ? changeRowOfRevision(app, rev) : null;
+	if (!head) return [];
+	const prevRev = currentRevisionOfHref(href, 1);
+	const prev = prevRev ? changeRowOfRevision(app, prevRev) : null;
+	if (!prev || prev.app !== head.app) return [head];
+	const lo = Date.parse(prev.at), hi = Date.parse(head.at);
+	const mid = chgList().filter((x) => x.repo === head.app && x.htmlUrl !== head.key && Date.parse(x.mergedAt) > lo && Date.parse(x.mergedAt) < hi)
+		.map((ch) => { const last = ch.htmlUrl.split('/').pop() ?? ''; const sha = shortRevision(ch.mergeCommitSha); return { key: ch.htmlUrl, ref: /^\d+$/.test(last) ? `#${last}` : sha, title: ch.title, app: ch.repo, who: pretty(ch.author), mine: ch.author === 'danielreed', at: ch.mergedAt, reached: null, href: ch.htmlUrl, sha } as ChangeRow; });
+	return [head, ...mid];
+}
+/** the merged change (as `changesDoor` rows are) whose merge commit a build revision names, of any age; null when no change carries it */
+export function changeRowOfRevision(app: string, revision: string): ChangeRow | null {
+	const sha = shortRevision(revision);
+	if (sha.length < 7) return null;
+	const hit = changeBySha(app, sha);
+	const ch = hit ? chgList().find((x) => x.htmlUrl === hit.href) : null;
+	if (!ch) return null;
+	return { key: ch.htmlUrl, ref: hit!.ref, title: ch.title, app: ch.repo, who: pretty(ch.author), mine: ch.author === 'danielreed', at: ch.mergedAt, reached: null, href: ch.htmlUrl, sha: shortRevision(ch.mergeCommitSha) };
+}
 /** "what got merged, by whom, and how far has it gone?" — every change merged in the last 24h, the furthest tier its build reached. */
 export function changesDoor(state: HomeState): ChangesDoor {
 	const now = NOW.getTime();
@@ -299,7 +332,7 @@ export function changesDoor(state: HomeState): ChangesDoor {
 			if (hit && (!best || rank[tk] > rank[best])) best = tk;
 		}
 		const last = ch.htmlUrl.split('/').pop() ?? '';
-		rows.push({ key: ch.htmlUrl, ref: /^\d+$/.test(last) ? `#${last}` : sha, title: ch.title, app: ch.repo, who: pretty(ch.author), mine: ch.author === 'danielreed', at: ch.mergedAt, reached: best, href: ch.htmlUrl });
+		rows.push({ key: ch.htmlUrl, ref: /^\d+$/.test(last) ? `#${last}` : sha, title: ch.title, app: ch.repo, who: pretty(ch.author), mine: ch.author === 'danielreed', at: ch.mergedAt, reached: best, href: ch.htmlUrl, sha });
 	}
 	rows.sort((a, b) => newestFirst(a.at, b.at));
 	const reach = { dev: 0, test: 0, staging: 0, prod: 0, none: 0 } as Record<TierKey | 'none', number>;

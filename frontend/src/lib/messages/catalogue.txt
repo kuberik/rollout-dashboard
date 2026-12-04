@@ -887,8 +887,11 @@ lib/components/new/changes-plumb.ts	code	Deploying to …
 lib/components/new/changes-plumb.ts	code	Held before …
 lib/components/new/changes-plumb.ts	code	Needs your approval for …
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
+lib/components/new/changes-why-checks.ts	code	… yours
+lib/components/new/changes-why-checks.ts	code	to approve
 lib/components/new/changes-why.ts	code	… in flight
 lib/components/new/changes-why.ts	code	… to approve
+lib/components/new/changes-why.ts	code	… yours
 lib/components/new/changes-why.ts	code	…${n ?
 lib/components/new/changes-why.ts	code	deploy window
 lib/components/new/changes-why.ts	code	Not deployed
@@ -897,6 +900,25 @@ lib/components/new/changes-why.ts	code	your approval for …
 lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
+lib/components/new/ChangesLanes.svelte	title	… …{l.person ? ` · $…` : ''}
+lib/components/new/ChangesLanes.svelte	title	… …{r.person ? ` · $…` : ''}
+lib/components/new/ChangesLanes.svelte	code	… at rest
+lib/components/new/ChangesLanes.svelte	text	… in flight
+lib/components/new/ChangesLanes.svelte	code	… more
+lib/components/new/ChangesLanes.svelte	text	… of the team's landed too
+lib/components/new/ChangesLanes.svelte	text	… yours …
+lib/components/new/ChangesLanes.svelte	title	Changes in flight at each stop
+lib/components/new/ChangesLanes.svelte	text	Clear filters
+lib/components/new/ChangesLanes.svelte	title	In flight
+lib/components/new/ChangesLanes.svelte	text	Landed … …
+lib/components/new/ChangesLanes.svelte	text	No change matches this filter.
+lib/components/new/ChangesLanes.svelte	code	Not deployed
+lib/components/new/ChangesLanes.svelte	text	Nothing in flight
+lib/components/new/ChangesLanes.svelte	text	Nothing landed
+lib/components/new/ChangesLanes.svelte	text	Nothing of yours landed … in 24h
+lib/components/new/ChangesLanes.svelte	label	Search and filter changes
+lib/components/new/ChangesLanes.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesLanes.svelte	title	Your changes that reached prod in the last 24 hours
 lib/components/new/ChangesPlumb.svelte	text	… services
 lib/components/new/ChangesPlumb.svelte	title	at this stop
 lib/components/new/ChangesPlumb.svelte	text	Clear filters

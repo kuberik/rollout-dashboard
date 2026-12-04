@@ -153,8 +153,8 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	const groups = groupByRepo(live).map((g): RepoGroup => ({ ...g, landed: landedAll.filter((l) => l.c.repo === g.repo) }));
 	const repos = groups.map((g) => { const n = g.changes[g.changes.length - 1]; return { repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed])), latest: n ? { ref: n.ref, title: n.c.title, age: ago(n.c.mergedAt) } : null }; });
 
-	const today = NOW.toISOString().slice(0, 10);
-	const landedTodayP = landedAll.filter((p) => (p.ride.since ?? p.c.since ?? '').slice(0, 10) === today);
+	/* ONE window with /changes' "Landed" (changes-why.ts `landedToday`): the last 24 hours, not the UTC calendar day (which said "0" 30 minutes after midnight over rows that landed 30 minutes earlier) */
+	const landedTodayP = landedAll.filter((p) => { const t = Date.parse(p.ride.since ?? p.c.since ?? p.c.mergedAt ?? ''); return Number.isFinite(t) && NOW.getTime() - t < 24 * 3600000; });
 	const landedToday = landedTodayP.length
 		? { count: landedTodayP.length, title: landedTodayP.map((p) => `${p.ride.app} ${p.ref} ${p.c.title}`).join('\n'), href: '/changes' }
 		: null;

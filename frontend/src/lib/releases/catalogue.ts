@@ -225,6 +225,8 @@ export function noReleasesFrom(
  * Pure core: a Rollout's three release lists given its merged catalogue
  * (`undefined` = catalogue not known yet).
  */
+/* changes-why perf: the tag -> position index of a merged catalogue, built once per catalogue array (it was rebuilt on every call, once per rollout x reader) */
+const TAG_INDEX = new WeakMap<readonly VersionInfo[], Map<string, number>>();
 export function rolloutReleases(
 	r: Rollout | null | undefined,
 	catalogue: readonly VersionInfo[] | undefined
@@ -249,7 +251,8 @@ export function rolloutReleases(
 	// status.candidates supplies per-release gate state; a release beyond K has
 	// none and is treated as not gated (the controller does not offer it).
 	const cands = Array.isArray(st?.candidates) ? st.candidates : [];
-	const index = new Map(available.map((v, i) => [v.tag, i] as const));
+	let index = TAG_INDEX.get(available);
+	if (!index) TAG_INDEX.set(available, (index = new Map(available.map((v, i) => [v.tag, i] as const))));
 	const deployed = (st?.history as { version?: { tag?: string } }[] | undefined)?.[0]?.version?.tag;
 	let newer: VersionInfo[];
 	if (!deployed) newer = [...available].reverse();

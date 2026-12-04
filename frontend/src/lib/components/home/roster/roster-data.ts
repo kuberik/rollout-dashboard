@@ -12,7 +12,7 @@ import { stars } from '$lib/stores/stars.svelte';
 import { severityRank } from '$lib/view-models/severity';
 import type { EnvPipeline, EnvState } from '$lib/view-models/home-model';
 import { changeBySha, ME, NOW, viewerLogin, type HomeState } from '../sketch/home-data';
-import { changesDoor, compass, TIERS, type TierKey } from '../pocket/pocket-data';
+import { changesDoor, compass, currentRevisionOfHref, carriedChangesOfHref, TIERS, type ChangeRow, type TierKey } from '../pocket/pocket-data';
 import { ago, isMe, pretty } from '../depot/depot-data';
 import type { GlyphState } from '../depot/depot-data';
 import { shortRevisionOrNull } from '$lib/version-utils';
@@ -377,9 +377,28 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 	}
 	/* team: last 24h of merges by others, placed through the rollout rows carrying them */
 	const door = changesDoor(state);
-	for (const r of door.rows) {
+	/* LANDED RULE (changes-list-why w3, T1): a change has landed only when EVERY place it touches is finished and healthy. A place that is deploying or
+	   checking the very build this change rides (the row's `status.history[0]` revision is this change's merge commit) has NOT finished it, whether or
+	   not the row's own lead `change` names it ("build 4.46.0" rows name none) or it merged in the last 24 h (checkout-edge #176 merged days ago and
+	   its prod place is still checking). The door lists the last 24 h of merges only, so a change older than that that a moving place still carries is
+	   added to the team's list here, with the moving place as its row. */
+	/* change key -> the moving places whose current build carries it (the build's own change and the ones merged since the build it replaced) */
+	const carriedBy = new Map<string, string[]>();
+	const have = new Set(items.map((i) => `${i.repo}|${i.ref}`));
+	const orphans: (ChangeRow & { via?: string })[] = [];
+	const doorKeys = new Set(door.rows.map((d) => d.key));
+	for (const x of R.rows) {
+		if (x.group !== 'moving') continue;
+		for (const c of carriedChangesOfHref(x.href, x.app)) {
+			carriedBy.set(c.key, [...(carriedBy.get(c.key) ?? []), x.href]);
+			if (c.mine || have.has(`${c.app}|${c.ref}`) || doorKeys.has(c.key)) continue;
+			have.add(`${c.app}|${c.ref}`);
+			orphans.push({ ...c, reached: x.tier, via: x.href });
+		}
+	}
+	for (const r of [...door.rows, ...orphans] as (ChangeRow & { via?: string })[]) {
 		if (r.mine) continue;
-		const rr = R.rows.filter((x) => x.change?.ref === r.ref && x.app.startsWith(r.app));
+		const rr = R.rows.filter((x) => (x.change?.ref === r.ref && x.app.startsWith(r.app)) || x.href === r.via || !!carriedBy.get(r.key)?.includes(x.href));
 		if (!rr.length && !r.reached) continue; /* no release anywhere: not affected */
 		const worst = rr.sort((p, q) => severityRank(p.state) - severityRank(q.state))[0];
 		const hdT = !worst ? heldDownstream(m, rr.length ? [...new Set(rr.map((x) => x.app))] : [r.app], r.ref, r.at) : null;

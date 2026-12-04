@@ -225,7 +225,9 @@ export function releasesOf(r: Rollout | null | undefined): RolloutReleases {
 
 /** Replaces `rollout.status.availableReleases` (oldest → newest). */
 export function availableReleases(r: Rollout | null | undefined): VersionInfo[] | undefined {
-	return releasesOf(r).availableReleases;
+	/* the catalogue itself, as `rolloutReleases` returns it when ready (changes-why perf: the other two lists it builds beside it were thrown away on every call) */
+	const key = rolloutCatalogueKey(r);
+	return key ? mergedFor(key) : undefined;
 }
 
 /** Replaces `rollout.status.releaseCandidates` (NEWEST FIRST, like the old field). */
