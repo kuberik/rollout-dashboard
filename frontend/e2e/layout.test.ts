@@ -279,6 +279,8 @@ const SPECS: Spec[] = [
 	{ ...fixed('environments opt main', '/environments?opt=main'), known: "main's own layout (the baseline, kept unchanged)" },
 	fixed('activity', '/activity'),
 	fixed('changes', '/changes'),
+	/* changes-list-why: ?opt=why, the page built from its why note (Landed stays the marked fluid side column; Team is a digest card) */
+	fixed('changes opt why', '/changes?opt=why'),
 	fixed('dependencies', '/dependencies'),
 	linked('app page', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/),
 	linked('app progress', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '/progress'),
