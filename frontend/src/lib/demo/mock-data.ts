@@ -24,6 +24,9 @@ import type { Environment } from '../../types';
 import { approvalPolicyMeta } from './gate-kind';
 import { buildTopology, deployNameOf, placeKeyOf, upstreamOf } from '../view-models/sites-waves';
 
+/** MOCK_FIXTURES=fleet (fleet-clusters-mock.ts): a larger estate re-stamps EVERY item from its namespace, including items stamped dev/staging/prod by hand */
+let clusterOverride: ((ns: string) => string) | null = null;
+
 
 export const NAMESPACE = 'default';
 export const ROLLOUT_NAME = 'hello-world';
@@ -2903,13 +2906,17 @@ export const mockClusters = [
 export const SOURCE_CLUSTER = 'rollout-dashboard.kuberik.com/source-cluster';
 /** The cluster a fixture namespace is stamped with — `stampSourceCluster`'s rule. */
 export function fixtureClusterOf(ns: string): string {
+	if (clusterOverride) return clusterOverride(ns);
 	return /prod/.test(ns) ? 'prod' : /staging|test/.test(ns) ? 'staging' : 'dev';
+}
+export function setFixtureClusterOverride(fn: ((ns: string) => string) | null): void {
+	clusterOverride = fn;
 }
 export function stampSourceCluster<T extends { metadata?: { namespace?: string; annotations?: Record<string, string> } }>(
 	item: T
 ): T {
 	const ann = item.metadata?.annotations ?? {};
-	if (ann[SOURCE_CLUSTER]) return item;
+	if (ann[SOURCE_CLUSTER] && !clusterOverride) return item;
 	const cluster = fixtureClusterOf(item.metadata?.namespace ?? '');
 	return { ...item, metadata: { ...item.metadata, annotations: { ...ann, [SOURCE_CLUSTER]: cluster } } };
 }

@@ -32,6 +32,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import RolloutFilters from './rollouts/RolloutFilters.svelte';
+	import EnvFilterHeader from './fleet/EnvFilterHeader.svelte';
+	import ClusterFilterHeader from './fleet/ClusterFilterHeader.svelte';
 	import RecentLanded from './rollouts/RecentLanded.svelte';
 	import { parseFilter, filterParams, filterList, EMPTY_QUERY } from './rollouts-filter';
 	import type { FilterQuery } from '$lib/components/filter/filter-model';
@@ -107,6 +109,8 @@
 		<div class="split min-w-0" data-rollouts-split data-layout="aside-fluid" data-layout-reason="Recent deploys: what landed, beside the list of what is moving (different content)">
 		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list>
 			<SectionHeader title="All rollouts" icon={GridOutline} rollup={allRollup} />
+			<EnvFilterHeader {f} />
+			<ClusterFilterHeader {f} />
 			{#if P.groups.length || P.rest.length}
 				<div class="mb-4"><RolloutFilters {P} filter={f} onchange={setFilter} /></div>
 			{/if}

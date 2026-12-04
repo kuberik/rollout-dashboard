@@ -74,7 +74,9 @@
 		{ key: 'changes', label: 'Changes', href: href('/changes') },
 		// Reached from a rollout's Dependencies tab ("Whole network ›"), not from
 		// the sidebar — so the crumb is the only thing on the page that names it.
-		{ key: 'dependencies', label: 'Dependencies', href: href('/dependencies') }
+		{ key: 'dependencies', label: 'Dependencies', href: href('/dependencies') },
+		// exp/fleet: reached by URL only (no sidebar entry until the owner picks it)
+		{ key: 'fleet', label: 'Fleet', href: href('/fleet') }
 	];
 	const currentSection = $derived.by<Section>(() => {
 		const p = appPath(page.url.pathname);
@@ -84,6 +86,7 @@
 		if (p.startsWith('/changes') || p.startsWith('/revisions') || p.startsWith('/versions'))
 			return SECTIONS[5];
 		if (p.startsWith('/dependencies')) return SECTIONS[6];
+		if (p.startsWith('/fleet')) return SECTIONS[7];
 		if (p.startsWith('/rollouts') || p.startsWith('/namespaces/')) return SECTIONS[1];
 		return SECTIONS[0];
 	});
