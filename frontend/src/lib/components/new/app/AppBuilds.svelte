@@ -83,7 +83,7 @@
 		}
 		return null;
 	};
-	const foldedOf = (stops: Stop[]): FoldedBuild[] => stops.map((s) => ({ build: s.build, title: s.title, pr: s.pr, age: s.ageLabel.replace(/^built /, ''), href: changeHrefs.get(s.key) ?? null }));
+	const foldedOf = (stops: Stop[]): FoldedBuild[] => stops.map((s) => ({ build: s.build, title: s.title, pr: s.pr, author: s.author ?? null, age: s.ageLabel.replace(/^built /, ''), href: changeHrefs.get(s.key) ?? null }));
 	const failedWords = $derived(failedPartsOfHrefs(places.filter((p) => p.state === 'failed').map((p) => p.href)));
 </script>
 

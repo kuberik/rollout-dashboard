@@ -46,6 +46,9 @@ describe('AppBuilds ledger (film round 3)', () => {
 		expect(container.querySelector('[data-build-pop-title] .cid-title')?.textContent).toBe('Show saved cards first');
 		expect(container.querySelector('[data-build-pop-title] [data-meta-ref]')?.textContent).toBe('#108');
 		expect(container.querySelector('[data-build-pop-facts] [data-build-pop-who]')).toBeNull();
+		/* r5c phone B3: no version beside the change title; the build id leads the facts line */
+		expect(container.querySelector('.bp-head')?.textContent).not.toContain('4.45.0');
+		expect(container.querySelector('[data-build-pop-facts] [data-build-pop-id]')?.textContent).toBe('4.45.0');
 	});
 	it('every ledger row ends in one 28px slot (source pin)', async () => {
 		const { readFileSync } = await import('node:fs');

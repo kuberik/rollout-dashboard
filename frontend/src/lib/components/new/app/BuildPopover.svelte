@@ -4,7 +4,7 @@
 	/** one commit of the build's range (data.ts rangeOfBuild: the History tab's "In this release") */
 	export type BuildCommit = { sha: string; title: string; author: string | null };
 	/** one build folded into "N builds not running anywhere" */
-	export type FoldedBuild = { build: string; title: string | null; pr: number | null; age: string; href: string | null };
+	export type FoldedBuild = { build: string; title: string | null; pr: number | null; author?: string | null; age: string; href: string | null };
 	/** the PR whose checks the build's line reads (ensurePrMeta, the change page's own source) */
 	export type PrRef = { owner: string; repo: string; number: number };
 	/** rows shown before "+N more": the popover is the same size at any volume (FILM-BAR 5c) */
@@ -184,19 +184,22 @@
 						<span class="t-code-sm shrink-0 text-fg-subtle">{f.build}</span>
 						<span class="bp-ttl t-meta text-fg-muted" title={f.title ?? undefined}>{f.title ?? ''}</span>
 						{#if f.pr}<span class="t-meta shrink-0 text-fg-subtle">#{f.pr}</span>{/if}
-						<span class="t-meta shrink-0 tabular-nums text-fg-subtle">{f.age}</span>
+						{@render foldWho(f.author)}
+						<span class="bp-age t-meta shrink-0 tabular-nums text-fg-subtle">{f.age}</span>
 					</a>
 				{:else}
 					<div class="bp-row bp-one" data-fold-row>
 						<span class="t-code-sm shrink-0 text-fg-subtle">{f.build}</span>
 						<span class="bp-ttl t-meta text-fg-muted" title={f.title ?? undefined}>{f.title ?? ''}</span>
-						<span class="t-meta shrink-0 tabular-nums text-fg-subtle">{f.age}</span>
+						{@render foldWho(f.author)}
+						<span class="bp-age t-meta shrink-0 tabular-nums text-fg-subtle">{f.age}</span>
 					</div>
 				{/if}
 			{/each}
 					</div>
 	{:else}
 		<div class="bp-meta t-meta tabular-nums text-fg-subtle" data-build-pop-facts>
+			{#if title && (sheet || !titleOnRow)}<span class="t-code-sm text-fg-subtle" data-build-pop-id>{build}</span>{/if}
 			{#if author && who && !title}<span class="inline-flex items-center gap-2 text-fg-muted" data-build-pop-who>{#if !isViewer(author)}<Avatar name={who} src={avatarSrc(author)} size={16} />{/if}{who}</span>{/if}
 			<span>{age}</span>
 			{#if lag}<span>{lag}</span>{/if}
@@ -220,9 +223,13 @@
 		{/if}
 	{/if}
 {/snippet}
+{#snippet foldWho(a: string | null | undefined)}
+	<!-- r5c phone B3 (identity): a fold row is a build row, so it carries the author (avatar; the name drops first on a phone) -->
+	{#if a}<span class="bp-who t-meta inline-flex shrink-0 items-center gap-1.5 text-fg-muted" title={isViewer(a) ? 'you' : personName(a) ?? a} data-fold-who>{#if !isViewer(a)}<Avatar name={personName(a) ?? a} src={avatarSrc(a)} size={16} />{/if}<span class="bp-who-n">{isViewer(a) ? 'you' : personName(a) ?? a}</span></span>{/if}
+{/snippet}
 {#snippet head()}
 	{#if !folded && title}<!-- identity (exp/identity): the change's one spelling, title over #PR · author --><span class="min-w-0" data-build-pop-title><ChangeIdentity title={title} ref={pr != null ? { label: `#${pr}`, href: null, kind: 'pr' } : null} author={author} /></span>{:else}<span class="t-ui min-w-0 text-fg" data-build-pop-title>{#if folded}{folded.length} builds not running anywhere{:else}No change recorded{/if}</span>{/if}
-	{#if !folded}<span class="t-code-sm shrink-0 text-fg-subtle">{build}</span>{/if}
+	<!-- r5c phone B3 (identity): no version beside the change title; the build id leads the facts line -->{#if !folded && !title}<span class="t-code-sm shrink-0 text-fg-subtle">{build}</span>{/if}
 {/snippet}
 
 {#if open && sheet}
@@ -282,7 +289,9 @@
 	.bp-link:focus-visible { outline: 2px solid var(--k-line-strong); outline-offset: -2px; }
 	.bp-more { padding: 4px 12px; }
 	/* r5b AD B3: list rows are one line at one height (the film's rows); the title gives way with an ellipsis */
-	.bp-one { height: 32px; align-items: center; overflow-wrap: normal; white-space: nowrap; }
+	.bp-one { height: 32px; align-items: center; overflow-wrap: normal; white-space: nowrap; min-width: 0; }
+	/* r5c phone B2: a row never outgrows its panel; on a phone the author's name drops before the title shrinks below ~8ch */
+	.bp-who-n { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
 	.bp-ttl { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 	/* the fold lists every folded build: a long fold scrolls inside the panel instead of hiding builds */
 	.bp-fold { max-height: 336px; overflow-y: auto; }
@@ -300,6 +309,7 @@
 		.bp-link { min-height: 44px; }
 		.bp-one.bp-link { height: 44px; }
 		.bp-fold { max-height: none; }
+		.bp-who-n { display: none; }
 		.bp-row, .bp-more, .bp-checks, .bp-meta { padding-inline: 16px; }
 		.bp-acts { padding-inline: 16px; }
 		.bp-head { padding-inline: 16px; }

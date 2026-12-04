@@ -144,6 +144,8 @@ describe('AppBuilds fold, film', () => {
 		expect(linked.querySelector('.bp-ttl')?.getAttribute('title')).toBe('Change 4.44.0');
 		expect(linked.textContent).toMatch(/Change 4\.44\.0\s*#112/);
 		expect(pop.querySelector('[data-build-pop-more]')).toBeNull();
+		/* r5c phone B3 (identity): a fold row is a build row and carries its author */
+		expect(linked.querySelector('[data-fold-who]')?.getAttribute('title')).toBe('Mark Collins');
 		await fireEvent.keyDown(document, { key: 'Escape' });
 		expect(container.querySelector('[data-build-pop]')).toBeNull();
 		expect(document.activeElement).toBe(fold);

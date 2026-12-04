@@ -127,4 +127,19 @@
 	/* ?opt=film r5b (FILM-BAR §5a, no coloured text): with live and failed events back in the list, the verb stays neutral ink; only the
 	   mark carries the state (FeedRow's verbInk tints it on other pages) */
 	[data-activity-film] :global(.fr-v) { color: var(--k-fg); }
+	/* ?opt=film r5c phone AD B1: one row grammar at every width (the card is under 600px wide at 1440 too). Every row is the same 52px: the
+	   event (verb · env tag) over its meta (from -> to · person), title over meta like every change row (exp/identity). The rows are not
+	   links, so FeedRow's 32px chevron slot goes and the age ends on the card's text edge (card edge - 16), with the state words and the
+	   rollup. Nothing wraps to a third line at 360: each line truncates instead. */
+	[data-activity-film] :global(.fr-bare .fr-in) { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; height: 52px; min-height: 52px; padding: 0; }
+	[data-activity-film] :global(.fr-bare .fr-ch) { display: none; }
+	[data-activity-film] :global(.fr-bare .fr-mk) { grid-column: 1; grid-row: 1; align-self: start; margin-top: 8px; height: 20px; display: grid; place-items: center; }
+	[data-activity-film] :global(.fr-bare .fr-age) { grid-column: 3; grid-row: 1; align-self: start; margin-top: 8px; line-height: 20px; }
+	[data-activity-film] :global(.fr-bare .fr-what) { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; align-content: center; column-gap: 8px; row-gap: 0; height: 52px; white-space: nowrap; overflow: hidden; }
+	/* a zero-height full-width break: line 1 = verb · env tag, line 2 = from -> to · person */
+	[data-activity-film] :global(.fr-bare .fr-what)::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
+	[data-activity-film] :global(.fr-bare .fr-v), [data-activity-film] :global(.fr-bare .fr-chip) { order: 0; height: 20px; display: inline-flex; align-items: center; }
+	[data-activity-film] :global(.fr-bare .fr-ref) { order: 2; min-width: 0; line-height: 16px; height: 16px; flex: 0 1 auto; }
+	[data-activity-film] :global(.fr-bare .fr-who-in) { order: 3; margin-left: 0; flex: 0 1 auto; min-width: 0; height: 16px; }
+	[data-activity-film] :global(.fr-bare .fr-who) { display: none; }
 </style>
