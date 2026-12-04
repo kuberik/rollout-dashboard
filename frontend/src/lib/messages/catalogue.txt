@@ -981,6 +981,20 @@ lib/components/new/env/EnvsStageCanvas.svelte	title	Wave …: …
 lib/components/new/env/EnvsStageRings.svelte	text	A rollout deployed to an environment shows up here.
 lib/components/new/env/EnvsStageRings.svelte	text	No environments yet
 lib/components/new/env/EnvsStageRings.svelte	title	Wave …: …
+lib/components/new/env/EnvsWhy.svelte	text	… more
+lib/components/new/env/EnvsWhy.svelte	text	… need a look
+lib/components/new/env/EnvsWhy.svelte	text	… waiting
+lib/components/new/env/EnvsWhy.svelte	code	.tile .nm, .tile .l2
+lib/components/new/env/EnvsWhy.svelte	text	+ … more
+lib/components/new/env/EnvsWhy.svelte	code	minmax(…px, …px)
+lib/components/new/env/EnvsWhy.svelte	text	need a look
+lib/components/new/env/EnvsWhy.svelte	text	No environments yet
+lib/components/new/env/EnvsWhy.svelte	text	Wave …
+lib/components/new/env/EnvWhy.svelte	text	… waiting
+lib/components/new/env/EnvWhy.svelte	text	holds …
+lib/components/new/env/EnvWhy.svelte	text	No rules: deploys enter any time
+lib/components/new/env/EnvWhy.svelte	text	one wave
+lib/components/new/env/EnvWhy.svelte	text	Wave …
 lib/components/new/env/film-model.ts	code	… · wave …
 lib/components/new/env/film2-model.ts	code	…${wave ?
 lib/components/new/env/film3-model.ts	code	… wave …
@@ -1016,6 +1030,20 @@ lib/components/new/env/pipeline.ts	code	In progress
 lib/components/new/env/pipeline.ts	code	Waiting for approval
 lib/components/new/env/stage-model.ts	code	… healthy
 lib/components/new/env/stage-model.ts	code	No apps
+lib/components/new/env/why-model.ts	code	… need approval
+lib/components/new/env/why-model.ts	code	… places need a look
+lib/components/new/env/why-model.ts	code	1 place needs a look
+lib/components/new/env/why-model.ts	code	Any time
+lib/components/new/env/why-model.ts	code	Closed to new deploys
+lib/components/new/env/why-model.ts	code	Closed to new deploys · …
+lib/components/new/env/why-model.ts	code	Every place healthy
+lib/components/new/env/why-model.ts	code	In progress
+lib/components/new/env/why-model.ts	code	Needs approval
+lib/components/new/env/why-model.ts	code	No apps
+lib/components/new/env/why-model.ts	code	No place needs a look
+lib/components/new/env/WhyWaitingRows.svelte	text	… waiting
+lib/components/new/env/WhyWaitingRows.svelte	text	+ … more
+lib/components/new/env/WhyWaitingRows.svelte	text	Next in line
 lib/components/new/Environments.svelte	text	… healthy
 lib/components/new/Environments.svelte	text	… Wave … …
 lib/components/new/Environments.svelte	text	A rollout deployed to an environment shows up here.

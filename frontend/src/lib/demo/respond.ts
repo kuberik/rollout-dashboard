@@ -932,7 +932,8 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 			const all = ns === 'all' || ns === '*' || ns === '';
 			return json({
 				rolloutSchedules: { items: mockSchedules(all ? undefined : ns) },
-				clusterRolloutSchedules: { items: [] }
+				// the closed `business-hours` ClusterRolloutSchedule publishes its next transition on the bulk list too (the Environments page reads "opens Mon 09:00" from it)
+				clusterRolloutSchedules: { items: all ? [bypassSchedule()] : [] }
 			});
 		}
 	}
