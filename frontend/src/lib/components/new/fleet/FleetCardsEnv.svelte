@@ -21,7 +21,9 @@
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
-	import { applyQuery, toggleValue, clauseOf, EMPTY_QUERY, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
+	import { applyQuery, toggleValue, clauseOf, parseQuery, queryParams, queryString, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { href as toHref } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
@@ -48,7 +50,19 @@
 		{ key: 'region', label: 'Region', of: (r) => r.group, values: [...REGION_GROUPS] },
 		{ key: 'env', label: 'Environment', of: (r) => r.tier }
 	];
-	let q = $state<FilterQuery>(EMPTY_QUERY);
+	/* the query lives in the URL (?q=&state=&region=&env=), as on rollouts r6 and /changes: a filtered view can be shared and Back undoes it */
+	let q = $state<FilterQuery>(parseQuery(page.url.searchParams, DEFS));
+	let written = '';
+	$effect(() => {
+		if (!searching) return;
+		const next = queryString(queryParams(page.url.searchParams, q, DEFS));
+		const cur = page.url.search;
+		if (next === cur || next === written) return;
+		written = next;
+		goto(`${page.url.pathname}${next}`, { replaceState: true, noScroll: true, keepFocus: true });
+	});
+	/* an outside navigation (Back, a pasted link) re-reads the URL */
+	$effect(() => { const cur = page.url.search; if (cur !== written) { written = cur; q = parseQuery(page.url.searchParams, DEFS); } });
 	/* quick filters: presets of the bar (state problem / disconnected / behind, the three regions), drawn by the shared QuickFilters */
 	const QUICK: { key: string; value: string; label: string; dot?: 'failed' | 'held' }[] = [
 		{ key: 'state', value: 'problem', label: 'Problems', dot: 'failed' },
