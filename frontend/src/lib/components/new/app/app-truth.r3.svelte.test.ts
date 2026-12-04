@@ -82,6 +82,9 @@ describe('app page truth (r3)', { timeout: 60_000 }, () => {
 		expect(root.textContent).not.toContain('All environments');
 		const banner = root.querySelector('[data-statement-banner], [role="alert"]')!;
 		expect(banner.querySelector('[data-statement-check]')?.textContent ?? '').not.toContain('shipping-api-high-error-rate');
+		/* r5 (Luka 2026-12-04): the banner says Failing like the rest of the page */
+		expect(banner.textContent).toContain('Failing in staging');
+		expect(banner.textContent).not.toContain('Deployment failed');
 	});
 
 	it('4b. the default page still draws "All environments"', async () => {

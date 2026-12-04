@@ -51,3 +51,22 @@ describe('AppBuilds ledger (film round 3)', () => {
 		expect(p).toContain('.pl.film .pl-word { grid-column: 4; text-align: right; white-space: nowrap; }');
 	});
 });
+
+describe('AppBuilds titles (film r5, Luka 2026-12-04: "show PR titles only on builds that are not settled everywhere")', () => {
+	const pl = (href: string, label: string) => ({ state: 'healthy', holdReason: null, heldBuilds: [], upstreamFailed: null, place: label, label, env: 'production', tier: 'production', href }) as never;
+	const row = (group: string, href: string, label: string) => ({ group, state: group === 'rest' ? 'healthy' : 'checking', tier: 'production', app: 'shipping-api', href, env: 'production', label }) as never;
+	const a = pl('/a', 'us-east-1'), b = pl('/b', 'dev');
+	const groups: Record<string, string> = { '/a': 'rest', '/b': 'flight' };
+	const view = (p: { href: string; label: string }) => ({ row: row(groups[p.href], p.href, p.label), pinned: false, approve: null, slipAction: null, toggle: null, open: false });
+	const stops = [{ ...stop('3.28.0', 0, 'Add tracking links', 41), places: [b] }, { ...stop('3.26.0', 2, 'Quote rates in parallel', 38), places: [a] }];
+	it('a build every place runs at rest is id only; a build with a place still moving keeps its title', () => {
+		const { container } = render(AppBuilds, { props: { stops, places: [a, b], view, onDeploy: () => {}, film: true } as never });
+		const rows = container.querySelectorAll('button.stop');
+		expect(rows[0].querySelector('.s-ttl')?.textContent).toContain('Add tracking links');
+		expect(rows[1].querySelector('.s-ttl')).toBeNull();
+	});
+	it('the default page keeps every title', () => {
+		const { container } = render(AppBuilds, { props: { stops, places: [a, b], view, onDeploy: () => {} } as never });
+		expect(container.querySelectorAll('button.stop')[1].querySelector('.s-ttl')?.textContent).toContain('Quote rates in parallel');
+	});
+});

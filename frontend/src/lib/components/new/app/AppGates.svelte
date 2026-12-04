@@ -51,7 +51,8 @@
 <!-- overview-film (builds lane, round 2): the rail card earns its place. Nothing held = no card (an empty "Nothing held" card said nothing the page does not) -->
 {#if holding.length}
 <Card icon={LockOutline} title="Holding" padded={false}>
-	{#snippet rollup()}<span class="t-ui-sm tabular-nums text-fg-subtle">{holding.length} holding</span>{/snippet}
+	<!-- ?opt=film r5 (Luka 2026-12-04): "1 holding" only repeats the one line under it; the count shows from 2 -->
+	{#snippet rollup()}{#if !(film && holding.length === 1)}<span class="t-ui-sm tabular-nums text-fg-subtle" data-holding-count>{holding.length} holding</span>{/if}{/snippet}
 	{#if holding.length}
 		<ul class="divide-y divide-line-subtle">
 			{#each holding as r (r.key)}

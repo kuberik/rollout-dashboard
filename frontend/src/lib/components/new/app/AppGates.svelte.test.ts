@@ -55,3 +55,17 @@ describe('AppGates film line (AD r4): a long hold name is never truncated', () =
 		expect(r.className).not.toMatch(/(^|\s)h-12(\s|$)/);
 	});
 });
+
+describe('AppGates film rollup (r5, Luka 2026-12-04)', () => {
+	const one: HoldRow = { key: 'a', kind: 'approval', name: 'Release approval', holding: true, places: ['ap-southeast-2'], held: ['3.24.0'], sentence: 'x', href: '/x/gates' };
+	const two: HoldRow = { ...one, key: 'b', name: 'Change board' };
+	it('one hold: no "1 holding" over its one line', () => {
+		const { container } = render(AppGates, { rows: [one], film: true });
+		expect(container.querySelector('[data-holding-count]')).toBeNull();
+		expect(container.textContent).not.toContain('1 holding');
+	});
+	it('two holds: the count shows', () => {
+		const { container } = render(AppGates, { rows: [one, two], film: true });
+		expect(container.querySelector('[data-holding-count]')?.textContent).toBe('2 holding');
+	});
+});

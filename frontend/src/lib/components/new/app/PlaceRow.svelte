@@ -20,7 +20,7 @@
 	import { placeStateWithPin } from '$lib/view-models/pin-hold';
 	import { markOf, markRecoveredOf, envTheme, tabEnv, actionHref } from '../rollout-view';
 	import { placeAge, placeWord, waveClause, type PlaceWait } from './app-model';
-	import { stateWord } from '../state-words';
+	import { ledgerPlace } from './ledger-word';
 
 	let { film = false, row, place, pinned = false, note = null, noReleases = null, wait = null, approve = null, open = false, nested = false, toggle = null, hs = 'incident', slipAction = null }: { row: TRow; place: PlaceHold; pinned?: boolean; note?: string | null; /** this place's Rollout has no releases: its own word, printed beside the state (never counted as on the newest) */ noReleases?: string | null; /** a healthy place its rollout order has not reached: "Waiting for ap-southeast-2" + "to deploy 4.46.0-46" (app-model placeWait) */ wait?: PlaceWait | null; /** the Approve this place owns (>= 640 only; the phone's lives in the banner) */ approve?: TRow['action']; open?: boolean; nested?: boolean; toggle?: (() => void) | null; hs?: HomeState; slipAction?: TRow['action']; /** ?opt=film: every row is one line (FILM-BAR §2): the wait keeps "Waiting for <place>", its build fact is the build row above */ film?: boolean } = $props();
 
@@ -32,7 +32,7 @@
 	const adverse = $derived(row.group === 'failed' || row.group === 'approval');
 	/** ?opt=film AD r3 B1: an approval hold is ONE word in the ledger, the state vocabulary's compact form ("Waiting"); its mark (the person glyph,
 	 *  amber when the viewer can approve) says it is an approval, the Holding line names it and carries the Approve */
-	const shownWord = $derived(film && !pinned && markOf(row) === 'approval' ? (stateWord('approval', { compact: true }) ?? word) : word);
+	const shownWord = $derived(film ? ledgerPlace(row, place, pinned, wait).word : word); /* r5: ledger-word.ts is the one source; the app page's strip prints the same word */
 </script>
 
 <li class="min-w-0" {...truthAttrs(row)} data-truth-state={placeStateWithPin(row.state, pinned)} data-truth-kind="rollout" data-truth-group={row.group} data-truth-app={row.app} data-truth-href={row.href} data-open={open ? '' : undefined}>

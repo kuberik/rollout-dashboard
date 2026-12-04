@@ -42,7 +42,8 @@
 		recovered,
 		failedSince,
 		rolledBack,
-		film = false
+		film = false,
+		ledger = undefined
 	}: {
 		lane: Lane;
 		/** Restrict / order the boxes; defaults to this lane's own tiers. */
@@ -80,6 +81,11 @@
 		/** exp/overview-film, the rollout Overview only: the hero film's strip. The box this page is about says ITS OWN place's word (never the
 		 *  tier's worst), no box prints a lag, and EnvRow draws the film look (raised current box, longer joins). Every other caller is untouched. */
 		film?: boolean;
+		/** app page `?opt=film` (Luka 2026-12-04: "the strip must use the same word as the ledger for the same place"): what the app's ledger
+		 *  row says and draws for this place (`ledger-word.ts`). With `sites`, a box then draws one mark per state family with its count (EnvRow
+		 *  `tally`), prints the word most of its places say ("Healthy" for places at rest on any build), and its picker rows say the ledger's
+		 *  words. Unset everywhere else. */
+		ledger?: (n: LaneNode) => { word: string; mark: SiteState; recovered: boolean } | null;
 	} = $props();
 	const size = $derived<'L' | 'M'>(fill ?? 'L');
 	const linked = $derived(!fill);
@@ -97,7 +103,7 @@
 	const wordOf = (n: LaneNode) => (n.state === 'held' && n.card.heldCause === 'person' ? (words ? approvalWord(mine(n)) : 'Waiting') : n.state === 'failed' ? failedWord(recovered?.(n) ?? false) : WORD[n.state]);
 	/** nothing moves as state changes: every strip box reserves the width of the widest word IT can say (EnvRow `wordSlot`). The strip's approval
 	 *  word is always the short one ("Waiting"); "Needs your approval" stays in the title, the picker and the ask banner. */
-	const WORD_SLOT = [...new Set([...Object.values(WORD), 'Failed', 'Waiting', 'Rolled back', 'Deployed'].filter(Boolean))];
+	const WORD_SLOT = [...new Set([...Object.values(WORD), 'Failed', 'Waiting', 'Rolled back', 'Deployed', ...(ledger ? ['Healthy'] : [])].filter(Boolean))];
 	/** the title says the full approval word the box shortens */
 	const longWord = (n: LaneNode) => (wordOf(n) === stripWord(n) ? '' : ' · ' + wordOf(n));
 	/** a calm place the controller rolled back less than a day ago (a place that is failing, held or in flight says that instead) */
@@ -178,7 +184,7 @@
 	const SITE_STATE: Record<NodeState, SiteState> = { failed: 'failed', stuck: 'stuck', deploying: 'deploying', checking: 'checking', paused: 'held', held: 'held', behind: 'done', newest: 'done', none: 'notaffected' };
 	const siteName = (n: LaneNode) => (n.card.site && n.card.site !== 'default' ? n.card.site : n.tier === 'prod' ? (splitEnvName(n.env).place ?? n.env) : n.env);
 	/* the picker row speaks as the Change page's does: the state word, then the currency ("Deployed · 2 builds behind") */
-	const siteWord = (n: LaneNode) => wordOf(n) || (rolledBackNow(n) ? 'Rolled back' : noRel(n) ? 'No releases' : 'Deployed');
+	const siteWord = (n: LaneNode) => ledger?.(n)?.word || wordOf(n) || (rolledBackNow(n) ? 'Rolled back' : noRel(n) ? 'No releases' : 'Deployed');
 	const siteDetail = (n: LaneNode) => (noRel(n) || n.state === 'deploying' || n.state === 'checking' || n.state === 'paused' ? undefined : n.behind > 0 ? lagLabel({ builds: n.behind }) : 'Up to date');
 	/** the age a box prints: a failed place's is when its failure began, every other state's the deploy's */
 	const asideOf = (n: LaneNode): string | undefined => {
@@ -193,8 +199,8 @@
 				key: `${n.card.ns}/${n.card.name}`,
 				name: siteName(n),
 				wave: multiWave ? (n.card.wave ?? 1) : null,
-				state: n.state === 'held' && n.card.heldCause === 'person' ? (mine(n) ? 'approval-yours' : 'approval') : SITE_STATE[n.state],
-				recovered: n.state === 'failed' && !!recovered?.(n),
+				state: ledger?.(n)?.mark ?? (n.state === 'held' && n.card.heldCause === 'person' ? (mine(n) ? 'approval-yours' : 'approval') : SITE_STATE[n.state]),
+				recovered: ledger?.(n)?.recovered ?? (n.state === 'failed' && !!recovered?.(n)),
 				word: siteWord(n),
 				detail: siteDetail(n),
 				wordInk: inkOf(n),
@@ -219,10 +225,29 @@
 			current: youAreHere && ns.some(isCurrent),
 			style: ns[0].card.theme ? getEnvironmentThemeStyle(ns[0].card.theme) : undefined,
 			region: undefined,
-			fact: film || many ? undefined : base.fact,
+			/* `ledger` (app page film r5): no lag in the box, as the film's strip (the ledger's geometry says how far behind; text budget §7) */
+			fact: film || many || ledger ? undefined : base.fact,
 			...(film && cur ? { word: stripWord(cur) || undefined, wordInk: stripInk(cur) } : {}),
+			...(ledger ? tallyOf(ns) : {}),
 			sites: sitesOf(ns)
 		};
+	}
+	/** `ledger`: the tier's places as state families (the ledger's mark + word), most places first (ties: the worse state first); the box
+	 *  says the word of the biggest family, in neutral ink (FILM-BAR §5a) */
+	const TALLY_ORDER: SiteState[] = ['failed', 'stuck', 'approval-yours', 'approval', 'held', 'checking', 'deploying', 'done', 'notreached', 'notaffected'];
+	function tallyOf(ns: LaneNode[]): Pick<EnvCell, 'tally' | 'word' | 'wordInk'> {
+		const fam = new Map<string, { state: SiteState; recovered: boolean; count: number; word: string; rank: number }>();
+		for (const n of ns) {
+			const l = ledger?.(n);
+			if (!l) continue;
+			const k = `${l.mark}|${l.recovered}`;
+			const f = fam.get(k);
+			if (f) f.count++;
+			else fam.set(k, { state: l.mark, recovered: l.recovered, count: 1, word: l.word, rank: TALLY_ORDER.indexOf(l.mark) });
+		}
+		const fs = [...fam.values()].sort((a, b) => b.count - a.count || a.rank - b.rank);
+		if (!fs.length) return {};
+		return { tally: fs.map((f) => ({ state: f.state, recovered: f.recovered, count: f.count })), word: fs[0].word, wordInk: 'text-fg-muted' };
 	}
 	const cells = $derived<EnvCell[]>(
 		cols.map((t) => {
