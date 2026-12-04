@@ -106,3 +106,12 @@ describe('the option flag', () => {
 		expect(waveOptOf(null)).toBeNull();
 	});
 });
+
+describe('wavemark AD r3: an approval is named "waiting" in the label', () => {
+	it('never "held"', () => {
+		const m = nodeMark([{ state: 'approval-yours' }], 'staging')!;
+		expect(m.mark.label).toBe('staging: 1 waiting (you can approve)');
+		const n = nodeMark([{ state: 'approval' }, { state: 'done' }, { state: 'held' }], 'prod')!;
+		expect(n.mark.label).toBe('prod: 1 deployed, 1 held, 1 waiting');
+	});
+});

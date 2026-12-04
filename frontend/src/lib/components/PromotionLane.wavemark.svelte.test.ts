@@ -35,7 +35,7 @@ describe('PromotionLane ?opt=wavemark: mark, word and count agree', () => {
 		const n = (t.match(/(\d+) of (\d+)/) ?? []).slice(1).map(Number);
 		expect(n[1]).toBe(3);
 		expect(n[0]).toBe(1);
-		/* the count names its noun: "1 of 3 failing" */
-		expect(t).toMatch(/1 of 3 ?failing/);
+		/* the count names its noun: "Failing 1 of 3" */
+		expect(t).toMatch(/Failing ?1 of 3/);
 	});
 });

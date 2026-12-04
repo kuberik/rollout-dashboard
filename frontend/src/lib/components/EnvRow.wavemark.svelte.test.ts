@@ -32,14 +32,14 @@ describe('?opt=wavemark: one mark per node plus a true count', () => {
 		expect(counted(container, 'test')).toBe('1 of 3');
 		expect(counted(container, 'prod')).toBe('1 of 6');
 	});
-	it('the count names what it counts: "1 of 6 failing", the count quiet (12/500 t-card-rollup, subtle ink), the state word its noun', () => {
+	it('the count names what it counts: "Failing 1 of 6", the state word first in the strip\'s case, the count quiet (12/500 t-card-rollup, subtle ink)', () => {
 		at('wavemark');
 		const { container } = render(EnvRow, { cells, variant: 'film' });
 		const c = box(container, 'prod').querySelector('[data-env-word-slot] [data-env-count]')!;
 		expect(c.classList.contains('t-card-rollup')).toBe(true);
 		expect(c.className).toMatch(/text-fg-subtle/);
-		expect(c.nextElementSibling?.textContent).toBe('failing');
-		expect(box(container, 'test').querySelector('[data-env-word-slot] [data-env-phrase]')?.textContent).toBe('1 of 3waiting');
+		expect(c.previousElementSibling?.textContent).toBe('Failing');
+		expect(box(container, 'test').querySelector('[data-env-word-slot] [data-env-phrase]')?.textContent).toBe('Waiting1 of 3');
 	});
 	it('sites that agree say the word alone, no count', () => {
 		at('wavemark');
@@ -67,7 +67,7 @@ describe('?opt=wavemark: an approval reads with the approval mark, in one-site a
 			expect(box(container, t).querySelector('[data-stage-state="approval"]')).not.toBeNull();
 			expect(box(container, t).querySelector('[data-paused], [data-held]')).toBeNull();
 		}
-		expect(box(container, 'prod').querySelector('[data-env-word-slot] [data-env-phrase]')?.textContent).toBe('1 of 2waiting');
+		expect(box(container, 'prod').querySelector('[data-env-word-slot] [data-env-phrase]')?.textContent).toBe('Waiting1 of 2');
 	});
 });
 

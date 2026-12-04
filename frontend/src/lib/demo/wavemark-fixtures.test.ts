@@ -51,4 +51,17 @@ describe('wavemark fixtures', () => {
 		for (const ns of ['order-router-prod-eu-west-1', 'fraud-scorer-prod-ap-southeast-2']) expect(at(ns).status.gates.some((g) => g.kind === 'schedule' && !g.passing), ns).toBe(true);
 		expect(at('fraud-scorer-staging').status.gates.some((g) => g.kind === 'approval' && !g.passing)).toBe(true);
 	});
+
+	it('ledger-sync: 12 prod sites, 10 auto-rolled back (AutoRollback head over the failed build), 2 healthy', () => {
+		type R = { metadata: { name: string; namespace: string }; status: { history: { bakeStatus: string; deployKind?: string; rollbackOf?: number; id?: number }[]; conditions?: { type: string; reason: string }[] } };
+		const prod = (extraRollouts() as unknown as R[]).filter((r) => r.metadata.name === 'ledger-sync' && r.metadata.namespace.startsWith('ledger-sync-prod-'));
+		expect(prod).toHaveLength(12);
+		const back = prod.filter((r) => r.status.history[0].deployKind === 'AutoRollback');
+		expect(back).toHaveLength(10);
+		for (const r of back) {
+			expect(r.status.history[1].bakeStatus).toBe('Failed');
+			expect(r.status.history[0].rollbackOf).toBe(r.status.history[1].id);
+			expect(r.status.conditions?.some((c) => c.type === 'AutoRollback' && c.reason === 'RolledBack')).toBe(true);
+		}
+	});
 });

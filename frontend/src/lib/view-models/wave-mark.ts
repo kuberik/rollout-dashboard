@@ -165,8 +165,14 @@ export function nodeMark(sites: readonly { state: MarkSiteState; recovered?: boo
 	const total = sites.length;
 	const all = waveMark(sites as { state: MarkSiteState; recovered?: boolean }[], prefix);
 	const one = waveMark([sites[w]]);
+	/* AD r3: the label (the mark's tooltip and accessible name) names an approval as the strip's word does, "waiting", never "held" */
+	const asks = sites.filter((s) => isAsk(s.state)).length;
+	const rest = sites.filter((s) => !isAsk(s.state)) as { state: MarkSiteState; recovered?: boolean }[];
+	const label = asks
+		? (prefix ? prefix + ': ' : '') + [rest.length ? waveMark(rest).label : '', `${asks} waiting`].filter(Boolean).join(', ') + (all.yours ? ' (you can approve)' : '')
+		: all.label;
 	return {
-		mark: { ...one, label: all.label },
+		mark: { ...one, label },
 		kind,
 		count,
 		total,

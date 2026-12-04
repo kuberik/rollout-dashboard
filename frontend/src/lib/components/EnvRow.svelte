@@ -152,8 +152,9 @@
 	<span class="env-word t-ui-sm {c.wordInk ?? 'text-fg-muted'}" data-word-short={c.wordShort ?? undefined}>{#if c.wordShort}<span class="env-word-full">{c.word}</span><span class="env-word-short">{c.wordShort}</span>{:else}{c.word}{/if}</span>
 {/snippet}
 
-{#snippet phrase(count: string, noun: string, ink: string | undefined)}
-	<span class="env-phrase" data-env-phrase><span class="t-card-rollup tabular-nums text-fg-subtle" data-env-count>{count}</span><span class="env-word t-ui-sm {ink ?? 'text-fg-muted'}">{noun}</span></span>
+{#snippet phrase(count: string, word: string, ink: string | undefined)}
+	<!-- AD r3: the state word leads in its own case ("Failing"), as every other box's word does, then the quiet count ("1 of 6") -->
+	<span class="env-phrase" data-env-phrase><span class="env-word t-ui-sm {ink ?? 'text-fg-muted'}">{word}</span><span class="t-card-rollup tabular-nums text-fg-subtle" data-env-count>{count}</span></span>
 {/snippet}
 
 {#snippet sitesOf(c: EnvCell, lk: string)}
@@ -202,9 +203,9 @@
 			{@render sitesOf(c, lk)}
 			{#if waveOpt === 'wavemark' && many}
 				{@const nm = nodeMark(ss)!}
-				{@const noun = (c.word ?? '').toLowerCase()}
-				<!-- ?opt=wavemark (AD r1): sites that differ read "1 of 6 failing": the quiet count, then the state word as its noun, so the number
-				     always says what it counts and never reads as progress. Sites that agree read the word alone ("Deployed"). The slot is the widest
+				{@const noun = c.word ?? ''}
+				<!-- ?opt=wavemark (AD r1, r3): sites that differ read "Failing 1 of 6": the state word in the strip's own case, then the quiet count, so the
+				     number always says what it counts and every box leads with a capitalised word. Sites that agree read the word alone ("Deployed"). The slot is the widest
 				     of the box's words and THIS phrase, so a calm box keeps its old width and a mixed box carries no reserved tail. A phone keeps
 				     the phrase (only the bare word drops there, as on every sites box). -->
 				<span class="env-word-slot" data-env-word-slot>
@@ -473,6 +474,11 @@
 	@container (max-width: 379.98px) {
 		.env-count-phone { display: inline-flex; }
 		.env-box--sites .env-count-phone .env-word { display: inline; }
+	}
+	/* AD r3 (360 phone, "Rolled back 10 of 12" wrapped prod onto a second line): below 340px the box keeps its mark and word and drops the count;
+	   the picker and the box title still say "10 of 12". The ORDER stays on one line, as the 380px rule above wants. */
+	@container (max-width: 339.98px) {
+		.env-count-phone [data-env-count] { display: none; }
 	}
 	/* "here" is drawn by NodeMark's own ring; the film strip carries it on the raised box instead */
 	.env-row--film :global(.nm-here) {

@@ -8,7 +8,7 @@
 	 * clock, deploying arc, the solid failed disc), the strip's 16px slot, the t-card-rollup role for counts; the bar takes the 4px tag
 	 * radius and the state solids, nothing else.
 	 *
-	 *   wavemark  the most urgent site's own mark (severity.ts order); `count` adds "1 of 3" after it (EnvRow puts it after its word instead)
+	 *   wavemark  the most urgent site's own mark (severity.ts order); `count` adds "Held 1 of 3" after it (EnvRow puts it after its word instead)
 	 *   wavedots  one mark per site, topology order, at most 5 (the most urgent are kept), then "+N"
 	 *   wavebar   one 40x6 bar, a segment per site in topology order; the same width at 2 sites or 12
 	 *
@@ -35,7 +35,7 @@
 {#if opt === 'wavemark' && nm}
 	<span class="nm" data-node-mark="wavemark">
 		<span class="nm-site" class:nm-here={sites.some((x) => x.here) && nm.kind !== 'recovered'} data-stage-row={stageRow ? `${stageRow}|node` : undefined} data-stage-state={nm.approval ? 'approval' : nm.kind}>{#if nm.approval}<StatusMark state="approval" yours={nm.yours} label={nm.mark.label} />{:else}<WaveMark mark={nm.mark} />{/if}</span>
-		{#if count && nm.countText}<span class="nm-count t-card-rollup tabular-nums text-fg-subtle" data-node-count>{nm.countText} {nm.noun}</span>{/if}
+		{#if count && nm.countText}<span class="nm-count t-card-rollup tabular-nums text-fg-subtle" data-node-count>{nm.noun.charAt(0).toUpperCase() + nm.noun.slice(1)} {nm.countText}</span>{/if}
 	</span>
 {:else if opt === 'wavedots'}
 	<span class="nm nm--dots" data-node-mark="wavedots">

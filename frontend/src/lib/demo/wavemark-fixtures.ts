@@ -10,6 +10,8 @@
  *   order-router   healthy    DEPLOYING    us-east-1 (1) CHECKING              eu-west-1 (2) HELD by a rule      ap-southeast-2 (2) healthy
  *   fraud-scorer   healthy    HELD (appr.) us-east-1 (1) FAILED (a check)      eu-west-1 (2) DEPLOYING           eu-central-1 (2) CHECKING
  *                                          ap-southeast-2 (3) HELD by a rule   ap-northeast-1 (3) healthy        sa-east-1 (3) healthy
+ *   ledger-sync    healthy    healthy      12 sites over 3 waves: 10 ROLLED BACK (build 4 failed, auto-rolled back to 3), 2 healthy on 3
+ *                                          (AD r3: the longest phrase the strip can say, "Rolled back 10 of 12", must hold one line at 360)
  *
  * Shapes are the ones the other fixture sets use: places come from release-switch-fixtures.ts `build` (one namespace per site, `<app>-prod-<site>`,
  * `wave` on the Environment); a failed head is home-asks-fixtures.ts' (bake Failed, failedHealthChecks snapshot, an Unhealthy HealthCheck, the failure
@@ -25,7 +27,7 @@ type Obj = Record<string, unknown>;
 const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 
 /** what a place is doing; `held` = a rule refuses the newest build, `approval` = an approval gate does */
-export type Kind = 'rest' | 'deploying' | 'checking' | 'failed' | 'held' | 'approval';
+export type Kind = 'rest' | 'deploying' | 'checking' | 'failed' | 'held' | 'approval' | 'rolledBack';
 type SiteSpec = { tier: 'dev' | 'staging' | 'prod'; site: string; wave: number; at: number; kind: Kind };
 type Spec = { app: string; prefix: string; titles: string[]; sites: SiteSpec[] };
 
@@ -53,11 +55,23 @@ export const SPECS: Spec[] = [
 			S('prod', 'us-east-1', 1, 4, 'failed'), S('prod', 'eu-west-1', 2, 4, 'deploying'), S('prod', 'eu-central-1', 2, 4, 'checking'),
 			S('prod', 'ap-southeast-2', 3, 3, 'held'), S('prod', 'ap-northeast-1', 3, 3, 'rest'), S('prod', 'sa-east-1', 3, 3, 'rest')
 		]
+	},
+	{
+		/* AD r3: 12 sites, 10 rolled back: the longest count phrase ("Rolled back 10 of 12") at the widest site count */
+		app: 'ledger-sync', prefix: 'lsx6',
+		titles: ['Batch ledger writes per account', 'Reconcile settlements every five minutes', 'Write journal entries in one transaction', 'Drop the legacy posting queue'],
+		sites: [
+			S('dev', 'default', 1, 5, 'rest'), S('staging', 'default', 1, 5, 'rest'),
+			...['us-east-1', 'eu-west-1'].map((x) => S('prod', x, 1, 3, 'rolledBack')),
+			...['us-west-2', 'eu-central-1', 'ap-southeast-1', 'ap-northeast-1'].map((x) => S('prod', x, 2, 3, 'rolledBack')),
+			...['ap-southeast-2', 'ap-south-1', 'ca-central-1', 'sa-east-1'].map((x) => S('prod', x, 3, 3, 'rolledBack')),
+			S('prod', 'eu-north-1', 3, 3, 'rest'), S('prod', 'me-south-1', 3, 3, 'rest')
+		]
 	}
 ];
 
 const BAKE: Record<Kind, { bake: string; msg?: string }> = {
-	rest: { bake: 'Succeeded' }, held: { bake: 'Succeeded' }, approval: { bake: 'Succeeded' },
+	rest: { bake: 'Succeeded' }, held: { bake: 'Succeeded' }, approval: { bake: 'Succeeded' }, rolledBack: { bake: 'Succeeded' },
 	deploying: { bake: 'Deploying', msg: DEPLOYING_MSG }, checking: { bake: 'InProgress', msg: CHECKING_MSG }, failed: { bake: 'Failed' }
 };
 const NS = (s: Spec, x: SiteSpec) => (x.tier === 'prod' ? `${s.app}-prod-${x.site}` : `${s.app}-${x.tier}`);
@@ -99,6 +113,17 @@ function shape(s: Spec, f: Fixture, r: Obj): Obj {
 			default: return { ...base, timestamp: ago(createdMin(n) - 10), bakeStartTime: ago(createdMin(n) - 12), bakeEndTime: ago(createdMin(n) - 22) };
 		}
 	});
+	/* rolled back: build at+1 failed its bake and the controller deployed build `at` again (auto-rollback-fixtures.ts' shape: an AutoRollback head with
+	   `rollbackOf`, the failed entry under it, the AutoRollback condition RolledBack), so the place reads "Rolled back" for the fresh window */
+	if (x.kind === 'rolledBack') {
+		const bad = rel(x.at + 1);
+		const id0 = Number((history[0] as { id?: number }).id ?? x.at);
+		const failed = { id: id0 + 1, version: { tag: bad.tag, version: bad.version, revision: bad.revision, created: availableReleases[x.at].created }, timestamp: ago(36), bakeStartTime: ago(35), bakeEndTime: ago(31), bakeStatus: 'Failed', bakeStatusMessage: 'RolloutTest ledger-smoke-test failed', triggeredBy: { kind: 'System', name: 'System' }, deployKind: 'Automatic' };
+		const back = { ...history[0], id: id0 + 2, timestamp: ago(30), bakeStartTime: ago(30), bakeEndTime: ago(25), bakeStatus: 'Succeeded', deployKind: 'AutoRollback', rollbackOf: id0 + 1, message: `Automatic rollback: ${bad.version} failed bake (RolloutTest ledger-smoke-test)` };
+		history.unshift(back, failed);
+		const conditions = [...((st.conditions as Obj[]) ?? []), { type: 'AutoRollback', status: 'True', reason: 'RolledBack', message: `Rolled back ${bad.version} to ${rel(x.at).version}: RolloutTest ledger-smoke-test failed`, lastTransitionTime: ago(30) }];
+		return { ...r, status: { ...st, availableReleases, history, conditions } };
+	}
 	const out: Obj = { ...r, status: { ...st, availableReleases, history } };
 	if (x.kind === 'failed') (out as { spec: Obj }).spec = { ...(r.spec as Obj), healthCheckSelector: { matchLabels: { app: s.app } } };
 	if (x.kind === 'approval') {
@@ -129,10 +154,10 @@ function restamp(r: Obj): void {
 	if (!fresh) return;
 	const fs = fresh.status as { availableReleases: Obj[]; history: Obj[] };
 	const st = r.status as { availableReleases?: Obj[]; history?: Obj[] };
-	const byTag = new Map(fs.history.map((h) => [(h.version as { tag: string }).tag, h] as const));
+	const byTag = new Map([...fs.history].reverse().map((h) => [(h.version as { tag: string }).tag + '|' + String(h.deployKind ?? ''), h] as const));
 	st.availableReleases = fs.availableReleases;
 	st.history = (st.history ?? []).map((h) => {
-		const f = byTag.get((h.version as { tag: string }).tag);
+		const f = byTag.get((h.version as { tag: string }).tag + '|' + String(h.deployKind ?? ''));
 		return f && h.bakeStatus === f.bakeStatus ? { ...f, ...h, timestamp: f.timestamp, bakeStartTime: f.bakeStartTime, bakeEndTime: f.bakeEndTime, ...(f.failedHealthChecks ? { failedHealthChecks: f.failedHealthChecks } : {}), version: f.version } : h;
 	});
 }
