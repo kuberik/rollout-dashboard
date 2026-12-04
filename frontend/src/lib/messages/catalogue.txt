@@ -1032,6 +1032,7 @@ lib/components/new/data.ts	code	Waiting on …
 lib/components/new/data.ts	code	Waiting on a check
 lib/components/new/data.ts	code	Waiting on a dependency
 lib/components/new/data.ts	code	waits on approval
+lib/components/new/env/EnvAppRow.svelte	code	Rolled back
 lib/components/new/env/EnvPage.svelte	text	… healthy
 lib/components/new/env/EnvPage.svelte	text	Nothing runs here yet.
 lib/components/new/env/EnvsFilmCards.svelte	text	… healthy
@@ -1313,6 +1314,7 @@ lib/components/NextStep.svelte	code	Review approval
 lib/components/NextStep.svelte	code	Review approval in …
 lib/components/NextStep.svelte	code	Roll back
 lib/components/NextStep.svelte	code	See what's blocking
+lib/components/NodeMark.svelte	text	+ … more
 lib/components/NotFound.svelte	text	Go back
 lib/components/NotFound.svelte	title	Where to look
 lib/components/OverflowMenu.svelte	code	More actions
@@ -2295,6 +2297,7 @@ lib/view-models/waits-for-text.ts	code	the deploy window to reopen
 lib/view-models/waits-for-text.ts	code	to allow
 lib/view-models/waits-for-text.ts	code	to deploy
 lib/view-models/waits-for-text.ts	code	to ship
+lib/view-models/wave-mark.ts	code	… of …
 lib/view-models/wave-mark.ts	code	(you can approve)
 lib/view-models/wave-mark.ts	code	M… …a… … 0 1 1 0 …a… … 0 1 1 0 …Z
 lib/view-models/wave-mark.ts	code	M… …L…A… … 0 … 1 …Z

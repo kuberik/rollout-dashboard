@@ -52,27 +52,19 @@ describe('PromotionLane `ledger` (app page film r5)', () => {
 		expect(container.querySelectorAll('[data-env-tally]').length).toBe(0);
 		expect(container.querySelector('[data-tier="prod"]')!.querySelectorAll('[data-stage-row]').length).toBeGreaterThan(0);
 	});
-	it('an approval draws the ledger\'s person glyph (StatusMark approval), never a disc (Luka 2026-12-04: one drawing everywhere)', () => {
-		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger } as never });
-		const fam = container.querySelector('[data-tier="prod"] [data-env-tally="approval"]')!;
-		expect(fam.querySelector('[data-approval-glyph]')).not.toBeNull();
-		expect(fam.querySelector('.sm-ask')).not.toBeNull();
-		expect(fam.querySelector('svg[data-wave-mark]')).toBeNull();
-		/* yours: the same glyph with the viewer's ring, still no disc */
-		const mine = (n: { env: string }) => (n.env === 'prod-ap-southeast-2' ? { word: 'Waiting', mark: 'approval-yours' as const, recovered: false } : ledger(n));
-		const r2 = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger: mine } as never });
-		const fam2 = r2.container.querySelector('[data-tier="prod"] [data-env-tally="approval-yours"]')!;
-		expect(fam2.querySelector('.sm-ask-yours')).not.toBeNull();
-		expect(fam2.querySelector('svg[data-wave-mark]')).toBeNull();
-	});
-	it('every state family draws the ledger\'s own mark: a failure is the "!" StatusMark, never a disc (AD r4 B2)', () => {
+	/* Luka 2026-12-04 13:27 (binding, supersedes the glyph rulings of r4/r5): no glyph badges inside env pills; every family is the 6px WaveMark dot */
+	it('every state family is one small WaveMark dot: no StatusMark or person glyph inside the pill', () => {
 		const failing = (n: { env: string }) => (n.env === 'prod-eu-west-1' ? { word: 'Failing', mark: 'failed' as const, recovered: false } : ledger(n));
 		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger: failing } as never });
-		const fam = container.querySelector('[data-tier="prod"] [data-env-tally="failed"]')!;
-		expect(fam.querySelector('[data-ledger-mark="failed"]')).not.toBeNull();
-		expect(fam.querySelector('svg[data-wave-mark]')).toBeNull();
-		/* healthy is the ledger's own 5px rest dot (AD r5 N1), not WaveMark's 10px disc */
-		expect(container.querySelector('[data-tier="prod"] [data-env-tally="done"] [data-ledger-mark="done"] .lm-ok')).not.toBeNull();
-		expect(container.querySelector('[data-tier="prod"] [data-env-tally="done"] svg[data-wave-mark]')).toBeNull();
+		const prod = container.querySelector('[data-tier="prod"]')!;
+		for (const st of ['failed', 'approval', 'done']) {
+			const fam = prod.querySelector(`[data-env-tally="${st}"]`)!;
+			expect(fam.querySelector('svg[data-wave-mark]')).not.toBeNull();
+			expect(fam.querySelector('[data-ledger-mark], [data-approval-glyph], .sm-ask')).toBeNull();
+		}
+		/* the viewer's approval is the dot with the viewer's ring */
+		const mine = (n: { env: string }) => (n.env === 'prod-ap-southeast-2' ? { word: 'Waiting', mark: 'approval-yours' as const, recovered: false } : ledger(n));
+		const r2 = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger: mine } as never });
+		expect(r2.container.querySelector('[data-tier="prod"] [data-env-tally="approval-yours"] svg[data-wave-mark] circle[data-yours]')).not.toBeNull();
 	});
 });
