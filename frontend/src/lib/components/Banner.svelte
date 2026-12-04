@@ -54,7 +54,7 @@
 	import { ShareNodesOutline, CalendarWeekOutline, UserOutline, ShieldCheckOutline, UndoOutline, ChevronDoubleRightOutline, LockSolid, QuestionCircleOutline } from 'flowbite-svelte-icons';
 	import Chip from './Chip.svelte';
 	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
-	import type { BannerAnatomy, BannerGlyph } from '$lib/view-models/banner-anatomy';
+	import type { BannerAnatomy, BannerGlyph, FactValue } from '$lib/view-models/banner-anatomy';
 
 	interface Props {
 		/** the banner's condition: false collapses it out (300 ms) instead of unmounting in one frame */
@@ -190,6 +190,8 @@
 	const hasLine = $derived(parts.length > 0 || (!anat && !!shown.body));
 	const hasShape = $derived(!anat && (!!shown.move || !!shown.shape));
 	const facts = $derived(anat?.facts ?? []);
+	/** a fact's drawn length in characters: label plus values (the phone moves long ones to the end so the short ones pack) */
+	const factLen = (f: { label: string; values: FactValue[] }) => f.label.length + f.values.reduce((n, v) => n + (v.as === 'move' ? v.from.length + v.to.length + 3 : v.as === 'people' ? v.names.join('  ').length : v.as === 'env' ? (v.label ?? v.tier).length : v.text.length), 0);
 
 	let detailsOpen = $state(false);
 	const panelId = `bn-${Math.random().toString(36).slice(2, 8)}`;
@@ -221,7 +223,7 @@
 					{#if facts.length > 0}
 						<dl class="bn-facts" data-banner-facts>
 							{#each facts as f (f.label)}
-								<div class="bn-fact">
+								<div class="bn-fact" class:bn-fact--long={factLen(f) > 22} class:bn-fact--minor={f.minor}>
 									<dt class="t-meta text-fg-muted">{f.label}</dt>
 									<dd class="bn-fv">
 										{#each f.values as v, vi (vi)}
@@ -692,21 +694,23 @@
 		text-decoration: line-through;
 		text-decoration-color: color-mix(in oklab, var(--k-fg-muted) 60%, transparent);
 	}
-	/* phone: the facts sit on aligned tracks (labels in one column), not a ragged wrap */
+	/* phone (2026-12-04 lane 2): the facts wrap as inline label/value pairs (two or three per line), never a one-fact-per-row ladder;
+	   a fact whose value is long (a check name) takes its own line last, so the short ones pack together */
 	@container (max-width: 639px) {
 		.bn-facts {
-			display: grid;
-			grid-template-columns: max-content minmax(0, 1fr);
 			column-gap: 12px;
-			row-gap: 6px;
+			row-gap: 4px;
+			margin-left: -32px; /* the facts start at the disc's left edge, the same edge as the buttons below: a full-width block under the title row */
 		}
 		.bn-fact {
-			display: contents;
+			gap: 6px;
 		}
-		.bn-fact dt {
-			display: flex;
-			align-items: center;
-			min-height: 20px;
+		.bn-fact--long {
+			order: 1;
+		}
+		/* a fact the model marks minor (a failure's Version, which the rollout's own page leads with) gives way on the phone */
+		.bn-fact--minor {
+			display: none;
 		}
 	}
 	@container (min-width: 640px) {

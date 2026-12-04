@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { measuredOf } from './health-failures';
 import { BANNER_KINDS, bannerAnatomy, factsText, heldKind, type BannerInput, type BannerKind } from './banner-anatomy';
 
 /* one realistic input per kind: every specific the call sites pass */
@@ -136,4 +137,30 @@ describe('bannerAnatomy additions (builders: held count, pin in a mixed hold)', 
 		expect(heldKind(['dependency', 'pin'])).toEqual({ kind: 'held-dependency', also: ['pin'] });
 		expect(heldKind(['pin'])).toEqual({ kind: 'pinned', also: [] });
 	});
+
+	it('a failing check carries its figure (Measured), else a short outcome (Result); a long message stays behind Details', () => {
+		const m = bannerAnatomy({ kind: 'check-failing', check: 'HighErrorRate', measured: '4.2% / 1%', result: 'error rate too high', env: 'prod' });
+		expect(factsText(m.facts)).toContain('Check HighErrorRate · Measured 4.2% / 1%');
+		expect(m.facts.some((f) => f.label === 'Result')).toBe(false);
+		const r = bannerAnatomy({ kind: 'check-failed', check: 'smoke', result: '1 test failed' });
+		expect(factsText(r.facts)).toContain('Result 1 test failed');
+		const long = bannerAnatomy({ kind: 'check-failed', check: 'smoke', result: 'Kustomization reconciliation failed: dry-run failed on 3 objects' });
+		expect(long.facts.some((f) => f.label === 'Result')).toBe(false);
+		/* holds never carry a figure */
+		expect(bannerAnatomy({ kind: 'held-check', check: 'smoke', measured: '1/3' } as BannerInput).facts.some((f) => f.label === 'Measured')).toBe(false);
+	});
+
+	it("a failure's Version is minor (dropped on a phone banner); nothing else is", () => {
+		const a = bannerAnatomy(SAMPLE['check-failing']);
+		expect(a.facts.filter((f) => f.minor).map((f) => f.label)).toEqual(['Version']);
+		for (const k of BANNER_KINDS.filter((k) => !/check-fail|warning-check/.test(k))) expect(bannerAnatomy(SAMPLE[k]).facts.some((f) => f.minor)).toBe(false);
+	});
+
+	it('measuredOf draws a figure against its limit, never a State word', () => {
+		expect(measuredOf({ name: 'err', kind: 'Threshold', value: '4.2', limit: '1', direction: 'Above', unit: '%' } as never)).toBe('4.2% / 1%');
+		expect(measuredOf({ name: 'ready', kind: 'Ratio', value: '1', total: '3', unit: 'ready' } as never)).toBe('1/3 ready');
+		expect(measuredOf({ name: 'state', kind: 'State', value: 'Degraded' } as never)).toBeNull();
+		expect(measuredOf(undefined)).toBeNull();
+	});
 });
+

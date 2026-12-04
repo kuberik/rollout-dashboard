@@ -16,7 +16,7 @@
 	import { rollbackOwnedReason } from './data';
 	import type { Snippet } from 'svelte';
 	import FailureDetails from '$lib/components/FailureDetails.svelte';
-	import { agoOf, withAge, type BannerEvidence } from '$lib/view-models/health-failures';
+	import { agoOf, withAge, measuredOf, type BannerEvidence } from '$lib/view-models/health-failures';
 	import { now } from '$lib/stores/time';
 	import type { BannerMeta, ChangeLine } from './rollouts-page';
 	import { titleParts } from '$lib/view-models/banner';
@@ -35,7 +35,7 @@
 	const region = $derived.by(() => { const at = tp.place?.indexOf(' · ') ?? -1; return tp.place && at > 0 ? { env: tp.place.slice(0, at), place: tp.place.slice(at + 3) } : null; });
 	const bannerTitle = $derived(region ? tp.lead + region.env : b.title);
 	/* banner v2: "Health check failing" + App · Check · Where · Version · Since; the names leave the title (this banner sits on pages that list several apps) */
-	const anatomy = $derived(bannerAnatomy({ kind: b.recovered ? 'check-failed' : / failing( |$)/.test(b.title) ? 'check-failing' : b.evidence || b.check ? 'check-failed' : 'deploy-failed', app: b.row?.app ?? b.title.split(' ')[0], env: b.row?.tier ?? (/ in (\S+)/.exec(bannerTitle)?.[1] ?? null), place: region?.place ?? null, check: b.evidence?.check?.name ?? b.check?.name ?? null, version: b.meta.build, age }));
+	const anatomy = $derived(bannerAnatomy({ kind: b.recovered ? 'check-failed' : / failing( |$)/.test(b.title) ? 'check-failing' : b.evidence || b.check ? 'check-failed' : 'deploy-failed', app: b.row?.app ?? b.title.split(' ')[0], env: b.row?.tier ?? (/ in (\S+)/.exec(bannerTitle)?.[1] ?? null), place: region?.place ?? null, check: b.evidence?.check?.name ?? b.check?.name ?? null, measured: b.recovered ? null : measuredOf(b.evidence?.observations?.[0]), result: b.recovered ? null : (b.evidence?.check?.message ?? b.check?.message ?? null), version: b.meta.build, age }));
 	/* another controller owns the wanted version: Roll back stays drawn, disabled, with the reason the header and the Overview give */
 	const ownedReason = $derived(rollbackOwnedReason(b.rollbackHref));
 	const acts = $derived(failureActs<Act>(!!b.recovered, {

@@ -54,6 +54,8 @@ export interface BannerFact {
 	/** the muted label, one or two words ("Blocked by", "Where", "For") */
 	label: string;
 	values: FactValue[];
+	/** drawn at desktop, dropped on a phone-width banner (the facts row stays two or three lines there) */
+	minor?: boolean;
 }
 
 export interface BannerAnatomy {
@@ -85,6 +87,10 @@ export interface BannerInput {
 	people?: string[];
 	/** the failing check */
 	check?: string | null;
+	/** the failing check's figure against its limit ("4.2% / 1%", "1/3 ready"): the fact "Measured" (failure kinds) */
+	measured?: string | null;
+	/** the check's short outcome when it has no figure ("1 test failed"): the fact "Result"; dropped when longer than a fact (Details keeps it) */
+	result?: string | null;
 	/** the version involved (failed, pinned) */
 	version?: string | null;
 	/** a rollback's move */
@@ -197,6 +203,14 @@ function push(out: BannerFact[], f: BannerFact | null) {
 const fact = (label: string, v: FactValue | null | undefined): BannerFact | null => (v ? { label, values: [v] } : null);
 const chip = (s?: string | null, mono = false): FactValue | null => (has(s) ? { as: 'chip', text: s, mono } : null);
 const text = (s?: string | null, mono = false): FactValue | null => (has(s) ? { as: 'text', text: s, mono } : null);
+const minor = (f: BannerFact | null): BannerFact | null => (f ? { ...f, minor: true } : null);
+/** the check's evidence beside its name: the figure ("Measured 4.2% / 1%"), else a short outcome ("Result 1 test failed"); a long message stays behind Details */
+const RESULT_MAX = 32;
+function measuredFact(i: BannerInput): BannerFact | null {
+	if (has(i.measured)) return fact('Measured', text(i.measured.trim()));
+	const r = i.result?.trim();
+	return r && r.length <= RESULT_MAX && !/\n/.test(r) ? fact('Result', text(r)) : null;
+}
 /** an age reads as a duration after its label ("Since 17m", "For 6h"): the trailing "ago" a caller's formatter adds is dropped */
 const ageText = (s?: string | null): FactValue | null => text(s?.replace(/\s+ago$/, ''));
 
@@ -246,8 +260,9 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 		case 'check-failed':
 		case 'warning-check-failed':
 			push(facts, fact('Check', chip(i.check)));
+			push(facts, measuredFact(i));
 			push(facts, where(i));
-			push(facts, fact('Version', chip(i.version, true)));
+			push(facts, minor(fact('Version', chip(i.version, true))));
 			push(facts, fact('Since', ageText(i.age)));
 			break;
 		case 'rolled-back':
