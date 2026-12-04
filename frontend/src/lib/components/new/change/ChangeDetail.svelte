@@ -54,7 +54,7 @@
 	import Banner from '$lib/components/Banner.svelte';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { measuredOf } from '$lib/view-models/health-failures';
-	import { failingNowAt } from '$lib/components/new/data';
+	import { failingNowAt, failureReason } from '$lib/components/new/data';
 	import { page } from '$app/state';
 	import { heldAnatomy, holdOfCause, whereOfRows, withApps } from '../app/banner-kind';
 	import { whereWords } from './where-words';
@@ -135,12 +135,16 @@
 	/* banner v2 (AD r3 B1): the most severe kind on the page leads. A place whose CURRENT deploy (a newer build) fails makes the header
 	   chip read Failing, so the v2 banner states that failure, not the approval wait behind it; no action for another build's failure but Open rollout */
 	const v2Page = $derived.by(() => { try { return page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
-	const newerFail = $derived(v2Page && st.kind !== 'failed' && where?.key === 'failed' ? (places.find((p) => p.newerFails && p.tabRow) ?? null) : null);
+	/* the failing pill the header chip reads (where-model counts a newer build's failure on a place that carried the change) */
+	const newerFail = $derived.by(() => {
+		if (!v2Page || st.kind === 'failed' || where?.key !== 'failed') return null;
+		for (const a of where.all) for (const p of a.pills) if (p.state === 'failed' && p.href) return { href: p.href, tier: p.tier as string, label: p.word ?? p.tier };
+		return null;
+	});
 	const newerFailAnat = $derived.by(() => {
-		const r = newerFail?.tabRow;
-		if (!newerFail || !r) return undefined;
-		const w = whereOfRows(regionsOf([newerFail]));
-		return bannerAnatomy({ kind: r.failure?.recovered || !failingNowAt(r.href) ? 'check-failed' : 'check-failing', env: w.tiers[0] ?? null, place: w.place, check: r.failure?.check ?? null, age: ago(r.failure?.since ?? r.since) });
+		if (!newerFail) return undefined;
+		const fr0 = failureReason({ group: 'failed', href: newerFail.href });
+		return bannerAnatomy({ kind: fr0?.recovered || !failingNowAt(newerFail.href) ? 'check-failed' : 'check-failing', env: newerFail.tier, check: fr0?.check ?? null, age: fr0?.since ? ago(fr0.since) : null });
 	});
 	const heldAnat = $derived.by(() => {
 		if (st.kind !== 'waiting' && st.kind !== 'held') return undefined;
