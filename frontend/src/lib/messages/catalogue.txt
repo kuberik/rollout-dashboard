@@ -800,8 +800,9 @@ lib/components/new/change-view.ts	code	Waits for
 lib/components/new/change/ChangeDetail.svelte	code	: st.title.replace(/^Failing in /, '').replace(/-/g, '‑')} · …
 lib/components/new/change/ChangeDetail.svelte	text	… … ago
 lib/components/new/change/ChangeDetail.svelte	text	… (merged by … )
-lib/components/new/change/ChangeDetail.svelte	text	… of … … … … held … … … … failing …
+lib/components/new/change/ChangeDetail.svelte	text	… of … … … … held … … … … failing … … … … checking … … … … deploying …
 lib/components/new/change/ChangeDetail.svelte	code	… of … apps
+lib/components/new/change/ChangeDetail.svelte	code	… rules
 lib/components/new/change/ChangeDetail.svelte	text	… to first deploy
 lib/components/new/change/ChangeDetail.svelte	text	… to prod
 lib/components/new/change/ChangeDetail.svelte	code	…${heldAge ?
@@ -812,6 +813,7 @@ lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
 lib/components/new/change/ChangeDetail.svelte	text	not deployed yet
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
+lib/components/new/change/ChangeDetail.svelte	text	Prod regions deployed
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back automatically
@@ -823,7 +825,12 @@ lib/components/new/change/ChangeHistory.svelte	code	Pull request
 lib/components/new/change/ChangeHistory.svelte	label	Rolled back
 lib/components/new/change/ChangeHistory.svelte	text	Show … more
 lib/components/new/change/ChangeHistory.svelte	text	Show fewer
+lib/components/new/change/ChangeHistory.svelte	code	Wave …
 lib/components/new/change/ChangeJourney.svelte	verdict	… of … steps
+lib/components/new/change/ChangeStrip.svelte	code	Newer build
+lib/components/new/change/ChangeStrip.svelte	code	Not reached
+lib/components/new/change/ChangeStrip.svelte	code	Rolled back
+lib/components/new/change/ChangeStrip.svelte	code	Show fewer
 lib/components/new/change/ChangeWhere.svelte	code	… ……… fit-content(200px) minmax(0, 1fr) …
 lib/components/new/change/ChangeWhere.svelte	code	40px auto
 lib/components/new/change/ChangeWhere.svelte	text	Show fewer
@@ -873,7 +880,9 @@ lib/components/new/change/detail-model.ts	code	Wave … deployed
 lib/components/new/change/ServiceTrack.svelte	text	… deployed
 lib/components/new/change/ServiceTrack.svelte	title	…: deployed
 lib/components/new/change/where-model.ts	code	… apps
+lib/components/new/change/where-model.ts	code	… more
 lib/components/new/change/where-model.ts	code	… more app…
+lib/components/new/change/where-model.ts	code	… more app… · deployed
 lib/components/new/change/where-model.ts	code	… of …
 lib/components/new/change/where-model.ts	code	… of … place…
 lib/components/new/change/where-model.ts	code	First deploy
