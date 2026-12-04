@@ -1282,7 +1282,7 @@ lib/components/new/fleet/FleetPreview.svelte	text	Kubernetes · Flux
 lib/components/new/fleet/FleetPreview.svelte	text	No apps
 lib/components/new/fleet/FleetRegions.svelte	code	Asia Pacific
 lib/components/new/fleet/FleetRegions.svelte	text	to fix
-lib/components/new/fleet/FleetUpkeep.svelte	text	… cluster … current: kuberik, Flux and Kubernetes up to date, connected
+lib/components/new/fleet/FleetUpkeep.svelte	text	… cluster … current: kuberik, Flux and Kubernetes on their newest versions, connected
 lib/components/new/fleet/FleetUpkeep.svelte	label	… command for …
 lib/components/new/fleet/FleetUpkeep.svelte	code	Controller behind
 lib/components/new/fleet/FleetUpkeep.svelte	code	Copy resume
