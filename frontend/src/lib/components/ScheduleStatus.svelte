@@ -8,6 +8,8 @@
 	} from 'flowbite-svelte-icons';
 	import type { Rollout } from '../../types';
 	import AlertPanel from './AlertPanel.svelte';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import type { StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import { iconForStory } from './BlockingStoryPanel.svelte';
 	import {
@@ -97,7 +99,8 @@
 		compact = false,
 		story = null,
 		onSchedules,
-		onMeta
+		onMeta,
+		ctx = {}
 	}: {
 		rollout: Rollout;
 		cluster?: string;
@@ -106,6 +109,8 @@
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		onSchedules?: (schedules: any[]) => void;
 		onMeta?: (text: string | null) => void;
+		/** banner v2 (`?banner=v2`): where this rollout is (env, place) for the facts row */
+		ctx?: StoryAnatomyCtx;
 	} = $props();
 
 	/**
@@ -253,6 +258,11 @@
 	);
 
 	let blockingSchedules = $derived(blockingSchedulesFull.map((s) => s.metadata.name));
+
+	/* v2: this banner IS the window (a mixed hold is the page's other banner), so it is always the window kind: its name, when it opens */
+	const v2Anatomy = $derived(
+		bannerAnatomy({ kind: 'held-window', ...ctx, window: blockingSchedules[0] ?? null, opens: story?.clearsAt || nextChange ? formatAbsoluteReopen((story?.clearsAt ?? nextChange)!) : null })
+	);
 
 	const DAY_ORDER: Record<string, number> = {
 		Monday: 0,
@@ -628,6 +638,7 @@
 				: 'Nothing promotes itself while this schedule is closed.'}
 		footnote={story?.blocked ? story.resolution : 'A deploy you start by hand still applies immediately.'}
 		icon={story?.blocked ? iconForStory(story) : CalendarWeekSolid}
+		anatomy={v2Anatomy}
 		pulse
 	>
 		{#snippet actions()}

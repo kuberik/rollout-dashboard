@@ -113,6 +113,8 @@
 	import SkeletonBar from './skeleton/SkeletonBar.svelte';
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import type { Snippet } from 'svelte';
+	import { storyAnatomy, type StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
+	import { formatAbsoluteReopen } from '$lib/api/schedules';
 
 	let {
 		story: liveStory,
@@ -167,7 +169,8 @@
 		 * stops being true instead of vanishing in one frame — see
 		 * `AlertPanel`'s `open`.
 		 */
-		open = true
+		open = true,
+		ctx = {}
 	}: {
 		story: BlockingStory;
 		title?: string | null;
@@ -176,6 +179,8 @@
 		secondaryFact?: string | null;
 		open?: boolean;
 		class?: string;
+		/** banner v2 (`?banner=v2`): what the call site knows beyond the story (app on list pages, env, place, age, people) */
+		ctx?: StoryAnatomyCtx;
 	} = $props();
 
 	const shownOpen = $derived(open && !!(liveStory.pinnedTo || liveStory.blocked));
@@ -195,6 +200,8 @@
 	const icon = $derived(iconForStory(story));
 
 	const gates = $derived(showRules ? story.gates : []);
+
+	const anatomy = $derived(storyAnatomy(story, { ...ctx, opens: ctx.opens ?? (story.clearsAt ? formatAbsoluteReopen(story.clearsAt) : null) }));
 
 	const hasSecondaryFact = $derived(!!secondaryFact);
 
@@ -319,6 +326,7 @@
 	footnoteBody={gates.length === 0 ? undefined : gateBody}
 	footnoteCount={gates.length === 0 ? undefined : gates.length}
 	{icon}
+	{anatomy}
 	{actions}
 	class={className}
 	pulse={story.severity === 'warning'}

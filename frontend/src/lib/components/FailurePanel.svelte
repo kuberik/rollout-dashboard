@@ -6,6 +6,10 @@
 	import { UndoOutline, RefreshOutline } from 'flowbite-svelte-icons';
 	import { WANTED_VERSION_OWNED_REASON, rollbackTooltip } from '$lib/view-models/pin-hold';
 	import Banner from './Banner.svelte';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import { agoOf } from '$lib/view-models/health-failures';
+	import { now } from '$lib/stores/time';
+	import { getDisplayVersion } from '$lib/utils';
 	import ChangeVersionFlow from './ChangeVersionFlow.svelte';
 	import { visibleHealthChecksFor } from '$lib/view-models/change-version-entry';
 	import RetryTestsModal from './RetryTestsModal.svelte';
@@ -231,6 +235,13 @@
 	const detailRows = $derived(
 		notRolled ? [...verdictDetailRows(notRolled.rows), ...(dependencyBlock && !nowSafe ? breakDetailRows(dependencyBlock.breaks, cluster ?? '', rollout?.metadata?.name ?? '') : [])] : undefined
 	);
+	/* banner v2: the kind says what failed (a check failing now, one that recovered, a warning-only one, or no check at all); Check, Where, Version, Since are the facts, and the consumer a rollback would break is its own fact */
+	const v2Anatomy = $derived.by(() => {
+		const failed = (rollout?.status?.history?.[0] as { version?: { tag?: string }; timestamp?: string } | undefined);
+		const check = worst ? (worst.row?.name ?? worst.check.name) : shownList[0] ? findDisplayName(shownList[0]) : null;
+		const kind = notRolled && warningOnly({ reason: notRolled.reason, rows: notRolled.rows }) ? 'warning-check-failed' : allRecovered ? 'check-failed' : check ? 'check-failing' : 'deploy-failed';
+		return bannerAnatomy({ kind, check, version: failed?.version ? getDisplayVersion(failed.version as never) : null, age: agoOf(failed?.timestamp, $now), blocks: relation ? [relation.name] : dependencyBlock && !nowSafe ? dependencyBlock.breaks.map((b) => b.name) : [] });
+	});
 	const retryFirst = $derived(retryPrimary({ allRecovered, notRolledBackReason: notRolled?.reason }));
 	const retryAct = $derived({ label: 'Retry', icon: RefreshOutline, id: 'failure-retry-btn', key: 'retry', disabled: actionsPending, onclick: () => handleRetry() });
 	const rollbackAct = $derived({ label: 'Roll back', icon: UndoOutline, id: 'failure-rollback-btn', key: 'rollback', disabled: actionsPending || !isDashboardManagingWantedVersion, onclick: () => handleRollback(), ...(isDashboardManagingWantedVersion ? {} : { ...(canHover.current ? {} : { title: WANTED_VERSION_OWNED_REASON }), describedBy: 'failure-owned-reason' }) });
@@ -282,6 +293,7 @@
 	line={sentence}
 	rows={detailRows}
 	shape={relation ? relationShape : undefined}
+	anatomy={v2Anatomy}
 	detailsBody={notRolled ? undefined : evidenceBody}
 	primary={dependencyBlock ? (nowSafe ? (rollbackShown ? anywayAct : undefined) : canUpdate ? retryAct : undefined) : retryFirst ? (canUpdate ? retryAct : undefined) : rollbackShown ? rollbackAct : undefined}
 	secondary={dependencyBlock ? (nowSafe ? (canUpdate ? retryAct : undefined) : openConsumerAct ?? undefined) : retryFirst ? (rollbackShown ? rollbackAct : undefined) : canUpdate ? retryAct : undefined}

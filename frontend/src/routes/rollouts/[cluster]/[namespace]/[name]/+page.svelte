@@ -114,7 +114,8 @@
 	import { ledgerSpine } from '$lib/ledger-spine';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import FailurePanel from '$lib/components/FailurePanel.svelte';
-	import { autoRollbackView, ROLLBACK_FRESH_MS, failedBakeHeld, triggerSentence, verdictDetailRows } from '$lib/view-models/auto-rollback';
+	import { autoRollbackView, ROLLBACK_FRESH_MS, failedBakeHeld, triggerSentence, verdictDetailRows, shortRef } from '$lib/view-models/auto-rollback';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import Banner from '$lib/components/Banner.svelte';
 	import OverflowMenu from '$lib/components/OverflowMenu.svelte';
 	import type { Act as HeaderAct } from '$lib/components/ActRow.svelte';
@@ -737,6 +738,9 @@
 	/** the last issue shown, kept while the banner collapses out: its message is a snippet of THIS page, and AlertPanel freezes props, not snippets */
 	let readyLast: ReadyIssue | null = null;
 	const readyShown = $derived.by(() => (readyBanner ? (readyLast = readyBanner) : readyLast));
+	/* banner v2 (`?banner=v2`): no Where fact on this page: the header's env badge and tabs already name the app, env and site */
+	const v2Where = {} as { env?: string | null; place?: string | null };
+	const v2Ready = $derived(readyShown?.kind === 'refused' ? bannerAnatomy({ kind: 'refused', ...v2Where, version: rollout?.status?.history?.[0]?.version ? getDisplayVersion(rollout.status.history[0].version) : null, age: readyShown.since ? formatTimeAgoCompact(readyShown.since, $now) : null }) : undefined);
 	/* ONE ACTION ONCE PER PAGE (design language 15): while the pin banner offers Clear pin, the header does not */
 	const bannerOffersClearPin = $derived(!!blockStory.pinnedTo && !rolledBack && canModify);
 	/* DEPLOY REFUSED, the one real action: the conflicting field's path on the clipboard, for the other writer's manifest (the dashboard has no page for that object, so there is nowhere to navigate to) */
@@ -3347,6 +3351,7 @@
 				<ScheduleStatus
 					{rollout}
 					{cluster}
+					ctx={v2Where}
 					story={blockStory}
 					onSchedules={(s) => (scheduleObjects = s)}
 					onMeta={(t) => (scheduleMetaText = t)}
@@ -3366,6 +3371,7 @@
 					line={readyShown ? readyLine(readyShown) : undefined}
 					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact) : undefined}
 					secondary={copyFieldAct}
+					anatomy={v2Ready}
 					dataTour="ready-banner"
 				/>
 				{#if blockStory.pinnedTo}
@@ -3413,7 +3419,7 @@
 								</button>
 							{/if}
 						{/snippet}
-						<BlockingStoryPanel story={blockStory} actions={clearPinAction} />
+						<BlockingStoryPanel story={blockStory} actions={clearPinAction} ctx={v2Where} />
 					{/if}
 				{:else}
 					<!--
@@ -3450,6 +3456,7 @@
 						title={view.headline}
 						open={(hereCard?.held ?? blockStory.blocked) && blockStory.clock.length === 0}
 						actions={blockedActions}
+						ctx={v2Where}
 						secondaryFact={rollbackFoldedIntoGateBanner && rolledBack
 							? rollbackWent(rolledBack, autoDeploy)
 							: undefined}
@@ -3549,6 +3556,7 @@
 					)}
 					severity="warning"
 					title="Held"
+					anatomy={bannerAnatomy({ kind: 'paused', ...v2Where, age: deploymentBlockedCondition?.lastTransitionTime ? formatTimeAgoCompact(deploymentBlockedCondition.lastTransitionTime, $now) : null })}
 					message={deploymentBlockedCondition?.message || 'Health checks are unhealthy.'}
 					footnote="A deploy you start by hand still applies immediately."
 					pulse
@@ -3756,6 +3764,7 @@
 								severity="warning"
 								icon={UndoOutline}
 								title="Rolled back automatically"
+								anatomy={bannerAnatomy({ kind: 'rolled-back', ...v2Where, from: failedName, to: autoRolled.target, check: autoRolled.triggers[0] ? shortRef(autoRolled.triggers[0].ref) : null })}
 								move={{ from: failedName, to: autoRolled.target }}
 								line={skippedSentence(autoRolled.rollback.autoRollback) || triggerSentence(autoRolled.triggers)}
 								rows={[...verdictDetailRows([...autoRolled.triggers, ...autoRolled.spared]), ...skippedDetailRows(autoRolled.rollback.autoRollback, cluster, name)]}
@@ -3781,6 +3790,7 @@
 								severity="warning"
 								icon={UndoOutline}
 								title="Rolled back"
+								anatomy={bannerAnatomy({ kind: 'rolled-back', ...v2Where, from: rolledBack.from, to: rolledBack.to })}
 								line={justClearedPin ? 'The pin has been cleared; automatic promotion is back on.' : rollbackWent(rolledBack, autoDeploy)}
 								detailsBody={rollbackDetail}
 							/>
