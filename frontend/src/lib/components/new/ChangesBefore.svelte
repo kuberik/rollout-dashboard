@@ -126,7 +126,7 @@
 			<ChangesTeamRows state={hs} />
 		{:else if P.team.length && !why && !teamOpt}
 			<section id="team" data-section="team">
-				<SectionHeader title="Repositories" icon={GridOutline} rollup={P.teamRollup} />
+				<SectionHeader title="Repositories" icon={GridOutline} rollup={P.teamRollup.filter((x) => !/\b(person|people)\b/.test(typeof x === "string" ? x : x.text))} />
 				<RepoGrid team>
 					{#each P.team as r (r.repo)}<RepoCard model={r.card} href={r.href} team />{/each}
 				</RepoGrid>
