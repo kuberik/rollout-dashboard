@@ -23,6 +23,8 @@ export type FleetSource = {
 	changes: Change[];
 	/** why `changes` is empty when it is: GitHub not connected / not configured / the read failed. `ok` = the list is the answer. */
 	changesState: 'ok' | 'not_connected' | 'not_configured' | 'error' | 'loading';
+	/** the schedules are still on their way (FleetGate): Home draws a skeleton, never "Nothing scheduled". Absent = not a live source. */
+	schedulesState?: 'loading' | 'ok';
 	healthChecks: readonly RolloutHealthChecks[] | null;
 	/** the RolloutTest objects of the fleet (spec.rolloutName = the KruiseRollout, spec.stepIndex = the canary step, status.phase). Optional: a source that omits it draws no Tests row. */
 	rolloutTests?: readonly RolloutTest[] | null;
