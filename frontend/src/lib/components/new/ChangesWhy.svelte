@@ -182,7 +182,7 @@
 								     title row (the page's one row drawing); past the cap a line counts what it no longer lists -->
 								<ul class="cw-rows" data-team-stopped>
 									{#each W.team.groups as g (g.key)}
-										<li class="cw-ghead" data-team-group={g.key}>{@render why(g, g.cause ? g.cause.split(' · ') : [])}{#if g.hidden}<span class="cw-gn">{g.rows.length ? `+${g.hidden}` : g.hidden}</span>{/if}</li>
+										<li class="cw-ghead" data-team-group={g.key}>{@render why(g, g.cause ? g.cause.split(' · ') : [])}<!-- a line with no titles under it is one change unless it counts more (its titles are in the in-flight fold) -->{#if g.hidden && (g.rows.length || g.hidden > 1)}<span class="cw-gn" data-group-hidden>{g.rows.length ? `${g.hidden} more` : `${g.hidden} changes`}</span>{/if}</li>
 										{#each g.rows as r (r.key)}
 											<li class="cw-row tap-zone" data-state={r.state} data-key={r.key} data-why-row>
 												<span class="cw-glyph"><AppGlyph name={r.app} size={20} /></span>
@@ -274,7 +274,7 @@
 	.cw-age { justify-self: end; font-size: 12px; line-height: 20px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	/* the Team digest: one where-and-why line, then the changes it stops, each the page's one 48px row */
 	.cw-ghead { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 16px; border-top: 1px solid var(--k-line-subtle); }
-	.cw-gn { margin-left: auto; font-size: 12px; font-weight: 500; line-height: 20px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
+	.cw-gn { margin-left: auto; white-space: nowrap; font-size: 12px; font-weight: 500; line-height: 20px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.cw-svcs-n { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: 12px; line-height: 20px; vertical-align: top; color: var(--k-fg-muted); }
 	.cw-svcs-n:hover { color: var(--k-fg); }
 	.cw-svcs-n:focus-visible { outline: 2px solid var(--k-active); outline-offset: 1px; border-radius: 4px; }

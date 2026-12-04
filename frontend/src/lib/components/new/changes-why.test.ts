@@ -37,7 +37,7 @@ for (const hs of ['incident', 'calm'] as const) {
 		expect(W.team.perStop.reduce((n, s) => n + s.n, 0)).toBe(W.team.all.length);
 		expect(W.team.perStop.map((s) => s.col)).toEqual([...STOPS]);
 		expect(W.team.stopped.every((r) => ['failed', 'held', 'approval', 'approval-yours'].includes(r.state))).toBe(true);
-		expect(TEAM_STOPPED_CAP).toBe(6);
+		expect(TEAM_STOPPED_CAP).toBe(3);
 		/* r6 (AD r5 D1/P1): every stopped team change is under its group line (listed, or counted past the cap); the folds hold the rest
 		   once each: "N more" the other in-flight ones, "N at rest" the resting ones; the three add up to every team change */
 		const shown = W.team.groups.flatMap((g) => g.rows);

@@ -66,7 +66,7 @@ export type ChangesWhy = {
 };
 
 /** how many stopped team changes the digest lists before the rest go behind the fold (§5c) */
-export const TEAM_STOPPED_CAP = 6;
+export const TEAM_STOPPED_CAP = 3;
 
 const STOPPED = new Set(['failed', 'held', 'approval', 'approval-yours']);
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
