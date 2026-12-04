@@ -28,7 +28,6 @@
 	import { ChevronRightOutline } from 'flowbite-svelte-icons';
 	import type { TierKey } from '../data';
 	import type { PageProps } from '../pages';
-	import './held-amber.css';
 
 	/* PAGE MODE (`only`): the env page's centrepiece (EnvWhy): this env's row alone, tiles up to PAGE_LOOK_CAP, no page wrapper, no env link, no waiting pill (the Waiting card shows it);
 	   a tile with apps needing a look opens them under the canvas (one at a time). Index mode (no `only`) is the /environments row set. */
