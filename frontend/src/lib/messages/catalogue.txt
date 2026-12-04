@@ -800,18 +800,23 @@ lib/components/new/change-view.ts	code	Waits for
 lib/components/new/change/ChangeDetail.svelte	code	: st.title.replace(/^Failing in /, '').replace(/-/g, '‑')} · …
 lib/components/new/change/ChangeDetail.svelte	text	… … ago
 lib/components/new/change/ChangeDetail.svelte	text	… (merged by … )
-lib/components/new/change/ChangeDetail.svelte	text	… of …
+lib/components/new/change/ChangeDetail.svelte	text	… of … … … … held … … … … failing …
+lib/components/new/change/ChangeDetail.svelte	code	… of … apps
+lib/components/new/change/ChangeDetail.svelte	text	… to first deploy
+lib/components/new/change/ChangeDetail.svelte	text	… to production
 lib/components/new/change/ChangeDetail.svelte	code	…${heldAge ?
 lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
-lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
+lib/components/new/change/ChangeDetail.svelte	text	Failed deploys
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
+lib/components/new/change/ChangeDetail.svelte	text	not deployed yet
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back automatically
 lib/components/new/change/ChangeDetail.svelte	aria-label	What holds this change and what happened to it
+lib/components/new/change/ChangeHistory.svelte	text	… earlier …
 lib/components/new/change/ChangeHistory.svelte	verdict	… events
 lib/components/new/change/ChangeHistory.svelte	code	CI run
 lib/components/new/change/ChangeHistory.svelte	code	Pull request
@@ -819,7 +824,7 @@ lib/components/new/change/ChangeHistory.svelte	label	Rolled back
 lib/components/new/change/ChangeHistory.svelte	text	Show … more
 lib/components/new/change/ChangeHistory.svelte	text	Show fewer
 lib/components/new/change/ChangeJourney.svelte	verdict	… of … steps
-lib/components/new/change/ChangeWhere.svelte	code	16px 32px fit-content(26ch)…… fit-content(200px) minmax(0, 1fr) 16px
+lib/components/new/change/ChangeWhere.svelte	code	… ……… fit-content(200px) minmax(0, 1fr) …
 lib/components/new/change/ChangeWhere.svelte	code	40px auto
 lib/components/new/change/ChangeWhere.svelte	text	Show fewer
 lib/components/new/change/ChangeWhere.svelte	title	Where it runs
