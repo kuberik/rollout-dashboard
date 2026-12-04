@@ -7,7 +7,7 @@
  *
  *   OPT-IN: `MOCK_FIXTURES=stress-fleet` (dev-mock-api.ts). Without it nothing here is imported. Run it on its own port.
  */
-import { registerExtraApps, curated, OWNER, type AppFixture } from './github-data';
+import { addExtraApps, registerExtraApps, registeredExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures } from './extra-fixtures';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
@@ -40,8 +40,13 @@ const MERGE: Record<string, number> = Object.fromEntries(FIXTURES.flatMap((f) =>
 export function install(on = true): void {
 	if (!on) {
 		setExtraFixtures('stress-fleet', null);
+		/* take out only the stress estate's repos: the apps other fixtures registered (auto-rollback, film-app) stay */
+		const { apps, merge } = registeredExtraApps();
+		registerExtraApps(Object.fromEntries(Object.entries(apps).filter(([k]) => !(k in GH))), Object.fromEntries(Object.entries(merge).filter(([k]) => !(k in MERGE))));
 		return;
 	}
 	setExtraFixtures('stress-fleet', { environments: () => FIXTURES.flatMap(environmentsOf), rollouts: () => FIXTURES.flatMap((f) => rolloutsOf(f) as Obj[]) });
-	registerExtraApps(GH, MERGE);
+	/* R4-P1 (changes-list-why r5): ADD to the registered apps. `registerExtraApps` replaced them, so auto-rollback's search-indexer, catalog-sync and
+	   payments-gateway lost their merged changes on the stress port: Home (from the rollouts) said 3 Failing while /changes (from the changes) listed none */
+	addExtraApps(GH, MERGE);
 }
