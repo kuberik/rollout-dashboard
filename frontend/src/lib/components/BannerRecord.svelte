@@ -18,6 +18,7 @@
 <script lang="ts">
 	import type { BannerRecord, RecordCheck, RecordState } from '$lib/view-models/banner-record';
 	import Chip from './Chip.svelte';
+	import { TONE } from '$lib/view-models/state-tone';
 	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
 	import { ArrowRightOutline } from 'flowbite-svelte-icons';
 
@@ -27,7 +28,7 @@
 	const facts = $derived(record.facts ?? []);
 	const notes = $derived(record.notes ?? []);
 	const seq = $derived(record.sequence ?? null);
-	const MARK: Record<RecordState, string> = { failing: 'var(--k-danger-solid)', warning: 'var(--k-warning-solid)', recovered: 'var(--k-success-solid)', pending: 'var(--k-fg-subtle)', passing: 'var(--k-success-solid)' };
+	const MARK: Record<RecordState, string> = { failing: TONE.failed.solid, warning: TONE.stuck.solid, recovered: TONE.done.solid, pending: TONE.notreached.solid, passing: TONE.done.solid };
 	const TIER_ENV: Record<string, string> = { prod: 'production' };
 	const envTheme = (tier: string) => getRolloutEnvironmentTheme(null, TIER_ENV[tier] ?? tier);
 	/* the bar's geometry is true (AD r7): the track spans max(value, budget), so the fill and the budget tick sit at their real proportions
