@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { BANNER_KINDS, bannerAnatomy, factsText, heldKind, type BannerInput, type BannerKind } from './banner-anatomy';
+
+/* one realistic input per kind: every specific the call sites pass */
+const APP = 'payments-svc';
+const SAMPLE: Record<BannerKind, BannerInput> = {
+	'deploy-failed': { kind: 'deploy-failed', env: 'staging', version: '4.46.0', age: '12m' },
+	'check-failing': { kind: 'check-failing', env: 'prod', place: 'eu-west-1', check: 'HighErrorRate', version: '4.46.0', age: '4m' },
+	'check-failed': { kind: 'check-failed', env: 'prod', check: 'HighErrorRate', version: '4.46.0' },
+	'warning-check-failed': { kind: 'warning-check-failed', env: 'staging', check: 'LatencyBudget', version: '4.46.0' },
+	'rolled-back': { kind: 'rolled-back', env: 'prod', from: '4.46.0', to: '4.45.0', check: 'HighErrorRate' },
+	'rolling-back': { kind: 'rolling-back', env: 'prod', from: '4.46.0', to: '4.45.0', check: 'HighErrorRate' },
+	'held-dependency': { kind: 'held-dependency', env: 'staging', cause: APP, needs: '~2.9.0', age: '6h' },
+	'held-window': { kind: 'held-window', env: 'prod', window: 'Business hours', opens: '14:00' },
+	'held-approval': { kind: 'held-approval', env: 'prod', people: ['Tom Becker'], age: '2h' },
+	'held-promotion': { kind: 'held-promotion', env: 'prod', cause: 'staging', age: '1h' },
+	'held-check': { kind: 'held-check', env: 'staging', check: 'SmokeTests' },
+	'held-unknown': { kind: 'held-unknown', env: 'dev', age: '3h' },
+	pinned: { kind: 'pinned', env: 'prod', version: '4.45.0', people: ['Sarah Miller'] },
+	paused: { kind: 'paused', env: 'prod', people: ['Sarah Miller'], age: '1d' },
+	stuck: { kind: 'stuck', env: 'staging', version: '4.46.0', age: '40m' },
+	checking: { kind: 'checking', env: 'prod', check: 'HighErrorRate', version: '4.46.0' },
+	recovered: { kind: 'recovered', env: 'prod', check: 'HighErrorRate', age: '8m' },
+	partial: { kind: 'partial', subject: 'Health checks' },
+	error: { kind: 'error', subject: 'Rollouts' }
+};
+
+const NAMES = [APP, 'checkout-api', 'staging', 'prod', 'dev', 'eu-west-1', 'Tom Becker', 'Sarah Miller', 'HighErrorRate', 'Business hours', '4.46.0', '4.45.0', '14:00', '6h'];
+
+describe('bannerAnatomy', () => {
+	it('maps every kind to a title, a glyph and a tone', () => {
+		expect(BANNER_KINDS.length).toBeGreaterThanOrEqual(19);
+		for (const k of BANNER_KINDS) {
+			const a = bannerAnatomy(SAMPLE[k]);
+			expect(a.kind).toBe(k);
+			expect(a.title.length).toBeGreaterThan(0);
+			expect(a.glyph).toBeTruthy();
+			expect(a.tone).toBeTruthy();
+		}
+	});
+
+	it('never puts an app, env, person, check or version in a title', () => {
+		for (const k of BANNER_KINDS) {
+			const { title } = bannerAnatomy(SAMPLE[k]);
+			for (const n of NAMES) expect(title.toLowerCase()).not.toContain(n.toLowerCase());
+		}
+	});
+
+	it('titles are constant per kind whatever the data', () => {
+		for (const k of BANNER_KINDS) expect(bannerAnatomy(SAMPLE[k]).title).toBe(bannerAnatomy({ kind: k }).title);
+	});
+
+	it('titles name the kind, never vaguely ("a rule"), and stay short', () => {
+		for (const k of BANNER_KINDS) {
+			const { title } = bannerAnatomy(SAMPLE[k]);
+			expect(title).not.toMatch(/\ba rule\b|\brules\b|\bgate\b/i);
+			expect(title.split(/\s+/).length).toBeLessThanOrEqual(5);
+		}
+	});
+
+	it('the facts carry the specifics', () => {
+		expect(factsText(bannerAnatomy(SAMPLE['held-dependency']).facts)).toBe('Blocked by payments-svc ~2.9.0 · Where staging · For 6h');
+		expect(factsText(bannerAnatomy(SAMPLE['held-window']).facts)).toBe('Window Business hours · Where prod · Opens 14:00');
+		expect(factsText(bannerAnatomy(SAMPLE['held-approval']).facts)).toBe('Needs Tom Becker · Where prod · For 2h');
+		expect(factsText(bannerAnatomy(SAMPLE['rolled-back']).facts)).toBe('Version 4.46.0 → 4.45.0 · Cause HighErrorRate · Where prod');
+		expect(factsText(bannerAnatomy(SAMPLE['check-failing']).facts)).toBe('Check HighErrorRate · Where prod eu-west-1 · Version 4.46.0 · Since 4m');
+		for (const k of BANNER_KINDS) {
+			const s = SAMPLE[k];
+			const txt = factsText(bannerAnatomy(s).facts);
+			for (const v of [s.cause, s.env, s.window, s.check, ...(s.people ?? [])]) if (v) expect(txt).toContain(v);
+		}
+	});
+
+	it('env facts draw as an env badge, names as chips, never coloured text', () => {
+		const a = bannerAnatomy(SAMPLE['held-dependency']);
+		expect(a.facts[0].values[0]).toEqual({ as: 'chip', text: APP });
+		expect(a.facts[1].values[0]).toEqual({ as: 'env', tier: 'staging' });
+	});
+
+	it('drops facts it has no data for instead of printing a label alone', () => {
+		const a = bannerAnatomy({ kind: 'held-dependency', env: 'staging' });
+		expect(a.facts.map((f) => f.label)).toEqual(['Where']);
+	});
+
+	it('each blocking kind has its own glyph; pause is only for paused', () => {
+		const held = ['held-dependency', 'held-window', 'held-approval', 'held-promotion', 'held-check'] as const;
+		const glyphs = held.map((k) => bannerAnatomy({ kind: k }).glyph);
+		expect(new Set(glyphs).size).toBe(held.length);
+		expect(glyphs).not.toContain('pause');
+		expect(bannerAnatomy({ kind: 'paused' }).glyph).toBe('pause');
+		expect(bannerAnatomy({ kind: 'rolled-back' }).glyph).toBe('rollback');
+	});
+
+	it('failures stay critical; rollbacks amber; holds held-amber', () => {
+		expect(bannerAnatomy({ kind: 'check-failing' }).tone).toBe('critical');
+		expect(bannerAnatomy({ kind: 'deploy-failed' }).tone).toBe('critical');
+		expect(bannerAnatomy({ kind: 'rolled-back' }).tone).toBe('warning');
+		expect(bannerAnatomy({ kind: 'held-window' }).tone).toBe('held');
+	});
+
+	it('a mixed hold leads with the kind a person can lift and lists the rest under Also', () => {
+		expect(heldKind(['dependency', 'approval', 'window'])).toEqual({ kind: 'held-approval', also: ['window', 'dependency'] });
+		expect(heldKind(['dependency'])).toEqual({ kind: 'held-dependency', also: [] });
+		expect(heldKind(['unknown'])).toEqual({ kind: 'held-unknown', also: [] });
+		const a = bannerAnatomy({ kind: 'held-approval', env: 'prod', also: ['window'] });
+		expect(factsText(a.facts)).toBe('Where prod · Also Deploy window');
+	});
+});
