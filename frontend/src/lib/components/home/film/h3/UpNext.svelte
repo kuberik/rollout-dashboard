@@ -21,11 +21,13 @@
 	import { schedulesLoading } from '../loading';
 	import Countdown from './Countdown.svelte';
 	import { collectUpNext, upcoming } from './up-next';
-	let { hs, F, cap = 4, drawn = null }: { hs: HomeState; F: HomeFilm; cap?: number; /** h3a r4: the app Now moving draws; its next wave is on the canvas tiles, so that row is not repeated here */ drawn?: string | null } = $props();
+	let { hs, F, cap = 4, drawn = null, only = null }: { hs: HomeState; F: HomeFilm; cap?: number; /** h3a r4: the app Now moving draws; its next wave is on the canvas tiles, so that row is not repeated here */ drawn?: string | null;
+		/** ?next=windows: deploy windows only ("Deploy windows"), each row the window, its env, what waits behind it and when it opens */ only?: 'window' | null } = $props();
+	const winWord = (r: { held: number | null; places?: number }) => (r.held ? `${r.held} waiting · opens` : 'Opens');
 	/* ONE 1 s tick: a countdown that reaches 0 drops its row, the rollup follows (never "in 0s" or "Now" lingering) */
 	let tick = $state(NOW.getTime());
 	$effect(() => { tick = NOW.getTime(); const id = setInterval(() => { tick = NOW.getTime(); }, 1000); return () => clearInterval(id); });
-	const all = $derived(collectUpNext(hs, F, 1000).rows.filter((r) => !(drawn && r.kind === 'wave' && r.app === drawn)));
+	const all = $derived(collectUpNext(hs, F, 1000, only).rows.filter((r) => !(drawn && r.kind === 'wave' && r.app === drawn)));
 	const live = $derived(upcoming(all, tick));
 	const U = $derived({ rows: live.slice(0, cap), more: Math.max(0, live.length - cap) });
 	/** a deploy window's icon: the one the Gates tab draws for a schedule gate (GateRecord gateMark: calendar), neutral ink */
@@ -36,8 +38,8 @@
 	const total = $derived(U.rows.length + U.more);
 </script>
 
-<Card icon={ClockOutline} title="Up next" padded={false} id="up-next">
-	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if loading}<SkeletonBar width="w-20" height="h-3" inline />{:else}{U.more ? `${total} coming` : ''}{/if}</span>{/snippet}
+<Card icon={ClockOutline} title={only === 'window' ? 'Deploy windows' : 'Up next'} padded={false} id="up-next">
+	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if loading}<SkeletonBar width="w-20" height="h-3" inline />{:else}{U.more ? (only === 'window' ? `${total} windows` : `${total} coming`) : ''}{/if}</span>{/snippet}
 	{#if U.rows.length}
 		<div class="un-box"><ul class="un-list m-0 list-none p-0" data-up-next>
 			{#each U.rows as r (r.key)}
@@ -46,7 +48,7 @@
 					<span class="un-glyph">{#if r.kind !== 'window'}<AppGlyph name={r.app} size={20} />{:else}<WindowMark class="h-5 w-5 text-fg-muted" aria-hidden="true" data-window-icon />{/if}</span>
 					<a href={r.href} class="tap-link un-app" title={r.app}>{r.app}</a>
 					<span class="un-env">{#if r.tier}<Chip role="env" theme={envTheme(r.tier)} label={r.tier} wide />{/if}</span>
-					<span class="un-word">{r.word}</span>
+					<span class="un-word" title={only === 'window' && r.held ? `${r.held} ${r.held === 1 ? 'build' : 'builds'} held behind this window` : undefined}>{only === 'window' ? winWord(r) : r.word}</span>
 					<span class="un-clock"><Countdown at={r.at} dir={r.dir} /></span>
 				</li>
 			{/each}
@@ -56,7 +58,7 @@
 	{:else if loading}
 		<ul class="m-0 list-none p-0" aria-hidden="true" data-up-next-loading><li class="un-sk"><SkeletonBar width="w-4" height="h-4" /><SkeletonBar width="w-48" height="h-3.5" /></li></ul>
 	{:else}
-		<p class="un-end t-meta" data-up-next-end>Nothing scheduled</p>
+		<p class="un-end t-meta" data-up-next-end>{only === 'window' ? 'No window holds anything' : 'Nothing scheduled'}</p>
 	{/if}
 </Card>
 

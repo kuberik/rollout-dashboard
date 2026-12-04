@@ -106,7 +106,9 @@ export function capUpNext(items: UpNextItem[], cap: number): { rows: UpNextItem[
 }
 
 /** the live gather: plain data out of the source, then the pure cores. */
-export function collectUpNext(hs: HomeState, F: Pick<HomeFilm, 'needs'>, cap = 4): { rows: UpNextItem[]; more: number } {
+/** `only: 'window'` (?next=windows, Luka 18:27 "up next: not sure what it does"): the deploy windows alone, one row per window, the lead ask's
+ *  window kept (the card's question is "which window opens next and what it releases", the Spotlight only names its own ask's clock) */
+export function collectUpNext(hs: HomeState, F: Pick<HomeFilm, 'needs'>, cap = 4, only: UpNextKind | null = null): { rows: UpNextItem[]; more: number } {
 	const now = NOW.getTime();
 	const raws = source().rollouts as unknown as { metadata: { name: string; namespace: string }; spec?: { bakeTime?: string; minBakeTime?: string }; status?: { history?: never[]; gates?: { name: string; passing?: boolean }[] } }[];
 	const rows = rollouts(hs).rows;
@@ -134,5 +136,6 @@ export function collectUpNext(hs: HomeState, F: Pick<HomeFilm, 'needs'>, cap = 4
 	const all = [...foldWindows(windowEvents(source().schedules, places, now)), ...waveEv, ...bakeEv].filter((e) => !asked.has(e.app) || e.kind === 'window');
 	/* say each fact once: the Spotlight already states the lead ask's window with its countdown */
 	const leadOpens = askUrgency(F.needs)[0]?.opensAt ?? null;
+	if (only) return capUpNext(orderUpNext(all.filter((e) => e.kind === only)), cap);
 	return capUpNext(orderUpNext(all.filter((e) => !(e.kind === 'window' && leadOpens !== null && e.at === leadOpens))), cap);
 }
