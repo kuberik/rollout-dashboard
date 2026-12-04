@@ -7,11 +7,15 @@
 import { parseQuery, queryParams, matches, type FacetDef, type FilterQuery } from '../filter/filter-model';
 import type { Plumb, PlumbKeep } from './changes-plumb';
 
-export type ChangeEntry = { repo: string; ref: string; title: string; /** ct-list (additive): 'me' for the viewer's own change, else the author's display name; absent on lists that carry no authors */ author?: string };
+export type ChangeEntry = { repo: string; ref: string; title: string; /** ct-list (additive): 'me' for the viewer's own change, else the author's display name; absent on lists that carry no authors */ author?: string;
+	/** quick filters (additive): one state word, the env it is at, and for a landed change whether it landed today */ state?: string; env?: string; landed?: string };
 export const changeText = (e: ChangeEntry): string[] => [e.title, e.repo, e.ref, ...(e.author && e.author !== 'me' ? [e.author] : [])];
 export const changeDefs: FacetDef<ChangeEntry>[] = [{ key: 'repo', label: 'Repo', of: (e) => e.repo }];
 /** the one list of everyone's changes (ChangesTeamList): Repo + Author (`author:me` = the viewer's own) */
-export const changeDefsAuthor: FacetDef<ChangeEntry>[] = [...changeDefs, { key: 'author', label: 'Author', of: (e) => e.author ?? '', word: (v) => (v === 'me' ? 'Me' : v) }];
+export const changeDefsAuthor: FacetDef<ChangeEntry>[] = [...changeDefs, { key: 'author', label: 'Author', of: (e) => e.author ?? '', word: (v) => (v === 'me' ? 'Me' : v) },
+	{ key: 'state', label: 'State', of: (e) => e.state ?? '', values: ['failing', 'waiting', 'held', 'moving', 'queued', 'deployed', 'failed', 'landed'], word: (v) => v[0].toUpperCase() + v.slice(1) },
+	{ key: 'env', label: 'Env', of: (e) => e.env ?? '', values: ['released', 'dev', 'test', 'staging', 'prod'] },
+	{ key: 'landed', label: 'Landed', of: (e) => e.landed ?? '', values: ['today', 'earlier'], word: (v) => (v === 'today' ? 'Today' : 'Earlier'), single: true }];
 
 /** every in-flight change of the (unfiltered) plumb: the rows the option counts are drawn from */
 export const changeEntries = (P: Pick<Plumb, 'stops'>): ChangeEntry[] => P.stops.flatMap((s) => s.rows.map((r) => ({ repo: r.repo, ref: r.ref, title: r.title, ...((r as { author?: string }).author ? { author: (r as { author?: string }).author } : {}) })));

@@ -94,7 +94,7 @@
 				<li class="plb-svc" data-service={x.app}>
 					<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
 					<AppGlyph name={x.app} size={20} />
-					<span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' \u00b7 '}{sage(x.since)}</span>{/if}</span>
+					<span class="plb-svc-name">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' \u00b7 '}{sage(x.since)}</span>{/if}</span>
 					<span class="plb-svc-word t-ui-sm {svcInk(x)}">{svcWord(x)}</span>
 				</li>
 			{/each}
@@ -192,7 +192,7 @@
 	/* the fold: one line per service, its mark under the title's x (44 + 16 + 12 + 20 + 12), the word on the row's right edge (one x with the rows above) */
 	.plb-svcs { list-style: none; margin: 0 0 8px; padding: 0; }
 	.plb-svc { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 36px; padding: 0 16px 0 104px; }
-	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
+	.plb-svc-name { font-size: 13px; line-height: 18px; /* the identity meta size (identity r2 #6) */ min-width: 0; overflow-wrap: anywhere; }
 	.plb-svc-word { justify-self: end; white-space: nowrap; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
 	.plb-landed { padding: 4px 0; }
@@ -207,4 +207,5 @@
 		.plb-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr); row-gap: 0; min-height: 44px; }
 		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }
 	}
+	.plb-svcs-n :global(.plb-chev) { margin-right: -3px; }
 </style>

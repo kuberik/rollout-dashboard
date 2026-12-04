@@ -11,12 +11,18 @@ import { inScope } from './derivation-scope';
 import { viewerLogin } from '$lib/components/home/sketch/home-data';
 import { classifyChanges, type PChange } from './changes-page';
 import { beadRank } from '$lib/view-models/severity';
+import type { ChangeEntry } from './changes-filter';
 import { plumbOf, placeWordOf, withinDay, STOPS, type PlumbRow, type PlumbLanded, type PlumbChip } from './changes-plumb';
 
 export const STOP_CAP = 5;
 export const LANDED_CAP = 6;
 
-export type AuthorKeep = (c: { repo: string; ref: string; title: string; author: string }) => boolean;
+export type AuthorKeep = (c: ChangeEntry) => boolean;
+/** a row's facet values (changes-filter.ts): who, what state in one word, where, and for Landed whether it landed today */
+export const stateFacet = (r: { state: string; recovered?: boolean; ask?: boolean; col: string }): string =>
+	r.state === 'failed' ? (r.recovered ? 'failed' : 'failing') : r.ask || r.state === 'approval' || r.state === 'approval-yours' ? 'waiting' : r.state === 'held' ? 'held' : r.state === 'healthy' ? 'deployed' : r.col === 'merged' ? 'queued' : 'moving';
+export const entryOfRow = (r: ScopeRow): ChangeEntry => ({ repo: r.repo, ref: r.ref, title: r.title, author: r.author, state: stateFacet(r), env: r.col === 'merged' ? 'released' : r.col });
+export const entryOfLanded = (l: ScopeLanded): ChangeEntry => ({ repo: l.repo, ref: l.ref, title: l.title, author: l.author, state: 'landed', landed: withinDay(new Date(l.at).toISOString()) ? 'today' : 'earlier' });
 /** the author of a row: `mine` for the viewer's own change; `person`/`src` the display name and picture (also for the viewer: the page decides to draw it) */
 export type Who = { author: string; mine: boolean; person: string | null; src: string | null; /** the GitHub login (ChangeIdentity looks the avatar up by it) */ login: string | null };
 export type ScopeRow = PlumbRow & Who;
@@ -42,9 +48,12 @@ export function legacyScope(q: URLSearchParams): URLSearchParams | null {
 	return p;
 }
 
+/* everyone's changes that are not the viewer's own: the team's, plus the ones that wait on the viewer but someone else wrote
+   (identity 0122d2e1e: Your changes = viewer-authored only, so those left mineP's list but are still in everyone's) */
+const othersP = (hs: HomeState): PChange[] => { const { mineP, teamP } = classifyChanges(hs); return [...teamP, ...mineP.filter((p) => !p.authored)]; };
 function teamRows(hs: HomeState): ScopeRow[] {
 	const places = rollouts(hs).rows;
-	return classifyChanges(hs).teamP.filter((p) => p.state !== 'landed').map((p): ScopeRow => {
+	return othersP(hs).filter((p) => p.state !== 'landed').map((p): ScopeRow => {
 		const pw = p.state === 'healthy' && p.col !== 'merged' ? placeWordOf(places, p.c.apps.length ? p.c.apps : [p.c.repo], p.col) : null;
 		return {
 			key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, state: p.state, col: p.col, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p)),
@@ -57,7 +66,7 @@ function teamRows(hs: HomeState): ScopeRow[] {
 	});
 }
 function teamLanded(hs: HomeState): ScopeLanded[] {
-	return classifyChanges(hs).teamP.filter((p) => p.state === 'landed' && withinDay(sinceOf(p)))
+	return othersP(hs).filter((p) => p.state === 'landed' && withinDay(sinceOf(p)))
 		.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), ...whoOf(p.c.who) }));
 }
 const chipsOf = (rows: readonly { repo: string }[]): PlumbChip[] => {
@@ -73,10 +82,10 @@ export function allChanges(hs: HomeState, keep: AuthorKeep = () => true, o: { pi
 		const whoByKey = new Map(classifyChanges(hs).mineP.map((p) => [p.c.key, whoOf(p.c.who)]));
 		/* the viewer's own rows carry the viewer's name and avatar too (the merged page marks them with it) */
 		const own = (k: string): Who => { const w = whoByKey.get(k); return w?.person ? w : { ...whoOf(viewerLogin()), author: 'me', mine: true }; };
-		const all: ScopeRow[] = [...mine.stops.flatMap((s) => s.rows).map((r) => ({ ...r, ...own(r.key) })), ...teamRows(hs)].filter((r) => keep(r));
+		const all: ScopeRow[] = [...mine.stops.flatMap((s) => s.rows).map((r) => ({ ...r, ...own(r.key) })), ...teamRows(hs)].filter((r) => keep(entryOfRow(r)));
 		const pin = (a: { mine: boolean }, b: { mine: boolean }) => (o.pinMine ? Number(b.mine) - Number(a.mine) : 0);
 		const stops = STOPS.map((col) => ({ col, rows: all.filter((r) => r.col === col).sort((a, b) => pin(a, b) || Number(a.rest) - Number(b.rest) || SEV(a.state) - SEV(b.state) || a.since - b.since) }));
-		const landed: ScopeLanded[] = [...mine.landed.map((l) => ({ ...l, ...own(l.key) })), ...teamLanded(hs)].filter((l) => keep(l)).sort((a, b) => pin(a, b) || b.at - a.at);
+		const landed: ScopeLanded[] = [...mine.landed.map((l) => ({ ...l, ...own(l.key) })), ...teamLanded(hs)].filter((l) => keep(entryOfLanded(l))).sort((a, b) => pin(a, b) || b.at - a.at);
 		return { stops, total: all.length, landed, chips: chipsOf(all), people: new Set(all.filter((r) => !r.mine && r.person).map((r) => r.person)).size };
 	});
 }
@@ -88,7 +97,36 @@ export function capRows<T>(rows: readonly T[], batches = 0, cap = STOP_CAP): { s
 }
 export const capLanded = <T,>(rows: readonly T[], batches = 0) => capRows(rows, batches, LANDED_CAP);
 
-/** the rollup: the unit is the change, and only the change (no people count: no ownership framing, Luka 2026-12-04) */
-export function changesRollup(P: Pick<ScopePlumb, 'total'>): string[] {
-	return [`${P.total} ${P.total === 1 ? 'change' : 'changes'}`];
+/** the section rollup (AD opts r1 #1/#3): what is failing, whatever the query (it must never hide), then every change the section holds
+ *  (in flight + landed). No people count: no ownership framing (Luka 2026-12-04). */
+export function changesRollup(P: Pick<ScopePlumb, 'total' | 'stops' | 'landed'>): (string | { text: string; ink: 'danger' })[] {
+	const failing = P.stops.reduce((n, s) => n + s.rows.filter((r) => r.state === 'failed' && !r.recovered).length, 0);
+	const n = P.total + P.landed.length;
+	return [...(failing ? [{ text: `${failing} failing`, ink: 'danger' as const }] : []), `${n} ${n === 1 ? 'change' : 'changes'}`];
+}
+
+/** QUICK FILTERS (Luka 2026-12-04 14:31 via coordinator): GitHub-style presets beside the query bar. Each one is only a query token the bar
+ *  shows (the bar stays the ONE filter source); pressing an active one takes its token out again. Counts are over the whole list. */
+export type Preset = { id: string; label: string; key: string; value: string };
+export const PRESETS: readonly Preset[] = [
+	{ id: 'mine', label: 'Mine', key: 'author', value: 'me' },
+	{ id: 'failing', label: 'Failing', key: 'state', value: 'failing' },
+	{ id: 'waiting', label: 'Waiting', key: 'state', value: 'waiting' },
+	{ id: 'prod', label: 'In prod', key: 'env', value: 'prod' },
+	{ id: 'today', label: 'Landed today', key: 'landed', value: 'today' }
+];
+type Q = { q: string; clauses: { key: string; op: 'is' | 'not'; values: string[] }[] };
+export const presetActive = (f: Q, p: Preset): boolean => f.clauses.some((c) => c.key === p.key && c.op === 'is' && c.values.includes(p.value));
+/** press a preset: on -> its token joins the query (its property's clause becomes `is <value>`); off -> the value leaves the clause */
+export function togglePreset<T extends Q>(f: T, p: Preset): T {
+	const rest = f.clauses.filter((c) => c.key !== p.key);
+	const cur = f.clauses.find((c) => c.key === p.key && c.op === 'is');
+	if (presetActive(f, p)) { const values = cur!.values.filter((v) => v !== p.value); return { ...f, clauses: values.length ? [...rest, { ...cur!, values }] : rest }; }
+	return { ...f, clauses: [...rest, { key: p.key, op: 'is', values: [p.value] }] };
+}
+/** each preset's count over the unfiltered list (in-flight rows, and Landed for "Landed today") */
+export function presetCounts(entries: readonly ChangeEntry[]): Record<string, number> {
+	const out: Record<string, number> = {};
+	for (const p of PRESETS) out[p.id] = entries.filter((e) => (e as Record<string, unknown>)[p.key] === p.value).length;
+	return out;
 }

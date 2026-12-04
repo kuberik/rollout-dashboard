@@ -4,9 +4,10 @@ import { plumbOf, STOPS } from './changes-plumb';
 import { classifyChanges } from './changes-page';
 
 for (const hs of ['incident', 'calm'] as const) {
-	it(`${hs}: everyone's list is mine (plumbOf) plus the others' in-flight changes`, () => {
+	it(`${hs}: everyone's list is mine (plumbOf) plus every other in-flight change (the team's and the ones waiting on me that others wrote)`, () => {
 		const all = allChanges(hs);
-		const teamN = classifyChanges(hs).teamP.filter((p) => p.state !== 'landed').length;
+		const { mineP, teamP } = classifyChanges(hs);
+		const teamN = [...teamP, ...mineP.filter((p) => !p.authored)].filter((p) => p.state !== 'landed').length;
 		expect(all.total).toBe(plumbOf(hs).total + teamN);
 		expect(all.stops.map((s) => s.col)).toEqual([...STOPS]);
 		expect(all.landed.length).toBeGreaterThanOrEqual(plumbOf(hs).landed.length);
@@ -35,6 +36,30 @@ it('bounded per stop, folds open whole batches', () => {
 	expect(capRows(rows, 9).more).toBe(0);
 });
 it('the rollup names the unit', () => {
-	expect(changesRollup({ total: 1 })).toEqual(['1 change']);
-	expect(changesRollup({ total: 7 })).toEqual(['7 changes']);
+	const row = (state: string, recovered = false) => ({ state, recovered }) as any;
+	expect(changesRollup({ total: 1, stops: [{ col: 'dev', rows: [row('checking')] }], landed: [] } as any)).toEqual(['1 change']);
+	expect(changesRollup({ total: 3, stops: [{ col: 'prod', rows: [row('failed'), row('failed', true), row('checking')] }], landed: [{}, {}] } as any)).toEqual([{ text: '1 failing', ink: 'danger' }, '5 changes']);
+});
+
+import { PRESETS, presetActive, togglePreset, presetCounts, stateFacet } from './changes-scope';
+it('quick filters: a preset is only a query token; pressing it again takes the token out', () => {
+	const mine = PRESETS.find((p) => p.id === 'mine')!;
+	const failing = PRESETS.find((p) => p.id === 'failing')!;
+	let f = { q: '', clauses: [] as { key: string; op: 'is' | 'not'; values: string[] }[] };
+	f = togglePreset(f, mine);
+	expect(f.clauses).toEqual([{ key: 'author', op: 'is', values: ['me'] }]);
+	expect(presetActive(f, mine)).toBe(true);
+	f = togglePreset(f, failing);
+	expect(presetActive(f, failing) && presetActive(f, mine)).toBe(true);
+	f = togglePreset(f, mine);
+	expect(f.clauses).toEqual([{ key: 'state', op: 'is', values: ['failing'] }]);
+	expect(PRESETS.length).toBeLessThanOrEqual(5);
+});
+it('quick filters: counts and one state word per row', () => {
+	expect(stateFacet({ state: 'failed', col: 'prod' })).toBe('failing');
+	expect(stateFacet({ state: 'failed', recovered: true, col: 'prod' })).toBe('failed');
+	expect(stateFacet({ state: 'approval-yours', col: 'prod' })).toBe('waiting');
+	expect(stateFacet({ state: 'checking', col: 'merged' })).toBe('queued');
+	const c = presetCounts([{ repo: 'a', ref: '#1', title: 't', author: 'me', state: 'failing', env: 'prod' }, { repo: 'a', ref: '#2', title: 'u', author: 'Nick Keller', state: 'landed', landed: 'today' }]);
+	expect(c).toEqual({ mine: 1, failing: 1, waiting: 0, prod: 1, today: 1 });
 });

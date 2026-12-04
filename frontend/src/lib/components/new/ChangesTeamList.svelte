@@ -12,7 +12,7 @@
 	 * ?opt=before, QueryBar (the shared search).
 	 */
 
-	import { RocketOutline, CheckOutline, ChevronDownOutline, CodeBranchOutline } from 'flowbite-svelte-icons';
+	import { RocketOutline, CheckOutline, ChevronDownOutline, ChevronUpOutline, CodeBranchOutline } from 'flowbite-svelte-icons';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Card from '$lib/components/Card.svelte';
@@ -24,11 +24,11 @@
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import { isFiltered, EMPTY_QUERY, type FilterQuery, queryString } from '$lib/components/filter/filter-model';
-	import { parseChangeFilter, changeParams, keepChangeAuthor, changeEntries, changeDefsAuthor, changeText } from './changes-filter';
+	import { parseChangeFilter, changeParams, keepChangeAuthor, changeDefsAuthor, changeText } from './changes-filter';
 	import { stateWord } from './state-words';
 	import { ago, type HomeState } from './data';
 	import { serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
-	import { allChanges, legacyScope, capRows, capLanded, changesRollup, type ScopeRow, type ScopeLanded } from './changes-scope';
+	import { allChanges, legacyScope, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, presetCounts, type ScopeRow, type ScopeLanded } from './changes-scope';
 	import type { Svc } from './change/service-spread';
 
 	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** ?opt=all: the ONE list opens on `author:me` (Mine is a query, not a section); clearing it shows everyone (?everyone=1 remembers that) */ mineByDefault?: boolean } = $props();
@@ -59,16 +59,20 @@
 		f = parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor);
 	});
 	const all = $derived(allChanges(hs));
-	const rows = $derived(changeEntries(all));
+	/* the bar's options and the quick filters' counts: every in-flight row and every landed one, unfiltered */
+	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.landed.map(entryOfLanded)]);
+	const counts = $derived(presetCounts(rows));
 	const P = $derived(allChanges(hs, keepChangeAuthor(f), { pinMine: merged }));
 	const filtered = $derived(isFiltered(f));
-	/* the fold rows: batches opened per stop (and for Landed) */
-	let batches = $state<Record<string, number>>({});
-	const views = $derived(Object.fromEntries(P.stops.map((s) => [s.col, capRows(s.rows, batches[s.col] ?? 0)])));
-	const landedView = $derived(capLanded(P.landed, batches['landed'] ?? 0));
-	const more = (k: string) => (batches[k] = (batches[k] ?? 0) + 1);
-	/* the person on a row: everyone's but the viewer's own, except on the merged page where every row carries its author */
-	const showWho = (r: { mine: boolean; person: string | null }) => !!r.person && (merged || !r.mine);
+	/* the fold rows (AD opts r1 #4): one press reveals the whole stop (or Landed); "Show less" in the same place folds it back */
+	let open = $state<Record<string, boolean>>({});
+	const ALL = 1e6;
+	const views = $derived(Object.fromEntries(P.stops.map((s) => [s.col, capRows(s.rows, open[s.col] ? ALL : 0)])));
+	const landedView = $derived(capLanded(P.landed, open['landed'] ? ALL : 0));
+	const more = (k: string) => (open[k] = !open[k]);
+	const foldable = (n: number, cap: number) => n > cap;
+	/* the person on a row: EVERY row names its author, the viewer's own the same way (Luka 14:31: "don't treat it special", as GitHub does) */
+	const showWho = (r: { mine: boolean; person: string | null }) => !!r.person;
 
 	let opened = $state<Record<string, boolean>>({});
 	$effect.pre(() => {
@@ -83,7 +87,7 @@
 	const sage = (t: number | null) => (t ? ago(new Date(t).toISOString()) : '');
 
 	const word = (r: PlumbRow): [string, string] => {
-		if (r.col === 'merged' && r.state !== 'failed') return ['Not deployed yet', 'text-fg-muted'];
+		if (r.col === 'merged' && r.state !== 'failed') return ['Queued', 'text-fg-muted']; /* one word (glanceable rule); the group head says released */
 		/* a failed change whose checks are all OK again: "Failed" in neutral ink beside the ring; failing now keeps the danger word */
 		if (r.state === 'failed' && r.recovered) return [stateWord('failed', { recovered: true }) ?? 'Failed', 'text-fg-muted'];
 		const w = stateWord(r.state === 'approval-yours' ? 'approval' : r.state, { yours: r.state === 'approval-yours' });
@@ -100,7 +104,7 @@
 {#snippet row(it: ScopeRow)}
 	{@const w = word(it)}
 	{@const sv = it.services}
-	<ChangeRow app={it.app ?? repoName(it.repo)} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={showWho(it) ? it.login ?? it.person : null}
+	<ChangeRow app={it.app ?? repoName(it.repo)} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={showWho(it) ? it.login ?? it.person : null} viewerAsYou={false}
 		word={w[0]} wordClass={w[1]} age={it.age} ageTitle="at this stop" class="plb-row" attrs={{ 'data-state': it.state, 'data-key': it.key }}>
 		{#snippet mark()}<StatusMark {...markOf(it.state, it.col, !!it.recovered)} />{/snippet}
 		{#snippet tail()}{#if it.noReleases}<span class="plb-norel" data-no-releases>{it.noReleases.toLowerCase()}</span>{/if}{#if sv}<span><button type="button" class="plb-svcs-n" data-services-count aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>{sv.length} services<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button></span>{/if}{/snippet}
@@ -112,7 +116,7 @@
 				<li class="plb-svc" data-service={x.app}>
 					<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
 					<AppGlyph name={x.app} size={20} />
-					<span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' \u00b7 '}{sage(x.since)}</span>{/if}</span>
+					<span class="plb-svc-name">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' \u00b7 '}{sage(x.since)}</span>{/if}</span>
 					<span class="plb-svc-word t-ui-sm {svcInk(x)}">{svcWord(x)}</span>
 				</li>
 			{/each}
@@ -122,18 +126,24 @@
 {/snippet}
 
 {#snippet lrow(l: ScopeLanded)}
-	<ChangeRow app={l.app ?? repoName(l.repo)} title={l.title} href={l.href} ref={changeRef({ prNumber: l.prNumber ?? null, prHref: l.refHref ?? null, commitHref: l.refHref ?? null, ref: l.ref, repo: l.repo })} author={showWho(l) ? l.login ?? l.person : null} age={l.age} class="plb-l" />
+	<ChangeRow app={l.app ?? repoName(l.repo)} title={l.title} href={l.href} ref={changeRef({ prNumber: l.prNumber ?? null, prHref: l.refHref ?? null, commitHref: l.refHref ?? null, ref: l.ref, repo: l.repo })} author={showWho(l) ? l.login ?? l.person : null} viewerAsYou={false} age={l.age} class="plb-l" />
 {/snippet}
 
 <div class="plb-all" data-plumb>
 	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={changesRollup(all)} />
 	<div class="plb-filter" data-repo-filter>
 		<QueryBar {rows} defs={changeDefsAuthor} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository', author: 'a person, or me' }} />
+		<div class="qf" role="group" aria-label="Quick filters" data-quick-filters>
+			{#each PRESETS as q (q.id)}
+				{@const on = presetActive(f, q)}
+				<button type="button" class="qf-chip" aria-pressed={on} data-quick={q.id} onclick={() => setFilter(togglePreset(f, q))}>{q.label}<span class="qf-n">{counts[q.id].toLocaleString('en-US')}</span></button>
+			{/each}
+		</div>
 	</div>
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			<Card icon={RocketOutline} title="In flight" padded={false}>
-				{#snippet rollup()}{#if filtered}<span class="t-card-rollup tabular-nums text-fg-subtle">{P.total} of {all.total}</span>{/if}{/snippet}
+				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{filtered ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/snippet}
 				{#if filtered && !P.total}
 					<div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3" data-filter-empty>
 						<p class="t-ui text-fg-muted">No change in flight matches this filter.</p>
@@ -155,8 +165,8 @@
 								</div>
 								<ul class="plb-rows">
 									{#each views[s.col].shown as it (it.key)}{@render row(it)}{/each}
-									{#if views[s.col].more > 0}
-										<li class="plb-more-li"><button type="button" class="plb-more tap-link" data-more={s.col} onclick={() => more(s.col)}>{views[s.col].more} more at {s.col === 'merged' ? 'released' : s.col}<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" /></button></li>
+									{#if views[s.col].more > 0 || (open[s.col] && foldable(s.rows.length, STOP_CAP))}
+										<li class="plb-more-li"><button type="button" class="plb-more tap-link fold-ring" data-more={s.col} aria-expanded={!!open[s.col]} onclick={() => more(s.col)}>{#if open[s.col]}Show less<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{views[s.col].more} more at {s.col === 'merged' ? 'released' : s.col}<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button></li>
 									{/if}
 								</ul>
 							</li>
@@ -167,12 +177,12 @@
 		</div>
 		<section class="plb-side" id="landed" data-group="Landed">
 			<Card icon={CheckOutline} title="Landed" padded={false}>
-				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{P.landed.length} {P.landed.length === 1 ? 'change' : 'changes'}</span>{/snippet}
+				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-count>{filtered ? `${P.landed.length} of ${all.landed.length}` : `${P.landed.length} ${P.landed.length === 1 ? 'change' : 'changes'}`}</span>{/snippet}
 				{#if P.landed.length}
 					<ul class="plb-landed change-rows">
 						{#each landedView.shown as l (l.key)}{@render lrow(l)}{/each}
 					</ul>
-					{#if landedView.more > 0}<button type="button" class="plb-more plb-more-l tap-link" data-more="landed" onclick={() => more('landed')}>{landedView.more} more landed<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" /></button>{/if}
+					{#if landedView.more > 0 || (open['landed'] && foldable(P.landed.length, LANDED_CAP))}<button type="button" class="plb-more plb-more-l tap-link fold-ring" data-more="landed" aria-expanded={!!open['landed']} onclick={() => more('landed')}>{#if open['landed']}Show less<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{landedView.more} more landed<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button>{/if}
 				{:else}
 					<p class="t-meta px-4 py-4 text-fg-subtle">Nothing has landed{filtered ? ' in this selection' : ''} yet.</p>
 				{/if}
@@ -222,7 +232,7 @@
 	/* the fold: one line per service, its mark under the title's x (44 + 16 + 12 + 20 + 12), the word on the row's right edge (one x with the rows above) */
 	.plb-svcs { list-style: none; margin: 0 0 8px; padding: 0; }
 	.plb-svc { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 36px; padding: 0 16px 0 104px; }
-	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
+	.plb-svc-name { font-size: 13px; line-height: 18px; /* the identity meta size (identity r2 #6) */ min-width: 0; overflow-wrap: anywhere; }
 	.plb-svc-word { justify-self: end; white-space: nowrap; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
 	.plb-landed { padding: 4px 0; }
@@ -237,4 +247,14 @@
 		.plb-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr); row-gap: 0; min-height: 44px; }
 		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }
 	}
+	.plb-svcs-n :global(.plb-chev) { margin-right: -3px; }
+	/* QUICK FILTERS: the rollouts r6 saved-view chip grammar (32 tall, r6, 12/500, count at meta size). The active one is filled and in fg,
+	   with a 1px line, so it reads as pressed (coordinator: "the active chip must be clearly marked"). */
+	.qf { display: flex; align-items: center; gap: 4px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+	.qf-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent; background: transparent; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); white-space: nowrap; cursor: pointer; }
+	.qf-chip:hover { background: var(--k-hover); }
+	.qf-chip[aria-pressed='true'] { background: var(--k-hover); border-color: var(--k-line); color: var(--k-fg); }
+	.qf-chip:focus-visible { outline: 2px solid var(--k-active); outline-offset: 2px; }
+	.qf-n { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
+	@media (max-width: 639.98px) { .qf-chip { height: 44px; } .qf { mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); padding-right: 32px; } }
 </style>

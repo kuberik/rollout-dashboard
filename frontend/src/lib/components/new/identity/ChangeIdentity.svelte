@@ -27,6 +27,7 @@
 		app = null,
 		ref = null,
 		author = null,
+		viewerAsYou = true,
 		layout = 'stack',
 		strong = false,
 		lead,
@@ -43,6 +44,8 @@
 		ref?: ChangeRef | null;
 		/** the author's GitHub login; null where the author is the viewer or unknown */
 		author?: string | null;
+		/** false in a list that mixes authors (/changes ?opt=all, Luka 2026-12-04 14:31): the viewer is spelled like anyone, as GitHub lists your own PRs */
+		viewerAsYou?: boolean;
 		layout?: 'stack' | 'inline' | 'meta';
 		/** 14/600 title (a spotlight's one change); rows are 14/500 */
 		strong?: boolean;
@@ -55,7 +58,7 @@
 		class?: string;
 	} = $props();
 	/* a person is spelled by name; the viewer is "you" (as History and the change card say it), never a login */
-	const who = $derived(author ? (isViewer(author) ? 'you' : (personName(author) ?? author)) : null);
+	const who = $derived(author ? (viewerAsYou && isViewer(author) ? 'you' : (personName(author) ?? author)) : null);
 </script>
 
 {#snippet meta()}
