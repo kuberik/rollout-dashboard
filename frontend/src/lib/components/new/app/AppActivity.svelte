@@ -8,7 +8,7 @@
 	 */
 	import { placeKeyOf } from '$lib/view-models/sites-waves';
 	import Card from '$lib/components/Card.svelte';
-	import { ClockOutline } from 'flowbite-svelte-icons';
+	import { ClockOutline, ChevronRightOutline } from 'flowbite-svelte-icons';
 	import FeedRow from '$lib/components/activity/FeedRow.svelte';
 	import { activityVerb, bareVerb } from '$lib/view-models/activity-verb';
 	import { formatClockTime } from '$lib/display-time';
@@ -30,7 +30,7 @@
 	import { fanIn } from './activity-fan';
 	import type { Rollout, Environment } from '../../../../types';
 
-	let { rollouts, environments = [], limit = 6, recoveredOf = undefined, film = false }: { /** ?opt=film (app-page-film): one list of at most `limit` one-line rows, no filled day band (FILM-BAR §4: only the banner and the failing row get a fill), one-word verbs, the age in the time track */ film?: boolean; rollouts: Rollout[]; environments?: Environment[]; limit?: number; /** the place's failure is current and its checks are all OK again: the newest failure event takes the recovered ring (history stays resolved) */ recoveredOf?: (r: Rollout) => boolean } = $props();
+	let { rollouts, environments = [], limit = 6, recoveredOf = undefined, film = false, allHref = href('/activity') }: { /** ?opt=film r5b (FILM-BAR §5c): the footer's link to the whole feed, scoped to this app (/activity?app=<rollout>) */ allHref?: string; /** ?opt=film (app-page-film): one list of at most `limit` one-line rows, no filled day band (FILM-BAR §4: only the banner and the failing row get a fill), one-word verbs, the age in the time track */ film?: boolean; rollouts: Rollout[]; environments?: Environment[]; limit?: number; /** the place's failure is current and its checks are all OK again: the newest failure event takes the recovered ring (history stays resolved) */ recoveredOf?: (r: Rollout) => boolean } = $props();
 
 	type Entry = { key: string; ts: string; kind: ActivityKind; current: boolean; recovered: boolean; env: string; theme: ReturnType<typeof getRolloutEnvironmentTheme>; from: string | null; to: string; actor: Actor; /** places this row stands for (a release's fan-out collapsed, see fanIn) */ n: number };
 	/* a day is the display zone's day: `startOfDayMs` (display-time.ts) is the one bucket rule */
@@ -61,9 +61,9 @@
 		}
 		return fanIn(out.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()));
 	});
-	/* ?opt=film (AD r1): events only. A place's CURRENT live state (checking, deploying, failing, paused, held) is the ledger's row and the banner's, so it is not an activity row too */
-	const LIVE = new Set<ActivityKind>(['checking', 'deploying', 'failed', 'failedHealthCheck', 'paused', 'held']);
-	const landed = $derived(all.filter((e) => !(e.current && LIVE.has(e.kind))));
+	/* ?opt=film r5b (AD B1, reverses AD r1's "events only"): the newest events INCLUDE the in-flight and failed deploys. Leaving them out made
+	   the list contradict the ledger (staging Failing on 3.27.0 while its newest activity row said 3.25.0 -> 3.26.0) and dropped the failure's
+	   age, which this row now carries once. Each row keeps its state's own mark (FeedRow tone), as the default page draws it. */
 	const totals = $derived.by(() => { const m = new Map<string, number>(); for (const e of all) { const k = dayKey(e.ts); m.set(k, (m.get(k) ?? 0) + 1); } return m; });
 	const failed = $derived(all.filter((e) => (e.kind === 'failed' || e.kind === 'failedHealthCheck') && dayKey(e.ts) === dayKey(all[0]?.ts ?? '')).length);
 	const label = (ts: string) => { const d = Math.round((startOfDayMs($now) - startOfDayMs(new Date(ts))) / 86_400_000); return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: displayTimeZone() }); };
@@ -93,7 +93,7 @@
 	{:else}
 		{#if film}
 			<ul class="lc-rows" data-activity-film>
-				{#each landed.slice(0, limit) as e (e.key)}
+				{#each all.slice(0, limit) as e (e.key)}
 					{@const vb = activityVerb(e.kind)}
 					<FeedRow bare app="" href="" verb={e.kind === 'failedHealthCheck' ? 'Failed' : bareVerb(e.kind)} tone={vb.tone} live={e.current} markRecovered={e.recovered} chip={e.env ? (e.n > 1 ? `${e.n} ${e.env === 'production' ? 'prod' : e.env} regions` : e.env === 'production' ? 'prod' : e.env) : null} theme={e.theme}
 						from={e.from} to={e.to} actor={e.actor.kind === 'person' ? { ...e.actor, src: avatarSrc(e.actor.name) } : null} age={formatTimeAgoCompact(e.ts, $now)} />
@@ -113,7 +113,33 @@
 		{/if}
 		<div class="flex h-11 items-center justify-between gap-3 border-t border-line px-4">
 			{#if film}<span></span>{:else}<span class="t-meta tabular-nums text-fg-muted">{footLeft}</span>{/if}
+			{#if film}
+				<!-- ?opt=film r5b (FILM-BAR §5c): the card is capped at `limit` rows whatever the volume; the rest is one link away, drawn as the page's other nav links (All environments) -->
+				<a href={allHref} class="nav-link t-ui-sm !py-0 max-sm:min-h-11" data-activity-all>All activity<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
+			{:else}
 			<a href={href('/activity')} class="t-ui-sm inline-flex items-center gap-1 text-fg hover:underline max-sm:min-h-11">All activity <span aria-hidden="true">→</span></a>
+			{/if}
 		</div>
 	{/if}
 </Card>
+
+<style>
+	/* ?opt=film r5b (FILM-BAR §5a, no coloured text): with live and failed events back in the list, the verb stays neutral ink; only the
+	   mark carries the state (FeedRow's verbInk tints it on other pages) */
+	[data-activity-film] :global(.fr-v) { color: var(--k-fg); }
+	/* ?opt=film r5c phone AD B1: one row grammar at every width (the card is under 600px wide at 1440 too). Every row is the same 52px: the
+	   event (verb · env tag) over its meta (from -> to · person), title over meta like every change row (exp/identity). The rows are not
+	   links, so FeedRow's 32px chevron slot goes and the age ends on the card's text edge (card edge - 16), with the state words and the
+	   rollup. Nothing wraps to a third line at 360: each line truncates instead. */
+	[data-activity-film] :global(.fr-bare .fr-in) { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; height: 52px; min-height: 52px; padding: 0; }
+	[data-activity-film] :global(.fr-bare .fr-ch) { display: none; }
+	[data-activity-film] :global(.fr-bare .fr-mk) { grid-column: 1; grid-row: 1; align-self: start; margin-top: 8px; height: 20px; display: grid; place-items: center; }
+	[data-activity-film] :global(.fr-bare .fr-age) { grid-column: 3; grid-row: 1; align-self: start; margin-top: 8px; line-height: 20px; }
+	[data-activity-film] :global(.fr-bare .fr-what) { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; align-content: center; column-gap: 8px; row-gap: 0; height: 52px; white-space: nowrap; overflow: hidden; }
+	/* a zero-height full-width break: line 1 = verb · env tag, line 2 = from -> to · person */
+	[data-activity-film] :global(.fr-bare .fr-what)::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
+	[data-activity-film] :global(.fr-bare .fr-v), [data-activity-film] :global(.fr-bare .fr-chip) { order: 0; height: 20px; display: inline-flex; align-items: center; }
+	[data-activity-film] :global(.fr-bare .fr-ref) { order: 2; min-width: 0; line-height: 16px; height: 16px; flex: 0 1 auto; }
+	[data-activity-film] :global(.fr-bare .fr-who-in) { order: 3; margin-left: 0; flex: 0 1 auto; min-width: 0; height: 16px; }
+	[data-activity-film] :global(.fr-bare .fr-who) { display: none; }
+</style>

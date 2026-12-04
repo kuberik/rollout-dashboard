@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { r6Page, activeView, viewQuery, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP } from './r6-model';
+import { r6Page, activeView, viewQuery, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H } from './r6-model';
 import { EMPTY_QUERY } from '$lib/components/filter/filter-model';
 import { NOW } from '../data';
 
@@ -60,7 +60,7 @@ it('Held counts exactly the rows drawn with the held mark (a held ask files unde
 	}
 });
 
-import { r6Base, r6Filter, r6Matches, wordsOf, placesOf, stateWord, reasonOf } from './r6-model';
+import { r6Base, r6Filter, r6Matches, wordsOf, placesOf, stateWord, reasonOf, causeOf } from './r6-model';
 it('free text is word-AND over name, env and region', () => {
 	const B = r6Base('incident', now);
 	const withPlace = B.all.find((i) => i.place && i.tier === 'prod') ?? B.all.find((i) => i.place)!;
@@ -92,11 +92,12 @@ it('sel beyond the cap raises the limit to include it', () => {
 it('sel beyond the cap, built from a long synthetic list', () => {
 	const B0 = r6Base('incident', now);
 	const many = Array.from({ length: 200 }, (_, i) => ({ ...B0.all[0]!, key: `k${i}`, name: `app-${i}` }));
-	const B = { ...B0, all: many };
+	const B = { ...B0, all: many, order: { state: many, recent: many, name: many, env: many } };
 	expect(r6Filter(B, EMPTY_QUERY, CAP, null).rows).toHaveLength(CAP);
-	const R = r6Filter(B, EMPTY_QUERY, CAP, 'k120');
+	const far = r6Filter(B, EMPTY_QUERY, 1000).rows[120]!.key;
+	const R = r6Filter(B, EMPTY_QUERY, CAP, far);
 	expect(R.rows).toHaveLength(121);
-	expect(R.rows.at(-1)!.key).toBe('k120');
+	expect(R.rows.at(-1)!.key).toBe(far);
 	expect(R.more).toBe(79);
 });
 it('preselect: the top needs-you row, else the first', () => {
@@ -112,14 +113,32 @@ it('state word is one word; reason only for failing / waiting', () => {
 		if (i.state !== 'failing' && i.state !== 'waiting') expect(reasonOf(i)).toBe('');
 	}
 });
-it('places: one mark per wave, k of N', () => {
+it('places: ONE dot (the counted state), k of N regions on the newest, a title naming every state', () => {
 	const node = (state: string, wave: number | null) => ({ state, card: { wave } });
 	const w = placesOf({ byTier: { prod: [node('newest', 1), node('newest', 1), node('behind', 2), node('none', 3), node('checking', 3), node('newest', 3)] } }, 'prod')!;
-	expect(w.marks).toHaveLength(3);
+	expect(w.mark.slices).toHaveLength(1);
+	expect(w.mark.slices[0]!.kind).toBe('done');
 	expect(w.n).toBe(6);
-	expect(w.k).toBe(4);
+	expect(w.k).toBe(3);
+	expect(w.title).toBe('3 of 6 prod regions on the newest build · 1 checking · 1 on an older build · 1 not affected');
 	expect(placesOf({ byTier: {} }, 'dev')).toBeNull();
 	expect(placesOf({ byTier: { dev: [node('newest', null)] } }, 'dev')).toBeNull();
+});
+it('virtual range: only the window plus overscan; groups are items', () => {
+	const rows = r6Page('incident', now, EMPTY_QUERY).rows;
+	const items = listItems(rows, (i) => (i.state === 'failing' ? 'attention' : 'rest'));
+	expect(items.length).toBeGreaterThan(rows.length);
+	const o = offsetsOf(items, 44);
+	expect(o[items.length]).toBe(items.filter((x) => x.kind === 'row').length * 44 + items.filter((x) => x.kind === 'group').length * GROUP_H);
+	const r = virtualRange(o, 0, 400, 0);
+	expect(r.from).toBe(0);
+	expect(o[r.to - 1]!).toBeLessThan(400);
+	expect(o[r.to]!).toBeGreaterThanOrEqual(400);
+	const far = virtualRange(o, 1000, 400, 100);
+	expect(o[far.from + 1]!).toBeGreaterThan(900);
+	expect(o[far.from]!).toBeLessThanOrEqual(900);
+	expect(virtualRange(o, 1e9, 400)).toEqual({ from: items.length, to: items.length });
+	expect(virtualRange([0], 0, 400)).toEqual({ from: 0, to: 0 });
 });
 
 it('?cluster= round-trips and the bar always has the cluster facet', () => {
@@ -127,4 +146,56 @@ it('?cluster= round-trips and the bar always has the cluster facet', () => {
 	expect(f.clauses).toEqual([{ key: 'cluster', op: 'is', values: ['x'] }]);
 	expect(r6Params(new URLSearchParams(), f).get('cluster')).toBe('x');
 	expect(r6Base('calm', now).defs.some((d) => d.key === 'cluster')).toBe(true);
+});
+
+import { GROUPS, groupOf, sortOf, withSort, coreOf } from './r6-model';
+import { byRecent } from './dir-model';
+it('default order: groups in order, inside a group the most recent first, ties by name', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const B = r6Base(hs, now);
+		const P = r6Filter(B, EMPTY_QUERY, 10000);
+		expect(P.grouped).toBe(true);
+		const order = GROUPS.map((g) => g.id);
+		const gs = P.rows.map((r) => groupOf(r, B.asks));
+		expect(gs.map((g) => order.indexOf(g))).toEqual([...gs.map((g) => order.indexOf(g))].sort((a, b) => a - b));
+		for (let i = 1; i < P.rows.length; i++) if (gs[i] === gs[i - 1]) expect(byRecent(P.rows[i - 1]!, P.rows[i]!)).toBeLessThanOrEqual(0);
+		expect(Object.values(P.groupCounts).reduce((a, b) => a + b, 0)).toBe(P.matched);
+	}
+});
+it('sort is a token that orders and never filters; it round-trips via the URL', () => {
+	const B = r6Base('incident', now);
+	const base = r6Filter(B, EMPTY_QUERY, 10000);
+	for (const s of ['recent', 'name', 'env'] as const) {
+		const f = withSort(EMPTY_QUERY, s);
+		const R = r6Filter(B, f, 10000);
+		expect(R.matched).toBe(base.matched);
+		expect(R.grouped).toBe(false);
+		expect(R.views.find((v) => v.active)?.id).toBe('all');
+		const back = parseR6(r6Params(new URLSearchParams(), f));
+		expect(sortOf(back)).toBe(s);
+	}
+	expect(withSort(withSort(EMPTY_QUERY, 'name'), 'state').clauses).toEqual([]);
+	const names = r6Filter(B, withSort(EMPTY_QUERY, 'name'), 10000).rows.map((r) => r.name);
+	expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+	const envs = r6Filter(B, withSort(EMPTY_QUERY, 'env'), 10000).rows;
+	const rank = ['dev', 'test', 'staging', 'prod'];
+	expect(envs.map((r) => rank.indexOf(r.tier)).filter((x) => x >= 0)).toEqual(envs.map((r) => rank.indexOf(r.tier)).filter((x) => x >= 0).sort((a, b) => a - b));
+	expect(coreOf(withSort({ q: 'x', clauses: viewQuery('held').clauses }, 'name')).clauses).toEqual(viewQuery('held').clauses);
+});
+it('search keeps the groups and each group is newest first', () => {
+	const B = r6Base('incident', now);
+	const R = r6Filter(B, { q: 'a', clauses: [] }, 10000);
+	expect(R.grouped).toBe(true);
+	const order = GROUPS.map((g) => g.id);
+	const gs = R.rows.map((r) => order.indexOf(groupOf(r, B.asks)));
+	expect(gs).toEqual([...gs].sort((a, b) => a - b));
+	for (let i = 1; i < R.rows.length; i++) if (gs[i] === gs[i - 1]) expect(byRecent(R.rows[i - 1]!, R.rows[i]!)).toBeLessThanOrEqual(0);
+});
+it('waiting rows say Waiting with the approval as the reason; the cause line drops Held', () => {
+	const B = r6Base('incident', now);
+	const base = B.all.find((i) => i.state === 'waiting')!;
+	const w = { ...base, word: 'Waiting for approval', detail: '' };
+	expect(stateWord(w)).toBe('Waiting');
+	expect(reasonOf(w)).toBe('for approval');
+	expect(causeOf({ ...base, state: 'failing', detail: 'Held by Business hours' })).toBe('Business hours');
 });

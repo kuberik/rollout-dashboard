@@ -73,7 +73,7 @@
 	const isOn = (k: string, v: string) => !!clauseOf(q, k)?.values.includes(v);
 	/* the shared chip (filter/QuickFilters.svelte, r6 + /changes): a chip whose count is 0 would only filter to nothing, so it is not drawn */
 	const countOf = (f: (typeof QUICK)[number]) => all.filter((r) => (f.key === 'state' ? (f.value === 'problem' ? r.rank === 0 : STATE_OF(r) === f.value) : r.group === f.value)).length;
-	const chips = $derived(QUICK.map((f) => ({ id: `${f.key}:${f.value}`, label: f.label, count: countOf(f), active: isOn(f.key, f.value), lead: f.dot ? { dot: f.dot } : { icon: 'globe' as const } })).filter((c) => c.count > 0 || c.active));
+	const chips = $derived(QUICK.map((f) => ({ id: `${f.key}:${f.value}`, label: f.label, count: countOf(f), active: isOn(f.key, f.value), ...(f.dot ? { lead: { dot: f.dot } } : {}) })).filter((c) => c.count > 0 || c.active));
 	const pickChip = (id: string) => { const [k, v] = id.split(':'); q = toggleValue(q, k!, v!); };
 	const rows = $derived(searching ? applyQuery(all, q, DEFS, (r) => [r.name, r.region, r.tier, r.word]) : all);
 

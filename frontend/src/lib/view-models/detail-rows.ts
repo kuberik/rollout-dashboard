@@ -13,6 +13,8 @@ export interface DetailRow {
 	tone?: 'danger' | 'muted';
 	/** the fact: a measurement, a reason, a hint */
 	text?: string;
+	/** the fact is an identifier (a rule id): drawn in the code role */
+	textMono?: boolean;
 	/** the row's native tooltip (the long form of the row) */
 	title?: string;
 	href?: string;

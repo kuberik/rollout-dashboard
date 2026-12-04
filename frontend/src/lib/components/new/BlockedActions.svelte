@@ -13,12 +13,15 @@
 	import ApproveButton from './ApproveButton.svelte';
 	import type { ApprovalTarget } from './data';
 
+	import { page } from '$app/state';
 	let { state: slotState, ask, gatesHref }: { state: 'approve' | 'reserved' | 'none'; ask: ApprovalTarget | null | unknown; gatesHref: string } = $props();
+	/* banner v2 (AD r2 D6): an action is a verb */
+	const v2 = $derived.by(() => { try { return page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
 </script>
 
 <a href={gatesHref} class="btn btn-secondary btn-sm gap-1.5" data-gates-link>
-	Gates
-	<ChevronRightOutline class="h-3 w-3" />
+	{#if v2}Open gates<span aria-hidden="true" class="shrink-0">›</span>{:else}Gates
+	<ChevronRightOutline class="h-3 w-3" />{/if}
 </a>
 {#if slotState === 'approve' && typeof ask === 'object' && ask}
 	<span in:fade={{ duration: 150 }}><ApproveButton target={ask as ApprovalTarget} class="btn btn-primary btn-sm" icon scope /></span>

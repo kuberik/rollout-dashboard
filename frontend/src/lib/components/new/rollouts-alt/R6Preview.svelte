@@ -29,19 +29,24 @@
 	import { envTheme } from '../rollout-view';
 	import { getDisplayVersion, formatTimeAgoCompact } from '$lib/utils';
 	import { now } from '$lib/stores/time';
-	import { wordText, type DirItem } from './dir-model';
+	import type { DirItem } from './dir-model';
+	import { stateWord, causeOf } from './r6-model';
 	import type { Rollout } from '../../../../types';
 
 	let { item, hs }: { item: DirItem; hs: HomeState } = $props();
 	const act = $derived(item.act);
-	const word = $derived(wordText(item.word));
+	/* M1: ONE word per object = the list row's word (stateWord), never wordText's full clause */
+	const word = $derived(stateWord(item));
 
 	/* the hero: the app page's own strip, the film look, this rollout's box raised */
 	const A = $derived(apps(hs));
 	const appItem = $derived(A.items.find((a) => a.app === item.name) ?? null);
 	const lane = $derived(appItem ? laneOf(appItem, A.R.c.m as never, A.R.c.events as never).lane : null);
-	const rname = $derived(item.href.split(/[?#]/)[0]!.split('/').filter(Boolean).pop() ?? item.name);
 	const hrefFor = (n: { card: unknown }) => (n.card as { href?: string }).href ?? '';
+	/* N1: the lane's `current` matches a node by its card ns + name; a regional place's card.ns is its own label, so take both from the node
+	   whose href is THIS rollout's (the tier holding the selected region is then the raised pill, as for a one-place tier) */
+	const here = $derived(lane ? Object.values(lane.byTier).flat().find((n) => !!n && hrefFor(n) === item.href) ?? null : null);
+	const current = $derived(here ? { ns: here.card.ns, name: here.card.name } : { ns: item.tier, name: item.name });
 
 	/* the last three deploys of THIS rollout, newest first (status.history) */
 	type Dep = { key: string; version: string; mark: 'done' | 'failed' | 'deploying' | 'checking'; word: string; age: string };
@@ -61,8 +66,9 @@
 	const chg = $derived(item.change ? { title: item.change.title, ref: item.change.ref ? changeRef({ ref: item.change.ref }) : null, person: item.change.person } : null);
 	const builds = $derived.by((): Build[] => {
 		const out: Build[] = [];
-		if (waits && chg) out.push({ key: 'waiting', kind: 'waiting', mark: item.mark === 'approval' ? 'approval' : 'held', version: '', change: chg, word: 'Waiting', age: '' });
-		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: d.mark, version: d.version, change: !waits && i === 0 && d.version === item.version ? chg : null, word: d.word, age: d.age }));
+		if (waits && chg) out.push({ key: 'waiting', kind: 'waiting', mark: item.mark === 'approval' ? 'approval' : 'held', version: '', change: chg, word: '', age: '' });
+		/* M1: the selected place's running build adds no second word while the place is failing / waiting / held (its row word is the one) */
+		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: d.mark, version: d.version, change: !waits && i === 0 && d.version === item.version ? chg : null, word: i === 0 && (waits || item.state === 'failing') ? '' : d.word, age: d.age }));
 		return out;
 	});
 	const approve = $derived(item.state === 'waiting' && item.src.kind === 'active' && (item.src.row.row as { needsYou?: boolean }).needsYou ? approveAct(approvalTarget(item.src.row.row as never, hs)) : undefined);
@@ -70,7 +76,26 @@
 	const statement = $derived(item.state !== 'rest' && item.state !== 'progress');
 	/* one fact once: the strip's raised box already says "Failing", so a failing statement leads with its cause; a hold leads with its rule */
 	const head = $derived(item.state === 'failing' && item.detail ? item.detail : word);
-	const line = $derived(head === word ? item.detail : '');
+	const line = $derived(head === word ? causeOf(item) : '');
+
+	/* D1 (no split disc): EnvRow draws a mixed wave as a two-colour pie (WaveMark, shared, not edited here). In THIS strip every wave is ONE
+	   single-colour 6px dot: a mixed wave takes its most urgent kind's colour (CSS below, on WaveMark's data-kinds) and its <title> (added here
+	   from the mark's own label, "Wave 1: 1 deployed, 1 checking") names the split. */
+	let heroEl = $state<HTMLElement | null>(null);
+	$effect(() => {
+		const el = heroEl;
+		if (!el) return;
+		const fix = () => el.querySelectorAll<SVGElement>('svg.wm[data-kinds*=" "]').forEach((m) => {
+			if (m.querySelector(':scope > title')) return;
+			const t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+			t.textContent = m.getAttribute('aria-label') ?? '';
+			m.prepend(t);
+		});
+		fix();
+		const mo = new MutationObserver(fix);
+		mo.observe(el, { childList: true, subtree: true });
+		return () => mo.disconnect();
+	});
 </script>
 
 <Card icon={EyeOutline} title="Preview" padded={false}>
@@ -82,7 +107,7 @@
 			{#if item.place}<span class="pl">{item.place}</span>{/if}
 		</div>
 		{#if lane}
-			<div class="hero" data-r6-strip><PromotionLane {lane} film sites youAreHere current={{ ns: item.ns, name: rname }} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
+			<div class="hero" data-r6-strip bind:this={heroEl}><PromotionLane {lane} film sites youAreHere {current} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
 		{/if}
 		{#if statement}
 			<!-- the banner's grammar at card scale: headline + one chips line, the one action at the right -->
@@ -108,9 +133,9 @@
 				<li class="dep" data-build-kind={d.kind}>
 					<span class="mk">{#if d.mark === 'done'}<FilmMark mark="done" />{:else}<StatusMark state={d.mark} />{/if}</span>
 					{#if d.version}<span class="dv">{d.version}</span>{/if}
-					<span class="dc" class:dc-wide={!d.version}>{#if d.change}<ChangeIdentity title={d.change.title} ref={d.change.ref} author={d.change.person} layout="stack" />{/if}</span>
-					<span class="dw">{d.word}</span>
-					<span class="da">{d.age}</span>
+					<span class="dc" style="grid-column: {d.version ? 3 : 2} / {d.word ? 4 : d.age ? 5 : -1}">{#if d.change}<ChangeIdentity title={d.change.title} ref={d.change.ref} author={d.change.person} layout="stack" />{/if}</span>
+					{#if d.word}<span class="dw">{d.word}</span>{/if}
+					{#if d.age}<span class="da">{d.age}</span>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -127,23 +152,39 @@
 	/* the film strip keeps its hairline joins at card scale: EnvRow drops them under a 560 container (a phone row that may wrap); here the
 	   pills carry no words, so the row stays one line at the preview's ~420 and the joins are the strip's ORDER, as in the film */
 	.hero :global(.env-cell.env-cell--flow + .env-cell--flow::before) { display: block; }
+	/* M1: the selected place's pill drops its word (the list row's word is the statement's headline; the mark stays) */
+	.hero :global(.env-box--current .env-word) { display: none; }
+	/* N2: in the ~450px aside the strip is ONE line: the other pills carry their dot only (the state is the dot; the selected place's word is the row's) */
+	.hero :global(.env-word-slot), .hero :global(.env-word) { display: none; }
+	/* M3: the current place raised as in the film rollback frame (EnvRow's film rule is scoped to .env-box--current; restated here so a
+	   pill that does not take that class path still gets it): surface, 1px strong neutral edge, 1px shadow */
+	.hero :global(.env-box--current) { background-color: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent); }
+	/* D1: a mixed wave (data-kinds has two or more kinds) is one dot, never a pie: hide the slices, paint a 6px disc (the colour of the most urgent
+	   kind; later rules win, so the order below is least to most urgent) */
+	.hero :global(svg.wm[data-kinds*=' ']) { --d: var(--k-success-solid); background: radial-gradient(circle at 50% 50%, var(--d) 0 3px, transparent 3.5px); }
+	.hero :global(svg.wm[data-kinds*=' '] > :not(title)) { display: none; }
+	.hero :global(svg.wm[data-kinds~='deploying'][data-kinds*=' ']) { --d: var(--k-active-solid); }
+	.hero :global(svg.wm[data-kinds~='checking'][data-kinds*=' ']) { --d: var(--k-progress-solid); }
+	.hero :global(svg.wm[data-kinds~='rolledBack'][data-kinds*=' ']), .hero :global(svg.wm[data-kinds~='paused'][data-kinds*=' ']), .hero :global(svg.wm[data-kinds~='held'][data-kinds*=' ']) { --d: var(--k-held-solid); }
+	.hero :global(svg.wm[data-kinds~='stuck'][data-kinds*=' ']) { --d: var(--k-warning-solid); }
+	.hero :global(svg.wm[data-kinds~='failed'][data-kinds*=' ']) { --d: var(--k-danger-solid); }
 	.op { gap: 4px; }
 	/* the statement: the film banner at card scale (radius 8, 12 inset); held = the banner's muted amber, failing neutral (red only on the marks) */
-	.sm { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-surface-2, var(--k-hover)); }
+	.sm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-surface-2, var(--k-hover)); }
 	.sm-held { background: color-mix(in srgb, oklch(0.8 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in srgb, oklch(0.75 0.05 80) 40%, var(--k-line)); }
 	:global(.dark) .sm-held { background: color-mix(in srgb, oklch(0.42 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in srgb, oklch(0.5 0.05 80) 40%, var(--k-line)); }
-	.sb { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+	.sb { flex: 1 1 11rem; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 	.sh { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sl { margin: 0; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.sm .btn { flex: none; gap: 8px; }
+	.sm .btn { flex: none; gap: 8px; margin-left: auto; }
 	.deps { list-style: none; margin: 0; padding: 4px 16px 8px; border-top: 1px solid var(--k-line-subtle); display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) max-content max-content; column-gap: 12px; }
-	.dc { grid-column: 3; min-width: 0; overflow: hidden; }
-	/* a build waiting here has no version on this place yet: its change starts in the version column */
-	.dc-wide { grid-column: 2 / 4; }
+	.dc { min-width: 0; overflow: hidden; }
 	.dw { grid-column: 4; }
 	.da { grid-column: 5; }
 	.dc :global(.cid) { min-width: 0; }
-	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 4px 0; }
+	/* M2: the change title shows whole, wrapping to 2 lines (no ellipsis), the meta line under it */
+	.dc :global(.cid-title) { white-space: normal; overflow: visible; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 6px 0; }
 	.dv { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); white-space: nowrap; }
 	.dw { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.da { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; text-align: right; }

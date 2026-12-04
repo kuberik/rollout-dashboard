@@ -8,10 +8,15 @@
 	} from 'flowbite-svelte-icons';
 	import type { Rollout } from '../../types';
 	import AlertPanel from './AlertPanel.svelte';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import { now as clockNow } from '$lib/stores/time';
+	import { page } from '$app/state';
+	import { storyAnatomy, type StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import { iconForStory } from './BlockingStoryPanel.svelte';
 	import {
 		formatAbsoluteReopen,
+		formatOpens,
 		scheduleMetaText,
 		scheduleWindowQueryKey
 	} from '$lib/api/schedules';
@@ -97,7 +102,8 @@
 		compact = false,
 		story = null,
 		onSchedules,
-		onMeta
+		onMeta,
+		ctx = {}
 	}: {
 		rollout: Rollout;
 		cluster?: string;
@@ -106,6 +112,8 @@
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		onSchedules?: (schedules: any[]) => void;
 		onMeta?: (text: string | null) => void;
+		/** banner v2 (`?banner=v2`): where this rollout is (env, place) for the facts row */
+		ctx?: StoryAnatomyCtx;
 	} = $props();
 
 	/**
@@ -253,6 +261,20 @@
 	);
 
 	let blockingSchedules = $derived(blockingSchedulesFull.map((s) => s.metadata.name));
+
+	const v2On = $derived.by(() => {
+		try {
+			return page.url.searchParams.get('banner') === 'v2';
+		} catch {
+			return false;
+		}
+	});
+	const v2Mixed = $derived(v2On && !!story?.blocked && (story.gates?.length ?? 0) > blockingSchedules.length);
+	const v2Opens = $derived(story?.clearsAt || nextChange ? formatOpens((story?.clearsAt ?? nextChange)!, $clockNow) : null);
+	/* when the story is blocked this banner speaks for the whole story (a window AND an approval: "Two things…"), so its kind is the story's lead kind with a +1 */
+	const v2Anatomy = $derived(
+		(story?.blocked ? storyAnatomy(story, { ...ctx, opens: v2Opens }) : undefined) ?? bannerAnatomy({ kind: 'held-window', ...ctx, window: blockingSchedules[0] ?? null, opens: v2Opens })
+	);
 
 	const DAY_ORDER: Record<string, number> = {
 		Monday: 0,
@@ -622,21 +644,25 @@
 		severity="pinned"
 		title={story?.blocked ? story.headline : 'Automatic deploys are paused'}
 		message={story?.blocked
-			? shapedConsequence(story)
+			? v2On && v2Anatomy?.kind === 'held-window' ? shapedConsequence(story).replace(/\b([Rr])eopens in [^—]+? — /, '$1eopens at ') /* AD r2 D7: the countdown is the facts row's */ : shapedConsequence(story)
 			: nextChange
-				? `Reopens in ${formatTimeUntil(nextChange)} — ${formatAbsoluteReopen(nextChange)}.`
+				? v2On ? `Opens ${formatAbsoluteReopen(nextChange)}.` /* v2: the countdown is the facts row's; Details adds only the clock time */ : `Reopens in ${formatTimeUntil(nextChange)} — ${formatAbsoluteReopen(nextChange)}.`
 				: 'Nothing promotes itself while this schedule is closed.'}
 		footnote={story?.blocked ? story.resolution : 'A deploy you start by hand still applies immediately.'}
 		icon={story?.blocked ? iconForStory(story) : CalendarWeekSolid}
+		anatomy={v2Anatomy}
 		pulse
 	>
 		{#snippet actions()}
+			<!-- v2: a mixed hold ("+1") would contradict a "1 rule" button that lists only the window; Details names both holds -->
+			{#if !v2Mixed}
 			<button type="button" id="schedule-details" class="btn btn-secondary btn-sm">
 				<!-- (2026-09-03, vocabulary pass) Was `N schedule(s)` — the
 				     generic obstacle noun is `rule` everywhere; see the
 				     compact-form note above. -->
-				{blockingSchedules.length} rule{blockingSchedules.length > 1 ? 's' : ''}
+				{v2On ? `Show rule${blockingSchedules.length > 1 ? 's' : ''}` : `${blockingSchedules.length} rule${blockingSchedules.length > 1 ? 's' : ''}`}
 			</button>
+			{/if}
 		{/snippet}
 	</AlertPanel>
 	{#if isBlocked && !story?.pinnedTo && !nothingWaiting}
