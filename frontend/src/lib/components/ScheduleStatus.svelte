@@ -10,7 +10,7 @@
 	import AlertPanel from './AlertPanel.svelte';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { now as clockNow } from '$lib/stores/time';
-	import type { StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
+	import { storyAnatomy, type StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import { iconForStory } from './BlockingStoryPanel.svelte';
 	import {
@@ -261,9 +261,10 @@
 
 	let blockingSchedules = $derived(blockingSchedulesFull.map((s) => s.metadata.name));
 
-	/* v2: this banner IS the window (a mixed hold is the page's other banner), so it is always the window kind: its name, when it opens */
+	const v2Opens = $derived(story?.clearsAt || nextChange ? formatOpens((story?.clearsAt ?? nextChange)!, $clockNow) : null);
+	/* when the story is blocked this banner speaks for the whole story (a window AND an approval: "Two things…"), so its kind is the story's lead kind with a +1 */
 	const v2Anatomy = $derived(
-		bannerAnatomy({ kind: 'held-window', ...ctx, window: blockingSchedules[0] ?? null, opens: story?.clearsAt || nextChange ? formatOpens((story?.clearsAt ?? nextChange)!, $clockNow) : null })
+		(story?.blocked ? storyAnatomy(story, { ...ctx, opens: v2Opens }) : undefined) ?? bannerAnatomy({ kind: 'held-window', ...ctx, window: blockingSchedules[0] ?? null, opens: v2Opens })
 	);
 
 	const DAY_ORDER: Record<string, number> = {

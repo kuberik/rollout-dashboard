@@ -745,6 +745,9 @@ lib/components/new/app/AppGates.svelte	text	… Held by … … … …
 lib/components/new/app/AppGates.svelte	text	… holding
 lib/components/new/app/AppGates.svelte	text	How to approve
 lib/components/new/app/AppPulse.svelte	title	Last … days
+lib/components/new/app/banner-kind.ts	code	… regions
+lib/components/new/app/banner-kind.ts	code	Depends on
+lib/components/new/app/banner-kind.ts	code	Waiting for approval
 lib/components/new/app/PlaceRow.svelte	aria-label	… in …
 lib/components/new/app/PlaceRow.svelte	aria-label	… the deployment pipeline of … in …
 lib/components/new/app/PlaceRow.svelte	text	… Waiting for
@@ -811,6 +814,7 @@ lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back automatically
+lib/components/new/change/ChangeDetail.svelte	code	Waiting for approval
 lib/components/new/change/ChangeDetail.svelte	aria-label	What holds this change and what happened to it
 lib/components/new/change/ChangeHistory.svelte	verdict	… events
 lib/components/new/change/ChangeHistory.svelte	code	CI run
@@ -1580,6 +1584,27 @@ lib/view-models/auto-rollback.ts	code	this build
 lib/view-models/auto-rollback.ts	code	Warning check failed
 lib/view-models/auto-rollback.ts	code	Warning checks failed
 lib/view-models/auto-rollback.ts	code	Would roll back
+lib/view-models/banner-anatomy.ts	code	… rollout…
+lib/view-models/banner-anatomy.ts	code	Also …
+lib/view-models/banner-anatomy.ts	code	Checking health
+lib/view-models/banner-anatomy.ts	code	Could not load
+lib/view-models/banner-anatomy.ts	code	Depends on
+lib/view-models/banner-anatomy.ts	code	Deploy failed
+lib/view-models/banner-anatomy.ts	code	Deploy refused
+lib/view-models/banner-anatomy.ts	code	Deploy window
+lib/view-models/banner-anatomy.ts	code	Deploy window closed
+lib/view-models/banner-anatomy.ts	code	Health check failed
+lib/view-models/banner-anatomy.ts	code	Health check failing
+lib/view-models/banner-anatomy.ts	code	Healthy again
+lib/view-models/banner-anatomy.ts	code	Held by a check
+lib/view-models/banner-anatomy.ts	code	Held by a dependency
+lib/view-models/banner-anatomy.ts	code	Held for an unknown reason
+lib/view-models/banner-anatomy.ts	code	Rolled back
+lib/view-models/banner-anatomy.ts	code	Rolling back
+lib/view-models/banner-anatomy.ts	code	Some data is missing
+lib/view-models/banner-anatomy.ts	code	Waiting for approval
+lib/view-models/banner-anatomy.ts	code	Waiting for promotion
+lib/view-models/banner-anatomy.ts	code	Warning check failed
 lib/view-models/banner.ts	code	… … in …${place ?
 lib/view-models/blocking-story.ts	code	— it is on
 lib/view-models/blocking-story.ts	code	, not 1
@@ -1900,6 +1925,7 @@ lib/view-models/health-failures.ts	code	… …${o.window ?
 lib/view-models/health-failures.ts	code	… health checks failing: ……
 lib/view-models/health-failures.ts	code	… of …
 lib/view-models/health-failures.ts	code	… recovered
+lib/view-models/health-failures.ts	code	…/…${unit ?
 lib/view-models/health-failures.ts	code	…${at ?
 lib/view-models/health-failures.ts	code	…${f.note ?
 lib/view-models/health-failures.ts	code	…${first ?
