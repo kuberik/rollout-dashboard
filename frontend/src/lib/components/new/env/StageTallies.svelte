@@ -41,5 +41,5 @@
 	.mk { display: inline-flex; flex: none; border-radius: 999px; }
 	/* the focal stage's mark: the film's ring (Progress frame, the held gate) in the failing hue; a mark, never a fill or a border */
 	.focal-ring .mk { box-shadow: 0 0 0 3px var(--k-surface), 0 0 0 4px var(--k-danger-line), 0 0 0 8px color-mix(in oklch, var(--k-danger-tint) 70%, transparent); margin: 0 4px 0 4px; }
-	.own-rb { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-held-line); color: var(--k-held-solid); background: var(--k-held-tint); flex: none; }
+	.own-rb { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-warning-line); color: var(--k-warning-fg); background: var(--k-warning-tint); flex: none; }
 </style>

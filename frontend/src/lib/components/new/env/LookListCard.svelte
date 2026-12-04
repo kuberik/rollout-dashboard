@@ -139,7 +139,7 @@
 	.fold { display: flex; align-items: center; min-height: 44px; width: 100%; padding: 0 16px 0 48px; text-align: left; }
 	.fold:hover { background: var(--k-hover); }
 	.own { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; border: 1px solid var(--k-fg-subtle); color: var(--k-fg-muted); }
-	.own-rb { border-color: var(--k-held-line); color: var(--k-held-solid); background: var(--k-held-tint); }
+	.own-rb { border-color: var(--k-warning-line); color: var(--k-warning-fg); background: var(--k-warning-tint); }
 	/* phone: glyph · name on line one (whole, never cut); the state unit and the place under it */
 	@container looklist (max-width: 639px) {
 		.list { grid-template-columns: 4px 20px minmax(0, 1fr) 4px; }

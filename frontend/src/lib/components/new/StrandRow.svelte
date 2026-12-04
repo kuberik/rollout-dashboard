@@ -17,6 +17,8 @@
 	 * name never truncate (film rule: never cut a reason or a title); they wrap.
 	 */
 	import StatusMark from '$lib/components/StatusMark.svelte';
+	import WaveMark from '$lib/components/WaveMark.svelte';
+	import { waveMark } from '$lib/view-models/wave-mark';
 	import Chip from '$lib/components/Chip.svelte';
 	import MiniPipeline from './MiniPipeline.svelte';
 	import { truthAttrs } from './data';
@@ -50,7 +52,7 @@
 
 <li class="lr tap-zone" class:q={!!rest} class:ha={!!row?.act} class:dn={dense} class:hl={!!rest && rest.lead !== undefined} class:rich class:open data-key={row?.key ?? rest?.key} {...dense ? {} : { "data-truth-kind": row ? "rollout" : "rest", "data-truth-app": name, "data-truth-href": href, "data-truth-group": row?.row.group ?? "rest", ...(row ? truthAttrs(row.row) : { "data-truth-state": "healthy" }) }}>
 	<div class="lr-in">
-		<span class="lr-mk">{#if row}<StatusMark state={row.mark} recovered={markRecoveredOf(row.row)} progress={pg?.fraction ?? null} />{/if}</span>
+		<span class="lr-mk">{#if row}<StatusMark state={row.mark} recovered={markRecoveredOf(row.row)} progress={pg?.fraction ?? null} />{:else if rest?.rolledBack}<WaveMark mark={waveMark([{ state: 'rolledBack' }], 'Rolled back')} />{/if}</span>
 		<!-- r5: the CHANGE leads (Luka: "not clear that it's related to a change"); several changes say how many and open their list in place -->
 		<div class="lr-ch" data-row-change>
 			{#if row}

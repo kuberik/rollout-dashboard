@@ -26,3 +26,12 @@ describe('PromotionLane: a freshly rolled-back place', () => {
 		expect(words(container, 'prod')).not.toMatch(/Rolled back/);
 	});
 });
+
+describe('PromotionLane: the rolled-back place draws the rollback mark, not the healthy dot', () => {
+	it('sites strip marks prod rolledBack and staging done', () => {
+		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, reserve: true, sites: true, film: true, rolledBack: (n: { env: string }) => n.env === 'prod' } as never });
+		const kinds = (t: string) => container.querySelector(`[data-tier="${t}"] svg[data-wave-mark]`)?.getAttribute('data-kinds');
+		expect(kinds('prod')).toBe('rolledBack');
+		expect(kinds('staging')).toBe('done');
+	});
+});

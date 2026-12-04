@@ -12,7 +12,7 @@
 	 *      state unit [word][kind mark] cause, then the places it needs a look in as env chips. The rows share tracks sized to their content
 	 *      (subgrid), so nothing is a fixed rail and nothing floats far right. Failing, held and rolled-back apps are never folded; only
 	 *      in-progress rows fold, to one "+N in progress" row that opens in place. Reference: Home's app rows and the rollout ledger row (EnvAppRow).
-	 * Held is AMBER here (held-amber.css, AD r1); the product's shared held tone is orange and is not changed.
+	 * Held is AMBER here (the product-wide held token).
 	 */
 	import { GridOutline, ChevronDoubleRightOutline, ExclamationCircleOutline, UndoOutline, PauseOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
@@ -25,7 +25,6 @@
 	import { environmentsPipeline, MARK_OF } from './pipeline';
 	import { stripNodes, stripStages, lookRows, splitRows, foldWord, appRollup, placeChips, placeName, type LookRow, type Place } from './film3-model';
 	import type { PageProps } from '../pages';
-	import './held-amber.css';
 
 	let { state: hs }: PageProps = $props();
 	const P = $derived(environmentsPipeline(hs));
@@ -48,7 +47,7 @@
 	const placeTitle = (ps: Place[]) => ps.map(placeName).join(', ');
 </script>
 
-<div class="f3 w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvironmentsFilmLine">
+<div class="f3 w-full px-4 py-6 sm:px-6" data-environments-page data-opt="EnvironmentsFilmLine">
 	<h1 class="sr-only">Environments</h1>
 	{#if P.empty}
 		<div class="empty" data-list-empty>

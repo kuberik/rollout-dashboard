@@ -408,10 +408,10 @@ lib/components/DependencyNetwork.svelte	code	… — no Rollout of this name is 
 lib/components/DependencyNetwork.svelte	code	… newer build… available
 lib/components/DependencyNetwork.svelte	code	Checking a rule…
 lib/components/DependencyNetwork.svelte	code	oklch(0.38 0.019 222)
-lib/components/DependencyNetwork.svelte	code	oklch(0.48 0.12 50)
-lib/components/DependencyNetwork.svelte	code	oklch(0.52 0.15 42)
-lib/components/DependencyNetwork.svelte	code	oklch(0.8 0.13 50)
-lib/components/DependencyNetwork.svelte	code	oklch(0.84 0.095 45)
+lib/components/DependencyNetwork.svelte	code	oklch(0.5 0.11 68)
+lib/components/DependencyNetwork.svelte	code	oklch(0.5 0.11 80)
+lib/components/DependencyNetwork.svelte	code	oklch(0.85 0.12 82)
+lib/components/DependencyNetwork.svelte	code	oklch(0.86 0.1 82)
 lib/components/DependencyNetwork.svelte	code	oklch(0.862 0.012 222)
 lib/components/DependencyNetwork.svelte	code	running …
 lib/components/DependencyNetwork.svelte	text	services in one environment
@@ -1336,7 +1336,12 @@ lib/components/StuckBadge.svelte	code	… version…
 lib/components/StuckBadge.svelte	code	Stuck — … for …
 lib/components/StuckBadge.svelte	code	Stuck — … release… waiting for ……
 lib/components/StuckBadge.svelte	code	Stuck — …behind … (advanced … ago)
+lib/components/WaveMark.svelte	code	M12 4a8 8 0 1 1-8 8
+lib/components/WaveMark.svelte	code	M12 6v7M12 18h.01
+lib/components/WaveMark.svelte	code	M12 7v5l3 2
+lib/components/WaveMark.svelte	code	M3 9h13a5 5 0 0 1 0 10H7M3 9l4-4M3 9l4 4
 lib/components/WaveMark.svelte	code	M8 8L8 …A… … 0 0 1 … 8Z
+lib/components/WaveMark.svelte	code	M9 5.5v13M15 5.5v13
 lib/deployment-timeline-logic.ts	code	clusterActivation: empty cluster
 lib/display-time.ts	code	${d.toLocaleString(undefined, { timeZone: displayTimeZone() })} …
 lib/environment-theme.ts	code	--rollout-theme-accent: …
@@ -2186,6 +2191,7 @@ lib/view-models/wave-mark.ts	code	M… …L…A… … 0 … 1 …Z
 lib/view-models/wave-mark.ts	code	no sites
 lib/view-models/wave-mark.ts	code	not affected
 lib/view-models/wave-mark.ts	code	not reached
+lib/view-models/wave-mark.ts	code	rolled back
 lib/view-models/wave-reference.testkit.ts	code	wave 1 (eu-central, us-east-1)
 lib/view-models/window-words.ts	code	Held by
 lib/view-models/window-words.ts	code	Held by …
