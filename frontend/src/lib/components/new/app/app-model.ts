@@ -961,3 +961,43 @@ export function dayLine(d: WeekDay, wd: string): string {
 	if (d.medianHealthyMs !== null) parts.push(`healthy in ${spanWord(d.medianHealthyMs)}`);
 	return parts.join(' · ');
 }
+
+/* ?opt=film&stats=spark2|bars2 (Luka 2026-12-04 22:36: "probably finer grained and i want y axis"): the same week in `hours`-long windows
+   (6h -> 28), each counted by weekDays' rules. Windows start at the display zone's midnight 6 days ago; a window that has not begun yet is
+   `future` (drawn as nothing, never as a zero). The window sums equal weekDays' totals. */
+export type WeekWindow = { startMs: number; endMs: number; deploys: number; failed: number; rolledBack: number; future: boolean };
+export function weekWindows(rollouts: WeekRollout[], nowMs: number, hours = 6, n = 7): WeekWindow[] {
+	const first = startOfDayMs(new Date(startOfDayMs(new Date(nowMs)) - (n - 1) * 86_400_000 + 43_200_000));
+	const step = hours * 3_600_000;
+	const count = Math.round((n * 24) / hours);
+	const out: WeekWindow[] = Array.from({ length: count }, (_, k) => ({ startMs: first + k * step, endMs: first + (k + 1) * step, deploys: 0, failed: 0, rolledBack: 0, future: first + k * step > nowMs }));
+	for (const r of rollouts) {
+		r.history.forEach((h, i) => {
+			const t = h.timestamp ? new Date(h.timestamp).getTime() : NaN;
+			if (!(t >= first && t <= nowMs)) return;
+			const k = Math.floor((t - first) / step);
+			const w = out[k];
+			if (!w) return;
+			w.deploys++;
+			if (h.bakeStatus === 'Failed') w.failed++;
+			else if (r.rolledBack[i]) w.rolledBack++;
+		});
+	}
+	return out;
+}
+/** a y-axis that reads: 0, a round middle, a round top at or above the busiest window ("0 · 5 · 10") */
+export function niceTicks(max: number): number[] {
+	if (max <= 0) return [0, 1];
+	if (max <= 2) return [0, 1, 2];
+	const raw = max / 2;
+	const mag = 10 ** Math.floor(Math.log10(raw));
+	const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw && Number.isInteger(s)) ?? Math.ceil(raw);
+	return [0, step, step * 2];
+}
+/** one window's line: "Thu 12:00–18:00 · 3 deploys · 1 failed" */
+export function windowLine(w: WeekWindow, day: string, from: string, to: string): string {
+	const parts = [`${day} ${from}–${to}`, w.deploys ? `${w.deploys} deploy${w.deploys === 1 ? '' : 's'}` : 'no deploys'];
+	if (w.failed) parts.push(`${w.failed} failed`);
+	if (w.rolledBack) parts.push(`${w.rolledBack} rolled back`);
+	return parts.join(' · ');
+}
