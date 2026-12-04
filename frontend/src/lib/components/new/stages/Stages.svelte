@@ -280,6 +280,10 @@
 	/* graph group: centred once the columns reach their cap (the film's block is centred on its canvas) */
 	.stg-graph { justify-content: center; }
 	.stg-compact { --rh: 76px; --rc: 38px; }
+	/* Home (compact): no large text (Luka 2026-12-04); place names 14/600, state 12/500, wave labels 12/500, as the card rows */
+	.stg-compact.stg-h .stg-name { font-size: 14px; line-height: 20px; letter-spacing: 0; }
+	.stg-compact.stg-h .stg-l2 { font-size: 12px; line-height: 16px; margin-top: 2px; }
+	.stg-compact .stg-wave { font-size: 12px; line-height: 16px; }
 	.stg-compact.stg-h { padding: calc(16px * var(--s)) calc(28px * var(--s)); }
 	.stg-compact .stg-hrow { margin-bottom: calc(12px * var(--s)); }
 	.stg-compact .stg-wrow { margin-bottom: calc(10px * var(--s)); }
