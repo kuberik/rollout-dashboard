@@ -18,7 +18,7 @@
 	import { agoWords } from './filter-head';
 	import { rowDot, type ClusterRow } from './fleet-variants';
 
-	let { r, peak, spokes, now = Date.now() }: { r: ClusterRow; peak: number; spokes: number; now?: number } = $props();
+	let { r, peak, now = Date.now() }: { r: ClusterRow; peak: number; now?: number } = $props();
 	const GLYPHS = 6;
 	const W = 240, H = 24;
 	const sp = $derived.by(() => {
@@ -38,7 +38,7 @@
 			<!-- WHERE: the envs it hosts, in promotion order, as a mini pipeline; the region on the right -->
 			<div class="fcard-line">
 				<span class="fcard-pipe">
-					{#if r.tier === 'hub'}<span class="t-chip fcard-hub">Hub</span><span class="t-card-rollup tabular-nums text-fg-muted">{spokes} spokes</span>{/if}
+					
 					{#each c.envs as e, i (e.tier)}{#if i}<span class="fcard-conn" aria-hidden="true"></span>{/if}<span class="fv-cell"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg-muted">{e.places}</span></span>{/each}
 				</span>
 				<span class="t-code-sm text-fg-subtle">{r.region}</span>
@@ -85,7 +85,6 @@
 	.fcard-line { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; min-width: 0; --sw: 100; }
 	.fcard-pipe { display: inline-flex; align-items: center; gap: 0; min-width: 0; flex-wrap: wrap; row-gap: 4px; }
 	.fcard-conn { width: 12px; height: 1.5px; background: var(--k-line-strong); margin: 0 4px; }
-	.fcard-hub { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; margin-right: 6px; border: 1px solid var(--k-line-strong); border-radius: 4px; color: var(--k-fg-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 	/* the glyph row: 20px AppGlyphs 4px apart (an overlap clipped the monograms), worst state first, then "+N" */
 	.fcard-stack { display: inline-flex; align-items: center; min-width: 0; }
 	.fcard-g { display: inline-flex; margin-left: 4px; }

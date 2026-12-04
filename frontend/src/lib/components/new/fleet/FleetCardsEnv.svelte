@@ -1,19 +1,24 @@
 <script lang="ts">
 	/**
 	 * CLUSTER CARDS GROUPED BY ENVIRONMENT (Luka 18:22: "rich cluster cards look great. groupping by env would be great ... i want to see a plain
-	 * groupping too"). ROLE: the cards page arranged as the promotion path: the hub first in its own small section, then one section per env in
+	 * groupping too"). ROLE: the cards page arranged as the promotion path: one section per env in
 	 * promotion order (DEV, TEST, STAGING, PROD; PROD sub-grouped EU / US / APAC), problem cards first in each, healthy cards past 6 folded into
 	 * "+N healthy" per section (constant size at 51 clusters). A cluster sits in the env it runs most places of (fleet-canvas laneOf).
 	 * MODES (coordinator set, each its own ?opt=):
-	 *   plain  - a quiet section header: env tag · N clusters · N problems;
+	 * No hub section and no hub/spoke words (Luka 18:38); a disconnected hub shows as a banner.
+ *   plain  - a quiet section header: env tag · N clusters · N problems;
 	 *   head   - a richer header: deploy window with countdown, gates (held) on one line, failing / moving / healthy as small dots; the header
 	 *            opens /rollouts env:<tier>;
 	 *   search - plain + the shared QueryBar and quick filters (Problems, Disconnected, Behind, EU / US / APAC); filtering keeps the grouping;
-	 *   list   - plain + a compact "Needs attention" list above (cluster · cause · since, at most 5);
+	 *   fleet  - head + search on one page (the default /fleet).
+ *   list   - plain + a compact "Needs attention" list above (cluster · cause · since, at most 5);
 	 *   lanes  - plain, each section one horizontal lane (cards in one scrolling row, constant height, "+N" at the end).
 	 * The section header is the product's SectionHeader grammar drawn small (tag + meta), never a Card: the cards are the cards.
 	 */
 	import Chip from '$lib/components/Chip.svelte';
+	import Banner from '$lib/components/Banner.svelte';
+	import StatusMark from '$lib/components/StatusMark.svelte';
+	import { GlobeOutline } from 'flowbite-svelte-icons';
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
@@ -27,12 +32,15 @@
 	import { clusterRows, byTrouble, rowDot, REGION_GROUPS, TIERS, type ClusterRow } from './fleet-variants';
 	import type { Fleet } from './fleet-model';
 
-	type Mode = 'plain' | 'head' | 'search' | 'list' | 'lanes';
+	type Mode = 'plain' | 'head' | 'search' | 'list' | 'lanes' | 'fleet';
 	let { fleet, mode = 'plain', now = Date.now() }: { fleet: Fleet; mode?: Mode; now?: number } = $props();
 	const KEEP = 6;
-	const all = $derived(clusterRows(fleet));
+	/* ?opt=fleet (Luka 18:39 "adopt these 2"): the rich header of `head` + the query bar and quick filters of `search`, one page */
+	const searching = $derived(mode === 'search' || mode === 'fleet');
+	const rich = $derived(mode === 'head' || mode === 'fleet');
+	const all = $derived(clusterRows(fleet).filter((r) => r.tier !== 'hub'));
+	const hub = $derived(fleet.clusters.find((c) => c.role === 'hub') ?? null);
 	const peak = $derived(Math.max(1, ...all.flatMap((r) => r.c.hours24.map((h) => h.n))));
-	const spokes = $derived(fleet.clusters.length - 1);
 
 	/* SEARCH: the shared QueryBar over clusters; facets state / region / env; quick filters write the same clauses */
 	const STATE_OF = (r: ClusterRow) => (r.c.reach !== 'ok' ? 'disconnected' : r.rank === 0 ? 'problem' : r.behind ? 'behind' : r.rank === 2 ? 'moving' : 'healthy');
@@ -42,24 +50,25 @@
 		{ key: 'env', label: 'Environment', of: (r) => r.tier }
 	];
 	let q = $state<FilterQuery>(EMPTY_QUERY);
-	const QUICK: { key: string; value: string; label: string; dot?: MarkSiteState }[] = [
+	/* the chips match rollouts r6's QuickFilters (28 tall, radius 6, a 16px StatusMark icon + word + count); regions carry the globe */
+	const QUICK: { key: string; value: string; label: string; dot?: 'failed' | 'held' }[] = [
 		{ key: 'state', value: 'problem', label: 'Problems', dot: 'failed' },
 		{ key: 'state', value: 'disconnected', label: 'Disconnected', dot: 'failed' },
 		{ key: 'state', value: 'behind', label: 'Behind', dot: 'held' },
 		...REGION_GROUPS.map((g) => ({ key: 'region', value: g, label: g }))
 	];
 	const isOn = (k: string, v: string) => !!clauseOf(q, k)?.values.includes(v);
-	const rows = $derived(mode === 'search' ? applyQuery(all, q, DEFS, (r) => [r.name, r.region, r.tier, r.word]) : all);
+	const rows = $derived(searching ? applyQuery(all, q, DEFS, (r) => [r.name, r.region, r.tier, r.word]) : all);
 
-	/* SECTIONS: hub, then the envs in promotion order; PROD splits into its region groups */
+	/* SECTIONS: the envs in promotion order; PROD splits into its region groups */
 	type Sub = { label: string | null; rows: ClusterRow[] };
 	type Section = { key: string; tier: string | null; subs: Sub[]; total: number; problems: number };
 	let open = $state<Set<string>>(new Set());
 	const toggle = (k: string) => { const n = new Set(open); if (n.has(k)) n.delete(k); else n.add(k); open = n; };
 	const sections = $derived.by(() => {
 		const out: Section[] = [];
-		const hubRows = rows.filter((r) => r.tier === 'hub');
-		if (hubRows.length) out.push({ key: 'hub', tier: null, subs: [{ label: null, rows: hubRows }], total: hubRows.length, problems: hubRows.filter((r) => r.rank <= 1).length });
+		/* no hub section (Luka 18:38 "we don't need the hub"): the page starts with the real environments; the hub stays in the model and
+		   reachable through its rollouts filter, and a disconnected hub is the banner above, because without it nothing reports */
 		for (const t of TIERS) {
 			const rs = rows.filter((r) => r.tier === t).sort(byTrouble);
 			if (!rs.length) continue;
@@ -68,7 +77,7 @@
 		}
 		return out;
 	});
-	/* SMALL SECTIONS SHARE A ROW: a section of 1-2 cards (no region split) spans only its own cards in one card grid, so hub / DEV / TEST
+	/* SMALL SECTIONS SHARE A ROW: a section of 1-2 cards (no region split) spans only its own cards in one card grid, so DEV / TEST / STAGING
 	   sit side by side instead of each taking a full-width row of mostly ground (and the problem cards stay above the fold) */
 	const small = (s: Section) => mode !== 'lanes' && s.subs.length === 1 && !s.subs[0]!.label && s.total <= 2;
 	const blocks = $derived.by(() => {
@@ -108,11 +117,11 @@
 {#snippet sectionView(s: Section, inRow: boolean)}
 	{@const env = s.tier ? envOf(s.tier) : null}
 		<section class="fce-sec" data-fleet-section={s.key} style:grid-column={inRow ? `span ${s.total}` : undefined}>
-			<header class="fce-head">
+			<header class="fce-head {rich && s.tier ? 'tap-zone' : ''}">
 				{#if s.tier}
-					{#if mode === 'head'}<a class="fce-tag" href={toHref(rolloutsFilterHref('env', s.tier))} aria-label="{s.tier}: its rollouts"><Chip role="env" theme={envTheme(s.tier)} label={s.tier.toUpperCase()} /></a>{:else}<Chip role="env" theme={envTheme(s.tier)} label={s.tier.toUpperCase()} />{/if}
-				{:else}<span class="t-chip fce-hub">Hub</span>{/if}
-				{#if mode === 'head' && s.tier && env}
+					{#if rich}<a class="fce-tag tap-link" href={toHref(rolloutsFilterHref('env', s.tier))} aria-label="{s.tier}: its rollouts"><Chip role="env" theme={envTheme(s.tier)} label={s.tier.toUpperCase()} /></a>{:else}<Chip role="env" theme={envTheme(s.tier)} label={s.tier.toUpperCase()} />{/if}
+				{/if}
+				{#if rich && s.tier && env}
 					{@const w = windowOf(s.tier)}
 					{#if w}
 						{@const t = inWords(w.next, now)}
@@ -134,7 +143,7 @@
 				{@const f = fold(k, sub.rows)}
 				{#if sub.label}<div class="fce-sub t-card-rollup text-fg-muted">{sub.label}<span class="tabular-nums">{sub.rows.length}</span></div>{/if}
 				<div class={mode === 'lanes' ? 'fce-lane' : inRow ? 'fce-inrow' : 'fce-grid'} data-layout={mode === 'lanes' ? 'canvas' : 'grid'}>
-					{#each f.shown as r (r.name)}<FleetClusterCard {r} {peak} {spokes} {now} />{/each}
+					{#each f.shown as r (r.name)}<FleetClusterCard {r} {peak} {now} />{/each}
 					{#if f.rest.length}
 						<button type="button" class="fce-fold t-card-rollup text-fg-muted" onclick={() => toggle(k)} title={f.rest.map((r) => r.name).join(', ')}><WaveMark mark={waveMark([{ state: f.rest.every((r) => r.rank === 3) ? 'done' : 'deploying' }], 'fold')} />+{f.rest.length} {f.rest.every((r) => r.rank === 3) ? 'healthy' : 'more'}</button>
 					{:else if open.has(k) && sub.rows.length > KEEP}
@@ -146,12 +155,15 @@
 {/snippet}
 
 <div class="fce" data-fleet-variant="cards-env-{mode}">
-	{#if mode === 'search'}
+	{#if hub && hub.reach !== 'ok'}
+		<Banner severity="critical" title={hub.reach === 'unreachable' ? 'Hub unreachable' : 'Hub slow to answer'} line={hub.lastSeen ? `Last report ${agoWords(hub.lastSeen, now)}; cluster states below may be stale.` : 'Cluster states below may be stale.'} secondary={{ label: 'Open hub', href: toHref(hub.href), key: 'open-hub' }} />
+	{/if}
+	{#if searching}
 		<div class="flex flex-col gap-3">
 			<QueryBar defs={DEFS} rows={all} text={(r) => [r.name, r.region, r.tier, r.word]} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />
 			<div class="fv-qf" role="group" aria-label="Quick filters">
 				{#each QUICK as f (f.key + f.value)}
-					<button type="button" class="fv-qc" aria-pressed={isOn(f.key, f.value)} onclick={() => (q = toggleValue(q, f.key, f.value))}>{#if f.dot}<WaveMark mark={waveMark([{ state: f.dot }], f.label)} />{/if}{f.label}<span class="tabular-nums">{all.filter((r) => (f.key === 'state' ? STATE_OF(r) === f.value || (f.value === 'problem' && r.rank === 0) : r.group === f.value && r.tier !== 'hub')).length}</span></button>
+					<button type="button" class="fv-qc" aria-pressed={isOn(f.key, f.value)} onclick={() => (q = toggleValue(q, f.key, f.value))}>{#if f.dot}<StatusMark state={f.dot} />{:else}<GlobeOutline class="h-4 w-4 shrink-0" aria-hidden="true" />{/if}{f.label}<span class="tabular-nums">{all.filter((r) => (f.key === 'state' ? STATE_OF(r) === f.value || (f.value === 'problem' && r.rank === 0) : r.group === f.value && r.tier !== 'hub')).length}</span></button>
 				{/each}
 			</div>
 		</div>
@@ -186,7 +198,6 @@
 	/* the section header: tag + meta on one 28px line, then a hairline to the edge (the film's env tag over its line) */
 	.fce-head { display: flex; align-items: center; gap: 12px; min-height: 28px; flex-wrap: wrap; }
 	.fce-tag { display: inline-flex; text-decoration: none; }
-	.fce-hub { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--k-line-strong); border-radius: 4px; color: var(--k-fg-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 	.fce-meta, .fce-counts { display: inline-flex; align-items: center; gap: 8px; }
 	.fce-counts { gap: 12px; }
 	.fce-rule { flex: 1; min-width: 24px; height: 1px; background: var(--k-line); }
@@ -196,10 +207,13 @@
 	/* a row of small sections: the same card track as the grid; each section spans its own cards, its header across them */
 	.fce-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
 	.fce-inrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 16px; align-items: start; }
+	/* a phone (one card track): a section's span would add implicit columns and scroll sideways; each section takes the full track */
+	@media (max-width: 720px) { .fce-row > :global(.fce-sec) { grid-column: auto !important; } .fce-inrow { grid-template-columns: minmax(0, 1fr); } }
 	.fce-lane { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(320px, 360px); gap: 16px; overflow-x: auto; padding-bottom: 4px; align-items: start; scrollbar-width: thin; }
 	.fce-fold { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 64px; border: 1px dashed var(--k-line-strong); border-radius: 8px; background: transparent; cursor: pointer; }
 	.fce-fold:hover { color: var(--k-fg); }
 	.fce-attn { border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); }
 	.fce-attn-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 16px; border-bottom: 1px solid var(--k-line); }
 	.fce-arow { grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr) auto; }
+	@media (max-width: 639px) { .fce-arow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding-top: 6px; padding-bottom: 6px; } .fce-arow > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; white-space: normal; } }
 </style>

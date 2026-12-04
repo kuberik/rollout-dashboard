@@ -18,14 +18,14 @@
 	let { fleet, now = Date.now() }: { fleet: Fleet; now?: number } = $props();
 	const FOLD = 12;
 	let open = $state(false);
-	const all = $derived(clusterRows(fleet).sort(byTrouble));
+	const all = $derived(clusterRows(fleet).filter((r) => r.tier !== 'hub').sort(byTrouble));
 	const shown = $derived(open || all.length <= FOLD ? all : all.filter((r, i) => i < FOLD - 1 || r.rank < 3).slice(0, Math.max(FOLD - 1, all.filter((r) => r.rank < 3).length)));
 	const folded = $derived(all.filter((r) => !shown.includes(r)));
 	const peak = $derived(Math.max(1, ...all.flatMap((r) => r.c.hours24.map((h) => h.n))));
 </script>
 
 <div class="fc-grid" data-layout="grid" data-fleet-variant="cards">
-	{#each shown as r (r.name)}<FleetClusterCard {r} {peak} spokes={fleet.clusters.length - 1} {now} />{/each}
+	{#each shown as r (r.name)}<FleetClusterCard {r} {peak} {now} />{/each}
 	{#if folded.length}
 		<button type="button" class="fcard-fold t-card-rollup text-fg-muted" onclick={() => (open = true)} title={folded.map((r) => r.name).join(', ')}><WaveMark mark={waveMark([{ state: 'done' }], 'healthy')} />+{folded.length} healthy</button>
 	{/if}
