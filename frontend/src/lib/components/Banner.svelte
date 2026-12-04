@@ -194,8 +194,6 @@
 	const hasLine = $derived(parts.length > 0 || (!anat && !!shown.body));
 	const hasShape = $derived(!anat && (!!shown.move || !!shown.shape));
 	const facts = $derived(anat?.facts ?? []);
-	/** a fact's drawn length in characters: label plus values (the phone moves long ones to the end so the short ones pack) */
-	const factLen = (f: { label: string; values: FactValue[] }) => f.label.length + f.values.reduce((n, v) => n + (v.as === 'move' ? v.from.length + v.to.length + 3 : v.as === 'people' ? v.names.join('  ').length : v.as === 'env' ? (v.label ?? v.tier).length : v.text.length), 0);
 
 	let detailsOpen = $state(false);
 	const panelId = `bn-${Math.random().toString(36).slice(2, 8)}`;
@@ -227,7 +225,7 @@
 					{#if facts.length > 0}
 						<dl class="bn-facts" data-banner-facts>
 							{#each facts as f (f.label)}
-								<div class="bn-fact" class:bn-fact--long={factLen(f) > 22} title={f.more ? f.label : undefined}>
+								<div class="bn-fact" title={f.more ? f.label : undefined}>
 									<dt class="sr-only">{f.label}</dt>
 									<dd class="bn-fv">
 										{#each f.values as v, vi (vi)}
@@ -703,8 +701,7 @@
 		text-decoration: line-through;
 		text-decoration-color: color-mix(in oklab, var(--k-fg-muted) 60%, transparent);
 	}
-	/* phone (2026-12-04 lane 2): the facts wrap as inline label/value pairs (two or three per line), never a one-fact-per-row ladder;
-	   a fact whose value is long (a check name) takes its own line last, so the short ones pack together */
+	/* phone: the same one line of tokens, wrapping in reading order (a long check name takes its own line where it falls) */
 	@container (max-width: 639px) {
 		.bn-facts {
 			column-gap: 12px;
@@ -712,9 +709,6 @@
 		}
 		.bn-fact {
 			gap: 6px;
-		}
-		.bn-fact--long {
-			order: 1;
 		}
 	}
 	@container (min-width: 640px) {
