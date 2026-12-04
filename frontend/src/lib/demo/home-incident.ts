@@ -36,7 +36,7 @@ import type { MockResult } from './respond';
 import { applySlicesMode, sliceDetailRollout } from './mock-slices';
 import { withEdgeCases } from './home-edge';
 import { approvalPolicyMeta, mockGateKind } from './gate-kind';
-import { respondGithub as respondGithubRange, avatarFor as avatarForLogin } from './github-data';
+import { respondGithub as respondGithubRange, avatarFor as avatarForLogin, prDiffStat } from './github-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type K8sObject = { metadata: { name: string; namespace: string; labels?: Record<string, string>; annotations?: Record<string, string> }; [k: string]: any };
@@ -524,6 +524,7 @@ function fixturePull(c: HomeFixtureChange): Record<string, unknown> {
 		openedAt: new Date(Date.parse(c.mergedAt) - 4 * 3_600_000).toISOString(),
 		headSha: c.headSha,
 		changedFiles: c.changedFiles,
+		...prDiffStat(String(c.htmlUrl), c.changedFiles as number | null),
 		checks: { state: 'success', total: 1, failed: 0, url: `${c.htmlUrl}/checks` }
 	};
 }

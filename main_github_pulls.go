@@ -291,6 +291,10 @@ func handleGitHubPullRequest(c *gin.Context) {
 		"openedAt":     openedAt,
 		"headSha":      headSha,
 		"changedFiles": changedFiles,
+		// The PR's own diffstat, off the same `pulls/{n}` response (the change
+		// page's header prints it beside the build).
+		"additions": pr.Additions,
+		"deletions": pr.Deletions,
 	}
 	// Same field and shape as GET /api/rollouts: spokes whose repos may be
 	// missing from the visibility check above.
