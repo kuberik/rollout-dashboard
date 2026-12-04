@@ -21,12 +21,13 @@
 </script>
 
 {#if film}
-<!-- app-page-film (AD r1): the app's record as four counts in the card's own 40px one-line rows, ALWAYS shown (a calm week reads 0 and None, so the
+<!-- app-page-film (AD r4, text budget): three counts; "Last failure" left (a live failure is the banner's, the History tab dates the rest).
+     (AD r1): the app's record as counts in the card's own 40px one-line rows, ALWAYS shown (a calm week reads 0 and None, so the
      side column keeps the same cards whatever the data); counts, never a per-deploy list (FILM-BAR §5c), neutral ink (§5a), no figure grid (§8) -->
 <Card icon={ChartLineUpOutline} title="Last {days} days" padded={false}>
 	{#snippet rollup()}{/snippet}
 	<dl class="divide-y divide-line-subtle" data-app-record>
-		{#each [['Deploys', String(sum.deploys)], ['Failed', String(sum.failed)], ['Rolled back', String(sum.rolledBack)], ['Last failure', lastFailureAgo ?? 'None']] as [k, v] (k)}
+		{#each [['Deploys', String(sum.deploys)], ['Failed', String(sum.failed)], ['Rolled back', String(sum.rolledBack)]] as [k, v] (k)}
 			<div class="rec-row flex h-10 items-center gap-3 px-4"><dt class="t-ui-sm text-fg-muted">{k}</dt><dd class="t-ui-sm tabular-nums text-fg">{v}</dd></div>
 		{/each}
 	</dl>

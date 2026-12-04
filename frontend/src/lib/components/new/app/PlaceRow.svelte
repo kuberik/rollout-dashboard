@@ -108,9 +108,15 @@
 		.pl.film .pl-tog { display: none; }
 		.pl.film .pl-chip { overflow: visible; }
 	}
+	/* ?opt=film AD r4 (2560 gap): from a 560px card the state word sits on the film's own track (film5 buildsPanel: word x 360 from the
+	   card's edge), left-aligned right after the chip track, never right-aligned across the card. The track grows with the card
+	   (30cqw, 360 → 480px) so a 2560 ledger reads chip → word in one glance (the r3 right edge left a ~1,200px band between them).
+	   Columns: mark 16 (x 44) | chip track (to x 352-472) | word | Approve | 1fr | 28px slot. */
 	@container (min-width: 560px) {
-		.pl.film { min-height: 32px; padding-left: 44px; }
-		.pl.film .pl-word { text-align: right; }
+		.pl.film { min-height: 32px; padding-left: 44px; grid-template-columns: 16px calc(clamp(360px, 30cqw, 480px) - 76px) auto auto minmax(0, 1fr) 28px; }
+		.pl.film .pl-word { grid-column: 3; text-align: left; }
+		.pl.film .pl-act { grid-column: 4; }
+		.pl.film .pl-tog { grid-column: 6; }
 	}
 	@container (min-width: 640px) {
 		.pl.film .pl-tog { opacity: 0; }

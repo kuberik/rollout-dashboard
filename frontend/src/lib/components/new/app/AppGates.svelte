@@ -24,6 +24,26 @@
 	let shown = $state(new Set<string>());
 	const flip = (k: string) => { const n = new Set(shown); if (n.has(k)) n.delete(k); else n.add(k); shown = n; };
 	const DOCS = 'https://kuberik.com/docs/gates/approvals/';
+	/**
+	 * ?opt=film AD r4: a hold's cause is never truncated (FILM-BAR / lane rule "never truncate"). When the line cannot hold the cause on one
+	 * line beside its side text ("1 place · 1 build"), the side text drops first (it repeats what the chevron lists); only a cause longer than
+	 * the whole line then wraps. Measured on every resize, before paint (ResizeObserver), so nothing moves after first paint.
+	 */
+	function sideDrops(line: HTMLElement) {
+		const fit = () => {
+			const cause = line.querySelector<HTMLElement>('[data-hold-cause]');
+			const meta = line.querySelector<HTMLElement>('[data-hold-meta]');
+			if (!cause || !meta) return;
+			meta.style.display = '';
+			const gap = parseFloat(getComputedStyle(line).columnGap) || 0;
+			const ws = cause.style.whiteSpace; cause.style.whiteSpace = 'nowrap';
+			const need = cause.scrollWidth + gap + meta.offsetWidth;
+			cause.style.whiteSpace = ws;
+			if (need > line.clientWidth) meta.style.display = 'none';
+		};
+		const ro = new ResizeObserver(fit); ro.observe(line); fit();
+		return { destroy: () => ro.disconnect() };
+	}
 </script>
 
 <!-- overview-film (builds lane, round 2): the rail card earns its place. Nothing held = no card (an empty "Nothing held" card said nothing the page does not) -->
@@ -36,14 +56,14 @@
 				{@const isOpen = shown.has(r.key)}
 				<li class="tap-zone px-4 hover:bg-hover {film ? 'py-0' : 'py-3'}" data-truth-kind="hold" data-truth-gate={r.name} data-truth-holding={r.holding} data-truth-places={r.places.join(',')} data-truth-held={r.held.join(',')}>
 					<!-- owner §5: ONE entry = cause · where · what it holds (2 lines); the sentence and the way to approve are behind the chevron -->
-					<div class="flex gap-3 {film ? 'h-12 items-center' : 'items-start'}" data-hold-row={film ? '' : undefined}>
+					<div class="flex gap-3 {film ? 'min-h-12 items-center py-2' : 'items-start'}" data-hold-row={film ? '' : undefined}>
 						<span class="flex h-5 w-4 shrink-0 items-center justify-center">
 							{#if r.kind === 'approval'}<StatusMark state="approval" />{:else if r.kind === 'health'}<StatusMark state="failed" recovered={r.recovered} />{:else if r.kind === 'paused'}<StatusMark state="paused" />{:else}<HeldGlyph size={16} class="text-fg-muted" title="Held" />{/if}
 						</span>
 						{#if film}
-							<div class="flex min-w-0 flex-1 items-center gap-3" data-hold-line>
-								<a href={r.href} class="tap-link t-ui min-w-0 truncate whitespace-nowrap text-fg hover:underline" data-hold-cause>{#if r.label}Held by <GateLabel label={r.label} />{:else if r.kind === 'rule'}Held by {r.name}{:else}{r.name}{/if}</a>
-								{#if r.pending}<span class="ml-auto shrink-0" data-held-pending aria-hidden="true"><SkeletonBar width="w-14" height="h-3.5" /></span>{:else}<span class="t-meta ml-auto shrink-0 whitespace-nowrap tabular-nums text-fg-subtle max-[359px]:hidden" data-hold-meta>{plural(r.places.length, 'place')}{#if r.held.length}{' · '}{plural(r.held.length, 'build')}{/if}</span>{/if}
+							<div class="flex min-w-0 flex-1 items-center gap-3" data-hold-line use:sideDrops>
+								<a href={r.href} class="tap-link t-ui min-w-0 break-words text-fg hover:underline" data-hold-cause>{#if r.label}Held by <GateLabel label={r.label} />{:else if r.kind === 'rule'}Held by {r.name}{:else}{r.name}{/if}</a>
+								{#if r.pending}<span class="ml-auto shrink-0" data-held-pending aria-hidden="true"><SkeletonBar width="w-14" height="h-3.5" /></span>{:else}<span class="t-meta ml-auto shrink-0 whitespace-nowrap tabular-nums text-fg-subtle" data-hold-meta>{plural(r.places.length, 'place')}{#if r.held.length}{' · '}{plural(r.held.length, 'build')}{/if}</span>{/if}
 							</div>
 						{:else}
 						<div class="min-w-0 flex-1">
