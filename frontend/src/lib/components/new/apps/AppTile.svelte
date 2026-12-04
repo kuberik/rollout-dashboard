@@ -119,6 +119,8 @@
 	.apt-strip { min-width: 0; }
 	/* the tile's state column carries the ONE word; the strip keeps its marks (say each fact once) */
 	.apt-strip :global(.env-word), .apt-strip :global(.env-word-slot) { display: none; }
+	/* ?opt=wavemark (AD r2): a list row's strip keeps its before width and one line: the mark only; the count lives in the title and the picker */
+	.apt-strip :global(.env-count-phone) { display: none; }
 	.apt-row .apt-strip { flex: none; width: 100%; }
 
 	/* the boxed sizes: no inner divider, a softer edge, more room */

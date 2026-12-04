@@ -29,6 +29,7 @@
 	import LeadBar from '$lib/components/atoms/LeadBar.svelte';
 	import { UndoOutline, PlaySolid, ChevronRightOutline } from 'flowbite-svelte-icons';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import ChangeItems from './rollouts/ChangeItems.svelte';
 
 	let { row = null, rest = null, dense = false, rich = false }: { row?: StrandRow | null; rest?: RestRow | null; /** the quiet flow (Changes' At rest): no mark / drawing tracks, the age auto-wide */ dense?: boolean; /** r5 ?opt=1 (default): a wide card adds the change's author (and its PR when the row carries one change) */ rich?: boolean } = $props();
@@ -56,16 +57,17 @@
 		<!-- r5: the CHANGE leads (Luka: "not clear that it's related to a change"); several changes say how many and open their list in place -->
 		<div class="lr-ch" data-row-change>
 			{#if row}
-				<a {href} class="tap-link lr-tt" aria-label={label}>{title || name}</a>{#if rich && chg?.head?.pr && !many}<span class="lr-ref t-code-sm">{chg.head.ref}</span>{/if}
+				<a {href} class="tap-link lr-tt" aria-label={label}>{title || name}</a>{#if rich && chg?.head?.pr && !many}<span class="lr-ref">{chg.head.ref}</span>{/if}
 				{#if many}<button type="button" class="lr-n" aria-expanded={open} aria-controls="chg-{uid}" onclick={() => (open = !open)} data-change-count={chg?.n}>{chg?.n} changes<ChevronRightOutline class="lr-chev h-3 w-3" aria-hidden="true" /></button>{/if}
 			{:else}
 				<!-- AD r5 #1: a quiet row is a PLACE at rest; leading it with its running change printed one title up to 11 times in the group -->
-				<a {href} class="tap-link lr-tt lr-app" class:rep={rest?.rep} aria-label="{name} {rest?.place ?? ''}">{name}</a>{#if rest?.place}<span class="lr-pl t-meta">{rest.place}</span>{/if}
+				<span class="lr-rg"><AppGlyph {name} size={20} /></span><a {href} class="tap-link lr-tt lr-app" class:rep={rest?.rep} aria-label="{name} {rest?.place ?? ''}">{name}</a>{#if rest?.place}<span class="lr-pl t-meta">{rest.place}</span>{/if}
 			{/if}
 		</div>
 		{#if row}
 			<div class="lr-id">
-				<span class="lr-nm">{name}</span>
+				<!-- identity (exp/identity): a service is its glyph + name on every page -->
+				<AppGlyph {name} size={20} /><span class="lr-nm">{name}</span>
 				<Chip role="env" theme={envTheme(row.tier)} label={chip} wide />
 			</div>
 		{/if}
@@ -102,7 +104,9 @@
 	.lr-tt { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; }
 	.lr-tt:hover { text-decoration: underline; }
 	.lr-app.rep { color: var(--k-fg-subtle); }
-	.lr-ref { display: none; color: var(--k-fg-subtle); }
+	/* identity: a #PR is the sans face (mono is for a sha and a version), 13 subtle (the row gap keeps it 8 clear of the title) */
+	.lr-ref { display: none; font-size: 13px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
+	.lr-rg { display: inline-flex; }
 	/* the count of changes is a CONTROL (local view state): a quiet 20px chip-button, 44px reach */
 	.lr-n { position: relative; display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 4px 0 6px; border: 1px solid var(--k-line); border-radius: 4px; background: transparent; color: var(--k-fg-muted); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
 	.lr-n:hover { background: var(--k-hover); color: var(--k-fg); }

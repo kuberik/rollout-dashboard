@@ -32,7 +32,7 @@ export const LOOK_OF: Record<StateKey, Look> = { failed: 'failing', stuck: 'fail
 export const MARK_OF: Record<StateKey, 'failed' | 'stuck' | 'approval' | 'held' | 'deploying' | 'checking' | 'newest'> = { failed: 'failed', stuck: 'stuck', approval: 'approval', held: 'held', rolledBack: 'held', paused: 'held', deploying: 'deploying', checking: 'checking', rest: 'newest' };
 const SITE_OF: Record<StateKey, MarkSiteState> = { failed: 'failed', stuck: 'stuck', approval: 'approval', held: 'held', rolledBack: 'held', paused: 'held', deploying: 'deploying', checking: 'checking', rest: 'done' };
 
-export type Site = { label: string; key: StateKey; state: MarkSiteState; recovered: boolean };
+export type Site = { label: string; key: StateKey; state: MarkSiteState; recovered: boolean; /** the site's wave (topology), when the tier has waves: ?opt=wavedots / wavebar draw sites in topology order */ wave?: number; leader?: boolean };
 export type AppLine = {
 	app: string;
 	/** the rollout of the place that sets the row's state (where the operator acts), else the app page */
@@ -96,7 +96,7 @@ export function appLine(app: string, places: PlaceHold[], causes: Causes, all: P
 	const cause = holder ? (causes.get(`${app}|${holder.p.tier}|${holder.p.label}`) ?? holder.waveCause) : null;
 	const causeKind = holder && causes.has(`${app}|${holder.p.tier}|${holder.p.label}`) ? (causes.kinds?.get(`${app}|${holder.p.tier}|${holder.p.label}`) ?? null) : null;
 	const named = keyed.filter((x) => siteKey(x.p.label) !== 'default');
-	const sites = named.length > 1 ? named.map((x) => ({ label: x.p.label, key: x.key, state: SITE_OF[x.key], recovered: x.key === 'failed' && failureRecoveredNow(x.p.href) })) : [];
+	const sites = named.length > 1 ? named.map((x) => ({ label: x.p.label, key: x.key, state: SITE_OF[x.key], recovered: x.key === 'failed' && failureRecoveredNow(x.p.href), ...(x.p.wave ? { wave: x.p.wave.wave, leader: x.p.wave.leader } : {}) })) : [];
 	return { app, href: lead?.href ?? `/apps/${app}`, key, look: LOOK_OF[key], word, cause, causeKind, version: lead?.deployedBuild ?? null, recovered, sites };
 }
 

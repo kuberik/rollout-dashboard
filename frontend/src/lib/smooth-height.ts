@@ -42,12 +42,37 @@ if (typeof window !== 'undefined') {
 }
 const resizing = () => performance.now() < resizingUntil;
 
+/**
+ * ⛔ A HEIGHT CHANGE THE USER JUST CAUSED NEVER GLIDES. (2026-12-04, film bar:
+ * "only live state changes animate; layout jumps from user expand/collapse
+ * never tween".) Every fold inside a Card (`N services`, `N more for <app>`,
+ * the builds expand) used to glide 300ms because the Card's body wears this
+ * action. A pointer or key gesture in the last `GESTURE_MS` marks the next
+ * height change as the user's own: it snaps. Only a change with no recent
+ * gesture (live data landing) glides. Long enough to cover a fold that
+ * fetches before it grows; when unsure, snap.
+ */
+const GESTURE_MS = 1000;
+let gestureUntil = 0;
+let gestureWindow: unknown = null;
+const watchGestures = () => {
+	if (typeof window === 'undefined' || gestureWindow === window) return;
+	gestureWindow = window;
+	for (const ev of ['pointerdown', 'click', 'keydown'])
+		window.addEventListener(ev, () => (gestureUntil = performance.now() + GESTURE_MS), {
+			capture: true,
+			passive: true
+		});
+};
+const userCaused = () => performance.now() < gestureUntil;
+
 export type SmoothHeightOptions = { enabled?: boolean; settleMs?: number; durationMs?: number };
 
 const EASE = 'cubic-bezier(0.45, 0, 0.55, 1)';
 
 export function smoothHeight(node: HTMLElement, options: SmoothHeightOptions = {}) {
 	let opts = options;
+	watchGestures();
 	const inner = node.firstElementChild as HTMLElement | null;
 	if (!inner || typeof ResizeObserver === 'undefined') return {};
 	const mountedAt = performance.now();
@@ -119,6 +144,11 @@ export function smoothHeight(node: HTMLElement, options: SmoothHeightOptions = {
 		if (from === null) return; // the observer's first, initial report
 		if (resizing() || (fromWidth !== null && Math.abs(width - fromWidth) >= 1)) {
 			// Layout, not data: take the new height now, and stop any glide.
+			if (animating) finish();
+			return;
+		}
+		if (userCaused()) {
+			// The user's own fold/expand: snap, and stop any glide in flight.
 			if (animating) finish();
 			return;
 		}

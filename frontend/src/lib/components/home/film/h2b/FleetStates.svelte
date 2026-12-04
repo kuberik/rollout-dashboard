@@ -21,6 +21,8 @@
 	let { hs, F }: { hs: HomeState; F: HomeFilm } = $props();
 	const S = $derived(fleetStates(environmentsPipeline(hs)));
 	const look = $derived(lookRows(F.fleet.trouble));
+	/* "4 Failing" over three rows: the rest is one tap away (stress 18 -> "+15 more") */
+	const moreFailing = $derived(Math.max(0, S.failing - look.filter((t) => t.mark === 'failed').length));
 	const cells = $derived([
 		{ k: 'failing', n: S.failing, word: 'Failing', href: '/rollouts?state=failing', color: SEG_COLOR.failing },
 		{ k: 'held', n: S.held, word: 'Held', href: '/rollouts?state=held', color: SEG_COLOR.held },
@@ -47,18 +49,20 @@
 			</span>
 		{/if}
 	</div>
-	<FleetLookRows rows={look} builds={F.fleetBuilds} all="View all on Rollouts ›" words={false} />
+	<FleetLookRows rows={look} builds={F.fleetBuilds} all="View all on Rollouts ›" words={false} more={moreFailing} moreHref="/rollouts?state=failing" />
 </Card>
 
 <style>
 	.fx { display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 20px; }
-	.fx-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-	.fx-c { display: flex; flex-direction: column; gap: 4px; padding: 8px; margin: -8px; border-radius: 8px; }
+	/* groups sized to their content (a count and its word never part), whole groups wrap when they cannot fit; never stretched to quarters */
+	.fx-cells { display: flex; flex-wrap: wrap; gap: 0 24px; }
+	.fx-c { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 8px; min-height: 44px; padding: 8px; margin: -4px -8px; border-radius: 8px; }
 	.fx-c:hover { background: var(--k-hover); }
 	.fx-c:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 	.fx-top { display: inline-flex; align-items: center; gap: 8px; }
-	.fx-n { font-size: 20px; font-weight: 600; line-height: 1.2; color: var(--k-fg); }
-	.fx-w { font-size: 12px; font-weight: 500; color: var(--k-fg-muted); padding-left: 24px; }
+	/* Luka 2026-12-04: no large text except the 24/600 page title; the count is 14/600 beside its mark, the word 13 muted on the same line */
+	.fx-n { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--k-fg); }
+	.fx-w { font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
 	.fx-zero .fx-n, .fx-zero .fx-w { color: var(--k-fg-subtle); }
 	.fx-bar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; }
 	.fx-bar > span { min-width: 3px; }

@@ -169,7 +169,7 @@
 		<!-- The separator travels with the build (one nowrap group): a wrap
 		     at phone width moves "/ build" together, never leaving a line
 		     that ends on a bare slash after the star. -->
-		<span class="inline-flex items-baseline gap-x-3 whitespace-nowrap">
+		<span class="inline-flex items-baseline gap-x-3 whitespace-nowrap" data-type-role="page-title">
 			<span class="t-title text-fg-disabled" aria-hidden="true">/</span>
 			<a
 				href={changePathForRollout(rollout, name, build)}
