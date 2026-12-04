@@ -75,11 +75,14 @@ describe('app page truth (r3)', { timeout: 60_000 }, () => {
 		expect(rows.map((r) => r.kind)).toContain('approval');
 	});
 
-	it('4. ?opt=film: no "All environments" link and the banner line carries no HealthCheck resource name', async () => {
+	it('4. ?opt=film: "All environments" is back (Luka 2026-12-04: improve, do not redesign) and the banner line carries no HealthCheck resource name', async () => {
 		const { m } = mount('shipping-api', true);
 		await waitFor(() => expect(m.container.querySelector('[data-app-detail] [data-statement-banner], [data-app-detail] [role="alert"]')).not.toBeNull(), { timeout: 20000 });
 		const root = m.container.querySelector('[data-app-detail]')!;
-		expect(root.textContent).not.toContain('All environments');
+		expect(root.textContent).toContain("All environments");
+		/* Recent activity is back too; the app name is not printed twice (the breadcrumb names it): the h1 is sr-only (FILM-BAR §1) */
+		expect(root.textContent).toContain('Recent activity');
+		expect(root.querySelector('h1')!.classList.contains('sr-only')).toBe(true);
 		const banner = root.querySelector('[data-statement-banner], [role="alert"]')!;
 		expect(banner.querySelector('[data-statement-check]')?.textContent ?? '').not.toContain('shipping-api-high-error-rate');
 		/* r5 (Luka 2026-12-04): the banner says Failing like the rest of the page */

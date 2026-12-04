@@ -39,7 +39,8 @@ describe('AppBuilds ledger (film round 3)', () => {
 		expect(container.querySelector('[data-failing-part]')).toBeNull();
 		expect(container.querySelector('[data-builds-rollup]')?.textContent).toBe('0 of 0 on the newest'); // r6: the phone's words at every width (text budget)
 		await fireEvent.click(rows[1]);
-		expect(container.querySelector('.disc')?.textContent).toContain('#108 Show saved cards first');
+		/* 2026-12-04: film opens a floating popover, never an in-card disclosure (AppBuilds.popover.svelte.test.ts) */
+		expect(container.querySelector('[data-build-pop-title]')?.textContent).toBe('#108 Show saved cards first');
 	});
 	it('every ledger row ends in one 28px slot (source pin)', async () => {
 		const { readFileSync } = await import('node:fs');

@@ -190,6 +190,8 @@
 	const appKey = $derived(appKeyOf(places));
 	/* ?opt=pill: the app's state pill beside the app name, not beside the build */
 	const pillByName = $derived(page.url.searchParams.get('opt') === 'pill');
+	/* ?opt=film&build=a|b (Luka 2026-12-04: no in-card accordion): how a build row opens; a = the floating BuildPopover (default), b = the row links to its change page */
+	const filmBuildOpen = $derived(page.url.searchParams.get('build') === 'b' ? 'b' : 'a');
 	const age = $derived(ago(dep?.at));
 	const focusPlace = $derived(places.find((p) => p.href === focus?.href) ?? null);
 	const newer = $derived(focusPlace?.heldBuilds.length ?? 0);
@@ -471,7 +473,8 @@
 				<span class={pillByName ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' : 'contents'} data-app-name-group>
 					<span class={pillByName ? 'flex min-w-0 items-center gap-x-3' : 'contents'} data-app-name-pair>
 						<AppGlyph name={item.app} size={24} />
-						<h1 class="t-title min-w-0 break-words text-fg">{item.app}</h1>
+						<!-- ?opt=film (FILM-BAR §1, Luka 2026-12-04 "no repeated title"): the breadcrumb already names the app, so the name is sr-only and the glyph stands in -->
+						<h1 class="t-title min-w-0 break-words text-fg" class:sr-only={film}>{item.app}</h1>
 						<StarToggle app={item.app} class="shrink-0 max-sm:!h-11 max-sm:!w-11 max-sm:-mx-2 max-sm:-my-3.5" />
 					</span>
 					{#if pillByName && pill}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
@@ -484,17 +487,14 @@
 					{#if pill && !pillByName}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
 					<!-- exp/overview-film: the film's title row is name · star / build · pill; the "in PROD · DEV · STAGING" run chips left it (the strip below draws where the build runs) -->
 				</span>
-				{#if !film}
+				<!-- ?opt=film (Luka 2026-12-04, "improve, don't redesign"): All environments is back; its removal was never OK'd -->
 				<a href={href('/environments')} class="nav-link t-ui-sm ml-auto shrink-0 !py-0 max-sm:hidden {pipeline ? '' : 'xl:hidden'}">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
-				{/if}
 			</div>
 			<!-- exp/overview-film: no meta line under the title (the film has none; the Builds tab lists commits, ages and newer builds) -->
 			{#if built && lane && !pipeline}
 				<div class="app-strip flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1" data-app-strip>
 					<div class="min-w-0 basis-full sm:flex-1 sm:basis-0" use:lagFit><PromotionLane {lane} {calm} words yours={!!stateRow?.needsYou} youCan={(n) => { const p = places.find((x) => x.href === hrefFor(n)); return !!p && !!rowFor(p).needsYou; }} mutedRest {hrefFor} {current} sites reserve recovered={(n) => failureRecovered(hrefFor(n))} failedSince={(n) => failureSinceAt(hrefFor(n))} ledger={film ? ledgerOfNode : undefined} /></div>
-					{#if !film}
 					<a href={href('/environments')} class="nav-link t-ui-sm shrink-0 !py-0 max-sm:mt-1 max-sm:min-h-11 max-sm:items-center sm:max-xl:hidden">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
-					{/if}
 				</div>
 			{/if}
 		</header>
@@ -525,14 +525,14 @@
 			     DIFFERENT content: what holds, the week, the recent events. Below a ~1100px body the side column follows the ledger. -->
 			<div class="app-body"><div class="app-split" data-layout="aside-fluid" data-layout-reason="app context: holds, the week, recent events beside the ledger">
 				<div id="regions" class="app-places min-w-0 scroll-mt-16" class:app-owned={!!failRow}>
-					<AppBuilds {film} {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
+					<AppBuilds {film} buildOpen={filmBuildOpen} {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
 				</div>
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
 					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} approveOf={holdApprove} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
 					{#if film || deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
-					<!-- ?opt=film (AD r2, REMOVAL: needs Luka's OK): no Recent activity. Its rows repeated the ledger and the banner, and per-deploy history is /activity's (FILM-BAR §5c); the record card keeps the week as counts -->
-					{#if !film}<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} />{/if}
+					<!-- ?opt=film (Luka 2026-12-04, "improve, don't redesign"): Recent activity is back in film too; its removal (AD r2) was never OK'd -->
+					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} />
 				</aside>
 			</div></div>
 			{/if}
