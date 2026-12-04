@@ -141,8 +141,10 @@
 		return `${holds[0].cause.replace(/^Waiting on /, 'Held by ')} in ${whereWords(sortedPlaces.filter((p) => p.kind === 'waiting').map((p) => ({ tier: p.tier, label: p.label })))}`;
 	});
 	const mergeSha = $derived(why ? (changeCommits(c, scenario).commits[0]?.sha ?? null) : null);
-	/* the Change card never prints a build or version as the commit: the merge commit's hash, from the change record */
-	const whyCommits = $derived(why ? cm.commits.map((k) => (/^[0-9a-f]{7,40}$/.test(k.sha) || !mergeSha ? k : { ...k, sha: mergeSha })) : cm.commits);
+	/* r4: the header carries ONE mono id (the build every app runs, else the merge commit's hash), so a hash is never printed twice; the Change card is not drawn on this page */
+	const whyId = $derived(why ? (where?.sharedBuild ?? mergeSha) : null);
+	/* r4: the age the banner above already prints (the failed headline's, or the rollback's); a Where row with the same age does not repeat it */
+	const bannerAge = $derived(!why ? '' : st.kind === 'failed' && lead ? ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) : st.kind === 'waiting' || st.kind === 'held' ? '' : rolledBackRows.length ? rollbackOf(rolledBackRows[0].href ?? '').age : '');
 	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): Retry leads for a recovered failure, so it is the phone row's one visible action, not an entry behind "⋯" */
 	const failActs = $derived(failureActs<Act>(!!lead?.row?.failure?.recovered, {
@@ -158,7 +160,7 @@
 	{#if checks?.href}<a href={checks.href} target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-link="checks">CI checks<span aria-hidden="true">↗</span></a>{/if}
 {/snippet}
 
-<div class="w-full px-4 py-6 sm:px-6" data-change-detail data-truth-kind="change-detail" data-truth-state={st.kind} data-truth-ref={c.refLabel} data-truth-author={c.author ?? ''} {...changeTruth(c, scenario)}>
+<div class="w-full px-4 py-6 sm:px-6" data-why-page={why ? '' : undefined} data-change-detail data-truth-kind="change-detail" data-truth-state={st.kind} data-truth-ref={c.refLabel} data-truth-author={c.author ?? ''} {...changeTruth(c, scenario)}>
 	<PageHeader title={c.title}>
 		{#snippet titleAfter()}
 			{#if why}{#if whyChip}<Chip role={whyChip.role as never} label={whyChip.word} class="shrink-0 self-center" />{/if}
@@ -175,7 +177,8 @@
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
 					{#if !why}<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/if}
 					{#if mine}<span data-people>yours</span>{:else if byWho}<span class="inline-flex min-w-0 items-center gap-2" data-people><Avatar name={byWho} src={avatarSrc(byWho)} size={24} /><span class="min-w-0 truncate">{byWho}{#if mergedBy && !why}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
-					{#if !why && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{:else if why && where?.sharedBuild}<span class="t-code whitespace-nowrap text-fg" data-head-build>{where.sharedBuild}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
+					{#if !why && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{:else if why && whyId}<span class="t-code whitespace-nowrap text-fg" data-head-build>{whyId}</span>{/if}
+						{#if why && head.stat?.add != null}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-diff-stat>+{head.stat.add} −{head.stat.del}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
 				</div></div>
 				<span class="flex flex-wrap items-center gap-x-4 lg:hidden" data-header-links>
 					{#if ext}<a href={ext} target="_blank" rel="noopener noreferrer" class="nav-link inline-flex min-h-11 items-center max-sm:-my-1" data-link="pr-phone"><GithubSolid class="mr-1.5 h-4 w-4" aria-hidden="true" />{c.prHref ? 'Open PR' : 'Open commit'}<span aria-hidden="true" class="ml-1">↗</span></a>{/if}
@@ -223,13 +226,11 @@
 	     is different: the change's commits (only when more than one), what holds it (only when not the banner's own subject) and the Summary timings. Below a
 	     ~1080px body the side cards follow History. -->
 	{#if why && where && journey}
-	<!-- change-page-why: "Where it runs" is the page's object, at the full body width; below it the journey and the code are two equal fluid SECTIONS side by side (from a ~1080px body), stacked below -->
+	<!-- change-page-why r4: Where it runs (the focal card), then Journey: stacked below a 1080px body, side by side 3fr | 2fr from it (the change's commits are the header's id + diffstat; the Holding card is not drawn: the banner names the hold once) -->
 	<div class="cd-body mt-4" data-why>
-		<ChangeWhere {where} class="cd-where" />
-		<div class="cd-sections mt-4" data-layout="sections">
+		<div class="cd-sections" data-layout="sections">
+			<ChangeWhere {where} {bannerAge} class="cd-where" />
 			<ChangeJourney steps={journey} class="cd-journey" />
-			{#if cm.commits.length > 0}<ChangeCard commits={whyCommits} stat={head.stat} checkText={checkText} prTitle={c.title} omitAuthor={c.author} class="cd-change" />{/if}
-			<!-- the Holding card is not drawn here: the banner names the hold once and the held rows say "Held" (AD r1: "Business hours" said 5 times) -->
 		</div>
 	</div>
 	{:else}
@@ -263,6 +264,9 @@
 	.cd-body { container: cdbody / inline-size; min-width: 0; }
 	.cd-split { display: flex; flex-direction: column; gap: 16px; }
 	.cd-sections { display: flex; flex-direction: column; gap: 16px; }
-	@container cdbody (min-width: 1080px) { .cd-sections { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+	/* change-page-why r4: Where | Journey are side by side from a 1080px body (the 1440 viewport; the strip is compact, so a full-width row was mostly gap), 3fr | 2fr, fluid */
+	@container cdbody (min-width: 1080px) { .cd-sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+	/* r4: a title fills its line before it wraps (the shared .t-title balances, which leaves space on every line of a phone's two-line title) */
+	:global([data-why-page] h1) { text-wrap: wrap; }
 	@container cdbody (min-width: 1080px) { .cd-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
 </style>
