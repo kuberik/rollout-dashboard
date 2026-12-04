@@ -62,7 +62,7 @@ export type Rule = { kind: 'schedule' | 'approval' | 'dependency' | 'promotion' 
 export type Entry = {
 	/** the env's deploy window: null when no place here has one (deploys any time) */
 	window: { name: string; open: boolean; /** "opens Mon 09:00 UTC", when the controller published the transition */ opens: string | null } | null;
-	/** apps here waiting for a person's approval, and apps held by a rule (window, dependency, check) */
+	/** apps here waiting for a person's approval, and apps held by a rule a person must clear (dependency, check, a failure upstream); never the window alone (r7) */
 	approvals: number; held: number;
 	/** a wave mid-flight (prod with waves): "Wave 2 of 3" and its moving word; null when no wave moves */
 	wave: { n: number; of: number; word: string } | null;
@@ -95,6 +95,16 @@ const worstMark = (ls: readonly AppLine[]): StageMark | null => { const w = [...
 const LOOK_RANK = ['failing', 'held', 'moving', 'healthy'];
 const rankOf = (a: AppLine, b: AppLine) => LOOK_RANK.indexOf(a.look) - LOOK_RANK.indexOf(b.look);
 
+/**
+ * ONE MEANING OF "HELD" (envs-r10 round 7, coordinator's binding decision): the deploy window is drawn ONLY on the env's window line
+ * ("Closed to new deploys · opens …"). An app held by the window alone waits on the clock, not on a person: on the tiles it counts as at rest (it
+ * runs its current build healthily), and in the waiting list it reads "Next in line". A tile's "held" is a hold a PERSON must clear (approval,
+ * dependency, check, a failure upstream in its wave), so the tiles and the rollup agree.
+ */
+export const windowOnly = (l: AppLine): boolean => l.key === 'held' && l.causeKind === 'schedule';
+const ruleLine = (l: AppLine): AppLine => (windowOnly(l) ? { ...l, key: 'rest', look: 'healthy', word: 'Deployed', cause: null, causeKind: null } : l);
+export const APPROVAL_WORD = 'Needs approval';
+
 const isAttn = (p: WhyPlace) => (p.person ?? 0) > 0;
 const isLook = (p: WhyPlace) => p.parts.failing + p.parts.held + p.parts.rolledBack + p.parts.moving > 0;
 /** worst first: failing, then held / rolled back, then moving; the bigger count first, then by name */
@@ -126,23 +136,24 @@ export function placeWord(ls: readonly AppLine[]): PlaceWord {
 		return { text: `${n(key)} ${STATE_WORD[key].toLowerCase()}`, kind: t.kind, mark: MARK_OF[key] };
 	}
 	if (t.kind === 'held') {
-		/* HELD says its cause kind: held for approval = the approval word and mark (a person must give it); any other hold (the deploy window, a dependency, a check) = "N held" with the pause mark */
+		/* HELD says its cause kind: held for approval = "Needs approval" with the approval mark (never "waiting": that word is the connector's queue); any other rule hold (a dependency, a check) = "N held" with the pause mark. Window-only holds never reach here (ruleLine). */
 		const hold = ls.filter((l) => l.look === 'held' && l.key !== 'rolledBack');
 		const ap = hold.filter((l) => l.key === 'approval').length;
-		if (ap > 0 && ap === hold.length) return { text: `${ap} ${STATE_WORD.approval.toLowerCase()}`, kind: t.kind, mark: 'approval' };
+		if (ap > 0 && ap === hold.length) return { text: ap === 1 ? APPROVAL_WORD : `${ap} need approval`, kind: t.kind, mark: 'approval' };
 	}
 	return { text: t.text, kind: t.kind, mark: t.mark };
 }
 
 /**
  * THE ROLLUP, traceable: it names the places it counts, in tile order (env order, column order, worst first). A place counts when a PERSON must act on it
- * (`person`: failing, rolled back, held by approval / dependency / check, never held by the deploy window alone). 1-3 places are named
- * ("Needs a look: prod, staging"), more than 3 are counted ("5 places need a look"). Zero: "Nothing needs a look" while something moves, else "Every place healthy".
+ * (`person`: failing, rolled back, held by approval / dependency / check, never held by the deploy window alone). The text counts them in ONE noun
+ * ("1 place needs a look", "5 places need a look"); zero: "No place needs a look" while something moves, else "Every place healthy".
  */
 export function rollupOf(E: readonly WhyEnv[]): { places: string[]; text: string } {
 	const places = E.flatMap((e) => e.columns.flatMap((c) => c.lookAll.filter((p) => p.person > 0).map((p) => p.label)));
 	const moving = E.some((e) => e.counts.needLook > 0);
-	const text = places.length === 0 ? (moving ? 'Nothing needs a look' : 'Every place healthy') : places.length <= 3 ? `Needs a look: ${places.join(', ')}` : `${places.length} places need a look`;
+	/* ONE noun (r7): the card's rollup counts places; the tiles below name them */
+	const text = places.length === 0 ? (moving ? 'No place needs a look' : 'Every place healthy') : places.length === 1 ? '1 place needs a look' : `${places.length} places need a look`;
 	return { places, text };
 }
 
@@ -181,14 +192,14 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 			byPlace.set(k, e);
 		}
 		const places: WhyPlace[] = [...byPlace.entries()].map(([label, e]) => {
-			const ls = e.rows.map((r) => appLine(r.app, [r.p], causes, r.all));
+			const ls = e.rows.map((r) => ruleLine(appLine(r.app, [r.p], causes, r.all)));
 			const one = byPlace.size === 1;
-			return { key: `${tier}:${label}`, tier, label: one || label === 'default' ? tier : label, wave: tier === 'prod' ? (e.rows.find((r) => r.p.wave?.multi)?.p.wave?.wave ?? 1) : null, href: !one && tier === 'prod' ? `/envs/prod-${label}` : `/envs/${tier}`, total: ls.length, parts: partsOf(ls), person: ls.filter((l) => l.look === 'failing' || l.key === 'rolledBack' || (l.look === 'held' && l.causeKind !== 'schedule')).length, mark: worstMark(ls), tallies: tallies(ls), word: placeWord(ls) };
+			return { key: `${tier}:${label}`, tier, label: one || label === 'default' ? tier : label, wave: tier === 'prod' ? (e.rows.find((r) => r.p.wave?.multi)?.p.wave?.wave ?? 1) : null, href: !one && tier === 'prod' ? `/envs/prod-${label}` : `/envs/${tier}`, total: ls.length, parts: partsOf(ls), person: ls.filter((l) => l.look === 'failing' || l.look === 'held').length, mark: worstMark(ls), tallies: tallies(ls), word: placeWord(ls) };
 		}).sort((a, b) => (a.wave ?? 0) - (b.wave ?? 0) || a.label.localeCompare(b.label));
 		/* WAVES (prod): sub-steps in order */
 		const waveNs = [...new Set(places.map((p) => p.wave).filter((w): w is number => w != null))].sort((a, b) => a - b);
 		const waves: WhyWave[] = waveNs.length > 1 ? waveNs.map((w) => {
-			const ls = here.flatMap((a) => { const ps = a.places.filter((p) => (p.wave?.wave ?? 1) === w); return ps.length ? [appLine(a.app, ps, causes, a.all)] : []; });
+			const ls = here.flatMap((a) => { const ps = a.places.filter((p) => (p.wave?.wave ?? 1) === w); return ps.length ? [ruleLine(appLine(a.app, ps, causes, a.all))] : []; });
 			const t = tallies(ls)[0];
 			return { wave: w, places: places.filter((p) => p.wave === w), mark: worstMark(ls), word: t ? (t.kind === 'healthy' ? 'Healthy' : t.text) : 'No apps', moving: ls.some((l) => l.look === 'moving') };
 		}) : [];
@@ -222,10 +233,12 @@ export function whyEnvs(hs: HomeState): WhyEnv[] {
 			const oldestHere = a.places.map((p) => p.deployedBuild).sort((x, y) => idx(order, x) - idx(order, y))[0] ?? null;
 			if (idx(order, newestBefore) <= idx(order, oldestHere)) continue;
 			const l = appLine(a.app, a.places, causes, a.all);
-			/* the word, in priority: the app's own adverse state here (it keeps the newer build out) > the closed window ("Held", pause mark) > another held cause (pipeline's words) > "Next in line" (null) */
-			const adverse = l.look === 'failing' || l.key === 'rolledBack';
-			const cause0 = adverse ? (l.cause ?? l.word) : closed ? 'Held' : l.look === 'held' ? (l.cause ?? l.word) : null;
-			waiting.push({ app: a.app, from: newestBefore, to: oldestHere, cause: cause0, href: l.href, mark: !adverse && closed ? 'held' : l.look === 'healthy' ? 'passed' : MARK_OF[l.key], rolledBack: l.key === 'rolledBack' });
+			/* the word, in priority: the app's own adverse state here (it keeps the newer build out) > a hold a person must clear ("Needs approval", or the pipeline's
+			   words for a dependency / check) > "Next in line" (null). The closed window is NOT a cause here: the window line above already says it (r7). */
+			const r = ruleLine(l);
+			const adverse = r.look === 'failing' || r.key === 'rolledBack';
+			const cause0 = adverse ? (r.cause ?? r.word) : r.key === 'approval' ? APPROVAL_WORD : r.look === 'held' ? (r.cause ?? r.word) : null;
+			waiting.push({ app: a.app, from: newestBefore, to: oldestHere, cause: cause0, href: l.href, mark: r.look === 'healthy' || r.look === 'moving' ? 'passed' : MARK_OF[r.key], rolledBack: r.key === 'rolledBack' });
 		}
 		waiting.sort((x, y) => Number(!x.cause) - Number(!y.cause) || x.app.localeCompare(y.app));
 		/* SETUP: the rules guarding this env, each once */

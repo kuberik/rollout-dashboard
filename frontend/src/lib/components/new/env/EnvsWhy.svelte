@@ -14,7 +14,7 @@
 	 * chip), what waits to enter it (the connector's label, the list under the canvas), how is it set up (the env tag links to /envs/<name>, where setup lives).
 	 * FILM-BAR 5a (no coloured text), 5b (no new shapes), 5c (counts and what's next; tiles capped at 4 + "N more"). Model: why-model.ts.
 	 */
-	import { ChevronDoubleRightOutline, ChevronDownOutline, ChevronRightOutline, GridOutline, UndoOutline } from 'flowbite-svelte-icons';
+	import { ChevronDoubleRightOutline, ChevronRightOutline, GridOutline, UndoOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
@@ -37,7 +37,8 @@
 	/* EQUAL TILES (r4): every column is as wide as the WIDEST tile's max-content (names never wrap); the env's entry rows do not widen their column, they may overflow to the right
 	   over the following connector (min = overflow + 8). All connectors share the remaining space equally (each minmax(min, 1fr)). The graph is measured at its natural width in a
 	   0 x 0 clipped box while the list shows (it adds nothing to layout or scroll); the stacked list takes over only when it does not fit the canvas. */
-	const PAD = 12, TILE_X = 2 * 12 + 2 + 18 + 8;
+	/* r7: ONE tile width on every estate (demo 141 vs stress 126 measured in r6): at least TILE_MIN, wider only when a name needs it */
+	const PAD = 12, TILE_X = 2 * 12 + 2 + 18 + 8, TILE_MIN = 144;
 	let w = $state(0), gw = $state(0), tw = $state(0);
 	let ow = $state<Record<string, number>>({});
 	let pw = $state<Record<string, number>>({});
@@ -45,10 +46,9 @@
 	const cols = $derived(E.flatMap((e) => e.columns.map((c) => ({ e, c }))));
 	const intoTier = (i: number) => i > 0 && cols[i - 1].e.tier !== cols[i].e.tier;
 	const waitingInto = (i: number) => (intoTier(i) ? cols[i].e.waiting.length : 0);
-	const heldInto = (i: number) => intoTier(i) && !!cols[i].e.entry.window && !cols[i].e.entry.window!.open;
 	/* the entry rows of the env whose first column is i-1 overflow the tile by this much: that connector is at least that + 8 */
 	const overflowAt = (i: number) => (i > 0 && cols[i - 1].c === cols[i - 1].e.columns[0] ? Math.max(0, (ow[cols[i - 1].e.tier] ?? 0) - tw + 8) : 0);
-	const gapMin = (i: number) => (i === 0 ? 0 : Math.ceil(Math.max(waitingInto(i) ? (pw[cols[i].e.tier] ?? 104) + 12 : heldInto(i) ? 56 : 24, overflowAt(i))));
+	const gapMin = (i: number) => (i === 0 ? 0 : Math.ceil(Math.max(waitingInto(i) ? (pw[cols[i].e.tier] ?? 104) + 12 : 24, overflowAt(i))));
 	let horizontal = $state(true);
 	/* the graph needs: every column + every connector at its minimum (the 1fr share only grows them equally once there is room) */
 	const need = $derived(tw ? cols.length * tw + cols.reduce((n, _, i) => n + gapMin(i), 0) : 0);
@@ -65,7 +65,7 @@
 			const p: Record<string, number> = {};
 			g.querySelectorAll<HTMLElement>('.wpill').forEach((n) => { p[n.dataset.tier ?? ''] = Math.ceil(n.offsetWidth); });
 			if (JSON.stringify(p) !== JSON.stringify(pw)) pw = p;
-			const t = Math.ceil(m + TILE_X);
+			const t = Math.max(TILE_MIN, Math.ceil(m + TILE_X));
 			if (t !== tw) tw = t;
 			if (JSON.stringify(o) !== JSON.stringify(ow)) ow = o;
 		});
@@ -120,6 +120,11 @@
 {/snippet}
 
 
+{#snippet entryOne(e: WhyEnv)}
+	<!-- r7: the phone's ONE drawing of the window, for every env alike: one muted line, the pause mark when closed -->
+	<div class="lec" data-entry-line data-tier={e.tier}><span class="le t-meta text-fg-subtle">{#if e.entry.closed}<StatusMark state="held" />{/if}<span class="le-full">{e.entry.line}</span><span class="le-short">{e.entry.l1.replace(' to new deploys', '')}{e.entry.l2 ? ` · ${e.entry.l2}` : ''}</span></span></div>
+{/snippet}
+
 {#snippet chipHead(e: WhyEnv)}
 	<div class="ch" data-env-name={e.tier}>
 		<a class="chiplink" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
@@ -154,7 +159,7 @@
 						{#each cols as { e, c }, i (c.key)}
 							{#if i > 0}
 								<div class="cn" style="grid-column: {track(i) - 1}; grid-row: {tileRow};" data-connector>
-									{#if waitingInto(i)}{@render waitingPill(i)}{:else if heldInto(i)}<span class="gate" role="img" aria-label="Closed to new deploys"><StatusMark state="held" /></span>{/if}
+									{#if waitingInto(i)}{@render waitingPill(i)}{/if}
 								</div>
 							{/if}
 							<div class="col" style="grid-column: {track(i)}; grid-row: {tileRow};" data-col={c.key}>{@render colTiles(e, c)}</div>
@@ -168,7 +173,8 @@
 							{#if e.waiting.length}
 								<!-- the connector INTO this env: sits between the previous env's block and this env's tag -->
 								<div class="lwait">
-									<button type="button" class="wrow44 t-ui-sm text-fg-muted tabular-nums" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length}>{e.waiting.length} waiting<ChevronDownOutline class="h-3 w-3 text-fg-subtle {open?.tier === e.tier && open.what === 'waiting' ? 'rotate-180' : ''}" aria-hidden="true" /></button>
+									<!-- r7: the desktop connector turned upright: a 1.5px line between the two envs with the same "N waiting" pill on it (44px tap row), never a select-like box -->
+									<button type="button" class="wrow44" aria-expanded={open?.tier === e.tier && open.what === 'waiting'} onclick={() => toggle(e.tier, 'waiting')} data-waiting={e.waiting.length}><span class="vpill t-ui-sm tabular-nums text-fg">{e.waiting.length} waiting</span></button>
 									{#if openEnv === e && open?.what === 'waiting'}{@render drawer(e)}{/if}
 								</div>
 							{/if}
@@ -180,12 +186,12 @@
 										<a class="chiplink" href={hrefOf(e.href)}><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /></a>
 										<a class="lw t-ui-sm text-fg" href={hrefOf(p.href)} data-tile-word><span class="mk" aria-hidden="true">{@render mark(p)}</span>{p.word.text}</a>
 									</div>
-									{#if e.entry.window}<span class="le t-meta text-fg-subtle" data-entry-line><span class="le-full">{e.entry.line}</span><span class="le-short">{e.entry.l1.replace(' to new deploys', '')}{e.entry.l2 ? ` · ${e.entry.l2}` : ''}</span></span>{/if}
+									{#if e.entry.window}{@render entryOne(e)}{/if}
 								</div>
 							{:else}
 							<section class="lenv" data-env={e.tier}>
 								{@render chipHead(e)}
-								{@render entryLine(e)}
+								{#if e.entry.window}{@render entryOne(e)}{/if}
 								{#each e.columns as c (c.key)}
 									{#if e.columns.length > 1}<span class="wave text-fg-muted">Wave {c.wave}</span>{/if}
 									<div class="grid2" data-col={c.key}>{@render colTiles(e, c)}</div>
@@ -202,7 +208,7 @@
 </div>
 
 {#snippet drawer(e: WhyEnv)}
-	<div class="dh"><Chip role="env" theme={envTheme(e.tier)} label={e.tier} /><span class="t-meta tabular-nums text-fg-muted">{e.waiting.length} waiting</span>{#if e.prev}<span class="from t-meta text-fg-subtle">From</span><Chip role="env" theme={envTheme(e.prev)} label={e.prev} />{/if}</div>
+	<div class="dh">{#if e.prev}<Chip role="env" theme={envTheme(e.prev)} label={e.prev} /><span class="text-fg-subtle" aria-hidden="true">→</span>{/if}<Chip role="env" theme={envTheme(e.tier)} label={e.tier} /><span class="t-meta tabular-nums text-fg-muted">{e.waiting.length} waiting</span></div>
 	{#if open?.what === 'waiting'}
 		<!-- on demand: apps on a newer build in the previous env, what holds each here; capped (FILM-BAR 5c) -->
 		<ul class="drawer m-0 list-none p-0" data-waiting-list>
@@ -261,7 +267,6 @@
 	/* "N waiting" ON the connector into an env: the env-strip pill (radius 6, a neutral hairline, surface fill, neutral ink), the disclosure button */
 	.wpill { position: absolute; z-index: 1; top: 40px; left: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-surface); white-space: nowrap; }
 	.wpill:hover, .wpill[aria-expanded='true'] { background: var(--k-hover); }
-	.gate { position: absolute; z-index: 1; top: 40px; left: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--k-held-line); border-radius: 9999px; background: var(--k-surface); }
 	/* the drawers under the canvas: the card's own rows (44px) */
 	.dh { display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; border-top: 1px solid var(--k-line-subtle); }
 	.drawer { padding: 4px 16px 12px; }
@@ -275,9 +280,13 @@
 	.lone.bad { background: color-mix(in oklab, var(--k-danger-tint) 28%, var(--k-ground)); padding: 0 8px; }
 	.lone1 { display: flex; align-items: center; gap: 12px; min-height: 44px; min-width: 0; }
 	.lw { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; }
-	.le { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: -8px 0 8px; }
+	.lec { container-type: inline-size; min-width: 0; }
+	.lone .lec { margin: -8px 0 8px; }
+	.le { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; }
+	.le > span { overflow: hidden; text-overflow: ellipsis; }
+	.le :global(svg) { flex: none; }
 	.le-short { display: none; }
-	@container (max-width: 270px) { .le-full { display: none; } .le-short { display: inline; } }
+	@container (max-width: 300px) { .le-full { display: none; } .le-short { display: inline; } }
 	.list { display: flex; flex-direction: column; gap: 24px; }
 	.lenv { display: flex; flex-direction: column; gap: 8px; }
 	.lwait { margin: -8px 0; }
@@ -288,7 +297,10 @@
 	.list .mk, .list .mk > :global(*) { transform: none; width: 16px; height: 16px; }
 	.list .nm { font-size: 14px; line-height: 20px; }
 	.list .l2 { font-size: 12px; line-height: 16px; margin-top: 0; }
-	.wrow44 { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-surface); }
+	.wrow44 { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0; background: none; }
+	.wrow44::before { content: ''; position: absolute; left: 16px; top: -8px; bottom: -8px; width: 1.5px; background: var(--k-line-strong); }
+	.vpill { position: relative; display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-surface); white-space: nowrap; }
+	.wrow44:hover .vpill, .wrow44[aria-expanded='true'] .vpill { background: var(--k-hover); }
 	.lenv .drawer, .lwait .drawer { padding-left: 0; padding-right: 0; }
 	.lenv .dh, .lwait .dh { padding-left: 0; padding-right: 0; }
 </style>

@@ -1,4 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { install as autoRollback } from '../../../demo/auto-rollback-fixtures';
+import { install as filmApp } from '../../../demo/film-app-fixtures';
+import { install as stress } from '../../../demo/stress-fleet-fixtures';
+import { respond } from '../../../demo/respond';
+import { resetDemoState } from '../../../demo/state';
+import { installLiveSource, type FleetSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import type { NetworkSchedules } from '$lib/api/schedules';
 import { whyEnvs, columnOf, placeWord, rollupOf, LOOK_CAP } from './why-model';
 import { environmentsPipeline } from './pipeline';
 import { stageSummaries } from './stage-model';
@@ -61,14 +68,12 @@ describe('whyEnvs: the environment as an object', () => {
 				expect(e.counts.attn).toBeLessThanOrEqual(e.counts.needLook);
 			}
 		});
-		it(`${hs}: a waiting app with no cause reads Held with the pause mark exactly when the window is closed`, () => {
-			for (const e of E) for (const x of e.waiting) if (e.entry.closed && !x.cause) throw new Error('closed window, no cause');
-			for (const e of E) if (e.entry.closed) for (const x of e.waiting) expect(x.cause).toBeTruthy();
-		});
-		it(`${hs}: waiting never lists an app that is already deploying or checking here; closed window + no adverse state reads Held`, () => {
+		it(`${hs}: the window is never a waiting row's cause (r7): a row held only by the window reads Next in line; approval reads Needs approval`, () => {
 			for (const e of E) for (const x of e.waiting) {
 				expect(x.cause ?? '').not.toMatch(/^(Deploying|Checking)/);
-				if (e.entry.closed && !x.rolledBack && x.mark !== 'failed') expect(x.cause).toBe('Held');
+				expect(x.cause ?? '').not.toMatch(/Business Hours|window/i);
+				expect(x.cause).not.toBe('Held');
+				expect(x.cause ?? '').not.toMatch(/^Waiting/);
 			}
 		});
 		it(`${hs}: the connector's count is the list length`, () => {
@@ -92,7 +97,8 @@ describe('whyEnvs: the environment as an object', () => {
 		});
 		it(`${hs}: every tile has ONE word: a count and a product state word, never "in progress"`, () => {
 			for (const e of E) for (const p of e.places) {
-				expect(p.word.text).toMatch(/^(Healthy|Rolled back|\d+ (failing|failed|held|rolled back|deploying|checking|paused|stuck|waiting|healthy))$/);
+				expect(p.word.text).toMatch(/^(Healthy|Rolled back|Needs approval|\d+ (failing|failed|held|rolled back|deploying|checking|paused|stuck|need approval|healthy))$/);
+				expect(p.word.text).not.toMatch(/waiting/);
 				expect(p.word.text).not.toMatch(/in progress/i);
 			}
 		});
@@ -139,18 +145,58 @@ describe('rollupOf: the rollup names exactly the places whose tiles are person-n
 			const want = E.flatMap((e) => e.columns.flatMap((c) => c.lookAll.filter((p) => p.person > 0).map((p) => p.label)));
 			const r = rollupOf(E);
 			expect(r.places).toEqual(want);
-			if (!want.length) expect(r.text).toMatch(/^(Nothing needs a look|Every place healthy)$/);
-			else if (want.length <= 3) expect(r.text).toBe(`Needs a look: ${want.join(', ')}`);
-			else expect(r.text).toBe(`${want.length} places need a look`);
+			if (!want.length) expect(r.text).toMatch(/^(No place needs a look|Every place healthy)$/);
+			else expect(r.text).toBe(want.length === 1 ? '1 place needs a look' : `${want.length} places need a look`);
 			/* a place held only by the window is never named */
 			for (const e of E) for (const p of e.places) if (p.person === 0) expect(r.places.filter((x) => x === p.label).length).toBeLessThanOrEqual(want.filter((x) => x === p.label).length);
 		});
 	}
 	const L = (key: string, look: string, causeKind: string | null = null) => ({ app: key + look + causeKind, key, look, word: '', href: '/x', causeKind }) as never;
-	it('a place held only for approval says the approval word with the approval mark; any other hold says N held with the pause mark', () => {
-		expect(placeWord([L('approval', 'held'), L('approval', 'held')])).toMatchObject({ text: '2 waiting', mark: 'approval' });
-		expect(placeWord([L('held', 'held', 'schedule'), L('held', 'held', 'schedule')])).toMatchObject({ text: '2 held', mark: 'held' });
+	it('a place held only for approval says Needs approval with the approval mark; any other rule hold says N held with the pause mark', () => {
+		expect(placeWord([L('approval', 'held')])).toMatchObject({ text: 'Needs approval', mark: 'approval' });
+		expect(placeWord([L('approval', 'held'), L('approval', 'held')])).toMatchObject({ text: '2 need approval', mark: 'approval' });
 		expect(placeWord([L('held', 'held', 'dependency')])).toMatchObject({ text: '1 held', mark: 'held' });
 		expect(placeWord([L('approval', 'held'), L('held', 'held', 'schedule')])).toMatchObject({ text: '2 held', mark: 'held' });
 	});
+});
+
+/* r7 (coordinator's binding decision): "held" means ONE thing, a hold a person must clear. The window is drawn only on the window line, so the tiles'
+   held counts are rule holds only and every tile showing held / failing / rolled back is a place the rollup counts: tiles and rollup agree, on the
+   demo estate (MOCK_FIXTURES=auto-rollback,film-app) and the stress estate (stress-fleet, 200 services). */
+
+describe('tiles and rollup agree on held (demo and stress estates)', () => {
+	afterEach(() => { installLiveSource(null); stress(false); filmApp(false); autoRollback(false); });
+	/* the page's own read: FleetGate's live source from the mock API (rollouts, environments, dependencies, and the schedules join that makes a closed window read as a window) */
+	const live = () => {
+		resetDemoState('incident');
+		const get = (u: string) => JSON.parse(respond('GET', u).body ?? '{}');
+		const b = get('/api/rollouts');
+		installLiveSource({ rollouts: b.rollouts.items, environments: b.environments.items, rolloutDependencies: b.rolloutDependencies ?? null, kustomizations: [], kruiseRollouts: [], changes: [], changesState: 'ok', healthChecks: null, github: { configured: true, connected: true, login: 'demo' }, me: 'demo', now: new Date(), schedules: new Map<string, NetworkSchedules>([['', get('/api/schedules?namespace=all')]]) } as unknown as FleetSource);
+	};
+	const estates: [string, () => void][] = [['demo', () => { autoRollback(true); filmApp(true); live(); }], ['stress', () => { stress(true); live(); }]];
+	for (const [name, on] of estates) for (const hs of ['incident', 'calm'] as const) {
+		it(`${name} / ${hs}: tile held counts sum to the env's held, every person-needed tile is in the rollup, no window-only hold is counted`, () => {
+			on();
+			const E = whyEnvs(hs);
+			/* the estate is really installed: stress runs 200 services */
+			if (name === 'stress') expect(Math.max(...E.map((e) => e.total))).toBeGreaterThan(150);
+			const r = rollupOf(E);
+			let tilesNeedingPerson = 0;
+			for (const e of E) {
+				const all = e.columns.flatMap((c) => c.lookAll);
+				/* the tiles' held counts sum to the env's held (entry and counts) */
+				expect(all.reduce((n, p) => n + p.parts.held, 0)).toBe(e.entry.held);
+				expect(e.counts.held).toBe(e.entry.held);
+				for (const p of all) {
+					const adverse = p.parts.held + p.parts.failing + p.parts.rolledBack;
+					/* a tile that draws held / failing / rolled back is a place a person must act on, and vice versa */
+					expect(adverse > 0, `${p.key}`).toBe(p.person > 0);
+					if (adverse) tilesNeedingPerson += 1;
+				}
+				/* the window is never a hold on a tile: no tile word reads held when its only holds are the window */
+				for (const p of e.places) if (p.word.text.endsWith('held')) expect(p.parts.held).toBeGreaterThan(0);
+			}
+			expect(r.places.length).toBe(tilesNeedingPerson);
+		}, 60000);
+	}
 });
