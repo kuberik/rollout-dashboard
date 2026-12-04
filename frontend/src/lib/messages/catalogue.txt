@@ -149,7 +149,8 @@ lib/components/Banner.svelte	code	… text-gray-900
 lib/components/Banner.svelte	code	… text-white
 lib/components/Banner.svelte	aria-label	replaced by
 lib/components/BannerRecord.svelte	aria-label	…, budget …
-lib/components/BannerRecord.svelte	text	· budget …
+lib/components/BannerRecord.svelte	text	&nbsp;· budget …
+lib/components/BannerRecord.svelte	text	rolled back … to
 lib/components/BlockedRow.svelte	code	: ''}… — …${holdLabel ?
 lib/components/BlockedRow.svelte	code	… failed
 lib/components/BlockedRow.svelte	code	… release… waiting
@@ -485,12 +486,13 @@ lib/components/EventsCard.svelte	text	… event …
 lib/components/EventsCard.svelte	text	… Nothing since the deploy started · … … No recent events …
 lib/components/EventsCard.svelte	text	All events ›
 lib/components/EventsCard.svelte	title	Recent events
+lib/components/FailurePanel.svelte	code	…, so it was not rolled back automatically
 lib/components/FailurePanel.svelte	code	` recovered
 lib/components/FailurePanel.svelte	text	+ … more
 lib/components/FailurePanel.svelte	code	A health check
 lib/components/FailurePanel.svelte	code	A rollback would break a consumer
 lib/components/FailurePanel.svelte	code	An error occurred during deployment.
-lib/components/FailurePanel.svelte	code	From the last deploy · no check selects this rollout now
+lib/components/FailurePanel.svelte	code	From the last deploy; no check selects this rollout now
 lib/components/FailurePanel.svelte	code	not rolled back
 lib/components/FailurePanel.svelte	code	Open …
 lib/components/FailurePanel.svelte	code	Open logs
@@ -1655,6 +1657,7 @@ lib/view-models/banner-anatomy.ts	code	Unblocks the most
 lib/view-models/banner-anatomy.ts	code	Waiting for approval
 lib/view-models/banner-anatomy.ts	code	Waiting for promotion
 lib/view-models/banner-anatomy.ts	code	Warning check failed
+lib/view-models/banner-record.ts	code	health check
 lib/view-models/banner.ts	code	… … in …${place ?
 lib/view-models/blocking-story.ts	code	— it is on
 lib/view-models/blocking-story.ts	code	, not 1
