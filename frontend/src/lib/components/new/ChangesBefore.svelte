@@ -12,7 +12,7 @@
 	 * References: StatementBanner via FailureBanner (change line), SectionHeader(icon, rollup), AttentionBand/Card, RepoGrid/RepoCard/RepoCells, StrandRow(dense) for At rest, Card.
 	 * All composition lives in changes-page.ts (unit-tested); this file draws. Anchor ids: #attention, #your-changes, #at-rest, #team.
 	 */
-	import { InboxOutline, CodeBranchOutline, UsersGroupOutline } from 'flowbite-svelte-icons';
+	import { InboxOutline, CodeBranchOutline, GridOutline } from 'flowbite-svelte-icons';
 	import { pageTitle } from '$lib/page-title';
 	import FailureBanner from './FailureBanner.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
@@ -24,7 +24,6 @@
 	import ChangesPlumb from './ChangesPlumbBefore.svelte';
 	import ChangesWhy from './ChangesWhy.svelte';
 	import ChangesTeamList from './ChangesTeamList.svelte';
-	import ChangesTeamPeople from './ChangesTeamPeople.svelte';
 	import ChangesTeamRows from './ChangesTeamRows.svelte';
 	import { approvalTarget, truthAttrs } from './data';
 	import { changesPage } from './changes-page';
@@ -53,11 +52,14 @@
 	   Removal behind the opt: the Attention cards and the Team repo-card grid (needs Luka's OK). */
 	const why = $derived(page.url.searchParams.get('opt') === 'why');
 	const b = $derived(P.banner);
-	/* Luka 2026-12-04: ?opt=before is the base; the Team repo cards are replaced by one of three options (no cards):
-	   team-list = one "Changes" list with a Mine / Team / All scope in the search bar (no Team section);
-	   team-people = Your changes as is + Team as a people strip that filters the team list;
-	   team-rows = Your changes as is + Team as one-line app rows (Apps f3 row style). */
-	const teamOpt = $derived(((o) => (o === 'team-list' || o === 'team-people' || o === 'team-rows' ? o : null))(page.url.searchParams.get('opt')));
+	/* Luka 2026-12-04: ?opt=before is the base; the old repo cards of other people's changes are replaced by one of three options (no cards,
+	   and no "Team" / "Others" wording anywhere, Luka 13:22):
+	   all     = Your changes as is, then ONE "Changes" list of everyone's changes with the same query search (author:me is a query);
+	   by-app  = Your changes as is, then compact one-line app rows with the env pill strip (Apps f3 row style);
+	   merged  = one list for everyone, the viewer's own changes pinned first and marked with the avatar; no Your changes section.
+	   Old ids stay as aliases (team-list/scope -> all, team-rows/apps -> by-app, team-people/people -> all: the people strip was dropped). */
+	const OPT_ALIAS: Record<string, 'all' | 'by-app' | 'merged'> = { all: 'all', 'by-app': 'by-app', merged: 'merged', 'team-list': 'all', scope: 'all', 'team-people': 'all', people: 'all', 'team-rows': 'by-app', apps: 'by-app' };
+	const teamOpt = $derived(OPT_ALIAS[page.url.searchParams.get('opt') ?? ''] ?? null);
 </script>
 
 <svelte:head><title>{pageTitle('Changes')}</title></svelte:head>
@@ -88,8 +90,8 @@
 			</section>
 		{/if}
 
-		{#if teamOpt === 'team-list'}
-			<ChangesTeamList state={hs} />
+		{#if teamOpt === 'merged'}
+			<ChangesTeamList state={hs} merged />
 		{:else}
 		<section id="your-changes" data-section="mine">
 			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
@@ -118,13 +120,13 @@
 
 		{/if}
 
-		{#if teamOpt === 'team-people'}
-			<ChangesTeamPeople state={hs} />
-		{:else if teamOpt === 'team-rows'}
+		{#if teamOpt === 'all'}
+			<ChangesTeamList state={hs} />
+		{:else if teamOpt === 'by-app'}
 			<ChangesTeamRows state={hs} />
 		{:else if P.team.length && !why && !teamOpt}
 			<section id="team" data-section="team">
-				<SectionHeader title="Team" icon={UsersGroupOutline} rollup={P.teamRollup} />
+				<SectionHeader title="Repositories" icon={GridOutline} rollup={P.teamRollup} />
 				<RepoGrid team>
 					{#each P.team as r (r.repo)}<RepoCard model={r.card} href={r.href} team />{/each}
 				</RepoGrid>

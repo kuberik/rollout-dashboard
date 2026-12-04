@@ -162,7 +162,7 @@
 	{#if fig}
 		<div class="min-w-0">
 			<div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5" data-lead={fig.kind}>
-				<span class="ac-fig whitespace-nowrap font-semibold tabular-nums tracking-[-0.025em] {model.recovered ? 'text-fg-muted' : 'text-fg'} {lead ? 'ac-fig--lead' : ''}" data-recovered={model.recovered || undefined}>{fig.value}{#if fig.unit}<small class="ml-0.5 whitespace-pre font-normal tracking-normal text-fg-muted {lead ? 'text-lg' : 'text-base'}">{fig.unit.startsWith('of ') ? ' ' : ''}{fig.unit}</small>{/if}{#if model.recovered && !ratio}<small class="ml-1.5 whitespace-pre font-normal tracking-normal text-fg-muted {lead ? 'text-lg' : 'text-base'}" data-at-failure>at failure</small>{/if}</span>
+				<span class="ac-fig whitespace-nowrap font-semibold tabular-nums {model.recovered ? 'text-fg-muted' : 'text-fg'} {lead ? 'ac-fig--lead' : ''}" data-recovered={model.recovered || undefined}>{fig.value}{#if fig.unit}<small class="ml-0.5 whitespace-pre ac-unit font-normal tracking-normal text-fg-muted">{fig.unit.startsWith('of ') ? ' ' : ''}{fig.unit}</small>{/if}{#if model.recovered && !ratio}<small class="ml-1.5 whitespace-pre ac-unit font-normal tracking-normal text-fg-muted" data-at-failure>at failure</small>{/if}</span>
 				<span class="t-body min-w-0 text-fg-muted [overflow-wrap:anywhere]">{fig.label}</span>
 			</div>
 			{#if meter}
@@ -282,14 +282,13 @@
 	}
 	.ac-row--stack .ac-r { grid-template-columns: 16px minmax(0, 1fr); }
 	.ac-row--stack .ac-act { grid-column: 2 / -1; justify-content: flex-end; }
-	.ac-fig { font-size: 32px; line-height: 40px; }
-	.ac-fig--lead { font-size: 40px; line-height: 48px; }
-	.ac-title { font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -0.012em; }
-	.ac-app { font-size: 21px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+	.ac-fig { font-size: 14px; line-height: 20px; } /* no-large-text rule (2026-12-04): the figure is 14/600 at most */
+	.ac-fig--lead { font-size: 14px; line-height: 20px; }
+	.ac-unit { font-size: 14px; }
+	.ac-title { font-size: 14px; line-height: 20px; font-weight: 600; } /* no-large-text rule: card content tops out at 14/600 */
+	.ac-app { font-size: 14px; line-height: 20px; font-weight: 600; }
 	@media (max-width: 639px) {
-		.ac-title { font-size: 17px; line-height: 24px; } .ac-app { font-size: 18px; line-height: 24px; }
-		.ac-fig, .ac-fig--lead { font-size: 32px; line-height: 36px; }
-		.ac-act { width: 100%; }
+				.ac-act { width: 100%; }
 		.ac-act :global(.btn) { flex: 1; height: 44px; }
 	}
 </style>
