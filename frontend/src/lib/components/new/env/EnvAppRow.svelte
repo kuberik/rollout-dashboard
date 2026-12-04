@@ -18,9 +18,15 @@
 	import { href as hrefOf } from '$lib/paths';
 	import { MARK_OF, type AppLine } from './pipeline';
 	import HoldKindMark from '../HoldKindMark.svelte';
+	import NodeMark from '$lib/components/NodeMark.svelte';
+	import { waveOptOf } from '$lib/view-models/wave-mark';
+	import { page } from '$app/state';
 
 	let { line, quiet = false, sites = false }: { line: AppLine; /** the section or group header already says the state ("Failing", "Held by Business hours"): the row drops its word, the mark keeps it */ quiet?: boolean; /** draw prod's regions (the environment page) */ sites?: boolean } = $props();
 	const INK: Record<AppLine['look'], string> = { failing: 'text-fg', held: 'text-fg', moving: 'text-fg-muted', healthy: 'text-fg-subtle' };
+	/** ?opt=wavemark | wavedots | wavebar (Luka 2026-12-04): prod's regions as ONE object. The row's own mark already is the worst place, so
+	 *  wavemark adds only the true count ("1 of 3"); wavedots caps the dots at 5 then +N; wavebar draws the one bar. */
+	const waveOpt = $derived(waveOptOf(page?.url?.searchParams));
 	const ink = $derived(line.key === 'rolledBack' ? 'text-fg' : line.look === 'failing' && line.recovered ? 'text-fg-muted' : INK[line.look]);
 </script>
 
@@ -35,9 +41,18 @@
 		<span class="ear-word t-ui-sm {ink}" class:ear-blank={quiet} data-word data-hold-kind={!quiet && line.cause && line.causeKind ? line.causeKind : undefined}>{#if !quiet && line.cause && line.causeKind}<HoldKindMark kind={line.causeKind} />{/if}{quiet ? '' : (line.cause ?? line.word)}</span>
 		<span class="ear-ver t-code-sm text-fg-subtle" class:ear-blank={!line.version}>{line.version ?? ''}</span>
 		{#if sites && line.sites.length}
+			{#if waveOpt && line.sites.length > 1}
+				<span class="ear-sites" data-sites data-wave-opt={waveOpt} title={line.sites.map((s) => `${s.label}: ${s.key === 'rest' ? 'Deployed' : s.key}`).join('\n')}>
+					{#if waveOpt === 'wavemark'}<!-- the count is of the ROW's own state (its mark and word, 16px left): places whose key is the row's key -->
+					{@const k = line.sites.filter((s) => s.key === line.key).length}
+					{#if k < line.sites.length}<span class="t-card-rollup tabular-nums text-fg-subtle" data-node-count>{k} of {line.sites.length}</span>{/if}
+					{:else}<NodeMark sites={line.sites.map((s) => ({ key: s.label, name: s.label, state: s.state, recovered: s.recovered }))} opt={waveOpt} label={line.app} />{/if}
+				</span>
+			{:else}
 			<span class="ear-sites" data-sites>
 				{#each line.sites as s (s.label)}<span class="ear-site" title="{s.label}: {s.key === 'rest' ? 'Deployed' : s.key}" aria-label={s.label}><SiteMark state={s.state} recovered={s.recovered} /></span>{/each}
 			</span>
+			{/if}
 		{/if}
 	</a>
 </li>

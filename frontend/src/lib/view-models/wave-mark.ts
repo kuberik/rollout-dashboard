@@ -139,7 +139,8 @@ export type NodeMark = {
 	/** sites in the shown kind */
 	count: number;
 	total: number;
-	/** "1 of 3": `count` of `total` sites are in the shown state. Empty for a one-site node (the mark says it all). */
+	/** "1 of 3": `count` of `total` sites are in the shown state. Empty when every site shares it (one site, or "Deployed" everywhere): the mark
+	 *  alone is then the whole truth, and a calm "12 of 12" would be noise on every resting row. */
 	countText: string;
 	/** the widest the count can be ("3 of 3"), reserved so a count change moves nothing */
 	countSlot: string;
@@ -159,7 +160,7 @@ export function nodeMark(sites: readonly { state: MarkSiteState; recovered?: boo
 		kind,
 		count,
 		total,
-		countText: total > 1 ? `${count} of ${total}` : '',
+		countText: total > 1 && count < total ? `${count} of ${total}` : '',
 		countSlot: total > 1 ? `${total} of ${total}` : ''
 	};
 }

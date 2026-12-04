@@ -47,7 +47,7 @@ describe('the count states a true fact', () => {
 		expect(nodeMark(s('deploying', 'checking', 'done'))!.countText).toBe('1 of 3');
 		expect(nodeMark(s('held', 'held', 'done'))!.countText).toBe('2 of 3');
 		expect(nodeMark(s('failed', 'deploying', 'checking', 'held', 'done', 'done'))!.countText).toBe('1 of 6');
-		expect(nodeMark(s('done', 'done'))!.countText).toBe('2 of 2');
+		expect(nodeMark(s('done', 'done'))!.countText).toBe('');
 	});
 	it('approvals fold into held, as the mark does (both draw the pause bars)', () => {
 		const m = nodeMark(s('approval', 'held', 'done'))!;
@@ -63,10 +63,10 @@ describe('the count states a true fact', () => {
 			const k = sites.filter((x) => nodeMark([x])!.kind === m.kind).length;
 			expect(m.count).toBe(k);
 			expect(m.total).toBe(n);
-			expect(m.countText).toBe(n > 1 ? `${k} of ${n}` : '');
+			expect(m.countText).toBe(k < n ? `${k} of ${n}` : '');
 		}
 	});
-	it('one site prints no count; the slot reserves the widest count', () => {
+	it('one site, or every site in one state, prints no count; the slot reserves the widest count', () => {
 		expect(nodeMark(s('deploying'))!.countText).toBe('');
 		expect(nodeMark(s('done', 'done', 'done', 'done', 'done', 'done', 'done', 'done', 'done', 'done', 'done', 'done'))!.countSlot).toBe('12 of 12');
 	});

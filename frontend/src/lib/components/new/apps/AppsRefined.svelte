@@ -308,6 +308,8 @@
 	/* the strip: the product's film strip (pills, 16 between them, the place doing something raised), its word hidden: the row says it */
 	.ar-strip { position: relative; z-index: 1; min-width: 0; }
 	.ar-strip :global(.env-word), .ar-strip :global(.env-word-slot) { display: none; }
+	/* ?opt=wavemark: the strip drops its words, so the node's count ("1 of 3") rides beside its one mark, as on a phone */
+	.ar-strip :global(.env-count-phone) { display: inline; }
 	.ar-strip :global(.env-row.env-row) { justify-content: flex-start; --env-gap: 16px; column-gap: 16px; flex-wrap: nowrap; }
 	.ar-strip :global(.env-cell--flow + .env-cell--flow::before) { display: block; background-color: var(--k-line-strong); }
 	:global(html) .ar-strip :global(.env-row .env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'], svg[data-kinds*='paused'], svg[data-kinds*='rolledBack'])) {
