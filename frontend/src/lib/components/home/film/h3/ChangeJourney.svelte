@@ -17,14 +17,14 @@
 	import { displayTimeZone } from '$lib/timezone.svelte';
 	import type { HomeState } from '$lib/components/new/data';
 	import type { HomeFilm } from '../home-film';
+	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import { collectJourney, clockOf } from './journey';
 	let { hs, F }: { hs: HomeState; F: HomeFilm } = $props();
-	void F; /* kept for the h3 composition's one prop shape; the journey reads the viewer's own changes */
 	const J = $derived(collectJourney(hs));
 </script>
 
 <Card icon={CodeBranchOutline} title="Latest change" padded={false} id="change-journey">
-	{#snippet rollup()}<span class="t-meta text-fg-subtle">{J ? J.app : 'None yet'}</span>{/snippet}
+	{#snippet rollup()}<span class="t-meta text-fg-subtle">{#if J}{J.app}{:else if F.loading}<SkeletonBar width="w-16" height="h-3" inline />{:else}None yet{/if}</span>{/snippet}
 	{#if J}
 		<div class="cj tap-zone" data-change-journey>
 			<div class="cj-head">
@@ -42,6 +42,8 @@
 				{/each}
 			</ol>
 		</div>
+	{:else if F.loading}
+		<p class="cj-calm cj-sk" aria-hidden="true" data-cj-loading><SkeletonBar width="w-4" height="h-4" /><SkeletonBar width="w-48" height="h-3.5" /></p>
 	{:else}
 		<p class="cj-calm"><FilmMark mark="notreached" /><span>No change of yours yet</span></p>
 	{/if}
@@ -53,6 +55,7 @@
 	.cj-title { min-width: 0; font-size: 14px; font-weight: 500; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.cj-ref { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; color: var(--k-fg-subtle); white-space: nowrap; }
 	.cj-calm { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); }
+	.cj-sk { min-height: 114px; }
 	.cj-track { display: flex; align-items: flex-start; justify-content: flex-start; margin: 0; padding: 0; list-style: none; }
 	.cj-stop { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: none; }
 	.cj-at { font-size: 12px; font-weight: 500; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; min-height: 16px; padding-left: 2px; }

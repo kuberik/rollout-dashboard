@@ -15,15 +15,19 @@
 	import type { HomeState } from '$lib/components/new/data';
 	import FilmMark from '../FilmMark.svelte';
 	import type { HomeFilm } from '../home-film';
+	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
+	import { schedulesLoading } from '../loading';
 	import Countdown from './Countdown.svelte';
 	import { collectUpNext } from './up-next';
 	let { hs, F, cap = 4 }: { hs: HomeState; F: HomeFilm; cap?: number } = $props();
 	const U = $derived(collectUpNext(hs, F, cap));
+	/* the schedules (windows) arrive after the fleet: until then no count, no "Nothing scheduled" */
+	const loading = $derived(schedulesLoading());
 	const total = $derived(U.rows.length + U.more);
 </script>
 
 <Card icon={ClockOutline} title="Up next" padded={false} id="up-next">
-	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{total ? `${total} coming` : 'Nothing scheduled'}</span>{/snippet}
+	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if loading}<SkeletonBar width="w-20" height="h-3" inline />{:else}{total ? `${total} coming` : 'Nothing scheduled'}{/if}</span>{/snippet}
 	{#if U.rows.length}
 		<ul class="m-0 list-none p-0" data-up-next>
 			{#each U.rows as r (r.key)}
@@ -37,7 +41,9 @@
 				</li>
 			{/each}
 		</ul>
-		{#if U.more}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{:else if U.rows.length < cap}<p class="un-end t-meta" data-up-next-end>Nothing else scheduled</p>{/if}
+		{#if U.more}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{:else if !loading && U.rows.length < cap}<p class="un-end t-meta" data-up-next-end>Nothing else scheduled</p>{/if}
+	{:else if loading}
+		<ul class="m-0 list-none p-0" aria-hidden="true" data-up-next-loading><li class="un-sk"><SkeletonBar width="w-4" height="h-4" /><SkeletonBar width="w-48" height="h-3.5" /></li></ul>
 	{:else}
 		<p class="un-end t-meta" data-up-next-end>Nothing scheduled</p>
 	{/if}
@@ -45,6 +51,7 @@
 
 <style>
 	.un { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, auto) auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; height: 48px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); }
+	.un-sk { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; }
 	.un:first-child { border-top: 0; }
 	.un:hover { background: var(--k-hover); }
 	.un-app { font-size: 14px; font-weight: 500; color: var(--k-fg); overflow-wrap: anywhere; }

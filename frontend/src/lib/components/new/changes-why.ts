@@ -15,6 +15,7 @@ import { failedWord } from './state-words';
 import { inScope } from './derivation-scope';
 import { classifyChanges, type PChange } from './changes-page';
 import { heldCauseOf } from './home-page';
+import { isInFlight } from './in-flight';
 
 import { STOPS, plumbOf, type PlumbKeep, type PlumbLanded } from './changes-plumb';
 import type { Svc } from './change/service-spread';
@@ -143,7 +144,7 @@ const stopsOf = (rows: WhyRow[]): WhyStop[] =>
 	STOPS.map((col) => ({ col, rows: rows.filter((r) => r.col === col).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since) }));
 const countsOf = (rows: WhyRow[]): WhyCounts => ({
 	/* an ask is "to approve", never "in flight" (Home: Needs you "1 to approve"); r5 (AD r4 D5): a resting change is "at rest", never "in flight" */
-	flying: rows.filter((r) => !r.ask && !r.rest).length,
+	flying: rows.filter(isInFlight).length,
 	rest: rows.filter((r) => !r.ask && r.rest).length,
 	toApprove: new Set(rows.filter((r) => r.askKey).map((r) => r.askKey)).size,
 	stopped: rows.filter((r) => STOPPED.has(r.state)).length,
