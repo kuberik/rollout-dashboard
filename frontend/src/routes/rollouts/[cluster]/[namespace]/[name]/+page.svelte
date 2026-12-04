@@ -3372,7 +3372,7 @@
 					title={readyBanner?.title ?? 'Deploy refused'}
 					line={readyShown ? readyLine(readyShown) : undefined}
 					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact).filter((r) => !(v2Ready && (r.key === 'Since' || r.key === 'Controller'))) /* AD r3 M1: Details adds only new facts (the age is a token) and ONE next step */ : undefined}
-					record={readyShown && v2Ready ? { facts: readyRows(readyShown, formatTimeAgoCompact).filter((r) => r.key === 'next' || r.key === 'object').map((r) => ({ label: r.name, value: (r.text ?? '').replace(/\.$/, '') })), link: { label: 'Open logs', href: rolloutPath(cluster, namespace, name, 'logs') } } : undefined /* AD r5: words, not the reason code; one link out (the action copies, it does not navigate) */}
+					record={readyShown && v2Ready ? { notes: ((rows) => { const next = rows.find((r) => r.key === 'next')?.text?.replace(/\.$/, '').replace(/ to continue$/, ''); const obj = rows.find((r) => r.key === 'object')?.text; return next ? [obj ? `${next} in ${obj}` : next] : obj ? [obj] : []; })(readyRows(readyShown, formatTimeAgoCompact)), link: { label: 'Open logs', href: rolloutPath(cluster, namespace, name, 'logs') } } : undefined /* Luka 18:34: one sentence, never label: value; one link out */}
 					secondary={copyFieldAct}
 					anatomy={v2Ready}
 					dataTour="ready-banner"
