@@ -246,7 +246,7 @@
 						{#if facts.length > 0}
 							<dl class="bn-facts" data-banner-facts>
 								{#each facts as f (f.label)}
-									<div class="bn-fact" class:bn-fact--phone-off={f.phoneOff || (f.label === 'Check' && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24))} title={f.more ? f.label : undefined}>
+									<div class="bn-fact" class:bn-fact--phone-off={f.phoneOff || (f.label === 'Check' && hasDetails && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24))} title={f.more ? f.label : undefined}>
 										<dt class="sr-only">{f.label}</dt>
 										<dd class="bn-fv" class:bn-fv--wrap={f.values.some((v) => v.as === 'people') || f.values.filter((v) => v.as === 'env').length > 1}>
 											{#each f.values as v, vi (vi)}
