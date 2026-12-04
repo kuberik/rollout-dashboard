@@ -19,6 +19,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { respond, type MockResult } from './src/lib/demo/respond';
+import { deliveryStatsFromBody } from './src/lib/demo/delivery-stats';
+import { demoClockSnapshot } from './src/lib/demo/state';
+import { bypassSchedule } from './src/lib/demo/bypass-demo';
 import { staleMockMode } from './src/lib/demo/cluster-errors-mock';
 import {
 	homeScenarioFixture,
@@ -98,6 +101,13 @@ export async function mockApiPlugin(): Promise<Plugin> {
 	/** `MOCK_FIXTURES=film-app` adds checkout-web: the landing film's calm App page (every place healthy on 4.45.0, 4.46.0 deployed nowhere yet; film-app-fixtures.ts). */
 	if (fixtureFlags.includes('film-app')) {
 		(await import('./src/lib/demo/film-app-fixtures')).install();
+		resetDemoState();
+	}
+	/** `MOCK_FIXTURES=stress` (home h3): about 200 more apps and about 1,000 deploys today for Home at fleet size (stress-fixtures.ts). Name it AFTER auto-rollback and film-app, whose registered GitHub apps it adds to. Its deploy windows are served by the schedules overlay in `handle` below. */
+	let stress: typeof import('./src/lib/demo/stress-fixtures') | null = null;
+	if (fixtureFlags.includes('stress')) {
+		stress = await import('./src/lib/demo/stress-fixtures');
+		stress.install(true);
 		resetDemoState();
 	}
 	/** `MOCK_FIXTURES=home-asks-3` / `home-asks-6` (exp/home-h2) add apps so Home's "Needs you" holds exactly 3 / 6 asks (the base mock has 1): the viewer's own failing and recovered changes plus approvals they can give (home-asks-fixtures.ts). Name them AFTER auto-rollback and film-app, whose registered apps they add to. */
@@ -222,6 +232,29 @@ export async function mockApiPlugin(): Promise<Plugin> {
 					fail: !!process.env.MOCK_FAIL,
 					body
 				});
+
+				/* home h3 overlays (dev mock only, additive): the delivery stats route, and the cluster schedules the bulk /api/schedules lacks */
+				const path = String(req.url).split('?')[0].replace(/^\/api\/clusters\/[^/]+/, '/api');
+				if (req.method === 'GET' && path === '/api/stats/delivery') {
+					const days = Number(new URLSearchParams(String(req.url).split('?')[1] ?? '').get('days')) || 14;
+					const list = respond('GET', '/api/rollouts', {});
+					result.status = 200;
+					result.body = JSON.stringify(deliveryStatsFromBody(list.body, new Date(demoClockSnapshot().now), days));
+				} else if (req.method === 'GET' && result.status === 200 && (path === '/api/schedules' || /^\/api\/rollouts\/[^/]+\/[^/]+\/schedules$/.test(path))) {
+					const ns = path === '/api/schedules' ? null : path.split('/')[3];
+					const j = JSON.parse(result.body ?? '{}');
+					const cluster: unknown[] = j.clusterRolloutSchedules?.items ?? [];
+					const names = new Set(cluster.map((x) => (x as { metadata?: { name?: string } }).metadata?.name));
+					const add: unknown[] = [];
+					/* the base fleet's business-hours (bypass-demo.ts) is real in the per-rollout route; the bulk one now says so too, so Home can see when it opens */
+					if (!ns) add.push(bypassSchedule());
+					if (stress && (!ns || stress.stressRolloutNamespace(ns))) add.push(...stress.stressSchedules());
+					const fresh = add.filter((x) => !names.has((x as { metadata: { name: string } }).metadata.name));
+					if (fresh.length) {
+						j.clusterRolloutSchedules = { items: [...cluster, ...fresh] };
+						result.body = JSON.stringify(j);
+					}
+				}
 
 				res.statusCode = result.status;
 				for (const [k, v] of Object.entries(result.headers)) res.setHeader(k, v);

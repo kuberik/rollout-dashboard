@@ -7,7 +7,7 @@ describe('ask words (exp/home-h2)', () => {
 	});
 	it('the rollup never says both failing and failed', () => {
 		const r = asksRollup([{ failed: true, recovered: false }, { failed: true, recovered: true }, { failed: false, recovered: false }]);
-		expect(r).toBe('1 failing · 1 recovered · 1 to approve');
+		expect(r).toBe('1 failing · 1 recovered · 1 approval');
 		expect(r).not.toMatch(/failed/);
 		expect(asksRollup([])).toBe('All clear');
 	});

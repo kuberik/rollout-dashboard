@@ -43,7 +43,9 @@ import {
 	type PrState,
 	type ChangeVerdictTone,
 	ShaSet,
-	prPipelineGraph
+	prPipelineGraph,
+	prPipelineShared,
+	type PrPipelineShared
 } from './pr-pipeline';
 import type { RolloutGraph } from './dependency-graph';
 import { buildLandingGrid, toneOf, type LandingGridVM, type LandingMarkVM, type MarkTone } from './landing-grid';
@@ -425,7 +427,8 @@ function buildChangeRow(
 	environments: Environment[],
 	rolloutDependencies: { items?: RolloutDependency[] } | null | undefined,
 	now: Date,
-	graph?: RolloutGraph
+	graph?: RolloutGraph,
+	shared?: PrPipelineShared
 ): ChangeRowVM {
 	const meta: PrPipelineMeta = {
 		owner: change.owner,
@@ -445,7 +448,7 @@ function buildChangeRow(
 		// "not built yet" over a HELD release that genuinely exists.
 		containmentKnown: true
 	};
-	const vm = buildPrPipeline(meta, rollouts, environments, rolloutDependencies, now, { graph });
+	const vm = buildPrPipeline(meta, rollouts, environments, rolloutDependencies, now, { graph, shared });
 	// ⭐ ROUND 3 (2026-09-10 ruling A). Read `vm`'s OWN word/tone/`noRelease`
 	// directly rather than `changeVerdict(vm)` — that wrapper re-derives its
 	// verdict purely from `vm.services` (kept that way on purpose; see its
@@ -527,8 +530,9 @@ export function buildChangeRows(
 	if (changes.length === 0) return [];
 	// The contract-hold graph depends only on the cluster inputs: build it
 	// once for every row, never once per change (Home round 1, 26082260).
-	const graph = prPipelineGraph(rollouts, environments, rolloutDependencies);
-	return changes.map((c) => buildChangeRow(c, rollouts, environments, rolloutDependencies, now, graph));
+	const shared = prPipelineShared(rollouts, environments, rolloutDependencies);
+	const graph = prPipelineGraph(rollouts, environments, rolloutDependencies, shared);
+	return changes.map((c) => buildChangeRow(c, rollouts, environments, rolloutDependencies, now, graph, shared));
 }
 
 // ── FILTERS — ALL URL-BACKED (`?mine`, `?repo=`, `?pending`, `?q=`) ───────

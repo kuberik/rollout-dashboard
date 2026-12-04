@@ -98,13 +98,22 @@ export function homeModel(state: HomeState): HomeModel {
 
 /** Raw fixture lookups the model does not carry: a change by its merge sha, an env's rollout history. */
 type FxChange = { repo: string; number?: number; title: string; htmlUrl: string; author: string; mergedAt: string; mergeCommitSha: string };
+const SHORTS = new WeakMap<object, Map<string, FxChange[]>>();
 export function changeBySha(repoPrefix: string, sha: string | null) {
 	if (!sha) return null;
 	const fx = source().changes as unknown as FxChange[];
+	/* the merge shas indexed by their 7-char form, once per change list (this lookup runs per change x per place); a sha of 7+ chars can only match
+	   changes sharing its first 7 (the same two tests `hit` applies), in list order, so `find` order is kept */
+	let idx = SHORTS.get(fx);
+	if (!idx) {
+		SHORTS.set(fx, (idx = new Map()));
+		for (const x of fx) { const k = shortRevision(x.mergeCommitSha); const l = idx.get(k); if (l) l.push(x); else idx.set(k, [x]); }
+	}
 	const hit = (x: FxChange) => x.mergeCommitSha.startsWith(sha) || sha.startsWith(shortRevision(x.mergeCommitSha));
+	const pool = sha.length >= 7 ? idx.get(sha.slice(0, 7)) ?? [] : fx;
 	/* the first argument is an APP name; an app named after its repo prefix-matches it, but a multi-service repo (platform-telemetry ships telemetry-indexer, -worker, ...) does not: a
 	   merge commit names one commit in one repo, so a full 7-char sha identifies the change on its own */
-	const c = fx.find((x) => repoPrefix.startsWith(x.repo) && hit(x)) ?? (sha.length >= 7 ? fx.find(hit) : null);
+	const c = pool.find((x) => repoPrefix.startsWith(x.repo) && hit(x)) ?? (sha.length >= 7 ? pool.find(hit) : null);
 	if (!c) return null;
 	const last = c.htmlUrl.split('/').pop() ?? '';
 	return { ref: /^\d+$/.test(last) ? `#${last}` : shortRevision(last), title: c.title, author: c.author, mergedAt: c.mergedAt, href: c.htmlUrl };

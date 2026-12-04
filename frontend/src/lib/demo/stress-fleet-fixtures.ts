@@ -21,10 +21,11 @@
 import { addExtraApps, registeredExtraApps, registerExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { ckAllowedFrom, upstreamPlaces } from './mock-data';
 import { setExtraFixtures, keepFailed } from './extra-fixtures';
+import { anchoredBakeStart, anchoredBakeTime } from './anchored-bake';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
 type Obj = Record<string, unknown>;
-const WORDS = ['atlas', 'basket', 'cargo', 'delta', 'ember', 'fable', 'garnet', 'harbor', 'iris', 'juniper', 'kestrel', 'lumen', 'meadow', 'nimbus', 'orchid', 'pebble', 'quartz', 'raven', 'summit', 'tundra'];
+const WORDS = ['atlas', 'bracket', 'cargo', 'delta', 'ember', 'fable', 'garnet', 'harbor', 'iris', 'juniper', 'kestrel', 'lumen', 'meadow', 'nimbus', 'orchid', 'pebble', 'quartz', 'raven', 'summit', 'tundra'];
 const KINDS = ['api', 'svc', 'web', 'worker', 'sync', 'index', 'gateway', 'core', 'feed', 'hub'];
 export const STRESS_SERVICES: readonly string[] = Array.from({ length: 200 }, (_, i) => `${WORDS[i % 20]}-${KINDS[Math.floor(i / 20)]}`);
 const LAST = 3;
@@ -84,7 +85,7 @@ function deepHistory(p: (typeof DEEP.places)[number]): Obj[] {
 		const isHead = n === head;
 		const row: Obj = { id: n, version: { tag: r.tag, version: r.version, revision: r.revision, created: ago(createdAgo(n)) }, timestamp: ago(m), deployKind: 'Automatic', triggeredBy: SYSTEM, bakeStatus: isHead ? p.bake : 'Succeeded' };
 		if (!isHead || p.bake === 'Succeeded') Object.assign(row, { bakeStartTime: ago(Math.max(0, m - 2)), bakeEndTime: ago(Math.max(0, m - 8)) });
-		if (isHead && p.bake === 'InProgress') Object.assign(row, { bakeStartTime: ago(2), bakeStatusMessage: 'checking' });
+		if (isHead && p.bake === 'InProgress') Object.assign(row, { bakeStartTime: anchoredBakeStart(p.ns), bakeStatusMessage: 'checking' });
 		if (isHead && p.bake === 'Failed') Object.assign(row, { bakeStartTime: ago(m - 2), bakeEndTime: ago(m - 8), bakeStatusMessage: '2 of 9 resources unhealthy', failedHealthChecks: [{ name: `${DEEP_APP}-kustomization-health-check`, namespace: p.ns, message: '2 of 9 resources unhealthy' }] });
 		rows.push(row);
 	}
@@ -105,7 +106,7 @@ function deepRollouts(): Obj[] {
 		const gates: Obj[] = ups.length ? [{ name: `promotion-${p.key}`, kind: 'promotion', allowedVersions: allowed, passing: newer.every((t) => allowed.includes(t)) }] : [];
 		if (ns === HELD_NS) gates.push({ name: `approval-gate-${DEEP_APP}`, kind: 'approval', displayName: 'Release approval', allowedVersions: DEEP.releases.slice(0, 33).map((x) => x.tag), passing: false, message: 'Gate does not allow any release candidate', rule: { kind: 'ApprovalPolicy', name: 'prod-needs-approval', namespace: ns } });
 		const st = r.status as Obj;
-		return { ...r, spec: { ...(r.spec as Obj), versionHistoryLimit: 50, bakeTime: '5m', healthCheckSelector: { matchLabels: { app: DEEP_APP } } }, status: { ...st, availableReleases: DEEP.releases.map((x, i) => ({ ...x, created: ago(createdAgo(i + 1)) })), history: hist, gates, ...(ns === HELD_NS ? { candidates: [{ tag: DEEP.releases[33].tag, created: ago(createdAgo(34)), gated: false, blockedBy: [`approval-gate-${DEEP_APP}`] }] } : {}) } };
+		return { ...r, spec: { ...(r.spec as Obj), versionHistoryLimit: 50, bakeTime: anchoredBakeTime(ns), healthCheckSelector: { matchLabels: { app: DEEP_APP } } }, status: { ...st, availableReleases: DEEP.releases.map((x, i) => ({ ...x, created: ago(createdAgo(i + 1)) })), history: hist, gates, ...(ns === HELD_NS ? { candidates: [{ tag: DEEP.releases[33].tag, created: ago(createdAgo(34)), gated: false, blockedBy: [`approval-gate-${DEEP_APP}`] }] } : {}) } };
 	});
 }
 

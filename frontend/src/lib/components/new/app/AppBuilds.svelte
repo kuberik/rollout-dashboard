@@ -18,9 +18,9 @@
 	 * Lineage: shared/builds-mock/mock-A.html "Sounding" (picked), the tab's Newer builds.
 	 */
 	import Card from '$lib/components/Card.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import ChangeIdentity from '../identity/ChangeIdentity.svelte';
 	import { CodeOutline, ChevronDownOutline, PlaySolid, MapPinAltOutline } from 'flowbite-svelte-icons';
-	import { avatarSrc, noReleasesAt, type PlaceHold, type TRow, type HomeState } from '../data';
+	import { noReleasesAt, type PlaceHold, type TRow, type HomeState } from '../data';
 	import { hueInk } from '$lib/view-models/state-tone';
 	import { failedPartsOfHrefs } from '../change/detail-model';
 	import { foldLedger, stopWord, stopShort, placeNote, ledgerWait, type Stop } from './app-model';
@@ -61,14 +61,16 @@
 						<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:ok={settled && !film} class:custom={s.custom} aria-expanded={open} aria-label="{s.build}{noReleases ? '' : `, ${stopWord(s)}`}{s.title ? `, ${s.title}` : ''}" onclick={() => (openStops = flipIn(openStops, s.key))}>
 							<span class="dot" aria-hidden="true"></span>
 							<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
-							{#if s.title}<span class="s-ttl t-body"><span class="min-w-0" title={s.title}>{#if s.pr}#{s.pr}{' '}{/if}{s.title}</span>{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
+							<!-- identity (exp/identity): the change as every list spells it, title then #PR · author (the app is this page; the build is the id
+							     column, which an app page may print). Plain text: the row is a disclosure button, so the PR link lives on the change page. -->
+							{#if s.title}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 							<ChevronDownOutline class="s-cv h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" />
 						</button>
 						{#if open}
 							<div class="disc">
 								{#if s.title}<span class="t-body text-fg">{s.title}</span>{/if}
 								<span class="t-meta inline-flex flex-wrap items-center gap-x-2 text-fg-subtle tabular-nums" data-stop-facts>{s.ageLabel}{#if !noReleases && !s.custom && s.index}{' · '}{stopWord(s).toLowerCase()}{/if}</span>
-								<span class="t-meta inline-flex flex-wrap items-center gap-x-2 text-fg-muted">{#if s.author}<Avatar name={s.author} src={avatarSrc(s.author)} size={16} />{s.author}{/if}{#if s.pr}<span class="t-code-sm text-fg-subtle">#{s.pr}</span>{/if}{#if !s.title && !s.author}<span class="text-fg-subtle">No details recorded for this build</span>{/if}</span>
+								{#if !s.title && !s.author}<span class="t-meta text-fg-subtle">No details recorded for this build</span>{/if}<!-- the #PR and the author are the row's meta line (each fact once) -->
 								{#each s.deployTo.slice(0, 1) as p (p.href)}<button type="button" class="btn btn-secondary btn-xs gap-2 max-sm:min-h-11 max-sm:px-3.5 max-sm:text-sm" aria-label="Deploy {s.build} to {p.place}" onclick={() => onDeploy(p, s.build)}><PlaySolid class="h-3.5 w-3.5" aria-hidden="true" />Deploy</button>{/each}
 							</div>
 						{/if}

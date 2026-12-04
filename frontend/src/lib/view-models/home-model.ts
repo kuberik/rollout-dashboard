@@ -438,14 +438,11 @@ function withHealthWitness(cards: readonly RolloutCard[]): RolloutCard[] {
 
 /** `app -> env -> ref -> override`, built once from the raw rollouts —
  *  never folded to a single `'prod'` key (module doc fix 5). */
-function buildOverrides(
-	cards: readonly RolloutCard[],
-	rows: readonly ChangeRowVM[]
-): Map<string, Map<string, Map<string, Override>>> {
-	const byAppEnv = new Map<
-		string,
-		Map<string, { rolledBack: Set<string>; failingRev: string | null }>
-	>();
+type OverrideIndex = Map<string, Map<string, { rolledBack: Set<string>; failingRev: string | null }>>;
+/** the per-(app, env) rolled-back and failing revisions, once per card list: `buildHomeModel` asks `buildOverrides` once per APP, and walking
+ *  every card each time was apps x cards `rolledBackRevisions` (each a `deployActs` over the history): ~360 ms on the stress fleet */
+function overrideIndex(cards: readonly RolloutCard[]): OverrideIndex {
+	const byAppEnv: OverrideIndex = new Map();
 	for (const c of cards) {
 		if (!c.envName) continue;
 		const envMap = byAppEnv.get(c.name) ?? new Map();
@@ -455,6 +452,12 @@ function buildOverrides(
 		});
 		byAppEnv.set(c.name, envMap);
 	}
+	return byAppEnv;
+}
+function buildOverrides(
+	byAppEnv: OverrideIndex,
+	rows: readonly ChangeRowVM[]
+): Map<string, Map<string, Map<string, Override>>> {
 	const out = new Map<string, Map<string, Map<string, Override>>>();
 	for (const row of rows) {
 		if (row.noRelease) continue;
@@ -1316,10 +1319,11 @@ export function buildHomeModel(input: HomeModelInput): HomeModel {
 		cardByAppEnv.set(c.name, m);
 	}
 
+	const overrideIdx = overrideIndex(cards);
 	const apps: AppModel[] = [...appNames].sort().map((app) => {
 		const lane = laneByApp.get(app);
 		const rowsForApp = myRowsByApp.get(app) ?? [];
-		const overrides = buildOverrides(cards, rowsForApp).get(app);
+		const overrides = buildOverrides(overrideIdx, rowsForApp).get(app);
 		const byEnv = cardByAppEnv.get(app);
 		const ledger = ledgerForApp(app, rowsForApp, overrides, (cell, cells) =>
 			heldHere(cell, cells, byEnv)

@@ -1,0 +1,150 @@
+<svelte:options runes={true} />
+
+<script lang="ts">
+	/**
+	 * /ROLLOUTS ALTERNATIVE r6 "Search + preview" (?opt=r6; WHY.md §7.7; v2 after Luka 13:21: the product QueryBar with tokens, the preview = the film overview at card scale).
+	 * ROLE: find one rollout fast in a compact list and read its film pipeline without leaving the page.
+	 * Who: the on-call and the developer who knows the name (or the env, or "mine") and wants the state and the change at once.
+	 *   QueryBar (the shared searchbar)  ·  saved views: All · Needs you · Mine · Prod · Held, each a count
+	 *   >= 1440  data-layout="aside-fluid" 3fr | 2fr: the finder list Card (rows 40: mark . name . env tag + region . age; ↑/↓ moves, Enter opens,
+	 *            ?sel= keeps the selection on reload) | the Preview Card for the selected rollout, sticky.
+	 *   < 1440   no preview: the list alone, a row tap opens the rollout (preview = navigation).
+	 * NEW BY DESIGN: R6Row (a finder row: no existing row is one line of mark, name, tag, age) and R6Preview (no existing card shows one rollout
+	 * beside a list). Reuses Card, QueryBar (RolloutFilters), StatusMark/FilmMark, Chip env tag, StopTrack, AppGlyph, nav-link, .btn.
+	 * Scale: the list shows 50 then "Show N more" in place; the preview is one object of constant size.
+	 */
+	import { ListOutline } from 'flowbite-svelte-icons';
+	import Card from '$lib/components/Card.svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { now } from '$lib/stores/time';
+	import { NOW } from '../data';
+	import QueryBar from '$lib/components/filter/QueryBar.svelte';
+	import { EMPTY_QUERY, queryString, type FilterQuery } from '$lib/components/filter/filter-model';
+	import R6Row from './R6Row.svelte';
+	import R6Preview from './R6Preview.svelte';
+	import { r6Base, r6Filter, CAP, selectedKey, moveSel, viewQuery, parseR6, r6Params, r6Text, type ViewId } from './r6-model';
+	import type { PageProps } from '../pages';
+
+	let { state: hs }: PageProps = $props();
+	const nowMs = $derived((void $now, NOW.getTime()));
+
+	/* the query and the selection live in the URL (?q=&state=&env=&ns=&needs=&by=&sel=); same echo rule as Rollouts.svelte. A saved view is
+	   only a preset query: it writes its token into the bar, so the bar is the ONE filter source */
+	let f = $state<FilterQuery>(parseR6(page.url.searchParams));
+	let written = page.url.search;
+	const sel = $derived(page.url.searchParams.get('sel'));
+	let urlTimer: ReturnType<typeof setTimeout> | undefined;
+	function write(nextF: FilterQuery, nextSel: string | null) {
+		f = nextF;
+		const p = r6Params(page.url.searchParams, nextF);
+		p.delete('view');
+		if (nextSel) p.set('sel', nextSel); else p.delete('sel');
+		written = queryString(p);
+		/* the list follows `f` at once; the URL catches up after a pause in typing (a navigation per keystroke cost ~200 ms on 1,000 rollouts) */
+		clearTimeout(urlTimer);
+		const to = `${page.url.pathname}${written}${page.url.hash}`;
+		urlTimer = setTimeout(() => void goto(to, { replaceState: true, keepFocus: true, noScroll: true }), nextF === f && nextSel !== null ? 0 : 250);
+	}
+	$effect(() => {
+		const cur = page.url.search;
+		if (cur === written) return;
+		written = cur;
+		f = parseR6(page.url.searchParams);
+	});
+
+	/* derive once: the fleet half follows the state (and the clock by the minute, for the ages), a keystroke only re-filters */
+	let limit = $state(CAP);
+	const minute = $derived(Math.floor(nowMs / 60000));
+	const B = $derived(r6Base(hs, minute * 60000));
+	const M = $derived(r6Filter(B, f, limit));
+	const key = $derived(selectedKey(M.rows, sel));
+	const cur = $derived(M.rows.find((r) => r.key === key) ?? null);
+	const filtered = $derived(M.matched !== M.D.total);
+
+	/* the split is >= 1440 (AD r2: at 1280 the preview squeezed the row's word and the strip): only there does a click select (below, the link is followed) and ↑/↓ move */
+	let split = $state(false);
+	$effect(() => {
+		const mq = matchMedia('(min-width: 1440px)');
+		const on = () => (split = mq.matches);
+		on();
+		mq.addEventListener('change', on);
+		return () => mq.removeEventListener('change', on);
+	});
+	const select = (k: string | null) => write(f, k);
+	function onkey(e: KeyboardEvent) {
+		if (!split || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+		const t = e.target as HTMLElement | null;
+		if (t && (t.closest('input, textarea, select, [contenteditable]') || (t.closest('a, button') && !t.closest('[data-r6-list]')))) return;
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			const k = moveSel(M.rows, key, e.key === 'ArrowDown' ? 1 : -1);
+			if (!k) return;
+			e.preventDefault();
+			select(k);
+			requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-r6-row][data-key="${CSS.escape(k)}"] a`)?.focus({ preventScroll: false }));
+		} else if (e.key === 'Enter' && cur && (t === document.body || t?.closest('[data-r6-list]'))) {
+			e.preventDefault();
+			void goto(cur!.href);
+		}
+	}
+	const HINTS: Record<string, string> = { state: 'In flight, Waiting, Held, At rest' };
+	const pick = (id: ViewId) => { write(viewQuery(id), null); limit = CAP; };
+</script>
+
+<svelte:window onkeydown={onkey} />
+
+<div class="w-full px-4 py-6 sm:px-6" data-rollouts-page data-page="rollouts-r6">
+	<h1 class="sr-only">Rollouts</h1>
+	{#if M.D.empty}
+		<div class="empty" data-list-empty><ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" /><p class="t-ui text-fg">No rollouts yet</p><p class="t-meta text-fg-subtle">Rollouts appear here as soon as one is deployed.</p></div>
+	{:else}
+		<div class="qbw mb-4"><QueryBar rows={M.all} defs={M.defs} text={r6Text} query={f} onchange={(n) => write(n, null)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
+		<div class="vw" role="tablist" aria-label="Saved views" data-r6-views>
+			{#each M.views as v (v.id)}
+				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>{v.label}<span class="vn">{v.count}</span></button>
+			{/each}
+		</div>
+		<div class="sp" data-layout="aside-fluid" data-layout-reason="Finder list beside the preview of the selected rollout: different content, one object">
+			<section class="min-w-0" data-rollout-list data-r6-list>
+				{#if M.rows.length}
+					<Card icon={ListOutline} title="Rollouts" padded={false}>
+						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{M.more || filtered ? `${M.rows.length.toLocaleString('en-US')} of ${(M.more ? M.matched : M.D.total).toLocaleString('en-US')}` : M.D.total.toLocaleString('en-US')}</span>{/snippet}
+						<ul class="rows" data-row-grid>{#each M.rows as it (it.key)}<R6Row item={it} selected={split && it.key === key} {split} onselect={select} />{/each}</ul>
+						{#if M.more}<div class="more"><button type="button" class="btn btn-secondary btn-sm" data-r6-more onclick={() => (limit += CAP)}>Show {Math.min(CAP, M.more)} more</button></div>{/if}
+					</Card>
+				{:else}
+					<div class="empty" data-list-empty data-filter-empty>
+						<ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
+						<p class="t-ui text-fg">No rollouts match</p>
+						<button type="button" class="btn btn-secondary btn-sm mt-3" onclick={() => write(EMPTY_QUERY, null)}>Clear filters</button>
+					</div>
+				{/if}
+			</section>
+			{#if cur}<aside class="pvw" aria-label="Preview" data-r6-aside><R6Preview item={cur} {hs} /></aside>{/if}
+		</div>
+	{/if}
+</div>
+
+<style>
+	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
+	.empty p { margin: 0; }
+	.rows { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+	@media (min-width: 1024px) { .rows { grid-template-columns: 4px 16px minmax(8rem, max-content) max-content minmax(0, 1fr) max-content 4px; column-gap: 12px; /* 4 + gap 12 = the card's 16 inset */ } }
+	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
+	.qbw :global(.qb) { max-width: none; }
+	.more { padding: 8px 16px 12px; border-top: 1px solid var(--k-line-subtle); }
+	.vw { display: flex; align-items: center; gap: 4px; margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+	.vt { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; border: 0; background: transparent; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); white-space: nowrap; cursor: pointer; }
+	.vt:hover { background: var(--k-hover); }
+	.vt[aria-selected='true'] { background: var(--k-hover); color: var(--k-fg); }
+	.vt:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+	.vn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
+	.sp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+	.pvw { display: none; }
+	@media (min-width: 1440px) {
+		.sp { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+		.pvw { display: block; position: sticky; top: 16px; min-width: 0; }
+	}
+	/* phone: the views scroll sideways; the last one fades at the edge so the row reads as more than the screen (AD r2 M5) */
+	@media (max-width: 639.98px) { .vt { height: 44px; } .vw { mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); padding-right: 32px; } }
+</style>

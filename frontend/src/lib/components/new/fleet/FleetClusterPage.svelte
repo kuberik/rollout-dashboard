@@ -89,7 +89,7 @@
 			{/if}
 
 			<!-- the /rollouts list, scoped to this cluster; its own padding is dropped (fixedCluster) -->
-			<Rollouts state={scenarioOf(page.url)} fixedCluster={c.name} />
+			<Rollouts state={scenarioOf(page.url)} />
 		</div>
 	{/if}
 </div>

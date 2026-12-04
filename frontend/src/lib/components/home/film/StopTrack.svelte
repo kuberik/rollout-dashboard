@@ -27,7 +27,7 @@
 		{@const named = size === 'hero' || own}
 		<span class="st-stop st-stop--{s.kind}" class:st-stop--bare={!named} class:st-stop--wide={named && !own} data-stop={s.tier} data-stop-kind={s.kind} title={named ? undefined : s.tier}>
 			{#if named}<span class="st-tier">{s.tier}</span>{:else}<span class="sr-only">{s.tier}</span>{/if}
-			<FilmMark mark={s.mark} recovered={s.kind === 'here' && recovered} />
+			<span class="st-m" class:st-m--ahead={s.mark === 'notreached'}><FilmMark mark={s.mark} recovered={s.kind === 'here' && recovered} /></span>
 			{#if word && (s.kind === 'here' || (track.gateAfter === i - 1 && track.gateMark))}<span class="st-word">{word}</span>{/if}
 		</span>
 	{/each}
@@ -48,9 +48,15 @@
 	.st-join--done { background: var(--k-line-strong); }
 	.st-join--gate { width: 28px; height: 1px; }
 	/* a phone draws the hero as a row track: one tier word (the place), the passed stops as bare marks (AD r1: no wrapped strip at 390) */
+	.st-m { display: inline-flex; }
 	@media (max-width: 639.98px) {
-		.st-stop--wide { padding: 0; height: 16px; background: transparent; border: 0; }
-		.st-stop--wide .st-tier { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+		/* the dashed pill already says "not reached": a bare hollow ring after it dangles (390: "staging Waiting  prod ○") */
+		.st--hero .st-stop--next .st-m--ahead { display: none; }
+		.st--hero .st-stop--next:has(.st-m--ahead) { padding: 0 10px; }
+		/* a stop still AHEAD keeps its name (never a nameless ring); only passed stops collapse to bare marks */
+		.st-stop--wide:not(.st-stop--next) { padding: 0; height: 16px; background: transparent; border: 0; }
+		.st--hero .st-stop--wide.st-stop--next { height: 24px; padding: 0 8px; }
+		.st-stop--wide:not(.st-stop--next) .st-tier { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 		/* the place's own chip keeps its room at 390 (its text sat 1px from the border), and the gate's join is long enough that the held badge, the gate mark and the chip do not touch */
 		.st--hero .st-stop:not(.st-stop--wide) { height: 24px; padding: 0 8px 0 8px; }
 		.st--hero .st-join--gate { width: 44px; }

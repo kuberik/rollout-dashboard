@@ -1366,6 +1366,12 @@ dialog[role='dialog'][aria-modal='true'] {
 .fd-cl { display: inline-flex; align-items: center; min-height: 28px; color: var(--k-fg-muted); }
 @media (max-width: 639.98px) { .fd-row { grid-template-columns: auto minmax(0, 1fr); } .fd-wrap { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 12px; padding-bottom: 12px; } .fd-wrap dd { justify-content: flex-start; text-align: left; } .fd-cl, .fd-host { min-height: 44px; } }
 
+
+/* ── exp/identity (Luka 2026-12-04, identity lane round 0): ONE change-row grid. A list of ChangeRows carries `change-rows`; every row is
+   its subgrid, so glyph | title + meta | ENV tag | mark | word | time sit at one x down the list (8px between the cells; ChangeRow adds 4
+   before the title and the time). lib/components/new/identity/ChangeRow.svelte. */
+/* the first and last tracks are the row's 16px inset (8 + the 8 gap): a subgrid row's own padding would eat into its edge tracks */
+.change-rows { display: grid; grid-template-columns: 8px 20px minmax(0, 1fr) max-content 16px max-content max-content 8px; column-gap: 8px; margin: 0; padding: 0; list-style: none; }
 /* ?marks=film (wavemark lane, AD round 3, coordinator ruling 2026-12-04): OPT-IN film-matched marks for Luka to compare, the default is unchanged.
    The film (film-replica .mk-bad / .mk-dep) draws failed as the danger tint + the danger line + a "!" in danger ink, never the solid disc,
    and deploying's disc with the dim active line. MarksFlag.svelte sets html[data-marks="film"]. Unlayered, so it wins over the utilities. */
@@ -1375,3 +1381,14 @@ html[data-marks='film'] svg[data-wave-mark] circle[data-badge='failed'] { fill: 
 html[data-marks='film'] svg[data-wave-mark] circle[data-badge='failed'] + g path { stroke: var(--k-danger-fg); }
 html[data-marks='film'] svg[data-wave-mark] circle[data-badge='deploying'] { stroke: var(--k-active-line); }
 html[data-marks='film'] .sm-pm-active .sm-pm-disc { stroke: var(--k-active-line); }
+
+/* Fleet filter heads (exp/fleet, coordinator ruling 2026-12-04): the slim strip above /rollouts?env= and ?cluster=. One 48px film card row,
+   facts separated by hairlines, 6px dots + neutral words (EnvFilterHeader / ClusterFilterHeader). */
+.fh { display: flex; flex-wrap: wrap; align-items: center; min-height: 48px; padding: 0 4px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); }
+.fh-item { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 12px; border-left: 1px solid var(--k-line-subtle, var(--k-line)); }
+.fh-item:first-child { border-left: 0; }
+.fh-link { color: var(--k-fg); text-decoration: none; padding: 0 2px; }
+.fh-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fh-env { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; margin-right: 6px; }
+.fh-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--k-line-strong); border-radius: 4px; color: var(--k-fg-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+@media (max-width: 639.98px) { .fh-item { border-left: 0; min-height: 36px; } }

@@ -124,6 +124,7 @@ lib/CommandPalette.svelte	code	Your pull requests
 lib/components/activity-filter.ts	code	In flight
 lib/components/activity-filter.ts	code	Rolled back
 lib/components/activity/FeedLedgerRow.svelte	code	400px 0px
+lib/components/activity/FeedLedgerRow.svelte	text	deployed by …
 lib/components/activity/FeedLedgerRow.svelte	code	Show details
 lib/components/activity/FeedRow.svelte	code	Show details
 lib/components/ActivityDayHeader.svelte	text	… … failed … … …
@@ -575,17 +576,47 @@ lib/components/HistorySummaryCard.svelte	text	Rolled back
 lib/components/HistorySummaryCard.svelte	code	to healthy
 lib/components/home/film/h2b/ask-words.ts	code	… failing
 lib/components/home/film/h2b/ask-words.ts	code	… recovered
-lib/components/home/film/h2b/ask-words.ts	code	… to approve
 lib/components/home/film/h2b/ask-words.ts	code	All clear
+lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
 lib/components/home/film/h2b/FleetStates.svelte	text	… apps
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	+ … more ›
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
+lib/components/home/film/h2b/NeedsSpotlight.svelte	code	Window opens
 lib/components/home/film/h2b/YourChanges.svelte	text	… landed today ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… more on Changes ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… Nothing needs you … … … … …
 lib/components/home/film/h2b/YourChanges.svelte	text	Nothing of yours in flight
 lib/components/home/film/h2b/YourChanges.svelte	title	Your changes
+lib/components/home/film/h3/ChangeJourney.svelte	text	… None yet …
+lib/components/home/film/h3/ChangeJourney.svelte	title	Latest change
+lib/components/home/film/h3/ChangeJourney.svelte	text	No change of yours yet
+lib/components/home/film/h3/Countdown.svelte	code	in …d …h
+lib/components/home/film/h3/Countdown.svelte	code	in …h …m
+lib/components/home/film/h3/Countdown.svelte	code	in …m …s
+lib/components/home/film/h3/DeliveryPulse.svelte	title	Delivery pulse
+lib/components/home/film/h3/DeliveryPulse.svelte	text	No history yet
+lib/components/home/film/h3/EnvPulse.svelte	text	No history yet
+lib/components/home/film/h3/HomeH3.svelte	aria-label	Delivery pulse
+lib/components/home/film/h3/HomeH3.svelte	aria-label	Fleet and what happens next
+lib/components/home/film/h3/journey.ts	code	+…d …h
+lib/components/home/film/h3/journey.ts	code	+…h …m
+lib/components/home/film/h3/journey.ts	code	${new Date(at).toLocaleDateString('en-GB', { ...o, weekday: 'short' })} …
+lib/components/home/film/h3/NowMoving.svelte	text	… · deployed … ago
+lib/components/home/film/h3/NowMoving.svelte	text	Nothing moving
+lib/components/home/film/h3/NowMoving.svelte	title	Now moving
+lib/components/home/film/h3/pulse.ts	code	… days
+lib/components/home/film/h3/pulse.ts	code	…-day median
+lib/components/home/film/h3/pulse.ts	code	Change failure rate
+lib/components/home/film/h3/pulse.ts	code	Median time to prod
+lib/components/home/film/h3/pulse.ts	code	Time to recover
+lib/components/home/film/h3/up-next.ts	code	Bake ends
+lib/components/home/film/h3/up-next.ts	code	Deploy window
+lib/components/home/film/h3/up-next.ts	code	Next wave
+lib/components/home/film/h3/up-next.ts	code	Window opens
+lib/components/home/film/h3/UpNext.svelte	text	+ … more ›
+lib/components/home/film/h3/UpNext.svelte	text	Nothing scheduled
+lib/components/home/film/h3/UpNext.svelte	title	Up next
 lib/components/home/film/rollups.ts	code	… in flight
 lib/components/home/film/rollups.ts	code	… to approve
 lib/components/home/film/rollups.ts	code	All clear
@@ -806,6 +837,7 @@ lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
+lib/components/new/change/ChangeDetail.svelte	text	merged by …
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
@@ -898,7 +930,6 @@ lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
 lib/components/new/ChangesPlumb.svelte	text	… services
-lib/components/new/ChangesPlumb.svelte	title	at this stop
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
 lib/components/new/ChangesPlumb.svelte	text	No change in flight matches this filter.
@@ -1175,6 +1206,54 @@ lib/components/new/rollout-view.ts	code	Next: … waits for approval in ….
 lib/components/new/rollout-view.ts	code	Roll back
 lib/components/new/rollout-view.ts	code	Waiting for approval
 lib/components/new/rollout-view.ts	code	Your approval
+lib/components/new/rollouts-alt/r1-model.ts	code	… failing
+lib/components/new/rollouts-alt/r1-model.ts	code	… held
+lib/components/new/rollouts-alt/r1-model.ts	code	… waiting
+lib/components/new/rollouts-alt/r1-model.ts	code	Also failing
+lib/components/new/rollouts-alt/r1-model.ts	code	In flight
+lib/components/new/rollouts-alt/r1-model.ts	code	Landed 24h
+lib/components/new/rollouts-alt/r1-model.ts	code	Needs attention
+lib/components/new/rollouts-alt/R1Row.svelte	title	… more change… in this release
+lib/components/new/rollouts-alt/R2Row.svelte	title	… more change… in this release
+lib/components/new/rollouts-alt/R3Cadence.svelte	aria-label	… deploys in the last … days
+lib/components/new/rollouts-alt/R3Cadence.svelte	title	Deploy cadence
+lib/components/new/rollouts-alt/R3Cadence.svelte	text	last … days
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	… changes
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	… live · 24h
+lib/components/new/rollouts-alt/RolloutsR1.svelte	label	…, per hour, last 24 hours
+lib/components/new/rollouts-alt/RolloutsR1.svelte	code	Entered Failing
+lib/components/new/rollouts-alt/RolloutsR1.svelte	code	Held since
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	Rollouts appear here as soon as one is deployed.
+lib/components/new/rollouts-alt/RolloutsR1.svelte	code	Started waiting
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	… at rest
+lib/components/new/rollouts-alt/RolloutsR2.svelte	code	… failing
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	… queued
+lib/components/new/rollouts-alt/RolloutsR2.svelte	code	… to approve
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	+ … more
+lib/components/new/rollouts-alt/RolloutsR2.svelte	code	All clear
+lib/components/new/rollouts-alt/RolloutsR2.svelte	title	Needs a person
+lib/components/new/rollouts-alt/RolloutsR2.svelte	title	Next deploy window
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	Nothing held by a window
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	Nothing moving
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	Nothing needs a person
+lib/components/new/rollouts-alt/RolloutsR3.svelte	code	… app… at rest
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… failing
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… in flight
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more apps at rest
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more failing
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more in flight
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more on hold
+lib/components/new/rollouts-alt/RolloutsR3.svelte	code	… on hold
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	All apps
+lib/components/new/rollouts-alt/RolloutsR3.svelte	title	Also failing
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	At rest
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	On hold
+lib/components/new/rollouts-alt/RolloutsR3.svelte	aria-label	Recent deploys and cadence
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	Rollouts appear here once one is deployed.
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	Show all
 lib/components/new/rollouts-filter.ts	code	At rest
 lib/components/new/rollouts-filter.ts	code	In flight
 lib/components/new/rollouts-page.ts	code	… behind
@@ -1190,7 +1269,7 @@ lib/components/new/rollouts-page.ts	code	On the newest
 lib/components/new/rollouts-page.ts	code	Roll back
 lib/components/new/rollouts-page.ts	code	Rolled back
 lib/components/new/Rollouts.svelte	text	… app …
-lib/components/new/Rollouts.svelte	code	… at rest
+lib/components/new/Rollouts.svelte	code	… app… at rest
 lib/components/new/Rollouts.svelte	code	… failing
 lib/components/new/Rollouts.svelte	code	… held
 lib/components/new/Rollouts.svelte	code	… in flight
@@ -1205,12 +1284,44 @@ lib/components/new/Rollouts.svelte	text	No rollouts yet
 lib/components/new/Rollouts.svelte	text	Nothing in the list fits this search and these filters.
 lib/components/new/Rollouts.svelte	aria-label	Recent deploys
 lib/components/new/Rollouts.svelte	text	Rollouts appear here as soon as one is deployed.
+lib/components/new/rollouts/change-rows.ts	code	… … regions
+lib/components/new/rollouts/change-rows.ts	code	$1 of $2 unhealthy
+lib/components/new/rollouts/change-rows.ts	code	over $1
+lib/components/new/rollouts/change-rows.ts	code	Rolled back
+lib/components/new/rollouts/change-rows.ts	code	Up to … behind
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	… more change… in this release
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	… places
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	…, … in …
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	also needs …approval
+lib/components/new/rollouts/ChangeRowItem.svelte	title	Also needs …approval
 lib/components/new/rollouts/HeaderChanges.svelte	text	… changes
+lib/components/new/rollouts/RecentLanded.svelte	aria-label	… … … …, … ago
+lib/components/new/rollouts/RecentLanded.svelte	text	… landed in 24h
+lib/components/new/rollouts/RecentLanded.svelte	text	All activity
+lib/components/new/rollouts/RecentLanded.svelte	text	Nothing landed yet
+lib/components/new/rollouts/RecentLanded.svelte	title	Recent deploys
+lib/components/new/rollouts/RestAppRow.svelte	aria-label	…, at rest in …
 lib/components/new/rollouts/RolloutFilters.svelte	code	In flight, Waiting, Held, At rest
 lib/components/new/rollouts/RolloutFilters.svelte	label	Search and filter rollouts
 lib/components/new/rollouts/RolloutFilters.svelte	placeholder	Search rollouts, or filter by state, environment, namespace
 lib/components/new/rollouts/RolloutsSide.svelte	text	All activity
 lib/components/new/rollouts/RolloutsSide.svelte	title	Recent deploys
+lib/components/new/RolloutsBefore.svelte	text	… app …
+lib/components/new/RolloutsBefore.svelte	code	… at rest
+lib/components/new/RolloutsBefore.svelte	code	… failing
+lib/components/new/RolloutsBefore.svelte	code	… held
+lib/components/new/RolloutsBefore.svelte	code	… in flight
+lib/components/new/RolloutsBefore.svelte	text	… is itself waiting on …
+lib/components/new/RolloutsBefore.svelte	code	… waiting
+lib/components/new/RolloutsBefore.svelte	code	0 rollouts
+lib/components/new/RolloutsBefore.svelte	title	All rollouts
+lib/components/new/RolloutsBefore.svelte	text	At rest
+lib/components/new/RolloutsBefore.svelte	text	Clear filters
+lib/components/new/RolloutsBefore.svelte	text	No rollouts match
+lib/components/new/RolloutsBefore.svelte	text	No rollouts yet
+lib/components/new/RolloutsBefore.svelte	text	Nothing in the list fits this search and these filters.
+lib/components/new/RolloutsBefore.svelte	aria-label	Recent deploys
+lib/components/new/RolloutsBefore.svelte	text	Rollouts appear here as soon as one is deployed.
 lib/components/new/Slipway.svelte	code	… animate-pulse
 lib/components/new/Slipway.svelte	code	…… ago
 lib/components/new/Slipway.svelte	code	…${n.hold && !n.holdC ?
@@ -1263,6 +1374,10 @@ lib/components/new/StrandRow.svelte	text	… changes
 lib/components/new/StrandRow.svelte	code	… in …
 lib/components/new/StrandRow.svelte	label	… steps
 lib/components/new/StrandRow.svelte	text	to prod
+lib/components/new/StrandRowBefore.svelte	text	… changes
+lib/components/new/StrandRowBefore.svelte	code	… in …
+lib/components/new/StrandRowBefore.svelte	label	… steps
+lib/components/new/StrandRowBefore.svelte	text	to prod
 lib/components/new/TraySteps.svelte	code	In progress
 lib/components/new/TraySteps.svelte	code	not started
 lib/components/new/TraySteps.svelte	aria-label	Pipeline steps

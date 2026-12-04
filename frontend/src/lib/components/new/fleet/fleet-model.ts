@@ -151,7 +151,7 @@ export function fleetModel(inp: FleetInput): Fleet {
 			...series(ownRollouts),
 			facts,
 			attention,
-			href: `/fleet/clusters/${encodeURIComponent(c.name)}`,
+			href: `/rollouts?cluster=${encodeURIComponent(c.name)}`,
 			rolloutsHref: `/rollouts?cluster=${encodeURIComponent(c.name)}`
 		};
 	});

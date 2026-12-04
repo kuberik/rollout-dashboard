@@ -112,6 +112,21 @@ function releaseKey(v: { tag?: string; version?: string } | undefined): string |
 	return v?.tag || v?.version || null;
 }
 
+/* changes-why perf: release key -> FIRST position (what `keys.indexOf` returned), once per catalogue array instead of once per deployActs call */
+const POSITIONS = new WeakMap<object, Map<string, number>>();
+function positionsOf(releases: readonly { tag?: string; version?: string }[]): Map<string, number> {
+	let m = POSITIONS.get(releases);
+	if (!m) {
+		m = new Map();
+		releases.forEach((x, i) => { const k = releaseKey(x); if (k && !m!.has(k)) m!.set(k, i); });
+		POSITIONS.set(releases, m);
+	}
+	return m;
+}
+/* changes-why perf: a rollout's acts are read by every reader of a derivation (the home model's overrides, the cards, the history tab); the sentences of ten
+   entries x a thousand rollouts were rebuilt each time. Memoised on what the result is a function of: the history array (its length and head entry, since the
+   mock's approvals edit it in place), the catalogue array, and the retention limit. */
+const ACTS = new WeakMap<object, { releases: unknown; len: number; head: unknown; limit: unknown; acts: DeployAct[] }>();
 /**
  * One act per history entry, index-aligned with `rollout.status.history`.
  * The oldest entry is `null` when the history is provably complete (below
@@ -120,8 +135,16 @@ function releaseKey(v: { tag?: string; version?: string } | undefined): string |
  */
 export function deployActs(r: Rollout | null | undefined): DeployAct[] {
 	const history = r?.status?.history ?? [];
-	const releases = availableReleases(r) ?? [];
-	const keys = releases.map((x) => releaseKey(x));
+	const releases = availableReleases(r) ?? EMPTY_RELEASES;
+	const hit = history.length ? ACTS.get(history) : undefined;
+	if (hit && hit.releases === releases && hit.len === history.length && hit.head === history[0] && hit.limit === r?.spec?.versionHistoryLimit) return hit.acts;
+	const acts = deployActsOf(r, history, releases);
+	if (history.length) ACTS.set(history, { releases, len: history.length, head: history[0], limit: r?.spec?.versionHistoryLimit, acts });
+	return acts;
+}
+const EMPTY_RELEASES: never[] = [];
+function deployActsOf(r: Rollout | null | undefined, history: NonNullable<NonNullable<Rollout['status']>['history']>, releases: NonNullable<ReturnType<typeof availableReleases>>): DeployAct[] {
+	const pos = positionsOf(releases);
 
 	const limit = r?.spec?.versionHistoryLimit ?? DEFAULT_VERSION_HISTORY_LIMIT;
 	const kept = heldPastLimit(r) > 0;
@@ -167,8 +190,8 @@ export function deployActs(r: Rollout | null | undefined): DeployAct[] {
 			};
 		}
 
-		const nowIdx = keys.indexOf(nowKey);
-		const prevIdx = keys.indexOf(prevKey);
+		const nowIdx = pos.get(nowKey) ?? -1;
+		const prevIdx = pos.get(prevKey) ?? -1;
 		if (nowIdx === -1 || prevIdx === -1) return null;
 
 		const by = Math.abs(prevIdx - nowIdx);

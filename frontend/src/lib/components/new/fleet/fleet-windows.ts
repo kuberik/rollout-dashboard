@@ -7,7 +7,7 @@
  */
 import type { NetworkSchedules, NetworkScheduleObject } from '$lib/api/schedules';
 
-export type FleetWindow = { name: string; open: boolean; env: string | null; cluster: string };
+export type FleetWindow = { name: string; open: boolean; env: string | null; cluster: string; /** ISO instant the window next opens or closes, when the schedule publishes it */ next: string | null };
 type Sel = NetworkScheduleObject & { spec?: { action?: 'Allow' | 'Deny'; rolloutSelector?: { matchLabels?: Record<string, string> } } };
 
 const nameOf = (o: NetworkScheduleObject) => o.metadata?.annotations?.['gate.kuberik.com/pretty-name'] || o.metadata?.name || 'Window';
@@ -26,7 +26,7 @@ export function windowsOf(schedules: ReadonlyMap<string, NetworkSchedules> | nul
 		const k = `${name}/${env ?? ''}`;
 		if (seen.has(k)) continue;
 		seen.add(k);
-		out.push({ name, open: !closed(o), env, cluster });
+		out.push({ name, open: !closed(o), env, cluster, next: o.status?.nextTransition ?? null });
 	}
 	return out;
 }
