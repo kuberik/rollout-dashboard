@@ -75,7 +75,7 @@
 
 		{#if P.attention.length && !why}
 			<section id="attention" data-section="attention">
-				<SectionHeader title="Attention" icon={InboxOutline} rollup={P.attentionRollup} />
+				<SectionHeader film title="Attention" icon={InboxOutline} rollup={P.attentionRollup} />
 				<AttentionBand count={P.attention.length} cols={2}>
 					{#each P.attention as a (a.key)}
 						{@const row = a.p.ride.row}
@@ -94,7 +94,7 @@
 			<ChangesTeamList state={hs} merged />
 		{:else}
 		<section id="your-changes" data-section="mine">
-			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
+			{#if !why}<SectionHeader film title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
 			{#if why}
 				<ChangesWhy state={hs} />
 			{:else if P.mine.length || P.rest.length}
@@ -126,7 +126,7 @@
 			<ChangesTeamRows state={hs} />
 		{:else if P.team.length && !why && !teamOpt}
 			<section id="team" data-section="team">
-				<SectionHeader title="Repositories" icon={GridOutline} rollup={P.teamRollup.filter((x) => !/\b(person|people)\b/.test(typeof x === "string" ? x : x.text))} />
+				<SectionHeader film title="Repositories" icon={GridOutline} rollup={P.teamRollup.filter((x) => !/\b(person|people)\b/.test(typeof x === "string" ? x : x.text))} />
 				<RepoGrid team>
 					{#each P.team as r (r.repo)}<RepoCard model={r.card} href={r.href} team />{/each}
 				</RepoGrid>
