@@ -6,9 +6,9 @@
 	 * ROLE: find one rollout fast in a compact list and read its film pipeline without leaving the page.
 	 * Who: the on-call and the developer who knows the name (or the env, or "mine") and wants the state and the change at once.
 	 *   QueryBar (the shared searchbar)  ·  saved views: All · Needs you · Mine · Prod · Held, each a count
-	 *   >= 1280  data-layout="aside-fluid" 3fr | 2fr: the finder list Card (rows 40: mark . name . env tag + region . age; ↑/↓ moves, Enter opens,
+	 *   >= 1440  data-layout="aside-fluid" 3fr | 2fr: the finder list Card (rows 40: mark . name . env tag + region . age; ↑/↓ moves, Enter opens,
 	 *            ?sel= keeps the selection on reload) | the Preview Card for the selected rollout, sticky.
-	 *   < 1280   no preview: the list alone, a row tap opens the rollout (preview = navigation).
+	 *   < 1440   no preview: the list alone, a row tap opens the rollout (preview = navigation).
 	 * NEW BY DESIGN: R6Row (a finder row: no existing row is one line of mark, name, tag, age) and R6Preview (no existing card shows one rollout
 	 * beside a list). Reuses Card, QueryBar (RolloutFilters), StatusMark/FilmMark, Chip env tag, StopTrack, AppGlyph, nav-link, .btn.
 	 * Scale: the list shows 50 then "Show N more" in place; the preview is one object of constant size.
@@ -34,13 +34,17 @@
 	let f = $state<FilterQuery>(parseR6(page.url.searchParams));
 	let written = page.url.search;
 	const sel = $derived(page.url.searchParams.get('sel'));
+	let urlTimer: ReturnType<typeof setTimeout> | undefined;
 	function write(nextF: FilterQuery, nextSel: string | null) {
 		f = nextF;
 		const p = r6Params(page.url.searchParams, nextF);
 		p.delete('view');
 		if (nextSel) p.set('sel', nextSel); else p.delete('sel');
 		written = queryString(p);
-		void goto(`${page.url.pathname}${written}${page.url.hash}`, { replaceState: true, keepFocus: true, noScroll: true });
+		/* the list follows `f` at once; the URL catches up after a pause in typing (a navigation per keystroke cost ~200 ms on 1,000 rollouts) */
+		clearTimeout(urlTimer);
+		const to = `${page.url.pathname}${written}${page.url.hash}`;
+		urlTimer = setTimeout(() => void goto(to, { replaceState: true, keepFocus: true, noScroll: true }), nextF === f && nextSel !== null ? 0 : 250);
 	}
 	$effect(() => {
 		const cur = page.url.search;
@@ -58,10 +62,10 @@
 	const cur = $derived(M.rows.find((r) => r.key === key) ?? null);
 	const filtered = $derived(M.matched !== M.D.total);
 
-	/* the split is >= 1280: only there does a click select (below, the link is followed) and ↑/↓ move */
+	/* the split is >= 1440 (AD r2: at 1280 the preview squeezed the row's word and the strip): only there does a click select (below, the link is followed) and ↑/↓ move */
 	let split = $state(false);
 	$effect(() => {
-		const mq = matchMedia('(min-width: 1280px)');
+		const mq = matchMedia('(min-width: 1440px)');
 		const on = () => (split = mq.matches);
 		on();
 		mq.addEventListener('change', on);
@@ -104,7 +108,7 @@
 			<section class="min-w-0" data-rollout-list data-r6-list>
 				{#if M.rows.length}
 					<Card icon={ListOutline} title="Rollouts" padded={false}>
-						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${M.matched} of ${M.D.total}` : M.D.total}</span>{/snippet}
+						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{M.more || filtered ? `${M.rows.length.toLocaleString('en-US')} of ${(M.more ? M.matched : M.D.total).toLocaleString('en-US')}` : M.D.total.toLocaleString('en-US')}</span>{/snippet}
 						<ul class="rows" data-row-grid>{#each M.rows as it (it.key)}<R6Row item={it} selected={split && it.key === key} {split} onselect={select} />{/each}</ul>
 						{#if M.more}<div class="more"><button type="button" class="btn btn-secondary btn-sm" data-r6-more onclick={() => (limit += CAP)}>Show {Math.min(CAP, M.more)} more</button></div>{/if}
 					</Card>
@@ -137,7 +141,7 @@
 	.vn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.sp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 	.pvw { display: none; }
-	@media (min-width: 1280px) {
+	@media (min-width: 1440px) {
 		.sp { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 		.pvw { display: block; position: sticky; top: 16px; min-width: 0; }
 	}

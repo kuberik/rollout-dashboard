@@ -44,10 +44,13 @@
 	.mk { display: inline-grid; place-items: center; }
 	.nm { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; }
 	.tg { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+	/* phone: line one never wraps (AD r2 B3, 360): the region gives way first */
+	.pl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 	.pl { font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
 	.ag { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 	/* PHONE: mark . name + tag (the tag drops under a long name) . age: one line when it fits, never more than two */
-	.id { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+	.id { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 8px; min-width: 0; }
+	.nm { flex: none; }
 	@media (max-width: 1023.98px) { .in { min-height: 44px; } }
 	/* PHONE / narrow: mark . name + tag . age, then the state word under the name (12/500; the detail lives on the rollout) */
 	.id { grid-column: 2; grid-row: 1; }

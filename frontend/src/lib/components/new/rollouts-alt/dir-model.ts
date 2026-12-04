@@ -8,6 +8,7 @@
  *   change  the change the rollout is moving (title, #PR, person), secondary
  * Order (`byState`): failing, waiting, held, in flight, at rest; inside a state the newest first. `byName` and `byRecent` for the sort switch.
  */
+import { approvalWord } from '../state-words';
 import { failingRow, rolloutsList, type StrandRow, type RestRow, type GroupKey } from '../rollouts-page';
 import { rawAt, type HomeState } from '../data';
 import { matches, type FilterQuery } from '$lib/components/filter/filter-model';
@@ -53,11 +54,16 @@ export function sparkOf(href: string, nowMs: number, days = 7): number[] {
 
 function activeItem(r: StrandRow, state: StateKey, nowMs: number): DirItem {
 	const ch = r.change ?? null;
+	const heldAsk = state === 'waiting' && r.mark === 'held';
+	/* the viewer can give it: the row's own flag (data.ts needsYou), the one Home's asks read */
+	const mine = !!(r.row as { needsYou?: boolean }).needsYou;
 	return {
 		key: r.key, href: r.href, name: r.app, tier: r.tier, place: regionOf(r.tier, r.place), cluster: seg(r.href, 1), ns: nsOfHref(r.href),
 		/* the mark follows the bucket: a held place that is also an ask files under Waiting (rollouts-page asksOf), so it draws the ask's mark and
 		   every Held count equals the held marks it lists */
-		state, mark: state === 'waiting' && r.mark === 'held' ? 'approval' : r.mark, recovered: !!r.row.failure?.recovered && r.mark === 'failed', word: r.lead, detail: r.detail ?? '',
+		state, mark: heldAsk ? 'approval' : r.mark, recovered: !!r.row.failure?.recovered && r.mark === 'failed',
+		/* ...and says the ask's one word; the hold is its detail ("Needs your approval  Held by Business hours") */
+		word: heldAsk ? approvalWord(mine) : r.lead, detail: heldAsk ? wordText(r.lead).split(' · ')[0]! : (r.detail ?? ''),
 		version: r.row.version ?? '', age: r.age, yours: r.yours,
 		change: ch?.title ? { title: ch.title, ref: ch.head?.pr ? ch.head.ref : null, person: ch.head?.person ?? null } : null,
 		spark: sparkOf(r.href, nowMs), act: r.act ?? null, src: { kind: 'active', row: r }

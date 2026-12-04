@@ -14,18 +14,18 @@
 	 *   footer      Open rollout ›
 	 * Why new: no card shows ONE rollout beside a list. Lineage: "film overview at card scale" (r6 v2), a name not used before in this lane.
 	 */
-	import { EyeOutline, UndoOutline, PlaySolid, ChevronRightOutline } from 'flowbite-svelte-icons';
+	import { EyeOutline, UndoOutline, PlaySolid, ChevronRightOutline, CheckOutline } from 'flowbite-svelte-icons';
+	import { approveAct } from '../approvals.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
-	import CauseText from '$lib/components/CauseText.svelte';
 	import FilmMark from '$lib/components/home/film/FilmMark.svelte';
 	import PromotionLane from '$lib/components/PromotionLane.svelte';
 	import AppIdentity from '../identity/AppIdentity.svelte';
 	import ChangeIdentity from '../identity/ChangeIdentity.svelte';
 	import { changeRef } from '../identity/identity';
 	import { laneOf } from '../Footprint.svelte';
-	import { apps, rawAt, failureRecovered, type HomeState } from '../data';
+	import { apps, rawAt, failureRecovered, approvalTarget, type HomeState } from '../data';
 	import { envTheme } from '../rollout-view';
 	import { getDisplayVersion, formatTimeAgoCompact } from '$lib/utils';
 	import { now } from '$lib/stores/time';
@@ -55,7 +55,17 @@
 			return { key: `${i}-${e.timestamp}`, version: getDisplayVersion(e.version as never), mark, word: e.bakeStatus === 'Cancelled' ? 'Cancelled' : WORD[mark], age: formatTimeAgoCompact(e.timestamp, $now) };
 		});
 	});
-	const ref = $derived(item.change?.ref ? changeRef({ ref: item.change.ref }) : null);
+	/* the change a held / waiting row carries is the build WAITING here, not the one running: it gets its own row (AD r2 B2) */
+	const waits = $derived(item.state === 'held' || item.state === 'waiting');
+	type Build = { key: string; kind: 'waiting' | 'deploy'; mark: Dep['mark'] | 'held' | 'approval'; version: string; change: { title: string; ref: ReturnType<typeof changeRef>; person: string | null } | null; word: string; age: string };
+	const chg = $derived(item.change ? { title: item.change.title, ref: item.change.ref ? changeRef({ ref: item.change.ref }) : null, person: item.change.person } : null);
+	const builds = $derived.by((): Build[] => {
+		const out: Build[] = [];
+		if (waits && chg) out.push({ key: 'waiting', kind: 'waiting', mark: item.mark === 'approval' ? 'approval' : 'held', version: '', change: chg, word: 'Waiting', age: '' });
+		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: d.mark, version: d.version, change: !waits && i === 0 && d.version === item.version ? chg : null, word: d.word, age: d.age }));
+		return out;
+	});
+	const approve = $derived(item.state === 'waiting' && item.src.kind === 'active' && (item.src.row.row as { needsYou?: boolean }).needsYou ? approveAct(approvalTarget(item.src.row.row as never, hs)) : undefined);
 	const tone = $derived(item.state === 'held' || item.state === 'waiting' ? 'held' : item.state === 'failing' ? 'bad' : 'calm');
 	const statement = $derived(item.state !== 'rest' && item.state !== 'progress');
 	/* one fact once: the strip's raised box already says "Failing", so a failing statement leads with its cause; a hold leads with its rule */
@@ -70,12 +80,6 @@
 			<AppIdentity name={item.name} />
 			<Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />
 			{#if item.place}<span class="pl">{item.place}</span>{/if}
-			{#if !statement}
-				<span class="st" data-r6-state>
-					<span class="mk">{#if item.mark === 'done'}<FilmMark mark="done" />{:else if item.mark === 'rolledback'}<FilmMark mark="back" />{:else}<StatusMark state={item.mark} recovered={item.recovered} />{/if}</span>
-					<span class="wd">{#if typeof item.word === 'string'}{item.word}{:else}<CauseText parts={item.word} />{/if}</span>
-				</span>
-			{/if}
 		</div>
 		{#if lane}
 			<div class="hero" data-r6-strip><PromotionLane {lane} film sites youAreHere current={{ ns: item.ns, name: rname }} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
@@ -88,7 +92,9 @@
 					<p class="sh">{head}</p>
 					{#if line}<p class="sl">{line}</p>{/if}
 				</div>
-				{#if act}
+				{#if approve}
+					<button type="button" class="btn btn-primary btn-sm" onclick={(e) => approve.onclick?.(e)} {...approve.data ?? {}}><CheckOutline class="h-4 w-4" aria-hidden="true" />Approve</button>
+				{:else if act}
 					{@const Icon = act.key === 'retry' ? PlaySolid : UndoOutline}
 					{#if act.href}<a class="btn btn-secondary btn-sm" href={act.href} data-row-act={act.key}><Icon class="h-4 w-4" aria-hidden="true" />{act.label}</a>
 					{:else}<button type="button" class="btn btn-secondary btn-sm" disabled title={act.title} data-row-act={act.key}><Icon class="h-4 w-4" aria-hidden="true" />{act.label}</button>{/if}
@@ -96,29 +102,18 @@
 			</div>
 		{/if}
 	</div>
-	{#if item.change || item.version}
-		<div class="sub" data-r6-change>
-			<span class="sub-t">Change</span>
-			<div class="chg">
-				{#if item.change}<ChangeIdentity title={item.change.title} {ref} author={item.change.person} layout="inline" />{:else}<span class="muted">No change moving</span>{/if}
-				{#if item.version}<span class="vs">{item.version}</span>{/if}
-			</div>
-		</div>
-	{/if}
-	{#if deps.length}
-		<div class="sub" data-r6-deploys>
-			<span class="sub-t">Last deploys</span>
-			<ul class="deps">
-				{#each deps as d (d.key)}
-					<li class="dep">
-						<span class="mk">{#if d.mark === 'done'}<FilmMark mark="done" />{:else}<StatusMark state={d.mark} />{/if}</span>
-						<span class="dv">{d.version}</span>
-						<span class="dw">{d.word}</span>
-						<span class="da">{d.age}</span>
-					</li>
-				{/each}
-			</ul>
-		</div>
+	{#if builds.length}
+		<ul class="deps" data-r6-builds aria-label="Builds">
+			{#each builds as d (d.key)}
+				<li class="dep" data-build-kind={d.kind}>
+					<span class="mk">{#if d.mark === 'done'}<FilmMark mark="done" />{:else}<StatusMark state={d.mark} />{/if}</span>
+					{#if d.version}<span class="dv">{d.version}</span>{/if}
+					<span class="dc" class:dc-wide={!d.version}>{#if d.change}<ChangeIdentity title={d.change.title} ref={d.change.ref} author={d.change.person} layout="inline" />{/if}</span>
+					<span class="dw">{d.word}</span>
+					<span class="da">{d.age}</span>
+				</li>
+			{/each}
+		</ul>
 	{/if}
 </Card>
 
@@ -127,7 +122,6 @@
 	.ti { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 	.ti :global(.aid-name) { font-weight: 600; }
 	.pl { font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
-	.st { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
 	.mk { display: inline-grid; flex: none; }
 	.hero { min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
 	/* the film strip keeps its hairline joins at card scale: EnvRow drops them under a 560 container (a phone row that may wrap); here the
@@ -136,20 +130,20 @@
 	.op { gap: 4px; }
 	/* the statement: the film banner at card scale (radius 8, 12 inset); held = the banner's muted amber, failing neutral (red only on the marks) */
 	.sm { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-surface-2, var(--k-hover)); }
-	.sm-held { background: color-mix(in oklch, oklch(0.8 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in oklch, oklch(0.75 0.05 80) 40%, var(--k-line)); }
-	:global(.dark) .sm-held { background: color-mix(in oklch, oklch(0.42 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in oklch, oklch(0.5 0.05 80) 40%, var(--k-line)); }
+	.sm-held { background: color-mix(in srgb, oklch(0.8 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in srgb, oklch(0.75 0.05 80) 40%, var(--k-line)); }
+	:global(.dark) .sm-held { background: color-mix(in srgb, oklch(0.42 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in srgb, oklch(0.5 0.05 80) 40%, var(--k-line)); }
 	.sb { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 	.sh { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sl { margin: 0; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sm .btn { flex: none; gap: 8px; }
-	.sub { border-top: 1px solid var(--k-line-subtle); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-	.sub-t { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-subtle); }
-	.chg { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-	.chg :global(.cid) { flex: 1 1 auto; min-width: 0; }
-	.muted { font-size: 13px; line-height: 20px; color: var(--k-fg-subtle); }
-	.vs { margin-left: auto; flex: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
-	.deps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) max-content; column-gap: 12px; }
-	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 32px; }
+	.deps { list-style: none; margin: 0; padding: 4px 16px 8px; border-top: 1px solid var(--k-line-subtle); display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) max-content max-content; column-gap: 12px; }
+	.dc { grid-column: 3; min-width: 0; overflow: hidden; }
+	/* a build waiting here has no version on this place yet: its change starts in the version column */
+	.dc-wide { grid-column: 2 / 4; }
+	.dw { grid-column: 4; }
+	.da { grid-column: 5; }
+	.dc :global(.cid) { min-width: 0; }
+	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; }
 	.dv { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); white-space: nowrap; }
 	.dw { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.da { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; text-align: right; }

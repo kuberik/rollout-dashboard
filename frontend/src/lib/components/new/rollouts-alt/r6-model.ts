@@ -19,7 +19,7 @@ import { dirPage, type DirItem, type DirPage } from './dir-model';
 import { rolloutDefs, type Entry } from '../rollouts-filter';
 import { EMPTY_QUERY, matches, parseQuery, queryParams, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 
-export type ViewId = 'all' | 'needs' | 'mine' | 'prod' | 'held';
+export type ViewId = 'all' | 'needs' | 'failing' | 'mine' | 'held';
 export type R6View = { id: ViewId; label: string; count: number; active: boolean };
 export const CAP = 50;
 
@@ -49,14 +49,16 @@ export const r6Params = (params: URLSearchParams, f: FilterQuery): URLSearchPara
 export const r6Text = (i: DirItem): string[] => [i.name, i.ns, i.version];
 
 const clause = (key: string, v: string): FilterQuery => ({ q: '', clauses: [{ key, op: 'is', values: [v] }] });
-const VIEW_Q: Record<ViewId, FilterQuery> = { all: EMPTY_QUERY, needs: clause('needs', 'you'), mine: clause('by', 'me'), prod: clause('env', 'prod'), held: clause('state', 'held') };
-const LABEL: Record<ViewId, string> = { all: 'All', needs: 'Needs you', mine: 'Mine', prod: 'Prod', held: 'Held' };
+const VIEW_Q: Record<ViewId, FilterQuery> = { all: EMPTY_QUERY, needs: clause('needs', 'you'), failing: clause('state', 'failing'), mine: clause('by', 'me'), held: clause('state', 'held') };
+const LABEL: Record<ViewId, string> = { all: 'All', needs: 'Needs you', failing: 'Failing', mine: 'Mine', held: 'Held' };
+const ORDER: ViewId[] = ['all', 'needs', 'failing', 'mine', 'held'];
+const TIER_RANK: Record<string, number> = { dev: 0, test: 1, staging: 2, prod: 3 };
 const isEmpty = (f: FilterQuery) => !f.q.trim() && !f.clauses.some((c) => c.values.length);
 const sameAs = (f: FilterQuery, v: FilterQuery) => !f.q.trim() && f.clauses.length === 1 && v.clauses.length === 1 && f.clauses[0]!.key === v.clauses[0]!.key && f.clauses[0]!.op === 'is' && f.clauses[0]!.values.length === 1 && f.clauses[0]!.values[0] === v.clauses[0]!.values[0];
 /** the view a query spells (All only when the bar is empty; any other mix is no view) */
 export function activeView(f: FilterQuery): ViewId | null {
 	if (isEmpty(f)) return 'all';
-	return (['needs', 'mine', 'prod', 'held'] as ViewId[]).find((v) => sameAs(f, VIEW_Q[v])) ?? null;
+	return (['needs', 'failing', 'mine', 'held'] as ViewId[]).find((v) => sameAs(f, VIEW_Q[v])) ?? null;
 }
 /** the query a saved view writes into the bar (picking a view replaces the search) */
 export const viewQuery = (id: ViewId): FilterQuery => VIEW_Q[id];
@@ -74,11 +76,18 @@ export function r6Base(hs: HomeState, nowMs: number): R6Base {
 }
 /** the query half: what the bar keeps, the first `limit` shown ("Show 50 more" raises it by CAP) */
 export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP): R6Page {
-	const kept = isEmpty(f) ? B.all : B.all.filter((i) => matches(i, f, B.defs, r6Text));
+	let kept = isEmpty(f) ? B.all : B.all.filter((i) => matches(i, f, B.defs, r6Text));
+	/* a search finds an APP: its exact name first, then names that start with it, each app's rollouts together in pipeline order (dev -> prod),
+	   the worst state first inside an app only through the tie-break; without a search the list stays in state order */
+	const q = f.q.trim().toLowerCase();
+	if (q) {
+		const rank = (n: string) => (n === q ? 0 : n.startsWith(q) ? 1 : 2);
+		kept = [...kept].sort((a, b) => rank(a.name.toLowerCase()) - rank(b.name.toLowerCase()) || a.name.localeCompare(b.name) || (TIER_RANK[a.tier] ?? 9) - (TIER_RANK[b.tier] ?? 9) || a.place.localeCompare(b.place));
+	}
 	const rows = kept.length <= limit + 2 ? kept : kept.slice(0, limit);
 	const id = activeView(f);
 	// a view with nothing in it is not offered, except All: a tab that always shows an empty list is noise
-	const views = (['all', 'needs', 'mine', 'prod', 'held'] as ViewId[]).map((v) => ({ id: v, label: LABEL[v], count: B.counts[v], active: v === id })).filter((v) => v.id === 'all' || v.count > 0 || v.active);
+	const views = ORDER.map((v) => ({ id: v, label: LABEL[v], count: B.counts[v], active: v === id })).filter((v) => v.id === 'all' || v.count > 0 || v.active);
 	return { ...B, views, rows, more: kept.length - rows.length, matched: kept.length };
 }
 export const r6Page = (hs: HomeState, nowMs: number, f: FilterQuery, limit = CAP): R6Page => r6Filter(r6Base(hs, nowMs), f, limit);

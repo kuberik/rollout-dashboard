@@ -16,15 +16,15 @@ for (const hs of ['incident', 'calm'] as const) {
 	});
 }
 it('every saved view is a real token in the bar, and the URL round-trips it', () => {
-	expect(viewQuery('prod').clauses[0]).toEqual({ key: 'env', op: 'is', values: ['prod'] });
+	expect(viewQuery('failing').clauses[0]).toEqual({ key: 'state', op: 'is', values: ['failing'] });
 	expect(viewQuery('held').clauses[0].key).toBe('state');
 	expect(viewQuery('needs').clauses[0]).toEqual({ key: 'needs', op: 'is', values: ['you'] });
 	expect(viewQuery('mine').clauses[0]).toEqual({ key: 'by', op: 'is', values: ['me'] });
-	for (const id of ['needs', 'mine', 'prod', 'held'] as const) {
+	for (const id of ['needs', 'failing', 'mine', 'held'] as const) {
 		const back = parseR6(r6Params(new URLSearchParams(), viewQuery(id)));
 		expect(activeView(back)).toBe(id);
 	}
-	expect(activeView({ q: 'x', clauses: viewQuery('prod').clauses })).toBeNull();
+	expect(activeView({ q: 'x', clauses: viewQuery('held').clauses })).toBeNull();
 	expect(activeView(EMPTY_QUERY)).toBe('all');
 });
 it('selection: URL key when listed, else first; arrows clamp', () => {
