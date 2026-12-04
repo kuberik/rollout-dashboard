@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** The Fleet page body. `?opt=maplist|cards|f-list|f-bands|f-regions|upkeep|canvas|v1|v2|v3` picks the exploration (Luka 14:35 / 18:15 variants; default maplist; canvas parked). Owned by B0; each variant is owned by its builder. */
+	/** The Fleet page body. `?opt=cards-env|cards-env-head|cards-env-search|cards-env-list|cards-env-lanes|maplist|cards|f-list|f-bands|f-regions|upkeep|canvas|v1|v2|v3` picks the exploration (Luka 14:35 / 18:15 variants; default cards-env (Luka 18:22); canvas parked). Owned by B0; each variant is owned by its builder. */
 	import { page } from '$app/state';
 	import { createFleet } from './fleet-source.svelte';
 	import FleetMap from './FleetMap.svelte';
@@ -12,8 +12,9 @@
 	import FleetUpkeep from './FleetUpkeep.svelte';
 	import FleetMapList from './FleetMapList.svelte';
 	import FleetCards from './FleetCards.svelte';
+	import FleetCardsEnv from './FleetCardsEnv.svelte';
 	const src = createFleet();
-	const opt = $derived(page.url.searchParams.get('opt') ?? 'maplist');
+	const opt = $derived(page.url.searchParams.get('opt') ?? 'cards-env');
 </script>
 
 <div class="w-full px-4 py-6 sm:px-6" data-fleet-page>
@@ -21,6 +22,11 @@
 	{#if src.fleet}
 		{#if opt === 'maplist'}<FleetMapList fleet={src.fleet} />
 		{:else if opt === 'cards'}<FleetCards fleet={src.fleet} />
+		{:else if opt === 'cards-env'}<FleetCardsEnv fleet={src.fleet} mode="plain" />
+		{:else if opt === 'cards-env-head'}<FleetCardsEnv fleet={src.fleet} mode="head" />
+		{:else if opt === 'cards-env-search'}<FleetCardsEnv fleet={src.fleet} mode="search" />
+		{:else if opt === 'cards-env-list'}<FleetCardsEnv fleet={src.fleet} mode="list" />
+		{:else if opt === 'cards-env-lanes'}<FleetCardsEnv fleet={src.fleet} mode="lanes" />
 		{:else if opt === 'f-list'}<FleetList fleet={src.fleet} />
 		{:else if opt === 'f-bands'}<FleetBands fleet={src.fleet} />
 		{:else if opt === 'f-regions'}<FleetRegions fleet={src.fleet} />
