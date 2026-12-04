@@ -31,7 +31,7 @@
 {#if env && tier && st}
 	<div class="fh mb-4" data-env-filter-header={tier}>
 		<span class="fh-item"><Chip role="env" theme={envTheme(tier)} label={tier.toUpperCase()} /><WaveMark mark={waveMark([{ state: st.state }], tier)} /><span class="t-card-rollup text-fg">{st.word}</span></span>
-		{#each wins.slice(0, 2) as w (w.name)}
+		{#each wins.slice(0, 2) as w (w.name + '|' + (w.env ?? ''))}
 			{@const t = inWords(w.next, now)}
 			<span class="fh-item" data-env-window><WaveMark mark={waveMark([{ state: w.open ? 'done' : 'held' }], w.name)} /><span class="t-card-rollup text-fg">{w.name}</span><span class="t-card-rollup tabular-nums text-fg-muted">{w.open ? 'open' : 'closed'}{t ? ` · ${w.open ? 'closes' : 'opens'} in ${t}` : ''}</span></span>
 		{/each}
