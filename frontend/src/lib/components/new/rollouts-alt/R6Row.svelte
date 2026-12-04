@@ -33,7 +33,7 @@
 	const mark = $derived(markOf(item));
 </script>
 
-<li class="r" data-r6-row data-key={item.key} data-state={item.state} data-selected={selected ? '' : undefined} data-nowhere={where ? undefined : ''}>
+<li class="r" data-r6-row data-key={item.key} data-state={item.state} data-selected={selected ? '' : undefined} data-nowhere={where ? undefined : ''} data-reason={reason ? '' : undefined}>
 	<a href={item.href} class="in" aria-current={selected ? 'true' : undefined} onclick={click} data-r6-link>
 		<span class="id"><span class="nm" data-col="a">{item.name}</span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
 		<span class="sn" data-col="b"><span class="mk"><WaveMark {mark} /></span><span class="wd" data-state-word>{word}</span>{#if reason}<span class="dt">{reason}</span>{/if}</span>
@@ -85,4 +85,7 @@
 	}
 	/* tight (< 1536): "2/3 regions" */
 	@media (max-width: 1535.98px) { .kl { display: none; } .ks { display: inline; } }
+	/* N3 (AD r8): from 640 to 1535 a row with a failing reason gives the where column to the reason (the reason outranks the count; the preview
+	   strip still draws the places) */
+	@media (min-width: 640px) and (max-width: 1535.98px) { .r[data-reason] .sn { grid-column: 4 / 6; } .r[data-reason] .wh { display: none; } }
 </style>

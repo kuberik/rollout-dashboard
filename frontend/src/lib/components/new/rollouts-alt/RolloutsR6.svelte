@@ -17,7 +17,7 @@
 	 */
 	import { untrack, tick, type Snippet } from 'svelte';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
-	import { ListOutline, UserOutline, UserCircleOutline, SortOutline, CheckOutline, ChevronDownOutline } from 'flowbite-svelte-icons';
+	import { ListOutline, SortOutline, CheckOutline, ChevronDownOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -27,6 +27,7 @@
 	import { EMPTY_QUERY, queryString, type FilterQuery } from '$lib/components/filter/filter-model';
 	import R6Row from './R6Row.svelte';
 	import R6Preview from './R6Preview.svelte';
+	import QuickFilters, { type QuickItem, type QuickLead } from '$lib/components/filter/QuickFilters.svelte';
 	import EnvFilterHeader from '../fleet/EnvFilterHeader.svelte';
 	import ClusterFilterHeader from '../fleet/ClusterFilterHeader.svelte';
 	import { soleValue } from '../fleet/filter-head';
@@ -164,6 +165,10 @@
 			void goto(cur!.href);
 		}
 	}
+	/* the saved views as the shared QuickFilters chips (lib/components/filter, lifted from this page unchanged): Needs you = approval icon,
+	   Mine = user icon, Failing / Held = their state dot, All = none */
+	const LEAD: Partial<Record<ViewId, QuickLead>> = { needs: { icon: 'approval' }, mine: { icon: 'user' }, failing: { dot: 'failed' }, held: { dot: 'held' } };
+	const quick = $derived<QuickItem[]>(M.views.map((v) => ({ id: v.id, label: v.label, count: v.count, active: v.active, lead: LEAD[v.id] })));
 	const HINTS: Record<string, string> = { state: 'In flight, Waiting, Held, At rest', sort: 'State, Recent, Name, Env' };
 	const pick = (id: ViewId) => write(viewQuery(id, f), null);
 	const sortNow = $derived(sortOf(f));
@@ -255,12 +260,7 @@
 		<div class="empty" data-list-empty><ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" /><p class="t-ui text-fg">No rollouts yet</p><p class="t-meta text-fg-subtle">Rollouts appear here as soon as one is deployed.</p></div>
 	{:else}
 		<div class="qbw mb-4"><QueryBar rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n, null)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
-		<div class="vr"><div class="vw" role="tablist" aria-label="Saved views" data-r6-views>
-			{#each M.views as v (v.id)}
-				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>
-					{#if v.id === 'needs'}<UserCircleOutline class="vi" size="sm" aria-hidden="true" />{:else if v.id === 'mine'}<UserOutline class="vi" size="sm" aria-hidden="true" />{:else if v.id === 'failing'}<span class="vd"><WaveMark mark={waveMark([{ state: 'failed' }])} /></span>{:else if v.id === 'held'}<span class="vd"><WaveMark mark={waveMark([{ state: 'held' }])} /></span>{/if}{v.label}<span class="vn">{v.count.toLocaleString('en-US')}</span></button>
-			{/each}
-		</div>
+		<div class="vr"><div class="vw" data-r6-views><QuickFilters items={quick} onpick={(id) => pick(id as ViewId)} role="tablist" label="Saved views" /></div>
 		<div class="sw" data-r6-sort><button type="button" class="vt vs" aria-haspopup="menu" aria-expanded={sortOpen} data-sort-btn title="Sort" onclick={() => (sortOpen = !sortOpen)}><SortOutline class="vi" size="sm" aria-hidden="true" />{SORT_LABEL[sortNow]}<ChevronDownOutline class="vi" size="sm" aria-hidden="true" /></button>
 			{#if sortOpen}<div class="sm" role="menu" aria-label="Sort by">{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); sortOpen = false; }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}</div>{/if}
 		</div></div>
@@ -324,15 +324,13 @@
 	.vt:hover { background: var(--k-hover); }
 	.vt[aria-selected='true'] { background: var(--k-surface); border-color: var(--k-line-strong); color: var(--k-fg); }
 	.vt :global(.vi) { width: 16px; height: 16px; color: var(--k-fg-subtle); flex: none; }
-	.vd { display: inline-flex; margin: 0 -4px 0 -5px; }
 	.vs[aria-expanded='true'] { background: var(--k-hover); }
 	.vt:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
-	.vn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.sp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 	@media (min-width: 1024px) {
 		.sp { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); align-items: start; }
 		.pvw { display: block; position: sticky; top: 16px; min-width: 0; }
 	}
 	/* phone: the views scroll sideways; the last one fades at the edge so the row reads as more than the screen (AD r2 M5) */
-	@media (max-width: 639.98px) { .vt { height: 44px; } .si { height: 44px; } .vr { gap: 4px; justify-content: flex-start; } .vw { display: contents; } .sw { margin-left: auto; } }
+	@media (max-width: 639.98px) { .vt { height: 44px; } .si { height: 44px; } .vr { gap: 4px; justify-content: flex-start; } .vw, .vw :global(.qfs) { display: contents; } .sw { margin-left: auto; } }
 </style>
