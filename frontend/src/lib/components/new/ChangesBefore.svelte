@@ -20,7 +20,7 @@
 	import AttentionCard from '$lib/components/AttentionCard.svelte';
 	import RepoGrid from '$lib/components/RepoGrid.svelte';
 	import RepoCard from '$lib/components/RepoCard.svelte';
-	import RepoCells from '$lib/components/RepoCells.svelte';
+	import EnvTagStrip, { tagsOfCells } from './EnvTagStrip.svelte';
 	import ChangesPlumb from './ChangesPlumbBefore.svelte';
 	import ChangesWhy from './ChangesWhy.svelte';
 	import ChangesTeamList from './ChangesTeamList.svelte';
@@ -82,7 +82,7 @@
 						<div class="contents" data-truth-kind="attention" data-truth-app={a.id.name} data-truth-href={a.href} data-truth-group={a.model.state === 'failed' ? 'failed' : 'approval'} {...row ? truthAttrs(row) : {}}>
 							<AttentionCard model={a.model} href={a.href} id={a.id} rollbackHref={a.rollbackHref ?? undefined} retryHref={a.retryHref} openHref={a.openHref} openLabel="Open change"
 								approve={a.yours && row ? approvalTarget(row, hs) : null} approveFallbackHref={a.yours ? a.openHref : undefined}>
-								{#snippet drawing()}<RepoCells cells={a.card.cells} size="M" />{/snippet}
+								{#snippet drawing()}<EnvTagStrip tags={tagsOfCells(a.card.cells)} />{/snippet}
 							</AttentionCard>
 						</div>
 					{/each}

@@ -15,7 +15,7 @@
 	import Card from '$lib/components/Card.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
-	import WaveMark from '$lib/components/WaveMark.svelte';
+	import EnvTagStrip from './EnvTagStrip.svelte';
 	import { changesPage, classifyChanges } from './changes-page';
 	import { teamRows, teamRowsSplit, type TeamRow } from './changes-team-rows';
 	import type { PageProps } from './pages';
@@ -47,11 +47,7 @@
 							<span class="ctr-st"><StatusMark state={l.state} yours={l.yours} recovered={l.recovered} /></span>
 							<AppGlyph name={r.app} size={20} class="ctr-glyph" />
 							<a href={r.href} class="ctr-name tap-link">{r.app}</a>
-							<span class="ctr-strip" data-strip>
-								{#each r.marks as m (m.tier)}
-									<span class="ctr-env" data-tier={m.tier} title="{m.tier}: {m.word}"><span class="ctr-tag">{m.tier}</span>{#if m.mark}<WaveMark mark={m.mark} />{/if}</span>
-								{/each}
-							</span>
+							<span class="ctr-strip"><EnvTagStrip tags={r.marks} /></span>
 							<span class="ctr-counts" data-counts>{r.counts}</span>
 						</li>
 					{/each}
@@ -75,9 +71,7 @@
 	.ctr-row { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) max-content 200px; column-gap: 12px; align-items: center; min-height: 48px; padding: 4px 16px; }
 	.ctr-row:hover { background: var(--k-hover); }
 	.ctr-name { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); text-decoration: none; overflow-wrap: anywhere; min-width: 0; }
-	.ctr-strip { display: inline-flex; align-items: center; gap: 16px; white-space: nowrap; }
-	.ctr-env { display: inline-flex; align-items: center; gap: 4px; }
-	.ctr-tag { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--k-fg-muted); }
+	.ctr-strip { display: inline-flex; }
 	.ctr-counts { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.ctr-fold { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--k-line); }
 	.ctr-fold :global(.btn:focus-visible) { outline: 2px solid var(--focus-ring-color, var(--k-active)); outline-offset: 2px; }
