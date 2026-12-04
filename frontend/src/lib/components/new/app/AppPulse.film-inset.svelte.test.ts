@@ -8,7 +8,7 @@ describe('AppPulse film: one left edge, one inset', () => {
 	test('every row starts at 44px (pl-11)', () => {
 		const { container } = render(AppPulse, { film: true, days: 7, rollouts: [] });
 		const rows = [...container.querySelectorAll('.rec-row')];
-		expect(rows.length).toBe(3);
+		expect(rows.length).toBe(4); // r5b AD B2: Median to healthy is the fourth row
 		for (const r of rows) { expect(r.className).toContain('pl-11'); expect(r.className).not.toContain('px-4'); }
 	});
 });

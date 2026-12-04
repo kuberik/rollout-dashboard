@@ -138,6 +138,12 @@ describe('AppBuilds fold, film', () => {
 		/* a build with a PR links to its change page, one without is plain */
 		expect(pop.querySelector('a[data-fold-row]')?.getAttribute('href')).toMatch(/pull\/112$/);
 		expect(pop.querySelectorAll('a[data-fold-row]').length).toBe(1);
+		/* r5b AD B3: one line per row (the title truncates, whole title in its tooltip), title then #PR, and no "+N more" */
+		for (const r of pop.querySelectorAll('[data-fold-row]')) expect(r.classList.contains('bp-one')).toBe(true);
+		const linked = pop.querySelector('a[data-fold-row]')!;
+		expect(linked.querySelector('.bp-ttl')?.getAttribute('title')).toBe('Change 4.44.0');
+		expect(linked.textContent).toMatch(/Change 4\.44\.0\s*#112/);
+		expect(pop.querySelector('[data-build-pop-more]')).toBeNull();
 		await fireEvent.keyDown(document, { key: 'Escape' });
 		expect(container.querySelector('[data-build-pop]')).toBeNull();
 		expect(document.activeElement).toBe(fold);

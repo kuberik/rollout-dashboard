@@ -61,9 +61,9 @@
 		}
 		return fanIn(out.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()));
 	});
-	/* ?opt=film (AD r1): events only. A place's CURRENT live state (checking, deploying, failing, paused, held) is the ledger's row and the banner's, so it is not an activity row too */
-	const LIVE = new Set<ActivityKind>(['checking', 'deploying', 'failed', 'failedHealthCheck', 'paused', 'held']);
-	const landed = $derived(all.filter((e) => !(e.current && LIVE.has(e.kind))));
+	/* ?opt=film r5b (AD B1, reverses AD r1's "events only"): the newest events INCLUDE the in-flight and failed deploys. Leaving them out made
+	   the list contradict the ledger (staging Failing on 3.27.0 while its newest activity row said 3.25.0 -> 3.26.0) and dropped the failure's
+	   age, which this row now carries once. Each row keeps its state's own mark (FeedRow tone), as the default page draws it. */
 	const totals = $derived.by(() => { const m = new Map<string, number>(); for (const e of all) { const k = dayKey(e.ts); m.set(k, (m.get(k) ?? 0) + 1); } return m; });
 	const failed = $derived(all.filter((e) => (e.kind === 'failed' || e.kind === 'failedHealthCheck') && dayKey(e.ts) === dayKey(all[0]?.ts ?? '')).length);
 	const label = (ts: string) => { const d = Math.round((startOfDayMs($now) - startOfDayMs(new Date(ts))) / 86_400_000); return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: displayTimeZone() }); };
@@ -93,7 +93,7 @@
 	{:else}
 		{#if film}
 			<ul class="lc-rows" data-activity-film>
-				{#each landed.slice(0, limit) as e (e.key)}
+				{#each all.slice(0, limit) as e (e.key)}
 					{@const vb = activityVerb(e.kind)}
 					<FeedRow bare app="" href="" verb={e.kind === 'failedHealthCheck' ? 'Failed' : bareVerb(e.kind)} tone={vb.tone} live={e.current} markRecovered={e.recovered} chip={e.env ? (e.n > 1 ? `${e.n} ${e.env === 'production' ? 'prod' : e.env} regions` : e.env === 'production' ? 'prod' : e.env) : null} theme={e.theme}
 						from={e.from} to={e.to} actor={e.actor.kind === 'person' ? { ...e.actor, src: avatarSrc(e.actor.name) } : null} age={formatTimeAgoCompact(e.ts, $now)} />
@@ -122,3 +122,9 @@
 		</div>
 	{/if}
 </Card>
+
+<style>
+	/* ?opt=film r5b (FILM-BAR §5a, no coloured text): with live and failed events back in the list, the verb stays neutral ink; only the
+	   mark carries the state (FeedRow's verbInk tints it on other pages) */
+	[data-activity-film] :global(.fr-v) { color: var(--k-fg); }
+</style>

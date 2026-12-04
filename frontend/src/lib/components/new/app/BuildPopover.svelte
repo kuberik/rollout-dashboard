@@ -175,24 +175,26 @@
 
 {#snippet body()}
 	{#if folded}
-		<div class="bp-list" data-build-pop-fold>
-			{#each folded.slice(0, FOLD_ROWS) as f (f.build)}
+		<!-- r5b AD B3: every folded build is listed (no "+N more"), one line per row at a fixed height; a long title truncates with the
+		     whole title in its tooltip; the change reads title then #PR (exp/identity), never "#PR title" -->
+		<div class="bp-list bp-fold" data-build-pop-fold>
+			{#each folded as f (f.build)}
 				{#if f.href}
-					<a href={f.href} class="bp-row bp-link" onclick={() => close()} data-fold-row>
+					<a href={f.href} class="bp-row bp-link bp-one" onclick={() => close()} data-fold-row>
 						<span class="t-code-sm shrink-0 text-fg-subtle">{f.build}</span>
-						<span class="t-meta min-w-0 flex-1 text-fg-muted">{#if f.pr}#{f.pr}{' '}{/if}{f.title ?? ''}</span>
+						<span class="bp-ttl t-meta text-fg-muted" title={f.title ?? undefined}>{f.title ?? ''}</span>
+						{#if f.pr}<span class="t-meta shrink-0 text-fg-subtle">#{f.pr}</span>{/if}
 						<span class="t-meta shrink-0 tabular-nums text-fg-subtle">{f.age}</span>
 					</a>
 				{:else}
-					<div class="bp-row" data-fold-row>
+					<div class="bp-row bp-one" data-fold-row>
 						<span class="t-code-sm shrink-0 text-fg-subtle">{f.build}</span>
-						<span class="t-meta min-w-0 flex-1 text-fg-muted">{f.title ?? ''}</span>
+						<span class="bp-ttl t-meta text-fg-muted" title={f.title ?? undefined}>{f.title ?? ''}</span>
 						<span class="t-meta shrink-0 tabular-nums text-fg-subtle">{f.age}</span>
 					</div>
 				{/if}
 			{/each}
-			{#if folded.length > FOLD_ROWS}<div class="bp-more t-meta text-fg-subtle" data-build-pop-more>+{folded.length - FOLD_ROWS} more</div>{/if}
-		</div>
+					</div>
 	{:else}
 		<div class="bp-meta t-meta tabular-nums text-fg-subtle" data-build-pop-facts>
 			{#if author && who && !title}<span class="inline-flex items-center gap-2 text-fg-muted" data-build-pop-who>{#if !isViewer(author)}<Avatar name={who} src={avatarSrc(author)} size={16} />{/if}{who}</span>{/if}
@@ -202,7 +204,7 @@
 		{#if commits.length}
 			<div class="bp-list" data-build-pop-commits>
 				{#each commits.slice(0, POP_ROWS) as c (c.sha)}
-					<div class="bp-row" data-commit-row><span class="t-code-sm shrink-0 text-fg-subtle">{c.sha}</span><span class="t-meta min-w-0 flex-1 text-fg-muted">{c.title}</span></div>
+					<div class="bp-row bp-one" data-commit-row><span class="t-code-sm shrink-0 text-fg-subtle">{c.sha}</span><span class="bp-ttl t-meta text-fg-muted" title={c.title}>{c.title}</span></div>
 				{/each}
 				{#if commits.length > POP_ROWS}<div class="bp-more t-meta text-fg-subtle" data-build-pop-more>+{commits.length - POP_ROWS} more</div>{/if}
 			</div>
@@ -279,6 +281,12 @@
 	.bp-link:hover, .bp-link:focus-visible { background-color: var(--k-hover); }
 	.bp-link:focus-visible { outline: 2px solid var(--k-line-strong); outline-offset: -2px; }
 	.bp-more { padding: 4px 12px; }
+	/* r5b AD B3: list rows are one line at one height (the film's rows); the title gives way with an ellipsis */
+	.bp-one { height: 32px; align-items: center; overflow-wrap: normal; white-space: nowrap; }
+	.bp-ttl { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+	/* the fold lists every folded build: a long fold scrolls inside the panel instead of hiding builds */
+	.bp-fold { max-height: 336px; overflow-y: auto; }
+	.build-pop:has(.bp-fold) { width: 420px; }
 	.bp-checks { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--k-line-subtle, var(--k-line)); }
 	.bp-acts {
 		display: flex;
@@ -290,6 +298,8 @@
 	}
 	@media (max-width: 639.98px) {
 		.bp-link { min-height: 44px; }
+		.bp-one.bp-link { height: 44px; }
+		.bp-fold { max-height: none; }
 		.bp-row, .bp-more, .bp-checks, .bp-meta { padding-inline: 16px; }
 		.bp-acts { padding-inline: 16px; }
 		.bp-head { padding-inline: 16px; }

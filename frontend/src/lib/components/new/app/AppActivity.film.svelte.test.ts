@@ -28,3 +28,16 @@ describe('AppActivity film: fixed size at any volume', () => {
 		});
 	}
 });
+
+describe('AppActivity film: the newest events include the live ones (r5b AD B1)', () => {
+	it('a failing deploy is the top row, with the failed mark and a neutral verb', () => {
+		const r = rollout('atlas', 'atlas-staging', 3);
+		(r.status.history[0] as { bakeStatus: string }).bakeStatus = 'Failed';
+		const { container } = render(AppActivity, { props: { film: true, limit: 6, rollouts: [r] as never } });
+		const top = container.querySelector('[data-activity-film] > li')!;
+		expect(top.getAttribute('data-tone')).toBe('failed');
+		expect(top.textContent).toContain('1.2.0');
+		expect(top.textContent).toContain('1.3.0');
+		expect(top.querySelector('.fr-v')?.textContent).toBe('Failed');
+	});
+});
