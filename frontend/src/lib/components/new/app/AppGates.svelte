@@ -61,7 +61,7 @@
 					<!-- owner §5: ONE entry = cause · where · what it holds (2 lines); the sentence and the way to approve are behind the chevron -->
 					<div class="flex gap-3 {film ? 'min-h-12 items-center py-0.5' : 'items-start'}" data-hold-row={film ? '' : undefined}>
 						<span class="flex h-5 w-4 shrink-0 items-center justify-center">
-							{#if r.kind === 'approval'}<StatusMark state="approval" />{:else if r.kind === 'health'}<StatusMark state="failed" recovered={r.recovered} />{:else if r.kind === 'paused'}<StatusMark state="paused" />{:else}<HeldGlyph size={16} class="text-fg-muted" title="Held" />{/if}
+							{#if r.kind === 'approval'}<!-- ?opt=film AD r4 B2: the ledger's approval drawing exactly (neutral wash; amber + ring when the viewer can approve) --><StatusMark state="approval" yours={film && !!approveOf?.(r)} tone={film && !approveOf?.(r) ? 'neutral' : undefined} />{:else if r.kind === 'health'}<StatusMark state="failed" recovered={r.recovered} />{:else if r.kind === 'paused'}<StatusMark state="paused" />{:else}<HeldGlyph size={16} class="text-fg-muted" title="Held" />{/if}
 						</span>
 						{#if film}
 							<div class="flex min-w-0 flex-1 items-center gap-3" data-hold-line use:sideDrops>

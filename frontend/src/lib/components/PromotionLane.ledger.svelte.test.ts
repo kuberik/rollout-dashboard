@@ -53,4 +53,13 @@ describe('PromotionLane `ledger` (app page film r5)', () => {
 		expect(fam2.querySelector('.sm-ask-yours')).not.toBeNull();
 		expect(fam2.querySelector('svg[data-wave-mark]')).toBeNull();
 	});
+	it('every state family draws the ledger\'s own mark: a failure is the "!" StatusMark, never a disc (AD r4 B2)', () => {
+		const failing = (n: { env: string }) => (n.env === 'prod-eu-west-1' ? { word: 'Failing', mark: 'failed' as const, recovered: false } : ledger(n));
+		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger: failing } as never });
+		const fam = container.querySelector('[data-tier="prod"] [data-env-tally="failed"]')!;
+		expect(fam.querySelector('[data-ledger-mark="failed"]')).not.toBeNull();
+		expect(fam.querySelector('svg[data-wave-mark]')).toBeNull();
+		/* healthy stays the dot (the ledger's rest dot is a dot too) */
+		expect(container.querySelector('[data-tier="prod"] [data-env-tally="done"] svg[data-wave-mark]')).not.toBeNull();
+	});
 });

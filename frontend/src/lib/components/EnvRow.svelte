@@ -24,7 +24,7 @@
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import { type SiteState } from '$lib/components/SiteMark.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
-	import StatusMark from '$lib/components/StatusMark.svelte';
+	import LedgerMark from '$lib/components/LedgerMark.svelte';
 	import { waveMark } from '$lib/view-models/wave-mark';
 	import EnvSitePicker from '$lib/components/EnvSitePicker.svelte';
 	import type { Bead } from '$lib/view-models/bead';
@@ -96,7 +96,7 @@
 		/** app page `?opt=film` (Luka 2026-12-04: "one mark per place family with a count, never 3 dots standing for 5 or 9 places"): a sites box
 		 *  draws its places as ONE mark per state family (the same states the ledger draws for those places) with the family's count, instead of
 		 *  one mark per wave. The count shows only when the box holds more than one place. Unset everywhere else.
-		 *  An approval family draws the ledger's person glyph (StatusMark `approval`), not a disc (Luka 2026-12-04: one drawing everywhere). */
+		 *  Every family draws the ledger's own mark (LedgerMark: "!" for failed, clock for checking, the person glyph for an approval), not a disc (Luka 2026-12-04 + AD r4: one drawing per state). */
 		tally?: { state: SiteState; recovered?: boolean; count: number }[];
 	};
 
@@ -159,7 +159,7 @@
 		{#if c.tally}
 			{#each c.tally as f, fi (fi)}
 				{@const many = (c.sites?.length ?? 0) > 1}
-				<span class="env-tally" data-env-tally={f.state} data-env-tally-count={f.count}><span class="env-site">{#if f.state === 'approval' || f.state === 'approval-yours'}<span class="flex" role="img" aria-label={c.label} data-approval-glyph><StatusMark state="approval" yours={f.state === 'approval-yours'} tone={f.state === 'approval' ? 'neutral' : undefined} /></span>{:else}<WaveMark mark={waveMark(Array.from({ length: f.count }, () => ({ state: f.state, recovered: f.recovered })), c.label)} />{/if}</span>{#if many}<span class="env-tally-n t-ui-sm tabular-nums text-fg-muted">{f.count}</span>{/if}{#if fi === 0}{@render wordOf(c)}{/if}</span>
+				<span class="env-tally" data-env-tally={f.state} data-env-tally-count={f.count}><span class="env-site"><LedgerMark state={f.state} recovered={f.recovered} count={f.count} label={c.label} /></span>{#if many}<span class="env-tally-n t-ui-sm tabular-nums text-fg-muted">{f.count}</span>{/if}{#if fi === 0}{@render wordOf(c)}{/if}</span>
 			{/each}
 		{:else}
 		{#each wavesOf(c.sites ?? []) as g, gi (gi)}
@@ -201,7 +201,7 @@
 			{#if !c.tally}{@render wordOf(c)}{/if}
 			{#if c.fact}<span class="env-fact {c.factKind === 'detail' ? 'env-detail' : 'env-lag'} t-meta tabular-nums text-fg-subtle">{c.fact}</span>{/if}
 		</svelte:element>
-		{#if many}<EnvSitePicker personApproval={!!c.tally} sites={ss} title={c.label} sub={pickerSub(ss)} anchor={anchors[pk]} id="sp-{pk}" bind:open={() => openKey === pk, (v) => (openKey = v ? pk : openKey === pk ? null : openKey)} />{/if}
+		{#if many}<EnvSitePicker ledgerMarks={!!c.tally} sites={ss} title={c.label} sub={pickerSub(ss)} anchor={anchors[pk]} id="sp-{pk}" bind:open={() => openKey === pk, (v) => (openKey = v ? pk : openKey === pk ? null : openKey)} />{/if}
 	{:else}
 		<svelte:element
 			this={c.href ? 'a' : 'div'}

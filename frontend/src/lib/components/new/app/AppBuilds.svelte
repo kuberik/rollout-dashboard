@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { buildTone } from './ledger-word';
 	/**
 	 * r34 builds-lag (B) — THE SOUNDING LEDGER: the one card of /apps/<name> that says which build each place runs and how far behind it is.
 	 * ROLE (owner, on a phone: "it should be way more clear how behind each environment is. I think it could be incorporated into builds"):
@@ -26,8 +27,7 @@
 	import { foldLedger, stopWord, stopShort, placeNote, ledgerWait, type Stop } from './app-model';
 	import PlaceRow from './PlaceRow.svelte';
 	import Chip from '$lib/components/Chip.svelte';
-	import { toneSolid, type ToneState } from '$lib/view-models/state-tone';
-	import { markOf, markRecoveredOf } from '../rollout-view';
+	import { toneSolid } from '$lib/view-models/state-tone';
 
 	export type PlaceView = { row: TRow; pinned: boolean; approve: TRow['action']; slipAction: TRow['action']; toggle: (() => void) | null; open: boolean };
 	let { film = false, stops, places, view, rollup: roll = '', noReleases = '', fromHistory = false, phone = false, nested = false, hs = 'incident', onDeploy }: { stops: Stop[]; places: PlaceHold[]; /** how each place is drawn (row, pin, the action it owns, its pipeline toggle) */ view: (p: PlaceHold) => PlaceView; rollup?: string; /** the state word when the app has no releases (no source, or an empty catalogue): no "newest", "custom" or lag words */ noReleases?: string; /** the builds listed come from deploy history, not from a catalogue */ fromHistory?: boolean; phone?: boolean; nested?: boolean; hs?: HomeState; onDeploy: (place: PlaceHold, build: string) => void; /** ?opt=film: neutral rollup words (FILM-BAR §5a), one-line place rows */ film?: boolean } = $props();
@@ -45,17 +45,7 @@
 	/* a failed place whose checks have all recovered reads `failed`; `failing` is a check failing now */
 	/** ?opt=film AD r3 B2: a build's mark is the film's state dot (film5 buildsPanel BMARK: the 'dot' of the state its places are in): the worst
 	 *  state among the places that run it, in the state's own solid (state-tone.ts), 6px. A build no place runs keeps the hollow ring. */
-	const WORST: ToneState[] = ['failed', 'recovered', 'approval-yours', 'approval', 'held', 'checking', 'deploying', 'done'];
-	const stopTone = (st: Stop): string | null => {
-		if (!film || !st.places.length) return null;
-		let best: ToneState = 'done';
-		for (const p of st.places) {
-			const v = view(p), r = v.row, m = markOf(r);
-			const t: ToneState = v.pinned ? 'held' : r.group === 'rest' ? 'done' : m === 'failed' ? (markRecoveredOf(r) ? 'recovered' : 'failed') : m === 'approval' ? (r.needsYou ? 'approval-yours' : 'approval') : m;
-			if (WORST.indexOf(t) < WORST.indexOf(best)) best = t;
-		}
-		return toneSolid(best);
-	};
+	const stopTone = (st: Stop): string | null => (!film || !st.places.length ? null : toneSolid(buildTone(st.places.map((p) => view(p)))));
 	const failedWords = $derived(failedPartsOfHrefs(places.filter((p) => p.state === 'failed').map((p) => p.href)));
 </script>
 

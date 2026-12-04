@@ -70,3 +70,4 @@ describe('AppBuilds titles (film r5, Luka 2026-12-04: "show PR titles only on bu
 		expect(container.querySelectorAll('button.stop')[1].querySelector('.s-ttl')?.textContent).toContain('Quote rates in parallel');
 	});
 });
+

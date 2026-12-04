@@ -69,3 +69,15 @@ describe('AppGates film rollup (r5, Luka 2026-12-04)', () => {
 		expect(container.querySelector('[data-holding-count]')?.textContent).toBe('2 holding');
 	});
 });
+
+describe('AppGates film approval mark (AD r4 B2, Luka 2026-12-04: one drawing per approval)', () => {
+	const one: HoldRow = { key: 'a', kind: 'approval', name: 'Release approval', holding: true, places: ['ap-southeast-2'], held: ['3.24.0'], sentence: 'x', href: '/x/gates' };
+	it('an approval nobody here can give is the ledger\'s neutral person glyph', () => {
+		const { container } = render(AppGates, { rows: [one], film: true });
+		expect(container.querySelector('[data-hold-row] .sm-ask-neutral')).not.toBeNull();
+	});
+	it('an approval the viewer can give is the amber glyph with the viewer\'s ring', () => {
+		const { container } = render(AppGates, { rows: [one], film: true, approveOf: () => ({ target: null, href: '/x' }) });
+		expect(container.querySelector('[data-hold-row] .sm-ask-yours')).not.toBeNull();
+	});
+});
