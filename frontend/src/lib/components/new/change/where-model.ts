@@ -227,7 +227,8 @@ export function whereOf(c: TChange, scenario: HomeState): Where {
 		const { mark, recovered } = markOfState(state, b.rows);
 		/* r4: the row's ONE word and its age: the stopping tier's (worst first), else Deployed / Not reached */
 		const stop = [...pills].filter((p) => p.reached && p.state !== 'rest').sort((a, c2) => RANK[a.state] - RANK[c2.state])[0];
-		const word = stop?.word ?? (state === 'rest' ? 'Deployed' : (pills.find((p) => p.word)?.word ?? 'Not reached'));
+		/* the word pairs with the row's mark: a row whose mark is the hollow ring (a tier not reached) never reads Deployed */
+		const word = stop?.word ?? (state === 'rest' && mark !== 'notreached' ? 'Deployed' : (pills.find((p) => p.word)?.word ?? 'Not reached'));
 		return { app: b.app, build: sharedBuild ? null : several ? b.newest : b.build, state, mark, recovered, pills, word, age: stop?.age ?? '' };
 	});
 	/* more than FULL_APPS apps: a tier at rest is a bare 8px dot on the line; a tier not reached is still a labelled dashed pill; the stopping tier keeps its mark pill */

@@ -160,10 +160,20 @@ describe('the row state column (r4)', () => {
 				for (const a of whereOf(c, sc).all) {
 					const s = [...a.pills].filter((p) => p.reached && p.state !== 'rest');
 					if (s.length) { stop++; expect(s.map((p) => p.word)).toContain(a.word); expect(a.age).toBeTruthy(); }
-					else if (a.state === 'rest') { rest++; expect(a.word).toBe('Deployed'); expect(a.age).toBe(''); }
+					else if (a.state === 'rest') { rest++; expect(a.word).toBe(a.mark === 'notreached' ? 'Not reached' : 'Deployed'); expect(a.age).toBe(''); }
 					else expect(a.age).toBe('');
 				}
 		expect(stop).toBeGreaterThan(0);
 		expect(rest).toBeGreaterThan(0);
+	});
+	it('r4: a row\'s state word pairs with its mark: a hollow ring never reads Deployed, a green dot always does', () => {
+		let n = 0;
+		for (const sc of SC)
+			for (const c of all(sc))
+				for (const a of whereOf(c, sc).all) {
+					if (a.mark === 'notreached') { n++; expect(a.word, `${sc} ${c.refLabel} ${a.app}`).not.toBe('Deployed'); }
+					if (a.mark === 'done') expect(a.word, `${sc} ${c.refLabel} ${a.app}`).toBe('Deployed');
+				}
+		expect(n).toBeGreaterThan(0);
 	});
 });
