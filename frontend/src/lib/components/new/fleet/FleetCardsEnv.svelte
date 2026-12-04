@@ -67,7 +67,7 @@
 	const QUICK: { key: string; value: string; label: string; dot?: 'failed' | 'held' }[] = [
 		{ key: 'state', value: 'problem', label: 'Problems', dot: 'failed' },
 		{ key: 'state', value: 'disconnected', label: 'Disconnected', dot: 'failed' },
-		{ key: 'state', value: 'behind', label: 'Behind', dot: 'held' },
+		{ key: 'state', value: 'behind', label: 'Controller behind', dot: 'held' },
 		...REGION_GROUPS.map((g) => ({ key: 'region', value: g, label: g }))
 	];
 	const isOn = (k: string, v: string) => !!clauseOf(q, k)?.values.includes(v);
@@ -98,7 +98,7 @@
 	   sit side by side instead of each taking a full-width row of mostly ground (and the problem cards stay above the fold) */
 	/* a section's visible slots: the cards it shows plus its fold tile (a folded DEV of 4 is 1 card + "+3", i.e. 2 slots) */
 	const slots = (s: Section) => { const f = fold(`${s.key}-`, s.subs[0]!.rows); return f.shown.length + (f.rest.length ? 1 : 0); };
-	const small = (s: Section) => mode !== 'lanes' && s.subs.length === 1 && !s.subs[0]!.label && slots(s) <= 2;
+	const small = (s: Section) => mode !== 'lanes' && s.subs.length === 1 && !s.subs[0]!.label && !open.has(`${s.key}-`) && slots(s) <= 2;
 	const blocks = $derived.by(() => {
 		const out: { key: string; row: Section[] | null; sec: Section | null }[] = [];
 		for (const sec of sections) {
@@ -115,9 +115,10 @@
 	const fold = (key: string, rs: ClusterRow[]) => {
 		const must = rs.filter((r) => r.rank <= 1);
 		if (open.has(key)) return { shown: rs, rest: [] as ClusterRow[] };
-		/* a calm group: its first card, the rest behind one tile; a group with problems: every problem, then calm ones up to KEEP - 1 */
-		const limit = must.length ? Math.max(must.length, KEEP - 1) : 1;
-		if (rs.length <= (must.length ? KEEP : 1)) return { shown: rs, rest: [] as ClusterRow[] };
+		/* a calm group shows 2, a group with problems every problem then calm ones up to KEEP - 1; a fold never hides a single card
+		   (fleet r2 R2-DES-2: a "+1" tile saves no space and hides a live cluster) */
+		const limit = must.length ? Math.max(must.length, KEEP - 1) : 2;
+		if (rs.length <= limit + 1) return { shown: rs, rest: [] as ClusterRow[] };
 		const shown = [...must, ...rs.filter((r) => r.rank > 1)].slice(0, limit);
 		return { shown, rest: rs.filter((r) => !shown.includes(r)) };
 	};

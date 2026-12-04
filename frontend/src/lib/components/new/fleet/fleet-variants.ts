@@ -66,7 +66,8 @@ export function clusterRows(fleet: Fleet): ClusterRow[] {
 			region: c.facts?.region ?? '',
 			group: regionGroupOf(c.facts?.region),
 			tone: st.tone,
-			word: behind && st.tone === 'done' ? 'Behind' : st.word,
+			/* "Behind" on Rollouts means app versions; the platform fact gets its own word (fleet r2 R2-DES-3) */
+			word: behind && st.tone === 'done' ? 'Controller behind' : st.word,
 			apps: c.apps,
 			rank,
 			problems: problemsOf(c),

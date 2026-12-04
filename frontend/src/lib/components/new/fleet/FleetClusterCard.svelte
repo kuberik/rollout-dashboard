@@ -51,7 +51,7 @@
 			<div class="fcard-line">
 				<span class="fcard-pipe">
 					{#if pipe}{#each c.envs as e, i (e.tier)}{#if i}<span class="fcard-conn" aria-hidden="true"></span>{/if}<span class="fv-cell"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg-muted">{e.places}</span></span>{/each}{/if}
-					<span class="t-code-sm text-fg-subtle {pipe ? 'fcard-region' : ''}">{r.region}</span>
+					<span class="t-card-rollup text-fg-subtle {pipe ? 'fcard-region' : ''}">{r.region}</span>
 				</span>
 				<span class="t-card-rollup tabular-nums text-fg-muted">{c.apps} app{c.apps === 1 ? '' : 's'}</span>
 			</div>
@@ -84,7 +84,7 @@
 			<div class="fcard-foot">
 				{#if rc.s !== 'done'}<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: rc.s }], rc.w)} /><span class="text-fg">{rc.w}</span>{#if c.lastSeen}<span class="tabular-nums text-fg-muted">last seen {agoWords(c.lastSeen, now)}</span>{/if}</span>{/if}
 				{#if c.facts?.fluxSuspended && r.word !== 'Flux suspended'}<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: 'held' }], 'flux')} /><span class="text-fg">Flux suspended</span></span>{/if}
-				{#if r.behind}<span class="fv-cell"><span class="t-card-rollup text-fg">Controller behind</span><span class="t-code-sm text-fg-muted">{r.behind}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{c.facts?.kuberikLatest}</span></span>{/if}
+				{#if r.behind}<span class="fv-cell">{#if r.word !== 'Controller behind'}<span class="t-card-rollup text-fg">Controller behind</span>{:else}<span class="t-card-rollup text-fg-muted">kuberik</span>{/if}<span class="t-code-sm text-fg-muted">{r.behind}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{c.facts?.kuberikLatest}</span></span>{/if}
 			</div>
 		{/if}
 	</Card>
