@@ -58,6 +58,9 @@
 	const ref = $derived(item.change?.ref ? changeRef({ ref: item.change.ref }) : null);
 	const tone = $derived(item.state === 'held' || item.state === 'waiting' ? 'held' : item.state === 'failing' ? 'bad' : 'calm');
 	const statement = $derived(item.state !== 'rest' && item.state !== 'progress');
+	/* one fact once: the strip's raised box already says "Failing", so a failing statement leads with its cause; a hold leads with its rule */
+	const head = $derived(item.state === 'failing' && item.detail ? item.detail : word);
+	const line = $derived(head === word ? item.detail : '');
 </script>
 
 <Card icon={EyeOutline} title="Preview" padded={false}>
@@ -75,15 +78,15 @@
 			{/if}
 		</div>
 		{#if lane}
-			<div class="hero" data-r6-strip><PromotionLane {lane} film words youAreHere current={{ ns: item.ns, name: rname }} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
+			<div class="hero" data-r6-strip><PromotionLane {lane} film sites youAreHere current={{ ns: item.ns, name: rname }} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
 		{/if}
 		{#if statement}
 			<!-- the banner's grammar at card scale: headline + one chips line, the one action at the right -->
 			<div class="sm sm-{tone}" data-r6-statement>
 				<span class="mk"><StatusMark state={item.mark === 'done' || item.mark === 'rolledback' ? 'held' : item.mark} recovered={item.recovered} /></span>
 				<div class="sb">
-					<p class="sh">{word}</p>
-					{#if item.detail}<p class="sl"><span class="chipline">{item.detail}</span></p>{/if}
+					<p class="sh">{head}</p>
+					{#if line}<p class="sl">{line}</p>{/if}
 				</div>
 				{#if act}
 					{@const Icon = act.key === 'retry' ? PlaySolid : UndoOutline}
@@ -127,6 +130,9 @@
 	.st { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
 	.mk { display: inline-grid; flex: none; }
 	.hero { min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
+	/* the film strip keeps its hairline joins at card scale: EnvRow drops them under a 560 container (a phone row that may wrap); here the
+	   pills carry no words, so the row stays one line at the preview's ~420 and the joins are the strip's ORDER, as in the film */
+	.hero :global(.env-cell.env-cell--flow + .env-cell--flow::before) { display: block; }
 	.op { gap: 4px; }
 	/* the statement: the film banner at card scale (radius 8, 12 inset); held = the banner's muted amber, failing neutral (red only on the marks) */
 	.sm { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-surface-2, var(--k-hover)); }
