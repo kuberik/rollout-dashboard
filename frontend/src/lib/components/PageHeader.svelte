@@ -133,7 +133,7 @@
 			{#if count !== null && count !== undefined}
 				<span class="t-title tabular-nums text-fg-subtle">{count}</span>
 			{/if}
-			{#if titleAfter}{@render titleAfter()}{/if}
+			{#if titleAfter}<span class="contents" data-type-role="page-title">{@render titleAfter()}</span>{/if}
 			{#if identity}
 				<div class="flex shrink-0 items-center gap-2 self-center empty:hidden" data-ph-identity>{@render identity()}</div>
 			{/if}

@@ -2996,7 +2996,7 @@
 					<!-- The separator travels with the build: one nowrap group, so a
 					     wrap at 390 moves "/ 2.66.0-66" together and no line ends on
 					     a bare slash. -->
-					<span class="inline-flex items-baseline gap-x-3 whitespace-nowrap">
+					<span class="inline-flex items-baseline gap-x-3 whitespace-nowrap" data-type-role="page-title">
 						<span class="t-title text-fg-disabled" aria-hidden="true">/</span>
 						<a
 							href={hdrPullNumber

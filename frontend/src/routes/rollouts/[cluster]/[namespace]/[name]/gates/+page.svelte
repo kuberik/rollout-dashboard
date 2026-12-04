@@ -1485,7 +1485,7 @@
 {#snippet heldTitle()}
 	<span class="inline-flex items-baseline gap-x-3 whitespace-nowrap" data-held-title>
 		<span class="t-title text-fg-disabled" aria-hidden="true">/</span>
-		<span class="t-code-lg text-fg-muted">{reallyHeldHere[0].build}</span>
+		<span class="t-code text-fg-muted">{reallyHeldHere[0].build}</span>
 	</span>
 {/snippet}
 
