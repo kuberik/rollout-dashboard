@@ -40,7 +40,7 @@
 		<li class="cc-bare relative flex min-h-[48px] items-center gap-3 px-4" data-commit={k.sha} data-commit-bare>
 			<ChangeKindMark kind="commit" label="Commit" />
 			<span class="t-code-sm text-fg-muted">{k.sha}</span>
-			{#if k.author && k.author !== omitAuthor}<span class="t-meta inline-flex min-w-0 items-center gap-2 text-fg-muted" data-commit-author><Avatar name={k.author} src={avatarSrc(k.author)} size={20} /><span class="truncate">{k.author}</span></span>{/if}
+			{#if k.author && k.author !== omitAuthor}<span class="t-meta inline-flex min-w-0 items-center gap-1.5 text-fg-muted" data-commit-author><Avatar name={k.author} src={avatarSrc(k.author)} size={16} /><span class="truncate">{k.author}</span></span>{/if}
 			{#if stat?.add != null}<span class="t-meta ml-auto tabular-nums" data-diff-stat><span class="text-fg-muted" data-diff-add>+{stat.add}</span>{' '}<span class="text-fg" data-diff-del>−{stat.del}</span></span>{/if}
 		</li>
 		{/if}
@@ -49,7 +49,7 @@
 			<span class="cc-mark flex h-5 items-center justify-center"><ChangeKindMark kind="commit" label="Commit" /></span>
 			<p class="cc-main t-body min-w-0 text-fg [overflow-wrap:anywhere]">{#if k.href}<a href={toHref(k.href)} class="hover:underline before:absolute before:inset-0" data-commit-link>{k.title}</a>{:else}{k.title}{/if}</p>
 			{#if k.sha && (!prTitle || HEX.test(k.sha))}<span class="cc-id t-code-sm flex h-5 items-center whitespace-nowrap text-fg-subtle">{k.sha}</span>{/if}
-			{#if k.author && k.author !== omitAuthor}<p class="cc-sub t-meta flex min-w-0 items-center gap-1.5 text-fg-subtle" data-commit-author><Avatar name={k.author} src={avatarSrc(k.author)} size={20} /><span class="min-w-0 break-words text-fg-muted">{k.author}</span>{#if isViewer(k.author)}<span>(you)</span>{/if}{#if k.add != null}<span class="ml-2 tabular-nums" data-commit-stat><span class="text-fg-muted">+{k.add}</span>{' '}<span class="text-fg">−{k.del}</span></span>{/if}</p>{/if}
+			{#if k.author && k.author !== omitAuthor}<p class="cc-sub t-meta flex min-w-0 items-center gap-1.5 text-fg-subtle" data-commit-author><Avatar name={k.author} src={avatarSrc(k.author)} size={16} /><span class="min-w-0 break-words text-fg-muted">{k.author}</span>{#if isViewer(k.author)}<span>(you)</span>{/if}{#if k.add != null}<span class="ml-2 tabular-nums" data-commit-stat><span class="text-fg-muted">+{k.add}</span>{' '}<span class="text-fg">−{k.del}</span></span>{/if}</p>{/if}
 		</li>
 		{/if}
 	{/each}

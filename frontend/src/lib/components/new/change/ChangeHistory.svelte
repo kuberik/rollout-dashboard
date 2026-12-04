@@ -128,7 +128,7 @@
 					{#if multiApp && e.app}<span class="t-meta inline-flex min-w-0 shrink items-center gap-1 text-fg-muted" data-ev-app><AppGlyph name={e.app} size={20} class="shrink-0" /><span class="min-w-0 [overflow-wrap:anywhere] sm:truncate">{e.app}</span></span>{/if}
 					{#if waveOf(e)}<span class="t-meta shrink-0 whitespace-nowrap text-fg-muted" data-ev-wave>{waveOf(e)}</span>{/if}
 					{#if sites}<span class="t-meta min-w-0 truncate text-fg-muted max-sm:hidden" data-ev-sites>{sites}</span>{/if}
-					{#if compactWho(e)}<span class="t-meta inline-flex min-w-0 items-center gap-2 text-fg-muted max-sm:hidden" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={20} />{/if}<span class="truncate">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
+					{#if compactWho(e)}<span class="t-meta inline-flex min-w-0 items-center gap-1.5 text-fg-muted max-sm:hidden" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="truncate">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
 					<span class="t-meta ml-auto shrink-0 whitespace-nowrap tabular-nums text-fg-subtle" title={clock(e.at)} data-ev-age>{ago(e.at)}</span>
 					<!-- the row's link cue AT REST (review 2026-12-04: a hover-only affordance is invisible on touch): a chevron opens the rollout, the square arrow leaves for GitHub / CI; a row with no link keeps the 12px track so every age ends at one x -->
 					<span class="flex w-3 shrink-0 items-center justify-center text-fg-subtle" aria-hidden="true" data-ev-cue={ln ? (ln.ext ? 'ext' : 'in') : undefined}>{#if ln}{#if ln.ext}<ArrowUpRightFromSquareOutline class="h-3 w-3" />{:else}<ChevronRightOutline class="h-3 w-3" />{/if}{/if}</span>

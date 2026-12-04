@@ -82,6 +82,7 @@
 			kruiseRollouts,
 			changes: changesQuery.data?.changes ?? [],
 			changesState,
+			schedulesState: schedulesQuery.isPending ? ('loading' as const) : ('ok' as const),
 			healthChecks: hcQuery.data ? rolloutHealthChecks(hcQuery.data) : null,
 			schedules: schedulesQuery.data ?? null,
 			github: { configured: ghStatus.data?.configured ?? null, connected, login: ghStatus.data?.login, avatarUrl: ghStatus.data?.avatarUrl },

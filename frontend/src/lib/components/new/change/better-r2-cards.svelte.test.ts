@@ -85,8 +85,8 @@ describe('better r2 (cards)', () => {
 	it('10: one avatar per login: the same size on every surface', () => {
 		const { container } = draw('held2', 'better');
 		const by = new Map<string, Set<string>>();
-		for (const el of container.querySelectorAll('[data-people-name], [data-ev-who], [data-commit-author]')) {
-			const name = el.getAttribute('data-people-name') ?? words(el).replace(/ \(.*$/, '');
+		for (const el of container.querySelectorAll('[data-meta-author], [data-ev-who], [data-commit-author]')) {
+			const name = el.getAttribute('data-meta-author') ?? words(el).replace(/ \(.*$/, '');
 			const av = el.querySelector('[aria-label], img');
 			const key = av ? (av.getAttribute('style') ?? av.getAttribute('class') ?? '') + '|' + (av.getAttribute('width') ?? '') : 'none';
 			(by.get(name) ?? by.set(name, new Set()).get(name)!).add(key);
@@ -94,17 +94,16 @@ describe('better r2 (cards)', () => {
 		expect(by.size).toBeGreaterThan(0);
 		for (const [n, set] of by) expect(set.size, n).toBe(1);
 	});
-	it('11: the header ref link is the 13px mono role and never wraps', () => {
+	it('11: the header ref is the identity meta line\'s #PR (sans, tabular, linked), never a second mono owner/repo#n beside the title', () => {
 		const { container } = draw('held', 'better');
-		const a = container.querySelector('[data-pr-ref]')!;
-		expect(a.className).toMatch(/(^|\s)t-code(\s|$)/);
-		expect(a.className).toContain('whitespace-nowrap');
-		expect(a.querySelector('span')!.className).not.toContain('break-all');
+		expect(container.querySelector('[data-pr-ref]')).toBeNull();
+		const a = container.querySelector('[data-meta-ref="pr"] a')!;
+		expect(a.textContent!.trim()).toMatch(/^#\d+$/);
+		expect(a.className).not.toMatch(/t-code/);
 	});
 	it('12: the Change card reserves its height (two 48px rows) while checks arrive; the default page does not', () => {
 		expect(draw('held', 'better').container.querySelector('[data-change-list]')!.className).toContain('min-h-24');
 		const d = draw('held', 'default').container;
 		expect(d.querySelector('[data-change-list]')!.className).not.toContain('min-h-24');
-		expect(d.querySelector('[data-pr-ref]')!.className).toContain('t-code-sm');
 	});
 });

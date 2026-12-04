@@ -32,18 +32,23 @@ const chg = (k: string) => {
 const draw = (k: string, mode: 'default' | 'why' | 'better') => render(ChangeDetail, { props: { change: chg(k), scenario: 'incident', why: mode === 'why', better: mode === 'better' } as never });
 
 describe('the PR reference, every version of the page', () => {
+	/* exp/identity: default and ?opt=better carry the source in the ONE identity meta line (app with its repo · #PR / sha link · author);
+	   ?opt=why keeps owner/repo#n beside the title */
+	const refOf = (root: HTMLElement, mode: string) => (mode === 'why' ? root.querySelector('[data-pr-ref]') : root.querySelector('[data-meta-ref] a')) as HTMLAnchorElement;
 	for (const mode of ['default', 'why', 'better'] as const) {
-		it(`${mode}: a PR reads owner/repo#n and links to the PR; a direct commit reads repo@sha7 and links to the commit`, () => {
+		it(`${mode}: a PR links its number to the PR beside its repo; a direct commit links its sha to the commit`, () => {
 			const pr = draw('held', mode);
-			const a = pr.container.querySelector('[data-pr-ref]') as HTMLAnchorElement;
-			expect(a.textContent!.trim()).toMatch(/^exampleco\/checkout-api#\d+$/);
+			const a = refOf(pr.container, mode);
+			if (mode === 'why') expect(a.textContent!.trim()).toMatch(/^exampleco\/checkout-api#\d+$/);
+			else { expect(a.textContent!.trim()).toMatch(/^#\d+$/); expect(pr.container.querySelector('[data-meta-app]')!.textContent).toContain('exampleco/checkout-api'); expect(pr.container.querySelector('[data-pr-ref]')).toBeNull(); }
 			expect(a.getAttribute('href')).toBe(chg('held').prHref);
 			expect(a.getAttribute('target')).toBe('_blank');
 			expect(a.getAttribute('rel')).toContain('noopener');
 			pr.unmount();
 			const cm = draw('rolledback', mode);
-			const b = cm.container.querySelector('[data-pr-ref]') as HTMLAnchorElement;
-			expect(b.textContent!.trim()).toMatch(/^cart-service@[0-9a-f]{7}$/);
+			const b = refOf(cm.container, mode);
+			if (mode === 'why') expect(b.textContent!.trim()).toMatch(/^cart-service@[0-9a-f]{7}$/);
+			else expect(b.textContent!.trim()).toMatch(/^[0-9a-f]{7}$/);
 			expect(b.getAttribute('href')).toBe(chg('rolledback').commitHref ?? chg('rolledback').prHref);
 			cm.unmount();
 		});
@@ -73,7 +78,7 @@ describe('?opt=better', () => {
 			const c = chg(k);
 			const { container, unmount } = draw(k, 'better');
 			const merged = spineOf(c, 'incident', classified(c, 'incident').places).find((e) => e.kind === 'merged')!;
-			const who = container.querySelector('[data-people]')?.getAttribute('data-people-name') ?? null;
+			const who = container.querySelector('[data-meta-author]')?.getAttribute('data-meta-author') ?? null;
 			expect(who, k).toBeTruthy();
 			if (who) { expect(who, k).toBe(c.author); expect(merged.who, k).toBe(who); }
 			if (container.querySelector('[data-merged-by]')) expect(merged.who).not.toBe(c.author);
@@ -151,7 +156,7 @@ describe('truth (2026-12-04): one production tally, the PR\'s own author and dif
 		expect(c.author).toBe('paul-stevens');
 		for (const mode of ['default', 'why', 'better'] as const) {
 			const r = draw('held', mode);
-			expect(r.container.querySelector('[data-people]')!.getAttribute('data-people-name'), mode).toBe('paul-stevens');
+			expect(mode === 'why' ? r.container.querySelector('[data-people]')!.getAttribute('data-people-name') : r.container.querySelector('[data-meta-author]')!.getAttribute('data-meta-author'), mode).toBe('paul-stevens');
 			expect(r.container.textContent, mode).not.toContain('sam-oliver');
 			r.unmount();
 		}
