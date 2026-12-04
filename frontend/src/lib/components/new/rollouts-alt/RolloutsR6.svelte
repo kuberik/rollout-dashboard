@@ -24,6 +24,9 @@
 	import { EMPTY_QUERY, queryString, type FilterQuery } from '$lib/components/filter/filter-model';
 	import R6Row from './R6Row.svelte';
 	import R6Preview from './R6Preview.svelte';
+	import EnvFilterHeader from '../fleet/EnvFilterHeader.svelte';
+	import ClusterFilterHeader from '../fleet/ClusterFilterHeader.svelte';
+	import { soleValue } from '../fleet/filter-head';
 	import R6Sheet from './R6Sheet.svelte';
 	import { apps } from '../data';
 	import { laneOf } from '../Footprint.svelte';
@@ -134,7 +137,10 @@
 				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>{v.label}<span class="vn">{v.count.toLocaleString('en-US')}</span></button>
 			{/each}
 		</div>
-		{#if header}<div class="mb-4" data-r6-header-slot>{@render header()}</div>{/if}
+		<!-- the header slot: a caller's own, else the Fleet lane's slim strip when the query names exactly one env: or cluster: (exp/fleet filter-head) -->
+		{#if header}<div class="mb-4" data-r6-header-slot>{@render header()}</div>
+		{:else if soleValue(f, 'env') && !soleValue(f, 'cluster')}<div class="mb-4" data-r6-header-slot><EnvFilterHeader {f} now={nowMs} /></div>
+		{:else if soleValue(f, 'cluster') && !soleValue(f, 'env')}<div class="mb-4" data-r6-header-slot><ClusterFilterHeader {f} now={nowMs} /></div>{/if}
 		<div class="sp" data-layout="aside-fluid" data-layout-reason="Finder list beside the preview of the selected rollout: different content, one object">
 			<section class="min-w-0" data-rollout-list data-r6-list>
 				{#if M.rows.length}

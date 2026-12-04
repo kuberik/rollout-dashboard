@@ -39,7 +39,7 @@ export function agoWords(iso: string | null, now: number): string | null {
  * redirects all build their link here. VIEW is the /rollouts view the filter opens in: '' (the default page, where the strips render today);
  * becomes 'r6' once the rollouts lane's header slot in RolloutsR6 lands (coordinator 2026-12-04), a one-line switch.
  */
-export const ROLLOUTS_VIEW: string = '';
+export const ROLLOUTS_VIEW: string = 'r6'; /* r6 is THE rollouts page (coordinator 2026-12-04): its query bar shows env: / cluster: as tokens, the strip sits in its header slot */
 export const rolloutsFilterHref = (key: 'env' | 'cluster', value: string, keep?: URLSearchParams): string => {
 	const sp = new URLSearchParams(keep);
 	sp.delete('opt');

@@ -23,7 +23,7 @@ it('one needs row per attention item, worst first, with a since only for stale c
 	expect(rows.length).toBe(fleet.clusters.reduce((n, c) => n + c.attention.length, 0));
 	expect(rows[0]!.word).toBe('Unreachable');
 	expect(rows[0]!.since).toBe('47m');
-	expect(rows.every((r) => r.href.startsWith('/rollouts?cluster='))).toBe(true);
+	expect(rows.every((r) => r.href.startsWith('/rollouts?opt=r6&cluster='))).toBe(true);
 	expect(rows.find((r) => r.word === 'Flux suspended')!.since).toBeNull();
 });
 
