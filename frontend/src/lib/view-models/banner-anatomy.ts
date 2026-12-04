@@ -19,6 +19,7 @@
 
 export type BannerKind =
 	| 'deploy-failed'
+	| 'refused'
 	| 'check-failing'
 	| 'check-failed'
 	| 'warning-check-failed'
@@ -92,7 +93,9 @@ export interface BannerInput {
 	/** how long it has been so ("6h") */
 	age?: string | null;
 	/** other gate kinds also holding it, as their kinds (a mixed hold) */
-	also?: Array<'dependency' | 'window' | 'approval' | 'promotion' | 'check'>;
+	also?: Array<'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin'>;
+	/** consumers whose needs a rollback would break (failure kinds): the fact "Blocks rollback" */
+	blocks?: string[];
 	/** a count title for sets ("3 apps"), used by recovered / partial */
 	count?: number;
 	/** free short detail for partial / error ("Health checks"), never a sentence */
@@ -101,6 +104,7 @@ export interface BannerInput {
 
 const TITLE: Record<BannerKind, string> = {
 	'deploy-failed': 'Deploy failed',
+	refused: 'Deploy refused',
 	'check-failing': 'Health check failing',
 	'check-failed': 'Health check failed',
 	'warning-check-failed': 'Warning check failed',
@@ -123,6 +127,7 @@ const TITLE: Record<BannerKind, string> = {
 
 const GLYPH: Record<BannerKind, BannerGlyph> = {
 	'deploy-failed': 'failure',
+	refused: 'failure',
 	'check-failing': 'check',
 	'check-failed': 'check',
 	'warning-check-failed': 'check',
@@ -146,6 +151,7 @@ const GLYPH: Record<BannerKind, BannerGlyph> = {
 /** severity per kind, the #217 D2 rules: failures red, rollbacks and stuck amber, holds held-amber, the rest blue / green */
 const TONE: Record<BannerKind, BannerTone> = {
 	'deploy-failed': 'critical',
+	refused: 'critical',
 	'check-failing': 'critical',
 	'check-failed': 'critical',
 	'warning-check-failed': 'warning',
@@ -171,7 +177,8 @@ const KIND_WORD: Record<NonNullable<BannerInput['also']>[number], string> = {
 	window: 'Deploy window',
 	approval: 'Approval',
 	promotion: 'Promotion',
-	check: 'Check'
+	check: 'Check',
+	pin: 'Pin'
 };
 
 const has = (s?: string | null): s is string => typeof s === 'string' && s.trim().length > 0;
@@ -200,6 +207,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	push(facts, fact('App', chip(i.app)));
 	switch (i.kind) {
 		case 'held-dependency':
+			push(facts, typeof i.count === 'number' ? fact('Held', chip(`${i.count} rollout${i.count === 1 ? '' : 's'}`)) : null);
 			push(facts, i.cause ? { label: 'Blocked by', values: [{ as: 'chip', text: i.cause }, ...(has(i.needs) ? [{ as: 'text', text: i.needs, mono: true } as FactValue] : [])] } : null);
 			push(facts, where(i));
 			push(facts, fact('For', ageText(i.age)));
@@ -229,6 +237,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			push(facts, fact('For', ageText(i.age)));
 			break;
 		case 'deploy-failed':
+		case 'refused':
 			push(facts, fact('Version', chip(i.version, true)));
 			push(facts, where(i));
 			push(facts, fact('Since', ageText(i.age)));
@@ -277,6 +286,8 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			push(facts, fact('Missing', text(i.subject)));
 			break;
 	}
+	const blocks = (i.blocks ?? []).filter(has);
+	if (blocks.length && (i.kind === 'deploy-failed' || i.kind === 'check-failing' || i.kind === 'check-failed' || i.kind === 'warning-check-failed')) facts.push({ label: 'Blocks rollback', values: blocks.map((b) => ({ as: 'chip', text: b }) as FactValue) });
 	const also = [...new Set(i.also ?? [])];
 	if (also.length) facts.push({ label: 'Also', values: also.map((k) => ({ as: 'text', text: KIND_WORD[k] }) as FactValue) });
 	return { kind: i.kind, title: TITLE[i.kind], glyph: GLYPH[i.kind], tone: TONE[i.kind], facts };
@@ -286,12 +297,13 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 export const BANNER_KINDS = Object.keys(TITLE) as BannerKind[];
 
 /** a hold's gate kind → the banner kind (approval outranks: it is the one a person can lift; then window, dependency, promotion, check) */
-export function heldKind(kinds: Array<'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'unknown'>): { kind: BannerKind; also: NonNullable<BannerInput['also']> } {
+export function heldKind(kinds: Array<'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown'>): { kind: BannerKind; also: NonNullable<BannerInput['also']> } {
 	const order = ['approval', 'window', 'dependency', 'promotion', 'check'] as const;
 	const set = new Set(kinds);
 	const lead = order.find((k) => set.has(k));
-	if (!lead) return { kind: 'held-unknown', also: [] };
-	return { kind: `held-${lead}` as BannerKind, also: order.filter((k) => k !== lead && set.has(k)) };
+	/* a pin leads only when nothing else holds; otherwise it is listed under Also */
+	if (!lead) return set.has('pin') ? { kind: 'pinned', also: [] } : { kind: 'held-unknown', also: [] };
+	return { kind: `held-${lead}` as BannerKind, also: [...order.filter((k) => k !== lead && set.has(k)), ...(set.has('pin') ? (['pin'] as const) : [])] };
 }
 
 /** plain-text form of the facts row, for aria and tests ("Blocked by payments-svc · Where staging · For 6h") */

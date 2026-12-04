@@ -43,7 +43,7 @@
 	import ChangeCard from './ChangeCard.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import ChangeHistory from './ChangeHistory.svelte';
-	import { heldCauses, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, type TChange, type HomeState } from '../data';
+	import { heldCauses, waitClock, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, type TChange, type HomeState } from '../data';
 	import { actionHref, retryActionHref, rowAction, holdWord } from '../rollout-view';
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
@@ -52,6 +52,8 @@
 	import ChangeJourney from './ChangeJourney.svelte';
 	import { whereOf, journeyOf, rollbackOf } from './where-model';
 	import Banner from '$lib/components/Banner.svelte';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import { heldAnatomy, holdOfCause, whereOfRows, withApps } from '../app/banner-kind';
 	import { whereWords } from './where-words';
 	import { tierRank } from '$lib/view-models/sites-waves';
 	import { changeCommits } from '../data';
@@ -117,6 +119,30 @@
 	const journey = $derived(why ? journeyOf(c, scenario) : null);
 	/* ?opt=why: the banner says the chip's word (failedWord from the ONE recovered flag), the place and the failing prod place's own age: "Failing in prod · 17m" / "Failing in 3 apps · 8m" */
 	const whyFailTitle = $derived(why && st.kind === 'failed' && lead ? `${failedWord(!!where?.failedRecovered)} in ${failApps > 1 ? `${failApps} apps` : whereWords(places.filter((p) => p.kind === 'failed').map((p) => ({ tier: p.tier, label: p.label })))}\u00a0·\u00a0${ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since)}` : null);
+	/* banner v2 (?banner=v2): kind + facts of the three statements; the page lists several apps, so the App fact names them (one chip each) */
+	const regionsOf = (ps: { tier: string; label: string }[]) => ps.map((p) => ({ tier: p.tier, regions: p.tier === 'prod' ? [p.label] : [] }));
+	const appsOf = (ps: { app: string }[]) => (multiApp || ps.some((p) => p.app !== ps[0]?.app) ? [...new Set(ps.map((p) => p.app))] : []);
+	const failAnatomy = $derived.by(() => {
+		if (st.kind !== 'failed' || !lead) return undefined;
+		const f = places.filter((p) => p.kind === 'failed');
+		const w = whereOfRows(regionsOf(f));
+		const a = bannerAnatomy({ kind: lead.row?.failure?.recovered ? 'check-failed' : 'check-failing', app: appsOf(f)[0] ?? null, env: w.tiers[0] ?? null, place: w.place, check: check?.name ?? null, version: lead.build, age: ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) });
+		return withApps(a, appsOf(f), w.tiers);
+	});
+	const heldAnat = $derived.by(() => {
+		if (st.kind !== 'waiting' && st.kind !== 'held') return undefined;
+		const w = places.filter((p) => p.kind === 'waiting');
+		const wh = whereOfRows(regionsOf(w));
+		const hs = holds.map((h) => holdOfCause(h, (r) => ago(waitClock(r, scenario))));
+		if (st.kind === 'waiting' || causes.some((h) => h.cause === 'Waiting for approval' && h.rows.some((r) => w.some((p) => p.href === r.href)))) hs.unshift({ kind: 'approval', tiers: wh.tiers, place: wh.place, age: lead?.row ? ago(waitClock(lead.row, scenario)) : null });
+		return hs.length ? heldAnatomy(hs, { apps: appsOf(w) }) : undefined;
+	});
+	const rbAnatomy = $derived.by(() => {
+		if (!rolledBackRows.length) return undefined;
+		const rb = rollbackOf(rolledBackRows[0].href ?? '');
+		const w = whereOfRows(regionsOf(rolledBackRows));
+		return withApps(bannerAnatomy({ kind: 'rolled-back', app: appsOf(rolledBackRows)[0] ?? null, env: w.tiers[0] ?? null, place: w.place, from: rb.from, to: rb.to }), appsOf(rolledBackRows), w.tiers);
+	});
 	const failTitle = $derived(whyFailTitle ?? (st.kind === 'failed' && lead?.row ? `Deployment failed in ${failApps > 1 ? `${failApps} apps` : st.title.replace(/^Failing in /, '').replace(/-/g, '\u2011')}\u00a0·\u00a0${ago(lead.at ?? lead.row.failure?.since ?? lead.row.since)}` : st.title));
 	const WHY_ROLE: Partial<Record<StateKey, 'failing' | 'held' | 'deploying' | 'checking'>> = { failed: 'failing', stuck: 'failing', approval: 'held', held: 'held', paused: 'held', rolledBack: 'held', deploying: 'deploying', checking: 'checking' };
 	const whyChip = $derived.by(() => {
@@ -212,19 +238,19 @@
 	<div class="mt-6 max-sm:mt-4 empty:hidden" data-statement>
 		{#if st.kind === 'failed' && check}
 			<!-- changedetail-9 CE8: the tab's set and order for a failed deploy: [Retry] [Roll back] + the quiet "Open rollout ›"; r34 S1a: the shared StatementBanner owns the shell and the phone action row -->
-			<StatementBanner severity="failed" title={failTitle} {check} observations={fb?.observations} message={fb?.message} footnoteLabel={fb?.ev ? 'Details' : undefined} footnoteBody={fb?.ev ? failDetails : undefined} recovered={!!lead?.row?.failure?.recovered}
+			<StatementBanner anatomy={failAnatomy} severity="failed" title={failTitle} {check} observations={fb?.observations} message={fb?.message} footnoteLabel={fb?.ev ? 'Details' : undefined} footnoteBody={fb?.ev ? failDetails : undefined} recovered={!!lead?.row?.failure?.recovered}
 				primary={failApps > 1 ? undefined : failActs.primary?.key === 'rollback' && back ? (failActs.primary.disabled ? failActs.primary : { ...failActs.primary, title: `Roll back to ${back}` }) : failActs.primary}
 				secondary={failApps > 1 ? [] : failActs.secondary.filter((a) => !(dropOpen && a.key === 'open-rollout')).map((a) => (a.key === 'rollback' && back && !a.disabled ? { ...a, title: `Roll back to ${back}` } : a))} />
 		{:else if (st.kind === 'waiting' || st.kind === 'held') && lead}
 			<!-- the tab's held banner: the held hue with the pause disc; ONE button, and it says what it does: it navigates (CF1) -->
-			<StatementBanner severity="held" title={why ? heldBannerTitle : st.title} message={why ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
+			<StatementBanner anatomy={heldAnat} severity="held" title={why ? heldBannerTitle : st.title} message={why ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
 				primary={approve ? (approveAct(lead.row ? approvalTarget(lead.row, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(approve), icon: CheckOutline, key: 'approve' }) : undefined}
 				secondary={dropOpen ? [] : [{ label: 'Open rollout', href: lead.href, ...(approve ? { quiet: true } : {}), key: 'open-rollout' }]} />
 		{:else if why && rolledBackRows.length}
 			<!-- change-page-why: the change failed and the controller rolled it back: the rollback banner's headline, the place in whereWords, one way to the rollout -->
 			{@const rb = rollbackOf(rolledBackRows[0].href ?? '')}
 			{#snippet rbAge()}{#if rb.age}<span class="t-meta tabular-nums" data-rollback-age>{rb.age}</span>{/if}{/snippet}
-			<Banner severity="warning" icon={UndoOutline} title={rb.auto ? 'Rolled back automatically' : `Rolled back in ${whereWords(rolledBackRows.map((r) => ({ tier: r.tier, label: r.label })))}`} extra={rbAge}
+			<Banner anatomy={rbAnatomy} severity="warning" icon={UndoOutline} title={rb.auto ? 'Rolled back automatically' : `Rolled back in ${whereWords(rolledBackRows.map((r) => ({ tier: r.tier, label: r.label })))}`} extra={rbAge}
 				move={rb.from && rb.to ? { from: rb.from, to: rb.to } : undefined} line={rb.line ?? undefined}
 				secondary={dropOpen ? undefined : { label: 'Open rollout', href: rolledBackRows[0].href ?? undefined, key: 'open-rollout' }} />
 		{:else if st.kind === 'landed' || st.kind === 'healthy'}

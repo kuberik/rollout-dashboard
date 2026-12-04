@@ -84,6 +84,7 @@ import { heldHereGates } from '$lib/view-models/held';
 		type GraphNode
 	} from '$lib/view-models/dependency-graph';
 	import { fetchNetworkSchedules } from '$lib/api/schedules';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { heldRollouts } from '$lib/view-models/dependency-graph';
 	import DependencyMap from '$lib/components/dependency-map/DependencyMap.svelte';
 	import { buildDepsModel, narrow, type CellMark } from '$lib/components/dependency-map/model';
@@ -549,6 +550,7 @@ import { heldHereGates } from '$lib/view-models/held';
 			     it names the blocker that frees the most, which is also where the map opens. -->
 			<div class="dep-banner">
 				<AlertPanel
+					anatomy={bannerAnatomy({ kind: 'held-dependency', count: heldN, cause: topBlocker.node.name, env: topBlocker.cell.col === NO_ENV ? null : colWord(topBlocker.cell.col), age: lanes.oldestSince ? ageOf(lanes.oldestSince, now) : null })}
 					severity="pinned"
 					title={`${heldN} rollout${heldN === 1 ? ' is' : 's are'} held by another deploy`}
 					message={`Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}${topBlocker.frees.length === heldN ? '' : `, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}`}.`}

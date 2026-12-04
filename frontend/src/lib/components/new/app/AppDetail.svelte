@@ -74,12 +74,14 @@
 	import Stages from '../stages/Stages.svelte';
 	import { stagesOf, releaseLine, releasesInFlight } from '../stages/stages-model';
 	import { laneOf, approvalOf } from '../Footprint.svelte';
-	import { rollbackOwnedReason, liveHealthChecks, failureRecovered, failureSinceAt, apps, heldHere, ago, approvalTarget, appHolds, heldBanner, avatarSrc, deployedBuild, tabPill, heldCauses, shortBuild, urgencyClass, checkClock, placeHolds, pinSinceOfHref, legacyPolicyAt, gatesOf, rowsOf, stepsOf, type HomeState, type TRow, type PlaceHold } from '../data';
+	import { rollbackOwnedReason, liveHealthChecks, failureRecovered, failureSinceAt, apps, heldHere, ago, approvalTarget, appHolds, heldBanner, avatarSrc, deployedBuild, tabPill, heldCauses, waitClock, shortBuild, urgencyClass, checkClock, placeHolds, pinSinceOfHref, legacyPolicyAt, gatesOf, rowsOf, stepsOf, type HomeState, type TRow, type PlaceHold } from '../data';
 	import { rowAction, plural, actionHref, VIEWER, tabEnv, envTheme, byFailRank } from '../rollout-view';
 	import FailureDetails from '$lib/components/FailureDetails.svelte';
 	import { bannerEvidence } from '$lib/view-models/health-failures';
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { approvalIn, rowPlaceName } from '../state-words';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import { heldAnatomy, holdOfCause, holdOfPin, whereOfRows } from './banner-kind';
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
 	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, placesInPillState, placesPhrase, tierRank } from './app-model';
 
@@ -422,6 +424,19 @@
 		modalCluster = pl.href.split('/').filter(Boolean)[1] || clusterQuery.data?.name || undefined;
 		modalOpen = true;
 	}
+	/* banner v2 (?banner=v2): the wait statement's kind and facts. Every hold of THIS app (its places' causes + its pins) decides the kind: approval leads, then window, dependency, promotion, check; the rest go under Also */
+	const waitAnatomy = $derived.by(() => {
+		if (!item) return undefined;
+		const w = stateRow ? whereOfRows([stateRow]) : { tiers: [] as string[], place: null };
+		if (checkingNow) return bannerAnatomy({ kind: 'checking', env: w.tiers[0] ?? null, place: w.place });
+		const mine = heldCauses(scenario).filter((h) => h.rows.some((r) => r.app === item.app)).map((h) => holdOfCause({ ...h, rows: h.rows.filter((r) => r.app === item.app) }, (r) => ago(waitClock(r, scenario))));
+		const pins = item.holdCauses.map(causeText).filter((t) => /^Pinned/.test(t)).map(holdOfPin);
+		const all = [...mine, ...pins];
+		if (waitsOnApproval && !all.some((h) => h.kind === 'approval')) all.unshift({ kind: 'approval', tiers: w.tiers, place: w.place, age: stateRow ? ago(waitClock(stateRow, scenario)) : null });
+		return all.length ? heldAnatomy(all) : undefined;
+	});
+	/* banner v2: the failure statement (the page names the app: no App fact) */
+	const failAnatomy = $derived(failRow ? bannerAnatomy({ kind: failRow.failure?.recovered ? 'check-failed' : failRow.failure?.check ? 'check-failing' : 'deploy-failed', env: whereOfRows([failRow]).tiers[0], place: whereOfRows([failRow]).place, check: failRow.failure?.check ?? null, version: failRow.version, age: failRow.failure?.since ? formatTimeAgoCompact(failRow.failure.since, $now) : null }) : undefined);
 	/** the wait / held statement above the ledger is showing (it names the hold) */
 	const waitBanner = $derived(!!item && !failRow && item.group !== 'quiet' && !!parts[0] && (waitsOnApproval || /^(Waits|Pinned|Held)/.test(String(parts[0]))));
 </script>
@@ -469,7 +484,7 @@
 			{#if waitBanner}
 				<!-- AA4: the wait is a statement in the tab's own box: the gate sentence, the one Approve the viewer can give (the tab's destination), Open rollout -->
 				<div data-ad-statement data-ad-wait>
-					<StatementBanner severity={checkingNow ? 'checking' : waitsOnApproval ? 'approval' : bannerSeverityOf(appKey)} title={checkingNow ? 'Checking' : waitsOnApproval ? approvalIn(!!stateRow?.needsYou, stateRow ? rowPlaceName(stateRow) : null) : (heldHeadline ?? partsC[0])} message={waitMessage ?? undefined}
+					<StatementBanner anatomy={waitAnatomy} severity={checkingNow ? 'checking' : waitsOnApproval ? 'approval' : bannerSeverityOf(appKey)} title={checkingNow ? 'Checking' : waitsOnApproval ? approvalIn(!!stateRow?.needsYou, stateRow ? rowPlaceName(stateRow) : null) : (heldHeadline ?? partsC[0])} message={waitMessage ?? undefined}
 						primary={waitAct ? (approveAct(stateRow ? approvalTarget(stateRow, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(waitAct), icon: CheckOutline, key: 'approve' }) : undefined}
 						secondary={stateRow ? [{ label: 'Open rollout', href: stateRow.href, key: 'open-rollout' }] : []} />
 				</div>
@@ -477,7 +492,7 @@
 			{#if failRow}
 				<div data-ad-statement>
 					{#snippet failDetails()}{#if failEv}<FailureDetails pool={failEv.pool} />{/if}{/snippet}
-					<StatementBanner severity="failed" title={film ? `Deployment failed in ${rowPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={failEv ? failEv.check : failCheck ?? undefined} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failEv ? 'Details' : undefined} footnoteBody={failEv ? failDetails : undefined}
+					<StatementBanner anatomy={failAnatomy} severity="failed" title={film ? `Deployment failed in ${rowPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={failEv ? failEv.check : failCheck ?? undefined} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failEv ? 'Details' : undefined} footnoteBody={failEv ? failDetails : undefined}
 						primary={failActs.primary} secondary={failActs.secondary} />
 				</div>
 			{/if}

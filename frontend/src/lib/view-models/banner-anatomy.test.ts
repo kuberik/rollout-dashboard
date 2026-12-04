@@ -5,6 +5,7 @@ import { BANNER_KINDS, bannerAnatomy, factsText, heldKind, type BannerInput, typ
 const APP = 'payments-svc';
 const SAMPLE: Record<BannerKind, BannerInput> = {
 	'deploy-failed': { kind: 'deploy-failed', env: 'staging', version: '4.46.0', age: '12m' },
+	refused: { kind: 'refused', env: 'prod', version: '4.46.0', age: '3m' },
 	'check-failing': { kind: 'check-failing', env: 'prod', place: 'eu-west-1', check: 'HighErrorRate', version: '4.46.0', age: '4m' },
 	'check-failed': { kind: 'check-failed', env: 'prod', check: 'HighErrorRate', version: '4.46.0' },
 	'warning-check-failed': { kind: 'warning-check-failed', env: 'staging', check: 'LatencyBudget', version: '4.46.0' },
@@ -109,5 +110,30 @@ describe('bannerAnatomy', () => {
 		expect(heldKind(['unknown'])).toEqual({ kind: 'held-unknown', also: [] });
 		const a = bannerAnatomy({ kind: 'held-approval', env: 'prod', also: ['window'] });
 		expect(factsText(a.facts)).toBe('Where prod · Also Deploy window');
+	});
+});
+
+describe('bannerAnatomy additions (rollout page)', () => {
+	it('refused reads like a failed deploy with its own title', () => {
+		const a = bannerAnatomy({ kind: 'refused', env: 'prod', version: '4.46.0', age: '3m ago' });
+		expect(a.title).toBe('Deploy refused');
+		expect(a.tone).toBe('critical');
+		expect(factsText(a.facts)).toBe('Version 4.46.0 · Where prod · Since 3m');
+	});
+	it('a failure keeps the consumer that blocks rollback', () => {
+		const a = bannerAnatomy({ kind: 'deploy-failed', version: '5.2.0', blocks: ['checkout'] });
+		expect(factsText(a.facts)).toBe('Version 5.2.0 · Blocks rollback checkout');
+	});
+});
+
+describe('bannerAnatomy additions (builders: held count, pin in a mixed hold)', () => {
+	it('an aggregate dependency hold leads with how many rollouts it holds', () => {
+		const a = bannerAnatomy({ kind: 'held-dependency', count: 3, cause: 'payments-svc', env: 'staging' });
+		expect(a.title).toBe('Held by a dependency');
+		expect(factsText(a.facts)).toBe('Held 3 rollouts · Blocked by payments-svc · Where staging');
+	});
+	it('a pin never leads a hold that something else holds: it is listed under Also', () => {
+		expect(heldKind(['dependency', 'pin'])).toEqual({ kind: 'held-dependency', also: ['pin'] });
+		expect(heldKind(['pin'])).toEqual({ kind: 'pinned', also: [] });
 	});
 });
