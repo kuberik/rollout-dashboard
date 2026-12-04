@@ -17,13 +17,14 @@
 	import { rollbackOwnedReason } from './data';
 	import type { Snippet } from 'svelte';
 	import FailureDetails from '$lib/components/FailureDetails.svelte';
-	import { agoOf, withAge, type BannerEvidence } from '$lib/view-models/health-failures';
+	import { agoOf, withAge, measuredOf, type BannerEvidence } from '$lib/view-models/health-failures';
 	import { now } from '$lib/stores/time';
 	import type { BannerMeta, ChangeLine } from './rollouts-page';
 	import { titleParts } from '$lib/view-models/banner';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 
 	let { b, extra }: {
-		b: { /** the Overview banner's evidence (same lines, Details and class glyph); absent = the check + line the row carries */ evidence?: BannerEvidence | null; title: string; check: { name: string; message: string } | null; line: string | null; change: ChangeLine | null; openHref: string; rollbackHref: string | null; /** every check is OK again: Retry leads (view-models/failure-actions.ts) */ recovered?: boolean; /** where Retry goes: the rollout, which holds the retry and its confirmation (defaults to openHref) */ retryHref?: string; meta: BannerMeta };
+		b: { /** banner v2: the failing place's app and tier, when the caller's model carries its row */ row?: { app: string; tier: string }; /** the Overview banner's evidence (same lines, Details and class glyph); absent = the check + line the row carries */ evidence?: BannerEvidence | null; title: string; check: { name: string; message: string } | null; line: string | null; change: ChangeLine | null; openHref: string; rollbackHref: string | null; /** every check is OK again: Retry leads (view-models/failure-actions.ts) */ recovered?: boolean; /** where Retry goes: the rollout, which holds the retry and its confirmation (defaults to openHref) */ retryHref?: string; meta: BannerMeta };
 		/** one more fact about the failure (/envs: the newer build that is waiting); it opens under Details (title + one line) */
 		extra?: Snippet;
 	} = $props();
@@ -34,6 +35,8 @@
 	const tp = $derived(titleParts(b.title));
 	const region = $derived.by(() => { const at = tp.place?.indexOf(' · ') ?? -1; return tp.place && at > 0 ? { env: tp.place.slice(0, at), place: tp.place.slice(at + 3) } : null; });
 	const bannerTitle = $derived(region ? tp.lead + region.env : b.title);
+	/* banner v2: "Health check failing" + App · Check · Where · Version · Since; the names leave the title (this banner sits on pages that list several apps) */
+	const anatomy = $derived(bannerAnatomy({ kind: b.recovered ? 'check-failed' : / failing( |$)/.test(b.title) ? 'check-failing' : b.evidence || b.check ? 'check-failed' : 'deploy-failed', app: b.row?.app ?? b.title.split(' ')[0], env: b.row?.tier ?? (/ in (\S+)/.exec(bannerTitle)?.[1] ?? null), place: region?.place ?? null, check: b.evidence?.check?.name ?? b.check?.name ?? null, measured: b.recovered ? null : measuredOf(b.evidence?.observations?.[0]), result: b.recovered ? null : (b.evidence?.check?.message ?? b.check?.message ?? null), version: b.meta.build, age }));
 	/* another controller owns the wanted version: Roll back stays drawn, disabled, with the reason the header and the Overview give */
 	const ownedReason = $derived(rollbackOwnedReason(b.rollbackHref));
 	const acts = $derived(failureActs<Act>(!!b.recovered, {
@@ -47,7 +50,7 @@
 <!-- the region is drawn as the env tag every list draws a place with (one drawing per place; rollouts-improve r2), not a mono box -->
 {#snippet regionChip()}{#if region}<span class="inline-flex" data-banner-region title="{region.env} · {region.place}"><Chip role="env" theme={envTheme(region.env)} label="{region.env}-{region.place}" wide /></span>{/if}{/snippet}
 {#snippet details()}{#if extra}<div class="mb-2">{@render extra()}</div>{/if}{#if b.evidence}<FailureDetails pool={b.evidence.pool} />{/if}{/snippet}
-<StatementBanner severity="failed" title={bannerTitle} shape={region ? regionChip : undefined} recovered={!!b.recovered} check={b.evidence ? b.evidence.check : b.check ?? undefined} observations={b.evidence?.observations}
+<StatementBanner {anatomy} severity="failed" title={bannerTitle} shape={region ? regionChip : undefined} recovered={!!b.recovered} check={b.evidence ? b.evidence.check : b.check ?? undefined} observations={b.evidence?.observations}
 	message={sentence} change={b.change ? { ...b.change, build: b.meta.build ?? undefined } : undefined}
 	class=""
 	footnoteLabel={b.evidence || extra ? 'Details' : undefined}

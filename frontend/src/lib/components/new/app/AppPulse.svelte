@@ -17,17 +17,21 @@
 	let { days, rollouts, recoveredOf = undefined, sinceOf = undefined, film = false }: { /** ?opt=film: the short list of facts, never the 3-up figure grid (FILM-BAR §8: no KPI strips) */ film?: boolean; deploys?: number; days: number; rollouts: Rollout[]; /** the place's live failure age (data.ts failureSinceAt), the one its ledger row prints: Last failure reads the same instant */ sinceOf?: (r: Rollout) => string | null; /** the place's current failure has every check OK again: its count reads neutral, not failing */ recoveredOf?: (r: Rollout) => boolean } = $props();
 
 	const sum = $derived(weekSummary(rollouts.map((r) => ({ history: (r.status?.history ?? []) as never, rolledBack: deployActs(r).map((a) => a?.kind === 'rollback'), recovered: !!recoveredOf?.(r), failureSince: sinceOf?.(r) ?? null })), days, $now.getTime()));
+	/* r5b AD B2 (too minimal): the default page's Median to healthy, kept as one more row (the History tab's own spelling, HistorySummaryCard spanLabel) */
+	const spanLabel = (ms: number) => { const m = Math.round(ms / 60_000); if (m < 60) return `${m}m`; const h = Math.floor(m / 60); return m % 60 === 0 ? `${h}h` : `${h}h ${m % 60}m`; };
 	const lastFailureAgo = $derived(sum.lastFailureMs === null ? null : `${formatTimeAgoCompact(new Date(sum.lastFailureMs).toISOString(), $now)} ago`);
 </script>
 
 {#if film}
-<!-- app-page-film (AD r1): the app's record as four counts in the card's own 40px one-line rows, ALWAYS shown (a calm week reads 0 and None, so the
+<!-- app-page-film (AD r4, text budget): three counts; "Last failure" left (a live failure is the banner's, the History tab dates the rest).
+     (AD r1): the app's record as counts in the card's own 40px one-line rows, ALWAYS shown (a calm week reads 0 and None, so the
      side column keeps the same cards whatever the data); counts, never a per-deploy list (FILM-BAR §5c), neutral ink (§5a), no figure grid (§8) -->
 <Card icon={ChartLineUpOutline} title="Last {days} days" padded={false}>
 	{#snippet rollup()}{/snippet}
 	<dl class="divide-y divide-line-subtle" data-app-record>
-		{#each [['Deploys', String(sum.deploys)], ['Failed', String(sum.failed)], ['Rolled back', String(sum.rolledBack)], ['Last failure', lastFailureAgo ?? 'None']] as [k, v] (k)}
-			<div class="rec-row flex h-10 items-center gap-3 px-4"><dt class="t-ui-sm text-fg-muted">{k}</dt><dd class="t-ui-sm tabular-nums text-fg">{v}</dd></div>
+		{#each [['Deploys', String(sum.deploys)], ['Failed', String(sum.failed)], ['Rolled back', String(sum.rolledBack)], ['Median to healthy', sum.medianHealthyMs === null ? '—' : spanLabel(sum.medianHealthyMs)]] as [k, v] (k)}
+			<!-- AD r4 N1 / r5 N2: the labels start on the side column's text edge, Holding's (16 card pad + 16 mark + 12 gap = 44px), whether or not Holding is shown: one card, one inset -->
+			<div class="rec-row flex h-12 items-center gap-3 pl-11 pr-4"><dt class="t-ui-sm text-fg-muted">{k}</dt><dd class="t-ui-sm tabular-nums text-fg">{v}</dd></div>
 		{/each}
 	</dl>
 </Card>
@@ -50,5 +54,5 @@
 <style>
 	/* app-page-film AD r2: a label and its value stay together at every width (the side column is 2fr: ~900px at 2560); the label track is the
 	   widest label's, so the values line up in one column right of it */
-	.rec-row { display: grid; grid-template-columns: 96px max-content; }
+	.rec-row { display: grid; grid-template-columns: 136px max-content; }
 </style>

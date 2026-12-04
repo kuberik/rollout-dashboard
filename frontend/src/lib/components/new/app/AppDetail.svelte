@@ -68,20 +68,28 @@
 	import type { Rollout } from '../../../../types';
 	import { lagFit } from './lag-fit';
 	import AppBuilds, { type PlaceView } from './AppBuilds.svelte';
+	import { ledgerPlace } from './ledger-word';
 	import AppGates from './AppGates.svelte';
 	import AppPulse from './AppPulse.svelte';
 	import AppActivity from './AppActivity.svelte';
 	import Stages from '../stages/Stages.svelte';
 	import { stagesOf, releaseLine, releasesInFlight } from '../stages/stages-model';
 	import { laneOf, approvalOf } from '../Footprint.svelte';
-	import { rollbackOwnedReason, liveHealthChecks, failureRecovered, failureSinceAt, apps, heldHere, ago, approvalTarget, appHolds, heldBanner, avatarSrc, deployedBuild, tabPill, heldCauses, shortBuild, urgencyClass, checkClock, placeHolds, pinSinceOfHref, legacyPolicyAt, gatesOf, rowsOf, stepsOf, type HomeState, type TRow, type PlaceHold } from '../data';
+	import { rollbackOwnedReason, liveHealthChecks, failureRecovered, failureSinceAt, apps, heldHere, ago, approvalTarget, appHolds, heldBanner, avatarSrc, deployedBuild, tabPill, heldCauses, waitClock, shortBuild, urgencyClass, checkClock, placeHolds, pinSinceOfHref, legacyPolicyAt, gatesOf, rowsOf, stepsOf, type HomeState, type TRow, type PlaceHold } from '../data';
 	import { rowAction, plural, actionHref, VIEWER, tabEnv, envTheme, byFailRank } from '../rollout-view';
 	import FailureDetails from '$lib/components/FailureDetails.svelte';
-	import { bannerEvidence } from '$lib/view-models/health-failures';
+	import { bannerEvidence, measuredOf } from '$lib/view-models/health-failures';
+	import { failingNowAt } from '$lib/components/new/data';
 	import { formatTimeAgoCompact } from '$lib/utils';
-	import { approvalIn, rowPlaceName } from '../state-words';
+	import { approvalIn, failedWord, rowPlaceName } from '../state-words';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import { heldAnatomy, holdOfCause, holdOfPin, whereOfRows } from './banner-kind';
+	import { splitEnvName } from '$lib/env-badge';
+	/** ?opt=film AD r4: the failure banner names the place the way its ledger chip does: a region by its own name ("eu-west-2", the chip's
+	 *  right half, never "prod-eu-west-2", which clipped at 390), a bare tier by the tier ("staging") */
+	const filmPlaceName = (r: Parameters<typeof rowPlaceName>[0]): string => { const n = rowPlaceName(r); return splitEnvName(n).place ?? n; };
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
-	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, placesInPillState, placesPhrase, tierRank } from './app-model';
+	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, heldAnywhere, ledgerWait, placesInPillState, placesPhrase, tierRank, type HoldRow } from './app-model';
 
 	let { state: scenario, name, tab = 'overview', release: wanted = null, lean = false, film = false }: { state: HomeState; name: string; /** `?opt=film` (app-page-film, needs Luka's OK): the film-grade refinements (one-line rows, neutral words, bounded side column) */ film?: boolean; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): no Holding card for the one hold the banner already names */ lean?: boolean; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' } = $props();
 	const pipeline = $derived(tab === 'progress');
@@ -185,6 +193,8 @@
 	const appKey = $derived(appKeyOf(places));
 	/* ?opt=pill: the app's state pill beside the app name, not beside the build */
 	const pillByName = $derived(page.url.searchParams.get('opt') === 'pill');
+	/* ?opt=film&build=a|b (Luka 2026-12-04: no in-card accordion): how a build row opens; a = the floating BuildPopover (default), b = the row links to its change page */
+	const filmBuildOpen = $derived(page.url.searchParams.get('build') === 'b' ? 'b' : 'a');
 	const age = $derived(ago(dep?.at));
 	const focusPlace = $derived(places.find((p) => p.href === focus?.href) ?? null);
 	const newer = $derived(focusPlace?.heldBuilds.length ?? 0);
@@ -261,13 +271,32 @@
 	/* how the ledger draws each place: the model's row (Roll back stays the statement's), the Approve it owns from sm up, its pipeline toggle */
 	const view = (p: PlaceHold): PlaceView => {
 		const r = ownedByStatement(placeRows.find((x) => x.href === p.href) ?? rowFor(p));
-		const approve = !phone && r.action?.kind === 'approve' ? r.action : null;
+		/* ?opt=film AD r3 B1: no button in a ledger row (FILM-BAR §8); the Approve lives once, on the hold's Holding line (holdApprove) */
+		const approve = !phone && !film && r.action?.kind === 'approve' ? r.action : null;
 		const act = rowAction(r);
 		return { row: r, pinned: pins.has(p.place), approve, slipAction: r.group === 'failed' || act?.kind === 'approve' ? null : act, toggle: r.group === 'rest' ? null : () => flip(r.key), open: r.key === openKey };
 	};
+	/** ?opt=film r5 (Luka 2026-12-04): the strip says what the ledger says for the same place (ledger-word.ts, the one source PlaceRow prints) */
+	const occupiedBuilds = $derived(new Set(stops.filter((s) => s.places.length).map((s) => s.build)));
+	const ledgerOfNode = (n: Parameters<typeof hrefFor>[0]) => {
+		const p = places.find((x) => x.href === hrefFor(n));
+		if (!p) return null;
+		const v = view(p);
+		return ledgerPlace(v.row, p, v.pinned, ledgerWait(p, places, occupiedBuilds));
+	};
+	/** ?opt=film AD r3 B1: the Approve an approval hold carries on its Holding line: the held place's own approve action, when the viewer has one */
+	const holdApprove = (h: HoldRow): { target: ReturnType<typeof approvalTarget>; href: string } | null => {
+		if (h.kind !== 'approval') return null;
+		for (const p of places) {
+			if (!h.places.includes(p.place)) continue;
+			const r = ownedByStatement(placeRows.find((x) => x.href === p.href) ?? rowFor(p));
+			if (r.action?.kind === 'approve') return { target: approvalTarget(r, scenario), href: actionHref(r.action) };
+		}
+		return null;
+	};
 	/* r5 sidebars (Luka 2026-11-30: "app overview had some sidebar before which was actually good"): the side column's three cards, restored from
 	   before c08aba4c1. Holding only while something holds (no "Nothing held" card), the 7-day Summary only when the week had a deploy. */
-	const gateRows = $derived(holdRows(gates, places, only, name, pins, pinnedVersion(item?.holds ?? [])).filter((r) => r.holding && (r.kind === 'pin' || r.kind === 'paused' || r.held.length > 0)));
+	const gateRows = $derived(holdRows(gates, places, heldAnywhere(places), name, pins, pinnedVersion(item?.holds ?? [])).filter((r) => r.holding && (r.kind === 'pin' || r.kind === 'paused' || r.held.length > 0)));
 	/* ?opt=film (AD r1: one fact once): the side column lists only the holds the banner does not already state. The failing place's
 	   health hold is the failure banner's; a hold the held banner's headline names ("Held by payments-svc in staging") is the banner's. */
 	const filmHolds = $derived(gateRows.filter((r) => !(failRow && r.kind === 'health') && !(waitBanner && String(heldHeadline ?? partsC[0] ?? '').includes(r.name))));
@@ -314,6 +343,13 @@
 	const failEv = $derived(failRow?.failure?.pool ? bannerEvidence(failRow.failure.pool, failRow.failure.pendingN ?? 0, failRow.failure.since ? formatTimeAgoCompact(failRow.failure.since, $now) : null) : null);
 	const failCheck = $derived(failRow?.failure ? { name: failRow.failure.check ?? failRow.failure.line, message: failRow.failure.check ? (failRow.failure.message ?? undefined) : undefined } : null);
 	const failAct = $derived(failRow ? rowAction(failRow) : null);
+	/* ?opt=film: the banner's line is the observation ("HighErrorRate firing") or the check's message; the HealthCheck resource name ("shipping-api-high-error-rate ·") stays in Details */
+	const filmCheck = $derived.by(() => {
+		const c = failEv ? failEv.check : failCheck ?? undefined;
+		if (!film || !c) return c;
+		if ((failEv ? failEv.observations : failRow?.failure?.observations)?.length || failEv?.message) return undefined;
+		return { ...c, name: undefined };
+	});
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): a recovered failure retries first, a failing one rolls back first */
 	const failActs = $derived.by(() => {
 		if (!failRow) return { primary: undefined, secondary: [] as Act[] };
@@ -422,6 +458,19 @@
 		modalCluster = pl.href.split('/').filter(Boolean)[1] || clusterQuery.data?.name || undefined;
 		modalOpen = true;
 	}
+	/* banner v2 (?banner=v2): the wait statement's kind and facts. Every hold of THIS app (its places' causes + its pins) decides the kind: approval leads, then window, dependency, promotion, check; the rest go under Also */
+	const waitAnatomy = $derived.by(() => {
+		if (!item) return undefined;
+		const w = stateRow ? whereOfRows([stateRow]) : { tiers: [] as string[], place: null };
+		if (checkingNow) return bannerAnatomy({ kind: 'checking' });
+		const mine = heldCauses(scenario).filter((h) => h.rows.some((r) => r.app === item.app)).map((h) => holdOfCause({ ...h, rows: h.rows.filter((r) => r.app === item.app) }, (r) => ago(waitClock(r, scenario))));
+		const pins = item.holdCauses.map(causeText).filter((t) => /^Pinned/.test(t)).map(holdOfPin);
+		const all = [...mine, ...pins];
+		if (waitsOnApproval && !all.some((h) => h.kind === 'approval')) all.unshift({ kind: 'approval', tiers: w.tiers, place: w.place, age: stateRow ? ago(waitClock(stateRow, scenario)) : null });
+		return all.length ? heldAnatomy(all, { where: false }) : undefined; /* the app page draws its places: no Where */
+	});
+	/* banner v2: the failure statement (the page names the app: no App fact) */
+	const failAnatomy = $derived(failRow ? bannerAnatomy({ kind: failRow.failure?.recovered ? 'check-failed' : failingNowAt(failRow.href) ? 'check-failing' : failRow.failure?.check ? 'check-failed' : 'deploy-failed', check: failRow.failure?.check ?? null, measured: failRow.failure?.recovered ? null : measuredOf(failRow.failure?.observations?.[0]), result: failRow.failure?.recovered ? null : (failRow.failure?.message?.split(/;\s/)[0] ?? null), version: failRow.version, age: failRow.failure?.since ? formatTimeAgoCompact(failRow.failure.since, $now) : null }) : undefined);
 	/** the wait / held statement above the ledger is showing (it names the hold) */
 	const waitBanner = $derived(!!item && !failRow && item.group !== 'quiet' && !!parts[0] && (waitsOnApproval || /^(Waits|Pinned|Held)/.test(String(parts[0]))));
 </script>
@@ -440,7 +489,8 @@
 				<span class={pillByName ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' : 'contents'} data-app-name-group>
 					<span class={pillByName ? 'flex min-w-0 items-center gap-x-3' : 'contents'} data-app-name-pair>
 						<AppGlyph name={item.app} size={24} />
-						<h1 class="t-title min-w-0 break-words text-fg">{item.app}</h1>
+						<!-- ?opt=film (FILM-BAR §1, Luka 2026-12-04 "no repeated title"): the breadcrumb already names the app, so the name is sr-only and the glyph stands in -->
+						<h1 class="t-title min-w-0 break-words text-fg" class:sr-only={film}>{item.app}</h1>
 						<StarToggle app={item.app} class="shrink-0 max-sm:!h-11 max-sm:!w-11 max-sm:-mx-2 max-sm:-my-3.5" />
 					</span>
 					{#if pillByName && pill}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
@@ -453,13 +503,14 @@
 					{#if pill && !pillByName}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
 					<!-- exp/overview-film: the film's title row is name · star / build · pill; the "in PROD · DEV · STAGING" run chips left it (the strip below draws where the build runs) -->
 				</span>
+				<!-- ?opt=film (Luka 2026-12-04, "improve, don't redesign"): All environments is back; its removal was never OK'd -->
 				<a href={href('/environments')} class="nav-link t-ui-sm ml-auto shrink-0 !py-0 max-sm:hidden {pipeline ? '' : 'xl:hidden'}">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
 			</div>
 			<!-- exp/overview-film: no meta line under the title (the film has none; the Builds tab lists commits, ages and newer builds) -->
 			{#if built && lane && !pipeline}
 				<div class="app-strip flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1" data-app-strip>
-					<div class="min-w-0 basis-full sm:flex-1 sm:basis-0" use:lagFit><PromotionLane {lane} {calm} words yours={!!stateRow?.needsYou} youCan={(n) => { const p = places.find((x) => x.href === hrefFor(n)); return !!p && !!rowFor(p).needsYou; }} mutedRest {hrefFor} {current} sites reserve recovered={(n) => failureRecovered(hrefFor(n))} failedSince={(n) => failureSinceAt(hrefFor(n))} /></div>
-					<a href={href('/environments')} class="nav-link t-ui-sm shrink-0 !py-0 max-sm:mt-1 max-sm:min-h-11 max-sm:items-center sm:max-xl:hidden {film ? 'max-sm:hidden' : ''}">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
+					<div class="min-w-0 basis-full sm:flex-1 sm:basis-0" use:lagFit><PromotionLane {lane} {calm} words yours={!!stateRow?.needsYou} youCan={(n) => { const p = places.find((x) => x.href === hrefFor(n)); return !!p && !!rowFor(p).needsYou; }} mutedRest {hrefFor} {current} sites reserve recovered={(n) => failureRecovered(hrefFor(n))} failedSince={(n) => failureSinceAt(hrefFor(n))} ledger={film ? ledgerOfNode : undefined} /></div>
+					<a href={href('/environments')} class="nav-link t-ui-sm shrink-0 !py-0 max-sm:mt-1 max-sm:min-h-11 max-sm:items-center sm:max-xl:hidden">All environments<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
 				</div>
 			{/if}
 		</header>
@@ -469,7 +520,7 @@
 			{#if waitBanner}
 				<!-- AA4: the wait is a statement in the tab's own box: the gate sentence, the one Approve the viewer can give (the tab's destination), Open rollout -->
 				<div data-ad-statement data-ad-wait>
-					<StatementBanner severity={checkingNow ? 'checking' : waitsOnApproval ? 'approval' : bannerSeverityOf(appKey)} title={checkingNow ? 'Checking' : waitsOnApproval ? approvalIn(!!stateRow?.needsYou, stateRow ? rowPlaceName(stateRow) : null) : (heldHeadline ?? partsC[0])} message={waitMessage ?? undefined}
+					<StatementBanner anatomy={waitAnatomy} severity={checkingNow ? 'checking' : waitsOnApproval ? 'approval' : bannerSeverityOf(appKey)} title={checkingNow ? 'Checking' : waitsOnApproval ? approvalIn(!!stateRow?.needsYou, stateRow ? rowPlaceName(stateRow) : null) : (heldHeadline ?? partsC[0])} message={waitMessage ?? undefined}
 						primary={waitAct ? (approveAct(stateRow ? approvalTarget(stateRow, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(waitAct), icon: CheckOutline, key: 'approve' }) : undefined}
 						secondary={stateRow ? [{ label: 'Open rollout', href: stateRow.href, key: 'open-rollout' }] : []} />
 				</div>
@@ -477,7 +528,7 @@
 			{#if failRow}
 				<div data-ad-statement>
 					{#snippet failDetails()}{#if failEv}<FailureDetails pool={failEv.pool} />{/if}{/snippet}
-					<StatementBanner severity="failed" title={film ? `Deployment failed in ${rowPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={failEv ? failEv.check : failCheck ?? undefined} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failEv ? 'Details' : undefined} footnoteBody={failEv ? failDetails : undefined}
+					<StatementBanner anatomy={failAnatomy} severity="failed" title={film ? `${failedWord(!!failRow.failure?.recovered)} in ${filmPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={filmCheck} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failEv ? 'Details' : undefined} footnoteBody={failEv ? failDetails : undefined}
 						primary={failActs.primary} secondary={failActs.secondary} />
 				</div>
 			{/if}
@@ -490,14 +541,14 @@
 			     DIFFERENT content: what holds, the week, the recent events. Below a ~1100px body the side column follows the ledger. -->
 			<div class="app-body"><div class="app-split" data-layout="aside-fluid" data-layout-reason="app context: holds, the week, recent events beside the ledger">
 				<div id="regions" class="app-places min-w-0 scroll-mt-16" class:app-owned={!!failRow}>
-					<AppBuilds {film} {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
+					<AppBuilds {film} buildOpen={filmBuildOpen} {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
 				</div>
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
-					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
+					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} approveOf={holdApprove} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
 					{#if film || deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
-					<!-- ?opt=film (AD r2, REMOVAL: needs Luka's OK): no Recent activity. Its rows repeated the ledger and the banner, and per-deploy history is /activity's (FILM-BAR §5c); the record card keeps the week as counts -->
-					{#if !film}<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} />{/if}
+					<!-- ?opt=film (Luka 2026-12-04, "improve, don't redesign"): Recent activity is back in film too; its removal (AD r2) was never OK'd -->
+					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} {film} allHref={film ? href(`/activity?app=${encodeURIComponent([...new Set(live.map((r) => r.metadata?.name).filter(Boolean))].join(','))}`) : undefined} />
 				</aside>
 			</div></div>
 			{/if}

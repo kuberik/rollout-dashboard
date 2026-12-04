@@ -115,7 +115,10 @@
 	import { ledgerSpine } from '$lib/ledger-spine';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import FailurePanel from '$lib/components/FailurePanel.svelte';
-	import { autoRollbackView, ROLLBACK_FRESH_MS, failedBakeHeld, triggerSentence, verdictDetailRows } from '$lib/view-models/auto-rollback';
+	import { autoRollbackView, ROLLBACK_FRESH_MS, failedBakeHeld, triggerSentence, verdictDetailRows, shortRef } from '$lib/view-models/auto-rollback';
+	import { recordChecksOfLive } from '$lib/view-models/banner-record';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import { measuredOf } from '$lib/view-models/health-failures';
 	import Banner from '$lib/components/Banner.svelte';
 	import OverflowMenu from '$lib/components/OverflowMenu.svelte';
 	import type { Act as HeaderAct } from '$lib/components/ActRow.svelte';
@@ -738,6 +741,9 @@
 	/** the last issue shown, kept while the banner collapses out: its message is a snippet of THIS page, and AlertPanel freezes props, not snippets */
 	let readyLast: ReadyIssue | null = null;
 	const readyShown = $derived.by(() => (readyBanner ? (readyLast = readyBanner) : readyLast));
+	/* banner v2 (`?banner=v2`): no Where fact on this page: the header's env badge and tabs already name the app, env and site */
+	const v2Where = {} as { env?: string | null; place?: string | null };
+	const v2Ready = $derived(readyShown?.kind === 'refused' ? bannerAnatomy({ kind: 'refused', ...v2Where, cause: readyShown.conflict?.by ?? null, subject: readyShown.conflict?.path ?? null, age: readyShown.since ? formatTimeAgoCompact(readyShown.since, $now) : null }) : undefined);
 	/* ONE ACTION ONCE PER PAGE (design language 15): while the pin banner offers Clear pin, the header does not */
 	const bannerOffersClearPin = $derived(!!blockStory.pinnedTo && !rolledBack && canModify);
 	/* DEPLOY REFUSED, the one real action: the conflicting field's path on the clipboard, for the other writer's manifest (the dashboard has no page for that object, so there is nowhere to navigate to) */
@@ -3348,6 +3354,7 @@
 				<ScheduleStatus
 					{rollout}
 					{cluster}
+					ctx={v2Where}
 					story={blockStory}
 					onSchedules={(s) => (scheduleObjects = s)}
 					onMeta={(t) => (scheduleMetaText = t)}
@@ -3365,8 +3372,10 @@
 					severity="critical"
 					title={readyBanner?.title ?? 'Deploy refused'}
 					line={readyShown ? readyLine(readyShown) : undefined}
-					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact) : undefined}
+					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact).filter((r) => !(v2Ready && (r.key === 'Since' || r.key === 'Controller'))) /* AD r3 M1: Details adds only new facts (the age is a token) and ONE next step */ : undefined}
+					record={readyShown && v2Ready ? { notes: ((rows) => { const next = rows.find((r) => r.key === 'next')?.text?.replace(/\.$/, '').replace(/ to continue$/, ''); const obj = rows.find((r) => r.key === 'object')?.text; return next ? [obj ? `${next} in ${obj}` : next] : obj ? [obj] : []; })(readyRows(readyShown, formatTimeAgoCompact)), link: { label: 'Open logs', href: rolloutPath(cluster, namespace, name, 'logs') } } : undefined /* Luka 18:34: one sentence, never label: value; one link out */}
 					secondary={copyFieldAct}
+					anatomy={v2Ready}
 					dataTour="ready-banner"
 				/>
 				{#if blockStory.pinnedTo}
@@ -3414,7 +3423,7 @@
 								</button>
 							{/if}
 						{/snippet}
-						<BlockingStoryPanel story={blockStory} actions={clearPinAction} />
+						<BlockingStoryPanel story={blockStory} actions={clearPinAction} ctx={{ ...v2Where, version: rollout?.status?.history?.[0]?.version ? getDisplayVersion(rollout.status.history[0].version) : null }} />
 					{/if}
 				{:else}
 					<!--
@@ -3451,6 +3460,7 @@
 						title={view.headline}
 						open={(hereCard?.held ?? blockStory.blocked) && blockStory.clock.length === 0}
 						actions={blockedActions}
+						ctx={v2Where}
 						secondaryFact={rollbackFoldedIntoGateBanner && rolledBack
 							? rollbackWent(rolledBack, autoDeploy)
 							: undefined}
@@ -3550,7 +3560,9 @@
 					)}
 					severity="warning"
 					title="Held"
-					message={deploymentBlockedCondition?.message || 'Health checks are unhealthy.'}
+					anatomy={bannerAnatomy({ kind: 'check-failing', ...v2Where, check: ((h) => h?.metadata?.annotations?.['kuberik.com/display-name'] || h?.metadata?.name || null)(healthChecks.find((h) => h.status?.status === 'Unhealthy')) /* the human name, as Details draws it */, measured: measuredOf(healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status?.observations?.find((o) => o.healthy === false)), age: ((t) => (t ? formatTimeAgoCompact(t, $now) : null))((healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status as { lastChangeTime?: string } | undefined)?.lastChangeTime ?? deploymentBlockedCondition?.lastTransitionTime) /* AD r2 D2: Since = when the check began failing, the time Details states */ })}
+					record={{ checks: recordChecksOfLive(healthChecks.filter((h) => h.status?.status === 'Unhealthy'), (iso) => formatTimeAgoCompact(iso, $now)), link: { label: 'Open logs', href: rolloutPath(cluster, namespace, name, 'logs') } }}
+					message={page.url.searchParams.get('banner') === 'v2' ? undefined /* AD r2 D2/D7: the condition's sentence restates the check and a frozen age; the facts row carries both */ : deploymentBlockedCondition?.message || 'Health checks are unhealthy.'}
 					footnote="A deploy you start by hand still applies immediately."
 					pulse
 				/>
@@ -3757,9 +3769,11 @@
 								severity="warning"
 								icon={UndoOutline}
 								title="Rolled back automatically"
+								anatomy={bannerAnatomy({ kind: 'auto-rolled-back', ...v2Where, from: failedName, to: autoRolled.target, check: autoRolled.triggers[0] ? shortRef(autoRolled.triggers[0].ref) : null })}
 								move={{ from: failedName, to: autoRolled.target }}
 								line={skippedSentence(autoRolled.rollback.autoRollback) || triggerSentence(autoRolled.triggers)}
 								rows={[...verdictDetailRows([...autoRolled.triggers, ...autoRolled.spared]), ...skippedDetailRows(autoRolled.rollback.autoRollback, cluster, name)]}
+								record={{ sequence: { from: failedName, to: autoRolled.target, check: autoRolled.triggers[0] ? (healthChecks.find((h) => h.metadata?.name === shortRef(autoRolled.triggers[0].ref))?.metadata?.annotations?.['kuberik.com/display-name'] ?? shortRef(autoRolled.triggers[0].ref)) : null, auto: true, at: autoRolled.rollback.timestamp ? formatTimeAgoCompact(autoRolled.rollback.timestamp, $now) : null }, excerpt: autoRolled.triggers[0]?.message ?? null, link: { label: 'Open history', href: rolloutPath(cluster, namespace, name, 'history') } } /* Luka 18:34: the rollback drawn as what happened, the failing check's own words, one way out */}
 								secondary={canModify && failedBakeHeld(rollout, autoRolled.failed.version.tag)
 									? {
 											label: 'Deploy anyway',
@@ -3782,6 +3796,7 @@
 								severity="warning"
 								icon={UndoOutline}
 								title="Rolled back"
+								anatomy={bannerAnatomy({ kind: 'rolled-back', ...v2Where, from: rolledBack.from, to: rolledBack.to })}
 								line={justClearedPin ? 'The pin has been cleared; automatic promotion is back on.' : rollbackWent(rolledBack, autoDeploy)}
 								detailsBody={rollbackDetail}
 							/>

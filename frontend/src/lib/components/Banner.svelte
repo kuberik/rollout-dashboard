@@ -50,6 +50,12 @@
 	import InfoGlyph from './InfoMarkGlyph.svelte';
 	import CheckGlyph from './CheckMarkGlyph.svelte';
 	import { hueSolid } from '$lib/view-models/state-tone';
+	import { page } from '$app/state';
+	import { BanOutline, HeartOutline, ShareNodesOutline, CalendarWeekOutline, UserOutline, ShieldCheckOutline, UndoOutline, ChevronDoubleRightOutline, LockSolid, QuestionCircleOutline } from 'flowbite-svelte-icons';
+	import Chip from './Chip.svelte';
+	import BannerRecord from './BannerRecord.svelte';
+	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
+	import type { BannerAnatomy, BannerFact, BannerGlyph } from '$lib/view-models/banner-anatomy';
 
 	interface Props {
 		/** the banner's condition: false collapses it out (300 ms) instead of unmounting in one frame */
@@ -74,6 +80,8 @@
 		body?: Snippet;
 		/** Details rows, aligned in shared columns */
 		rows?: DetailRow[];
+		/** banner v2: the opened Details as a designed record (checks, facts, one way out); replaces rows/detailsBody/line in v2 */
+		record?: import('$lib/view-models/banner-record').BannerRecord;
 		/** more Details than rows (a conflict, evidence, a record) */
 		detailsBody?: Snippet;
 		/** the disclosure's word; `Details` unless a set can be counted */
@@ -96,6 +104,8 @@
 		role?: 'alert' | 'status';
 		dataTour?: string;
 		class?: string;
+		/** v2 (`?banner=v2`): the kind's generic title, its glyph and the facts row (`bannerAnatomy`); replaces title, icon, extra, line and shape */
+		anatomy?: BannerAnatomy;
 	}
 
 	// every prop is read through `shown` (frozen while the banner collapses), which the rule cannot follow
@@ -132,20 +142,76 @@
 		success: { icon: CheckGlyph, disc: `${hueSolid('success')} text-white`, face: 'bn-f-success border-success-line' }
 	} as const;
 
-	const severity = $derived(shown.severity ?? 'info');
+	/* BANNER v2 (Luka 2026-12-04): a generic title that names the kind, a kind glyph, the specifics in a facts row */
+	const v2 = $derived.by(() => {
+		try {
+			return page.url.searchParams.get('banner') === 'v2';
+		} catch {
+			return false;
+		}
+	});
+	const anat = $derived(v2 ? shown.anatomy : undefined);
+	const GLYPH: Record<BannerGlyph, Component> = {
+		failure: BangGlyph,
+		refused: BanOutline,
+		health: HeartOutline,
+		check: ShieldCheckOutline,
+		rollback: UndoOutline,
+		dependency: ShareNodesOutline,
+		window: CalendarWeekOutline,
+		approval: UserOutline,
+		promotion: ChevronDoubleRightOutline,
+		pause: HeldGlyph,
+		pin: LockSolid,
+		info: InfoGlyph,
+		success: CheckGlyph,
+		unknown: QuestionCircleOutline
+	};
+	const TIER_ENV: Record<string, string> = { prod: 'production' };
+	const envThemeOf = (tier: string) => getRolloutEnvironmentTheme(null, TIER_ENV[tier] ?? tier);
+	/* v2: a kind that is a failure is drawn critical whatever the caller's legacy severity (the health block was an amber "Held" beside a strip that says Failing) */
+	/* v2: the kind decides the face (AD r2 D3: a warning check was drawn with the critical face because its caller said "failed") */
+	const severity = $derived(anat ? anat.tone : (shown.severity ?? 'info'));
 	const sev = $derived(SEV[severity]);
-	const disc = $derived(SEV[shown.markTone ?? severity].disc);
-	const Icon = $derived(shown.icon ?? SEV[shown.markTone ?? severity].icon);
+	const disc = $derived(SEV[anat ? severity : (shown.markTone ?? severity)].disc);
+	const Icon = $derived(anat ? GLYPH[anat.glyph] : (shown.icon ?? SEV[shown.markTone ?? severity].icon));
 	const role = $derived(shown.role ?? (severity === 'critical' ? 'alert' : 'status'));
 	const rows = $derived(shown.rows ?? []);
 	const detailsBody = $derived(shown.detailsBody);
 	const detailsLabel = $derived(shown.detailsLabel ?? 'Details');
-	const hasDetails = $derived(rows.length > 0 || !!detailsBody);
+	/* v2: the sentence the facts row replaced is not deleted: it opens under Details */
+	const lineParts = $derived((shown.line ?? '').split('`').map((text, i) => ({ text, code: i % 2 === 1 })).filter((p) => p.text));
+	/* v2 (AD r3 M1): Details adds only new facts: the sentence the facts row replaced stays out of Details when the row already says it */
+	const wordsOf = (t: string) => t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+	const lineRepeats = $derived.by(() => {
+		if (!anat || !shown.line) return false;
+		const have = new Set(wordsOf(anat.facts.map((f) => f.values.map((v) => (v.as === 'move' ? `${v.from} ${v.to}` : v.as === 'people' ? v.names.join(' ') : v.as === 'env' ? (v.label ?? v.tier) : v.text)).join(' ')).join(' ')));
+		const ws = wordsOf(shown.line.replace(/`/g, ''));
+		return ws.length > 0 && ws.filter((w) => have.has(w)).length / ws.length >= 0.7;
+	});
+	/* v2: a designed record replaces the legacy rows/body (?details=a|b picks the take) */
+	const record = $derived(anat && shown.record && ((shown.record.checks?.length ?? 0) + (shown.record.facts?.length ?? 0) + (shown.record.notes?.length ?? 0) > 0 || !!shown.record.sequence || !!shown.record.excerpt) ? shown.record : undefined);
+	/* a fact the phone's row drops: a long check name (it lives in Details there) or a fact marked phone-off */
+	const phoneOff = (f: BannerFact) => !!f.phoneOff || (f.label === 'Check' && hasDetails && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24));
+	const hasDetails = $derived(!!record || rows.length > 0 || !!detailsBody || (!!anat && ((!!shown.line && !lineRepeats) || !!shown.body)));
 	const hasTag = $derived(rows.some((r) => r.tag));
-	const plain = (a?: Act): Act | undefined => a; // icons only where one genuinely fits: the caller decides (Roll back, Approve, Retry, Copy); links keep their trailing chevron
-	const primary = $derived(plain(shown.primary));
-	const secondary = $derived((shown.secondary === undefined ? [] : Array.isArray(shown.secondary) ? shown.secondary : [shown.secondary]).map((a) => plain(a)!));
-	const more = $derived((shown.more ?? []).map((a) => plain(a)!));
+	const plain = (a?: Act): Act | undefined => (a && v2 && a.after ? { ...a, after: false } : a); /* v2 (AD r2 D9): the primary is always last */ // icons only where one genuinely fits: the caller decides (Roll back, Approve, Retry, Copy); links keep their trailing chevron
+	const primaryIn = $derived(plain(shown.primary));
+	const secondaryIn = $derived((shown.secondary === undefined ? [] : Array.isArray(shown.secondary) ? shown.secondary : [shown.secondary]).map((a) => plain(a)!));
+	/* v2 (coordinator ruling, AD r2 D9): blue only for the action that changes what runs (Roll back); Retry is secondary, the primary is last */
+	const demote = $derived(!!anat && primaryIn?.key === 'retry');
+	const rbAt = $derived(demote ? secondaryIn.findIndex((a) => a.key === 'rollback') : -1);
+	const primary0 = $derived(demote ? (rbAt >= 0 ? secondaryIn[rbAt] : undefined) : primaryIn);
+	const secondary0 = $derived(demote ? [primaryIn!, ...secondaryIn.filter((_, i) => i !== rbAt)] : secondaryIn);
+	const more0 = $derived((shown.more ?? []).map((a) => plain(a)!));
+	/* v2 (film density): at most ONE visible action; the rest move into the ⋯ menu */
+	const primary = $derived(primary0);
+	/* without a primary, the one visible action keeps its secondary (boxed, neutral) style: a link is never promoted to the blue button */
+	const secondary1 = $derived(anat ? (primary0 ? [] : secondary0.slice(0, 1)) : secondary0);
+	const more1 = $derived(anat ? [...(primary0 ? secondary0 : secondary0.slice(1)), ...more0] : more0);
+	/* v2 (coordinator ruling 2026-12-04): a ⋯ menu holding ONE item is a hidden button; that item is drawn inline instead */
+	const secondary = $derived(anat && more1.length === 1 ? [...secondary1, more1[0]] : secondary1);
+	const more = $derived(anat && more1.length === 1 ? [] : more1);
 	const actions = $derived(shown.actions);
 	const toggle = $derived(shown.toggle);
 	const hasActs = $derived(!!primary || secondary.length > 0 || more.length > 0);
@@ -154,9 +220,10 @@
 	const note = $derived(shown.note);
 
 	/** "Rolling back to `5.1.0` would break `checkout`" -> text and code parts */
-	const parts = $derived((shown.line ?? '').split('`').map((text, i) => ({ text, code: i % 2 === 1 })).filter((p) => p.text));
-	const hasLine = $derived(parts.length > 0 || !!shown.body);
-	const hasShape = $derived(!!shown.move || !!shown.shape);
+	const parts = $derived((anat ? '' : (shown.line ?? '')).split('`').map((text, i) => ({ text, code: i % 2 === 1 })).filter((p) => p.text));
+	const hasLine = $derived(parts.length > 0 || (!anat && !!shown.body));
+	const hasShape = $derived(!anat && (!!shown.move || !!shown.shape));
+	const facts = $derived(anat?.facts ?? []);
 
 	let detailsOpen = $state(false);
 	const panelId = `bn-${Math.random().toString(36).slice(2, 8)}`;
@@ -173,16 +240,37 @@
 	>
 		<div class="bn-collapse-inner">
 			<div class="bn-cq">
-				<section class="bn rounded-md border text-fg {sev.face}" class:bn--acts={hasActions} class:bn--more={more.length > 0} class:is-open={detailsOpen} {role} data-banner data-severity={severity}>
+				<section class="bn rounded-md border text-fg {sev.face}" class:bn--acts={hasActions} class:bn--more={more.length > 0} class:is-open={detailsOpen} class:bn--v2={v2} {role} data-banner data-severity={severity} data-banner-kind={anat?.kind}>
 					<div class="bn-st">
 					<span class="bn-icon relative inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full {disc}" aria-hidden="true" data-banner-mark>
-						{#if shown.pulse}<span class="bn-halo absolute inset-0 rounded-full opacity-30 {disc}"></span>{/if}
+						{#if shown.pulse && !v2}<span class="bn-halo absolute inset-0 rounded-full opacity-30 {disc}"></span>{/if}
 						<Icon class="relative h-3 w-3" />
 					</span>
 						<div class="bn-txt min-w-0">
 					<div class="bn-head min-w-0">
-						{#if shown.heading}{@render shown.heading()}{:else}<p class="t-heading inline text-fg [overflow-wrap:anywhere]" data-banner-title>{shown.title}</p>{/if}
-						{#if shown.extra}<span class="bn-extra inline-flex align-baseline">{@render shown.extra()}</span>{/if}
+						{#if anat}<p class="t-heading inline text-fg [overflow-wrap:anywhere]" data-banner-title>{anat.title}</p>{:else if shown.heading}{@render shown.heading()}{:else}<p class="t-heading inline text-fg [overflow-wrap:anywhere]" data-banner-title>{shown.title}</p>{/if}
+						{#if shown.extra && !anat}<span class="bn-extra inline-flex align-baseline">{@render shown.extra()}</span>{/if}
+						{#if facts.length > 0}
+							<dl class="bn-facts" data-banner-facts>
+								{#each facts as f (f.label)}
+									<div class="bn-fact" class:bn-fact--phone-off={phoneOff(f)} title={f.more ? f.label : undefined}>
+										<dt class="sr-only">{f.label}</dt>
+										<dd class="bn-fv" class:bn-fv--wrap={f.values.some((v) => v.as === 'people') || f.values.filter((v) => v.as === 'env').length > 1}>
+											{#each f.values as v, vi (vi)}
+												{#if v.as === 'env'}<Chip role="env" theme={envThemeOf(v.tier)} label={v.label ?? v.tier} wide />
+												{:else if f.more && v.as === 'chip'}<span class="bn-fchip bn-fval bn-more text-fg-muted">{v.text}</span>
+												{:else if v.as === 'chip' && v.mono && !v.plain}<span class="bn-fchip bn-fval bn-mono text-fg">{v.text}</span>
+												{:else if v.as === 'chip'}<span class="bn-fval bn-name text-fg" class:bn-mono={v.mono}>{v.text}</span>
+												{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old bn-fval bn-mono" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip bn-fval bn-mono text-fg">{v.to}</span>
+												{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fval bn-name text-fg">{n}</span>{/each}
+												{:else if v.text === '→'}<ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="then" />
+												{:else}<span class="bn-fval tabular-nums {v.mono ? 'text-fg' : 'text-fg-muted'}" class:bn-mono={v.mono}>{v.text}</span>{/if}
+											{/each}
+										</dd>
+									</div>
+								{/each}
+							</dl>
+						{/if}
 											{#if hasDetails}<button type="button" class="bn-details bn-det-ph t-ui-sm hit-32 inline-flex items-center gap-1 text-fg-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:outline-none" data-banner-details aria-expanded={detailsOpen} aria-controls={panelId} onclick={() => (detailsOpen = !detailsOpen)}>{detailsLabel}<ChevronRightOutline class="h-3 w-3 shrink-0 transition-transform {detailsOpen ? 'rotate-90' : ''}" aria-hidden="true" /></button>{/if}
 					</div>
 					{#if hasLine || hasShape}
@@ -216,6 +304,7 @@
 					</div>
 					{#if hasDetails}
 						<div class="bn-panel" id={panelId} hidden={!detailsOpen} data-banner-panel>
+							{#if record}<BannerRecord {record} />{:else}
 							{#if rows.length > 0}
 								<ul class="bn-rows t-body" class:bn-rows--tag={hasTag}>
 									{#each rows as r (r.key)}
@@ -226,12 +315,14 @@
 												<span class="bn-name min-w-0 truncate text-fg {r.mono ? 't-code' : ''}" title={r.name}>{r.name}</span>
 											{/if}
 											{#if hasTag}<span class="bn-tag t-ui-sm whitespace-nowrap {r.tone === 'danger' ? 'text-fg' : 'text-fg-muted'}">{r.tag ?? ''}</span>{/if}
-											<span class="bn-text min-w-0 text-fg-muted [overflow-wrap:anywhere]">{r.text ?? ''}</span>
+											<span class="bn-text min-w-0 [overflow-wrap:anywhere] {r.textMono ? 'bn-text--mono text-fg' : 'text-fg-muted'}">{r.text ?? ''}</span>
 										</li>
 									{/each}
 								</ul>
 							{/if}
 							{#if detailsBody}<div class="bn-body min-w-0 t-body text-fg-muted">{@render detailsBody()}</div>{/if}
+							{#if anat && ((shown.line && !lineRepeats) || shown.body)}<div class="bn-body min-w-0 t-body text-fg-muted [overflow-wrap:anywhere]" data-banner-line>{#if shown.body}{@render shown.body()}{:else}{#each lineParts as p, i (i)}{#if p.code}<span class="t-code text-fg">{p.text}</span>{:else}{p.text}{/if}{/each}{/if}</div>{/if}
+							{/if}
 						</div>
 					{/if}
 					{#if hasActions}
@@ -355,6 +446,21 @@
 	:global(.dark) .bn[data-severity='warning'] .bn-icon {
 		filter: none;
 	}
+	/* v2 light (ruling 2026-12-04, film fit): held and warning wear the film's warn face: the cream tint (warn tint 45% into the
+	   surface, film-replica.css --f-warn-mix) and the BRIGHT amber disc (.8 .15 78, no darkening). The disc is told apart by its
+	   dark glyph (--k-on-warning on the disc, > 7:1), as in the film; the line carries the edge */
+	:global(html:not(.dark)) .bn--v2[data-severity='held'],
+	:global(html:not(.dark)) .bn--v2[data-severity='warning'] {
+		--h-tint: var(--k-warning-tint);
+		--h-line: var(--k-warning-line);
+		--h-mix: 45%;
+	}
+	:global(html:not(.dark)) .bn--v2[data-severity='held'] .bn-icon,
+	:global(html:not(.dark)) .bn--v2[data-severity='warning'] .bn-icon {
+		filter: none;
+		background-color: var(--k-warning-solid);
+		color: var(--k-on-warning);
+	}
 	/* a title never orphans one word on its last line */
 	.bn-head :global([data-banner-title]) {
 		text-wrap: balance;
@@ -446,6 +552,10 @@
 		grid-column: 1 / -1;
 		padding: 0 16px 12px 48px;
 		order: 5;
+	}
+	/* a rule id in Details: mono 13, the facts row's id size (AD r4 nit) */
+	.bn-text--mono {
+		font: 400 13px/20px var(--font-mono);
 	}
 	.bn-panel[hidden] {
 		display: none;
@@ -540,8 +650,9 @@
 		.bn {
 			position: relative;
 		}
-		.bn--more .bn-head {
-			padding-right: 44px;
+		.bn--more .bn-head,
+		.bn:has(:global(.ar-more)) .bn-head {
+			padding-right: 52px; /* the ⋯ 52px hit box (inset -10) never overlaps Details' own 44px box (AD r2 D1) */
 		}
 		.bn .bn-acts :global(.ar .ar-more) {
 			position: absolute;
@@ -559,7 +670,7 @@
 		.bn .bn-acts :global(.ar .ar-more .ar-more-btn::after) {
 			content: '';
 			position: absolute;
-			inset: -7px; /* padding box 30 + 14 = a 44px tap target around the 32px border box */
+			inset: -10px; /* at least 44 (ruling 2026-12-04: a lane measured 43): a 32px border box (30-31 padding box at fractional zoom) + 20 = 50-52px tap target; was: a 32px border box (30-31 padding box at fractional zoom) + 16 = 46px tap target (app-page lane measured 43 at -7) */
 		}
 		.bn-acts :global(.ar-more) {
 			flex: 0 0 44px;
@@ -581,6 +692,190 @@
 		.bn-text {
 			grid-column: 1 / -1;
 			grid-row: 2;
+		}
+	}
+
+	/* ── v2 (`?banner=v2`, Luka 2026-12-04): height fits content; ONE row (title, tokens, Details) where it fits, the tokens on a
+	   second row only when they do not (the film's banner is the two-row case) ── */
+	.bn--v2 {
+		min-height: 0 !important;
+	}
+	/* THE FILM'S BANNER (film4.js "Rolled back automatically", Luka 2026-12-04 "match the quality and style of film"): a 24 disc centred on the
+	   banner, the headline with Details right after it, the token line under it (chips 19-20 tall), the one action centred at the right; 80 tall
+	   at desktop with a soft shadow. Headline 14/600 (the content cap; coordinator audit 2026-12-04) */
+	.bn--v2 {
+		box-shadow: 0 6px 10px -6px color-mix(in oklab, black 35%, transparent);
+	}
+	.bn--v2 .bn-head {
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 12px;
+		row-gap: 4px;
+	}
+	.bn--v2 .bn-head :global([data-banner-title]) {
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 24px;
+	}
+	.bn--v2 .bn-det-ph {
+		order: 1;
+		margin-left: 0;
+	}
+	.bn--v2 .bn-facts {
+		order: 2;
+		flex-basis: 100%;
+	}
+	.bn--v2 .bn-icon {
+		width: 24px;
+		height: 24px;
+		margin-top: 0;
+	}
+	.bn--v2 .bn-icon :global(svg) {
+		width: 14px;
+		height: 14px;
+	}
+	/* the film's version chips are mono 12; names mono 13; the word after a name ("failed") muted */
+	.bn--v2 .bn-fchip.bn-mono {
+		font-size: 12px;
+	}
+	/* v2 severity fields (Luka 2026-12-04 14:28 "why is this banner neutrally colored?", coordinator: every banner a muted severity tint,
+	   film-tuned so stacked banners never read as a wall of red). The hue is the field and the line; the text stays neutral ink.
+	   Light: each tint mixed down into the surface to the film's warn depth (45%); dark: the film's 58% for amber, red a step under it. */
+	:global(html:not(.dark)) .bn--v2[data-severity='critical'] { --h-mix: 40%; }
+	:global(html:not(.dark)) .bn--v2[data-severity='info'] { --h-mix: 45%; }
+	:global(html:not(.dark)) .bn--v2[data-severity='success'] { --h-mix: 45%; }
+	:global(.dark) .bn--v2[data-severity='critical'] { --h-mix: 40%; }
+	:global(.dark) .bn--v2[data-severity='held'] { --h-mix: 58%; }
+	:global(.dark) .bn--v2[data-severity='info'] { --h-mix: 40%; }
+	:global(.dark) .bn--v2[data-severity='success'] { --h-mix: 40%; }
+	/* a name: the film's unboxed cause, neutral ink */
+	.bn-fv--wrap {
+		flex-wrap: wrap;
+	}
+	.bn-name {
+		overflow-wrap: anywhere;
+		min-width: 0;
+	}
+	.bn-facts {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 12px; /* the film's spacing: tokens separate themselves, no dots */
+		row-gap: 4px;
+		margin: 0;
+		min-width: 0;
+	}
+	.bn-sep {
+		font: 500 13px/18px var(--font-sans);
+	}
+	.bn-fact {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 20px;
+		min-width: 0;
+	}
+	.bn-fact dt {
+		white-space: nowrap;
+	}
+	.bn-fv {
+		display: inline-flex;
+		flex-wrap: nowrap; /* "cart-smoke-test failed" stays one token; a long name wraps inside itself (.bn-name) */
+		align-items: center;
+		gap: 6px;
+		margin: 0;
+		min-width: 0;
+	}
+	/* a name chip: the product Chip's geometry (20 tall, radius 4), surface fill, neutral hairline, neutral ink */
+	.bn-fchip {
+		display: inline-flex;
+		align-items: center;
+		min-height: 20px;
+		max-width: 100%;
+		padding: 1px 6px;
+		border-radius: 4px;
+		background: var(--k-surface);
+		border: 1px solid color-mix(in oklab, var(--h-line) 55%, var(--k-line));
+		overflow-wrap: anywhere; /* a long check name wraps inside its chip; never clipped, never truncated */
+	}
+	/* every box token is 20 tall (16 line + 1 padding + 1 border each side), so a row of boxes and a row of plain text measure the same */
+	.bn-fchip.bn-fval {
+		line-height: 16px;
+	}
+	/* Luka 2026-12-04: nothing in content above 14; fact values 13 (the film's meta size), labels 12 (t-meta) */
+	.bn-fval {
+		font: 500 13px/18px var(--font-sans);
+		font-feature-settings: 'tnum';
+	}
+	/* a name is not a figure: no tabular digits (they widen its hyphens against the same name in Details) */
+	.bn-fval.bn-name {
+		font-feature-settings: normal;
+	}
+	.bn-fval.bn-mono {
+		font-family: var(--font-mono);
+		font-weight: 400;
+		font-size: 13px;
+	}
+	.bn-fchip--old {
+		color: var(--k-fg-muted);
+		text-decoration: line-through;
+		text-decoration-color: color-mix(in oklab, var(--k-fg-muted) 60%, transparent);
+	}
+	/* phone: the same one line of tokens, wrapping in reading order (a long check name takes its own line where it falls) */
+	@container (max-width: 639px) {
+		/* Details: a 44px tap target around the 16px label (an invisible hit area, the ⋯ trigger's pattern) */
+		.bn--v2 .bn-details {
+			position: relative;
+		}
+		.bn--v2 .bn-details::after {
+			content: '';
+			position: absolute;
+			inset: -16px -8px; /* 16 + 32 = 48 ≥ 44 at any zoom rounding (AD r7 measured 43 at -14) */
+		}
+		/* phone: two rows at most: [title … Details] then the tokens (Details never wraps to a third row behind long tokens) */
+		.bn--v2 .bn-det-ph {
+			order: 1;
+			margin-left: auto;
+		}
+		.bn--v2 .bn-facts {
+			order: 2;
+			flex-basis: 100%;
+		}
+		/* a long check name gives way on the phone (it is the first row of Details); the state and age stay */
+		.bn--v2 .bn-fact--phone-off {
+			display: none;
+		}
+		/* the open Details sits under its statement, above the action row */
+		.bn--v2 .bn-panel {
+			order: 1;
+		}
+		.bn--v2 .bn-acts {
+			order: 2;
+		}
+		.bn-facts {
+			column-gap: 8px; /* AD r3 N3: the film's rollback line ([2.4.0] → [2.3.0] cart-smoke-test failed) holds one row at 390 */
+			row-gap: 4px;
+		}
+		.bn-fact {
+			gap: 6px;
+		}
+		.bn-fv {
+			gap: 4px;
+		}
+		.bn-fchip {
+			padding: 1px 4px;
+		}
+	}
+	@container (min-width: 640px) {
+		.bn--v2 .bn-panel {
+			padding-left: 52px; /* the title's x (AD r2 nit: was 4px left of it) */
+		}
+		.bn--v2 .bn-st {
+			padding: 15px 16px; /* 15 + 24 + 4 + 20 + 15 + 2 border = the film's 80 */
+			align-items: center; /* the film: disc and action on one axis */
+		}
+		.bn--v2 .bn-acts {
+			padding: 12px 16px 12px 0;
 		}
 	}
 

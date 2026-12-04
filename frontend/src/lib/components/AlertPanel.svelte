@@ -8,6 +8,7 @@
 	import Banner, { type BannerSeverity } from './Banner.svelte';
 	import type { Snippet, Component } from 'svelte';
 	import { countLabel } from '$lib/disclosure';
+	import { page } from '$app/state';
 	import { ExclamationCircleSolid, InfoCircleSolid } from 'flowbite-svelte-icons';
 
 	type Severity = 'error' | 'warning' | 'info' | 'pinned';
@@ -63,6 +64,12 @@
 		/** Read by the landing page's guided tour to find this banner by a stable name. */
 		dataTour?: string;
 		open?: boolean;
+		/** banner v2 (`?banner=v2`): the kind's anatomy, passed to the shell */
+		anatomy?: import('$lib/view-models/banner-anatomy').BannerAnatomy;
+		/** banner v2: Details as label/value rows (the refused banner's record), passed to the shell */
+		rows?: import('$lib/view-models/detail-rows').DetailRow[];
+		/** banner v2: the opened Details as a designed record, passed to the shell */
+		record?: import('$lib/view-models/banner-record').BannerRecord;
 	}
 
 	// actionBar, follow and compact are accepted from old callers and deliberately ignored
@@ -71,6 +78,7 @@
 
 	const TONE: Record<Severity, BannerSeverity> = { error: 'critical', warning: 'warning', pinned: 'held', info: 'info' };
 	const tone = $derived(TONE[p.severity ?? 'info']);
+	const v2 = $derived.by(() => { try { return page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
 	/* the shell draws its own default glyph; a circled flowbite glyph would be a disc inside a disc */
 	const icon = $derived(p.icon === ExclamationCircleSolid || p.icon === InfoCircleSolid ? undefined : p.icon);
 	/* a plain sentence is the shell's own `line` (Details follows it on the line); anything richer is a body block */
@@ -79,7 +87,7 @@
 	/* the change line (build · title · #ref · person) is a record about the failure, not the glance: it sits in Details */
 	const hasFoot = $derived(!!p.footnote || !!p.footnoteBody || !!p.change);
 	const disclosureLabel = $derived(
-		p.footnoteCount === undefined ? (p.footnoteLabel ?? 'Details') : countLabel(p.footnoteCount, p.footnoteNoun ?? 'rule')
+		p.footnoteCount === undefined || (p.anatomy && v2) ? (p.footnoteLabel ?? 'Details') : countLabel(p.footnoteCount, p.footnoteNoun ?? 'rule')
 	);
 </script>
 
@@ -130,4 +138,7 @@
 	role={p.severity === 'error' ? 'alert' : 'status'}
 	class={p.class ?? 'mb-4'}
 	dataTour={p.dataTour}
+	anatomy={p.anatomy}
+	rows={p.rows}
+	record={p.record}
 />
