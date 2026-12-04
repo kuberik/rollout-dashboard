@@ -124,6 +124,8 @@
 	.apl-age-inline { display: none; color: var(--k-fg-subtle); font-size: 12px; }
 	.apl-strip { position: relative; z-index: 1; min-width: 0; }
 	.apl-strip :global(.env-word), .apl-strip :global(.env-word-slot) { display: none; }
+	/* ?opt=wavemark (AD r2): a list row's strip keeps its before width and one line: the mark only; the count lives in the title and the picker */
+	.apl-strip :global(.env-count-phone) { display: none; }
 	.apl-strip :global(.env-row) { justify-content: flex-start; --env-gap: 16px; column-gap: 16px; }
 	.apl-strip :global(.env-cell--flow + .env-cell--flow::before) { display: block; background-color: var(--k-line-strong); }
 	.apl-act { position: relative; z-index: 1; display: flex; justify-content: flex-end; }

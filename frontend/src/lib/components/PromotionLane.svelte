@@ -13,6 +13,8 @@
 	 * of several regions is ONE box: the worst region's mark and word, the region when exactly one, and "k of N regions".
 	 */
 	import { severityRank } from '$lib/view-models/severity';
+	import { waveOptOf, worstSiteIndex } from '$lib/view-models/wave-mark';
+	import { page } from '$app/state';
 	import { type Lane, type LaneNode, type NodeState, type Tier } from '$lib/view-models/promotion-lanes';
 	import { TIERS_WITH_OTHER } from '$lib/view-models/sites-waves';
 	import { shortenVersion, formatTimeAgoCompact } from '$lib/utils';
@@ -204,11 +206,16 @@
 				here: youAreHere && isCurrent(n)
 			}));
 	}
+	/** ?opt=wavemark | wavedots | wavebar: the box's ONE mark is its most urgent SITE (EnvRow / wave-mark.ts), so its word is that site's word, ranked the same way */
+	const waveOpt = $derived(waveOptOf(page?.url?.searchParams));
 	function siteCellOf(ns: LaneNode[]): EnvCell {
-		const worst = ns.reduce((b, n) => (severityRank(n.state) < severityRank(b.state) ? n : b), ns[0]);
-		const base = cellOf(worst);
 		const many = ns.length > 1;
-		const cur = youAreHere ? ns.find(isCurrent) : undefined;
+		const sitesNow = sitesOf(ns);
+		const optWorst = waveOpt && many ? ns.find((n) => `${n.card.ns}/${n.card.name}` === sitesNow[worstSiteIndex(sitesNow)]?.key) : undefined;
+		const worst = optWorst ?? ns.reduce((b, n) => (severityRank(n.state) < severityRank(b.state) ? n : b), ns[0]);
+		const base = cellOf(worst);
+		/* with one mark per node the word speaks for that mark (the worst site), never the current place's own word beside another's mark */
+		const cur = youAreHere && !optWorst ? ns.find(isCurrent) : undefined;
 		return {
 			...base,
 			key: worst.tier === 'prod' ? 'prod' : worst.env,
@@ -221,7 +228,7 @@
 			region: undefined,
 			fact: film || many ? undefined : base.fact,
 			...(film && cur ? { word: stripWord(cur) || undefined, wordInk: stripInk(cur) } : {}),
-			sites: sitesOf(ns)
+			sites: sitesNow
 		};
 	}
 	const cells = $derived<EnvCell[]>(
