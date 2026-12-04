@@ -65,8 +65,8 @@
 			<div class="ctl" data-layout="sections" data-layout-reason="Search bar beside the view choices: different controls on one line">
 				<div class="qfw [&_.qb]:max-w-none"><RolloutFilters {P} filter={f} onchange={setFilter} /></div>
 				<div class="vw">
-					<span class="vl"><span class="t-meta text-fg-subtle">Group</span><SegmentedControl label="Group by" options={GROUPS} value={group} onChange={setGroup} /></span>
-					<span class="vl"><span class="t-meta text-fg-subtle">Sort</span><SegmentedControl label="Sort by" options={SORT_OPTS} value={sort} onChange={setSort} /></span>
+					<span class="vl"><SegmentedControl label="Group by" options={GROUPS} value={group} onChange={setGroup} /></span>
+					<span class="vl"><SegmentedControl label="Sort by" options={SORT_OPTS} value={sort} onChange={setSort} /></span>
 				</div>
 			</div>
 			<QuickFilters counts={D.counts} filter={f} onchange={setFilter} />

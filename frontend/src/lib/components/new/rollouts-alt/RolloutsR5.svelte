@@ -108,7 +108,7 @@
 	.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 	.qb { flex: 1 1 320px; }
 	:global(.seg-top) { flex: none; }
-	@media (max-width: 639.98px) { :global(.seg-top) { display: flex; width: 100%; } }
+	@media (max-width: 639.98px) { :global(.seg-top) { display: flex; width: 100%; } :global(.seg-top .seg-btn) { flex: 1 1 0; } }
 	.envs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 	@media (min-width: 1800px) { .envs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 	@media (min-width: 3200px) { .envs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
