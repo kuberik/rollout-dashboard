@@ -475,10 +475,11 @@
 		.env-count-phone { display: inline-flex; }
 		.env-box--sites .env-count-phone .env-word { display: inline; }
 	}
-	/* AD r3 (360 phone, "Rolled back 10 of 12" wrapped prod onto a second line): below 340px the box keeps its mark and word and drops the count;
-	   the picker and the box title still say "10 of 12". The ORDER stays on one line, as the 380px rule above wants. */
+	/* AD r3 (360 phone, "Rolled back 10 of 12" wrapped prod onto a second line). Round 3 review: dropping the count there made "prod · Rolled back"
+	   overstate the tier (10 of 12), so the count stays and the strip takes one more density step below 340px instead: 4px pads and gaps. */
 	@container (max-width: 339.98px) {
-		.env-count-phone [data-env-count] { display: none; }
+		.env-row { --env-gap: 4px; column-gap: 4px; }
+		.env-row--l { --env-pad: 4px; }
 	}
 	/* "here" is drawn by NodeMark's own ring; the film strip carries it on the raised box instead */
 	.env-row--film :global(.nm-here) {

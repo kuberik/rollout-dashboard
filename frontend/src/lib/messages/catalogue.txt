@@ -1405,12 +1405,7 @@ lib/components/StuckBadge.svelte	code	… version…
 lib/components/StuckBadge.svelte	code	Stuck — … for …
 lib/components/StuckBadge.svelte	code	Stuck — … release… waiting for ……
 lib/components/StuckBadge.svelte	code	Stuck — …behind … (advanced … ago)
-lib/components/WaveMark.svelte	code	M12 4a8 8 0 1 1-8 8
-lib/components/WaveMark.svelte	code	M12 6v7M12 18h.01
-lib/components/WaveMark.svelte	code	M12 7v5l3 2
-lib/components/WaveMark.svelte	code	M3 9h13a5 5 0 0 1 0 10H7M3 9l4-4M3 9l4 4
 lib/components/WaveMark.svelte	code	M8 8L8 …A… … 0 0 1 … 8Z
-lib/components/WaveMark.svelte	code	M9 5.5v13M15 5.5v13
 lib/deployment-timeline-logic.ts	code	clusterActivation: empty cluster
 lib/display-time.ts	code	${d.toLocaleString(undefined, { timeZone: displayTimeZone() })} …
 lib/environment-theme.ts	code	--rollout-theme-accent: …
@@ -2184,6 +2179,7 @@ lib/view-models/rollout-gates.ts	code	until …
 lib/view-models/rollout-state-chip.ts	code	A canary step waits for a person to continue
 lib/view-models/rollout-state-chip.ts	code	A newer build is held by a rule
 lib/view-models/rollout-state-chip.ts	code	A newer build waits for an approval
+lib/view-models/rollout-state-chip.ts	code	The controller rolled this place back to its last healthy build
 lib/view-models/rollout-state-chip.ts	code	The new version is live; the bake clock is stopped while a health check is not healthy
 lib/view-models/skip-rule.ts	code	… lets
 lib/view-models/skip-rule.ts	code	… lets each rollout's held build through once.
@@ -2257,6 +2253,7 @@ lib/view-models/waits-for-text.ts	code	to allow
 lib/view-models/waits-for-text.ts	code	to deploy
 lib/view-models/waits-for-text.ts	code	to ship
 lib/view-models/wave-mark.ts	code	… of …
+lib/view-models/wave-mark.ts	code	… waiting
 lib/view-models/wave-mark.ts	code	(you can approve)
 lib/view-models/wave-mark.ts	code	M… …a… … 0 1 1 0 …a… … 0 1 1 0 …Z
 lib/view-models/wave-mark.ts	code	M… …L…A… … 0 … 1 …Z
