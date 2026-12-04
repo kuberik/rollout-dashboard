@@ -73,6 +73,8 @@
 
 {#snippet node(st: MarkSiteState, label: string)}<span class="cs-node" data-side-mark={st}><WaveMark mark={m(st, label)} /></span>{/snippet}
 
+{#snippet bnode(st: MarkSiteState, label: string)}<span class="cs-bn cs-bn-{st === 'done' ? 'done' : st === 'notreached' || st === 'notaffected' ? 'open' : 'state'}" data-side-mark={st}><WaveMark mark={m(st, label)} /></span>{/snippet}
+
 {#snippet joinText(t: string | null, pending: string)}
 	{#if t}<span class="cs-dur" data-side-dur>{t}</span>{:else}<span class="cs-pend" data-pending>{pending}</span>{/if}
 {/snippet}
@@ -102,21 +104,27 @@
 		{/if}
 	</div>
 {:else}
-	<!-- ?side=b: the film's Deployment pipeline: three steps on one connector, the durations ON the joins, each step carrying what it reached -->
-	<div class="cs-b" data-side="b">
-		<ol class="cs-steps" data-side-pipeline>
-			<li class="cs-step" data-side-node="merged">{@render node('done', startWord)}<span class="cs-sn">{startWord}</span></li>
-			<li class="cs-join" class:cs-join-on={!!timing.toFirst}><span class="cs-jl"></span><span class="cs-tag">{@render joinText(timing.toFirst, timing.pendingFirst)}</span></li>
-			<li class="cs-step" data-side-node="first" data-summary-places>{@render node(timing.firstState, firstWord)}<span class="cs-sn">{firstWord}</span><span class="cs-right">{@render placeDots()}<span class="cs-v" data-summary-value>{placesValue}</span></span>{#if tallies.length}<span class="cs-trow cs-trow-b">{@render tally()}</span>{/if}</li>
-			<li class="cs-join" class:cs-join-on={!!timing.firstToProd}><span class="cs-jl"></span><span class="cs-tag">{@render joinText(timing.firstToProd, timing.pendingProd)}</span></li>
-			<li class="cs-step" data-side-node="prod" data-summary-prod={prodValue ? '' : undefined}>{@render node(timing.prodState, 'Prod')}<span class="cs-sn">Prod{#if wavesN > 1}<span class="cs-sub">{' · '}{wavesN} waves</span>{/if}</span>{#if prodValue}<span class="cs-right">{@render prodDots()}<span class="cs-v" data-summary-value>{prodValue}</span></span>{/if}</li>
-		</ol>
-		<dl class="cs-rows cs-foot">
-			{#if timing.lead}<div class="cs-row" data-summary-toprod><dt>Lead time</dt><dd><span class="cs-v" data-summary-value>{timing.lead}</span></dd></div>{/if}
-			{#if builds}<div class="cs-row" data-summary-builds><dt>Builds carrying it</dt><dd><span class="cs-v" data-summary-value>{builds}</span></dd></div>{/if}
-			{#if failed}<div class="cs-row" data-summary-failed><dt>Failed deploys</dt><dd><span class="cs-v" data-summary-value>{failed}</span></dd></div>{/if}
-		</dl>
-	</div>
+	<!-- ?side=b r2 (AD side-r1): the film's Deployment pipeline drawn ON the card body (no inset box): one unbroken connector node to node,
+	     green where the change has travelled, dashed where it has not; each step one 40px line (name left, its dots + count right), its tally
+	     under it, and the duration of the join BELOW it as 12/500 muted text beside the line. The lead time (the joins' sum) is the card's rollup. -->
+	<ol class="cs-b" data-side="b" data-side-pipeline>
+		<li class="cs-st" class:cs-on={!!timing.toFirst} data-side-node="merged">
+			<span class="cs-n">{@render bnode('done', startWord)}</span>
+			<span class="cs-l1"><span class="cs-sn">{startWord}</span></span>
+			<span class="cs-jt" data-side-join="first">{@render joinText(timing.toFirst, timing.pendingFirst)}</span>
+		</li>
+		<li class="cs-st" class:cs-on={!!timing.firstToProd} data-side-node="first" data-summary-places>
+			<span class="cs-n">{@render bnode(timing.firstState, firstWord)}</span>
+			<span class="cs-l1"><span class="cs-sn">{firstWord}</span><span class="cs-right">{@render placeDots()}<span class="cs-v" data-summary-value>{placesValue}</span></span></span>
+			{#if tallies.length}<span class="cs-l2">{@render tally()}</span>{/if}
+			<span class="cs-jt" data-side-join="prod">{@render joinText(timing.firstToProd, timing.pendingProd)}</span>
+		</li>
+		<li class="cs-st cs-last" data-side-node="prod" data-summary-prod={prodValue ? '' : undefined}>
+			<span class="cs-n">{@render bnode(timing.prodState, 'Prod')}</span>
+			<span class="cs-l1"><span class="cs-sn">Prod{#if wavesN > 1}<span class="cs-sub">{' · '}{wavesN} waves</span>{/if}</span>{#if prodValue}<span class="cs-right">{@render prodDots()}<span class="cs-v" data-summary-value>{prodValue}</span></span>{/if}</span>
+		</li>
+		{#if builds}<li class="cs-row cs-brow" data-summary-builds><span class="cs-bl">Builds carrying it</span><span class="cs-v" data-summary-value>{builds}</span></li>{/if}
+	</ol>
 {/if}
 
 <style>
@@ -156,30 +164,33 @@
 	.cs-trow { display: flex; flex-basis: 100%; justify-content: flex-end; padding-bottom: 8px; }
 	.cs-tally { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 12px; row-gap: 4px; }
 	.cs-ti { display: inline-flex; align-items: center; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.cs-step { flex-wrap: wrap; }
-	.cs-trow-b { padding: 0 0 8px 32px; }
 	.cs-line + .cs-line { border-top: 1px solid var(--k-line-subtle); }
 	.cs-line dt { flex: none; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); white-space: nowrap; }
 	.cs-line dd { display: flex; flex: 1 0 auto; align-items: center; justify-content: flex-end; gap: 12px; margin: 0; }
 
-	/* ── ?side=b: the film's pipeline steps, 40px each, joins 24px carrying their duration beside the connector */
-	.cs-b { container: csb / inline-size; }
-	.cs-steps { margin: 12px; padding: 4px 0; list-style: none; border: 1px solid var(--k-line-subtle); border-radius: 8px; }
-	.cs-step { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; }
+	/* ── ?side=b r2: the pipeline on the card body. Grid: a 16px node column at x 16, the content from x 44 (16 + 16 + 12) */
+	.cs-b { container: csb / inline-size; margin: 0; padding: 8px 0 0; list-style: none; }
+	.cs-st { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 12px; padding: 0 16px; }
+	.cs-n { grid-column: 1; grid-row: 1; display: flex; height: 40px; align-items: center; position: relative; z-index: 1; }
+	.cs-l1 { grid-column: 2; grid-row: 1; display: flex; min-height: 40px; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
+	.cs-l2 { grid-column: 2; display: flex; justify-content: flex-end; margin-top: -6px; padding-bottom: 6px; }
+	.cs-jt { grid-column: 2; display: flex; height: 24px; align-items: center; }
 	.cs-sn { flex: none; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
 	.cs-right { display: flex; flex: 1 0 auto; align-items: center; justify-content: flex-end; gap: 12px; }
-	/* a join: the connector runs node to node (x = 12 inset + 10, the ring's centre); its duration is the film's 20px tag on the line */
-	.cs-join { position: relative; display: flex; align-items: center; height: 28px; padding-left: 12px; }
-	.cs-jl { position: absolute; left: 21.25px; top: -10px; bottom: -10px; border-left: 1.5px dashed var(--k-line-strong); }
-	.cs-join-on .cs-jl { border-left-style: solid; }
-	.cs-tag { position: relative; z-index: 1; display: inline-flex; height: 20px; align-items: center; margin-left: 32px; padding: 0 6px; border: 1px solid var(--k-line-subtle); border-radius: 4px; background: var(--k-surface); }
+	/* the connector: from this node's centre (y 20) to the next node's centre (the li's bottom + 20), ONE line through tallies and joins */
+	.cs-st:not(.cs-last)::after { content: ''; position: absolute; left: 23.25px; top: 20px; bottom: -20px; border-left: 1.5px dashed var(--k-line-strong); }
+	.cs-st.cs-on::after { border-left: 1.5px solid var(--k-success-solid); }
+	/* the node: the film's step disc. Done = the success tint disc round its dot; a state = surface disc + hairline; not yet = the dashed ring alone */
+	.cs-bn { display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; border-radius: 9999px; background: var(--k-surface); }
+	.cs-bn-done { background: color-mix(in oklab, var(--k-success-solid) 22%, var(--k-surface)); }
+	.cs-bn-state { box-shadow: inset 0 0 0 1px var(--k-line-strong); }
+	.cs-brow { list-style: none; margin-top: 8px; }
+	.cs-bl { font-size: 13px; line-height: 18px; color: var(--k-fg-muted); }
+	@container csb (max-width: 380px) {
+		.cs-right { flex-basis: 100%; justify-content: space-between; padding-bottom: 8px; }
+	}
 	@container csa (max-width: 400px) {
 		.cs-line { flex-wrap: wrap; row-gap: 0; padding: 10px 0; }
 		.cs-line dd { flex-basis: 100%; justify-content: space-between; }
-	}
-	/* a phone-width card: a step's reach drops under its name (32px in, the name's x), one line each, never squeezed */
-	@container csb (max-width: 380px) {
-		.cs-step { flex-wrap: wrap; row-gap: 0; }
-		.cs-right { flex-basis: 100%; justify-content: space-between; padding: 0 0 10px 32px; }
 	}
 </style>

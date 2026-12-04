@@ -49,12 +49,13 @@ describe('?side=a|b: the drawn Summary', () => {
 		const card = container.querySelector('[data-side]')!;
 		expect(card.getAttribute('data-side')).toBe(v);
 		expect(card.querySelector('[data-summary-places] [data-summary-value]')!.textContent).toBe('1 of 7');
-		expect(card.querySelector('[data-side-tally]')).toBeNull(); /* one app: the strip and banner say Held */
+		expect(card.querySelector('[data-side-tally]')!.textContent).toContain('1 held');
 		expect(card.querySelector('[data-summary-prod] [data-summary-value]')!.textContent).toMatch(/^0 of 5/);
 		expect(card.textContent).toContain('3 waves');
 		expect(card.querySelectorAll('[data-side-places] [data-side-dot]').length).toBe(7);
 		expect(card.querySelector('[data-side-node="prod"]')).not.toBeNull();
 		expect(card.querySelector('[data-summary-builds]')!.textContent).toContain('1');
+		if (v === 'b') { expect(card.textContent).not.toContain('Failed deploys'); expect(card.textContent).not.toContain('Lead time'); }
 		expect(card.textContent).toContain('not yet');
 		unmount();
 	});
@@ -64,11 +65,11 @@ describe('?side=a|b: the drawn Summary', () => {
 		expect(container.querySelector('[data-side-node="prod"] [data-side-mark]')!.getAttribute('data-side-mark')).toBe('rolledBack');
 		unmount();
 	});
-	it('the Change card is the column\'s fact rows: Commit | sha + diffstat, Checks | dot + word; no reserved row for a commit without checks', () => {
+	it('the Change card is the column\'s fact rows: ONE row: sha + diffstat, the checks dot + word; no reserved row for a commit without checks', () => {
 		const { container, unmount } = draw('rolledback', 'b');
 		const list = container.querySelector('[data-change-list]')!;
-		expect(list.tagName).toBe('DL');
-		expect(list.className).not.toContain('min-h-20');
+		expect(list.querySelector('[data-commit-bare]')).not.toBeNull();
+		expect(list.className).not.toContain('min-h-12');
 		unmount();
 	});
 });

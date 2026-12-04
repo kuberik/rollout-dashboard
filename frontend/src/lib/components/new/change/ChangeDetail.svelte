@@ -245,8 +245,8 @@
 		};
 	});
 	const sPlaces = $derived(where ? `${where.counts.run} of ${where.counts.of}` : '');
-	/* the tallies only where the strip folds apps (several apps): one app's strip and banner already name each tier's state */
-	const sTallies = $derived(!where || !multiApp ? [] : [
+	/* side r2 (AD side-r1 R1-DES-6): every place not at rest is named under the dots ("1 held"), one app or many: the dot alone has no word */
+	const sTallies = $derived(!where ? [] : [
 		...(where.counts.failing ? [{ state: 'failed' as const, text: `${where.counts.failing} failing` }] : []),
 		...(where.counts.held ? [{ state: 'held' as const, text: `${where.counts.held} held` }] : []),
 		...(checkingN ? [{ state: 'checking' as const, text: `${checkingN} checking` }] : []),
@@ -364,8 +364,8 @@
 			{#if cm.commits.length > 0}{#if better}<ChangeCard commits={cardCommits} facts={!!side} stat={whyStat} prTitle={c.title} omitAuthor={c.author} {checkRow} reserve={side ? !!c.prHref : true} class="cd-change" />{:else}<ChangeCard commits={cm.commits} stat={whyStat} checkText={checkText} class="cd-change" />{/if}{/if}
 			{#if better ? showHoldB : showHold}<HoldingCard {holds} class="cd-hold" />{/if}
 			{#if side}
-			<Card icon={ChartLineUpOutline} title="Summary" padded={false} class="cd-summary">
-				<ChangeSide variant={side} tiers={sTiers} timing={sTiming} refWord={c.prNumber != null ? 'Merge' : 'Commit'} placesValue={sPlaces} tallies={sTallies} prodValue={prod.of > 1 ? `${prod.n} of ${prod.of}${prodPartial ? ` · ${prodPartial}` : ''}` : null} builds={carrying} failed={how.failed} />
+			<Card icon={ChartLineUpOutline} title="Summary" verdict={side === 'b' && sTiming.lead ? `${sTiming.lead} to prod` : undefined} padded={false} class="cd-summary">
+				<ChangeSide variant={side} tiers={sTiers} timing={sTiming} refWord={c.prNumber != null ? 'Merge' : 'Commit'} placesValue={sPlaces} tallies={sTallies} prodValue={prod.of > 1 ? (side === 'b' && multiApp ? (prodPartial ?? `${where?.prodApps.n ?? 0} of ${where?.prodApps.of ?? 0} apps`) : `${prod.n} of ${prod.of}${prodPartial ? ` · ${prodPartial}` : ''}`) : null} builds={carrying} failed={how.failed} />
 			</Card>
 			{:else}
 			<Card icon={ChartLineUpOutline} title="Summary" verdict={better ? undefined : `${ago(c.mergedAt)} since ${c.prNumber != null ? 'merge' : 'commit'}`} padded={false} class="cd-summary">
