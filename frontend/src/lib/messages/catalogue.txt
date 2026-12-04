@@ -721,6 +721,7 @@ lib/components/new/app/AppActivity.svelte	text	Deploys and promotions of this ap
 lib/components/new/app/AppActivity.svelte	text	No activity yet
 lib/components/new/app/AppActivity.svelte	title	Recent activity
 lib/components/new/app/AppBuilds.svelte	text	… builds not running anywhere
+lib/components/new/app/AppBuilds.svelte	aria-label	…, open its change
 lib/components/new/app/AppBuilds.svelte	aria-label	…{noReleases ? '' : `, $…`}{s.title ? `, $…` : ''}
 lib/components/new/app/AppBuilds.svelte	text	Builds appear once a rollout deploys it.
 lib/components/new/app/AppBuilds.svelte	text	Builds from deploy history
@@ -745,6 +746,15 @@ lib/components/new/app/AppGates.svelte	text	… Held by … … … …
 lib/components/new/app/AppGates.svelte	text	… holding
 lib/components/new/app/AppGates.svelte	text	How to approve
 lib/components/new/app/AppPulse.svelte	title	Last … days
+lib/components/new/app/BuildPopover.svelte	text	… … builds not running anywhere … … # … … … … … No change recorded …
+lib/components/new/app/BuildPopover.svelte	code	… failed
+lib/components/new/app/BuildPopover.svelte	code	… passed
+lib/components/new/app/BuildPopover.svelte	code	… pending
+lib/components/new/app/BuildPopover.svelte	code	(max-width: 639.98px)
+lib/components/new/app/BuildPopover.svelte	text	+ … more
+lib/components/new/app/BuildPopover.svelte	aria-label	Deploy … to …
+lib/components/new/app/BuildPopover.svelte	text	Deploy to …
+lib/components/new/app/BuildPopover.svelte	text	Open change
 lib/components/new/app/PlaceRow.svelte	aria-label	… in …
 lib/components/new/app/PlaceRow.svelte	aria-label	… the deployment pipeline of … in …
 lib/components/new/app/PlaceRow.svelte	text	… Waiting for
