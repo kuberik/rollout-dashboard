@@ -78,7 +78,7 @@
 	import { rowAction, plural, actionHref, VIEWER, tabEnv, envTheme, byFailRank } from '../rollout-view';
 	import FailureDetails from '$lib/components/FailureDetails.svelte';
 	import { bannerEvidence, measuredOf } from '$lib/view-models/health-failures';
-	import { failingNowOf } from '$lib/components/new/rollouts-page';
+	import { failingNowAt } from '$lib/components/new/data';
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { approvalIn, rowPlaceName } from '../state-words';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
@@ -437,7 +437,7 @@
 		return all.length ? heldAnatomy(all, { where: false }) : undefined; /* the app page draws its places: no Where */
 	});
 	/* banner v2: the failure statement (the page names the app: no App fact) */
-	const failAnatomy = $derived(failRow ? bannerAnatomy({ kind: failRow.failure?.recovered ? 'check-failed' : failingNowOf(failRow) ? 'check-failing' : failRow.failure?.check ? 'check-failed' : 'deploy-failed', check: failRow.failure?.check ?? null, measured: failRow.failure?.recovered ? null : measuredOf(failRow.failure?.observations?.[0]), result: failRow.failure?.recovered ? null : (failRow.failure?.message?.split(/;\s/)[0] ?? null), version: failRow.version, age: failRow.failure?.since ? formatTimeAgoCompact(failRow.failure.since, $now) : null }) : undefined);
+	const failAnatomy = $derived(failRow ? bannerAnatomy({ kind: failRow.failure?.recovered ? 'check-failed' : failingNowAt(failRow.href) ? 'check-failing' : failRow.failure?.check ? 'check-failed' : 'deploy-failed', check: failRow.failure?.check ?? null, measured: failRow.failure?.recovered ? null : measuredOf(failRow.failure?.observations?.[0]), result: failRow.failure?.recovered ? null : (failRow.failure?.message?.split(/;\s/)[0] ?? null), version: failRow.version, age: failRow.failure?.since ? formatTimeAgoCompact(failRow.failure.since, $now) : null }) : undefined);
 	/** the wait / held statement above the ledger is showing (it names the hold) */
 	const waitBanner = $derived(!!item && !failRow && item.group !== 'quiet' && !!parts[0] && (waitsOnApproval || /^(Waits|Pinned|Held)/.test(String(parts[0]))));
 </script>

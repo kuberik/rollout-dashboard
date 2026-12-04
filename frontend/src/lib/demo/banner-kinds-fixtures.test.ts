@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'vitest';
-import { bannerKindsDependencies, bannerKindsRollouts, BANNER_KINDS_NS as NS, DEPENDENCY_GATE, install } from './banner-kinds-fixtures';
-import { extraRollouts, extraDependencies } from './extra-fixtures';
+import { bannerKindsCheck, bannerKindsDependencies, BLOCKED_CHECK, bannerKindsRollouts, BANNER_KINDS_NS as NS, DEPENDENCY_GATE, install } from './banner-kinds-fixtures';
+import { extraRollouts, extraDependencies, extraHealthChecks } from './extra-fixtures';
 import { buildGateContext, classifyGate } from '$lib/view-models/blocking-story';
 import { dashboardManagesWantedVersion } from '$lib/view-models/pin-hold';
 
@@ -24,6 +24,18 @@ describe('banner-kinds fixtures derive the three banner states', () => {
 		const c = byNs.get(NS.blocked)!.status.conditions!.find((x) => x.type === 'DeploymentBlocked');
 		expect(c).toMatchObject({ status: 'True' });
 		expect(c!.message.length).toBeGreaterThan(10);
+	});
+	test('notify-worker: the named HealthCheck exists, Unhealthy, selected by the rollout', () => {
+		const c = bannerKindsCheck() as { metadata: { name: string; namespace: string; labels: { app: string } }; status: { status: string; lastChangeTime: string; observations: { healthy: boolean; value: string; limit: string }[] } };
+		expect(c.metadata).toMatchObject({ name: BLOCKED_CHECK, namespace: NS.blocked, labels: { app: 'notify-worker' } });
+		expect(c.status).toMatchObject({ status: 'Unhealthy' });
+		expect(c.status.observations[0]).toMatchObject({ healthy: false, value: '1840', limit: '500' });
+		expect((byNs.get(NS.blocked) as unknown as { spec: { healthCheckSelector: unknown } }).spec.healthCheckSelector).toEqual({ matchLabels: { app: 'notify-worker' } });
+		expect(extraHealthChecks(NS.blocked, 'notify-worker')).toBeUndefined();
+		install(true);
+		expect(extraHealthChecks(NS.blocked, 'notify-worker')).toBeDefined();
+		install(false);
+		expect(extraHealthChecks(NS.blocked, 'notify-worker')).toBeUndefined();
 	});
 	test('only the dependency and pin rollouts carry those fields', () => {
 		expect(byNs.get(NS.pin)!.status.gates ?? []).toHaveLength(0);

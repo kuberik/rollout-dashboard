@@ -30,7 +30,11 @@ const KIND: Record<ClassifiedGate['kind'], 'window' | 'dependency' | 'approval' 
 
 export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDisplay' | 'gates' | 'blocked'>, ctx: StoryAnatomyCtx = {}): BannerAnatomy | undefined {
 	const base: BannerInput = { kind: 'held-unknown', app: ctx.app, env: ctx.env, place: ctx.place };
-	if (story.pinnedTo) return bannerAnatomy({ ...base, kind: 'pinned', version: story.pinnedToDisplay ?? story.pinnedTo, people: ctx.people });
+	/* the pinned version is not repeated when the page header already prints it (ctx.version = the running version) */
+	if (story.pinnedTo) {
+		const v = story.pinnedToDisplay ?? story.pinnedTo;
+		return bannerAnatomy({ ...base, kind: 'pinned', version: v === ctx.version ? null : v, people: ctx.people, age: ctx.age });
+	}
 	const gates = story.gates ?? [];
 	/* a gate whose schedule join has not landed yet (`pending`) is not yet a check or a window: no kind until it is (never a flash of "Held by a check") */
 	if (gates.length === 0 || gates.some((g) => g.fault || g.pending)) return undefined;
@@ -46,6 +50,6 @@ export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDi
 		needs: kind === 'held-dependency' ? lead?.need : undefined,
 		check: kind === 'held-check' ? (lead?.displayName ?? lead?.subject ?? lead?.label) : undefined,
 		window: kind === 'held-window' ? (lead?.displayName ?? lead?.label) : undefined,
-		opens: kind === 'held-window' ? ctx.opens : undefined
+		opens: ctx.opens
 	});
 }

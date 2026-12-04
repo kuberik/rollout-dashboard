@@ -11,6 +11,7 @@ const SAMPLE: Record<BannerKind, BannerInput> = {
 	'check-failed': { kind: 'check-failed', env: 'prod', check: 'HighErrorRate', version: '4.46.0' },
 	'warning-check-failed': { kind: 'warning-check-failed', env: 'staging', check: 'LatencyBudget', version: '4.46.0' },
 	'rolled-back': { kind: 'rolled-back', env: 'prod', from: '4.46.0', to: '4.45.0', check: 'HighErrorRate' },
+	'auto-rolled-back': { kind: 'auto-rolled-back', env: 'prod', from: '4.46.0', to: '4.45.0', check: 'HighErrorRate' },
 	'rolling-back': { kind: 'rolling-back', env: 'prod', from: '4.46.0', to: '4.45.0', check: 'HighErrorRate' },
 	'held-dependency': { kind: 'held-dependency', env: 'staging', cause: APP, needs: '~2.9.0', age: '6h' },
 	'held-window': { kind: 'held-window', env: 'prod', window: 'Business hours', opens: '14:00' },
@@ -64,7 +65,7 @@ describe('bannerAnatomy', () => {
 		expect(factsText(bannerAnatomy(SAMPLE['held-dependency']).facts)).toBe('payments-svc ~2.9.0 · staging · 6h');
 		expect(factsText(bannerAnatomy(SAMPLE['held-window']).facts)).toBe('Business hours · 14:00 · prod');
 		expect(factsText(bannerAnatomy(SAMPLE['held-approval']).facts)).toBe('Tom Becker · prod · 2h');
-		expect(factsText(bannerAnatomy(SAMPLE['rolled-back']).facts)).toBe('4.46.0 → 4.45.0 · HighErrorRate · prod');
+		expect(factsText(bannerAnatomy(SAMPLE['rolled-back']).facts)).toBe('4.46.0 → 4.45.0 · HighErrorRate failed · prod');
 		expect(factsText(bannerAnatomy(SAMPLE['check-failing']).facts)).toBe('HighErrorRate · prod eu-west-1 · 4m');
 		for (const k of BANNER_KINDS) {
 			const s = SAMPLE[k];
@@ -182,5 +183,33 @@ describe('formatOpens (the Opens fact)', () => {
 		const now = new Date('2026-12-04T09:00:00Z');
 		expect(formatOpens('2026-12-07T08:00:00Z', now)).toBe('in 2d 23h');
 		expect(formatOpens('2026-12-04T08:00:00Z', now)).not.toMatch(/^in /);
+	});
+});
+
+describe('banner v2 round 2 (AD r1 fixes)', () => {
+	it('refused leads with the other writer and the field, never the version the header prints', () => {
+		const a = bannerAnatomy({ kind: 'refused', cause: 'gitops-demo', subject: 'spec.values.image.tag', age: '26m' });
+		expect(factsText(a.facts)).toBe('gitops-demo · spec.values.image.tag · 26m');
+	});
+	it('the automatic rollback keeps the film words', () => {
+		const a = bannerAnatomy({ kind: 'auto-rolled-back', from: '4.46.0', to: '4.45.0', check: 'HighErrorRate' });
+		expect(a.title).toBe('Rolled back automatically');
+		expect(factsText(a.facts)).toBe('4.46.0 → 4.45.0 · HighErrorRate failed');
+	});
+	it('a failure that was not rolled back says so beside its check; no version token', () => {
+		const a = bannerAnatomy({ kind: 'check-failing', check: 'HighErrorRate', note: 'not rolled back', version: '4.46.0', age: '5m' });
+		expect(factsText(a.facts)).toBe('HighErrorRate · not rolled back · 5m');
+	});
+	it('an approval hold with a window behind it still says when the window opens, then +1', () => {
+		const a = bannerAnatomy({ kind: 'held-approval', also: ['window'], opens: 'in 2d 21h' });
+		expect(factsText(a.facts)).toBe('window in 2d 21h · +1');
+	});
+	it('an aggregate hold names what frees the most', () => {
+		expect(factsText(bannerAnatomy({ kind: 'held-dependency', count: 30, cause: 'ledger-core', frees: 7, env: 'prod' }).facts)).toBe('30 rollouts · ledger-core frees 7 · prod');
+	});
+	it('the failure glyph is not the passed shield; refused has its own shape', () => {
+		expect(bannerAnatomy({ kind: 'check-failing' }).glyph).toBe('health');
+		expect(bannerAnatomy({ kind: 'refused' }).glyph).toBe('refused');
+		expect(bannerAnatomy({ kind: 'deploy-failed' }).glyph).toBe('failure');
 	});
 });

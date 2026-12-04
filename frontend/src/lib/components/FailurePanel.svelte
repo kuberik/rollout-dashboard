@@ -19,7 +19,7 @@
 	import { failingLead } from '$lib/view-models/attention';
 	import type { HealthObservation } from '$lib/../types';
 	import FailureDetails from './FailureDetails.svelte';
-	import { autoRollbackView, notRolledBackSentence, retryPrimary, failureTitle, warningOnly, warningSentence, verdictDetailRows } from '$lib/view-models/auto-rollback';
+	import { autoRollbackView, shortRef, notRolledBackSentence, retryPrimary, failureTitle, warningOnly, warningSentence, verdictDetailRows } from '$lib/view-models/auto-rollback';
 	import { blockedWhy, consumerNowLookup, nowSafeView, breakDetailRows } from '$lib/view-models/rollback-deps';
 	import { rolloutPath } from '$lib/source-dashboard';
 	import { poolOf, worstOf, failingNowList, failingSummary, type SnapCheck } from '$lib/view-models/health-failures';
@@ -238,9 +238,12 @@
 	/* banner v2: the kind says what failed (a check failing now, one that recovered, a warning-only one, or no check at all); Check, Where, Version, Since are the facts, and the consumer a rollback would break is its own fact */
 	const v2Anatomy = $derived.by(() => {
 		const failed = (rollout?.status?.history?.[0] as { version?: { tag?: string }; timestamp?: string } | undefined);
-		const check = worst ? (worst.row?.name ?? worst.check.name) : shownList[0] ? findDisplayName(shownList[0]) : null;
-		const kind = notRolled && warningOnly({ reason: notRolled.reason, rows: notRolled.rows }) ? 'warning-check-failed' : pool.some((c) => c.verdict === 'failing') ? 'check-failing' : check ? 'check-failed' : 'deploy-failed'; /* failing = a check fails NOW (the /rollouts banner's `failingNowOf` rule); one that stopped or recovered reads failed */
-		return bannerAnatomy({ kind, check, measured: allRecovered ? null : measuredOf(worst?.row?.obs), result: allRecovered ? null : (worst?.row ? null : (shownList[0]?.message ?? null)), version: failed?.version ? getDisplayVersion(failed.version as never) : null, age: agoOf(failureSince(pool) ?? (failed as { bakeEndTime?: string } | undefined)?.bakeEndTime ?? failed?.timestamp, $now), blocks: relation ? [relation.name] : dependencyBlock && !nowSafe ? dependencyBlock.breaks.map((b) => b.name) : [] });
+		const warn = notRolled && warningOnly({ reason: notRolled.reason, rows: notRolled.rows });
+		/* a warning-only failure names its warning check (the one that did not trigger a rollback), not whichever check is worst now */
+		const warnRow = warn ? notRolled!.rows.find((r) => (r as { severity?: string }).severity === 'warning') : undefined;
+		const check = warnRow ? shortRef(warnRow.ref) : worst ? (worst.row?.name ?? worst.check.name) : shownList[0] ? findDisplayName(shownList[0]) : null;
+		const kind = warn ? 'warning-check-failed' : pool.some((c) => c.verdict === 'failing') ? 'check-failing' : check ? 'check-failed' : 'deploy-failed'; /* failing = a check fails NOW (the /rollouts banner's `failingNowOf` rule); one that stopped or recovered reads failed */
+		return bannerAnatomy({ kind, check, note: notRolled ? 'not rolled back' : null, measured: allRecovered || warn ? null : measuredOf(worst?.row?.obs), version: failed?.version ? getDisplayVersion(failed.version as never) : null, age: agoOf(failureSince(pool) ?? (failed as { bakeEndTime?: string } | undefined)?.bakeEndTime ?? failed?.timestamp, $now), blocks: relation ? [relation.name] : dependencyBlock && !nowSafe ? dependencyBlock.breaks.map((b) => b.name) : [] });
 	});
 	const retryFirst = $derived(retryPrimary({ allRecovered, notRolledBackReason: notRolled?.reason }));
 	const retryAct = $derived({ label: 'Retry', icon: RefreshOutline, id: 'failure-retry-btn', key: 'retry', disabled: actionsPending, onclick: () => handleRetry() });

@@ -550,14 +550,14 @@ import { heldHereGates } from '$lib/view-models/held';
 			     it names the blocker that frees the most, which is also where the map opens. -->
 			<div class="dep-banner">
 				<AlertPanel
-					anatomy={bannerAnatomy({ kind: 'held-dependency', count: heldN, cause: topBlocker.node.name, env: topBlocker.cell.col === NO_ENV ? null : colWord(topBlocker.cell.col), age: lanes.oldestSince ? ageOf(lanes.oldestSince, now) : null })}
+					anatomy={bannerAnatomy({ kind: 'held-dependency', count: heldN, cause: topBlocker.node.name, frees: topBlocker.frees.length === heldN ? undefined : topBlocker.frees.length, env: topBlocker.cell.col === NO_ENV ? null : colWord(topBlocker.cell.col), age: lanes.oldestSince ? ageOf(lanes.oldestSince, now) : null })}
 					severity="pinned"
 					title={`${heldN} rollout${heldN === 1 ? ' is' : 's are'} held by another deploy`}
 					message={`Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}${topBlocker.frees.length === heldN ? '' : `, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}`}.`}
 					footnote={lanes.oldestSince ? `Oldest hold ${ageOf(lanes.oldestSince, now)}, newest ${ageOf(lanes.newestSince, now)} ago. ${lanes.heldLinks} of ${lanes.totalLinks} links held.` : undefined}
 				>
 					{#snippet actions()}
-						<a class="nav-link" data-action="open-top" href={href(`/rollouts/${topBlocker.node.cluster}/${topBlocker.node.namespace}/${topBlocker.node.name}`)}>Open {topBlocker.node.name} ›</a>
+						<a class={page.url.searchParams.get('banner') === 'v2' ? 'btn btn-secondary btn-sm' : 'nav-link'} data-action="open-top" href={href(`/rollouts/${topBlocker.node.cluster}/${topBlocker.node.namespace}/${topBlocker.node.name}`)}>Open {topBlocker.node.name} ›</a>
 					{/snippet}
 				</AlertPanel>
 			</div>

@@ -24,6 +24,7 @@ export type BannerKind =
 	| 'check-failed'
 	| 'warning-check-failed'
 	| 'rolled-back'
+	| 'auto-rolled-back'
 	| 'rolling-back'
 	| 'held-dependency'
 	| 'held-window'
@@ -39,12 +40,12 @@ export type BannerKind =
 	| 'partial'
 	| 'error';
 
-export type BannerGlyph = 'failure' | 'check' | 'rollback' | 'dependency' | 'window' | 'approval' | 'promotion' | 'pause' | 'pin' | 'info' | 'success' | 'unknown';
+export type BannerGlyph = 'failure' | 'refused' | 'health' | 'check' | 'rollback' | 'dependency' | 'window' | 'approval' | 'promotion' | 'pause' | 'pin' | 'info' | 'success' | 'unknown';
 export type BannerTone = 'critical' | 'warning' | 'held' | 'info' | 'success';
 
 /** a fact's value: how it is drawn */
 export type FactValue =
-	| { as: 'chip'; text: string; mono?: boolean; href?: string }
+	| { as: 'chip'; text: string; mono?: boolean; href?: string; /** a name drawn as plain ink (the film's unboxed cause), not a box */ plain?: boolean }
 	| { as: 'env'; tier: string; label?: string }
 	| { as: 'move'; from: string; to: string }
 	| { as: 'people'; names: string[] }
@@ -87,6 +88,8 @@ export interface BannerInput {
 	people?: string[];
 	/** the failing check */
 	check?: string | null;
+	/** a short state token beside the check ("not rolled back"); the why is the Details line */
+	note?: string | null;
 	/** the failing check's figure against its limit ("4.2% / 1%", "1/3 ready"): the fact "Measured" (failure kinds) */
 	measured?: string | null;
 	/** the check's short outcome when it has no figure ("1 test failed"): the fact "Result"; dropped when longer than a fact (Details keeps it) */
@@ -102,6 +105,8 @@ export interface BannerInput {
 	also?: Array<'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin'>;
 	/** consumers whose needs a rollback would break (failure kinds): kept for callers; the terse banner leaves it to Details */
 	blocks?: string[];
+	/** an aggregate dependency hold: how many rollouts the named cause frees ("frees 7") */
+	frees?: number;
 	/** a count title for sets ("3 apps"), used by recovered / partial */
 	count?: number;
 	/** free short detail for partial / error ("Health checks"), never a sentence */
@@ -115,6 +120,7 @@ const TITLE: Record<BannerKind, string> = {
 	'check-failed': 'Health check failed',
 	'warning-check-failed': 'Warning check failed',
 	'rolled-back': 'Rolled back',
+	'auto-rolled-back': 'Rolled back automatically',
 	'rolling-back': 'Rolling back',
 	'held-dependency': 'Held by a dependency',
 	'held-window': 'Deploy window closed',
@@ -133,11 +139,12 @@ const TITLE: Record<BannerKind, string> = {
 
 const GLYPH: Record<BannerKind, BannerGlyph> = {
 	'deploy-failed': 'failure',
-	refused: 'failure',
-	'check-failing': 'check',
-	'check-failed': 'check',
-	'warning-check-failed': 'check',
+	refused: 'refused',
+	'check-failing': 'health',
+	'check-failed': 'health',
+	'warning-check-failed': 'health',
 	'rolled-back': 'rollback',
+	'auto-rolled-back': 'rollback',
 	'rolling-back': 'rollback',
 	'held-dependency': 'dependency',
 	'held-window': 'window',
@@ -162,6 +169,7 @@ const TONE: Record<BannerKind, BannerTone> = {
 	'check-failed': 'critical',
 	'warning-check-failed': 'warning',
 	'rolled-back': 'warning',
+	'auto-rolled-back': 'warning',
 	'rolling-back': 'warning',
 	'held-dependency': 'held',
 	'held-window': 'held',
@@ -234,7 +242,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	switch (i.kind) {
 		case 'held-dependency':
 			push(facts, typeof i.count === 'number' ? fact('Held', text(`${i.count} rollout${i.count === 1 ? '' : 's'}`)) : null);
-			push(facts, i.cause ? { label: 'Depends on', values: [{ as: 'chip', text: i.cause }, ...(has(i.needs) ? [{ as: 'text', text: i.needs, mono: true } as FactValue] : [])] } : null);
+			push(facts, i.cause ? { label: typeof i.frees === 'number' ? 'Unblocks the most' : 'Depends on', values: [{ as: 'chip', text: i.cause }, ...(has(i.needs) ? [{ as: 'text', text: i.needs, mono: true } as FactValue] : []), ...(typeof i.frees === 'number' ? [{ as: 'text', text: `frees ${i.frees}` } as FactValue] : [])] } : null);
 			push(facts, W());
 			push(facts, age('For'));
 			break;
@@ -262,8 +270,15 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			push(facts, W());
 			push(facts, age('For'));
 			break;
-		case 'deploy-failed':
 		case 'refused':
+			/* the cause first: who else writes the field, and which field (the film's "HighErrorRate failed" shape) */
+			push(facts, fact('Also written by', chip(i.cause)));
+			push(facts, fact('Field', text(i.subject, true)));
+			push(facts, fact('Version', chip(i.version, true)));
+			push(facts, W());
+			push(facts, age('Since'));
+			break;
+		case 'deploy-failed':
 			push(facts, fact('Version', chip(i.version, true)));
 			push(facts, W());
 			push(facts, age('Since'));
@@ -278,16 +293,18 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 				push(facts, fact('Check', chip(i.check)));
 			} else {
 				push(facts, fact('Check', chip(i.check)));
-				push(facts, measuredFact(i));
+				push(facts, has(i.note) ? fact('State', text(i.note)) : measuredFact(i));
 				push(facts, W());
 				push(facts, age('Since'));
 			}
-			push(facts, fact('Version', chip(i.version, true)));
+			/* no Version: the page header (or the row) prints it */
 			break;
 		case 'rolled-back':
+		case 'auto-rolled-back':
 		case 'rolling-back':
 			push(facts, has(i.from) && has(i.to) ? { label: 'Version', values: [{ as: 'move', from: i.from, to: i.to }] } : fact('Version', chip(i.to ?? i.version, true)));
-			push(facts, fact('Cause', chip(i.check ?? i.cause)));
+			/* the film's words: "HighErrorRate failed" */
+			push(facts, has(i.check ?? i.cause) ? { label: 'Cause', values: [{ as: 'chip', text: (i.check ?? i.cause)!, mono: true, plain: true }, { as: 'text', text: 'failed' }] } : null);
 			push(facts, W());
 			break;
 		case 'pinned':
@@ -320,6 +337,8 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			push(facts, fact('Missing', text(i.subject)));
 			break;
 	}
+	/* a mixed hold led by another kind still says when its window opens: that is the one clock the reader can wait on */
+	if (i.kind !== 'held-window' && (i.also ?? []).includes('window') && has(i.opens)) push(facts, fact('Window opens', text(`window ${i.opens}`)));
 	/* no word twice: a plain-text fact that repeats a title word ("1 test failed" under "Health check failed") goes; names never count */
 	const tw = new Set(words(TITLE[i.kind]));
 	const kept = facts.filter((f) => f.values.some((v) => v.as !== 'text') || !words(f.values.map(valueText).join(' ')).some((w) => tw.has(w)));

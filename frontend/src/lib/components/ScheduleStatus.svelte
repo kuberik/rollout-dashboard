@@ -10,6 +10,7 @@
 	import AlertPanel from './AlertPanel.svelte';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { now as clockNow } from '$lib/stores/time';
+	import { page } from '$app/state';
 	import { storyAnatomy, type StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import { iconForStory } from './BlockingStoryPanel.svelte';
@@ -261,6 +262,14 @@
 
 	let blockingSchedules = $derived(blockingSchedulesFull.map((s) => s.metadata.name));
 
+	const v2On = $derived.by(() => {
+		try {
+			return page.url.searchParams.get('banner') === 'v2';
+		} catch {
+			return false;
+		}
+	});
+	const v2Mixed = $derived(v2On && !!story?.blocked && (story.gates?.length ?? 0) > blockingSchedules.length);
 	const v2Opens = $derived(story?.clearsAt || nextChange ? formatOpens((story?.clearsAt ?? nextChange)!, $clockNow) : null);
 	/* when the story is blocked this banner speaks for the whole story (a window AND an approval: "Two things…"), so its kind is the story's lead kind with a +1 */
 	const v2Anatomy = $derived(
@@ -645,12 +654,15 @@
 		pulse
 	>
 		{#snippet actions()}
+			<!-- v2: a mixed hold ("+1") would contradict a "1 rule" button that lists only the window; Details names both holds -->
+			{#if !v2Mixed}
 			<button type="button" id="schedule-details" class="btn btn-secondary btn-sm">
 				<!-- (2026-09-03, vocabulary pass) Was `N schedule(s)` — the
 				     generic obstacle noun is `rule` everywhere; see the
 				     compact-form note above. -->
 				{blockingSchedules.length} rule{blockingSchedules.length > 1 ? 's' : ''}
 			</button>
+			{/if}
 		{/snippet}
 	</AlertPanel>
 	{#if isBlocked && !story?.pinnedTo && !nothingWaiting}

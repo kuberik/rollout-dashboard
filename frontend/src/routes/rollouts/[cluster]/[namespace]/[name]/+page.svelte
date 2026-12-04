@@ -116,6 +116,7 @@
 	import FailurePanel from '$lib/components/FailurePanel.svelte';
 	import { autoRollbackView, ROLLBACK_FRESH_MS, failedBakeHeld, triggerSentence, verdictDetailRows, shortRef } from '$lib/view-models/auto-rollback';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import { measuredOf } from '$lib/view-models/health-failures';
 	import Banner from '$lib/components/Banner.svelte';
 	import OverflowMenu from '$lib/components/OverflowMenu.svelte';
 	import type { Act as HeaderAct } from '$lib/components/ActRow.svelte';
@@ -740,7 +741,7 @@
 	const readyShown = $derived.by(() => (readyBanner ? (readyLast = readyBanner) : readyLast));
 	/* banner v2 (`?banner=v2`): no Where fact on this page: the header's env badge and tabs already name the app, env and site */
 	const v2Where = {} as { env?: string | null; place?: string | null };
-	const v2Ready = $derived(readyShown?.kind === 'refused' ? bannerAnatomy({ kind: 'refused', ...v2Where, version: rollout?.status?.history?.[0]?.version ? getDisplayVersion(rollout.status.history[0].version) : null, age: readyShown.since ? formatTimeAgoCompact(readyShown.since, $now) : null }) : undefined);
+	const v2Ready = $derived(readyShown?.kind === 'refused' ? bannerAnatomy({ kind: 'refused', ...v2Where, cause: readyShown.conflict?.by ?? null, subject: readyShown.conflict?.path ?? null, age: readyShown.since ? formatTimeAgoCompact(readyShown.since, $now) : null }) : undefined);
 	/* ONE ACTION ONCE PER PAGE (design language 15): while the pin banner offers Clear pin, the header does not */
 	const bannerOffersClearPin = $derived(!!blockStory.pinnedTo && !rolledBack && canModify);
 	/* DEPLOY REFUSED, the one real action: the conflicting field's path on the clipboard, for the other writer's manifest (the dashboard has no page for that object, so there is nowhere to navigate to) */
@@ -3419,7 +3420,7 @@
 								</button>
 							{/if}
 						{/snippet}
-						<BlockingStoryPanel story={blockStory} actions={clearPinAction} ctx={v2Where} />
+						<BlockingStoryPanel story={blockStory} actions={clearPinAction} ctx={{ ...v2Where, version: rollout?.status?.history?.[0]?.version ? getDisplayVersion(rollout.status.history[0].version) : null }} />
 					{/if}
 				{:else}
 					<!--
@@ -3556,7 +3557,7 @@
 					)}
 					severity="warning"
 					title="Held"
-					anatomy={bannerAnatomy({ kind: 'held-check', ...v2Where, check: healthChecks.find((h) => h.status?.status === 'Unhealthy')?.metadata?.name ?? null, age: deploymentBlockedCondition?.lastTransitionTime ? formatTimeAgoCompact(deploymentBlockedCondition.lastTransitionTime, $now) : null })}
+					anatomy={bannerAnatomy({ kind: 'check-failing', ...v2Where, check: healthChecks.find((h) => h.status?.status === 'Unhealthy')?.metadata?.name ?? null, measured: measuredOf(healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status?.observations?.find((o) => o.healthy === false)), age: deploymentBlockedCondition?.lastTransitionTime ? formatTimeAgoCompact(deploymentBlockedCondition.lastTransitionTime, $now) : null })}
 					message={deploymentBlockedCondition?.message || 'Health checks are unhealthy.'}
 					footnote="A deploy you start by hand still applies immediately."
 					pulse
@@ -3764,7 +3765,7 @@
 								severity="warning"
 								icon={UndoOutline}
 								title="Rolled back automatically"
-								anatomy={bannerAnatomy({ kind: 'rolled-back', ...v2Where, from: failedName, to: autoRolled.target, check: autoRolled.triggers[0] ? shortRef(autoRolled.triggers[0].ref) : null })}
+								anatomy={bannerAnatomy({ kind: 'auto-rolled-back', ...v2Where, from: failedName, to: autoRolled.target, check: autoRolled.triggers[0] ? shortRef(autoRolled.triggers[0].ref) : null })}
 								move={{ from: failedName, to: autoRolled.target }}
 								line={skippedSentence(autoRolled.rollback.autoRollback) || triggerSentence(autoRolled.triggers)}
 								rows={[...verdictDetailRows([...autoRolled.triggers, ...autoRolled.spared]), ...skippedDetailRows(autoRolled.rollback.autoRollback, cluster, name)]}

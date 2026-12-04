@@ -54,7 +54,7 @@
 	import Banner from '$lib/components/Banner.svelte';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { measuredOf } from '$lib/view-models/health-failures';
-	import { failingNowOf } from '$lib/components/new/rollouts-page';
+	import { failingNowAt } from '$lib/components/new/data';
 	import { heldAnatomy, holdOfCause, whereOfRows, withApps } from '../app/banner-kind';
 	import { whereWords } from './where-words';
 	import { tierRank } from '$lib/view-models/sites-waves';
@@ -128,7 +128,7 @@
 		if (st.kind !== 'failed' || !lead) return undefined;
 		const f = places.filter((p) => p.kind === 'failed');
 		const w = whereOfRows(regionsOf(f));
-		const a = bannerAnatomy({ kind: lead.row?.failure?.recovered || !failingNowOf(lead.row) ? 'check-failed' : 'check-failing', app: appsOf(f)[0] ?? null, env: w.tiers[0] ?? null, place: w.place, check: check?.name ?? null, measured: lead.row?.failure?.recovered ? null : measuredOf(fb?.observations?.[0]), result: lead.row?.failure?.recovered ? null : (check?.message ?? null), version: lead.build, age: ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) });
+		const a = bannerAnatomy({ kind: lead.row?.failure?.recovered || !(lead.row && failingNowAt(lead.row.href)) ? 'check-failed' : 'check-failing', app: appsOf(f)[0] ?? null, env: w.tiers[0] ?? null, place: w.place, check: check?.name ?? null, measured: lead.row?.failure?.recovered ? null : measuredOf(fb?.observations?.[0]), result: lead.row?.failure?.recovered ? null : (check?.message ?? null), version: lead.build, age: ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) });
 		return withApps(a, appsOf(f), w.tiers);
 	});
 	const heldAnat = $derived.by(() => {

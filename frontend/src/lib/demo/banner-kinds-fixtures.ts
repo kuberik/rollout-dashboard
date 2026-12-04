@@ -11,7 +11,7 @@
  */
 import { build, environmentsOf, rolloutsOf, type Fixture } from './release-switch-fixtures';
 import { hcAgo, SOURCE_CLUSTER } from './mock-data';
-import { setExtraFixtures } from './extra-fixtures';
+import { setExtraFixtures, setExtraHealthChecks } from './extra-fixtures';
 import { addExtraApps, curated, OWNER, type AppFixture } from './github-data';
 
 type Obj = Record<string, unknown>;
@@ -19,13 +19,38 @@ const PROD = (at: number) => [{ tier: 'prod', site: 'default', wave: 1, cluster:
 
 const STATEMENTS = build('statements-api', 'sa', (n) => `5.${n}.0`, 1, 10, PROD(8));
 const RECEIPT = build('receipt-web', 'rw', (n) => `2.${n}.0`, 1, 9, PROD(6));
-const NOTIFY = build('notify-worker', 'nw', (n) => `1.${n}.0`, 1, 8, PROD(7));
+const NOTIFY = build('notify-worker', 'nw', (n) => `1.${n}.0`, 1, 8, [{ ...PROD(7)[0], spec: { healthCheckSelector: { matchLabels: { app: 'notify-worker' } } } }]);
 
 export const BANNER_KINDS_FIXTURES: Fixture[] = [STATEMENTS, RECEIPT, NOTIFY];
 export const BANNER_KINDS_APPS = BANNER_KINDS_FIXTURES.map((f) => f.app);
 export const BANNER_KINDS_NS = { dependency: 'statements-api-prod-default', pin: 'receipt-web-prod-default', blocked: 'notify-worker-prod-default' } as const;
 export const DEPENDENCY_GATE = 'dependency-statements-api-needs-ledger-svc';
-export const BLOCKED_MESSAGE = 'Health checks are unhealthy: notify-worker-queue-depth has failed for 6m.';
+export const BLOCKED_MINUTES = 6;
+export const BLOCKED_MESSAGE = `Health checks are unhealthy: notify-worker-queue-depth has failed for ${BLOCKED_MINUTES}m.`;
+export const BLOCKED_CHECK = 'notify-worker-queue-depth';
+
+/** the check the DeploymentBlocked message names: Unhealthy since the condition's own time, one Threshold observation over its limit */
+export function bannerKindsCheck(): Obj {
+	const at = hcAgo(BLOCKED_MINUTES);
+	return {
+		apiVersion: 'kuberik.com/v1alpha1',
+		kind: 'HealthCheck',
+		metadata: { name: BLOCKED_CHECK, namespace: BANNER_KINDS_NS.blocked, labels: { app: 'notify-worker' }, annotations: { 'kuberik.com/display-name': 'Queue depth' } },
+		spec: { class: 'prometheus-alert' },
+		status: {
+			status: 'Unhealthy',
+			message: 'notify-worker queue depth is 1840 messages, above the limit of 500',
+			lastChangeTime: at,
+			lastErrorTime: at,
+			observations: [{ name: 'notify-worker queue depth', kind: 'Threshold', value: '1840', limit: '500', direction: 'Above', unit: 'messages', window: '5m', healthy: false, observedTime: hcAgo(1) }]
+		}
+	};
+}
+const checksOne = (ns: string, name: string): Obj | undefined => (ns === BANNER_KINDS_NS.blocked && name === 'notify-worker' ? { healthChecks: [bannerKindsCheck()] } : undefined);
+const checksFleet = (): Obj => ({
+	rolloutHealthChecks: { items: [{ metadata: { namespace: BANNER_KINDS_NS.blocked, name: 'notify-worker', annotations: { [SOURCE_CLUSTER]: 'prod' } }, healthChecks: [bannerKindsCheck()] }] },
+	clusterErrors: []
+});
 
 export function bannerKindsRollouts(): Obj[] {
 	return BANNER_KINDS_FIXTURES.flatMap(rolloutsOf).map((r) => {
@@ -39,7 +64,7 @@ export function bannerKindsRollouts(): Obj[] {
 		}
 		if (ns === BANNER_KINDS_NS.pin) return { ...o, spec: { ...spec, wantedVersion: st.currentVersion } };
 		if (ns === BANNER_KINDS_NS.blocked) {
-			return { ...o, status: { ...st, conditions: [{ type: 'DeploymentBlocked', status: 'True', reason: 'HealthChecksUnhealthy', message: BLOCKED_MESSAGE, lastTransitionTime: hcAgo(6) }] } };
+			return { ...o, status: { ...st, conditions: [{ type: 'DeploymentBlocked', status: 'True', reason: 'HealthChecksUnhealthy', message: BLOCKED_MESSAGE, lastTransitionTime: hcAgo(BLOCKED_MINUTES) }] } };
 		}
 		return o;
 	});
@@ -73,7 +98,12 @@ const GH: Record<string, AppFixture> = Object.fromEntries(
 
 /** OPT-IN, same contract as deploy-refused's `install`; `install(false)` takes them out. */
 export function install(on = true): void {
-	if (!on) return void setExtraFixtures('banner-kinds', null);
+	if (!on) {
+		setExtraFixtures('banner-kinds', null);
+		setExtraHealthChecks(null);
+		return;
+	}
 	setExtraFixtures('banner-kinds', { environments: () => BANNER_KINDS_FIXTURES.flatMap(environmentsOf), rollouts: bannerKindsRollouts, dependencies: bannerKindsDependencies });
+	setExtraHealthChecks({ one: checksOne, fleet: checksFleet });
 	addExtraApps(GH, {});
 }
