@@ -18,7 +18,7 @@
 	import FleetLookRows from './FleetLookRows.svelte';
 	import type { HomeState } from '$lib/components/new/data';
 	import type { HomeFilm } from '../home-film';
-	let { hs, F }: { hs: HomeState; F: HomeFilm } = $props();
+	let { hs, F, bar = true }: { hs: HomeState; F: HomeFilm; /** h3c (film audit 2026-12-04): no 4-colour segmented bar, a foreign shape that repeats the counts above it; `/` keeps it until Luka OKs */ bar?: boolean } = $props();
 	const S = $derived(fleetStates(environmentsPipeline(hs)));
 	const look = $derived(lookRows(F.fleet.trouble));
 	/* "4 Failing" over three rows: the rest is one tap away (stress 18 -> "+15 more") */
@@ -43,7 +43,7 @@
 				</a></li>
 			{/each}
 		</ul>
-		{#if S.total}
+		{#if bar && S.total}
 			<span class="fx-bar" role="img" aria-label={cells.map((c) => `${c.n} ${c.word.toLowerCase()}`).join(', ')}>
 				{#each cells.filter((c) => c.n) as c (c.k)}<span style:flex-grow={c.n} style:background={c.color}></span>{/each}
 			</span>
@@ -55,7 +55,7 @@
 <style>
 	.fx { display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 20px; }
 	/* groups sized to their content (a count and its word never part), whole groups wrap when they cannot fit; never stretched to quarters */
-	.fx-cells { display: flex; flex-wrap: wrap; gap: 0 24px; }
+	.fx-cells { display: flex; flex-wrap: wrap; gap: 0 16px; }
 	.fx-c { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 8px; min-height: 44px; padding: 8px; margin: -4px -8px; border-radius: 8px; }
 	.fx-c:hover { background: var(--k-hover); }
 	.fx-c:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
