@@ -43,7 +43,7 @@
 	import ChangeCard from './ChangeCard.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import ChangeHistory from './ChangeHistory.svelte';
-	import { heldCauses, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, type TChange, type HomeState } from '../data';
+	import { heldCauses, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, rolledBackSince, type TChange, type HomeState } from '../data';
 	import { actionHref, retryActionHref, rowAction, holdWord } from '../rollout-view';
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
@@ -56,7 +56,7 @@
 	import { whereWords } from './where-words';
 	import { tierRank } from '$lib/view-models/sites-waves';
 	import { changeCommits } from '../data';
-	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, statOf, type Place } from './detail-model';
+	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, statOf, type Place, type Ev } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false, better = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean; /** change-page-rich `?opt=better` (needs Luka's OK): the DEFAULT page, improved: the strip is ChangeWhere's grammar unboxed, one-line History capped at 6, the Change card carries the PR's own diffstat and checks, the Summary counts read the strip's model */ better?: boolean } = $props();
 	/** the banner's why-headlines and the Where model serve both options */
@@ -163,6 +163,29 @@
 	/* ?opt=better: ONE merge record: History's Merged row (spineOf) names who merged; the header says "merged by" only when it is not the author it names */
 	const mergeWho = $derived(!why ? (events.find((e) => e.kind === 'merged')?.who ?? null) : null);
 	const mergedByB = $derived(!why && !mine && mergeWho && mergeWho !== 'Automatic' && c.author && mergeWho !== c.author ? mergeWho : null);
+	/* ?opt=better (review r2 gap): a place the controller rolled back is an EVENT of this change ("Rolled back" in prod, its own instant, rolledBackSince:
+	   the banner's and the strip's one source); spineOf drops a rollback to a build that does not carry the change, so History said Failed and stopped */
+	const historyEvents = $derived.by(() => {
+		if (!better || !where) return events;
+		const have = new Set(events.filter((e) => e.kind === 'rollback').map((e) => (e.href ?? '').replace(/\/history$/, '')));
+		const add: Ev[] = where.rolledBack.filter((r) => r.href && !have.has(r.href)).map((r) => ({ key: `rolledback|${r.href}`, kind: 'rollback', app: r.app, build: null, place: r.label, places: [{ label: r.label, tier: r.tier, href: r.href! }], tier: r.tier, at: rolledBackSince(r.href!) ?? null, who: 'Automatic', words: 'Rolled back', href: `${r.href}/history` }));
+		/* the failure the controller rolled back names its place too (its place now runs the older build, so spineOf found no tier) */
+		const rbTier = new Map<string, NonNullable<Ev['tier']>>(where.rolledBack.filter((r) => r.href).map((r) => [`${r.href}/history`, r.tier]));
+		const base = events.map((e) => (!e.tier && e.kind === 'failed' && e.href && rbTier.has(e.href) ? { ...e, tier: rbTier.get(e.href)! } : e));
+		if (!add.length) return base;
+		const t = (e: Ev) => (e.at ? Date.parse(e.at) : e.kind === 'rollback' ? Infinity : -Infinity);
+		return [...base, ...add].sort((a, b) => t(b) - t(a));
+	});
+	/* ?opt=better: the strip draws a tier not reached with the default strip's marks, one hollow ring per wave (prod: 3 waves of 5 regions), from the SAME stages the Summary's "0 of 5 · 3 waves" counts */
+	const wavesByApp = $derived.by(() => {
+		const out: Record<string, Record<string, number>> = {};
+		for (const l of stg.lanes) l.cells.forEach((cell, i) => {
+			const tier = stg.columns[i]?.tier;
+			if (!tier || !cell?.places.length) return;
+			(out[l.app] ??= {})[tier] = (out[l.app][tier] ?? 0) + 1;
+		});
+		return out;
+	});
 	const prRef = $derived(prRefOf(c));
 	const checkRow = $derived(better && checks?.text ? { text: checks.text, state: checkRowOf(checks.text) } : null);
 	/* ?opt=better Summary: the strip's own model (whereOf); partial production ("2 of 4 apps") when some apps, not all, run it in production */
@@ -214,7 +237,7 @@
 			<span data-desktop-only class="contents">{@render links()}</span>
 		{/snippet}
 		{#snippet below()}
-			{#if better && where}<ChangeWhere {where} {bannerAge} bannerTitle={whyBannerTitle} bare class="mt-4" />{:else if !why}<ChangeStrip change={c} {scenario} class="mt-4" />{/if}
+			{#if better && where}<ChangeWhere {where} {bannerAge} bannerTitle={whyBannerTitle} waves={wavesByApp} bare class="mt-4" />{:else if !why}<ChangeStrip change={c} {scenario} class="mt-4" />{/if}
 		{/snippet}
 	</PageHeader>
 
@@ -259,7 +282,7 @@
 	</div>
 	{:else}
 	<div class="cd-body mt-4"><div class="cd-split" data-layout="aside-fluid" data-layout-reason="the change, its holds and its timings beside its History">
-		<ChangeHistory {events} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} compact={better} max={6} moreHref="/activity" class="cd-history min-w-0" />
+		<ChangeHistory events={historyEvents} {multiApp} headBuild={head.build} ciHref={checks?.href ?? null} compact={better} max={6} moreHref="/activity" class="cd-history min-w-0" />
 		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="What holds this change and what happened to it">
 			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
 			     its file count and the checks line live (da72c4d5b dropped them with the card) -->
@@ -269,10 +292,10 @@
 				{#if better && where}
 				<dl class="divide-y divide-line-subtle" data-summary-better>
 					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-places><dt class="t-meta text-fg-subtle">Places running it</dt><dd class="t-ui tabular-nums text-fg">{where.counts.run} of {where.counts.of}{#if where.counts.held}{' · '}{where.counts.held} held{/if}{#if where.counts.failing}{' · '}{where.counts.failing} failing{/if}</dd></div>
-					{#if prod.of > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Production places deployed' : 'Production regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{prodText}</dd></div>{/if}
+					{#if prod.of > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">{multiApp ? 'Prod places deployed' : 'Prod regions deployed'}</dt><dd class="t-ui tabular-nums text-fg">{prodText}</dd></div>{/if}
 					{#if carrying}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-builds><dt class="t-meta text-fg-subtle">Builds carrying it</dt><dd class="t-ui tabular-nums text-fg">{carrying}</dd></div>{/if}
 					<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">{c.prNumber != null ? 'Merge' : 'Commit'} to first deploy</dt><dd class="t-ui tabular-nums text-right text-fg">{#if how.toFirst}{how.toFirst}{:else}<span class="t-meta text-fg-subtle" data-pending>not deployed yet</span>{/if}</dd></div>
-					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-toprod><dt class="t-meta text-fg-subtle">{c.prNumber != null ? 'Merge' : 'Commit'} to production</dt><dd class="t-ui tabular-nums text-right text-fg">{#if how.toProd || prodPartial}{[...(how.toProd ?? []).map((x) => x.text), ...(prodPartial ? [prodPartial] : [])].join(' · ')}{:else}<span class="t-meta text-fg-subtle" data-pending>{noReleases ? `won't reach production: ${noReleases.label.toLowerCase()}` : 'not in production yet'}</span>{/if}</dd></div>
+					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-toprod><dt class="t-meta text-fg-subtle">{c.prNumber != null ? 'Merge' : 'Commit'} to prod</dt><dd class="t-ui tabular-nums text-right text-fg">{#if how.toProd || prodPartial}{[...(how.toProd ?? []).map((x) => x.text), ...(prodPartial ? [prodPartial] : [])].join(' · ')}{:else}<span class="t-meta text-fg-subtle" data-pending>{noReleases ? `won't reach prod: ${noReleases.label.toLowerCase()}` : 'not in prod yet'}</span>{/if}</dd></div>
 					{#if how.failed}<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">Failed deploys</dt><dd class="t-ui tabular-nums text-right text-fg">{how.failed}</dd></div>{/if}
 				</dl>
 				{:else}

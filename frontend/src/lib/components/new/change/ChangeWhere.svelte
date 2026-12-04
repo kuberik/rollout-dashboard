@@ -27,7 +27,7 @@
 	import ServiceTrack from './ServiceTrack.svelte';
 	import type { Where } from './where-model';
 
-	let { where, bannerAge = '', bannerTitle = '', bare = false, class: className = '' }: { where: Where; /** ?opt=better: the same rows and grammar as the strip under the page title, with no card, no hairlines and a 40px row pitch (a strip is not a card); the app glyph and name only when the change ships as more than one app */ bare?: boolean; /** the age the banner above already prints (failed / rollback headline): a row's age equal to it is not repeated */ bannerAge?: string; /** the banner's headline: a row's state word it starts with is not repeated */ bannerTitle?: string; class?: string } = $props();
+	let { where, bannerAge = '', bannerTitle = '', bare = false, waves = null, class: className = '' }: { where: Where; /** ?opt=better: the strip's waves per app per tier (stages-model); a tier not reached draws one hollow ring per wave, as the default strip does */ waves?: Record<string, Record<string, number>> | null; /** ?opt=better: the same rows and grammar as the strip under the page title, with no card, no hairlines and a 40px row pitch (a strip is not a card); the app glyph and name only when the change ships as more than one app */ bare?: boolean; /** the age the banner above already prints (failed / rollback headline): a row's age equal to it is not repeated */ bannerAge?: string; /** the banner's headline: a row's state word it starts with is not repeated */ bannerTitle?: string; class?: string } = $props();
 	/** the banner's headline already says this word ("Failing in 3 apps · 4h" says Failing; "Held by …" says Held; "Rolled back automatically" says Rolled back) */
 	const saidByBanner = (w: string): boolean => !!w && !!bannerTitle && (bannerTitle === w || bannerTitle.startsWith(w + ' ') || bannerTitle.startsWith(w + ' '));
 	let showAll = $state(false);
@@ -55,7 +55,7 @@
 						{#if named}<span class="wm-glyph"><AppGlyph name={a.app} size={20} /></span>
 						<a href="/apps/{a.app}" class="tap-link t-ui wm-name min-w-0 truncate text-fg {bare ? 'hover:underline' : ''}" data-where-name>{a.app}</a>{:else}<a href="/apps/{a.app}" class="tap-link sr-only" data-where-name>{a.app}</a>{/if}
 						{#if hasBuild}<span class="t-code-sm wm-build whitespace-nowrap text-fg-muted" data-where-build>{a.build ?? ''}</span>{/if}
-						<span class="wm-track"><ServiceTrack pills={a.pills} app={a.app} {tiers} {col0} /></span>
+						<span class="wm-track"><ServiceTrack pills={a.pills} app={a.app} {tiers} {col0} waves={waves?.[a.app] ?? null} /></span>
 						<span class="wm-state" data-where-state-word={said ? '' : a.word}>{#if !said}<span class="t-ui-sm text-fg-muted">{a.word}</span>{/if}{#if a.age && a.age !== bannerAge}<span class="t-meta tabular-nums text-fg-subtle" data-where-age>{said ? '' : ' '}{a.age}</span>{/if}</span>
 					</div>
 				</li>

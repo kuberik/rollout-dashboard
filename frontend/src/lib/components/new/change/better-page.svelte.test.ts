@@ -166,4 +166,38 @@ describe('truth (2026-12-04): one production tally, the PR\'s own author and dif
 			installLiveSource({ rollouts: JSON.parse(respond('GET', '/api/rollouts').body!).rollouts.items, environments: JSON.parse(respond('GET', '/api/rollouts').body!).environments.items, rolloutDependencies: JSON.parse(respond('GET', '/api/rollouts').body!).rolloutDependencies, kustomizations: [], kruiseRollouts: [], changes: gh.changes, changesState: 'ok', healthChecks: null, github: { configured: true, connected: true, login: 'danielreed' }, me: 'danielreed', now: new Date() } as unknown as FleetSource);
 		}
 	});
+
+	it('review r2: a tier not reached draws one hollow ring per wave, the same count the Summary prints (held: prod 3 waves)', () => {
+		const r = draw('held', 'better');
+		const st = stagesOf({ kind: 'change', change: chg('held') }, 'incident');
+		const prodPill = r.container.querySelector('[data-where-bare] [data-stop="prod"]')!;
+		expect(prodPill.querySelector('[data-stop-waves]')?.getAttribute('data-stop-waves')).toBe(String(prodTally(st).marks));
+		expect(r.container.querySelector('[data-summary-prod]')!.textContent).toContain(`${prodTally(st).marks} waves`);
+		r.unmount();
+	});
+	it('review r2: the rolled-back change tells its rollback in History, with its place, newest first', () => {
+		const r = draw('rolledback', 'better');
+		const rows = [...r.container.querySelectorAll('[data-history-compact] [data-ev]')];
+		expect(rows[0].getAttribute('data-ev')).toBe('rollback');
+		expect(rows[0].textContent).toMatch(/Rolled back/);
+		expect(rows[0].textContent).toMatch(/prod/i);
+		const failed = rows.find((x) => x.getAttribute('data-ev') === 'failed')!;
+		expect(failed.textContent).toMatch(/prod/i);
+		r.unmount();
+	});
+	it('review r2: a place event says its env once (the chip), never "Held in staging" + STAGING', () => {
+		const r = draw('held', 'better');
+		const held = r.container.querySelector('[data-history-compact] [data-ev="held"], [data-history-compact] [data-ev="waiting"]')!;
+		expect(held.querySelector('[data-ev-verb]')!.textContent!.trim()).toBe('Held');
+		expect(held.textContent!.match(/staging/gi)?.length).toBe(1);
+		r.unmount();
+	});
+	it('review r2: the tier is "prod" in the Summary (never "production")', () => {
+		for (const k of ['held', 'multi', 'rolledback']) {
+			const r = draw(k, 'better');
+			expect(r.container.querySelector('[data-summary-better]')!.textContent).not.toMatch(/production/i);
+			r.unmount();
+		}
+	});
 });
+

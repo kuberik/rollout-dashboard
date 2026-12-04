@@ -77,6 +77,9 @@
 	const showWho = (e: Ev) => !!e.who && e.who !== 'Automatic';
 	/* compact: a person is named only on Merged and Approved rows (a deploy's actor is the controller's) */
 	const compactWho = (e: Ev) => showWho(e) && (e.kind === 'merged' || /approv/i.test(e.words));
+	/* compact: a place event draws its env as the chip, so the verb drops the words that say it again ("Held in staging" + STAGING = "Held" + STAGING, as "Deployed" + DEV) */
+	const chipOf = (e: Ev) => (e.tier && e.kind !== 'merged' && e.kind !== 'released' && (!/\sin\s/i.test(e.words) || new RegExp(`\\sin\\s+${e.tier}$`, 'i').test(e.words)) ? e.tier : null);
+	const verbOf = (e: Ev) => (chipOf(e) ? e.words.replace(new RegExp(`\\s+in\\s+${e.tier}$`, 'i'), '') : e.words);
 	const lineEvents = $derived(compact ? events.slice(0, max) : []);
 	const earlier = $derived(compact ? Math.max(0, events.length - max) : 0);
 	const spine = (node: HTMLElement) => (compact ? undefined : ledgerSpine(node));
@@ -100,8 +103,8 @@
 						{:else if e.kind === 'held'}<StatusMark state="held" />
 						{:else}<StatusMark state="failed" recovered={recoveredEv(e)} />{/if}
 					</span>
-					{#if ln}<a href={ln.ext ? ln.href : toHref(ln.href)} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" title={ln.ext ? `Open ${ln.text.toLowerCase()} ↗` : 'Open rollout'} data-ev-verb data-ev-link>{e.words}</a>{:else}<span class="t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb>{e.words}</span>{/if}
-					{#if e.tier && (e.kind === 'deployed' || e.kind === 'moving' || e.kind === 'redeploy')}<Chip role="env" theme={envTheme(e.tier)} label={e.tier} class="shrink-0" />{/if}
+					{#if ln}<a href={ln.ext ? ln.href : toHref(ln.href)} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" title={ln.ext ? `Open ${ln.text.toLowerCase()} ↗` : 'Open rollout'} data-ev-verb data-ev-link>{verbOf(e)}</a>{:else}<span class="t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb>{verbOf(e)}</span>{/if}
+					{#if chipOf(e)}{@const tier = chipOf(e)!}<Chip role="env" theme={envTheme(tier)} label={tier} class="shrink-0" />{/if}
 					{#if multiApp && e.app}<span class="t-meta inline-flex min-w-0 shrink items-center gap-1 text-fg-muted" data-ev-app><AppGlyph name={e.app} size={20} class="shrink-0" /><span class="truncate">{e.app}</span></span>{/if}
 					{#if sites}<span class="t-meta min-w-0 truncate text-fg-muted max-sm:hidden" data-ev-sites>{sites}</span>{/if}
 					{#if compactWho(e)}<span class="t-meta inline-flex min-w-0 items-center gap-1.5 text-fg-muted max-sm:hidden" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="truncate">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}

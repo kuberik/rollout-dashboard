@@ -803,7 +803,7 @@ lib/components/new/change/ChangeDetail.svelte	text	… (merged by … )
 lib/components/new/change/ChangeDetail.svelte	text	… of … … … … held … … … … failing …
 lib/components/new/change/ChangeDetail.svelte	code	… of … apps
 lib/components/new/change/ChangeDetail.svelte	text	… to first deploy
-lib/components/new/change/ChangeDetail.svelte	text	… to production
+lib/components/new/change/ChangeDetail.svelte	text	… to prod
 lib/components/new/change/ChangeDetail.svelte	code	…${heldAge ?
 lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
@@ -871,7 +871,6 @@ lib/components/new/change/detail-model.ts	code	Waiting for approval
 lib/components/new/change/detail-model.ts	code	Wave … …
 lib/components/new/change/detail-model.ts	code	Wave … deployed
 lib/components/new/change/ServiceTrack.svelte	text	… deployed
-lib/components/new/change/ServiceTrack.svelte	aria-label	… in …{p.word ? `: $…` : p.reached ? '' : ': not reached'}{p.countText ? `, $…` : ''}
 lib/components/new/change/ServiceTrack.svelte	title	…: deployed
 lib/components/new/change/where-model.ts	code	… apps
 lib/components/new/change/where-model.ts	code	… more app…
