@@ -867,8 +867,11 @@ lib/components/new/changes-plumb.ts	code	Held before …
 lib/components/new/changes-plumb.ts	code	Needs your approval for …
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
 lib/components/new/changes-why.ts	code	… in flight
+lib/components/new/changes-why.ts	code	… to approve
 lib/components/new/changes-why.ts	code	…${n ?
+lib/components/new/changes-why.ts	code	deploy window
 lib/components/new/changes-why.ts	code	Not deployed
+lib/components/new/changes-why.ts	code	promotion order
 lib/components/new/changes-why.ts	code	your approval for …
 lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
@@ -882,11 +885,11 @@ lib/components/new/ChangesPlumb.svelte	code	Not deployed yet
 lib/components/new/ChangesPlumb.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesPlumb.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumb.svelte	placeholder	Search or filter changes
-lib/components/new/ChangesWhy.svelte	text	… … more stopped
+lib/components/new/ChangesWhy.svelte	text	… at rest
+lib/components/new/ChangesWhy.svelte	code	… at this stop
+lib/components/new/ChangesWhy.svelte	text	… more
 lib/components/new/ChangesWhy.svelte	text	… services
-lib/components/new/ChangesWhy.svelte	text	… yours … … … team … today
-lib/components/new/ChangesWhy.svelte	text	All … …
-lib/components/new/ChangesWhy.svelte	title	at this stop
+lib/components/new/ChangesWhy.svelte	text	… yours … … … team … in 24h
 lib/components/new/ChangesWhy.svelte	text	Clear filters
 lib/components/new/ChangesWhy.svelte	text	No change of yours matches this filter.
 lib/components/new/ChangesWhy.svelte	text	Nothing of the team's is stopped
