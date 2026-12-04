@@ -1,0 +1,70 @@
+import { describe, it, expect } from 'vitest';
+import { render } from '@testing-library/svelte';
+import PromotionLane from './PromotionLane.svelte';
+import { laneOf } from './new/Footprint.svelte';
+
+/** app page ?opt=film r5 (Luka 2026-12-04): the strip says the ledger's word for the same place, and draws one mark per state family
+ *  with its count, never one mark per wave standing for several places. */
+const place = (tier: string, env: string, over: Record<string, unknown> = {}) => ({ env, label: env, tier, state: 'healthy', href: `/${env}`, version: 'aaa', onNewest: false, onBuild: true, currency: 'behind', ...over });
+const lane = () =>
+	laneOf(
+		{ app: 'shipping-api', newest: 'bbb', placeList: [place('dev', 'dev', { version: 'bbb', onNewest: true, currency: 'newest' }), place('prod', 'prod-us-east-1', { wave: 1 }), place('prod', 'prod-eu-west-1', { wave: 2 }), place('prod', 'prod-us-east-2', { wave: 2 }), place('prod', 'prod-ap-southeast-2', { wave: 3 }), place('prod', 'prod-eu-central-1', { wave: 3 })] } as never,
+		{ apps: [] } as never,
+		[{ t: 1, app: 'shipping-api', sha: 'bbb' }] as never
+	).lane;
+/* the ledger: every place Healthy, ap-southeast-2 waits on an approval */
+const ledger = (n: { env: string }) => (n.env === 'prod-ap-southeast-2' ? { word: 'Waiting', mark: 'approval' as const, recovered: false } : { word: 'Healthy', mark: 'done' as const, recovered: false });
+
+describe('PromotionLane `ledger` (app page film r5)', () => {
+	it('prod draws one mark per family with its count, and the word most of its places say', () => {
+		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger } as never });
+		const prod = container.querySelector('[data-tier="prod"]')!;
+		const fams = [...prod.querySelectorAll('[data-env-tally]')].map((e) => `${e.getAttribute('data-env-tally')}:${e.getAttribute('data-env-tally-count')}`);
+		expect(fams).toEqual(['done:4', 'approval:1']);
+		expect(prod.querySelectorAll('[data-stage-row]').length).toBe(0); // no per-wave marks
+		const word = prod.querySelector('.env-word')!;
+		expect(word.textContent?.trim()).toBe('Healthy');
+		/* the word stands with the family it names */
+		expect(word.closest('[data-env-tally]')?.getAttribute('data-env-tally')).toBe('done');
+		expect([...prod.querySelectorAll('.env-word')].map((e) => e.textContent?.trim())).toEqual(['Healthy']);
+	});
+	it('the word sits inside its family; the widest word is held by an aria-hidden copy, never a gap before the next family (r5 nit)', () => {
+		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger } as never });
+		const prod = container.querySelector('[data-tier="prod"]')!;
+		const real = prod.querySelector('.env-tally-row:not(.env-tally-ghost)')!;
+		/* the visible row's word is the plain word, no reserved slot between it and the next family */
+		expect(real.querySelector('.env-word-slot')).toBeNull();
+		expect(real.querySelector('.env-word')?.textContent?.trim()).toBe('Healthy');
+		const ghost = prod.querySelector('.env-tally-ghost')!;
+		expect(ghost.getAttribute('aria-hidden')).toBe('true');
+		expect(ghost.querySelectorAll('[data-env-tally]').length).toBe(0); // families are counted once
+		expect([...ghost.querySelectorAll('.env-word-ghost')].map((e) => e.textContent)).toContain('Rolled back');
+	});
+	it('a single place reads the ledger word, no count and no lag', () => {
+		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger } as never });
+		const dev = container.querySelector('[data-tier="dev"]')!;
+		expect(dev.querySelector('.env-tally-n')).toBeNull();
+		expect(dev.querySelector('.env-word')?.textContent?.trim()).toBe('Healthy');
+		expect(dev.querySelector('.env-fact')).toBeNull();
+	});
+	it('without `ledger` the strip is untouched (per-wave marks, no tally)', () => {
+		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true } as never });
+		expect(container.querySelectorAll('[data-env-tally]').length).toBe(0);
+		expect(container.querySelector('[data-tier="prod"]')!.querySelectorAll('[data-stage-row]').length).toBeGreaterThan(0);
+	});
+	/* Luka 2026-12-04 13:27 (binding, supersedes the glyph rulings of r4/r5): no glyph badges inside env pills; every family is the 6px WaveMark dot */
+	it('every state family is one small WaveMark dot: no StatusMark or person glyph inside the pill', () => {
+		const failing = (n: { env: string }) => (n.env === 'prod-eu-west-1' ? { word: 'Failing', mark: 'failed' as const, recovered: false } : ledger(n));
+		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger: failing } as never });
+		const prod = container.querySelector('[data-tier="prod"]')!;
+		for (const st of ['failed', 'approval', 'done']) {
+			const fam = prod.querySelector(`[data-env-tally="${st}"]`)!;
+			expect(fam.querySelector('svg[data-wave-mark]')).not.toBeNull();
+			expect(fam.querySelector('[data-ledger-mark], [data-approval-glyph], .sm-ask')).toBeNull();
+		}
+		/* the viewer's approval is the dot with the viewer's ring */
+		const mine = (n: { env: string }) => (n.env === 'prod-ap-southeast-2' ? { word: 'Waiting', mark: 'approval-yours' as const, recovered: false } : ledger(n));
+		const r2 = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger: mine } as never });
+		expect(r2.container.querySelector('[data-tier="prod"] [data-env-tally="approval-yours"] svg[data-wave-mark] circle[data-yours]')).not.toBeNull();
+	});
+});

@@ -188,6 +188,9 @@ const DENY: Array<{
 			// rule for the rest of the product.
 			// truth-4: the Inbox/Changes place note reuses the Gates tab's own sub-line verbatim ("1 gate holding", "N of M gates holding" --
 			// data.ts tabPill, the tab's rollup), so it must not drift from the tab it summarises. Same exception, new consumers.
+			// banner v2 (2026-12-04): the banner's one action navigates to the Gates tab, named by its own tab title.
+			'lib/components/new/BlockedActions.svelte\ttext\t… Gates',
+			'lib/components/new/BlockedActions.svelte\ttext\t… Open gates',
 			'lib/components/new/data.ts\tcode\t… gate… holding',
 			'lib/components/new/data.ts\tcode\t… of … gates holding',
 			'lib/components/new/inbox-model.ts\tcode\t1 gate holding',

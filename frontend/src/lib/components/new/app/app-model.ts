@@ -180,6 +180,12 @@ export function nextOf(places: PlaceHold[], href: string): string | null {
 /** the builds an app's page counts as "newer": those the FOCUS place (what production runs) still lacks, so the header, the Builds card and the Holding card count the same builds (the tab's "N newer builds") */
 export const newerThan = (focus: PlaceHold | null, places: PlaceHold[]): Set<string> | null =>
 	focus ? new Set(focus.heldBuilds.map((h) => h.build)) : null;
+/**
+ * app-page-film r3 (truth): the builds ANY place of the app still lacks. The Holding card lists what each rule holds AT ITS OWN place, so it
+ * is measured against every place's own baseline, never against the title place's (an approval holding 3.26.0 in prod is still held while
+ * the title names the failing staging build 3.27.0, which is newer than 3.26.0).
+ */
+export const heldAnywhere = (places: PlaceHold[]): Set<string> => new Set(places.flatMap((p) => p.heldBuilds.map((h) => h.build)));
 
 /** the places that RUN `build` in the state the pill names: "FAILED in production" lists only failing places, "DEPLOYED in 4 prod regions" only the settled ones */
 export function placesInPillState(places: PlaceHold[], build: string, pill: string): PlaceHold[] {
@@ -382,7 +388,13 @@ export function pillOf<T extends { tier: string; state: string; label: string; h
 	if (o && !(p.word === 'FAILED' || p.word === 'FAILING')) return { word: o.word, role: o.role, place };
 	/* app-page-film AD r1 (truth, default): the app fails at a place other than the headline one (staging fails while prod is deployed): the pill
 	   still says the app's ONE state, FAILING, as /apps files it and as the failure banner beside it says; never a green DEPLOYED beside a failure */
-	if (key === 'failed' && !(p.word === 'FAILED' || p.word === 'FAILING')) return { word: 'FAILING', role: 'failing', place };
+	if (key === 'failed' && !(p.word === 'FAILED' || p.word === 'FAILING')) {
+		/* app-page-film r3 (truth): the title's build is the build the pill's place runs, so the pill names the FAILING place (production first, then name order),
+		   not the healthy production place it overrode: "shipping-api / 3.27.0 FAILING", never "3.24.0 FAILING" */
+		const bad = places.filter((x) => x.state === 'failed').sort((a, b) => Number(b.tier === 'prod') - Number(a.tier === 'prod') || a.label.localeCompare(b.label))[0] ?? place;
+		const t2 = tabPill({ href: bad.href });
+		return { word: t2.word, role: t2.role, place: bad };
+	}
 	return { word: p.word, role: p.role, place }; // apps-13 AL4: the tab's own colour for the word (no invented neutral DEPLOYED)
 }
 

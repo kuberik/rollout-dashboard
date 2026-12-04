@@ -290,8 +290,8 @@
 	.ac-row--stack .ac-act { grid-column: 2 / -1; justify-content: flex-end; }
 	.ac-fig { font-size: 32px; line-height: 40px; }
 	.ac-fig--lead { font-size: 40px; line-height: 48px; }
-	/* the change's title is the change as every list spells it (14/600, as Home's Spotlight): no text above 16px but the page title (Luka 2026-12-04) */
-	.ac-title { font-size: 14px; line-height: 20px; font-weight: 600; }
+	/* coordinator 2026-12-04 (type audit: no text above 16px except the page title): the film card-title role, 14/600, as the /changes lane set it */
+	.ac-title { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; }
 	.ac-app { font-size: 21px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 	@media (max-width: 639px) {
 		.ac-app { font-size: 18px; line-height: 24px; }
