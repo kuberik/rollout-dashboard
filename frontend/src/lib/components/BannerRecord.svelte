@@ -21,7 +21,8 @@
 	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
 
 	/* `named`: the names the collapsed facts row already prints; such a check's row shows its result under a label, not its name again (AD r5: each fact once) */
-	let { record, variant = 'a', named = [] }: { record: BannerRecord; variant?: 'a' | 'b'; named?: string[] } = $props();
+	/* `phoneHidden`: of those, the names the phone's facts row drops (a long check name): on the phone the record names them itself (AD r6: exactly once at every width) */
+	let { record, variant = 'a', named = [], phoneHidden = [] }: { record: BannerRecord; variant?: 'a' | 'b'; named?: string[]; phoneHidden?: string[] } = $props();
 	const once = (c: RecordCheck) => named.includes(c.name);
 
 	const checks = $derived(record.checks ?? []);
@@ -84,9 +85,10 @@
 		<div class="br-box" class:br-box--checks={checks.length > 0}>
 			{#each checks as c (c.key)}
 				<div class="br-row br-row--check" data-record-check={c.state}>
-					<span class="br-c1">{@render mark(c.state)}{#if once(c)}<span class="br-label br-label--check">{c.figure ? 'Measured' : 'Result'}</span>{:else}<span class="br-name">{c.name}</span>{/if}</span>
+					<span class="br-c1">{@render mark(c.state)}{#if once(c)}<span class="br-label br-label--check" class:br-desk={phoneHidden.includes(c.name)}>{c.figure ? 'Measured' : 'Result'}</span>{#if phoneHidden.includes(c.name)}<span class="br-name br-phone">{c.name}</span>{/if}{:else}<span class="br-name">{c.name}</span>{/if}</span>
 					<span class="br-c2">
-						{#if c.figure}<span class="br-strong">{c.figure.value}</span> <span class="br-muted">· budget {c.figure.limit}</span>{:else if c.message}<span class="br-msg">{c.message}</span>{:else}<span class="br-muted">{c.word}</span>{/if}
+						<!-- one value colour per list (AD r6): a labelled result is a value (fg); muted only for name-then-result rows -->
+						{#if c.figure}<span class="br-strong">{c.figure.value}</span> <span class="br-muted">· budget {c.figure.limit}</span>{:else if c.message}<span class={once(c) ? 'br-val' : 'br-msg'}>{c.message}</span>{:else}<span class="br-muted">{c.word}</span>{/if}
 					</span>
 					<span class="br-c3">{c.since ?? ''}</span>
 				</div>
@@ -172,6 +174,9 @@
 	}
 	.br-label--check {
 		padding-left: 0;
+	}
+	.br-phone {
+		display: none;
 	}
 	.br-strong {
 		font-weight: 500;
@@ -296,6 +301,12 @@
 	@container (max-width: 639px) {
 		.br-link {
 			min-height: 44px;
+		}
+		.br-desk {
+			display: none;
+		}
+		.br-phone {
+			display: inline;
 		}
 		.br-box {
 			grid-template-columns: minmax(0, 1fr) auto;

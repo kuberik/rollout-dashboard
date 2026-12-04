@@ -55,7 +55,7 @@
 	import Chip from './Chip.svelte';
 	import BannerRecord from './BannerRecord.svelte';
 	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
-	import type { BannerAnatomy, BannerGlyph } from '$lib/view-models/banner-anatomy';
+	import type { BannerAnatomy, BannerFact, BannerGlyph } from '$lib/view-models/banner-anatomy';
 
 	interface Props {
 		/** the banner's condition: false collapses it out (300 ms) instead of unmounting in one frame */
@@ -192,6 +192,8 @@
 	/* v2: a designed record replaces the legacy rows/body (?details=a|b picks the take) */
 	const record = $derived(anat && shown.record && ((shown.record.checks?.length ?? 0) + (shown.record.facts?.length ?? 0) > 0) ? shown.record : undefined);
 	const recordVariant = $derived.by<'a' | 'b'>(() => { try { return page.url.searchParams.get('details') === 'b' ? 'b' : 'a'; } catch { return 'a'; } });
+	/* a fact the phone's row drops: a long check name (it lives in Details there) or a fact marked phone-off */
+	const phoneOff = (f: BannerFact) => !!f.phoneOff || (f.label === 'Check' && hasDetails && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24));
 	const hasDetails = $derived(!!record || rows.length > 0 || !!detailsBody || (!!anat && ((!!shown.line && !lineRepeats) || !!shown.body)));
 	const hasTag = $derived(rows.some((r) => r.tag));
 	const plain = (a?: Act): Act | undefined => (a && v2 && a.after ? { ...a, after: false } : a); /* v2 (AD r2 D9): the primary is always last */ // icons only where one genuinely fits: the caller decides (Roll back, Approve, Retry, Copy); links keep their trailing chevron
@@ -252,7 +254,7 @@
 						{#if facts.length > 0}
 							<dl class="bn-facts" data-banner-facts>
 								{#each facts as f (f.label)}
-									<div class="bn-fact" class:bn-fact--phone-off={f.phoneOff || (f.label === 'Check' && hasDetails && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24))} title={f.more ? f.label : undefined}>
+									<div class="bn-fact" class:bn-fact--phone-off={phoneOff(f)} title={f.more ? f.label : undefined}>
 										<dt class="sr-only">{f.label}</dt>
 										<dd class="bn-fv" class:bn-fv--wrap={f.values.some((v) => v.as === 'people') || f.values.filter((v) => v.as === 'env').length > 1}>
 											{#each f.values as v, vi (vi)}
@@ -303,7 +305,7 @@
 					</div>
 					{#if hasDetails}
 						<div class="bn-panel" id={panelId} hidden={!detailsOpen} data-banner-panel>
-							{#if record}<BannerRecord {record} variant={recordVariant} named={facts.flatMap((f) => f.values.map((v) => (v.as === 'chip' || v.as === 'text' ? v.text : '')))} />{:else}
+							{#if record}<BannerRecord {record} variant={recordVariant} named={facts.flatMap((f) => f.values.map((v) => (v.as === 'chip' || v.as === 'text' ? v.text : '')))} phoneHidden={facts.filter(phoneOff).flatMap((f) => f.values.map((v) => (v.as === 'chip' || v.as === 'text' ? v.text : '')))} />{:else}
 							{#if rows.length > 0}
 								<ul class="bn-rows t-body" class:bn-rows--tag={hasTag}>
 									{#each rows as r (r.key)}
