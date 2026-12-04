@@ -111,7 +111,8 @@ function sectionRollup(ps: PChange[], scope: string): Rollup {
 	const last = parts.length - 1;
 	const withUnit = (t: string) => t.replace(/^(\d+) (?=(failing|failed|waiting|moving)$)/, (_m, n) => `${n} ${n === '1' ? 'change' : 'changes'} `);
 	if (last >= 0) { const x = parts[last]; parts[last] = typeof x === 'string' ? withUnit(x) : { ...x, text: withUnit(x.text) }; }
-	return [...parts, scope];
+	/* the scope count ("11 repos") folds away on a phone so the rollup stays one line beside the title */
+	return [...parts, { text: scope, fold: true }];
 }
 const plural = (n: number, w: string, many = w + 's') => `${n} ${n === 1 ? w : many}`;
 

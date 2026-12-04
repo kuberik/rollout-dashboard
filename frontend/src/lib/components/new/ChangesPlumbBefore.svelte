@@ -18,6 +18,8 @@
 	import { goto } from '$app/navigation';
 	import Card from '$lib/components/Card.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
+	import ChangeRow from './identity/ChangeRow.svelte';
+	import { changeRef, repoName } from './identity/identity';
 	import { toneInk } from '$lib/view-models/state-tone';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
@@ -60,7 +62,7 @@
 	/* an idle service (nothing moving at its stop, not done) only falls back to 'checking': it reads "In <tier>", never "Checking" (spreadOf agrees) */
 	const svcWord = (x: Svc) => (x.idle && x.state === 'checking' ? `In ${x.tier}` : serviceWord(x));
 	const svcInk = (x: Svc) => (x.idle && x.state === 'checking' ? 'text-fg-muted' : x.state === 'failed' && x.recovered ? 'text-fg-muted' : x.done || x.state === 'landed' ? 'text-fg-muted' : toneInk(x.state));
-	const svcMark = (x: Svc) => (x.done || x.state === 'landed' || (x.idle && x.state === 'checking') ? { state: 'newest' as const } : mark(x.state, x.tier, !!x.recovered));
+	const svcMark = (x: Svc) => (x.done || x.state === 'landed' || (x.idle && x.state === 'checking') ? { state: 'newest' as const } : markOf(x.state, x.tier, !!x.recovered));
 	const sage = (t: number | null) => (t ? ago(new Date(t).toISOString()) : '');
 
 	const word = (r: PlumbRow): [string, string] => {
@@ -73,9 +75,37 @@
 		return [w ?? 'In ' + r.col, toneInk(r.state)];
 	};
 	/* ship-feeds: healthy is the done dot, never the checking clock it used to fall through to */
-	const mark = (state: string, col?: string, recovered = false): { state: 'failed' | 'held' | 'deploying' | 'checking' | 'approval' | 'none' | 'newest'; tone?: 'held' | 'neutral'; recovered?: boolean } =>
+	const markOf = (state: string, col?: string, recovered = false): { state: 'failed' | 'held' | 'deploying' | 'checking' | 'approval' | 'none' | 'newest'; tone?: 'held' | 'neutral'; recovered?: boolean } =>
 		col === 'merged' && state !== 'failed' ? { state: 'none' } : state === 'healthy' ? { state: 'newest' } : state === 'failed' ? { state: 'failed', recovered } : state === 'approval-yours' ? { state: 'approval', tone: 'held' } : state === 'approval' ? { state: 'approval', tone: 'neutral' } : { state: (['failed', 'held', 'deploying', 'checking'].includes(state) ? state : 'checking') as 'failed' };
 </script>
+
+{#snippet prow(it: PlumbRow)}
+	{@const w = word(it)}
+	{@const sv = it.services}
+	<ChangeRow app={it.app ?? repoName(it.repo)} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={null}
+		word={w[0]} wordClass={w[1]} age={it.age} ageTitle="at this stop" class="plb-row" attrs={{ 'data-state': it.state, 'data-key': it.key }}>
+		{#snippet mark()}<StatusMark {...markOf(it.state, it.col, !!it.recovered)} />{/snippet}
+		{#snippet tail()}{#if it.noReleases}<span class="plb-norel" data-no-releases>{it.noReleases.toLowerCase()}</span>{/if}{#if sv}<span><button type="button" class="plb-svcs-n" data-services-count aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>{sv.length} services<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button></span>{/if}{/snippet}
+	</ChangeRow>
+	{#if sv && opened[it.key]}
+		<li class="plb-svcs-li">
+		<ul class="plb-svcs" id="svcs-{it.key}" data-services={it.key}>
+			{#each servicesByUrgency(sv) as x (x.app)}
+				<li class="plb-svc" data-service={x.app}>
+					<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
+					<AppGlyph name={x.app} size={20} />
+					<span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' \u00b7 '}{sage(x.since)}</span>{/if}</span>
+					<span class="plb-svc-word t-ui-sm {svcInk(x)}">{svcWord(x)}</span>
+				</li>
+			{/each}
+		</ul>
+		</li>
+	{/if}
+{/snippet}
+
+{#snippet lrow(l: { key: string; repo: string; ref: string; title: string; href: string; age: string; app?: string; prNumber?: number | null; refHref?: string | null })}
+	<ChangeRow app={l.app ?? repoName(l.repo)} title={l.title} href={l.href} ref={changeRef({ prNumber: l.prNumber ?? null, prHref: l.refHref ?? null, commitHref: l.refHref ?? null, ref: l.ref, repo: l.repo })} author={null} age={l.age} class="plb-l" />
+{/snippet}
 
 <div class="plb-all" data-plumb>
 	{#if all.chips.length > 1}
@@ -94,7 +124,7 @@
 					</div>
 				{/if}
 				<div class="plb-cq">
-					<ol class="plb-route">
+					<ol class="plb-route change-rows">
 						{#each P.stops as s (s.col)}
 							<li class="plb-stop" class:empty={!s.rows.length} data-stop={s.col}>
 								<div class="plb-head">
@@ -106,30 +136,7 @@
 										<span class="t-ui-sm text-fg-subtle">{s.col === 'merged' ? 'released' : s.col}</span>
 									{/if}
 								</div>
-								{#each s.rows as it (it.key)}
-									{@const w = word(it)}
-									{@const sv = it.services}
-									<div class="plb-row tap-zone" data-state={it.state} data-key={it.key}>
-										<span class="plb-mark"><StatusMark {...mark(it.state, it.col, !!it.recovered)} /></span>
-										<span class="plb-glyph"><AppGlyph name={it.repo} size={20} /></span>
-										<a href={it.href} class="plb-title tap-link t-ui text-fg">{it.title}</a>
-										<span class="plb-word"><span class="t-ui-sm {w[1]}">{w[0]}</span></span>
-										<span class="plb-sub t-meta text-fg-subtle"><span class="text-fg-muted">{it.repo}</span> <span class="t-code-sm">{it.ref}</span>{#if it.worst}<span class="plb-worst" data-worst>{' · '}{it.worst}</span>{/if}{#if it.noReleases}<span class="plb-norel" data-no-releases>{' · '}{it.noReleases.toLowerCase()}</span>{/if}{#if sv}{' · '}<button type="button" class="plb-svcs-n tap-link" data-services-count aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>{sv.length} services<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}</span>
-										<span class="plb-age t-meta tabular-nums text-fg-subtle" title="at this stop">{it.age}</span>
-									</div>
-									{#if sv && opened[it.key]}
-										<ul class="plb-svcs" id="svcs-{it.key}" data-services={it.key}>
-											{#each servicesByUrgency(sv) as x (x.app)}
-												<li class="plb-svc" data-service={x.app}>
-													<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
-													<AppGlyph name={x.app} size={20} />
-													<span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' · '}{sage(x.since)}</span>{/if}</span>
-													<span class="plb-svc-word t-ui-sm {svcInk(x)}">{svcWord(x)}</span>
-												</li>
-											{/each}
-										</ul>
-									{/if}
-								{/each}
+								<ul class="plb-rows">{#each s.rows as it (it.key)}{@render prow(it)}{/each}</ul>
 							</li>
 						{/each}
 					</ol>
@@ -140,15 +147,8 @@
 			<Card icon={CheckOutline} title="Landed" padded={false}>
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{P.landed.length} {P.landed.length === 1 ? 'change' : 'changes'}</span>{/snippet}
 				{#if P.landed.length}
-					<ul class="plb-landed">
-						{#each P.landed as l (l.key)}
-							<li class="plb-l tap-zone">
-								<AppGlyph name={l.repo} size={20} />
-								<a href={l.href} class="tap-link t-ui text-fg">{l.title}</a>
-								<span class="plb-l-sub t-meta text-fg-subtle"><span class="text-fg-muted">{l.repo}</span> <span class="t-code-sm">{l.ref}</span></span>
-								<span class="plb-l-age t-meta tabular-nums text-fg-subtle">{l.age}</span>
-							</li>
-						{/each}
+					<ul class="plb-landed change-rows">
+						{#each P.landed as l (l.key)}{@render lrow(l)}{/each}
 					</ul>
 				{:else}
 					<p class="t-meta px-4 py-4 text-fg-subtle">Nothing has landed{filtered ? ' in this selection' : ''} yet.</p>
@@ -171,23 +171,21 @@
 	.plb-cq { container-type: inline-size; min-width: 0; }
 	.plb-route { list-style: none; margin: 0; padding: 4px 0 8px; position: relative; }
 	.plb-route::before { content: ''; position: absolute; left: 23.5px; top: 26px; bottom: 30px; width: 1px; background: var(--k-line); }
-	.plb-stop + .plb-stop { margin-top: 4px; }
-	.plb-head { position: relative; display: flex; align-items: baseline; gap: 8px; min-height: 40px; padding: 12px 16px 4px 44px; }
+	.plb-stop + .plb-stop .plb-head { margin-top: 4px; }
+	.plb-head { grid-column: 1 / -1; position: relative; display: flex; align-items: baseline; gap: 8px; min-height: 40px; padding: 12px 16px 4px 44px; }
 	.plb-node { position: absolute; left: 20px; top: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--k-fg-muted); box-shadow: 0 0 0 4px var(--k-surface); }
 	.plb-stop.empty .plb-head { min-height: 24px; padding-top: 4px; padding-bottom: 0; }
 	.plb-stop.empty .plb-node { top: 10px; background: var(--k-surface); box-shadow: inset 0 0 0 1.5px var(--k-fg-disabled), 0 0 0 4px var(--k-surface); }
-	/* r5 changes (scan): two tracks per row. Left: title over repo #ref. Right: the state word over its age, both right-aligned on the card's
-	   edge, so every row's answer sits on ONE x (it used to float mid-row, 300-1100px from the title at 1440-2560). */
-	.plb-row { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 8px 16px 8px 44px; min-height: 56px; }
-	.plb-row:hover { background: var(--k-hover); }
+	/* identity: the stops and their lists are transparent to the route's ONE grid (change-rows, 36px first track for the line and its
+	   nodes); a stop head and an opened fold span the whole row. Same as ChangesPlumb. */
+	.plb-route.change-rows { grid-template-columns: 36px 20px minmax(0, 1fr) max-content 16px max-content max-content 8px; }
+	.plb-stop, .plb-rows { display: contents; }
+	.plb-svcs-li { grid-column: 1 / -1; list-style: none; }
+	.plb-route :global(.plb-row) { border-top: 0; }
 	.plb-mark { display: inline-flex; }
-	.plb-row > .plb-mark, .plb-glyph { grid-row: 1 / span 2; display: inline-flex; }
-	.plb-title { grid-column: 3; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
-	.plb-sub { grid-column: 3; grid-row: 2; line-height: 16px; min-width: 0; overflow-wrap: anywhere; }
-	.plb-word { grid-column: 4; grid-row: 1; justify-self: end; display: inline-flex; white-space: nowrap; }
-	.plb-age { grid-column: 4; grid-row: 2; justify-self: end; line-height: 16px; }
 	.plb-svcs-n { white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; position: relative; z-index: 2; color: var(--k-fg-muted); }
 	.plb-svcs-n:hover { color: var(--k-fg); }
+	.plb-svcs-n { margin-inline: 2px; }
 	.plb-svcs-n:focus-visible { outline: 2px solid var(--k-active); outline-offset: 1px; border-radius: 4px; }
 	.plb-svcs-n :global(.plb-chev) { transition: transform 120ms ease; }
 	.plb-svcs-n[aria-expanded='true'] :global(.plb-chev) { transform: rotate(180deg); }
@@ -197,23 +195,14 @@
 	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
 	.plb-svc-word { justify-self: end; white-space: nowrap; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
-	.plb-landed { list-style: none; margin: 0; padding: 4px 0; }
-	.plb-l { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 8px 16px; min-height: 56px; }
-	.plb-l:hover { background: var(--k-hover); }
-	.plb-l > :global(.app-glyph) { grid-row: 1 / span 2; }
-	.plb-l > a { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
-	.plb-l-sub { grid-column: 2; grid-row: 2; overflow-wrap: anywhere; }
-	.plb-l-age { grid-column: 3; grid-row: 1 / span 2; text-align: right; }
+	.plb-landed { padding: 4px 0; }
 	@container (max-width: 560px) {
 		.plb-route::before { left: 19.5px; }
 		.plb-node { left: 16px; }
 		.plb-head { padding-left: 36px; padding-right: 12px; }
-		.plb-row { grid-template-columns: 16px minmax(0, 1fr) auto; padding: 10px 12px 10px 36px; row-gap: 4px; }
-		.plb-glyph { display: none !important; }
-		.plb-row > .plb-mark { grid-row: 1; align-self: start; padding-top: 2px; }
-		.plb-title, .plb-sub { grid-column: 2; }
-		.plb-word { grid-column: 3; grid-row: 1; align-self: start; }
-		.plb-age { grid-column: 3; grid-row: 2; }
+		/* phone: the word goes (the mark carries the state), the title gets the room */
+		.plb-route.change-rows { grid-template-columns: 28px 20px minmax(0, 1fr) 0 16px 0 max-content 8px; }
+		.plb-route :global(.crow-word) { display: none; }
 		.plb-svcs-n { min-height: 44px; margin: -14px 0; }
 		.plb-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr); row-gap: 0; min-height: 44px; }
 		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }

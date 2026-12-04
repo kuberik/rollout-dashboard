@@ -18,7 +18,7 @@ export const LANDED_CAP = 6;
 
 export type AuthorKeep = (c: { repo: string; ref: string; title: string; author: string }) => boolean;
 /** the author of a row: `mine` for the viewer's own change; `person`/`src` the display name and picture (also for the viewer: the page decides to draw it) */
-export type Who = { author: string; mine: boolean; person: string | null; src: string | null };
+export type Who = { author: string; mine: boolean; person: string | null; src: string | null; /** the GitHub login (ChangeIdentity looks the avatar up by it) */ login: string | null };
 export type ScopeRow = PlumbRow & Who;
 export type ScopeLanded = PlumbLanded & Who;
 export type ScopeStop = { col: string; rows: ScopeRow[] };
@@ -29,7 +29,7 @@ const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
 const whoOf = (login: string | null | undefined): Who => {
 	const mine = isViewer(login);
 	const person = personName(login) ?? (mine ? login ?? null : null);
-	return { author: mine ? 'me' : person ?? '', mine, person, src: person ? avatarSrc(login) ?? null : null };
+	return { author: mine ? 'me' : person ?? '', mine, person, src: person ? avatarSrc(login) ?? null : null, login: login ?? null };
 };
 
 /** legacy ?scope= links: mine -> author=me, team|all -> nothing; the scope param is always dropped. null = nothing to change */

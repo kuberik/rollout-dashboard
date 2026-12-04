@@ -86,7 +86,9 @@
 					{@const last = i === rollup.length - 1}
 					{@const text = typeof part === 'string' ? part : part.text}
 					{@const ink = typeof part === 'string' ? undefined : part.ink}
-					<span class="whitespace-nowrap {!last && foldsOnPhone(part) ? 'hidden sm:block' : ''} {ink ? `font-medium ${hueInk(ink)}` : ''}">{text}</span>
+					{@const fold = (!last || (film && typeof part !== 'string' && part.fold === true)) && foldsOnPhone(part)}
+					<!-- film: an adverse part keeps its weight but no hue (FILM-BAR §5a, no coloured text); an explicit fold may drop the last part too -->
+					<span class="whitespace-nowrap {fold ? 'hidden sm:block' : ''} {ink ? `font-medium ${film ? 'text-fg' : hueInk(ink)}` : ''}">{text}</span>
 				{/each}
 			</div>
 		</div>

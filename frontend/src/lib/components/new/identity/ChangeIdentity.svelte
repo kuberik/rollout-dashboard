@@ -59,7 +59,7 @@
 		{#if lead}{@render lead()}{/if}
 		{#if app}<span class="cid-item cid-app" data-meta-app>{app}</span>{/if}
 		{#if ref}<span class="cid-item" data-meta-ref={ref.kind}>{#if ref.href}<a href={ref.href} target="_blank" rel="noopener noreferrer" class="cid-ref" class:cid-sha={ref.kind === 'sha'} title={ref.kind === 'pr' ? `Pull request ${ref.label} on GitHub` : `Commit ${ref.label} on GitHub`}>{ref.label}</a>{:else}<span class="cid-ref" class:cid-sha={ref.kind === 'sha'}>{ref.label}</span>{/if}</span>{/if}
-		{#if who && author}<span class="cid-item" data-meta-author={author}><span class="cid-who"><Avatar name={who} src={avatarSrc(author)} size={16} /><span class="cid-who-n">{who}</span></span></span>{/if}
+		{#if who && author}<span class="cid-item" data-meta-author={author}><span class="cid-who" title={who}><Avatar name={who} src={avatarSrc(author)} size={16} /><span class="cid-who-n">{who}</span></span></span>{/if}
 		{#if tail}{@render tail()}{/if}
 	</span>
 {/snippet}
@@ -92,5 +92,7 @@
 	.cid-sha { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
 	.cid-who { display: inline-flex; align-items: center; gap: 6px; color: var(--k-fg-muted); }
 	.cid-who-n { white-space: nowrap; }
+	/* phone: the avatar carries the author (name in its title); the name would be clipped by the row's time column */
+	@media (max-width: 639px) { .cid-l-stack .cid-who-n { display: none; } }
 	.cid-meta :global(a:focus-visible) { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; border-radius: 4px; }
 </style>
