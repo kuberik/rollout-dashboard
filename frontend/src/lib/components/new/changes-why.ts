@@ -48,7 +48,7 @@ export type WhyCounts = {
 	rest: number;
 	stopped: number; failing: number; held: number; waiting: number; /** r4: the asks Home carries apart from "in flight" */ toApprove: number };
 /** r5 (AD r4 D3): the team's stopped changes that share one where-and-why (stop, word, cause) are drawn under that line ONCE */
-export type WhyGroup = { key: string; col: string; mark: WhyMark; recovered: boolean; word: string; cause: string | null; rows: WhyRow[]; /** r6: rows of this group past the cap, counted on its line */ hidden: number };
+export type WhyGroup = { key: string; col: string; mark: WhyMark; recovered: boolean; word: string; cause: string | null; rows: WhyRow[]; /** r6: rows of this group past the cap, counted on its line */ hidden: number; /** R6-P1: those rows themselves; the line owns them, a toggle on the line lists them */ extra: WhyRow[] };
 export type ChangesWhy = {
 	mine: { stops: WhyStop[]; counts: WhyCounts; /** r4: the stopped and moving ones, listed in full (stop order, worst first) */ live: WhyRow[]; /** r4: the resting ones, counted on the stop line, listed behind one fold */ rest: WhyRow[] };
 	landed: PlumbLanded[];
@@ -182,7 +182,8 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 			.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), person: personName(p.c.author ?? p.c.person) }))
 			.sort((a, b) => b.at - a.at);
 		const teamGroups = capped(groupsOf(stopped), TEAM_STOPPED_CAP);
-		const teamShown = new Set(teamGroups.flatMap((g) => g.rows));
+		/* R6-P1: every stopped change is owned by its line (listed or behind that line's toggle); "more in flight" is only what sits under no line */
+		const teamShown = new Set(teamGroups.flatMap((g) => [...g.rows, ...g.extra]));
 		const mineStops = stopsOf(mineRows);
 		/* plumbOf stamps `at` only on the calendar day's landings; the rest get their own clock back from the change, then newest first */
 		const landedAt = new Map(mineP.filter((p) => p.state === 'landed').map((p) => [`${p.c.repo} ${p.ref}`, Date.parse(sinceOf(p))]));
@@ -217,19 +218,20 @@ export function groupsOf(rows: WhyRow[]): WhyGroup[] {
 		const key = `${r.col}|${r.mark}|${r.recovered}|${r.word}|${r.cause ?? ''}`;
 		const g = out.find((x) => x.key === key);
 		if (g) g.rows.push(r);
-		else out.push({ key, col: r.col, mark: r.mark, recovered: r.recovered, word: r.word, cause: r.cause, rows: [r], hidden: 0 });
+		else out.push({ key, col: r.col, mark: r.mark, recovered: r.recovered, word: r.word, cause: r.cause, rows: [r], hidden: 0, extra: [] });
 	}
 	return out;
 }
 /** keep the first `cap` titles across the groups (worst first); a group past the cap keeps its line and counts what it no longer lists */
 function capped(groups: WhyGroup[], cap: number): WhyGroup[] {
 	let left = cap;
-	return groups.map((g) => { const n = Math.max(0, Math.min(left, g.rows.length)); left -= n; return { ...g, rows: g.rows.slice(0, n), hidden: g.rows.length - n }; });
+	return groups.map((g) => { const n = Math.max(0, Math.min(left, g.rows.length)); left -= n; return { ...g, rows: g.rows.slice(0, n), hidden: g.rows.length - n, extra: g.rows.slice(n) }; });
 }
 
 /** the card rollup: how many are in flight, then the stopped ones by their word (neutral ink, FILM-BAR §5a); "10 in flight · 1 failing · 2 held" */
-export function whyRollup(c: WhyCounts): string {
+export function whyRollup(c: WhyCounts, detail = true): string {
 	const parts = [`${c.flying} in flight`];
+	if (!detail) return parts.join(' · ');
 	if (c.failing) parts.push(`${c.failing} ${STATE_WORD.failed.toLowerCase()}`);
 	if (c.waiting) parts.push(`${c.waiting} ${STATE_WORD.approval.toLowerCase()}`);
 	if (c.held) parts.push(`${c.held} ${STATE_WORD.held.toLowerCase()}`);

@@ -72,6 +72,21 @@ for (const withStress of [false, true])
 		expect(f.changesN).toBe(f.homeN);
 		if (withStress) for (const app of ['search-indexer', 'catalog-sync', 'payments-gateway']) expect(f.changes.has(app)).toBe(true);
 	}, 240_000);
+/* R6-P1: every Team line owns its titles; lines + "more in flight" + "at rest" add up to the rollup's total, no title twice */
+for (const withStress of [false, true])
+	it(`${withStress ? 'stress' : 'demo'}: Team lines + more in flight + at rest = every team change, no title listed twice`, () => {
+		serve(withStress);
+		const T = changesWhy('incident').team;
+		const owned = T.groups.flatMap((g) => [...g.rows, ...g.extra]);
+		const lineN = T.groups.reduce((n, g) => n + g.rows.length + g.hidden, 0);
+		expect(lineN).toBe(owned.length);
+		const keys = [...owned, ...T.more, ...T.rest].map((r) => r.key);
+		expect(new Set(keys).size).toBe(keys.length);
+		expect(lineN + T.more.length + T.rest.length).toBe(T.all.length);
+		expect(T.counts.flying + T.counts.rest).toBe(T.all.filter((r) => !r.ask).length);
+		/* "more in flight" holds only changes under no line: none is stopped */
+		for (const r of T.more) expect(['failed', 'held', 'approval', 'approval-yours']).not.toContain(r.state);
+	}, 240_000);
 it('stress: install(false) takes out only the stress repos; the other fixtures keep their changes', () => {
 	serve(true);
 	stress(false);

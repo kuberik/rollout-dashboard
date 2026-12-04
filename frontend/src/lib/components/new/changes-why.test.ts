@@ -43,8 +43,10 @@ for (const hs of ['incident', 'calm'] as const) {
 		const shown = W.team.groups.flatMap((g) => g.rows);
 		expect(shown.length).toBe(Math.min(TEAM_STOPPED_CAP, W.team.stopped.length));
 		expect(shown.length + W.team.groups.reduce((n, g) => n + g.hidden, 0)).toBe(W.team.stopped.length);
-		expect(W.team.more.length + shown.length + W.team.rest.length).toBe(W.team.all.length);
-		for (const r of shown) expect([...W.team.more, ...W.team.rest].includes(r)).toBe(false);
+		const owned = W.team.groups.flatMap((g) => [...g.rows, ...g.extra]);
+		expect(owned.length).toBe(W.team.stopped.length);
+		expect(W.team.more.length + owned.length + W.team.rest.length).toBe(W.team.all.length);
+		for (const r of owned) expect([...W.team.more, ...W.team.rest].includes(r)).toBe(false);
 		expect(W.team.rest.every((r) => r.rest)).toBe(true);
 		expect(W.team.rest.length).toBe(W.team.counts.rest);
 		expect(new Set(W.team.groups.map((g) => g.key)).size).toBe(W.team.groups.length);
@@ -79,6 +81,7 @@ it('a hold names its cause as "by X", several rules as the first +N', () => {
 });
 it('the rollup is neutral words from the table', () => {
 	expect(whyRollup({ flying: 10, rest: 2, stopped: 3, failing: 1, held: 2, waiting: 0, toApprove: 0 })).toBe('10 in flight · 1 failing · 2 held');
+	expect(whyRollup({ flying: 10, rest: 2, stopped: 3, failing: 1, held: 2, waiting: 0, toApprove: 0 }, false)).toBe('10 in flight');
 	expect(whyRollup({ flying: 3, rest: 0, stopped: 0, failing: 0, held: 0, waiting: 0, toApprove: 0 })).toBe('3 in flight');
 	expect(whyRollup({ flying: 4, rest: 6, stopped: 1, failing: 0, held: 0, waiting: 0, toApprove: 1 })).toBe('4 in flight · 1 to approve');
 });

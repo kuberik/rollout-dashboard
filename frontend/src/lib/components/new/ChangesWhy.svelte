@@ -69,6 +69,8 @@
 	const saysOf = (r: WhyRow): string[] => [...(r.cause ? r.cause.split(' · ') : []), ...(r.worst && !MOVING.has(r.mark) ? [r.worst] : []), ...(r.noReleases ? [r.noReleases.toLowerCase()] : [])];
 	/* the resting fold opens itself when ?open= names a change in it */
 	let restOpen = $state(false);
+	/* R6-P2: a Team line with titles behind it is a button that lists them */
+	let gopen = $state<Record<string, boolean>>({});
 	$effect.pre(() => {
 		const o = page.url.searchParams.get('open');
 		if (o && W.mine.rest.some((r) => r.key === o || `${r.repo} ${r.ref}` === o)) restOpen = true;
@@ -81,18 +83,18 @@
      why when the change is stopped (Word · cause). The where-and-why runs on after the title and wraps under it as one unit when the card is
      narrow; a cause part carries its own leading dot, so a line never ends on " · " (AD r4 P2). Moving rows carry the mark alone, as on Home.
      No age on an in-flight row (the film's rows carry none); it rides in the title tooltip with repo #ref and the author. -->
-{#snippet why(r: { col: string; mark: WhyRow['mark']; recovered: boolean; word: string; noReleases?: string | null }, parts: string[], tail?: Snippet)}
+{#snippet why(r: { col: string; mark: WhyRow['mark']; recovered: boolean; word: string; noReleases?: string | null }, parts: string[], tail?: Snippet, bare?: boolean)}
 	<span class="cw-why" data-why-word={r.word} data-why-cause={parts.join(' · ')}>
-		<span class="cw-head">{@render tag(r.col)}<FilmMark mark={r.mark} recovered={r.recovered} label={r.word || (r.noReleases ?? 'Deployed')} />{#if r.word && !MOVING.has(r.mark)}<span class="cw-word">{r.word}</span>{/if}</span>{#if parts.length}{' '}<span class="cw-causes">{#each parts as c, i (i)}{i ? ' ' : ''}<span class="cw-part">{#if (r.word && !MOVING.has(r.mark)) || i}<span class="cw-dot" aria-hidden="true">·</span>{/if}{c}</span>{/each}</span>{/if}{#if tail}{' '}{@render tail()}{/if}
+		<span class="cw-head">{#if !bare}{@render tag(r.col)}{/if}<FilmMark mark={r.mark} recovered={r.recovered} label={r.word || (r.noReleases ?? 'Deployed')} />{#if r.word && !MOVING.has(r.mark)}<span class="cw-word">{r.word}</span>{/if}</span>{#if parts.length}{' '}<span class="cw-causes">{#each parts as c, i (i)}{i ? ' ' : ''}<span class="cw-part">{#if (r.word && !MOVING.has(r.mark)) || i}<span class="cw-dot" aria-hidden="true">·</span>{/if}{c}</span>{/each}</span>{/if}{#if tail}{' '}{@render tail()}{/if}
 	</span>
 {/snippet}
-{#snippet line(r: WhyRow, folds: boolean)}
+{#snippet line(r: WhyRow, folds: boolean, bare?: boolean)}
 	<li class="cw-row tap-zone" data-state={r.state} data-key={r.key} data-why-row>
 		<span class="cw-glyph"><AppGlyph name={r.app} size={20} /></span>
 		<span class="cw-flow">
 			<span class="cw-lead"><a href={r.href} class="tap-link cw-title" title={tipOf(r)}>{r.title}</a>{#if r.person && r.ask}<span class="cw-person" data-ask-person>{r.person}</span>{/if}</span>
 			{#snippet svcs()}{#if folds && r.services}<button type="button" class="cw-svcs-n" data-services-count aria-expanded={!!opened[r.key]} aria-controls="svcs-{r.key}" onclick={() => (opened[r.key] = !opened[r.key])}>{r.services.length} services<ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}{/snippet}
-			{@render why(r, saysOf(r), svcs)}
+			{@render why(r, bare ? [] : saysOf(r), svcs, bare)}
 		</span>
 	</li>
 	{#if folds && r.services && opened[r.key]}
@@ -175,15 +177,19 @@
 			{#if W.team.all.length}
 				<section id="team" data-section="team" data-group="Team">
 					<Card icon={UsersGroupOutline} title="Team" padded={false}>
-						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-team-rollup>{whyRollup(W.team.counts)}</span>{/snippet}
+						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-team-rollup>{whyRollup(W.team.counts, false)}</span>{/snippet}
 						<div class="cw-cq">
 							{#if W.team.groups.length}
 								<!-- r6 (AD r5 D1/D4/P1): every stopped team change sits under its where-and-why line, said once; each change is one 48px
 								     title row (the page's one row drawing); past the cap a line counts what it no longer lists -->
 								<ul class="cw-rows" data-team-stopped>
 									{#each W.team.groups as g (g.key)}
-										<li class="cw-ghead" data-team-group={g.key}>{@render why(g, g.cause ? g.cause.split(' · ') : [])}<!-- a line with no titles under it is one change unless it counts more (its titles are in the in-flight fold) -->{#if g.hidden && (g.rows.length || g.hidden > 1)}<span class="cw-gn" data-group-hidden>{g.rows.length ? `${g.hidden} more` : `${g.hidden} changes`}</span>{/if}</li>
-										{#each g.rows as r (r.key)}
+										{#if g.hidden}
+											<li class="cw-ghead cw-ghead--btn" data-team-group={g.key}><button type="button" class="cw-ghead-btn" data-group-hidden aria-expanded={!!gopen[g.key]} aria-label={g.hidden === 1 && !g.rows.length ? 'Show 1 change' : null} onclick={() => (gopen[g.key] = !gopen[g.key])}>{@render why(g, g.cause ? g.cause.split(' · ') : [])}<span class="cw-gn">{g.rows.length ? `${g.hidden} more` : g.hidden === 1 ? '' : `${g.hidden} changes`}<ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" /></span></button></li>
+										{:else}
+											<li class="cw-ghead" data-team-group={g.key}>{@render why(g, g.cause ? g.cause.split(' · ') : [])}</li>
+										{/if}
+										{#each gopen[g.key] ? [...g.rows, ...g.extra] : g.rows as r (r.key)}
 											<li class="cw-row tap-zone" data-state={r.state} data-key={r.key} data-why-row>
 												<span class="cw-glyph"><AppGlyph name={r.app} size={20} /></span>
 												<span class="cw-flow"><span class="cw-lead"><a href={r.href} class="tap-link cw-title" title={tipOf(r)}>{r.title}</a></span></span>
@@ -198,13 +204,13 @@
 							{#if W.team.more.length}
 								<details class="cw-fold" data-team-more>
 									<summary class="cw-fold-sum"><ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" />{W.team.more.length} more in flight</summary>
-									<ul class="cw-rows">{#each W.team.more as r (r.key)}{@render line(r, false)}{/each}</ul>
+									<ul class="cw-rows">{#each W.team.more as r (r.key)}{@render line(r, false, true)}{/each}</ul>
 								</details>
 							{/if}
 							{#if W.team.rest.length}
 								<details class="cw-fold" data-team-rest>
 									<summary class="cw-fold-sum"><ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" />{W.team.rest.length} at rest</summary>
-									<ul class="cw-rows">{#each W.team.rest as r (r.key)}{@render line(r, false)}{/each}</ul>
+									<ul class="cw-rows">{#each W.team.rest as r (r.key)}{@render line(r, false, true)}{/each}</ul>
 								</details>
 							{/if}
 						</div>
@@ -274,6 +280,12 @@
 	.cw-age { justify-self: end; font-size: 12px; line-height: 20px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	/* the Team digest: one where-and-why line, then the changes it stops, each the page's one 48px row */
 	.cw-ghead { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 16px; border-top: 1px solid var(--k-line-subtle); }
+	.cw-ghead--btn { padding: 0; }
+	.cw-ghead-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 16px; text-align: left; cursor: pointer; }
+	.cw-ghead-btn:hover { background: var(--k-hover); }
+	.cw-ghead-btn:hover .cw-gn { color: var(--k-fg); }
+	.cw-gn { display: inline-flex; align-items: center; gap: 2px; }
+	.cw-ghead-btn[aria-expanded='true'] :global(.cw-chev) { transform: rotate(180deg); }
 	.cw-gn { margin-left: auto; white-space: nowrap; font-size: 12px; font-weight: 500; line-height: 20px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.cw-svcs-n { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: 12px; line-height: 20px; vertical-align: top; color: var(--k-fg-muted); }
 	.cw-svcs-n:hover { color: var(--k-fg); }
