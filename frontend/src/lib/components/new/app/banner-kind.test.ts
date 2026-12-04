@@ -46,7 +46,7 @@ describe('held banner kinds (banner v2)', () => {
 			{ kind: 'window', window: 'Business hours', opens: 'Mon 08:00 UTC', tiers: ['prod'] },
 			{ kind: 'check', check: 'business-hours', tiers: ['staging'] }
 		]);
-		expect(a.title).toBe('Waiting for the deploy window');
+		expect(a.title).toBe('Deploy window closed');
 		expect(a.facts.some((f) => f.more)).toBe(false);
 		expect(a.facts.find((f) => f.label === 'Where')?.values.length).toBe(2);
 		/* a different check stays a second kind */

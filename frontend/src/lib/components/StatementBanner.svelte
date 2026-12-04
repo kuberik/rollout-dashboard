@@ -27,6 +27,7 @@
 	 */
 	import AlertPanel from './AlertPanel.svelte';
 	import ActRow, { type Act } from './ActRow.svelte';
+	import { page } from '$app/state';
 	import Chip from './Chip.svelte';
 	import FailedCheckLine from './FailedCheckLine.svelte';
 	import { splitOpensClause } from '$lib/view-models/window-words';
@@ -157,8 +158,17 @@
 	const acts = $derived<Act[]>(severity === 'failed' && !primary && !secondary.length && openHref ? [{ label: 'Open rollout', href: openHref, after: true, key: 'open-rollout' }] : secondary);
 	/* at most two visible buttons (the banner rule): the primary and one more; the rest go in "⋯" at every width */
 	/* DOM order = visual order (Tab meets the primary last, as the eye does): no `after` reordering inside a banner */
-	const visibleActs = $derived(acts.slice(0, primary ? 1 : 2).map((a) => (a.after && !a.quiet ? { ...a, after: false } : a)));
-	const moreActs = $derived(acts.slice(primary ? 1 : 2));
+	/* banner v2 (film density): ONE visible action, the rest in "⋯" */
+	const v2 = $derived.by(() => {
+		try {
+			return !!anatomy && page.url.searchParams.get('banner') === 'v2';
+		} catch {
+			return false;
+		}
+	});
+	const shown = $derived(v2 ? (primary ? 0 : 1) : primary ? 1 : 2);
+	const visibleActs = $derived(acts.slice(0, shown).map((a) => (a.after && !a.quiet ? { ...a, after: false } : a)));
+	const moreActs = $derived(acts.slice(shown));
 	const hasActions = $derived(!!primary || acts.length > 0);
 	/* the failure cards' rule (attention.ts): a measured figure leads, and the check line then says the name + the budget instead of repeating the figure in its message */
 	const figure = $derived(severity === 'failed' && (check || observations?.length) ? (() => { const l = failingLead(check ?? null, observations); return l.kind === 'check' ? null : l; })() : null);

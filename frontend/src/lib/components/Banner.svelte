@@ -226,9 +226,8 @@
 					</div>
 					{#if facts.length > 0}
 						<dl class="bn-facts" data-banner-facts>
-							{#each facts as f, fi (f.label)}
+							{#each facts as f (f.label)}
 								<div class="bn-fact" class:bn-fact--long={factLen(f) > 22} title={f.more ? f.label : undefined}>
-									{#if fi > 0}<span class="bn-sep text-fg-subtle" aria-hidden="true">·</span>{/if}
 									<dt class="sr-only">{f.label}</dt>
 									<dd class="bn-fv">
 										{#each f.values as v, vi (vi)}
@@ -652,7 +651,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		column-gap: 8px;
+		column-gap: 12px; /* the film's spacing: chips separate themselves, no dots */
 		row-gap: 4px;
 		margin: 4px 0 0;
 	}
@@ -708,7 +707,7 @@
 	   a fact whose value is long (a check name) takes its own line last, so the short ones pack together */
 	@container (max-width: 639px) {
 		.bn-facts {
-			column-gap: 8px;
+			column-gap: 12px;
 			row-gap: 4px;
 		}
 		.bn-fact {

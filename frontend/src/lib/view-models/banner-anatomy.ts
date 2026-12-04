@@ -117,7 +117,7 @@ const TITLE: Record<BannerKind, string> = {
 	'rolled-back': 'Rolled back',
 	'rolling-back': 'Rolling back',
 	'held-dependency': 'Held by a dependency',
-	'held-window': 'Waiting for the deploy window',
+	'held-window': 'Deploy window closed',
 	'held-approval': 'Waiting for approval',
 	'held-promotion': 'Waiting for promotion',
 	'held-check': 'Held by a check',
@@ -271,10 +271,17 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 		case 'check-failing':
 		case 'check-failed':
 		case 'warning-check-failed':
-			push(facts, fact('Check', chip(i.check)));
-			push(facts, W());
-			push(facts, measuredFact(i));
-			push(facts, age('Since'));
+			/* a list page (App first) answers which app, where, how long; the check is its Details. The app's own pages lead with the check */
+			if (has(i.app)) {
+				push(facts, W());
+				push(facts, age('Since'));
+				push(facts, fact('Check', chip(i.check)));
+			} else {
+				push(facts, fact('Check', chip(i.check)));
+				push(facts, measuredFact(i));
+				push(facts, W());
+				push(facts, age('Since'));
+			}
 			push(facts, fact('Version', chip(i.version, true)));
 			break;
 		case 'rolled-back':

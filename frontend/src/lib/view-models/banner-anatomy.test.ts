@@ -80,7 +80,7 @@ describe('bannerAnatomy', () => {
 	});
 
 	it('names the app first only when the page lists several apps', () => {
-		expect(factsText(bannerAnatomy({ kind: 'check-failing', app: 'checkout-api', env: 'prod', check: 'HighErrorRate' }).facts)).toBe('checkout-api · HighErrorRate · prod');
+		expect(factsText(bannerAnatomy({ kind: 'check-failing', app: 'checkout-api', env: 'prod', check: 'HighErrorRate' }).facts)).toBe('checkout-api · prod · HighErrorRate');
 		expect(bannerAnatomy({ kind: 'check-failing', app: 'checkout-api' }).title).toBe('Health check failing');
 	});
 
@@ -142,7 +142,7 @@ describe('bannerAnatomy additions (builders: held count, pin in a mixed hold)', 
 
 	it('a failing check carries its figure (Measured), else a short outcome (Result); a long message stays behind Details', () => {
 		const m = bannerAnatomy({ kind: 'check-failing', check: 'HighErrorRate', measured: '4.2% / 1%', result: 'error rate too high', env: 'prod' });
-		expect(factsText(m.facts)).toContain('HighErrorRate · prod · 4.2% / 1%');
+		expect(factsText(m.facts)).toContain('HighErrorRate · 4.2% / 1% · prod');
 		expect(m.facts.some((f) => f.label === 'Result')).toBe(false);
 		const r = bannerAnatomy({ kind: 'check-failed', check: 'smoke', result: '1 test failed' });
 		/* repeats a word of the title: dropped */
