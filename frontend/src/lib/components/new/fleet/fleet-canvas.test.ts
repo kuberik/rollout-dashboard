@@ -46,7 +46,7 @@ it('one callout, most severe first, never the node word again', () => {
 	expect(calloutOf(f)).toEqual({ tone: 'danger', text: '2 apps failed' });
 	const b = c('b', [['prod', 1]], { ...region('ap-south-1'), attention: [{ kind: 'controller-behind', word: 'Behind' }] });
 	b.facts!.kuberik = '0.9.2';
-	expect(calloutOf(b)).toEqual({ tone: 'held', text: 'Behind', mono: ['0.9.2', '0.10.0'] });
+	expect(calloutOf(b)).toEqual({ tone: 'held', text: 'Behind', mono: '0.9.2' });
 });
 it('the rollup counts clusters that carry a callout', () => {
 	const L = fleetCanvas(fleet([c('hub-eu', [], { role: 'hub' }), c('a', [['dev', 1]], { attention: [{ kind: 'slow', word: 'Slow' }] }), c('b', [['dev', 1]])]), 1288);

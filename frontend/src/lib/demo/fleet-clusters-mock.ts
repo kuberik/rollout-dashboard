@@ -58,7 +58,7 @@ export function regionShort(region: string): string {
 	const [geo, dir, n] = region.split('-');
 	return `${geo}${CARD[dir ?? ''] ?? ''}${n ?? '1'}`;
 }
-/** the full region back from a cluster name (`edge-use1-03` -> `us-east-1`); hub/dev/ci/stage/core read their own suffix */
+/** the full region back from a cluster name (`edge-use1-c` -> `us-east-1`); hub/dev/ci/stage/core read their own suffix */
 const SHORT_TO_REGION: Record<string, string> = {};
 function remember(region: string): string {
 	const full = /-\d$/.test(region) ? region : `${region}-1`;
@@ -70,7 +70,7 @@ function remember(region: string): string {
 /* stress shards: the three big regions (about 200 places each) and the dev/staging pools */
 const BIG = new Set(['euw1', 'use1', 'aps1']);
 const SHARDS_BIG = 10;
-const pad = (n: number) => String(n + 1).padStart(2, '0');
+const pad = (n: number) => 'abcdefghij'[n] ?? String(n);
 const appOf = (ns: string) => ns.replace(/-(dev|test|staging|prod)(-.*)?$/, '');
 
 /** THE RULE: namespace -> cluster (see the file doc) */
@@ -104,8 +104,8 @@ function regionOfCluster(name: string): string {
 
 /* the demo's infra problems, one of each kind; the stress estate adds a few more so collapse has something to keep out */
 /* the base estate's names (`install` not called: tests, the plain mock) keep their old facts: staging suspended, prod behind */
-const FLUX_SUSPENDED = new Set(['stage-use1', 'edge-use1-04', 'staging']);
-const BEHIND = new Set(['edge-aps1', 'edge-aps1-07', 'edge-sae1', 'prod']);
+const FLUX_SUSPENDED = new Set(['stage-use1', 'edge-use1-d', 'staging']);
+const BEHIND = new Set(['edge-aps1', 'edge-aps1-g', 'edge-sae1', 'prod']);
 const PROVIDER = (name: string) => (name === HUB ? 'EKS' : name.startsWith('dev-') || name.startsWith('ci-') ? 'kind' : /aps|apse|apne/.test(name) ? 'GKE' : 'EKS');
 
 /** `nowMs` is the mock clock's instant (state.ts peekDemoClock), so "last contact" reads a few seconds ago on the demo clock */

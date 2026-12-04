@@ -58,15 +58,15 @@
 				{/each}
 				{#each L.nodes as n (n.name)}
 					<a href={toHref(n.href)} class="fc-node {n.hub ? 'fc-hub' : ''} {n.halo ? `fc-halo fc-halo-${n.halo}` : ''}" style:left="{n.x}px" style:top="{n.y}px" style:width="{n.w}px" style:height="{n.h}px" data-fleet-node={n.name} data-tone={n.tone}>
-						<span class="fc-r1"><span class="t-card-title truncate text-fg">{n.name}</span>{#if n.hub}<span class="fc-tag t-chip">Hub</span>{/if}</span>
-						<span class="fc-r2"><WaveMark mark={mark(n)} /><span class="t-card-rollup truncate text-fg">{n.word}</span><span class="t-card-rollup ml-auto shrink-0 tabular-nums text-fg-muted">{n.apps}</span></span>
+						<span class="fc-r1"><span class="t-card-title truncate text-fg">{n.name}</span><span class="t-card-rollup ml-auto shrink-0 tabular-nums text-fg-muted">{n.apps}</span></span>
+						<span class="fc-r2"><WaveMark mark={mark(n)} /><span class="t-card-rollup truncate text-fg">{n.word}</span>{#if n.hub}<span class="fc-tag t-chip">Hub</span>{/if}</span>
 					</a>
 					{#if n.callout}
 						<span class="fc-stub" style:left="{n.x + 24}px" style:top="{n.y + n.h}px" aria-hidden="true"></span>
-						<span class="fc-call fc-call-{n.callout.tone} t-card-rollup" style:left="{n.x + 12}px" style:top="{n.y + n.h + 8}px" data-fleet-callout={n.name}>
+						<span class="fc-call fc-call-{n.callout.tone} t-card-rollup" style:left="{n.x + 12}px" style:top="{n.y + n.h + 12}px" data-fleet-callout={n.name}>
 							<span class="fc-dot" aria-hidden="true"></span>
 							<span class="truncate text-fg">{n.callout.text}{#if n.callout.text === 'Last seen'} {ago(n.cluster.lastSeen)}{/if}</span>
-							{#if n.callout.mono}<span class="t-code-sm text-fg-muted">{n.callout.mono[0]}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{n.callout.mono[1]}</span>{/if}
+							{#if n.callout.mono}<span class="t-code-sm text-fg-muted">{n.callout.mono}</span>{/if}
 						</span>
 					{/if}
 				{/each}
@@ -100,13 +100,13 @@
 	.fc-node:hover { border-color: var(--k-line-strong); }
 	.fc-node:focus-visible { outline: 2px solid var(--k-active-solid); outline-offset: 2px; }
 	.fc-r1 { display: flex; align-items: center; gap: 8px; height: 37px; padding: 0 12px; border-bottom: 1px solid var(--k-line); min-width: 0; }
-	.fc-r2 { display: flex; align-items: center; gap: 6px; flex: 1; padding: 0 12px 0 8px; min-width: 0; }
+	.fc-r2 { display: flex; align-items: center; gap: 4px; flex: 1; padding: 0 12px 0 8px; min-width: 0; }
 	.fc-tag { margin-left: auto; display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--k-line-strong); border-radius: 4px; color: var(--k-fg-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 	.fc-hub { border-color: var(--k-line-strong); }
 	/* the halo: the Progress canvas's held ring, drawn round the node box at a 4px offset; only problems get one */
 	.fc-halo-danger { box-shadow: 0 0 0 4px var(--k-ground), 0 0 0 5px var(--k-danger-line); }
 	.fc-halo-held { box-shadow: 0 0 0 4px var(--k-ground), 0 0 0 5px var(--k-held-line); }
-	.fc-stub { position: absolute; width: 1.5px; height: 8px; background: var(--k-line-strong); }
+	.fc-stub { position: absolute; width: 1.5px; height: 12px; background: var(--k-line-strong); }
 	/* the callout: the deps map's held edge pill (1px state line, small mark, neutral words) */
 	.fc-call { position: absolute; display: inline-flex; align-items: center; gap: 6px; height: 24px; max-width: calc(100% - 24px); padding: 0 10px 0 8px; border: 1px solid var(--k-line); border-radius: 12px; background: var(--k-surface); white-space: nowrap; }
 	.fc-call-danger { border-color: var(--k-danger-line); }

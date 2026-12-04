@@ -11,7 +11,7 @@
 import { clusterTone, type Fleet, type FleetCluster } from './fleet-model';
 
 export type NodeTone = 'failed' | 'held' | 'deploying' | 'done' | 'notreached';
-export type Callout = { tone: 'danger' | 'held'; text: string; mono?: [string, string] };
+export type Callout = { tone: 'danger' | 'held'; text: string; mono?: string };
 export type CanvasNode = {
 	kind: 'cluster';
 	name: string;
@@ -47,7 +47,7 @@ export type CanvasLayout = {
 	rollup: { clusters: number; attention: number };
 };
 
-export const G = { pad: 24, padL: 40, gap: 32, minCol: 160, maxCol: 260, nodeH: 76, nodeGap: 16, callH: 24, callGap: 8, hubH: 76, maxPerCol: 5 } as const;
+export const G = { pad: 24, padL: 24, gap: 24, minCol: 148, maxCol: 260, nodeH: 76, nodeGap: 16, callH: 24, callGap: 12, hubH: 76, maxPerCol: 5 } as const;
 
 const TIERS = ['dev', 'test', 'staging', 'prod'];
 const GROUPS = ['EMEA', 'Americas', 'APAC'] as const;
@@ -86,7 +86,7 @@ export function calloutOf(c: FleetCluster): Callout | null {
 	if (!a) return null;
 	if (a.kind === 'flux-suspended') return { tone: 'held', text: 'Flux suspended' };
 	if (a.kind === 'slow') return { tone: 'held', text: 'Slow to answer' };
-	if (a.kind === 'controller-behind' && c.facts) return { tone: 'held', text: 'Behind', mono: [c.facts.kuberik, c.facts.kuberikLatest] };
+	if (a.kind === 'controller-behind' && c.facts) return { tone: 'held', text: 'Behind', mono: c.facts.kuberik };
 	return { tone: clusterTone(c) === 'bad' ? 'danger' : 'held', text: a.word };
 }
 const needsAttention = (c: FleetCluster) => !!calloutOf(c);
