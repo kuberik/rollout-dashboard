@@ -27,7 +27,7 @@
 
 	let { variant, week }: { variant: 'bars' | 'strip' | 'spark'; week: { days: WeekDay[]; deploys: number; failed: number; rolledBack: number; medianHealthyMs: number | null } } = $props();
 
-	const H = 40;
+	const H = 48;
 	let width = $state(0);
 	const W = $derived(Math.max(140, width));
 	const n = $derived(week.days.length);
@@ -59,14 +59,14 @@
 	const tthAny = $derived(tth.some((v) => v !== null));
 	const SH = 28;
 	/* a line is scaled to its own range (min..max): a flat week draws a flat line through the middle, not one pinned to the top edge */
-	const yOf = (vals: Array<number | null>, h: number, pad: number) => {
+	const yOf = (vals: Array<number | null>, h: number, pad: number, fromZero = false) => {
 		const xs = vals.filter((v): v is number => v !== null);
-		const lo = Math.min(...xs), hi2 = Math.max(...xs);
+		const lo = fromZero ? 0 : Math.min(...xs), hi2 = Math.max(...xs);
 		return (v: number) => (hi2 === lo ? h / 2 : pad + (h - 2 * pad) * (1 - (v - lo) / (hi2 - lo)));
 	};
-	const linePath = (vals: Array<number | null>, h: number, pad = 4) => {
+	const linePath = (vals: Array<number | null>, h: number, pad = 4, fromZero = false) => {
 		if (!vals.some((v) => v !== null)) return '';
-		const y = yOf(vals, h, pad);
+		const y = yOf(vals, h, pad, fromZero);
 		let d = '', pen = false;
 		vals.forEach((v, i) => {
 			if (v === null) { pen = false; return; }
@@ -75,9 +75,9 @@
 		});
 		return d;
 	};
-	const pointY = (vals: Array<number | null>, i: number, h: number, pad = 4) => {
+	const pointY = (vals: Array<number | null>, i: number, h: number, pad = 4, fromZero = false) => {
 		const v = vals[i];
-		return v === null ? null : yOf(vals, h, pad)(v);
+		return v === null ? null : yOf(vals, h, pad, fromZero)(v);
 	};
 	const deploysV = $derived(week.days.map((d) => d.deploys as number | null));
 </script>
@@ -94,7 +94,7 @@
 
 {#snippet initials()}
 	<div class="wk-days t-meta" aria-hidden="true">
-		{#each week.days as d, i (d.startMs)}<span class:wk-today={i === n - 1} class:wk-on={hi === i}>{wd(d, 'narrow')}</span>{/each}
+		{#each week.days as d, i (d.startMs)}<span class:wk-today={i === n - 1} class:wk-on={hi === i}>{wd(d, 'short').slice(0, 2)}</span>{/each}
 	</div>
 {/snippet}
 
@@ -108,14 +108,17 @@
 						<svg width={W} height={H} viewBox="0 0 {W} {H}" class="block" aria-hidden="true">
 							{#each hs as h, i (i)}
 								{@const d = week.days[i]}
-								{#if h !== null}
+								{#if h === null}
+									<!-- AD stats r1 B-a1: a day with no deploys still draws: a 2px neutral stub, so an empty day reads as 0, not as missing data -->
+									<rect x={cx(i) - barW / 2} y={H - 2} width={barW} height="2" rx="1" class="wk-bar" data-week-zero={i} />
+								{:else}
 									{@const x = cx(i) - barW / 2}
-									<path class="wk-bar" class:wk-bar-hi={hi === i} class:wk-bar-now={i === n - 1} d={barPath(x, H - h, barW, h, Math.min(3, barW / 2))} />
+									<path class="wk-bar" class:wk-bar-hi={hi === i} class:wk-bar-now={i === n - 1 && hi === null} d={barPath(x, H - h, barW, h, Math.min(3, barW / 2))} />
 									{#if d.failed}
 										{@const fh = Math.max(3, (h * d.failed) / d.deploys)}
 										<path d={barPath(x, H - h, barW, Math.min(h, fh), Math.min(3, barW / 2))} fill={TONE.failed.solid} data-week-failed={i} />
 									{/if}
-									{#if d.rolledBack}<rect x={x} y={Math.max(0, H - h - 4)} width={barW} height="2" rx="1" fill={TONE.held.solid} data-week-rolledback={i} />{/if}
+									{#if d.rolledBack}<rect x={x} y={Math.max(0, H - h - 5)} width={barW} height="2" rx="1" fill={TONE.held.solid} data-week-rolledback={i} />{/if}
 								{/if}
 							{/each}
 						</svg>
@@ -123,9 +126,6 @@
 					</div>
 					{@render initials()}
 				{:else if variant === 'strip'}
-					<div class="wk-strip" role="img" aria-label={segTitle} title={segTitle} data-week-strip>
-						{#each segs as s (s.k)}<span class="wk-seg wk-seg-{s.k}" style="flex-grow: {s.w}{s.k === 'failed' ? `; background: ${TONE.failed.solid}` : s.k === 'rolledBack' ? `; background: ${TONE.held.solid}` : ''}" data-week-seg={s.k}></span>{/each}
-					</div>
 					{#if tthAny}
 						<div class="wk-plot wk-plot-tth" style="height: {SH}px">
 							<svg width={W} height={SH} viewBox="0 0 {W} {SH}" class="block" aria-hidden="true">
@@ -136,14 +136,24 @@
 						</div>
 						{@render initials()}
 					{/if}
+					<!-- AD stats r1 B-b1: the strip is the week's SHARES, not a timeline, so it sits apart from the day axis, under its own word -->
+					<div class="wk-share">
+						<span class="t-meta text-fg-subtle">Outcome</span>
+						<div class="wk-strip" role="img" aria-label={segTitle} title={segTitle} data-week-strip>
+							{#each segs as s (s.k)}<span class="wk-seg wk-seg-{s.k}" style="flex-grow: {s.w}{s.k === 'failed' ? `; background: ${TONE.failed.solid}` : s.k === 'rolledBack' ? `; background: ${TONE.held.solid}` : ''}" data-week-seg={s.k}></span>{/each}
+						</div>
+					</div>
 				{:else}
 					<div class="wk-plot" style="height: {H}px">
 						<svg width={W} height={H} viewBox="0 0 {W} {H}" class="block" aria-hidden="true">
 							{#if tthAny}<path d={linePath(tth, H, 8)} class="wk-trend" data-week-trend />{/if}
-							<path d={linePath(deploysV, H)} class="wk-line" />
+							<!-- AD stats r1 B-c1: deploy counts scale from zero, so a quieter day is not drawn as a crash -->
+							<path d={linePath(deploysV, H, 4, true)} class="wk-line" />
 							{#each week.days as d, i (d.startMs)}
-								{@const y = pointY(deploysV, i, H)}
+								{@const y = pointY(deploysV, i, H, 4, true)}
 								{#if y !== null}
+									<!-- AD stats r1 B-c2: a rollback always draws (an amber ring round a failed point when the day has both) -->
+									{#if d.failed && d.rolledBack}<circle cx={cx(i)} cy={y} r="5" fill="none" stroke={TONE.held.solid} stroke-width="1.5" data-week-rolledback={i} />{/if}
 									{#if d.failed}<circle cx={cx(i)} cy={y} r="3" fill={TONE.failed.solid} data-week-failed={i} />
 									{:else if d.rolledBack}<circle cx={cx(i)} cy={y} r="3" fill={TONE.held.solid} data-week-rolledback={i} />
 									{:else}<circle cx={cx(i)} cy={y} r={hi === i ? 3 : 2} class="wk-pt" />{/if}
@@ -159,9 +169,9 @@
 		<!-- the sentence and the hovered day's line share ONE grid cell (the taller one sets its height), so hovering swaps the words and
 		     nothing on the page moves; no floating tooltip (the card clips overflow) -->
 		<div class="wk-say t-body">
-			<p class="text-fg-muted" class:wk-hide={hi !== null} data-week-sentence>{sentence}{#if variant === 'spark' && tthAny}<span class="text-fg-subtle">{' · dashed: time to healthy'}</span>{/if}</p>
-			<p class="wk-hide" aria-hidden="true">{lines.reduce((a, b) => (b.length > a.length ? b : a), '')}</p>
-			<p class="text-fg" class:wk-hide={hi === null} aria-live="polite" data-week-tip>{hi !== null ? lines[hi] : ''}</p>
+			<p class="text-fg-muted" class:wk-hide={hi !== null} data-week-sentence>{#each sentence.split(' · ') as f, fi (fi)}{#if fi}{' · '}{/if}<span class="wk-fact">{f}</span>{/each}{#if variant === 'spark' && tthAny}<span class="text-fg-subtle">{' · dashed: time to healthy'}</span>{/if}</p>
+			<p class="wk-hide" aria-hidden="true">{#each lines.reduce((a, b) => (b.length > a.length ? b : a), '').split(' · ') as f, fi (fi)}{#if fi}{' · '}{/if}<span class="wk-fact">{f}</span>{/each}</p>
+			<p class="text-fg" class:wk-hide={hi === null} aria-live="polite" data-week-tip>{#if hi !== null}{#each lines[hi].split(' · ') as f, fi (fi)}{#if fi}{' · '}{/if}<span class="wk-fact">{f}</span>{/each}{/if}</p>
 		</div>
 	</div>
 </Card>
@@ -180,7 +190,9 @@
 	.wk-bar-now { fill: color-mix(in oklab, var(--k-fg-subtle) 80%, var(--k-surface)); }
 	.wk-bar-hi { fill: var(--k-fg-muted); }
 	.wk-strip { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
-	.wk-seg { flex-basis: 4px; min-width: 4px; }
+	/* AD stats r1 B-b3: true shares (flex-basis 0); a 2px floor only keeps a sliver drawable */
+	.wk-seg { flex-basis: 0; min-width: 2px; }
+	.wk-share { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; column-gap: 12px; margin-top: 10px; }
 	.wk-seg-ok { background: color-mix(in oklab, var(--k-fg-subtle) 55%, var(--k-surface)); }
 	.wk-plot-tth { margin-top: 6px; }
 	.wk-line { fill: none; stroke: var(--k-fg-subtle); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -189,4 +201,6 @@
 	.wk-say { display: grid; }
 	.wk-say > p { grid-area: 1 / 1; margin: 0; }
 	.wk-hide { visibility: hidden; }
+	/* AD stats r1 B-a2: a line breaks between facts, never inside one ("healthy in | 8m") */
+	.wk-fact { white-space: nowrap; }
 </style>
