@@ -49,7 +49,7 @@ describe('?side=a|b: the drawn Summary', () => {
 		const card = container.querySelector('[data-side]')!;
 		expect(card.getAttribute('data-side')).toBe(v);
 		expect(card.querySelector('[data-summary-places] [data-summary-value]')!.textContent).toBe('1 of 7');
-		expect(card.querySelector('[data-side-tally]')!.textContent).toContain('1 held');
+		expect(card.querySelector('[data-side-tally]')).toBeNull(); /* one app: the strip and banner say Held */
 		expect(card.querySelector('[data-summary-prod] [data-summary-value]')!.textContent).toMatch(/^0 of 5/);
 		expect(card.textContent).toContain('3 waves');
 		expect(card.querySelectorAll('[data-side-places] [data-side-dot]').length).toBe(7);

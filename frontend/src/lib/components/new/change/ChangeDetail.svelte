@@ -245,7 +245,8 @@
 		};
 	});
 	const sPlaces = $derived(where ? `${where.counts.run} of ${where.counts.of}` : '');
-	const sTallies = $derived(!where ? [] : [
+	/* the tallies only where the strip folds apps (several apps): one app's strip and banner already name each tier's state */
+	const sTallies = $derived(!where || !multiApp ? [] : [
 		...(where.counts.failing ? [{ state: 'failed' as const, text: `${where.counts.failing} failing` }] : []),
 		...(where.counts.held ? [{ state: 'held' as const, text: `${where.counts.held} held` }] : []),
 		...(checkingN ? [{ state: 'checking' as const, text: `${checkingN} checking` }] : []),

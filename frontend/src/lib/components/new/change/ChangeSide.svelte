@@ -95,7 +95,7 @@
 		</div>
 		{#if timing.lead || builds || failed}
 		<dl class="cs-rows">
-			{#if timing.lead}<div class="cs-row" data-summary-toprod><dt>Lead time</dt><dd><span class="cs-v" data-summary-value>{timing.lead}{#if timing.prodWord}<span class="cs-sub">{' · '}{timing.prodWord}</span>{/if}</span></dd></div>{/if}
+			{#if timing.lead}<div class="cs-row" data-summary-toprod><dt>Lead time</dt><dd><span class="cs-v" data-summary-value>{timing.lead}</span></dd></div>{/if}
 			{#if builds}<div class="cs-row" data-summary-builds><dt>Builds carrying it</dt><dd><span class="cs-v" data-summary-value>{builds}</span></dd></div>{/if}
 			{#if failed}<div class="cs-row" data-summary-failed><dt>Failed deploys</dt><dd><span class="cs-v" data-summary-value>{failed}</span></dd></div>{/if}
 		</dl>
@@ -112,7 +112,7 @@
 			<li class="cs-step" data-side-node="prod" data-summary-prod={prodValue ? '' : undefined}>{@render node(timing.prodState, 'Prod')}<span class="cs-sn">Prod{#if wavesN > 1}<span class="cs-sub">{' · '}{wavesN} waves</span>{/if}</span>{#if prodValue}<span class="cs-right">{@render prodDots()}<span class="cs-v" data-summary-value>{prodValue}</span></span>{/if}</li>
 		</ol>
 		<dl class="cs-rows cs-foot">
-			{#if timing.lead}<div class="cs-row" data-summary-toprod><dt>Lead time</dt><dd><span class="cs-v" data-summary-value>{timing.lead}{#if timing.prodWord}<span class="cs-sub">{' · '}{timing.prodWord}</span>{/if}</span></dd></div>{/if}
+			{#if timing.lead}<div class="cs-row" data-summary-toprod><dt>Lead time</dt><dd><span class="cs-v" data-summary-value>{timing.lead}</span></dd></div>{/if}
 			{#if builds}<div class="cs-row" data-summary-builds><dt>Builds carrying it</dt><dd><span class="cs-v" data-summary-value>{builds}</span></dd></div>{/if}
 			{#if failed}<div class="cs-row" data-summary-failed><dt>Failed deploys</dt><dd><span class="cs-v" data-summary-value>{failed}</span></dd></div>{/if}
 		</dl>
@@ -128,7 +128,7 @@
 	.cs-v { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.cs-sub { font-weight: 400; color: var(--k-fg-muted); }
 	/* the dots: 16px slots touching inside a wave (the dot is 6, so 10px of air), 6px between waves, 12px between tiers */
-	.cs-dots { display: inline-flex; min-width: 0; align-items: center; gap: 12px; }
+	.cs-dots { display: inline-flex; flex: none; align-items: center; gap: 12px; }
 	.cs-tier { display: inline-flex; align-items: center; gap: 6px; }
 	.cs-wave { display: inline-flex; align-items: center; }
 	.cs-dot { display: inline-flex; }
@@ -151,23 +151,23 @@
 	.cs-hj-on::before { border-top-style: solid; }
 	.cs-hj > :global(span) { position: relative; top: -16px; padding: 0 6px; }
 	.cs-reach { margin: 0; border-top: 1px solid var(--k-line-subtle); }
-	.cs-line { display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 12px; }
+	.cs-line { display: flex; min-height: 40px; align-items: center; justify-content: space-between; column-gap: 12px; row-gap: 0; }
 	.cs-line { flex-wrap: wrap; }
-	.cs-trow { display: flex; flex-basis: 100%; justify-content: flex-end; margin: -8px 0 8px; }
+	.cs-trow { display: flex; flex-basis: 100%; justify-content: flex-end; padding-bottom: 8px; }
 	.cs-tally { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 12px; row-gap: 4px; }
 	.cs-ti { display: inline-flex; align-items: center; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.cs-step { flex-wrap: wrap; }
-	.cs-trow-b { margin: -6px 0 8px; }
+	.cs-trow-b { padding: 0 0 8px 32px; }
 	.cs-line + .cs-line { border-top: 1px solid var(--k-line-subtle); }
 	.cs-line dt { flex: none; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); white-space: nowrap; }
-	.cs-line dd { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 12px; margin: 0; }
+	.cs-line dd { display: flex; flex: 1 0 auto; align-items: center; justify-content: flex-end; gap: 12px; margin: 0; }
 
 	/* ── ?side=b: the film's pipeline steps, 40px each, joins 24px carrying their duration beside the connector */
 	.cs-b { container: csb / inline-size; }
 	.cs-steps { margin: 12px; padding: 4px 0; list-style: none; border: 1px solid var(--k-line-subtle); border-radius: 8px; }
 	.cs-step { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; }
 	.cs-sn { flex: none; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
-	.cs-right { display: flex; min-width: 0; flex: 1; align-items: center; justify-content: flex-end; gap: 12px; }
+	.cs-right { display: flex; flex: 1 0 auto; align-items: center; justify-content: flex-end; gap: 12px; }
 	/* a join: the connector runs node to node (x = 12 inset + 10, the ring's centre); its duration is the film's 20px tag on the line */
 	.cs-join { position: relative; display: flex; align-items: center; height: 28px; padding-left: 12px; }
 	.cs-jl { position: absolute; left: 21.25px; top: -10px; bottom: -10px; border-left: 1.5px dashed var(--k-line-strong); }
