@@ -226,10 +226,10 @@
 									<dd class="bn-fv">
 										{#each f.values as v, vi (vi)}
 											{#if v.as === 'env'}<Chip role="env" theme={envThemeOf(v.tier)} label={v.label ?? v.tier} wide />
-											{:else if v.as === 'chip'}<span class="bn-fchip {v.mono ? 't-code-sm' : 't-ui-sm'} text-fg">{v.text}</span>
-											{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old t-code-sm" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip t-code-sm text-fg">{v.to}</span>
-											{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fchip t-ui-sm text-fg">{n}</span>{/each}
-											{:else}<span class="{v.mono ? 't-code-sm' : 't-ui-sm'} text-fg tabular-nums">{v.text}</span>{/if}
+											{:else if v.as === 'chip'}<span class="bn-fchip bn-fval text-fg" class:bn-mono={v.mono}>{v.text}</span>
+											{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old bn-fval bn-mono" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip bn-fval bn-mono text-fg">{v.to}</span>
+											{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fchip bn-fval text-fg">{n}</span>{/each}
+											{:else}<span class="bn-fval text-fg tabular-nums" class:bn-mono={v.mono}>{v.text}</span>{/if}
 										{/each}
 									</dd>
 								</div>
@@ -669,17 +669,45 @@
 	.bn-fchip {
 		display: inline-flex;
 		align-items: center;
-		height: 20px;
-		padding: 0 6px;
+		min-height: 20px;
+		max-width: 100%;
+		padding: 1px 6px;
 		border-radius: 4px;
 		background: var(--k-surface);
 		border: 1px solid color-mix(in oklab, var(--h-line) 55%, var(--k-line));
-		white-space: nowrap;
+		overflow-wrap: anywhere; /* a long check name wraps inside its chip; never clipped, never truncated */
+	}
+	/* Luka 2026-12-04: nothing in content above 14; fact values 13 (the film's meta size), labels 12 (t-meta) */
+	.bn-fval {
+		font: 500 13px/18px var(--font-sans);
+		font-feature-settings: 'tnum';
+	}
+	.bn-fval.bn-mono {
+		font-family: var(--font-mono);
+		font-weight: 400;
+		font-size: 13px;
 	}
 	.bn-fchip--old {
 		color: var(--k-fg-muted);
 		text-decoration: line-through;
 		text-decoration-color: color-mix(in oklab, var(--k-fg-muted) 60%, transparent);
+	}
+	/* phone: the facts sit on aligned tracks (labels in one column), not a ragged wrap */
+	@container (max-width: 639px) {
+		.bn-facts {
+			display: grid;
+			grid-template-columns: max-content minmax(0, 1fr);
+			column-gap: 12px;
+			row-gap: 6px;
+		}
+		.bn-fact {
+			display: contents;
+		}
+		.bn-fact dt {
+			display: flex;
+			align-items: center;
+			min-height: 20px;
+		}
 	}
 	@container (min-width: 640px) {
 		.bn--v2 .bn-st {
