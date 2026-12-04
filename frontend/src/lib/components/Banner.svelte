@@ -200,6 +200,9 @@
 	const hasLine = $derived(parts.length > 0 || (!anat && !!shown.body));
 	const hasShape = $derived(!anat && (!!shown.move || !!shown.shape));
 	const facts = $derived(anat?.facts ?? []);
+	/* phone: one quiet action rides beside a SHORT statement (title + tokens ≤ 46 characters, no version move); a longer one keeps the action row */
+	const factChars = $derived(facts.reduce((n, f) => n + f.values.reduce((m, v) => m + (v.as === 'env' ? (v.label ?? v.tier).length : v.as === 'move' ? 99 : v.as === 'people' ? v.names.join(' ').length : v.text.length) + 1, 0), 0));
+	const soloAct = $derived(v2 && !!anat && !primary && more.length === 0 && (hasActs ? secondary.length === 1 && !actions : !!actions) && !toggle && anat.title.length + factChars <= 46);
 
 	let detailsOpen = $state(false);
 	const panelId = `bn-${Math.random().toString(36).slice(2, 8)}`;
@@ -216,7 +219,7 @@
 	>
 		<div class="bn-collapse-inner">
 			<div class="bn-cq">
-				<section class="bn rounded-md border text-fg {sev.face}" class:bn--acts={hasActions} class:bn--more={more.length > 0} class:is-open={detailsOpen} class:bn--v2={v2} {role} data-banner data-severity={severity} data-banner-kind={anat?.kind}>
+				<section class="bn rounded-md border text-fg {sev.face}" class:bn--acts={hasActions} class:bn--more={more.length > 0} class:is-open={detailsOpen} class:bn--v2={v2} class:bn--solo={soloAct} {role} data-banner data-severity={severity} data-banner-kind={anat?.kind}>
 					<div class="bn-st">
 					<span class="bn-icon relative inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full {disc}" aria-hidden="true" data-banner-mark>
 						{#if shown.pulse}<span class="bn-halo absolute inset-0 rounded-full opacity-30 {disc}"></span>{/if}
@@ -229,9 +232,9 @@
 						{#if facts.length > 0}
 							<dl class="bn-facts" data-banner-facts>
 								{#each facts as f (f.label)}
-									<div class="bn-fact" title={f.more ? f.label : undefined}>
+									<div class="bn-fact" class:bn-fact--phone-off={f.label === 'Check' && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24)} title={f.more ? f.label : undefined}>
 										<dt class="sr-only">{f.label}</dt>
-										<dd class="bn-fv">
+										<dd class="bn-fv" class:bn-fv--wrap={f.values.some((v) => v.as === 'people') || f.values.filter((v) => v.as === 'env').length > 1}>
 											{#each f.values as v, vi (vi)}
 												{#if v.as === 'env'}<Chip role="env" theme={envThemeOf(v.tier)} label={v.label ?? v.tier} wide />
 												{:else if f.more && v.as === 'chip'}<span class="bn-fchip bn-fval bn-more text-fg-muted">{v.text}</span>
@@ -664,8 +667,12 @@
 		margin-left: 0;
 	}
 	/* a name: the film's unboxed cause, neutral ink */
+	.bn-fv--wrap {
+		flex-wrap: wrap;
+	}
 	.bn-name {
 		overflow-wrap: anywhere;
+		min-width: 0;
 	}
 	.bn-facts {
 		display: flex;
@@ -691,7 +698,7 @@
 	}
 	.bn-fv {
 		display: inline-flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap; /* "cart-smoke-test failed" stays one token; a long name wraps inside itself (.bn-name) */
 		align-items: center;
 		gap: 6px;
 		margin: 0;
@@ -738,6 +745,63 @@
 			content: '';
 			position: absolute;
 			inset: -14px -8px;
+		}
+		/* phone: two rows at most: [title … Details] then the tokens (Details never wraps to a third row behind long tokens) */
+		.bn--v2 .bn-det-ph {
+			order: 1;
+			margin-left: auto;
+		}
+		.bn--v2 .bn-facts {
+			order: 2;
+			flex-basis: 100%;
+		}
+		/* a long check name gives way on the phone (it is the first row of Details); the state and age stay */
+		.bn--v2 .bn-fact--phone-off {
+			display: none;
+		}
+		/* ONE quiet action (a link, a rule count) rides beside the statement instead of taking a 44px row of its own: a 32px box
+		   with the 44px tap target kept as an invisible hit area (the ⋯ trigger's pattern) */
+		.bn--v2.bn--solo {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.bn--v2.bn--solo .bn-acts {
+			order: 0;
+			align-self: center;
+			padding: 0 12px 0 0;
+		}
+		.bn--v2.bn--solo .bn-acts > :global(*) {
+			flex: 0 0 auto;
+		}
+		.bn--v2.bn--solo .bn-own {
+			display: flex;
+		}
+		.bn--v2.bn--solo .bn-acts :global(.ar .btn),
+		.bn--v2.bn--solo .bn-own :global(.btn) {
+			position: relative;
+			flex: 0 0 auto;
+			width: auto;
+			height: 32px;
+			min-height: 32px;
+		}
+		.bn--v2.bn--solo .bn-acts :global(.ar .btn::after),
+		.bn--v2.bn--solo .bn-own :global(.btn::after) {
+			content: '';
+			position: absolute;
+			inset: -6px;
+		}
+		.bn--v2.bn--solo .bn-panel {
+			grid-column: 1 / -1;
+		}
+		/* beside a solo action the title row is narrow: Details closes the tokens row instead of taking a row of its own */
+		.bn--v2.bn--solo .bn-facts {
+			flex-basis: auto;
+		}
+		.bn--v2.bn--solo .bn-det-ph {
+			order: 3;
+			margin-left: 0;
+		}
+		.bn--v2.bn--solo [data-banner-title] {
+			flex-basis: 100%;
 		}
 		/* the open Details sits under its statement, above the action row */
 		.bn--v2 .bn-panel {
