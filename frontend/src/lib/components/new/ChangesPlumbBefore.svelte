@@ -13,7 +13,7 @@
 	 * tab, the state-words vocabulary, FilterChip for the repo filter (multi-select, no "All" chip, selection in ?repo=).
 	 * "Landed" (side) = landed today + the at-rest repos, one list.
 	 */
-	import { RocketOutline, CheckOutline, ChevronDownOutline } from 'flowbite-svelte-icons';
+	import { RocketOutline, CheckOutline, ChevronDownOutline, ChevronUpOutline } from 'flowbite-svelte-icons';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Card from '$lib/components/Card.svelte';
@@ -77,6 +77,9 @@
 	/* ship-feeds: healthy is the done dot, never the checking clock it used to fall through to */
 	const markOf = (state: string, col?: string, recovered = false): { state: 'failed' | 'held' | 'deploying' | 'checking' | 'approval' | 'none' | 'newest'; tone?: 'held' | 'neutral'; recovered?: boolean } =>
 		col === 'merged' && state !== 'failed' ? { state: 'none' } : state === 'healthy' ? { state: 'newest' } : state === 'failed' ? { state: 'failed', recovered } : state === 'approval-yours' ? { state: 'approval', tone: 'held' } : state === 'approval' ? { state: 'approval', tone: 'neutral' } : { state: (['failed', 'held', 'deploying', 'checking'].includes(state) ? state : 'checking') as 'failed' };
+	let restOpen = $state(false);
+	const liveN = $derived(P.liveStops.reduce((n, s) => n + s.rows.length, 0));
+	const allLiveN = $derived(all.liveStops.reduce((n, s) => n + s.rows.length, 0));
 </script>
 
 {#snippet prow(it: PlumbRow)}
@@ -116,7 +119,7 @@
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			<Card icon={RocketOutline} title="In flight" padded={false}>
-				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${P.total} of ${all.total} changes` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/snippet}
+				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{filtered ? `${liveN} of ${allLiveN} changes` : `${liveN} ${liveN === 1 ? 'change' : 'changes'}`}</span>{/snippet}
 				{#if filtered && !P.total}
 					<div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3" data-filter-empty>
 						<p class="t-ui text-fg-muted">No change in flight matches this filter.</p>
@@ -125,7 +128,7 @@
 				{/if}
 				<div class="plb-cq">
 					<ol class="plb-route change-rows">
-						{#each P.stops as s (s.col)}
+						{#each P.liveStops as s (s.col)}
 							<li class="plb-stop" class:empty={!s.rows.length} data-stop={s.col}>
 								<div class="plb-head">
 									<span class="plb-node" aria-hidden="true"></span>
@@ -152,6 +155,11 @@
 					</ul>
 				{:else}
 					<p class="t-meta px-4 py-4 text-fg-subtle">Nothing has landed{filtered ? ' in this selection' : ''} yet.</p>
+				{/if}
+				<!-- deployed and resting: not in flight (Home's one rule, coordinator 2026-12-04), folded under Landed -->
+				{#if P.rest.length}
+					<button type="button" class="plb-more-rest tap-link fold-ring" data-more="rest" aria-expanded={restOpen} onclick={() => (restOpen = !restOpen)}>{#if restOpen}Hide at rest<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{P.rest.length} at rest<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button>
+					{#if restOpen}<ul class="plb-landed change-rows" data-at-rest>{#each P.rest as it (it.key)}{@render prow(it)}{/each}</ul>{/if}
 				{/if}
 			</Card>
 		</section>
@@ -208,4 +216,7 @@
 		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }
 	}
 	.plb-svcs-n :global(.plb-chev) { margin-right: -3px; }
+	.plb-more-rest { display: flex; align-items: center; gap: 4px; min-height: 40px; width: 100%; padding: 0 16px; border: 0; border-top: 1px solid var(--k-line); background: transparent; color: var(--k-fg-muted); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
+	.plb-more-rest:hover { color: var(--k-fg); background: var(--k-hover); }
+	@media (max-width: 639.98px) { .plb-more-rest { min-height: 44px; } }
 </style>

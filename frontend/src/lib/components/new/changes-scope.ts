@@ -28,7 +28,8 @@ export type Who = { author: string; mine: boolean; person: string | null; src: s
 export type ScopeRow = PlumbRow & Who;
 export type ScopeLanded = PlumbLanded & Who;
 export type ScopeStop = { col: string; rows: ScopeRow[] };
-export type ScopePlumb = { stops: ScopeStop[]; total: number; landed: ScopeLanded[]; chips: PlumbChip[]; people: number };
+export type ScopePlumb = { stops: ScopeStop[]; /** in flight only (Home's rule: deploying, checking, waiting or failing; never resting) */ total: number; landed: ScopeLanded[];
+	/** deployed and resting at a stop: not in flight (coordinator ruling 2026-12-04, one definition with Home); drawn under Landed as "At rest" */ rest: ScopeRow[]; chips: PlumbChip[]; people: number };
 
 const SEV = (s: string) => beadRank(s);
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
@@ -84,9 +85,11 @@ export function allChanges(hs: HomeState, keep: AuthorKeep = () => true, o: { pi
 		const own = (k: string): Who => { const w = whoByKey.get(k); return w?.person ? w : { ...whoOf(viewerLogin()), author: 'me', mine: true }; };
 		const all: ScopeRow[] = [...mine.stops.flatMap((s) => s.rows).map((r) => ({ ...r, ...own(r.key) })), ...teamRows(hs)].filter((r) => keep(entryOfRow(r)));
 		const pin = (a: { mine: boolean }, b: { mine: boolean }) => (o.pinMine ? Number(b.mine) - Number(a.mine) : 0);
-		const stops = STOPS.map((col) => ({ col, rows: all.filter((r) => r.col === col).sort((a, b) => pin(a, b) || Number(a.rest) - Number(b.rest) || SEV(a.state) - SEV(b.state) || a.since - b.since) }));
+		const live = all.filter((r) => !r.rest);
+		const rest = all.filter((r) => r.rest).sort((a, b) => pin(a, b) || STOPS.indexOf(b.col as (typeof STOPS)[number]) - STOPS.indexOf(a.col as (typeof STOPS)[number]) || b.since - a.since);
+		const stops = STOPS.map((col) => ({ col, rows: live.filter((r) => r.col === col).sort((a, b) => pin(a, b) || SEV(a.state) - SEV(b.state) || a.since - b.since) }));
 		const landed: ScopeLanded[] = [...mine.landed.map((l) => ({ ...l, ...own(l.key) })), ...teamLanded(hs)].filter((l) => keep(entryOfLanded(l))).sort((a, b) => pin(a, b) || b.at - a.at);
-		return { stops, total: all.length, landed, chips: chipsOf(all), people: new Set(all.filter((r) => !r.mine && r.person).map((r) => r.person)).size };
+		return { stops, total: live.length, landed, rest, chips: chipsOf(all), people: new Set(all.filter((r) => !r.mine && r.person).map((r) => r.person)).size };
 	});
 }
 
@@ -99,9 +102,9 @@ export const capLanded = <T,>(rows: readonly T[], batches = 0) => capRows(rows, 
 
 /** the section rollup (AD opts r1 #1/#3): what is failing, whatever the query (it must never hide), then every change the section holds
  *  (in flight + landed). No people count: no ownership framing (Luka 2026-12-04). */
-export function changesRollup(P: Pick<ScopePlumb, 'total' | 'stops' | 'landed'>): (string | { text: string; ink: 'danger' })[] {
+export function changesRollup(P: Pick<ScopePlumb, 'total' | 'stops' | 'landed'> & { rest?: readonly unknown[] }): (string | { text: string; ink: 'danger' })[] {
 	const failing = P.stops.reduce((n, s) => n + s.rows.filter((r) => r.state === 'failed' && !r.recovered).length, 0);
-	const n = P.total + P.landed.length;
+	const n = P.total + P.landed.length + (P.rest?.length ?? 0);
 	return [...(failing ? [{ text: `${failing} failing`, ink: 'danger' as const }] : []), `${n} ${n === 1 ? 'change' : 'changes'}`];
 }
 

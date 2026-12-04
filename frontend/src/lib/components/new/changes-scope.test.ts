@@ -8,7 +8,8 @@ for (const hs of ['incident', 'calm'] as const) {
 		const all = allChanges(hs);
 		const { mineP, teamP } = classifyChanges(hs);
 		const teamN = [...teamP, ...mineP.filter((p) => !p.authored)].filter((p) => p.state !== 'landed').length;
-		expect(all.total).toBe(plumbOf(hs).total + teamN);
+		expect(all.total + all.rest.length).toBe(plumbOf(hs).total + teamN);
+		expect(all.stops.flatMap((s) => s.rows).every((r) => !r.rest)).toBe(true);
 		expect(all.stops.map((s) => s.col)).toEqual([...STOPS]);
 		expect(all.landed.length).toBeGreaterThanOrEqual(plumbOf(hs).landed.length);
 	});

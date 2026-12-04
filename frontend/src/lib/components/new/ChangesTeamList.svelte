@@ -60,7 +60,7 @@
 	});
 	const all = $derived(allChanges(hs));
 	/* the bar's options and the quick filters' counts: every in-flight row and every landed one, unfiltered */
-	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.landed.map(entryOfLanded)]);
+	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.rest.map(entryOfRow), ...all.landed.map(entryOfLanded)]);
 	/* AD opts r2 #7: a preset counts what pressing it would leave (within the rest of the query) */
 	const counts = $derived(Object.fromEntries(PRESETS.map((q) => [q.id, rows.filter(keepChangeAuthor(presetActive(f, q) ? f : togglePreset(f, q))).length])) as Record<string, number>);
 	const P = $derived(allChanges(hs, keepChangeAuthor(f), { pinMine: merged }));
@@ -128,6 +128,14 @@
 	{/if}
 {/snippet}
 
+<!-- a change deployed and resting at a stop: not in flight (Home's rule); its env tag says where it rests -->
+{#snippet rrow(r: ScopeRow)}
+	<ChangeRow app={r.app ?? repoName(r.repo)} title={r.title} href={r.href} ref={changeRef({ prNumber: r.prNumber, prHref: r.refHref, commitHref: r.refHref, ref: r.ref, repo: r.repo })} author={showWho(r) ? r.login ?? r.person : null} viewerAsYou={false}
+		tier={r.col === 'merged' ? null : r.col} word="Deployed" wordClass="text-fg-muted" age={r.age} class="plb-l" attrs={{ 'data-rest': r.key }}>
+		{#snippet mark()}<StatusMark state="newest" />{/snippet}
+	</ChangeRow>
+{/snippet}
+
 {#snippet lrow(l: ScopeLanded)}
 	<ChangeRow app={l.app ?? repoName(l.repo)} title={l.title} href={l.href} ref={changeRef({ prNumber: l.prNumber ?? null, prHref: l.refHref ?? null, commitHref: l.refHref ?? null, ref: l.ref, repo: l.repo })} author={showWho(l) ? l.login ?? l.person : null} viewerAsYou={false} age={l.age} class="plb-l" />
 {/snippet}
@@ -190,6 +198,10 @@
 					{#if landedView.more > 0 || (open['landed'] && foldable(P.landed.length, LANDED_CAP))}<button type="button" class="plb-more plb-more-l tap-link fold-ring" data-more="landed" aria-expanded={!!open['landed']} onclick={() => more('landed')}>{#if open['landed']}Show less<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{landedView.more} more landed<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button>{/if}
 				{:else}
 					<p class="t-meta px-4 py-3 text-fg-subtle" data-filter-empty>{filtered ? 'No changes match this filter.' : 'Nothing has landed yet.'}</p>
+				{/if}
+				{#if P.rest.length}
+					<button type="button" class="plb-more plb-more-l tap-link fold-ring" data-more="rest" aria-expanded={!!open['rest']} onclick={() => more('rest')}>{#if open['rest']}Hide at rest<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{P.rest.length} at rest<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button>
+					{#if open['rest']}<ul class="plb-landed change-rows" data-at-rest>{#each P.rest as r (r.key)}{@render rrow(r)}{/each}</ul>{/if}
 				{/if}
 			</Card>
 		</section>
