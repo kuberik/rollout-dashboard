@@ -54,8 +54,8 @@ export interface BannerFact {
 	/** the muted label, one or two words ("Depends on", "Where", "For") */
 	label: string;
 	values: FactValue[];
-	/** drawn at desktop, dropped on a phone-width banner (the facts row stays two or three lines there) */
-	minor?: boolean;
+	/** the "+1" of a mixed hold: drawn as a quiet count chip whose label names the other kinds */
+	more?: boolean;
 }
 
 export interface BannerAnatomy {
@@ -100,7 +100,7 @@ export interface BannerInput {
 	age?: string | null;
 	/** other gate kinds also holding it, as their kinds (a mixed hold) */
 	also?: Array<'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin'>;
-	/** consumers whose needs a rollback would break (failure kinds): the fact "Blocks rollback" */
+	/** consumers whose needs a rollback would break (failure kinds): kept for callers; the terse banner leaves it to Details */
 	blocks?: string[];
 	/** a count title for sets ("3 apps"), used by recovered / partial */
 	count?: number;
@@ -203,7 +203,6 @@ function push(out: BannerFact[], f: BannerFact | null) {
 const fact = (label: string, v: FactValue | null | undefined): BannerFact | null => (v ? { label, values: [v] } : null);
 const chip = (s?: string | null, mono = false): FactValue | null => (has(s) ? { as: 'chip', text: s, mono } : null);
 const text = (s?: string | null, mono = false): FactValue | null => (has(s) ? { as: 'text', text: s, mono } : null);
-const minor = (f: BannerFact | null): BannerFact | null => (f ? { ...f, minor: true } : null);
 /** the check's evidence beside its name: the figure ("Measured 4.2% / 1%"), else a short outcome ("Result 1 test failed"); a long message stays behind Details */
 const RESULT_MAX = 32;
 function measuredFact(i: BannerInput): BannerFact | null {
@@ -214,98 +213,121 @@ function measuredFact(i: BannerInput): BannerFact | null {
 /** an age reads as a duration after its label ("Since 17m", "For 6h"): the trailing "ago" a caller's formatter adds is dropped */
 const ageText = (s?: string | null): FactValue | null => text(s?.replace(/\s+ago$/, ''));
 
-/** THE MAP: every banner kind → { title, glyph, tone, facts }. The title is constant per kind; the facts carry the specifics. */
+/** a fact's text form, for the overlap test and aria */
+const valueText = (x: FactValue) => (x.as === 'env' ? (x.label ?? x.tier) : x.as === 'move' ? `${x.from} → ${x.to}` : x.as === 'people' ? x.names.join(', ') : x.text);
+const words = (s: string) => s.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2 && !['the', 'for', 'and', 'by'].includes(w));
+/** the film's density (Luka 2026-12-04, binding): a title and ONE quiet line of at most three tokens */
+export const MAX_FACTS = 3;
+
+/**
+ * THE MAP: every banner kind → { title, glyph, tone, facts }. The title is constant per kind; the facts are VALUES ONLY (no field labels: the
+ * label stays for screen readers), at most three, in the order that answers "what is stopping it": the film's
+ * `[4.46.0] → [4.45.0]  HighErrorRate` line, not a labelled ladder. A caller leaves out what its page already shows (Where on the app and
+ * rollout pages, a version the header prints). A mixed hold leads with one kind and ends on a `+1` chip; the rest is behind Details.
+ */
 export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	const facts: BannerFact[] = [];
 	const people = (i.people ?? []).filter(has);
+	const W = () => where(i);
+	const age = (label: string) => fact(label, ageText(i.age));
 	push(facts, fact('App', chip(i.app)));
 	switch (i.kind) {
 		case 'held-dependency':
-			push(facts, typeof i.count === 'number' ? fact('Held', chip(`${i.count} rollout${i.count === 1 ? '' : 's'}`)) : null);
+			push(facts, typeof i.count === 'number' ? fact('Held', text(`${i.count} rollout${i.count === 1 ? '' : 's'}`)) : null);
 			push(facts, i.cause ? { label: 'Depends on', values: [{ as: 'chip', text: i.cause }, ...(has(i.needs) ? [{ as: 'text', text: i.needs, mono: true } as FactValue] : [])] } : null);
-			push(facts, where(i));
-			push(facts, fact('For', ageText(i.age)));
+			push(facts, W());
+			push(facts, age('For'));
 			break;
 		case 'held-window':
 			push(facts, fact('Window', chip(i.window)));
-			push(facts, where(i));
 			push(facts, fact('Opens', text(i.opens)));
+			push(facts, W());
 			break;
 		case 'held-approval':
 			push(facts, people.length ? { label: 'Needs', values: [{ as: 'people', names: people }] } : null);
-			push(facts, where(i));
-			push(facts, fact('For', ageText(i.age)));
+			push(facts, W());
+			push(facts, age('For'));
 			break;
 		case 'held-promotion':
-			push(facts, has(i.cause) ? { label: 'After', values: [{ as: 'env', tier: i.cause }] } : null);
-			push(facts, where(i));
-			push(facts, fact('For', ageText(i.age)));
+			/* the order it waits on, drawn as the move it makes: [STAGING] → [PROD] */
+			push(facts, has(i.cause) ? { label: 'After', values: has(i.env) ? [{ as: 'env', tier: i.cause }, { as: 'text', text: '→' }, { as: 'env', tier: i.env }] : [{ as: 'env', tier: i.cause }] } : W());
+			push(facts, age('For'));
 			break;
 		case 'held-check':
 			push(facts, fact('Check', chip(i.check ?? i.cause)));
-			push(facts, where(i));
-			push(facts, fact('For', ageText(i.age)));
+			push(facts, W());
+			push(facts, age('For'));
 			break;
 		case 'held-unknown':
-			push(facts, where(i));
-			push(facts, fact('For', ageText(i.age)));
+			push(facts, W());
+			push(facts, age('For'));
 			break;
 		case 'deploy-failed':
 		case 'refused':
 			push(facts, fact('Version', chip(i.version, true)));
-			push(facts, where(i));
-			push(facts, fact('Since', ageText(i.age)));
+			push(facts, W());
+			push(facts, age('Since'));
 			break;
 		case 'check-failing':
 		case 'check-failed':
 		case 'warning-check-failed':
 			push(facts, fact('Check', chip(i.check)));
+			push(facts, W());
 			push(facts, measuredFact(i));
-			push(facts, where(i));
-			push(facts, minor(fact('Version', chip(i.version, true))));
-			push(facts, fact('Since', ageText(i.age)));
+			push(facts, age('Since'));
+			push(facts, fact('Version', chip(i.version, true)));
 			break;
 		case 'rolled-back':
 		case 'rolling-back':
 			push(facts, has(i.from) && has(i.to) ? { label: 'Version', values: [{ as: 'move', from: i.from, to: i.to }] } : fact('Version', chip(i.to ?? i.version, true)));
 			push(facts, fact('Cause', chip(i.check ?? i.cause)));
-			push(facts, where(i));
+			push(facts, W());
 			break;
 		case 'pinned':
 			push(facts, fact('Version', chip(i.version, true)));
-			push(facts, where(i));
 			push(facts, people.length ? { label: 'By', values: [{ as: 'people', names: people }] } : null);
+			push(facts, W());
 			break;
 		case 'paused':
-			push(facts, where(i));
 			push(facts, people.length ? { label: 'By', values: [{ as: 'people', names: people }] } : null);
-			push(facts, fact('For', ageText(i.age)));
+			push(facts, W());
+			push(facts, age('For'));
 			break;
 		case 'stuck':
 			push(facts, fact('Version', chip(i.version, true)));
-			push(facts, where(i));
-			push(facts, fact('For', ageText(i.age)));
+			push(facts, W());
+			push(facts, age('For'));
 			break;
 		case 'checking':
 			push(facts, fact('Check', chip(i.check)));
-			push(facts, where(i));
+			push(facts, W());
 			push(facts, fact('Version', chip(i.version, true)));
 			break;
 		case 'recovered':
 			push(facts, fact('Check', chip(i.check)));
-			push(facts, where(i));
-			push(facts, fact('After', ageText(i.age)));
+			push(facts, W());
+			push(facts, age('After'));
 			break;
 		case 'partial':
 		case 'error':
 			push(facts, fact('Missing', text(i.subject)));
 			break;
 	}
-	const blocks = (i.blocks ?? []).filter(has);
-	if (blocks.length && (i.kind === 'deploy-failed' || i.kind === 'check-failing' || i.kind === 'check-failed' || i.kind === 'warning-check-failed')) facts.push({ label: 'Blocks rollback', values: blocks.map((b) => ({ as: 'chip', text: b }) as FactValue) });
+	/* no word twice: a plain-text fact that repeats a title word ("1 test failed" under "Health check failed") goes; names never count */
+	const tw = new Set(words(TITLE[i.kind]));
+	const kept = facts.filter((f) => f.values.some((v) => v.as !== 'text') || !words(f.values.map(valueText).join(' ')).some((w) => tw.has(w)));
 	const also = [...new Set(i.also ?? [])];
-	if (also.length) facts.push({ label: 'Also', values: also.map((k) => ({ as: 'text', text: KIND_WORD[k] }) as FactValue) });
-	return { kind: i.kind, title: TITLE[i.kind], glyph: GLYPH[i.kind], tone: TONE[i.kind], facts };
+	const shown = kept.slice(0, also.length ? MAX_FACTS - 1 : MAX_FACTS);
+	/* a mixed hold: one kind leads; the others are a quiet "+1" (their kinds are the label, for screen readers and the tooltip) */
+	if (also.length) shown.push({ label: `Also ${also.map((k) => KIND_WORD[k]).join(', ')}`, values: [{ as: 'chip', text: `+${also.length}` }], more: true });
+	return { kind: i.kind, title: TITLE[i.kind], glyph: GLYPH[i.kind], tone: TONE[i.kind], facts: shown };
+}
+
+/** the cap again after a caller widened the facts (App chips, several tiers): at most MAX_FACTS, a trailing "+N" kept */
+export function capFacts(facts: BannerFact[]): BannerFact[] {
+	const more = facts.filter((f) => f.more);
+	const rest = facts.filter((f) => !f.more);
+	return [...rest.slice(0, MAX_FACTS - more.length), ...more];
 }
 
 /** every kind, for tests and the review gallery */
@@ -321,8 +343,7 @@ export function heldKind(kinds: Array<'dependency' | 'window' | 'approval' | 'pr
 	return { kind: `held-${lead}` as BannerKind, also: [...order.filter((k) => k !== lead && set.has(k)), ...(set.has('pin') ? (['pin'] as const) : [])] };
 }
 
-/** plain-text form of the facts row, for aria and tests ("Depends on payments-svc · Where staging · For 6h") */
+/** plain-text form of the facts row as drawn, values only ("payments-svc ~2.9.0 · staging · 6h") */
 export function factsText(facts: BannerFact[]): string {
-	const v = (x: FactValue) => (x.as === 'env' ? (x.label ?? x.tier) : x.as === 'move' ? `${x.from} → ${x.to}` : x.as === 'people' ? x.names.join(', ') : x.text);
-	return facts.map((f) => `${f.label} ${f.values.map(v).join(' ')}`).join(' · ');
+	return facts.map((f) => f.values.map(valueText).join(' ')).join(' · ');
 }

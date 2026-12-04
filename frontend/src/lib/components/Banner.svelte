@@ -175,9 +175,13 @@
 	const hasDetails = $derived(rows.length > 0 || !!detailsBody);
 	const hasTag = $derived(rows.some((r) => r.tag));
 	const plain = (a?: Act): Act | undefined => a; // icons only where one genuinely fits: the caller decides (Roll back, Approve, Retry, Copy); links keep their trailing chevron
-	const primary = $derived(plain(shown.primary));
-	const secondary = $derived((shown.secondary === undefined ? [] : Array.isArray(shown.secondary) ? shown.secondary : [shown.secondary]).map((a) => plain(a)!));
-	const more = $derived((shown.more ?? []).map((a) => plain(a)!));
+	const primary0 = $derived(plain(shown.primary));
+	const secondary0 = $derived((shown.secondary === undefined ? [] : Array.isArray(shown.secondary) ? shown.secondary : [shown.secondary]).map((a) => plain(a)!));
+	const more0 = $derived((shown.more ?? []).map((a) => plain(a)!));
+	/* v2 (film density): at most ONE visible action; the rest move into the ⋯ menu */
+	const primary = $derived(anat ? (primary0 ?? secondary0[0]) : primary0);
+	const secondary = $derived(anat ? [] : secondary0);
+	const more = $derived(anat ? [...(primary0 ? secondary0 : secondary0.slice(1)), ...more0] : more0);
 	const actions = $derived(shown.actions);
 	const toggle = $derived(shown.toggle);
 	const hasActs = $derived(!!primary || secondary.length > 0 || more.length > 0);
@@ -222,16 +226,19 @@
 					</div>
 					{#if facts.length > 0}
 						<dl class="bn-facts" data-banner-facts>
-							{#each facts as f (f.label)}
-								<div class="bn-fact" class:bn-fact--long={factLen(f) > 22} class:bn-fact--minor={f.minor}>
-									<dt class="t-meta text-fg-muted">{f.label}</dt>
+							{#each facts as f, fi (f.label)}
+								<div class="bn-fact" class:bn-fact--long={factLen(f) > 22} title={f.more ? f.label : undefined}>
+									{#if fi > 0}<span class="bn-sep text-fg-subtle" aria-hidden="true">·</span>{/if}
+									<dt class="sr-only">{f.label}</dt>
 									<dd class="bn-fv">
 										{#each f.values as v, vi (vi)}
 											{#if v.as === 'env'}<Chip role="env" theme={envThemeOf(v.tier)} label={v.label ?? v.tier} wide />
+											{:else if f.more && v.as === 'chip'}<span class="bn-fval bn-more text-fg-muted">{v.text}</span>
 											{:else if v.as === 'chip'}<span class="bn-fchip bn-fval text-fg" class:bn-mono={v.mono}>{v.text}</span>
 											{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old bn-fval bn-mono" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip bn-fval bn-mono text-fg">{v.to}</span>
 											{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fchip bn-fval text-fg">{n}</span>{/each}
-											{:else}<span class="bn-fval text-fg tabular-nums" class:bn-mono={v.mono}>{v.text}</span>{/if}
+											{:else if v.text === '→'}<ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="then" />
+											{:else}<span class="bn-fval text-fg-muted tabular-nums" class:bn-mono={v.mono}>{v.text}</span>{/if}
 										{/each}
 									</dd>
 								</div>
@@ -645,9 +652,12 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		column-gap: 16px;
-		row-gap: 6px;
-		margin: 6px 0 0;
+		column-gap: 8px;
+		row-gap: 4px;
+		margin: 4px 0 0;
+	}
+	.bn-sep {
+		font: 500 13px/18px var(--font-sans);
 	}
 	.bn-fact {
 		display: inline-flex;
@@ -698,19 +708,14 @@
 	   a fact whose value is long (a check name) takes its own line last, so the short ones pack together */
 	@container (max-width: 639px) {
 		.bn-facts {
-			column-gap: 12px;
+			column-gap: 8px;
 			row-gap: 4px;
-			margin-left: -32px; /* the facts start at the disc's left edge, the same edge as the buttons below: a full-width block under the title row */
 		}
 		.bn-fact {
 			gap: 6px;
 		}
 		.bn-fact--long {
 			order: 1;
-		}
-		/* a fact the model marks minor (a failure's Version, which the rollout's own page leads with) gives way on the phone */
-		.bn-fact--minor {
-			display: none;
 		}
 	}
 	@container (min-width: 640px) {

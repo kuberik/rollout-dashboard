@@ -5,7 +5,7 @@
  * Role: the held statement of the app page, the change page and /dependencies. Reference: `banner-anatomy.ts` (title per kind, facts per kind).
  * A mixed hold ("Held in staging and 3 prod regions": a dependency + a pin) stays truthful: `heldKind` picks the lead kind and the rest go under Also.
  */
-import { bannerAnatomy, heldKind, type BannerAnatomy, type BannerFact, type BannerInput, type FactValue } from '$lib/view-models/banner-anatomy';
+import { bannerAnatomy, capFacts, heldKind, type BannerAnatomy, type BannerFact, type BannerInput, type FactValue } from '$lib/view-models/banner-anatomy';
 import { windowNameOf } from '$lib/view-models/window-words';
 
 export type HoldKindWord = 'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown';
@@ -106,7 +106,7 @@ export function foldWindowChecks(holds: HoldIn[]): HoldIn[] {
  * The anatomy of a held banner from ALL the holds: the lead kind (`heldKind`) sets the title; its holds give Depends on / Window / After / Where / For;
  * the others are listed under Also. `apps` (the change page lists several apps) becomes the App fact, one chip each.
  */
-export function heldAnatomy(given: HoldIn[], o: { apps?: string[]; app?: string | null } = {}): BannerAnatomy {
+export function heldAnatomy(given: HoldIn[], o: { apps?: string[]; app?: string | null; /** false on a page that already shows the places (the app page) */ where?: boolean } = {}): BannerAnatomy {
 	const holds = foldWindowChecks(given);
 	const { kind, also } = heldKind(holds.map((h) => h.kind));
 	const leadWord = kind === 'pinned' ? 'pin' : kind.replace(/^held-/, '');
@@ -116,8 +116,8 @@ export function heldAnatomy(given: HoldIn[], o: { apps?: string[]; app?: string 
 	const input: BannerInput = {
 		kind,
 		app: o.app ?? (apps.length ? apps[0] : null),
-		env: first?.tiers[0] ?? null,
-		place: first?.tiers.length === 1 ? first.place : null,
+		env: o.where === false ? null : (first?.tiers[0] ?? null),
+		place: o.where === false ? null : first?.tiers.length === 1 ? first.place : null,
 		cause: first?.provider ?? first?.source ?? null,
 		window: first?.window ?? null,
 		opens: first?.opens ?? null,
@@ -129,11 +129,11 @@ export function heldAnatomy(given: HoldIn[], o: { apps?: string[]; app?: string 
 	const a = bannerAnatomy(input);
 	let facts = a.facts;
 	const tiers = uniq(mine.flatMap((h) => h.tiers));
-	if (tiers.length > 1) facts = setFact(facts, 'Where', tiers.map((t) => ({ as: 'env', tier: t }) as FactValue));
+	if (tiers.length > 1 && o.where !== false) facts = setFact(facts, 'Where', tiers.map((t) => ({ as: 'env', tier: t }) as FactValue));
 	const providers = uniq(mine.map((h) => h.provider ?? '').filter(Boolean));
 	if (kind === 'held-dependency' && providers.length > 1) facts = setFact(facts, 'Depends on', providers.map((p) => ({ as: 'chip', text: p }) as FactValue));
 	if (apps.length > 1) facts = setFact(facts, 'App', apps.map((p) => ({ as: 'chip', text: p }) as FactValue), 0);
-	return { ...a, facts };
+	return { ...a, facts: capFacts(facts) };
 }
 
 /** an anatomy whose App fact names every app (one chip each) and whose Where draws every tier: for banners that cover several places */
@@ -141,5 +141,5 @@ export function withApps(a: BannerAnatomy, apps: string[], tiers: string[] = [])
 	let facts = a.facts;
 	if (uniq(apps).length > 1) facts = setFact(facts, 'App', uniq(apps).map((p) => ({ as: 'chip', text: p }) as FactValue), 0);
 	if (tiers.length > 1) facts = setFact(facts, 'Where', tiers.map((t) => ({ as: 'env', tier: t }) as FactValue));
-	return { ...a, facts };
+	return { ...a, facts: capFacts(facts) };
 }

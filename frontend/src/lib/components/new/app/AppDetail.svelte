@@ -429,15 +429,15 @@
 	const waitAnatomy = $derived.by(() => {
 		if (!item) return undefined;
 		const w = stateRow ? whereOfRows([stateRow]) : { tiers: [] as string[], place: null };
-		if (checkingNow) return bannerAnatomy({ kind: 'checking', env: w.tiers[0] ?? null, place: w.place });
+		if (checkingNow) return bannerAnatomy({ kind: 'checking' });
 		const mine = heldCauses(scenario).filter((h) => h.rows.some((r) => r.app === item.app)).map((h) => holdOfCause({ ...h, rows: h.rows.filter((r) => r.app === item.app) }, (r) => ago(waitClock(r, scenario))));
 		const pins = item.holdCauses.map(causeText).filter((t) => /^Pinned/.test(t)).map(holdOfPin);
 		const all = [...mine, ...pins];
 		if (waitsOnApproval && !all.some((h) => h.kind === 'approval')) all.unshift({ kind: 'approval', tiers: w.tiers, place: w.place, age: stateRow ? ago(waitClock(stateRow, scenario)) : null });
-		return all.length ? heldAnatomy(all) : undefined;
+		return all.length ? heldAnatomy(all, { where: false }) : undefined; /* the app page draws its places: no Where */
 	});
 	/* banner v2: the failure statement (the page names the app: no App fact) */
-	const failAnatomy = $derived(failRow ? bannerAnatomy({ kind: failRow.failure?.recovered ? 'check-failed' : failingNowOf(failRow) ? 'check-failing' : failRow.failure?.check ? 'check-failed' : 'deploy-failed', env: whereOfRows([failRow]).tiers[0], place: whereOfRows([failRow]).place, check: failRow.failure?.check ?? null, measured: failRow.failure?.recovered ? null : measuredOf(failRow.failure?.observations?.[0]), result: failRow.failure?.recovered ? null : (failRow.failure?.message?.split(/;\s/)[0] ?? null), version: failRow.version, age: failRow.failure?.since ? formatTimeAgoCompact(failRow.failure.since, $now) : null }) : undefined);
+	const failAnatomy = $derived(failRow ? bannerAnatomy({ kind: failRow.failure?.recovered ? 'check-failed' : failingNowOf(failRow) ? 'check-failing' : failRow.failure?.check ? 'check-failed' : 'deploy-failed', check: failRow.failure?.check ?? null, measured: failRow.failure?.recovered ? null : measuredOf(failRow.failure?.observations?.[0]), result: failRow.failure?.recovered ? null : (failRow.failure?.message?.split(/;\s/)[0] ?? null), version: failRow.version, age: failRow.failure?.since ? formatTimeAgoCompact(failRow.failure.since, $now) : null }) : undefined);
 	/** the wait / held statement above the ledger is showing (it names the hold) */
 	const waitBanner = $derived(!!item && !failRow && item.group !== 'quiet' && !!parts[0] && (waitsOnApproval || /^(Waits|Pinned|Held)/.test(String(parts[0]))));
 </script>

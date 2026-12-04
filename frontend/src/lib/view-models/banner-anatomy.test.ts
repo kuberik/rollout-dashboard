@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { measuredOf } from './health-failures';
-import { BANNER_KINDS, bannerAnatomy, factsText, heldKind, type BannerInput, type BannerKind } from './banner-anatomy';
+import { BANNER_KINDS, MAX_FACTS, bannerAnatomy, factsText, heldKind, type BannerInput, type BannerKind } from './banner-anatomy';
 
 /* one realistic input per kind: every specific the call sites pass */
 const APP = 'payments-svc';
@@ -61,11 +61,11 @@ describe('bannerAnatomy', () => {
 	});
 
 	it('the facts carry the specifics', () => {
-		expect(factsText(bannerAnatomy(SAMPLE['held-dependency']).facts)).toBe('Depends on payments-svc ~2.9.0 · Where staging · For 6h');
-		expect(factsText(bannerAnatomy(SAMPLE['held-window']).facts)).toBe('Window Business hours · Where prod · Opens 14:00');
-		expect(factsText(bannerAnatomy(SAMPLE['held-approval']).facts)).toBe('Needs Tom Becker · Where prod · For 2h');
-		expect(factsText(bannerAnatomy(SAMPLE['rolled-back']).facts)).toBe('Version 4.46.0 → 4.45.0 · Cause HighErrorRate · Where prod');
-		expect(factsText(bannerAnatomy(SAMPLE['check-failing']).facts)).toBe('Check HighErrorRate · Where prod eu-west-1 · Version 4.46.0 · Since 4m');
+		expect(factsText(bannerAnatomy(SAMPLE['held-dependency']).facts)).toBe('payments-svc ~2.9.0 · staging · 6h');
+		expect(factsText(bannerAnatomy(SAMPLE['held-window']).facts)).toBe('Business hours · 14:00 · prod');
+		expect(factsText(bannerAnatomy(SAMPLE['held-approval']).facts)).toBe('Tom Becker · prod · 2h');
+		expect(factsText(bannerAnatomy(SAMPLE['rolled-back']).facts)).toBe('4.46.0 → 4.45.0 · HighErrorRate · prod');
+		expect(factsText(bannerAnatomy(SAMPLE['check-failing']).facts)).toBe('HighErrorRate · prod eu-west-1 · 4m');
 		for (const k of BANNER_KINDS) {
 			const s = SAMPLE[k];
 			const txt = factsText(bannerAnatomy(s).facts);
@@ -80,7 +80,7 @@ describe('bannerAnatomy', () => {
 	});
 
 	it('names the app first only when the page lists several apps', () => {
-		expect(factsText(bannerAnatomy({ kind: 'check-failing', app: 'checkout-api', env: 'prod', check: 'HighErrorRate' }).facts)).toBe('App checkout-api · Check HighErrorRate · Where prod');
+		expect(factsText(bannerAnatomy({ kind: 'check-failing', app: 'checkout-api', env: 'prod', check: 'HighErrorRate' }).facts)).toBe('checkout-api · HighErrorRate · prod');
 		expect(bannerAnatomy({ kind: 'check-failing', app: 'checkout-api' }).title).toBe('Health check failing');
 	});
 
@@ -105,12 +105,13 @@ describe('bannerAnatomy', () => {
 		expect(bannerAnatomy({ kind: 'held-window' }).tone).toBe('held');
 	});
 
-	it('a mixed hold leads with the kind a person can lift and lists the rest under Also', () => {
+	it('a mixed hold leads with the kind a person can lift and adds a +N chip for the rest', () => {
 		expect(heldKind(['dependency', 'approval', 'window'])).toEqual({ kind: 'held-approval', also: ['window', 'dependency'] });
 		expect(heldKind(['dependency'])).toEqual({ kind: 'held-dependency', also: [] });
 		expect(heldKind(['unknown'])).toEqual({ kind: 'held-unknown', also: [] });
 		const a = bannerAnatomy({ kind: 'held-approval', env: 'prod', also: ['window'] });
-		expect(factsText(a.facts)).toBe('Where prod · Also Deploy window');
+		expect(factsText(a.facts)).toBe('prod · +1');
+		expect(a.facts[a.facts.length - 1]).toMatchObject({ more: true, label: 'Also Deploy window' });
 	});
 });
 
@@ -119,11 +120,12 @@ describe('bannerAnatomy additions (rollout page)', () => {
 		const a = bannerAnatomy({ kind: 'refused', env: 'prod', version: '4.46.0', age: '3m ago' });
 		expect(a.title).toBe('Deploy refused');
 		expect(a.tone).toBe('critical');
-		expect(factsText(a.facts)).toBe('Version 4.46.0 · Where prod · Since 3m');
+		expect(factsText(a.facts)).toBe('4.46.0 · prod · 3m');
 	});
-	it('a failure keeps the consumer that blocks rollback', () => {
+	it('a failure no longer shows Blocks rollback in its facts (that lives in Details)', () => {
 		const a = bannerAnatomy({ kind: 'deploy-failed', version: '5.2.0', blocks: ['checkout'] });
-		expect(factsText(a.facts)).toBe('Version 5.2.0 · Blocks rollback checkout');
+		expect(factsText(a.facts)).toBe('5.2.0');
+		expect(a.facts.some((f) => /blocks rollback/i.test(f.label))).toBe(false);
 	});
 });
 
@@ -131,29 +133,38 @@ describe('bannerAnatomy additions (builders: held count, pin in a mixed hold)', 
 	it('an aggregate dependency hold leads with how many rollouts it holds', () => {
 		const a = bannerAnatomy({ kind: 'held-dependency', count: 3, cause: 'payments-svc', env: 'staging' });
 		expect(a.title).toBe('Held by a dependency');
-		expect(factsText(a.facts)).toBe('Held 3 rollouts · Depends on payments-svc · Where staging');
+		expect(factsText(a.facts)).toBe('3 rollouts · payments-svc · staging');
 	});
-	it('a pin never leads a hold that something else holds: it is listed under Also', () => {
+	it('a pin never leads a hold that something else holds: it is a +N chip', () => {
 		expect(heldKind(['dependency', 'pin'])).toEqual({ kind: 'held-dependency', also: ['pin'] });
 		expect(heldKind(['pin'])).toEqual({ kind: 'pinned', also: [] });
 	});
 
 	it('a failing check carries its figure (Measured), else a short outcome (Result); a long message stays behind Details', () => {
 		const m = bannerAnatomy({ kind: 'check-failing', check: 'HighErrorRate', measured: '4.2% / 1%', result: 'error rate too high', env: 'prod' });
-		expect(factsText(m.facts)).toContain('Check HighErrorRate · Measured 4.2% / 1%');
+		expect(factsText(m.facts)).toContain('HighErrorRate · prod · 4.2% / 1%');
 		expect(m.facts.some((f) => f.label === 'Result')).toBe(false);
 		const r = bannerAnatomy({ kind: 'check-failed', check: 'smoke', result: '1 test failed' });
-		expect(factsText(r.facts)).toContain('Result 1 test failed');
+		/* repeats a word of the title: dropped */
+		expect(r.facts.some((f) => f.label === 'Result')).toBe(false);
+		const r2 = bannerAnatomy({ kind: 'check-failed', check: 'smoke', result: 'timeout' });
+		expect(factsText(r2.facts)).toContain('timeout');
 		const long = bannerAnatomy({ kind: 'check-failed', check: 'smoke', result: 'Kustomization reconciliation failed: dry-run failed on 3 objects' });
 		expect(long.facts.some((f) => f.label === 'Result')).toBe(false);
 		/* holds never carry a figure */
 		expect(bannerAnatomy({ kind: 'held-check', check: 'smoke', measured: '1/3' } as BannerInput).facts.some((f) => f.label === 'Measured')).toBe(false);
 	});
 
-	it("a failure's Version is minor (dropped on a phone banner); nothing else is", () => {
-		const a = bannerAnatomy(SAMPLE['check-failing']);
-		expect(a.facts.filter((f) => f.minor).map((f) => f.label)).toEqual(['Version']);
-		for (const k of BANNER_KINDS.filter((k) => !/check-fail|warning-check/.test(k))) expect(bannerAnatomy(SAMPLE[k]).facts.some((f) => f.minor)).toBe(false);
+	it('every kind shows at most MAX_FACTS facts', () => {
+		for (const k of BANNER_KINDS) expect(bannerAnatomy(SAMPLE[k]).facts.length).toBeLessThanOrEqual(MAX_FACTS);
+	});
+
+	it('every kind stays within 10 visible words (title plus facts, names excluded)', () => {
+		for (const k of BANNER_KINDS) {
+			const a = bannerAnatomy(SAMPLE[k]);
+			const words = (a.title + ' ' + factsText(a.facts)).split(/\s+/).filter((w) => w && w !== '·' && !NAMES.includes(w));
+			expect(words.length, k + ': ' + words.join(' ')).toBeLessThanOrEqual(10);
+		}
 	});
 
 	it('measuredOf draws a figure against its limit, never a State word', () => {
@@ -167,9 +178,9 @@ describe('bannerAnatomy additions (builders: held count, pin in a mixed hold)', 
 
 import { formatOpens } from '$lib/api/schedules';
 describe('formatOpens (the Opens fact)', () => {
-	it('leads with the countdown and trails the clock; just the clock once it has passed', () => {
+	it('is just the countdown; the clock only once it has passed', () => {
 		const now = new Date('2026-12-04T09:00:00Z');
-		expect(formatOpens('2026-12-07T08:00:00Z', now)).toMatch(/^in 2d 23h · \d\d:\d\d /);
+		expect(formatOpens('2026-12-07T08:00:00Z', now)).toBe('in 2d 23h');
 		expect(formatOpens('2026-12-04T08:00:00Z', now)).not.toMatch(/^in /);
 	});
 });

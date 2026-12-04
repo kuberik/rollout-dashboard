@@ -9,17 +9,17 @@ describe('storyAnatomy', () => {
 	it('a pin is Pinned with its version', () => {
 		const a = storyAnatomy(story({ pinnedTo: 'v2', pinnedToDisplay: '2.3.0' }), { env: 'prod' });
 		expect(a?.title).toBe('Pinned');
-		expect(factsText(a!.facts)).toBe('Version 2.3.0 · Where prod');
+		expect(factsText(a!.facts)).toBe('2.3.0 · prod');
 	});
 	it('a dependency hold names the subject and the range it needs', () => {
 		const a = storyAnatomy(story({ gates: [gate({ subject: 'payments-svc', need: '~2.9.0' })] }), { age: '6h' });
 		expect(a?.title).toBe('Held by a dependency');
-		expect(factsText(a!.facts)).toBe('Depends on payments-svc ~2.9.0 · For 6h');
+		expect(factsText(a!.facts)).toBe('payments-svc ~2.9.0 · 6h');
 	});
 	it('a window hold shows the window and when it opens', () => {
 		const a = storyAnatomy(story({ gates: [gate({ kind: 'schedule', label: 'business-hours' })] }), { opens: '14:00 CEST' });
 		expect(a?.kind).toBe('held-window');
-		expect(factsText(a!.facts)).toBe('Window business-hours · Opens 14:00 CEST');
+		expect(factsText(a!.facts)).toBe('business-hours · 14:00 CEST');
 	});
 	it('a fault gate stays without anatomy', () => {
 		expect(storyAnatomy(story({ gates: [gate({ kind: 'check', fault: true })] }))).toBeUndefined();
