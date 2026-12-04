@@ -21,7 +21,9 @@ export type StateChipRole = 'ready' | 'failing' | 'checking' | 'held' | 'deployi
  * `issue` chip) keep the one danger role and let the word carry the difference.
  * `placeState`: the PLACE's state as the app page reads it (`appEnvState`: `held-by-rule`, `awaiting-approval`, ...). A place a rule or an approval holds reads Held / Waiting (`STATE_WORD`, the one word table), never "deployed": the newest history entry's bake is the build it RUNS, the hold is about the newer build. Undefined = the bake word alone.
  */
-export function rolloutStateChip(bakeStatus: string | null | undefined, hold?: BakeHoldFields | null, failingNow = false, stepPaused = false, placeState?: string | null): {
+/** `rolledBack`: the controller rolled this place back inside the fresh window (`rolledBackAt`): a resting chip reads "rolled back" (held role), the
+ *  word the strip, the site picker and /apps use for the same place (wavemark AD r3, truth), never "deployed". */
+export function rolloutStateChip(bakeStatus: string | null | undefined, hold?: BakeHoldFields | null, failingNow = false, stepPaused = false, placeState?: string | null, rolledBack = false): {
 	role: StateChipRole;
 	label: string;
 	title: string;
@@ -31,6 +33,7 @@ export function rolloutStateChip(bakeStatus: string | null | undefined, hold?: B
 		const k = stateKeyOf(placeState);
 		if (k !== 'rest') return { role: 'held', label: STATE_WORD[k].toLowerCase(), title: k === 'approval' ? 'A newer build waits for an approval' : 'A newer build is held by a rule' };
 	}
+	if (rolledBack && s === 'Succeeded') return { role: 'held', label: STATE_WORD.rolledBack.toLowerCase(), title: 'The controller rolled this place back to its last healthy build' };
 	if (s === 'InProgress' && bakePaused(hold)) return { role: 'held', label: 'paused', title: 'The new version is live; the bake clock is stopped while a health check is not healthy' };
 	/* a Kruise canary step waiting for a person while the deploy is in flight: the product's own word for it is Paused */
 	if (s === 'Deploying' && stepPaused) return { role: 'held', label: 'paused', title: 'A canary step waits for a person to continue' };

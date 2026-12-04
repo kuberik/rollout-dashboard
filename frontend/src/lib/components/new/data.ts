@@ -79,7 +79,6 @@ import { scoped } from './derivation-scope';
 /** `homeModel` once per derivation scope (the calm/quiet lenses rebuild the sketch on every call) */
 const homeModel = (state: HomeState): ReturnType<typeof homeModelRaw> => scoped(`hm|${state}`, () => homeModelRaw(state));
 import { stateWord as sharedWord, severity, failedWord } from './state-words';
-import { STATE_WORD } from '$lib/view-models/app-state-word';
 import type { EnvPipeline, EnvState } from '$lib/view-models/home-model';
 import { buildTopology, deployNameOf, siteNodeOf, upstreamOf, type AppTopology } from '$lib/view-models/sites-waves';
 import type { Environment, HealthObservation, HealthCheck } from '../../../types';
@@ -1351,13 +1350,10 @@ export function stepDetail(row: Pick<RolloutRow, 'state' | 'href' | 'since' | 'g
 /** The tab's state pill (rolloutStateChip on the deployed entry, upper-cased as drawn; FAILING while a check fails now, FAILED once recovered or when no check was involved) and its gate-holding count ("1 gate holding", "1 of 5 gates holding"; null when no gate holds). */
 export function tabPill(row: Pick<RolloutRow, 'href'> & { state?: string; pipeline?: EnvPipeline | null }): { word: string; role: string; holding: string | null } {
 	const st = rawOf(row.href)?.status;
-	const chip = rolloutStateChip(st?.history?.[0]?.bakeStatus ?? null, st?.history?.[0], failingNowAt(row.href), !!row.pipeline?.stepPaused, row.state);
+	const chip = rolloutStateChip(st?.history?.[0]?.bakeStatus ?? null, st?.history?.[0], failingNowAt(row.href), !!row.pipeline?.stepPaused, row.state, rolledBackAt(row.href));
 	const cand = liveCands(st)?.[0]?.tag ?? liveCands(st)?.[0]?.version;
 	const gs = st?.gates ?? [];
 	const n = gs.filter((g) => g.allowedVersions != null && !!cand && !g.allowedVersions.includes(cand)).length;
-	/* wavemark AD r3 (truth): a place the controller rolled back inside the fresh window runs a healthy build, but the strip, the picker and /apps call it
-	   "Rolled back" (STATE_WORD.rolledBack, held role); the title chip says the same word instead of DEPLOYED. Only a resting chip changes. */
-	if (chip.label === 'deployed' && rolledBackAt(row.href)) return { word: STATE_WORD.rolledBack.toUpperCase(), role: 'held', holding: null };
 	return { word: chip.label.toUpperCase(), role: chip.role, holding: n ? (n === gs.length ? `${n} gate${n === 1 ? '' : 's'} holding` : `${n} of ${gs.length} gates holding`) : null };
 }
 export type Cleared = { kind: 'rollback' | 'recovered' | 'approved'; app: string; place: string; what: string; who: string; at: string; href: string };
