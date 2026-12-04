@@ -153,7 +153,11 @@
 	/* r5 (R4B-5, binding): the ages the page already prints (the banner's, the shown Where rows'): Journey does not repeat one on First deploy / Production */
 	const shownAges = $derived(!why || !where ? [] : [bannerAge, ...where.apps.map((a) => (a.age !== bannerAge ? a.age : ''))].filter(Boolean));
 	/* r5 (R4A-6, binding): the header's +/- is the PR's own diffstat (GitHub's pulls/{n}), else the lead deploy's range */
-	const whyStat = $derived(!why ? null : (statOf(c, scenario) ?? (head.stat?.add != null ? { add: head.stat.add, del: head.stat.del ?? 0, files: head.stat.files } : null)));
+	/* r5 T1: ONE source each, never a value that flips after load: the +/- is the PR's own diffstat for a PR (absent until GitHub answers, never the deploy range's first) and the commit's range for a bare commit */
+	const whyStat = $derived(!why ? null : c.prHref ? statOf(c, scenario) : head.stat?.add != null ? { add: head.stat.add, del: head.stat.del ?? 0, files: head.stat.files } : null);
+	/* r5 T1 (truth): the header's person is the change's author as the PR / changes record names it (c.author: loaded with the page, the same name /changes
+	   and GitHub print). The commit-range author arrives ~1s later from another source and differed (#103: paul-stevens, then sam-oliver), so it is not used here */
+	const whyBy = $derived(why ? (mine ? null : (c.author ?? null)) : null);
 	/* r5 (R4B-3, binding): the title never breaks inside a hyphenated name (platform-telemetry): a non-breaking hyphen, and text-wrap: pretty */
 	const whyTitleText = $derived(why ? c.title.replace(/(\w)-(?=\w)/g, '$1\u2011') : c.title);
 	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
@@ -187,7 +191,7 @@
 			<div class="flex min-w-0 flex-col gap-1" data-meta-block>
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
 					{#if !why}<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/if}
-					{#if mine}<span class={why ? 'text-fg-muted' : ''} data-people>yours</span>{:else if byWho}<span class="inline-flex min-w-0 items-center gap-2 {why ? 'text-fg-muted' : ''}" data-people><Avatar name={byWho} src={avatarSrc(byWho)} size={24} /><span class="min-w-0 truncate">{byWho}{#if mergedBy && !why}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
+					{#if mine}<span class={why ? 'text-fg-muted' : ''} data-people>yours</span>{:else if (why ? whyBy : byWho)}{@const who = (why ? whyBy : byWho)!}<span class="inline-flex min-w-0 items-center gap-2 {why ? 'text-fg-muted' : ''}" data-people data-people-name={who}><Avatar name={who} src={avatarSrc(who)} size={24} /><span class="min-w-0 truncate">{who}{#if mergedBy && !why}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
 					{#if !why && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{:else if why && whyId}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-head-build>{whyId}</span>{/if}
 						{#if why && whyStat}<span class="t-code-sm whitespace-nowrap text-fg-subtle" data-diff-stat>+{whyStat.add} −{whyStat.del}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
 				</div></div>

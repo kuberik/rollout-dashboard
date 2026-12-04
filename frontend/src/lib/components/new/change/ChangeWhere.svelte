@@ -81,11 +81,11 @@
 <style>
 	.wh { container-type: inline-size; }
 	.wl { display: grid; grid-template-columns: minmax(0, 1fr); }
-	/* the row pitch is 56: the hairline is an inset shadow, not a border, so it adds no pixel */
+	/* r5 (M1): the row pitch is 48 (the film's list row): the hairline is an inset shadow, not a border, so it adds no pixel */
 	.wi { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; box-shadow: inset 0 1px 0 var(--k-line-subtle); }
 	.wi:first-child { box-shadow: none; }
 	/* phone: line 1 = glyph, name, the state word (right); line 2 = the strip (and, when the app's build differs, its build above it) */
-	.wm { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 8px; align-items: center; grid-column: 1 / -1; padding: 12px 16px; min-height: 56px; width: 100%; text-align: left; }
+	.wm { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 8px; align-items: center; grid-column: 1 / -1; padding: 12px 16px; min-height: 48px; width: 100%; text-align: left; }
 	.wm-glyph { grid-column: 1; grid-row: 1; display: inline-flex; }
 	.wm-fold-icon { width: 20px; justify-content: center; color: var(--k-fg-muted); }
 	.wm-name { grid-column: 2; grid-row: 1; }
@@ -95,7 +95,7 @@
 	/* a pill or dot is a link of its own, above the row's whole-row link (the name's .tap-link overlay) */
 	.wm-track :global(a) { z-index: 1; }
 	.wl--build .wm-track { grid-row: 3; }
-	.wm--fold { min-height: 56px; }
+	.wm--fold { min-height: 48px; }
 	.wm--fold .wm-agg { grid-column: 2 / -1; grid-row: 1; }
 	@container (min-width: 640px) {
 		.wl { grid-template-columns: var(--cols); column-gap: 0; }

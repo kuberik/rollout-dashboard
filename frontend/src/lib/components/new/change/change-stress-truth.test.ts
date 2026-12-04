@@ -74,7 +74,9 @@ describe('a change shipped as 40 services', () => {
 	it('the card names its ONE count over every app, not the shown ones, and the journey is not done while prod fails', () => {
 		const c = findChange(slug, 'incident')!;
 		const w = whereOf(c, 'incident');
-		expect(w.rollup).toMatch(/^\d+ of 40 apps in prod$/);
+		/* r5 M2: the prod pair is Journey's Production fact ("30 of 40"); the rollup counts the apps over EVERY app */
+		expect(w.rollup).toBe("40 apps");
+		expect(journeyOf(findChange(slug, "incident")!, "incident")[3].fact).toMatch(/^\d+ of 40$/);
 		expect(journeyOf(c, 'incident')[3].mark).toBe('failed');
 	});
 });

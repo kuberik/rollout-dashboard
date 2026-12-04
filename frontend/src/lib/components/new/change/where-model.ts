@@ -113,7 +113,7 @@ export type Where = {
 	all: WhereApp[];
 	aggregates: WhereAggregate[];
 	total: number;
-	/** the card's ONE count: "2 of 4 apps in prod" (several apps) or "6 of 8 places" */
+	/** the card's ONE count: "4 apps" (several apps; the prod pair is Journey's) or "6 of 8 places" */
 	rollup: string;
 	key: StateKey | null;
 	/** every failed place of the change has all its checks OK again: the ONE source of Failing vs Failed (chip, banner, pills, Journey) */
@@ -262,7 +262,8 @@ export function whereOf(c: TChange, scenario: HomeState): Where {
 	/* the app page's own count (stages-model `rollup`): the places that RUN the change in any state, a failing one included (it runs a build of the change), then the failing part */
 	const runN = places.filter((p) => p.kind === 'running' || p.kind === 'failed').length;
 	const failN = failedPl.length, recN = failedPl.filter((p) => recoveredPlace(p)).length;
-	const rollup = apps.length > 1 && prodApps.length ? `${inProd} of ${prodApps.length} apps in prod` : [`${runN} of ${all.length} place${all.length === 1 ? '' : 's'}`, ...failedParts(failN, recN)].join(' · ');
+	/* r5 (M2, one count once): with several apps the prod pair ("2 of 4") is Journey's Production fact; the card's rollup states a different fact, how many apps the change ships as */
+	const rollup = apps.length > 1 ? `${apps.length} apps` : [`${runN} of ${all.length} place${all.length === 1 ? '' : 's'}`, ...failedParts(failN, recN)].join(' · ');
 	const failedRecovered = failedPl.length > 0 && failedPl.every((p) => !!(p.row ?? p.tabRow)?.failure?.recovered);
 	return { apps: shown, all: apps, aggregates, total: apps.length, rollup, key: ks.length ? worstKey(ks) : null, failedRecovered, rolledBack: built.flatMap((b) => b.rows.filter((r) => r.state === 'rolledBack').map((r) => ({ app: b.app, tier: r.tier, label: r.label, href: r.href }))), sharedBuild, prodApps: { n: inProd, of: prodApps.length } };
 }

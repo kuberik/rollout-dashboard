@@ -11,7 +11,7 @@ import { findRolloutByPath } from '$lib/rollout-identity';
 import { source } from '$lib/components/home/sketch/home-data';
 import { whereOf, journeyOf } from './where-model';
 import { stagesOf, resolveRelease } from '../stages/stages-model';
-import { placeHolds, ago, candidateBuilds, buildArrival, waitClock } from '../data';
+import { placeHolds, ago, candidateBuilds, buildArrival, waitClock, historyOfChange } from '../data';
 import { placeAge } from '../app/app-model';
 
 let gh: { changes: { repo: string; htmlUrl: string }[] };
@@ -159,7 +159,8 @@ describe('the change page agrees with the app page', () => {
 		const prod = journeyOf(c, 'incident').find((s) => s.key === 'prod')!;
 		expect(w.prodApps.n).toBeGreaterThan(0);
 		expect(w.prodApps.n).toBeLessThan(w.prodApps.of);
-		expect(w.rollup).toBe(`${w.prodApps.n} of ${w.prodApps.of} apps in prod`);
+		/* r5 M2: the pair is said once, by Journey; the Where rollup says how many apps */
+		expect(w.rollup).toBe(`${w.total} apps`);
 		expect(prod.fact?.split(' · ')[0]).toBe(`${w.prodApps.n} of ${w.prodApps.of}`);
 		expect(prod.time).toBeTruthy();
 		expect(prod.mark).not.toBe('done');
@@ -168,6 +169,32 @@ describe('the change page agrees with the app page', () => {
 		for (const k of ['landed', 'held']) {
 			const prod = journeyOf(chg(k), 'incident').find((s) => s.key === 'prod')!;
 			expect(prod.fact ?? '', k).not.toMatch(/^\d+ of \d+/);
+		}
+	});
+	/* r5 T2 (truth): "First deploy" is the change's EARLIEST deploy; a promotion reaches dev before prod, so a change that failed in prod
+	   after passing dev and staging got its first deploy done (in dev), and only Production carries the failure */
+	it('failed and rolledback: First deploy is the earliest deploy of the change (dev, done), never the prod failure', () => {
+		for (const k of ['failed', 'rolledback']) {
+			const c = chg(k);
+			const hist = [...historyOfChange(c, 'incident')].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+			const first = journeyOf(c, 'incident').find((s) => s.key === 'first')!;
+			expect(hist[0].place, k).toBe('dev');
+			expect(first.fact, k).toBe('dev');
+			expect(first.mark, k).toBe('done');
+			expect(first.time, k).toBe(ago(hist[0].at));
+			const prodDeploy = hist.find((h) => h.outcome === 'Failed')!;
+			expect(Date.parse(hist[0].at), k).toBeLessThan(Date.parse(prodDeploy.at));
+		}
+	});
+	/* r5 T1 (truth): the header names the change's author from ONE source, the change record (what /changes and GitHub's PR print), so it never
+	   flips after the commit range loads; for every PR case it is the PR endpoint's own author */
+	it("the header's person is the PR's author for every case (one source, available before any range loads)", () => {
+		for (const k of ['multi', 'held', 'held2', 'failed', 'landed', 'stress']) {
+			const c = chg(k);
+			const m = /github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/.exec(c.prHref ?? '')!;
+			expect(m, k).toBeTruthy();
+			const pr = JSON.parse(respond('GET', `/api/github/pulls/${m[1]}/${m[2]}/${m[3]}`).body ?? '{}');
+			expect(c.author, k).toBe(pr.author);
 		}
 	});
 });

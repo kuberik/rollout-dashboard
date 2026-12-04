@@ -53,7 +53,7 @@
 	.sv-stop { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 12px; border-radius: 6px; background: var(--k-subtle); border: 1px solid transparent; white-space: nowrap; color: var(--k-fg); text-decoration: none; flex: none; justify-self: start; }
 	a.sv-stop:hover { border-color: var(--k-line-strong); }
 	/* the phone's 44px slop (hit-32 style: an invisible ::before, the pill stays 28 and its drawing is unchanged) */
-	.sv-stop::before { content: ''; position: absolute; inset: -8px min(0px, calc((100% - 44px) / 2)); }
+	.sv-stop::before { content: ''; position: absolute; inset: -10px min(0px, calc((100% - 44px) / 2)); }
 	/* r5 (R4A-7): a passed tier is ONE quiet filled look (subtle ground, muted tier word); the stopping tier is the raised one (StopTrack's
 	   `--here`: the surface, a strong edge and the 1px lift), so the emphasis is the same in both themes */
 	.sv-tier { color: var(--k-fg-muted); }
@@ -64,7 +64,8 @@
 	.sv-bare::before { content: ''; position: absolute; inset: -8px -14px; }
 	.sv-stop--stop { background: var(--k-surface); border-color: var(--k-line-strong); box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent); }
 	.sv-stop--stop .sv-tier { color: var(--k-fg); }
-	.sv-stop--next { background: transparent; border-color: var(--k-line); border-style: dashed; padding: 0 12px; }
+	/* r5: the dashed edge is the strong hairline, so a tier not reached keeps a visible edge in dark too (B r5: ΔL 0.049 read as bare text) */
+	.sv-stop--next { background: transparent; border-color: var(--k-line-strong); border-style: dashed; padding: 0 12px; }
 	.sv-stop--next .sv-tier { color: var(--k-fg-subtle); }
 	.sv-cell { display: contents; }
 	.sv-tail, .sv-join { display: none; height: 1px; background: var(--k-line); }

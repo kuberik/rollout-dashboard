@@ -195,9 +195,13 @@ const rollouts = (): Obj[] => FIXTURES.flatMap((f) => rolloutsOf(f).map((r) => s
 
 /** the head deployed N minutes before THIS read: every history time shifts by the same amount */
 const HEAD_AGE: Record<string, number> = { 'cart-service': 6, 'catalog-sync': 24, 'payments-gateway': 18, 'search-indexer': 30 };
+/** change-page-why r5 (T2, MOCK ONLY): the build that failed in prod reached dev and staging BEFORE prod (a promotion goes dev -> staging -> prod).
+ *  Unstamped, their heads read ~7m while prod's failed deploy read 30m, so "First deploy" landed on prod. Their heads now sit ahead of the prod deploy. */
+const LOWER_AGE: Record<string, { dev: number; staging: number }> = { 'cart-service': { dev: 75, staging: 50 }, 'search-indexer': { dev: 75, staging: 50 } };
 function restamp(r: Obj): void {
 	const m = r.metadata as { namespace?: string; name?: string } | undefined;
-	const want = m?.name && m.namespace === NS(m.name) ? HEAD_AGE[m.name] : undefined;
+	const lower = m?.name ? /^(.*)-(dev|staging)$/.exec(m.namespace ?? '') : null;
+	const want = m?.name && m.namespace === NS(m.name) ? HEAD_AGE[m.name] : lower && lower[1] === m!.name ? LOWER_AGE[m!.name!]?.[lower[2] as 'dev' | 'staging'] : undefined;
 	const history = (r.status as { history?: Obj[] } | undefined)?.history;
 	const head = history?.[0];
 	if (want == null || !head || typeof head.timestamp !== 'string') return;
