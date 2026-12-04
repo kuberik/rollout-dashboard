@@ -71,7 +71,7 @@
 {/snippet}
 
 <section id="attention" data-section="attention">
-	<Card icon={InboxOutline} title="Attention" padded={false} smooth={false}>
+	<Card icon={InboxOutline} title="Attention" padded={false}>
 		{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{attentionRollupWords(items)}</span>{/snippet}
 		<ul class="ca-list">
 			{#each groups as g (g.key)}

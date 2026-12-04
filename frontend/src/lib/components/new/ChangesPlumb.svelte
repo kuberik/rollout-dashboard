@@ -117,7 +117,7 @@
 	{/if}
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
-			<Card icon={RocketOutline} title="In flight" padded={false} smooth={false}>
+			<Card icon={RocketOutline} title="In flight" padded={false}>
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${P.total} of ${all.total} · ` : ''}{countsWords(P.counts) || '0 in flight'}</span>{/snippet}
 				{#if filtered && !P.total}
 					<div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3" data-filter-empty>
@@ -152,7 +152,7 @@
 			</Card>
 		</div>
 		<section class="plb-side" id="landed" data-group="Landed">
-			<Card icon={CheckOutline} title="Landed" padded={false} smooth={false} class="plb-landed-card">
+			<Card icon={CheckOutline} title="Landed" padded={false} class="plb-landed-card">
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{landedRollup}</span>{/snippet}
 				{#if P.landed.length}
 					<ul class="plb-landed">
