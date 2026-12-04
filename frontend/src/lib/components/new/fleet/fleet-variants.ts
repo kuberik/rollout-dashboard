@@ -7,9 +7,10 @@ import { laneOf, nodeState, behindOf, type NodeTone } from './fleet-canvas';
 import type { Fleet, FleetCluster } from './fleet-model';
 
 export const TIERS = ['dev', 'test', 'staging', 'prod'] as const;
-export type RegionGroup = 'EU' | 'US' | 'APAC';
-export const REGION_GROUPS: RegionGroup[] = ['EU', 'US', 'APAC'];
-export const regionGroupOf = (region: string | null | undefined): RegionGroup => (/^(us|sa|ca)-/.test(region ?? '') ? 'US' : /^ap-/.test(region ?? '') ? 'APAC' : 'EU');
+/** the three conventional cloud macro-regions (af-/me- are EMEA, sa-/ca- are Americas; fleet r1 R1-DES-8: af-south-1 was filed under "EU") */
+export type RegionGroup = 'EMEA' | 'Americas' | 'APAC';
+export const REGION_GROUPS: RegionGroup[] = ['EMEA', 'Americas', 'APAC'];
+export const regionGroupOf = (region: string | null | undefined): RegionGroup => (/^(us|sa|ca)-/.test(region ?? '') ? 'Americas' : /^ap-/.test(region ?? '') ? 'APAC' : 'EMEA');
 
 export type Problem = { state: 'failed' | 'held'; text: string; detail: string | null; mono?: boolean };
 export type ClusterRow = {
@@ -65,7 +66,8 @@ export function clusterRows(fleet: Fleet): ClusterRow[] {
 			region: c.facts?.region ?? '',
 			group: regionGroupOf(c.facts?.region),
 			tone: st.tone,
-			word: behind && st.tone === 'done' ? 'Behind' : st.word,
+			/* "Behind" on Rollouts means app versions; the platform fact gets its own word (fleet r2 R2-DES-3) */
+			word: behind && st.tone === 'done' ? 'Controller behind' : st.word,
 			apps: c.apps,
 			rank,
 			problems: problemsOf(c),
@@ -76,8 +78,8 @@ export function clusterRows(fleet: Fleet): ClusterRow[] {
 }
 /** problems first, then by tier in promotion order, then by name */
 export const byTrouble = (a: ClusterRow, b: ClusterRow): number => a.rank - b.rank || TIERS.indexOf(a.tier as never) - TIERS.indexOf(b.tier as never) || a.name.localeCompare(b.name);
-/** the dot a row draws: behind reads amber (upkeep), the rest is the node's state */
-export const rowDot = (r: ClusterRow): NodeTone => (r.rank === 1 ? 'held' : r.tone);
+/** the dot a row draws: the node's state; behind (upkeep, not a stop) is the quiet hollow ring so amber keeps to held / suspended (fleet r1 R1-DES-4) */
+export const rowDot = (r: ClusterRow): NodeTone => (r.rank === 1 && r.tone === 'done' ? 'notreached' : r.tone);
 
 /** the newest k8s minor in the fleet: drift of a cluster's Kubernetes is measured against it (there is no "latest k8s" in the data) */
 export const newestK8s = (fleet: Fleet): string | null => {

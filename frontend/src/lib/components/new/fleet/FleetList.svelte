@@ -31,7 +31,9 @@
 	];
 	const all = $derived(clusterRows(fleet).sort(byTrouble));
 	const on = $derived(new Set((page.url.searchParams.get('only') ?? '').split(',').filter(Boolean) as Quick[]));
-	const rows = $derived(all.filter((r) => [...on].every((q) => QUICK.find((x) => x.id === q)?.test(r) ?? true)));
+	/* ?tier= narrows to one lane (set by the maplist band's lane tags) */
+	const tier = $derived(page.url.searchParams.get('tier'));
+	const rows = $derived(all.filter((r) => (!tier || r.tier === tier) && [...on].every((q) => QUICK.find((x) => x.id === q)?.test(r) ?? true)));
 	const sel = $derived(rows.find((r) => r.name === page.url.searchParams.get('sel')) ?? rows[0] ?? null);
 	const setParam = (k: string, v: string | null) => {
 		const sp = new URLSearchParams(page.url.search);

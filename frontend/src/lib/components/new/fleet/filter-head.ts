@@ -18,7 +18,7 @@ export function worstWord(c: FleetCounts): { state: MarkSiteState; word: string 
 	if (c.held) return { state: 'held', word: `${c.held} held` };
 	if (c.moving) return { state: 'deploying', word: `${c.moving} deploying` };
 	if (c.waiting) return { state: 'held', word: `${c.waiting} waiting` };
-	return { state: 'done', word: 'Healthy' };
+	return { state: 'done', word: 'At rest' };
 }
 /** "2h", "45m", "3d": the time to an instant, for "opens in 2h" */
 export function inWords(iso: string | null, now: number): string | null {

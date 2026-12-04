@@ -84,11 +84,12 @@ export function nodeState(c: FleetCluster): NodeCondition {
 	if (c.counts.failing) return { tone: 'failed', word: `${c.counts.failing} failing`, halo: 'danger' };
 	if (c.attention.some((a) => a.kind === 'flux-suspended')) return { tone: 'held', word: 'Flux suspended', halo: 'held' };
 	if (c.reach === 'slow') return { tone: 'held', word: 'Slow', halo: 'held' };
-	if (c.counts.held) return { tone: 'held', word: `${c.counts.held} held`, halo: null };
-	if (c.counts.moving) return { tone: 'deploying', word: `${c.counts.moving} deploying`, halo: null };
-	if (c.counts.waiting) return { tone: 'held', word: `${c.counts.waiting} waiting`, halo: null };
+	/* r6's vocabulary (fleet r1 R1-DES-4): an approval is held like a rule hold (r6 lists both under Held); a deploy is "in flight" */
+	if (c.counts.held + c.counts.waiting) return { tone: 'held', word: `${c.counts.held + c.counts.waiting} held`, halo: null };
+	if (c.counts.moving) return { tone: 'deploying', word: `${c.counts.moving} in flight`, halo: null };
 	if (!c.places && c.role !== 'hub') return { tone: 'notreached', word: 'Empty', halo: null };
-	return { tone: 'done', word: 'Healthy', halo: null };
+	/* r6's word for nothing moving and nothing wrong (fleet r2 R2-DES-7: cards said Healthy under headers saying at rest) */
+	return { tone: 'done', word: 'At rest', halo: null };
 }
 
 /** the cause detail under a haloed node (see the rule above); null when the word says it all */

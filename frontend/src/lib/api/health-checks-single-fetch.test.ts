@@ -31,7 +31,9 @@ const MOCK_SERVERS = new Set([
 const MOCK_IMPORTERS = new Set([
 	join('lib', 'view-models', 'home', 'fixture.ts'),
 	join('lib', 'view-models', 'gates-tab-reference.testkit.ts'),
-	join('lib', 'components', 'new', 'github-read.svelte.ts')
+	join('lib', 'components', 'new', 'github-read.svelte.ts'),
+	/* exp/fleet: the fleet tests' helper builds the mock hub answer the Fleet model reads (test-only, never bundled) */
+	join('lib', 'components', 'new', 'fleet', 'fleet.test-helpers.ts')
 ]);
 const SEGMENT = /\/health-checks(?![\w-])/;
 /**
