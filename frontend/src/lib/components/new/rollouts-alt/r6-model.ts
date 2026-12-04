@@ -185,20 +185,20 @@ export function markOf(i: DirItem): WaveMark {
 }
 
 /** C (where): the app's places (regions) in the row's tier as ONE state dot + "k of N regions". The dot is the counted state's (never a split pie,
- *  Luka 2026-12-04); k = places on the newest build = "deployed"; `title` names every state ("2 of 3 prod regions deployed · 1 checking"). */
+ *  Luka 2026-12-04); k = places on the newest build = "on the newest"; `title` names every state ("2 of 3 prod regions on the newest build · 1 checking"). */
 /** worst first: what the dot shows when the places disagree */
 const WORST: string[] = ['failed', 'stuck', 'held', 'paused', 'checking', 'deploying', 'newest', 'behind', 'none'];
-const NOUN_OF: Record<string, string> = { failed: 'failing', stuck: 'stuck', held: 'held', paused: 'paused', checking: 'checking', deploying: 'deploying', newest: 'deployed', behind: 'behind', none: 'not affected' };
+const NOUN_OF: Record<string, string> = { failed: 'failing', stuck: 'stuck', held: 'held', paused: 'paused', checking: 'checking', deploying: 'deploying', newest: 'on the newest', behind: 'on an older build', none: 'not affected' };
 export type Where = { mark: WaveMark; k: number; n: number; title: string };
 export function placesOf(lane: { byTier: Partial<Record<string, { state: string; card?: { wave?: number | null } }[]>> } | null, tier: string): Where | null {
 	const ns = lane?.byTier[tier] ?? [];
 	if (ns.length < 2) return null; /* one place: B's dot already says it, the cell stays empty so D keeps its x */
 	const counts = new Map<string, number>();
 	for (const n of ns) counts.set(n.state, (counts.get(n.state) ?? 0) + 1);
-	/* D2: ONE counted state = "deployed" (the places on the newest build); the label, the tooltip and the dot all speak it */
+	/* D2: ONE counted state = "on the newest" (the product's convergence phrase: a healthy older build is still Deployed, so "deployed" would contradict the strip) (the places on the newest build); the label, the tooltip and the dot all speak it */
 	const k = counts.get('newest') ?? 0;
 	const rest = WORST.filter((s) => counts.has(s) && s !== 'newest').map((s) => `${counts.get(s)} ${NOUN_OF[s]}`);
-	const title = `${k} of ${ns.length} ${tier} regions deployed` + (rest.length ? ' · ' + rest.join(' · ') : '');
+	const title = `${k} of ${ns.length} ${tier} regions on the newest build` + (rest.length ? ' · ' + rest.join(' · ') : '');
 	/* the dot is the counted state's colour (green), or the hollow not-reached ring when nothing is deployed yet: never another region's state */
 	return { mark: waveMark([{ state: k ? 'done' : 'notreached' }], tier), k, n: ns.length, title };
 }

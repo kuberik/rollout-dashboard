@@ -37,7 +37,7 @@
 	<a href={item.href} class="in" aria-current={selected ? 'true' : undefined} onclick={click} data-r6-link>
 		<span class="id"><span class="nm" data-col="a">{item.name}</span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
 		<span class="sn" data-col="b"><span class="mk"><WaveMark {mark} /></span><span class="wd" data-state-word>{word}</span>{#if reason}<span class="dt">{reason}</span>{/if}</span>
-		<span class="wh" data-col="c" title={where?.title}>{#if where}<WaveMark mark={where.mark} /><span class="kn"><span class="kl">{where.k} of {where.n} regions deployed</span><span class="ks">{where.k}/{where.n} deployed</span></span>{/if}</span>
+		<span class="wh" data-col="c" title={where?.title}>{#if where}<WaveMark mark={where.mark} /><span class="kn"><span class="kl">{where.k} of {where.n} regions on the newest</span><span class="ks">{where.k}/{where.n} on newest</span></span>{/if}</span>
 		<span class="ag" data-col="d">{item.age}</span>
 	</a>
 </li>
