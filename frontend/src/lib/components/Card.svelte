@@ -177,7 +177,9 @@
 		/**
 		 * The body glides to a new height when live data changes what it
 		 * holds, instead of snapping and jumping everything below the card
-		 * (`$lib/smooth-height`). On by default; off where the caller lays the
+		 * (`$lib/smooth-height`). On by default for LIVE data only: a height
+		 * change right after a click or key press (a fold, show more) snaps.
+		 * Off where the caller lays the
 		 * body out itself (`bodyClass`), since that needs the body to be the
 		 * children's direct parent.
 		 */
