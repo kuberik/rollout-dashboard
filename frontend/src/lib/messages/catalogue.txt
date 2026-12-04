@@ -579,7 +579,6 @@ lib/components/home/film/h2b/ask-words.ts	code	… recovered
 lib/components/home/film/h2b/ask-words.ts	code	All clear
 lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
 lib/components/home/film/h2b/FleetStates.svelte	text	… apps
-lib/components/home/film/h2b/NeedsSpotlight.svelte	text	+ … more ›
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
 lib/components/home/film/h2b/NeedsSpotlight.svelte	code	Window opens
@@ -925,9 +924,12 @@ lib/components/new/changes-why.ts	code	deploy window
 lib/components/new/changes-why.ts	code	Not deployed
 lib/components/new/changes-why.ts	code	promotion order
 lib/components/new/changes-why.ts	code	your approval for …
+lib/components/new/Changes.svelte	code	… at rest
+lib/components/new/Changes.svelte	code	… in flight
 lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
+lib/components/new/ChangesPlumb.svelte	text	… at rest
 lib/components/new/ChangesPlumb.svelte	aria-label	… services
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight

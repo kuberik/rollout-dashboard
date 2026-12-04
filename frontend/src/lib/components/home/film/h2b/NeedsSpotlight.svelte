@@ -39,7 +39,7 @@
 		{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-needs-rollup>{asksRollup(asks)}</span>{/snippet}
 		<div class="sp tap-zone" data-spotlight data-truth-app={lead.app} data-section="attention">
 			<div class="sp-title">
-				<AppGlyph name={lead.app} size={32} />
+				<AppGlyph name={lead.app} size={20} />
 				<!-- identity (exp/identity): the change, then app · ref · author in ONE meta line (ChangeIdentity); no version beside a change
 				     title (it lives on the rollout and app pages). An ask with no change names the app alone. -->
 				{#if text.change}<ChangeIdentity title={text.change} href={lead.href} tapLink strong app={lead.app} ref={leadRef} author={lead.author} class="sp-id" />
@@ -72,7 +72,9 @@
 	.sp-name { flex: none; font-size: 14px; font-weight: 600; line-height: 20px; color: var(--k-fg); }
 	.sp-title :global(.sp-id) { flex: 1 1 auto; min-width: 0; }
 	.sp-act { margin-left: auto; display: inline-flex; gap: 8px; flex: none; }
-	.sp-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-left: 44px; }
+	/* ONE glyph placement on Home, identity's ChangeRow: a 20 glyph at the card inset, the title on the track 32 in (glyph 20 + gap 12), so the
+	   Spotlight's title, its strip, its action (phone) and the queue / Your changes titles below all start at one x, at every width (r5) */
+	.sp-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-left: 32px; }
 	.sp-swhy { display: inline-flex; align-items: baseline; gap: 12px; min-width: 0; font-size: 13px; color: var(--k-fg-muted); }
 	.sp-why { min-width: 0; }
 	.sp-age { font-size: 12px; color: var(--k-fg-subtle); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -83,10 +85,9 @@
 	.q-all:hover { color: var(--k-fg); }
 	@media (max-width: 639.98px) {
 		.sp-title { flex-wrap: wrap; row-gap: 8px; }
-		.sp-title :global(.sp-id) { flex-basis: calc(100% - 44px); }
+		.sp-title :global(.sp-id) { flex-basis: calc(100% - 32px); }
 		.sp-title :global(.sp-id .cid-title) { white-space: normal; }
-		.sp-act { margin-left: 0; flex-basis: 100%; order: 4; }
-		.sp-strip { padding-left: 0; }
+		.sp-act { margin-left: 32px; flex-basis: calc(100% - 32px); order: 4; }
 			.sp-age { order: 2; }
 		.sp-why { order: 3; flex-basis: 100%; }
 	}

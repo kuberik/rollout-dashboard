@@ -83,12 +83,13 @@
 	/* the side column at 1280/1440 (~430-450): gaps close to 8 and the name truncates first, so the env tag keeps its column at every
 	   desktop width (AD h3c r4: the row lost WHERE at the widths people use). */
 	@container (max-width: 519.98px) {
-		.un-list { grid-template-columns: 4px 16px 20px minmax(0, 1fr) max-content auto auto 4px; column-gap: 8px; }
+		/* edge tracks 8 + the 8 gap keep the 16 card gutter */
+		.un-list { grid-template-columns: 8px 16px 20px minmax(0, 1fr) max-content auto auto 8px; column-gap: 8px; }
 		.un-word { font-size: 12px; }
 	}
 	/* a phone card: one 48px line, the env chip drops (the mark and the word say it); the glyph stays (identity: glyph + name everywhere) */
 	@container (max-width: 379.98px) {
-		.un-list { grid-template-columns: 4px 16px 20px minmax(0, 1fr) auto auto 4px; }
+		.un-list { grid-template-columns: 8px 16px 20px minmax(0, 1fr) auto auto 8px; }
 		.un-env { display: none; }
 		.un-ph > :nth-child(3) { grid-column: 4 / 7; }
 	}
