@@ -54,7 +54,7 @@
 	const b = $derived(P.banner);
 	/* Luka 2026-12-04: ?opt=before is the base; the old repo cards of other people's changes are replaced by one of three options (no cards,
 	   and no "Team" / "Others" wording anywhere, Luka 13:22):
-	   all     = Your changes as is, then ONE "Changes" list of everyone's changes with the same query search (author:me is a query);
+	   all     = ONE "Changes" list (Your changes merged into it) that opens on the query author:me; clearing the query shows everyone's;
 	   by-app  = Your changes as is, then compact one-line app rows with the env pill strip (Apps f3 row style);
 	   merged  = one list for everyone, the viewer's own changes pinned first and marked with the avatar; no Your changes section.
 	   Old ids stay as aliases (team-list/scope -> all, team-rows/apps -> by-app, team-people/people -> all: the people strip was dropped). */
@@ -92,6 +92,8 @@
 
 		{#if teamOpt === 'merged'}
 			<ChangesTeamList state={hs} merged />
+		{:else if teamOpt === 'all'}
+			<ChangesTeamList state={hs} mineByDefault />
 		{:else}
 		<section id="your-changes" data-section="mine">
 			{#if !why}<SectionHeader film title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
@@ -120,9 +122,7 @@
 
 		{/if}
 
-		{#if teamOpt === 'all'}
-			<ChangesTeamList state={hs} />
-		{:else if teamOpt === 'by-app'}
+		{#if teamOpt === 'by-app'}
 			<ChangesTeamRows state={hs} />
 		{:else if P.team.length && !why && !teamOpt}
 			<section id="team" data-section="team">

@@ -31,8 +31,13 @@
 	import { allChanges, legacyScope, capRows, capLanded, changesRollup, type ScopeRow, type ScopeLanded } from './changes-scope';
 	import type { Svc } from './change/service-spread';
 
-	let { state: hs, merged = false }: { state: HomeState; merged?: boolean } = $props();
-	let f = $state<FilterQuery>(parseChangeFilter(page.url.searchParams, changeDefsAuthor));
+	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** ?opt=all: the ONE list opens on `author:me` (Mine is a query, not a section); clearing it shows everyone (?everyone=1 remembers that) */ mineByDefault?: boolean } = $props();
+	/* the query the list reads: the address, plus author:me when the list opens mine-first and nothing says otherwise */
+	const effective = (q: URLSearchParams): URLSearchParams => {
+		if (!mineByDefault || q.has('author') || q.has('author!') || q.has('everyone')) return q;
+		const p = new URLSearchParams(q); p.set('author', 'me'); return p;
+	};
+	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor));
 	let written = page.url.search;
 	function go(params: URLSearchParams) {
 		written = queryString(params);
@@ -40,16 +45,18 @@
 	}
 	function setFilter(next: FilterQuery) {
 		f = next;
-		go(changeParams(page.url.searchParams, next, changeDefsAuthor));
+		const p = changeParams(page.url.searchParams, next, changeDefsAuthor);
+		if (mineByDefault) { if (p.has('author') || p.has('author!')) p.delete('everyone'); else p.set('everyone', '1'); }
+		go(p);
 	}
 	$effect(() => {
 		/* an old ?scope= link: mine is author:me now, team / all are the whole list */
 		const legacy = legacyScope(page.url.searchParams);
-		if (legacy) { f = parseChangeFilter(legacy, changeDefsAuthor); go(legacy); return; }
+		if (legacy) { f = parseChangeFilter(effective(legacy), changeDefsAuthor); go(legacy); return; }
 		const cur = page.url.search;
 		if (cur === written) return;
 		written = cur;
-		f = parseChangeFilter(page.url.searchParams, changeDefsAuthor);
+		f = parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor);
 	});
 	const all = $derived(allChanges(hs));
 	const rows = $derived(changeEntries(all));
