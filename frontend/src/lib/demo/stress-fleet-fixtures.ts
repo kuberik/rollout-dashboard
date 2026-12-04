@@ -18,7 +18,7 @@
  * Times are relative to the read (`restamp`). It rides the same flag: `MOCK_FIXTURES=stress-fleet` (the 200 services plus atlas-deep).
  * The stress-fleet registration is now additive (it used to replace the GitHub registry), so it can ride beside film-app.
  */
-import { registeredExtraApps, registerExtraApps, curated, OWNER, type AppFixture } from './github-data';
+import { addExtraApps, registeredExtraApps, registerExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { ckAllowedFrom, upstreamPlaces } from './mock-data';
 import { setExtraFixtures, keepFailed } from './extra-fixtures';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
@@ -139,6 +139,9 @@ export function install(on = true): void {
 	if (!on) {
 		setExtraFixtures('stress-fleet', null);
 		keepFailed(FAILED_NS, DEEP_APP, false);
+		/* take out only the stress estate's repos: the apps other fixtures registered (auto-rollback, film-app) stay */
+		const { apps, merge } = registeredExtraApps();
+		registerExtraApps(Object.fromEntries(Object.entries(apps).filter(([k]) => !(k in GH))), Object.fromEntries(Object.entries(merge).filter(([k]) => !(k in MERGE))));
 		return;
 	}
 	keepFailed(FAILED_NS, DEEP_APP, true);
@@ -147,6 +150,6 @@ export function install(on = true): void {
 		rollouts: () => [...FIXTURES.flatMap((f) => rolloutsOf(f) as Obj[]), ...deepRollouts()],
 		restamp: deepRestamp
 	});
-	const had = registeredExtraApps();
-	registerExtraApps({ ...had.apps, ...GH }, { ...had.merge, ...MERGE });
+	/* ADD to the registered apps (R4-P1, changes-list-why r5): replacing them dropped auto-rollback's failing changes on the stress port */
+	addExtraApps(GH, MERGE);
 }

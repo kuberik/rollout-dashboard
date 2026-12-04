@@ -24,7 +24,6 @@
 	import StageTallies from './StageTallies.svelte';
 	import LookListCard from './LookListCard.svelte';
 	import type { PageProps } from '../pages';
-	import './held-amber.css';
 
 	let { state: hs }: PageProps = $props();
 	const P = $derived(environmentsPipeline(hs));
@@ -46,7 +45,7 @@
 	</svg>
 {/snippet}
 
-<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-held-amber data-opt="EnvsStageRings">
+<div class="w-full px-4 py-6 sm:px-6" data-environments-page data-opt="EnvsStageRings">
 	<h1 class="sr-only">Environments</h1>
 	{#if P.empty}
 		<div class="empty" data-list-empty>

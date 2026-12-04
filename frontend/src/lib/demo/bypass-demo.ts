@@ -212,6 +212,15 @@ export function bypassGateObjects(namespace: string, name: string): Obj[] {
 }
 
 /** The cluster-scoped schedule, closed now (the rules are shifted off the current Zagreb hour when it would be open). */
+/** the next weekday 09:00 in Zagreb after `from`, as the controller would publish the closed window's next transition (derived from the rule, not a fixed offset) */
+function nextBusinessOpen(from: Date): string {
+	const zone = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Zagreb', hourCycle: 'h23', ...o }).format(d);
+	for (let i = 0; i < 9; i++) for (const h of [7, 8]) {
+		const c = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate() + i, h));
+		if (c.getTime() > from.getTime() && Number(zone(c, { hour: '2-digit' })) === 9 && !['Sat', 'Sun'].includes(zone(c, { weekday: 'short' }))) return c.toISOString();
+	}
+	return new Date(from.getTime() + 5 * 3600_000).toISOString();
+}
 export function bypassSchedule(namespace?: string): Obj {
 	const zagreb = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', hourCycle: 'h23' }).format(d);
 	const hour = Number(zagreb(hcNow));
@@ -229,7 +238,7 @@ export function bypassSchedule(namespace?: string): Obj {
 		spec: { action: 'Allow', timezone: 'Europe/Zagreb', rules },
 		status: {
 			active: false,
-			nextTransition: new Date(hcNow.getTime() + 5 * 3600_000).toISOString(),
+			nextTransition: nextBusinessOpen(hcNow),
 			// bare gate names, as the controller publishes them and every other fixture does: `withSchedules` joins them to the REQUESTING
 			// namespace (a `<ns>/<gate>` here joined to nothing, so Business hours read as `a check starts passing`)
 			managedGates: SPECS.filter((s) => !namespace || ns(s) === namespace).map((s) => bhGateName(s.app)),

@@ -100,6 +100,7 @@
 	import PromotionLane from '$lib/components/PromotionLane.svelte';
 	import { buildLanes } from '$lib/view-models/promotion-lanes';
 	import { buildRolloutCards } from '$lib/rollout-cards';
+	import { appEnvState } from '$lib/view-models/home-model';
 	import type { RolloutCard } from '$lib/rollout-cards';
 	import { waitsFor, verdictForGates, causeLabelForGates } from '$lib/view-models/held';
 	import Chip from '$lib/components/Chip.svelte';
@@ -2996,7 +2997,7 @@
 					<!-- The separator travels with the build: one nowrap group, so a
 					     wrap at 390 moves "/ 2.66.0-66" together and no line ends on
 					     a bare slash. -->
-					<span class="inline-flex items-baseline gap-x-3 whitespace-nowrap">
+					<span class="inline-flex items-baseline gap-x-3 whitespace-nowrap" data-type-role="page-title">
 						<span class="t-title text-fg-disabled" aria-hidden="true">/</span>
 						<a
 							href={hdrPullNumber
@@ -3009,7 +3010,7 @@
 					</span>
 				{/snippet}
 				{#snippet heroIdentity()}
-					{@const stateChip = rolloutStateChip(latestEntry.bakeStatus, latestEntry, headFailingNow(healthChecks, latestEntry as never), stepPaused)}
+					{@const stateChip = rolloutStateChip(latestEntry.bakeStatus, latestEntry, headFailingNow(healthChecks, latestEntry as never), stepPaused, hereCard ? appEnvState(hereCard) : undefined)}
 					<Chip role={stateChip.role} label={stateChip.label} title={stateChip.title} />
 					{#if stuckReason}
 						<StuckBadge reason={stuckReason} />
@@ -4157,7 +4158,7 @@
 																: contractHoldErrored
 																	? 'none'
 																	: contractHoldUnknown
-																		? 'checking'
+																		? 'behind'
 																		: candidateIndex === 0
 																			? 'newest'
 																			: 'behind'}
@@ -4218,7 +4219,7 @@
 													}}
 												>
 													<span class="nb-c-mark flex items-center justify-center">
-														<span class="nb-mark" data-spine-mark><StatusMark state={markState} recovered={markState === 'failed' && failureRecovered(rolloutPath(cluster, namespace, name))} /></span>
+														<span class="nb-mark" data-spine-mark><StatusMark state={markState} recovered={markState === 'failed' && (failureRecovered(rolloutPath(cluster, namespace, name)) || (failedHere.kind === 'failed' && !!failedHere.rolledBackAt))} /></span>
 													</span>
 													<span class="nb-c-build nb-build t-code text-fg">
 														{getDisplayVersion(releaseCandidate)}

@@ -78,11 +78,14 @@ export function homeFilm(hs: HomeState): HomeFilm {
 	const byRow = new Map<string, PChange>();
 	for (const p of [...mineP, ...teamP]) if (p.ride.row && !byRow.has(p.ride.row.key)) byRow.set(p.ride.row.key, p);
 
+	const Roll = rollouts(hs);
 	const needs: NeedRow[] = P.asks.map((a) => {
 		const p = byRow.get(a.key);
-		const tiers = p?.c.tiers?.length ? p.c.tiers : TIERS.slice(0, tierRank(a.row.tier) + 1);
+		/* the app's OWN environments (the rollouts it has), never a tier it lacks: a strip draws only what exists */
+		const own = ordered(Roll.rows.filter((r) => r.app === a.app).map((r) => r.tier));
+		const tiers = own.length ? own : p?.c.tiers?.length ? p.c.tiers : TIERS.slice(0, tierRank(a.row.tier) + 1);
 		const recovered = a.failed && !!a.row.failure?.recovered;
-		const track = a.failed ? trackOf(tiers, a.row.tier, 'failed') : trackOf(tiers, TIERS[tierRank(a.row.tier) - 1] ?? 'merged', 'approval-yours');
+		const track = a.failed ? trackOf(tiers, a.row.tier, 'failed') : trackOf(tiers, p?.col ?? 'merged', 'approval-yours');
 		return {
 			key: a.key, app: a.app, tier: a.row.tier, place: a.model.place, failed: a.failed, recovered,
 			mark: a.failed ? 'failed' : 'approval-yours',
@@ -122,7 +125,7 @@ export function homeFilm(hs: HomeState): HomeFilm {
 		const ask = P.asks.find((a) => a.key === n.key)!;
 		const askBuild = n.failed ? (ask.row.version ?? null) : (n.approve?.build ?? buildAt(ask.row));
 		if (!askBuild) continue;
-		if (!n.failed) n.track = { ...n.track, stops: n.track.stops.map((st) => {
+		n.track = { ...n.track, stops: n.track.stops.map((st) => {
 			if (st.kind !== 'done') return st;
 			const here = R.rows.filter((r) => r.app === n.app && r.tier === st.tier);
 			if (!here.length || here.some((r) => r.version === askBuild)) return st;

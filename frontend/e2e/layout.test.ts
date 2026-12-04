@@ -272,11 +272,15 @@ const SPECS: Spec[] = [
 	/* exp/envs-r8: e1 the stage canvas, e2 the stage gauges (the four stages are a drawing: data-layout=canvas; the list is one column) */
 	fixed('environments opt e1', '/environments?opt=e1'),
 	fixed('environments opt e2', '/environments?opt=e2'),
+	fixed('environments opt why', '/environments?opt=why'),
+	fixed('env page opt why', '/envs/prod?opt=why'),
 	/* KNOWN FAILURE, on purpose: ?opt=main is main's own page (2c18ef275) restored as the baseline with truth fixes only; its tile grid
 	   fails the side-column rule at 1440 on main too, and the brief forbids layout changes to it */
 	{ ...fixed('environments opt main', '/environments?opt=main'), known: "main's own layout (the baseline, kept unchanged)" },
 	fixed('activity', '/activity'),
 	fixed('changes', '/changes'),
+	/* changes-list-why: ?opt=why, the page built from its why note (Landed stays the marked fluid side column; Team is a digest card) */
+	fixed('changes opt why', '/changes?opt=why'),
 	fixed('dependencies', '/dependencies'),
 	linked('app page', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/),
 	linked('app progress', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '/progress'),
@@ -284,6 +288,10 @@ const SPECS: Spec[] = [
 	fixed('app page opt film', '/apps/shipping-api?opt=film'),
 	linked('env page', '/environments', 'a[href^="/envs/"]', undefined, '', 'ship-envs-v2'),
 	linked('change page', '/changes', 'a[href^="/changes/"]', /^\/changes\/?$/),
+	/* change-page-why: ?opt=why, Where it runs at full width, Journey and Change as two equal fluid sections (data-layout=sections), awaiting Luka's OK */
+	fixed('change page opt why', '/changes/github.com/exampleco/checkout-api/pull/103?opt=why'),
+	fixed('change page opt why multi', '/changes/github.com/exampleco/platform-telemetry/pull/28?opt=why'),
+	fixed('change page opt why held2', '/changes/github.com/exampleco/payout-api/pull/81?opt=why'),
 	namespace,
 	rollout(''),
 	rollout('/gates'),

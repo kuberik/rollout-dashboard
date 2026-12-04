@@ -27,6 +27,26 @@
   - **Otherwise:** fix, re-shoot and re-review, up to about 5 rounds, then report the remaining gaps honestly.
 - **No per-deploy timelines (2026-12-03, Luka: "it might be too many deployments in 24 hours").** Every component stays the same size at 10 or 1,000 deploys a day. Use counts, aggregates, "what's next" with countdowns, and at most N items that need a person. Check new components against a stress fixture.
 - **No new visual shapes (2026-12-03, Luka on the e2 rings: "we don't have rings elsewhere, looked goofy").** Build from the product's and film's existing vocabulary only.
+- **⛔ No large text except the page title (2026-12-04, Luka: "you keep putting these large fonts in places… it looks pretty goofy and out of place. linear / railway etc. wouldn't do that, and our film doesn't have it either").** Only the 24/600 page title may be large. Content tops out at the 14/600 card-title role:
+  - rows 14/500;
+  - meta 13;
+  - state words and rollups 12/500;
+  - counts and figures 12–14.
+
+  Big counts next to state marks, big window lines and big tile/place names are all banned. Emphasis comes from a mark, a position or weight, never from size. The layout test flags non-title text above 16px.
+- **⛔ Improve, don't redesign (2026-12-04, Luka on /changes: "it needed improvement, not full redesign").** Unless Luka explicitly asks for a redesign, improve a page in place from its current default. Keep its structure, regions and facts recognisable, and fix the named problems.
+- **No repeated title (2026-12-04).** A detail page does not repeat, as a big heading, the object the navbar breadcrumb already names ("Environments / test" plus an h1 "Test"). The env badge may sit in the breadcrumb or replace its text; the h1 goes sr-only.
+- **Review loop blockers (2026-12-04, after Luka rejected reviewer-signed pages).** Each of these is a blocker:
+  - repeated structure;
+  - squeezing at 1280/1440;
+  - a newcomer can't explain the page in one sentence;
+  - echoes of rejected designs;
+  - layout-jump animation on expand or collapse (reviewers click through interactions);
+  - too minimal, meaning it drops facts the default page shows;
+  - large text;
+  - a redesign where Luka asked for an improvement.
+
+  Source: `.work/review/film-restyle/FILM-BAR.md` Process.
 
 - **⛔ NO FIXED-WIDTH SIDE RAILS. LAYOUTS SCALE WITH THE VIEWPORT. NEVER SPLIT ONE LIST OR FEED INTO COLUMNS.** (2026-11-30, human, after the rule was broken repeatedly: *"On the activity page it doesn't make sense to separate activity into two columns. This is generally not a good thing to do anywhere; it's not a newspaper."* and *"On the rollouts page, on big screens, the sidebar is fixed, which is weird, instead of scaling with the screen. I said this so many times already. It should be encoded."*)
   - **Clarified 2026-11-30 (Luka, on Home: "right now home page doesn't do any multi-column layout for big screen, which looks quite weird"):** different SECTIONS may sit side by side as equal, fluid columns that grow with the screen (Home: Attention and Fleet ~1:1, Your changes full width below); ONE list or feed is never split into columns; there is never a fixed-width rail. Mark such a container `data-layout="sections"`; the layout test then requires every child to grow.

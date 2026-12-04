@@ -24,6 +24,8 @@
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import PromotionLane from '$lib/components/PromotionLane.svelte';
 	import CauseText from '$lib/components/CauseText.svelte';
+	import WaveMark from '$lib/components/WaveMark.svelte';
+	import { waveMark } from '$lib/view-models/wave-mark';
 	import HoldKindMark from '../HoldKindMark.svelte';
 	import type { Lane, LaneNode } from '$lib/view-models/promotion-lanes';
 	import type { CardWord } from '../AppCard.svelte';
@@ -59,11 +61,12 @@
 
 	/** the word's mark, in the state's solid (a recovered failure is the hollow ring: it was a failure, it is not one now) */
 	const markSolid = $derived(toneSolid(word.state === 'failed' && word.recovered ? 'recovered' : word.state));
+	const BADGED = new Set<string>(['held', 'paused', 'approval', 'failed', 'stuck', 'checking', 'deploying']);
 	const markHollow = $derived(word.state === 'failed' && !!word.recovered);
 	const label = $derived(`${app}: ${word.word}`);
 </script>
 
-{#snippet wmark()}{#if mark}{#if word.state === 'paused'}<!-- AD r7 R7-AD-2: Paused is not Held: its own shape, the pause bars --><span class="apt-mark-pause" style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark="paused"><i></i><i></i></span>{:else}<span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark={word.state}></span>{/if}{/if}{/snippet}
+{#snippet wmark()}{#if mark}{#if BADGED.has(word.state)}<!-- held and paused draw the strip's own badge (WaveMark): one shape in the header and in the strip --><span class="apt-mark-badge" aria-hidden="true" data-apt-mark={word.state}><WaveMark mark={waveMark([{ state: /^rolled/i.test(word.word) ? 'rolledBack' : (word.state as 'held'), recovered: word.state === 'failed' && !!word.recovered }])} /></span>{:else}<span class="apt-mark" class:apt-mark-ring={markHollow} style="--apt-mark: {markSolid}" aria-hidden="true" data-apt-mark={word.state}></span>{/if}{/if}{/snippet}
 
 {#snippet strip()}
 	<div class="apt-strip" data-apt-strip><PromotionLane {lane} {hrefFor} sites film {recovered} {rolledBack} /></div>
@@ -171,19 +174,18 @@
 	   (surface + strong edge, film5.js `f4-here`) while a calm pill sits on its fill */
 	.apt-strip :global(.env-row) { --env-gap: 16px; column-gap: 16px; }
 	.apt-strip :global(.env-cell--flow + .env-cell--flow::before) { display: block; background-color: var(--k-line-strong); }
-	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'])) {
+	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'], svg[data-kinds*='paused'], svg[data-kinds*='rolledBack'])) {
 		background-color: var(--k-surface);
 		border-color: var(--k-line-strong);
 		box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent);
 	}
-	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck']) .env-name) { color: var(--k-fg); }
+	.apt-strip :global(.env-box:has(svg[data-kinds*='failed'], svg[data-kinds*='held'], svg[data-kinds*='deploying'], svg[data-kinds*='checking'], svg[data-kinds*='stuck'], svg[data-kinds*='paused'], svg[data-kinds*='rolledBack']) .env-name) { color: var(--k-fg); }
 	/* round 7 (?opt=f*): neutral edges and surfaces everywhere (the c1 treatment), the word in neutral ink, its hue on an 8px mark */
 	.apt-tone-f .apt-cause { color: var(--k-fg); }
 	.apt-tone-f .apt-word { display: inline-flex; align-items: center; gap: 8px; }
 	.apt-mark { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: var(--apt-mark); }
 	.apt-mark-ring { background: transparent; box-shadow: inset 0 0 0 1.5px var(--apt-mark); }
-	.apt-mark-pause { flex: none; display: inline-flex; gap: 2px; width: 8px; height: 8px; }
-	.apt-mark-pause i { width: 3px; height: 8px; border-radius: 1px; background: var(--apt-mark); }
+	.apt-mark-badge { display: inline-flex; flex: none; }
 	/* AD r7 R7-AD-6/10: f cards on the scale: 16 padding, the card name role (16/600); the mark leads the word */
 	.apt-tone-f.apt-card { padding: 16px; gap: 12px; }
 	.apt-tone-f .apt-id { gap: 12px; }

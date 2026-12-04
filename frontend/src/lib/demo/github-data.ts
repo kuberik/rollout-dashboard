@@ -1538,6 +1538,12 @@ function respondChanges(days: number): GithubMockResult {
 
 // ── /api/github/pulls/:owner/:repo/:number ────────────────────────────────
 
+/** change-page-why r5: a PR's own diffstat as GitHub's `pulls/{n}` serves it (`additions`, `deletions`): deterministic per PR, scaled by its file count */
+export function prDiffStat(seed: string, files: number | null | undefined): { additions: number; deletions: number } {
+	const f = Math.max(1, files ?? 1);
+	return { additions: f * (4 + (hashStr(seed + 'add') % 28)), deletions: f * (hashStr(seed + 'del') % 11) };
+}
+
 function respondPull(owner: string, repo: string, number: number): GithubMockResult {
 	const match = ALL_CHANGES.find(
 		(c) => c.kind === 'pr' && c.owner === owner && c.repo === repo && c.number === number
@@ -1571,6 +1577,7 @@ function respondPull(owner: string, repo: string, number: number): GithubMockRes
 		openedAt: new Date(match.mergedAtMs - openLagMs).toISOString(),
 		headSha: commitShaFor(match.headSha),
 		changedFiles: match.changedFiles,
+		...prDiffStat(`${owner}/${repo}#${number}`, match.changedFiles),
 		checks: {
 			state: checksState,
 			total: 1 + (hashStr(`${repo}${number}checks`) % 4),

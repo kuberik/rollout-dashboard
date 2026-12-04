@@ -20,7 +20,6 @@
 	import AppLine from './apps/AppLine.svelte';
 	import MarkDot from './apps/MarkDot.svelte';
 	import AppsRefined, { type RefinedPage, type RefinedApp, type HeldGroup } from './apps/AppsRefined.svelte';
-	import './env/held-amber.css';
 	import Card from '$lib/components/Card.svelte';
 	import { causeText, type CausePart } from '$lib/view-models/gate-label';
 	import { TIER_ORDER } from '$lib/view-models/promotion-lanes';
@@ -237,7 +236,7 @@
 		<AppsRefined page={R} lanes={opt === 'f3c'} {nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
 	{:else}
 		<!-- f3: Failing → In progress → Held → At rest. Every word neutral; hue only on marks, env badges, app glyphs -->
-		<div class="ap-page ap-page-film min-w-0" data-apps-page data-apps-film="f3" data-held-amber>
+		<div class="ap-page ap-page-film min-w-0" data-apps-page data-apps-film="f3">
 			<div class="ap-col flex min-w-0 flex-col gap-8">
 				{#if F.failing.length}
 					<section id="attention" data-section="failing" data-band="needs" data-apps-band="failing">

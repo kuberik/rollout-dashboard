@@ -267,8 +267,8 @@
 		// Values read live via `getComputedStyle` against the running theme
 		// (`/tmp/tokens2.mjs`, round 4) rather than hand-converted to hex, so
 		// they cannot silently drift from the ramp if it is retinted again.
-		blocked: { light: 'oklch(0.84 0.095 45)', dark: 'oklch(0.48 0.12 50)' },
-		blockedLabel: { light: 'oklch(0.52 0.15 42)', dark: 'oklch(0.8 0.13 50)' },
+		blocked: { light: 'oklch(0.86 0.1 82)', dark: 'oklch(0.5 0.11 80)' },
+		blockedLabel: { light: 'oklch(0.5 0.11 68)', dark: 'oklch(0.85 0.12 82)' },
 		quiet: { light: 'oklch(0.862 0.012 222)', dark: 'oklch(0.38 0.019 222)' },
 		// ⭐ THE RETINTED RAMP'S OWN HEX, NOT TAILWIND'S OLD GRAY. (round 2
 		// review, 2026-10-08) These were `gray-500`/`gray-400` (`#6b7280`/

@@ -21,7 +21,8 @@
 	import RepoGrid from '$lib/components/RepoGrid.svelte';
 	import RepoCard from '$lib/components/RepoCard.svelte';
 	import RepoCells from '$lib/components/RepoCells.svelte';
-		import ChangesPlumb from './ChangesPlumb.svelte';
+	import ChangesPlumb from './ChangesPlumb.svelte';
+	import ChangesWhy from './ChangesWhy.svelte';
 	import { approvalTarget, truthAttrs } from './data';
 	import { changesPage } from './changes-page';
 	import { page } from '$app/state';
@@ -44,6 +45,10 @@
 	});
 
 	const P = $derived(changesPage(hs));
+	/* changes-list-why (2026-12-03): the page rebuilt from its "why visit" note (CHANGES-WHY.md) behind ?opt=why. It folds Attention into
+	   the rows (each stopped change names its cause) and Team into one digest card; the default stays as is until Luka OKs it.
+	   Removal behind the opt: the Attention cards and the Team repo-card grid (needs Luka's OK). */
+	const why = $derived(page.url.searchParams.get('opt') === 'why');
 	const b = $derived(P.banner);
 </script>
 
@@ -58,7 +63,7 @@
 			</div>
 		{/if}
 
-		{#if P.attention.length}
+		{#if P.attention.length && !why}
 			<section id="attention" data-section="attention">
 				<SectionHeader title="Attention" icon={InboxOutline} rollup={P.attentionRollup} />
 				<AttentionBand count={P.attention.length} cols={2}>
@@ -76,8 +81,10 @@
 		{/if}
 
 		<section id="your-changes" data-section="mine">
-			<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />
-			{#if P.mine.length || P.rest.length}
+			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
+			{#if why}
+				<ChangesWhy state={hs} />
+			{:else if P.mine.length || P.rest.length}
 				<div class="flex min-w-0 flex-col gap-3">
 					<ChangesPlumb state={hs} />
 				</div>
@@ -98,7 +105,7 @@
 			{/if}
 		</section>
 
-		{#if P.team.length}
+		{#if P.team.length && !why}
 			<section id="team" data-section="team">
 				<SectionHeader title="Team" icon={UsersGroupOutline} rollup={P.teamRollup} />
 				<RepoGrid team>

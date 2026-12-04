@@ -15,6 +15,8 @@
 	import PromotionLane from '$lib/components/PromotionLane.svelte';
 	import CauseText from '$lib/components/CauseText.svelte';
 	import HoldKindMark from '../HoldKindMark.svelte';
+	import WaveMark from '$lib/components/WaveMark.svelte';
+	import { waveMark } from '$lib/view-models/wave-mark';
 	import { UndoOutline } from 'flowbite-svelte-icons';
 	import type { Lane, LaneNode } from '$lib/view-models/promotion-lanes';
 	import type { CardWord } from '../AppCard.svelte';
@@ -65,7 +67,7 @@
 {#if kind === 'held'}
 	<li class="apl apl-held tap-zone" data-app-card={app} data-app-word={word.word} data-apt-kind="held-line">
 		<span class="apl-id">
-			<span class="apl-mark" class:apl-ring={rb} style="--apl-mark: {solid}" aria-hidden="true" data-apl-mark={rb ? 'rolled-back' : word.state}></span>
+			<span class="apl-mark-badge" aria-hidden="true" data-apl-mark={rb ? 'rolled-back' : word.state}><WaveMark mark={waveMark([{ state: rb ? 'rolledBack' : (word.state as 'held' | 'paused' | 'approval') }])} /></span>
 			<AppGlyph name={app} size={20} />
 			<a class="apl-name tap-link" {href} aria-label={label} data-app-link={app}>{app}</a>
 		</span>
@@ -85,7 +87,7 @@
 	<li class="apl apl-fail tap-zone" data-app-card={app} data-app-word={word.word} data-apt-kind="fail-line">
 		<span class="apl-id">
 			<!-- AD r7 R7-AD-1: the failing app's own mark, in the held mark's slot (a recovered failure is the hollow ring) -->
-			<span class="apl-mark" class:apl-ring={word.recovered} style="--apl-mark: {failSolid}" aria-hidden="true" data-apl-mark="failed"></span>
+			<span class="apl-mark-badge" aria-hidden="true" data-apl-mark="failed"><WaveMark mark={waveMark([{ state: 'failed', recovered: !!word.recovered }])} /></span>
 			<AppGlyph name={app} size={20} />
 			<a class="apl-name tap-link" {href} aria-label={label} data-app-link={app}>{app}</a>
 			{#if word.word !== 'Failing'}<span class="apl-word" data-app-card-word>{word.word}</span>{/if}
@@ -106,6 +108,7 @@
 	.apl-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
 	.apl-name { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); text-decoration: none; overflow-wrap: anywhere; }
 	.apl-word { font-size: 12px; font-weight: 500; color: var(--k-fg-muted); }
+	.apl-mark-badge { display: inline-flex; flex: none; width: 16px; height: 16px; }
 	.apl-mark { flex: none; width: 8px; height: 8px; border-radius: 9999px; background: var(--apl-mark); }
 	.apl-ring { background: transparent; box-shadow: inset 0 0 0 1.5px var(--apl-mark); }
 	.apl-move { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
