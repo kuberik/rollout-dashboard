@@ -50,7 +50,7 @@
 					<span class="un-clock"><Countdown at={r.at} dir={r.dir} /></span>
 				</li>
 			{/each}
-			{#if loading && U.rows.length < cap}<li class="un un-ph" aria-hidden="true" data-up-next-loading><span></span><span></span><SkeletonBar width="w-32" height="h-3.5" /></li>{/if}
+			<!-- r5: no extra placeholder row under rows that are already drawn: it only ever shrank the card after first paint -->
 		</ul></div>
 		{#if U.more}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{/if}
 	{:else if loading}

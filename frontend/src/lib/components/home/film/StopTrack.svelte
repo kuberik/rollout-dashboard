@@ -50,9 +50,7 @@
 	/* a phone draws the hero as a row track: one tier word (the place), the passed stops as bare marks (AD r1: no wrapped strip at 390) */
 	.st-m { display: inline-flex; }
 	@media (max-width: 639.98px) {
-		/* the dashed pill already says "not reached": a bare hollow ring after it dangles (390: "staging Waiting  prod ○") */
-		.st--hero .st-stop--next .st-m--ahead { display: none; }
-		.st--hero .st-stop--next:has(.st-m--ahead) { padding: 0 10px; }
+		/* r5: the ahead pill keeps its small dot at every width (the same pill as desktop; the 6px dot no longer dangles) */
 		/* a stop still AHEAD keeps its name (never a nameless ring); only passed stops collapse to bare marks */
 		.st-stop--wide:not(.st-stop--next) { padding: 0; height: 16px; background: transparent; border: 0; }
 		.st--hero .st-stop--wide.st-stop--next { height: 24px; padding: 0 8px; }
