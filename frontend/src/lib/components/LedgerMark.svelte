@@ -23,6 +23,13 @@
 	<span class="flex" role="img" aria-label={label} data-ledger-mark={state}><HeldGlyph size={16} class="text-fg-muted" /></span>
 {:else if state === 'failed' || state === 'stuck' || state === 'checking' || state === 'deploying'}
 	<span class="flex" role="img" aria-label={label} data-ledger-mark={state}><StatusMark {state} {recovered} /></span>
+{:else if state === 'done' && !recovered}
+	<!-- AD r5 N1: the ledger's rest dot exactly (PlaceRow .pl-ok: the product's green, 5px, in the 16px slot), not WaveMark's 10px disc -->
+	<span class="flex h-4 w-4 items-center justify-center" role="img" aria-label={label} data-ledger-mark={state}><span class="lm-ok rounded-full"></span></span>
 {:else}
 	<WaveMark mark={waveMark(Array.from({ length: Math.max(1, count) }, () => ({ state, recovered })), label)} />
 {/if}
+
+<style>
+	.lm-ok { width: 5px; height: 5px; background: var(--k-success-solid); }
+</style>

@@ -71,7 +71,8 @@ describe('PromotionLane `ledger` (app page film r5)', () => {
 		const fam = container.querySelector('[data-tier="prod"] [data-env-tally="failed"]')!;
 		expect(fam.querySelector('[data-ledger-mark="failed"]')).not.toBeNull();
 		expect(fam.querySelector('svg[data-wave-mark]')).toBeNull();
-		/* healthy stays the dot (the ledger's rest dot is a dot too) */
-		expect(container.querySelector('[data-tier="prod"] [data-env-tally="done"] svg[data-wave-mark]')).not.toBeNull();
+		/* healthy is the ledger's own 5px rest dot (AD r5 N1), not WaveMark's 10px disc */
+		expect(container.querySelector('[data-tier="prod"] [data-env-tally="done"] [data-ledger-mark="done"] .lm-ok')).not.toBeNull();
+		expect(container.querySelector('[data-tier="prod"] [data-env-tally="done"] svg[data-wave-mark]')).toBeNull();
 	});
 });

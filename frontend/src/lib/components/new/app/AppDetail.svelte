@@ -530,7 +530,7 @@
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
 					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} approveOf={holdApprove} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
-					{#if film || deploys7d > 0}<AppPulse {film} inset={film && filmHolds.length > 0} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
+					{#if film || deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
 					<!-- ?opt=film (AD r2, REMOVAL: needs Luka's OK): no Recent activity. Its rows repeated the ledger and the banner, and per-deploy history is /activity's (FILM-BAR §5c); the record card keeps the week as counts -->
 					{#if !film}<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} />{/if}
 				</aside>
