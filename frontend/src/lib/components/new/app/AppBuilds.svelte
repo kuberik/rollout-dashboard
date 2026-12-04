@@ -26,6 +26,8 @@
 	import { foldLedger, stopWord, stopShort, placeNote, ledgerWait, type Stop } from './app-model';
 	import PlaceRow from './PlaceRow.svelte';
 	import Chip from '$lib/components/Chip.svelte';
+	import { toneSolid, type ToneState } from '$lib/view-models/state-tone';
+	import { markOf, markRecoveredOf } from '../rollout-view';
 
 	export type PlaceView = { row: TRow; pinned: boolean; approve: TRow['action']; slipAction: TRow['action']; toggle: (() => void) | null; open: boolean };
 	let { film = false, stops, places, view, rollup: roll = '', noReleases = '', fromHistory = false, phone = false, nested = false, hs = 'incident', onDeploy }: { stops: Stop[]; places: PlaceHold[]; /** how each place is drawn (row, pin, the action it owns, its pipeline toggle) */ view: (p: PlaceHold) => PlaceView; rollup?: string; /** the state word when the app has no releases (no source, or an empty catalogue): no "newest", "custom" or lag words */ noReleases?: string; /** the builds listed come from deploy history, not from a catalogue */ fromHistory?: boolean; phone?: boolean; nested?: boolean; hs?: HomeState; onDeploy: (place: PlaceHold, build: string) => void; /** ?opt=film: neutral rollup words (FILM-BAR §5a), one-line place rows */ film?: boolean } = $props();
@@ -41,6 +43,19 @@
 	/* overview-film: a place waits for its upstream only once the build it waits for runs somewhere (app-model ledgerWait) */
 	const occupied = $derived(new Set(stops.filter((s) => s.places.length).map((s) => s.build)));
 	/* a failed place whose checks have all recovered reads `failed`; `failing` is a check failing now */
+	/** ?opt=film AD r3 B2: a build's mark is the film's state dot (film5 buildsPanel BMARK: the 'dot' of the state its places are in): the worst
+	 *  state among the places that run it, in the state's own solid (state-tone.ts), 6px. A build no place runs keeps the hollow ring. */
+	const WORST: ToneState[] = ['failed', 'recovered', 'approval-yours', 'approval', 'held', 'checking', 'deploying', 'done'];
+	const stopTone = (st: Stop): string | null => {
+		if (!film || !st.places.length) return null;
+		let best: ToneState = 'done';
+		for (const p of st.places) {
+			const v = view(p), r = v.row, m = markOf(r);
+			const t: ToneState = v.pinned ? 'held' : r.group === 'rest' ? 'done' : m === 'failed' ? (markRecoveredOf(r) ? 'recovered' : 'failed') : m === 'approval' ? (r.needsYou ? 'approval-yours' : 'approval') : m;
+			if (WORST.indexOf(t) < WORST.indexOf(best)) best = t;
+		}
+		return toneSolid(best);
+	};
 	const failedWords = $derived(failedPartsOfHrefs(places.filter((p) => p.state === 'failed').map((p) => p.href)));
 </script>
 
@@ -59,7 +74,7 @@
 					{@const settled = s.places.length > 0 && s.places.every((p) => view(p).row.group === 'rest')}
 					<li class="stop-li" class:occ={s.places.length > 0 || s.index === 0} data-truth-kind="build" data-truth-build={s.build} data-truth-author={s.author ?? ''} data-truth-title={s.title ?? ''} data-truth-lag={noReleases ? '' : s.custom ? 'custom' : String(s.index)} data-truth-deploy={s.deployTo.map((p) => p.place).join(',')}>
 						<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:ok={settled && !film} class:custom={s.custom} aria-expanded={open} aria-label="{s.build}{noReleases ? '' : `, ${stopWord(s)}`}{s.title ? `, ${s.title}` : ''}" onclick={() => (openStops = flipIn(openStops, s.key))}>
-							<span class="dot" aria-hidden="true"></span>
+							<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
 							<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
 							{#if s.title}<span class="s-ttl t-body"><span class="min-w-0" title={s.title}>{#if s.pr}#{s.pr}{' '}{/if}{s.title}</span>{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 							<ChevronDownOutline class="s-cv h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" />

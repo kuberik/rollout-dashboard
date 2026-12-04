@@ -28,7 +28,7 @@
 	{#snippet rollup()}{/snippet}
 	<dl class="divide-y divide-line-subtle" data-app-record>
 		{#each [['Deploys', String(sum.deploys)], ['Failed', String(sum.failed)], ['Rolled back', String(sum.rolledBack)]] as [k, v] (k)}
-			<div class="rec-row flex h-10 items-center gap-3 px-4"><dt class="t-ui-sm text-fg-muted">{k}</dt><dd class="t-ui-sm tabular-nums text-fg">{v}</dd></div>
+			<div class="rec-row flex h-12 items-center gap-3 px-4"><dt class="t-ui-sm text-fg-muted">{k}</dt><dd class="t-ui-sm tabular-nums text-fg">{v}</dd></div>
 		{/each}
 	</dl>
 </Card>

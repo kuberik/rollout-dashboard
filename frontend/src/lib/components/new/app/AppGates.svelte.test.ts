@@ -51,6 +51,7 @@ describe('AppGates film line (AD r4): a long hold name is never truncated', () =
 		const { container } = render(AppGates, { rows: [long], film: true });
 		const r = container.querySelector('[data-hold-row]')!;
 		expect(r.className).toContain('min-h-12');
+		expect(r.className).not.toContain('py-2');
 		expect(r.className).not.toMatch(/(^|\s)h-12(\s|$)/);
 	});
 });

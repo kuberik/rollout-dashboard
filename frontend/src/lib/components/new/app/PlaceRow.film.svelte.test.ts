@@ -15,3 +15,12 @@ describe('PlaceRow (film)', () => {
 		expect(container.querySelector('[data-place-word]')?.textContent?.trim()).toBe('Healthy');
 	});
 });
+
+describe('PlaceRow (film) AD r3', () => {
+	it('an approval hold is one word in the ledger (the compact "Waiting"), no Approve button in the row', () => {
+		const ap = { group: 'approval', state: 'held', tier: 'production', app: 'shipping-api', href: '/rollouts/x/z', env: 'production', label: 'ap-southeast-2', action: { kind: 'approve', href: '/x' } } as never;
+		const { container } = render(PlaceRow, { props: { film: true, row: ap, place, approve: null } });
+		expect(container.querySelector('[data-place-word]')?.textContent?.trim()).toBe('Waiting');
+		expect(container.querySelector('.pl-act button')).toBeNull();
+	});
+});

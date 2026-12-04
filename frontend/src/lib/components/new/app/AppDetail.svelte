@@ -85,7 +85,7 @@
 	 *  right half, never "prod-eu-west-2", which clipped at 390), a bare tier by the tier ("staging") */
 	const filmPlaceName = (r: Parameters<typeof rowPlaceName>[0]): string => { const n = rowPlaceName(r); return splitEnvName(n).place ?? n; };
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
-	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, heldAnywhere, placesInPillState, placesPhrase, tierRank } from './app-model';
+	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, heldAnywhere, placesInPillState, placesPhrase, tierRank, type HoldRow } from './app-model';
 
 	let { state: scenario, name, tab = 'overview', release: wanted = null, lean = false, film = false }: { state: HomeState; name: string; /** `?opt=film` (app-page-film, needs Luka's OK): the film-grade refinements (one-line rows, neutral words, bounded side column) */ film?: boolean; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): no Holding card for the one hold the banner already names */ lean?: boolean; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' } = $props();
 	const pipeline = $derived(tab === 'progress');
@@ -265,9 +265,20 @@
 	/* how the ledger draws each place: the model's row (Roll back stays the statement's), the Approve it owns from sm up, its pipeline toggle */
 	const view = (p: PlaceHold): PlaceView => {
 		const r = ownedByStatement(placeRows.find((x) => x.href === p.href) ?? rowFor(p));
-		const approve = !phone && r.action?.kind === 'approve' ? r.action : null;
+		/* ?opt=film AD r3 B1: no button in a ledger row (FILM-BAR §8); the Approve lives once, on the hold's Holding line (holdApprove) */
+		const approve = !phone && !film && r.action?.kind === 'approve' ? r.action : null;
 		const act = rowAction(r);
 		return { row: r, pinned: pins.has(p.place), approve, slipAction: r.group === 'failed' || act?.kind === 'approve' ? null : act, toggle: r.group === 'rest' ? null : () => flip(r.key), open: r.key === openKey };
+	};
+	/** ?opt=film AD r3 B1: the Approve an approval hold carries on its Holding line: the held place's own approve action, when the viewer has one */
+	const holdApprove = (h: HoldRow): { target: ReturnType<typeof approvalTarget>; href: string } | null => {
+		if (h.kind !== 'approval') return null;
+		for (const p of places) {
+			if (!h.places.includes(p.place)) continue;
+			const r = ownedByStatement(placeRows.find((x) => x.href === p.href) ?? rowFor(p));
+			if (r.action?.kind === 'approve') return { target: approvalTarget(r, scenario), href: actionHref(r.action) };
+		}
+		return null;
 	};
 	/* r5 sidebars (Luka 2026-11-30: "app overview had some sidebar before which was actually good"): the side column's three cards, restored from
 	   before c08aba4c1. Holding only while something holds (no "Nothing held" card), the 7-day Summary only when the week had a deploy. */
@@ -509,7 +520,7 @@
 				</div>
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
-					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
+					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} approveOf={holdApprove} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
 					{#if film || deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
 					<!-- ?opt=film (AD r2, REMOVAL: needs Luka's OK): no Recent activity. Its rows repeated the ledger and the banner, and per-deploy history is /activity's (FILM-BAR §5c); the record card keeps the week as counts -->
 					{#if !film}<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} />{/if}
