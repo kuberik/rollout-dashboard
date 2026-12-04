@@ -186,3 +186,14 @@ export function fleetModel(inp: FleetInput): Fleet {
 		}
 	};
 }
+
+/**
+ * THE ONE CLUSTER STATE WORD (designer, round 1 truth fix). Every Fleet surface (v1/v2/v3, the cluster page, the env header) names a
+ * cluster's state with this word and this tone, so no two surfaces disagree. It is the cluster's INFRA state: the first attention item
+ * (Unreachable > Slow > Flux suspended > Behind), else "Healthy". App states on the cluster (failing/held) are counts, never this word.
+ * tone: 'bad' = unreachable (the only solid red), 'held' = slow / flux suspended / behind (amber), 'ok' = healthy (spends no hue).
+ */
+export type ClusterTone = 'bad' | 'held' | 'ok';
+export const clusterWord = (c: Pick<FleetCluster, 'attention'>): string => c.attention[0]?.word ?? 'Healthy';
+export const clusterTone = (c: Pick<FleetCluster, 'attention'>): ClusterTone =>
+	!c.attention.length ? 'ok' : c.attention[0].kind === 'unreachable' ? 'bad' : 'held';
