@@ -588,8 +588,9 @@
 		.env-box--sites.env-box--link::after {
 			content: '';
 			position: absolute;
-			/* measured from the padding box: -9 = 8px past the 1px border, a 44px reach */
-			inset: -9px -1px;
+			/* measured from the padding box: -10 = 9px past the 1px border; app page r5 measured -9 as a 43px reach by real taps
+			   (elementFromPoint 1px steps), so -10 gives 45px */
+			inset: -10px -1px;
 		}
 	}
 </style>
