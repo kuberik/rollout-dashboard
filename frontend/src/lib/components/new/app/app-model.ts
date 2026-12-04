@@ -497,7 +497,12 @@ export const byTopology = (places: PlaceHold[]): PlaceHold[] =>
 /** the state-severity order, kept for callers that want the place needing a read first (the ledger no longer uses it) */
 export const bySeverity = (places: PlaceHold[]): PlaceHold[] =>
 	[...places].sort((a, b) => placeRank(a) - placeRank(b));
-export function ledgerOf(places: PlaceHold[]): Stop[] {
+/**
+ * The release sequence of a ledger (newest first) as plain builds: the catalogue's order from its newest build down to the oldest build a place runs,
+ * else the longest newer-builds list. Reads NO commit range / title (no GitHub ask): `newestAt` is the time of a place's newest deploy, asked only when nothing else gives a sequence.
+ * A build a place runs that is not in it is the ledger's "Custom build" (see `ledgerCustomOf`).
+ */
+export function ledgerSequence(places: { href: string; deployedBuild: string | null; heldBuilds: { build: string }[] }[], newestAt: (href: string) => string | null | undefined): string[] {
 	if (!places.length) return [];
 	/* the sequence is the release catalogue's order (releases/order.ts), newest first, from its newest build down to the oldest build a place runs:
 	   Newest is the catalogue's newest even when it failed, and a build's index is its distance from it. Places without releases are not counted. */
@@ -514,11 +519,19 @@ export function ledgerOf(places: PlaceHold[]): Stop[] {
 		/* nothing newer anywhere: every place is on the newest; the newest deploy names it, any other build is custom */
 		const top = [...places]
 			.filter((p) => p.deployedBuild)
-			.sort((a, b) =>
-				newestFirst(deployedHistory(a.href, 1)[0]?.at, deployedHistory(b.href, 1)[0]?.at)
-			)[0]?.deployedBuild;
+			.sort((a, b) => newestFirst(newestAt(a.href), newestAt(b.href)))[0]?.deployedBuild;
 		seq = top ? [top] : [];
 	}
+	return seq;
+}
+/** the ledger's Custom builds: the builds places run that are off the release sequence. Same answer as `ledgerOf(places).filter(custom)`, without its titles (no GitHub asks). */
+export function ledgerCustomOf(places: { href: string; deployedBuild: string | null; heldBuilds: { build: string }[] }[], newestAt: (href: string) => string | null | undefined): string[] {
+	const seq = ledgerSequence(places, newestAt);
+	return [...new Set(places.map((p) => p.deployedBuild).filter((b): b is string => !!b && !seq.includes(b)))];
+}
+export function ledgerOf(places: PlaceHold[]): Stop[] {
+	if (!places.length) return [];
+	const seq = ledgerSequence(places, (href) => deployedHistory(href, 1)[0]?.at);
 	const info = new Map<
 		string,
 		{ title: string | null; author: string | null; created: string | null }

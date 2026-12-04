@@ -39,7 +39,7 @@ import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { oldestFirst, newestFirst, earliest, isNotEarlier } from '$lib/instant';
 import { availableReleases, releaseCandidates, noReleasesOf } from '$lib/releases/registry.svelte';
 import { catalogueOrder, newestOf, behindIn, catalogueBehind } from '$lib/releases/order';
-import { ledgerOf } from './app/app-model';
+import { ledgerCustomOf } from './app/app-model';
 import type { NoReleases } from '$lib/releases/catalogue';
 import { formatTimeAgoCompact, buildAge } from '$lib/utils';
 import { HELD_BY_PIN, newerBuildsShown, pinSince, dashboardManagesWantedVersion, WANTED_VERSION_OWNED_REASON } from '$lib/view-models/pin-hold';
@@ -1781,7 +1781,10 @@ export const releaseLineOf = (state: HomeState, app: string): ((build: string | 
 	if (!bySrc) CUSTOM_BUILDS.set(src, (bySrc = new Map()));
 	const k = `${state}|${app}`;
 	let custom = bySrc.get(k);
-	if (!custom) bySrc.set(k, (custom = new Set(ledgerOf(placeHolds(app, state)).filter((x) => x.custom).map((x) => x.build))));
+	if (!custom) bySrc.set(k, (custom = new Set(ledgerCustomOf(
+		/* the ledger's own sequence, from the builds alone: placeHolds + ledgerOf also read a commit range and a headline per build (thousands of GitHub asks on a big fleet) for titles this never prints */
+		placesOf(state, app).map((p) => ({ href: p.href, deployedBuild: buildName(app, p.version), heldBuilds: (liveCands(rawOf(p.href)?.status) ?? []).map((c) => { const shown = c.version ?? c.tag ?? ''; return { build: shortBuild(shown) ?? shown }; }) })),
+		(href) => rawOf(href)?.status.history?.[0]?.timestamp ?? null))));
 	const set = custom;
 	return (build) => !set.has(shortBuild(build) ?? build ?? '');
 };

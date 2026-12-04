@@ -16,14 +16,15 @@
 	import { pageTitle } from '$lib/page-title';
 	import FailureBanner from './FailureBanner.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
-	import AttentionBand from '$lib/components/AttentionBand.svelte';
-	import AttentionCard from '$lib/components/AttentionCard.svelte';
 	import RepoGrid from '$lib/components/RepoGrid.svelte';
 	import RepoCard from '$lib/components/RepoCard.svelte';
-	import RepoCells from '$lib/components/RepoCells.svelte';
 	import ChangesPlumb from './ChangesPlumb.svelte';
 	import ChangesWhy from './ChangesWhy.svelte';
-	import { approvalTarget, truthAttrs } from './data';
+	import ChangesBefore from './ChangesBefore.svelte';
+	import ChangesAttention from './ChangesAttention.svelte';
+	import { teamSplit } from './changes-plumb';
+	import { ChevronDownOutline } from 'flowbite-svelte-icons';
+	import { truthAttrs } from './data';
 	import { changesPage } from './changes-page';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -50,10 +51,22 @@
 	   Removal behind the opt: the Attention cards and the Team repo-card grid (needs Luka's OK). */
 	const why = $derived(page.url.searchParams.get('opt') === 'why');
 	const b = $derived(P.banner);
+	/* ?opt=before: the page as it was before changes-improve r1 (a verbatim copy, for the before/after) */
+	const before = $derived(page.url.searchParams.get('opt') === 'before');
+	/* N7: this page's rollups are neutral ink: the danger / held parts become plain strings here (shared SectionHeader and RepoCard are not touched) */
+	const plain = (r: typeof P.teamRollup) => r.map((x) => (typeof x === 'string' ? x : x.text));
+	/* N4: the counts are said once, on the In flight card; the section header only says how many repos */
+	const reposWord = $derived(`${P.counts.repos} ${P.counts.repos === 1 ? 'repo' : 'repos'}`);
+	/* N2: the Team grid shows the repos with a stopped change first (capped); the rest sit behind one fold */
+	const T = $derived(teamSplit(P.team));
+	let teamOpen = $state(false);
 </script>
 
 <svelte:head><title>{pageTitle('Changes')}</title></svelte:head>
 
+{#if before}
+	<ChangesBefore state={hs} />
+{:else}
 <div class="w-full px-4 py-6 sm:px-6" data-page="changes" data-truth-page="changes">
 	<h1 class="sr-only">Changes</h1>
 	<div class="flex min-w-0 flex-col gap-8" data-changes-page>
@@ -64,24 +77,11 @@
 		{/if}
 
 		{#if P.attention.length && !why}
-			<section id="attention" data-section="attention">
-				<SectionHeader title="Attention" icon={InboxOutline} rollup={P.attentionRollup} />
-				<AttentionBand count={P.attention.length} cols={2}>
-					{#each P.attention as a (a.key)}
-						{@const row = a.p.ride.row}
-						<div class="contents" data-truth-kind="attention" data-truth-app={a.id.name} data-truth-href={a.href} data-truth-group={a.model.state === 'failed' ? 'failed' : 'approval'} {...row ? truthAttrs(row) : {}}>
-							<AttentionCard model={a.model} href={a.href} id={a.id} rollbackHref={a.rollbackHref ?? undefined} retryHref={a.retryHref} openHref={a.openHref} openLabel="Open change"
-								approve={a.yours && row ? approvalTarget(row, hs) : null} approveFallbackHref={a.yours ? a.openHref : undefined}>
-								{#snippet drawing()}<RepoCells cells={a.card.cells} size="M" />{/snippet}
-							</AttentionCard>
-						</div>
-					{/each}
-				</AttentionBand>
-			</section>
+			<ChangesAttention items={P.attention} state={hs} />
 		{/if}
 
 		<section id="your-changes" data-section="mine">
-			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
+			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={[reposWord]} />{/if}
 			{#if why}
 				<ChangesWhy state={hs} />
 			{:else if P.mine.length || P.rest.length}
@@ -107,17 +107,28 @@
 
 		{#if P.team.length && !why}
 			<section id="team" data-section="team">
-				<SectionHeader title="Team" icon={UsersGroupOutline} rollup={P.teamRollup} />
-				<RepoGrid team>
-					{#each P.team as r (r.repo)}<RepoCard model={r.card} href={r.href} team />{/each}
+				<SectionHeader title="Team" icon={UsersGroupOutline} rollup={plain(P.teamRollup)} />
+				<RepoGrid team class="rg-over">
+					{#each teamOpen ? [...T.shown, ...T.more] : T.shown as r (r.repo)}<RepoCard model={r.card} href={r.href} team />{/each}
 				</RepoGrid>
+				{#if T.more.length}
+					<button type="button" class="btn btn-secondary btn-xs mt-3 t-ui-sm" data-team-more aria-expanded={teamOpen} onclick={() => (teamOpen = !teamOpen)}>
+						{teamOpen ? 'Fewer repos' : `${T.more.length} more repos`}<ChevronDownOutline class="team-chev h-3.5 w-3.5 {teamOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+					</button>
+				{/if}
 			</section>
 		{/if}
 	</div>
 </div>
+{/if}
 
 <style>
 	section { scroll-margin-top: 16px; }
+	/* N8: RepoCard env pills wrapped a lone "prod" at 3 columns (cards ~375px at 1440). Page-local: 1 column under 760px of grid, 2 up to 1480, 3 from 1480, 4 from 2000
+	   (cards stay >= ~480px). The shared RepoGrid keeps its own 1/2/3/4 steps for every other page. */
+	@container (min-width: 760px) { :global(.rg-over) :global(.rg) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+	@container (min-width: 1480px) { :global(.rg-over) :global(.rg) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+	@container (min-width: 2000px) { :global(.rg-over) :global(.rg) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 </style>

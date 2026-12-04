@@ -7,7 +7,9 @@
  *   chips    one per repo with something in flight (count = its in-flight changes); none selected = every repo
  *   landed   landed today, then the at-rest repos whose newest landing is older (one list, newest first)
  */
-import { ago, NOW, noReleasesApp, type HomeState } from './data';
+import { ago, NOW, noReleasesApp, rollouts, type HomeState, type TRow } from './data';
+import { stateKeyOf, worstKey, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
+import { isInFlight } from './in-flight';
 import { failedWord } from './state-words';
 import { beadRank } from '$lib/view-models/severity';
 import { inScope } from './derivation-scope';
@@ -28,11 +30,36 @@ export type PlumbRow = {
 	recovered?: boolean;
 	/** changes-r6 (restored from main's By repo card): every app of the change has no release source, so it stops where it is ("no release source") */
 	noReleases?: string;
+	/** N5: the change rests at its stop but /rollouts says the place is still deploying / checking / paused: the row reads that word, not "Deployed" */
+	place?: 'deploying' | 'checking' | 'paused';
+	/** N4: resting at its stop (healthy, nothing of its own moving): counted "at rest", never "in flight" */
+	rest: boolean;
+	/** N4: an approval the viewer can give (Attention carries it): counted "to approve" */
+	ask: boolean;
 };
 export type PlumbStop = { col: string; rows: PlumbRow[] };
 export type PlumbLanded = { key: string; repo: string; ref: string; title: string; href: string; age: string; at: number };
 export type PlumbChip = { repo: string; count: number };
-export type Plumb = { stops: PlumbStop[]; total: number; chips: PlumbChip[]; landed: PlumbLanded[] };
+export type PlumbCounts = { inFlight: number; toApprove: number; atRest: number };
+export type Plumb = { stops: PlumbStop[]; total: number; chips: PlumbChip[]; landed: PlumbLanded[]; counts: PlumbCounts; /** landed rows from the last 24 hours (Home's rule); the rest of `landed` is older at-rest repos */ landedToday: number };
+
+/** N5: the place word of an app at a stop, from the one rollouts table (a place it leaves out is healthy). Same rule as changes-why.ts `placeKeyOf` on exp/changes-list-why. */
+export function placeKeyOf(rows: Pick<TRow, 'app' | 'tier' | 'state'>[], apps: readonly string[], col: string): StateKey | null {
+	const here = rows.filter((r) => r.tier === col && apps.includes(r.app));
+	return here.length ? worstKey(here.map((r) => stateKeyOf(r.state, (r as { paused?: boolean; bakePaused?: boolean }).paused ?? (r as { bakePaused?: boolean }).bakePaused))) : null;
+}
+/** N5: the word a resting change reads when its place is still moving: Deploying / Checking / Paused, else null (it rests: "Deployed") */
+export function placeWordOf(rows: Pick<TRow, 'app' | 'tier' | 'state'>[], apps: readonly string[], col: string): { key: 'deploying' | 'checking' | 'paused'; word: string } | null {
+	const k = placeKeyOf(rows, apps, col);
+	return k === 'deploying' || k === 'checking' || k === 'paused' ? { key: k, word: STATE_WORD[k] } : null;
+}
+/** N4: "N in flight · N to approve · N at rest", zero parts left out, over the shared rule `isInFlight` */
+export function plumbCounts(rows: readonly { ask: boolean; rest: boolean }[]): PlumbCounts {
+	return { inFlight: rows.filter(isInFlight).length, toApprove: rows.filter((r) => r.ask).length, atRest: rows.filter((r) => r.rest && !r.ask).length };
+}
+export const countsWords = (c: PlumbCounts): string => [c.inFlight && `${c.inFlight} in flight`, c.toApprove && `${c.toApprove} to approve`, c.atRest && `${c.atRest} at rest`].filter(Boolean).join(' · ');
+/** the last 24 hours, Home's landedToday rule */
+export const withinDay = (iso: string | null | undefined): boolean => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) && NOW.getTime() - t < 24 * 3600000; };
 
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
 
@@ -50,21 +77,30 @@ function plumbOfRaw(hs: HomeState, repos: readonly string[] | PlumbKeep): Plumb 
 	for (const p of flying) counts.set(p.c.repo, (counts.get(p.c.repo) ?? 0) + 1);
 	const chips = [...counts].map(([repo, count]) => ({ repo, count })).sort((a, b) => b.count - a.count || a.repo.localeCompare(b.repo));
 
+	const places = rollouts(hs).rows;
 	const rows: PlumbRow[] = flying.filter((p) => keepBy({ repo: p.c.repo, ref: p.ref, title: p.c.title })).map((p) => ({
 		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, state: p.state, col: p.col, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p)),
 		worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null,
 		...(p.state === 'failed' && p.c.failure?.recovered ? { recovered: true } : {}),
+		...restOf(p, places),
 		...(p.c.apps.length > 0 && p.c.apps.every((a) => !!noReleasesApp(a)) ? { noReleases: noReleasesApp(p.c.apps[0])!.label } : {})
 	}));
-	const stops = STOPS.map((col) => ({ col, rows: rows.filter((r) => r.col === col).sort((a, b) => SEV(a.state) - SEV(b.state) || a.since - b.since) }));
+	const stops = STOPS.map((col) => ({ col, rows: rows.filter((r) => r.col === col).sort((a, b) => Number(a.rest) - Number(b.rest) || SEV(a.state) - SEV(b.state) || a.since - b.since) }));
 
-	const day = NOW.toISOString().slice(0, 10);
-	const today: PlumbLanded[] = mineP.filter((p) => p.state === 'landed' && keepBy({ repo: p.c.repo, ref: p.ref, title: p.c.title }) && sinceOf(p).slice(0, 10) === day)
+	const today: PlumbLanded[] = mineP.filter((p) => p.state === 'landed' && keepBy({ repo: p.c.repo, ref: p.ref, title: p.c.title }) && withinDay(sinceOf(p)))
 		.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)) }))
 		.sort((a, b) => b.at - a.at);
 	const rest: PlumbLanded[] = P.rest.filter((r) => keepBy({ repo: r.repo, ref: r.ref, title: r.title }) && !today.some((l) => l.repo === r.repo && l.ref === r.ref))
 		.map((r) => ({ key: r.key, repo: r.repo, ref: r.ref, title: r.title, href: r.href, age: r.age.replace(/^landed /, ''), at: 0 }));
-	return { stops, total: rows.length, chips, landed: [...today, ...rest] };
+	return { stops, total: rows.length, chips, landed: [...today, ...rest], counts: plumbCounts(rows), landedToday: today.length };
+}
+
+/** N4 + N5 of one change: rests (healthy, not merged-only) unless its place still moves, then it reads that word and is in flight */
+function restOf(p: PChange, places: Pick<TRow, 'app' | 'tier' | 'state'>[]): Pick<PlumbRow, 'rest' | 'ask'> & Partial<Pick<PlumbRow, 'place'>> {
+	const ask = p.state === 'approval-yours';
+	if (p.state !== 'healthy') return { rest: false, ask };
+	const pw = p.col !== 'merged' ? placeWordOf(places, p.c.apps.length ? p.c.apps : [p.c.repo], p.col) : null;
+	return pw ? { rest: false, ask, place: pw.key } : { rest: true, ask };
 }
 
 /** a service's own place, worded for its row: "Needs your approval for prod", "Failing in staging" */
@@ -88,3 +124,16 @@ export const spreadStages = (s: Svc[]) => STOPS.filter((c) => s.some((x) => x.ti
 export const reposFromQuery = (q: URLSearchParams, known: readonly string[]): string[] => [...new Set(q.getAll('repo').flatMap((v) => v.split(',')))].filter((r) => known.includes(r));
 /** toggle one repo in the selection */
 export const toggleRepo = (sel: readonly string[], repo: string): string[] => (sel.includes(repo) ? sel.filter((r) => r !== repo) : [...sel, repo]);
+
+/**
+ * N2 Team cap: repos with a stopped change (failed / approval / held: ranks above moving) first, worst first, at most 9 shown; the rest sit
+ * behind one fold. Fewer than 3 stopped: fill the visible grid to 3 with the next ones (the grid's 1 / 2 / 3 / 4 columns, a short last row stays short).
+ */
+export const TEAM_CAP = 9;
+export function teamSplit<T extends { card: { worst: number } }>(team: readonly T[]): { shown: T[]; more: T[]; stopped: number } {
+	const rank = beadRank('deploying');
+	const sorted = [...team].sort((a, b) => a.card.worst - b.card.worst);
+	const stopped = sorted.filter((t) => t.card.worst < rank).length;
+	const n = Math.min(sorted.length, Math.min(TEAM_CAP, Math.max(3, Math.ceil(stopped / 3) * 3)));
+	return { shown: sorted.slice(0, n), more: sorted.slice(n), stopped };
+}

@@ -18,14 +18,14 @@
 	import { goto } from '$app/navigation';
 	import Card from '$lib/components/Card.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
-	import { toneInk } from '$lib/view-models/state-tone';
-	import StatusMark from '$lib/components/StatusMark.svelte';
+		import StatusMark from '$lib/components/StatusMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import { isFiltered, EMPTY_QUERY, type FilterQuery, queryString } from '$lib/components/filter/filter-model';
 	import { parseChangeFilter, changeParams, keepChange, changeEntries, changeDefs, changeText } from './changes-filter';
 	import { stateWord } from './state-words';
+	import { STATE_WORD } from '$lib/view-models/app-state-word';
 	import { ago, type HomeState } from './data';
-	import { plumbOf, serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
+	import { plumbOf, serviceWord, servicesByUrgency, countsWords, type PlumbRow } from './changes-plumb';
 	import type { Svc } from './change/service-spread';
 
 	let { state: hs }: { state: HomeState } = $props();
@@ -48,6 +48,8 @@
 	const rows = $derived(changeEntries(all));
 	const P = $derived(plumbOf(hs, keepChange(f)));
 	const filtered = $derived(isFiltered(f));
+	/* N6: "N today" when every landed row is from the last 24 hours (Home's window); older at-rest repos follow, their age says when */
+	const landedRollup = $derived(P.landed.length === P.landedToday ? `${P.landedToday} today` : [P.landedToday && `${P.landedToday} today`, `${P.landed.length - P.landedToday} earlier`].filter(Boolean).join(' · '));
 
 	/* changes-r6 (Luka 2026-12-03 "missing stuff"): the per-service list is back as a fold under its row (closed by default, the row stays two
 	   lines); "N services" is the toggle. ?open=<key or "repo #ref"> opens one on load (main's deep link). */
@@ -59,19 +61,23 @@
 	});
 	/* an idle service (nothing moving at its stop, not done) only falls back to 'checking': it reads "In <tier>", never "Checking" (spreadOf agrees) */
 	const svcWord = (x: Svc) => (x.idle && x.state === 'checking' ? `In ${x.tier}` : serviceWord(x));
-	const svcInk = (x: Svc) => (x.idle && x.state === 'checking' ? 'text-fg-muted' : x.state === 'failed' && x.recovered ? 'text-fg-muted' : x.done || x.state === 'landed' ? 'text-fg-muted' : toneInk(x.state));
+	/* N7 neutral ink: a service's word is fg when it needs a person, muted otherwise; hue lives on the mark only */
+	const svcInk = (x: Svc) => (x.idle && x.state === 'checking') || x.done || x.state === 'landed' || (x.state === 'failed' && x.recovered) ? 'text-fg-muted' : ['failed', 'approval', 'approval-yours', 'held'].includes(x.state) ? 'text-fg' : 'text-fg-muted';
 	const svcMark = (x: Svc) => (x.done || x.state === 'landed' || (x.idle && x.state === 'checking') ? { state: 'newest' as const } : mark(x.state, x.tier, !!x.recovered));
 	const sage = (t: number | null) => (t ? ago(new Date(t).toISOString()) : '');
 
+	/* N7 neutral ink: words never take a state hue (the mark beside them does). A word that needs a person is fg, a moving one muted, a resting one subtle. */
 	const word = (r: PlumbRow): [string, string] => {
 		if (r.col === 'merged' && r.state !== 'failed') return ['Not deployed yet', 'text-fg-muted'];
-		/* a failed change whose checks are all OK again: "Failed" in neutral ink beside the ring; failing now keeps the danger word */
 		if (r.state === 'failed' && r.recovered) return [stateWord('failed', { recovered: true }) ?? 'Failed', 'text-fg-muted'];
+		/* N5: the place is still moving (/rollouts says so): that word, never "Deployed" */
+		if (r.place) return [STATE_WORD[r.place], r.place === 'paused' ? 'text-fg' : 'text-fg-muted'];
 		const w = stateWord(r.state === 'approval-yours' ? 'approval' : r.state, { yours: r.state === 'approval-yours' });
-		/* ship-feeds: a change at rest at its stop (healthy there) is "Deployed", in no hue; the stop header already names the place */
-		if (!w && r.state === 'healthy') return ['Deployed', 'text-fg-muted'];
-		return [w ?? 'In ' + r.col, toneInk(r.state)];
+		if (!w && r.state === 'healthy') return ['Deployed', 'text-fg-subtle'];
+		return [w ?? 'In ' + r.col, ['failed', 'approval', 'approval-yours', 'held'].includes(r.state) ? 'text-fg' : 'text-fg-muted'];
 	};
+	/* the mark of a row: a place-truth word carries its own mark (paused = the held mark) */
+	const rowMark = (r: PlumbRow) => (r.place === 'paused' ? { state: 'held' as const } : r.place ? { state: r.place } : mark(r.state, r.col, !!r.recovered));
 	/* ship-feeds: healthy is the done dot, never the checking clock it used to fall through to */
 	const mark = (state: string, col?: string, recovered = false): { state: 'failed' | 'held' | 'deploying' | 'checking' | 'approval' | 'none' | 'newest'; tone?: 'held' | 'neutral'; recovered?: boolean } =>
 		col === 'merged' && state !== 'failed' ? { state: 'none' } : state === 'healthy' ? { state: 'newest' } : state === 'failed' ? { state: 'failed', recovered } : state === 'approval-yours' ? { state: 'approval', tone: 'held' } : state === 'approval' ? { state: 'approval', tone: 'neutral' } : { state: (['failed', 'held', 'deploying', 'checking'].includes(state) ? state : 'checking') as 'failed' };
@@ -86,7 +92,7 @@
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			<Card icon={RocketOutline} title="In flight" padded={false}>
-				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${P.total} of ${all.total} changes` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/snippet}
+				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${P.total} of ${all.total} · ` : ''}{countsWords(P.counts) || '0 in flight'}</span>{/snippet}
 				{#if filtered && !P.total}
 					<div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3" data-filter-empty>
 						<p class="t-ui text-fg-muted">No change in flight matches this filter.</p>
@@ -110,7 +116,7 @@
 									{@const w = word(it)}
 									{@const sv = it.services}
 									<div class="plb-row tap-zone" data-state={it.state} data-key={it.key}>
-										<span class="plb-mark"><StatusMark {...mark(it.state, it.col, !!it.recovered)} /></span>
+										<span class="plb-mark"><StatusMark {...rowMark(it)} /></span>
 										<span class="plb-glyph"><AppGlyph name={it.repo} size={20} /></span>
 										<a href={it.href} class="plb-title tap-link t-ui text-fg">{it.title}</a>
 										<span class="plb-word"><span class="t-ui-sm {w[1]}">{w[0]}</span></span>
@@ -138,7 +144,7 @@
 		</div>
 		<section class="plb-side" id="landed" data-group="Landed">
 			<Card icon={CheckOutline} title="Landed" padded={false}>
-				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{P.landed.length} {P.landed.length === 1 ? 'change' : 'changes'}</span>{/snippet}
+				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{landedRollup}</span>{/snippet}
 				{#if P.landed.length}
 					<ul class="plb-landed">
 						{#each P.landed as l (l.key)}

@@ -12,9 +12,9 @@ vi.mock('./changes-plumb', async (orig) => ({ ...(await orig<typeof import('./ch
 /** r5 sidebars + scan: Landed is the fluid side column beside In flight (marked aside-fluid, 3fr / 2fr); a row's state word sits over its age
  *  in ONE right track (the word in row 1, the age in row 2, both in the last column), never a mid-row column of its own. */
 describe('ChangesPlumb: Landed beside In flight, one right track', () => {
-	const row = (key: string): PlumbRow => ({ key, repo: 'acme/widget', ref: '#1', title: key, href: `/c/${key}`, state: 'checking', col: 'prod', age: '3m', since: 1, worst: null, services: null });
+	const row = (key: string): PlumbRow => ({ key, repo: 'acme/widget', ref: '#1', title: key, href: `/c/${key}`, state: 'checking', col: 'prod', age: '3m', since: 1, worst: null, services: null, rest: false, ask: false });
 	it('marks the split and puts Landed last', () => {
-		plumb.value = { stops: [{ col: 'prod', rows: [row('a')] }], total: 1, chips: [], landed: [] };
+		plumb.value = { stops: [{ col: 'prod', rows: [row('a')] }], total: 1, chips: [], landed: [], counts: { inFlight: 1, toApprove: 0, atRest: 0 }, landedToday: 0 };
 		const c = render(ChangesPlumb, { props: { state: 'incident' } }).container;
 		const split = c.querySelector('[data-layout="aside-fluid"]')!;
 		expect(split.getAttribute('data-layout-reason')).toBeTruthy();

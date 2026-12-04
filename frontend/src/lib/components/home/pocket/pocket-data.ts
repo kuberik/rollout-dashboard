@@ -11,6 +11,7 @@
  *   activity  "what just happened?"                                              → a spined timeline
  */
 import { shortRevision } from '$lib/version-utils';
+import { scoped } from '$lib/components/new/derivation-scope';
 import { newestFirst, earliest } from '$lib/instant';
 import type { EnvState, HomeModel } from '$lib/view-models/home-model';
 import { changeBySha, homeModel, source, NOW, type HomeState } from '../sketch/home-data';
@@ -68,7 +69,11 @@ export function envForRollout<E extends { env: string; href: string }>(envs: rea
 	return byHref ?? envs.find((e) => !!e.env && (ns === e.env || ns.endsWith(`-${e.env}`))) ?? null;
 }
 
+/** once per derivation scope: a page pass asks for it from `changes`, from `rollouts` and from each of their callers (~55 ms each on the stress fleet) */
 export function compass(state: HomeState): Compass {
+	return scoped(`compass|${state}`, () => compassRaw(state));
+}
+function compassRaw(state: HomeState): Compass {
 	const m = homeModel(state);
 	const v = buildView(m, state);
 	const now = NOW.getTime();
