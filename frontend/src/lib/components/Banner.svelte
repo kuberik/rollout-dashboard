@@ -186,8 +186,11 @@
 	/* v2 (film density): at most ONE visible action; the rest move into the ⋯ menu */
 	const primary = $derived(primary0);
 	/* without a primary, the one visible action keeps its secondary (boxed, neutral) style: a link is never promoted to the blue button */
-	const secondary = $derived(anat ? (primary0 ? [] : secondary0.slice(0, 1)) : secondary0);
-	const more = $derived(anat ? [...(primary0 ? secondary0 : secondary0.slice(1)), ...more0] : more0);
+	const secondary1 = $derived(anat ? (primary0 ? [] : secondary0.slice(0, 1)) : secondary0);
+	const more1 = $derived(anat ? [...(primary0 ? secondary0 : secondary0.slice(1)), ...more0] : more0);
+	/* v2 (coordinator ruling 2026-12-04): a ⋯ menu holding ONE item is a hidden button; that item is drawn inline instead */
+	const secondary = $derived(anat && more1.length === 1 ? [...secondary1, more1[0]] : secondary1);
+	const more = $derived(anat && more1.length === 1 ? [] : more1);
 	const actions = $derived(shown.actions);
 	const toggle = $derived(shown.toggle);
 	const hasActs = $derived(!!primary || secondary.length > 0 || more.length > 0);
@@ -420,6 +423,21 @@
 	:global(.dark) .bn[data-severity='warning'] .bn-icon {
 		filter: none;
 	}
+	/* v2 light (ruling 2026-12-04, film fit): held and warning wear the film's warn face: the cream tint (warn tint 45% into the
+	   surface, film-replica.css --f-warn-mix) and the BRIGHT amber disc (.8 .15 78, no darkening). The disc is told apart by its
+	   dark glyph (--k-on-warning on the disc, > 7:1), as in the film; the line carries the edge */
+	:global(html:not(.dark)) .bn--v2[data-severity='held'],
+	:global(html:not(.dark)) .bn--v2[data-severity='warning'] {
+		--h-tint: var(--k-warning-tint);
+		--h-line: var(--k-warning-line);
+		--h-mix: 45%;
+	}
+	:global(html:not(.dark)) .bn--v2[data-severity='held'] .bn-icon,
+	:global(html:not(.dark)) .bn--v2[data-severity='warning'] .bn-icon {
+		filter: none;
+		background-color: var(--k-warning-solid);
+		color: var(--k-on-warning);
+	}
 	/* a title never orphans one word on its last line */
 	.bn-head :global([data-banner-title]) {
 		text-wrap: balance;
@@ -624,7 +642,7 @@
 		.bn .bn-acts :global(.ar .ar-more .ar-more-btn::after) {
 			content: '';
 			position: absolute;
-			inset: -8px; /* at least 44: a 32px border box (30-31 padding box at fractional zoom) + 16 = 46px tap target (app-page lane measured 43 at -7) */
+			inset: -10px; /* at least 44 (ruling 2026-12-04: a lane measured 43): a 32px border box (30-31 padding box at fractional zoom) + 20 = 50-52px tap target; was: a 32px border box (30-31 padding box at fractional zoom) + 16 = 46px tap target (app-page lane measured 43 at -7) */
 		}
 		.bn-acts :global(.ar-more) {
 			flex: 0 0 44px;
