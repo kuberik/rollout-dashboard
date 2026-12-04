@@ -75,11 +75,11 @@
 	const slugParts = $derived((c.changeHref ?? '').split('/').filter(Boolean));
 	const ref = $derived(c.prNumber != null ? `#${c.prNumber}` : (c.refLabel ?? ''));
 	const ext = $derived(c.prHref ?? c.commitHref);
+	/* the change page is the one place the repo always shows: owner/repo from the change's own address (github.com/<owner>/<repo>/…) */
+	const idRepo = $derived(slugParts[1] === 'github.com' && slugParts[2] && slugParts[3] ? `${slugParts[2]}/${slugParts[3]}` : c.repo);
 	/* identity (exp/identity): the meta line's ref and app, worked out by the one rule every list uses */
 	const headRef = $derived(changeRef({ prNumber: c.prNumber, prHref: c.prHref, commitHref: c.commitHref, ref: c.refLabel, repo: idRepo }));
 	const idApp = $derived(c.apps.length === 1 ? c.apps[0] : repoName(c.repo));
-	/* the change page is the one place the repo always shows: owner/repo from the change's own address (github.com/<owner>/<repo>/…) */
-	const idRepo = $derived(slugParts[1] === 'github.com' && slugParts[2] && slugParts[3] ? `${slugParts[2]}/${slugParts[3]}` : c.repo);
 	const mine = $derived(isViewer(c.author));
 	const multiApp = $derived(c.apps.length > 1);
 	const fr = $derived(st.kind === 'failed' ? lead?.row?.failure ?? null : null);
