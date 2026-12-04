@@ -56,7 +56,8 @@ describe('AppBuilds build details, option a (popover)', () => {
 		expect(pop.querySelector('[data-build-pop-title]')).toBeNull();
 		expect(pop.textContent).not.toContain('Add Apple Pay to checkout');
 		expect(pop.querySelector('[data-build-pop-facts]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('built 2h ago Newest'); // the author is on the row's meta line (each fact once)
-		expect(pop.querySelector('[data-build-pop-deploy]')?.textContent).toBe('Deploy to staging');
+		expect(pop.querySelector('[data-build-pop-deploy]')?.textContent).toBe('Deploy'); // CLAUDE.md (e): the bare verb; the place is the aria-label/title
+		expect(pop.querySelector('[data-build-pop-deploy]')?.getAttribute('aria-label')).toContain('to staging');
 		expect(pop.querySelector('[data-build-pop-change]')?.getAttribute('href')).toMatch(/\/changes\/github\.com\/acme\/shop\/pull\/112$/);
 	});
 	it('Escape closes it and returns focus to the build row; one popover at a time', async () => {

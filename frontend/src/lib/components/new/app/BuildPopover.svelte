@@ -218,7 +218,7 @@
 		{/if}
 		{#if deploy || changeHref}
 			<div class="bp-acts">
-				{#if deploy}<button type="button" class="btn btn-secondary btn-xs gap-2 max-sm:min-h-11 max-sm:px-3.5" aria-label="Deploy {build} to {deploy.place}" onclick={() => { const d = deploy; close(); d?.run(); }} data-build-pop-deploy><PlaySolid class="h-3.5 w-3.5" aria-hidden="true" />Deploy to {deploy.place}</button>{/if}
+				{#if deploy}<button type="button" class="btn btn-secondary btn-xs gap-2 max-sm:min-h-11 max-sm:px-3.5" aria-label="Deploy {build} to {deploy.place}" title="Deploy {build} to {deploy.place}" onclick={() => { const d = deploy; close(); d?.run(); }} data-build-pop-deploy><PlaySolid class="h-3.5 w-3.5" aria-hidden="true" />Deploy</button>{/if}
 				{#if changeHref}<a href={changeHref} class="nav-link t-ui-sm ml-auto !py-0 max-sm:min-h-11" data-build-pop-change>Open change<ArrowRightOutline class="h-3 w-3" aria-hidden="true" /></a>{/if}
 			</div>
 		{/if}

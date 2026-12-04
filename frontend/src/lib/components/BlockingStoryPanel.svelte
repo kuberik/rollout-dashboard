@@ -113,6 +113,10 @@
 	import SkeletonBar from './skeleton/SkeletonBar.svelte';
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import type { Snippet } from 'svelte';
+	import { storyAnatomy, type StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
+	import { page } from '$app/state';
+	import { formatOpens } from '$lib/api/schedules';
+	import { now as clockNow } from '$lib/stores/time';
 
 	let {
 		story: liveStory,
@@ -167,7 +171,8 @@
 		 * stops being true instead of vanishing in one frame — see
 		 * `AlertPanel`'s `open`.
 		 */
-		open = true
+		open = true,
+		ctx = {}
 	}: {
 		story: BlockingStory;
 		title?: string | null;
@@ -176,6 +181,8 @@
 		secondaryFact?: string | null;
 		open?: boolean;
 		class?: string;
+		/** banner v2 (`?banner=v2`): what the call site knows beyond the story (app on list pages, env, place, age, people) */
+		ctx?: StoryAnatomyCtx;
 	} = $props();
 
 	const shownOpen = $derived(open && !!(liveStory.pinnedTo || liveStory.blocked));
@@ -195,6 +202,21 @@
 	const icon = $derived(iconForStory(story));
 
 	const gates = $derived(showRules ? story.gates : []);
+
+	/* banner v2 (AD r3 M1/M2): Details = the refused banner's label/value rows: the rule id once (mono), then ONE next step; nothing the facts row says */
+	const v2Rows = $derived.by(() => {
+		try { if (page.url.searchParams.get('banner') !== 'v2') return undefined; } catch { return undefined; }
+		/* the rule in words (the gate's own label), never its generated id (AD r5: no raw mono dumps) */
+		const ids = (story.gates ?? []).filter((g) => g.kind !== 'dependency' /* the facts row draws the provider and range */).map((g) => (g.label && g.label !== g.id ? g.label : g.id));
+		const res = (story.resolution ?? '').trim();
+		const until = /until then (?:the only way forward is )?(.+?)\.?$/i.exec(res)?.[1];
+		const next = until && /hand-started deploy/i.test(until) ? 'Deploy by hand to bypass the check' : until ? until.charAt(0).toUpperCase() + until.slice(1) : res.split(/(?<=\.)\s+/).pop()?.replace(/\.$/, '') ?? '';
+		return [
+			...(ids.length ? [{ key: 'rule', name: ids.length > 1 ? 'Rules' : 'Rule', text: ids.join(', ') }] : []),
+			...(next ? [{ key: 'next', name: 'Next step', text: next }] : [])
+		];
+	});
+	const anatomy = $derived(storyAnatomy(story, { ...ctx, opens: ctx.opens ?? (story.clearsAt ? formatOpens(story.clearsAt, $clockNow) : null) }));
 
 	const hasSecondaryFact = $derived(!!secondaryFact);
 
@@ -309,16 +331,19 @@
 <AlertPanel
 	severity={story.severity === 'warning' ? 'pinned' : story.severity}
 	title={titleOverride ?? story.headline}
-	message={story.kindPending || hasSecondaryFact ? undefined : (story.line ?? story.consequence)}
-	messageBody={story.kindPending
+	message={v2Rows ? undefined : story.kindPending || hasSecondaryFact ? undefined : (story.line ?? story.consequence)}
+	messageBody={v2Rows ? undefined : story.kindPending
 		? consequencePending
 		: hasSecondaryFact
 			? consequenceWithSecondaryFact
 			: undefined}
-	footnote={gates.length === 0 ? story.resolution : undefined}
-	footnoteBody={gates.length === 0 ? undefined : gateBody}
-	footnoteCount={gates.length === 0 ? undefined : gates.length}
+	footnote={v2Rows ? undefined : gates.length === 0 ? story.resolution : undefined}
+	footnoteBody={v2Rows ? undefined : gates.length === 0 ? undefined : gateBody}
+	footnoteCount={v2Rows ? undefined : gates.length === 0 ? undefined : gates.length}
+	rows={v2Rows}
+	record={v2Rows ? { facts: v2Rows.map((r) => ({ label: r.name, value: r.text })) } : undefined}
 	{icon}
+	{anatomy}
 	{actions}
 	class={className}
 	pulse={story.severity === 'warning'}
