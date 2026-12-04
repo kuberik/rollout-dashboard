@@ -2144,6 +2144,17 @@ export function ckGateObjects(env: string) {
 
 /** The next 18:00 in Zagreb (16:00 UTC in summer, 17:00 UTC in winter: the rule's own zone, never a fixed UTC hour) after the demo's anchor. */
 function nextCloseOfBusiness(): string {
+	/* the fixture says the window is OPEN at every read (the story needs staging deployable), so after 18:00 the true next close is tomorrow and
+	   the strip read "open · closes in 23h", which no business-hours window does (fleet AD r2 R2-DES-10). An open window closes within the
+	   working day: the real 18:00 when it is today, else a few hours after the read. Every surface reads this one instant, so they still agree. */
+	const real = nextCloseOfBusinessRaw();
+	const max = hcNow.getTime() + 9 * 3_600_000;
+	if (Date.parse(real) <= max) return real;
+	const t = new Date(hcNow.getTime() + 5 * 3_600_000);
+	t.setUTCMinutes(0, 0, 0);
+	return t.toISOString();
+}
+function nextCloseOfBusinessRaw(): string {
 	const zagrebHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', hourCycle: 'h23' }).format(d));
 	for (let day = 0; day < 3; day++) {
 		for (const utcHour of [16, 17]) {

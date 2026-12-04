@@ -88,7 +88,8 @@ export function nodeState(c: FleetCluster): NodeCondition {
 	if (c.counts.held + c.counts.waiting) return { tone: 'held', word: `${c.counts.held + c.counts.waiting} held`, halo: null };
 	if (c.counts.moving) return { tone: 'deploying', word: `${c.counts.moving} in flight`, halo: null };
 	if (!c.places && c.role !== 'hub') return { tone: 'notreached', word: 'Empty', halo: null };
-	return { tone: 'done', word: 'Healthy', halo: null };
+	/* r6's word for nothing moving and nothing wrong (fleet r2 R2-DES-7: cards said Healthy under headers saying at rest) */
+	return { tone: 'done', word: 'At rest', halo: null };
 }
 
 /** the cause detail under a haloed node (see the rule above); null when the word says it all */

@@ -37,7 +37,7 @@ it('a full column keeps problems and movers, folds the healthy rest into one til
 	expect(shown.length + L.folds[0]!.names.length).toBe(9);
 });
 it('one rule: the word names the worst condition, the halo only when deploys stop, version lag is quiet', () => {
-	expect(nodeState(c('a', [['dev', 1]]))).toEqual({ tone: 'done', word: 'Healthy', halo: null });
+	expect(nodeState(c('a', [['dev', 1]]))).toEqual({ tone: 'done', word: 'At rest', halo: null });
 	expect(nodeState(c('a', [['dev', 1]], { counts: { failing: 0, held: 2, moving: 1, waiting: 0, rest: 0 } }))).toEqual({ tone: 'held', word: '2 held', halo: null });
 	expect(nodeState(c('a', [['dev', 1]], { reach: 'unreachable', counts: { failing: 3, held: 0, moving: 0, waiting: 0, rest: 0 } }))).toMatchObject({ word: 'Unreachable', halo: 'danger' });
 	expect(nodeState(c('a', [['dev', 1]], { counts: { failing: 0, held: 1, moving: 0, waiting: 0, rest: 0 }, attention: [{ kind: 'flux-suspended', word: 'Flux suspended' }] }))).toEqual({ tone: 'held', word: 'Flux suspended', halo: 'held' });
