@@ -11,7 +11,7 @@
 import { clusterTone, type Fleet, type FleetCluster } from './fleet-model';
 
 export type NodeTone = 'failed' | 'held' | 'deploying' | 'done' | 'notreached';
-export type Callout = { tone: 'danger' | 'held'; text: string; mono?: string };
+export type Callout = { tone: 'danger' | 'held'; text: string; mono?: string; more?: number };
 export type CanvasNode = {
 	kind: 'cluster';
 	name: string;
@@ -78,7 +78,7 @@ export function calloutOf(c: FleetCluster): Callout | null {
 	if (c.reach === 'unreachable') return { tone: 'danger', text: c.lastSeen ? 'Last seen' : 'No answer' };
 	if (c.counts.failing) {
 		const n = c.named.failing;
-		return { tone: 'danger', text: n.length === 1 ? `${n[0]} failed` : `${plural(n.length, 'app')} failed` };
+		return { tone: 'danger', text: `${n[0] ?? 'An app'} failed`, ...(n.length > 1 ? { more: n.length - 1 } : {}) };
 	}
 	const a = c.attention[0];
 	if (!a) return null;
@@ -132,7 +132,6 @@ export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
 	const busY = hubY + G.hubH + 20;
 	const tagY = busY + 16;
 	const anyGroupTop = cols.some((c) => c[0]!.group);
-	const row1 = 36; /* the stub enters the node at its name row's middle */
 
 	const nodes: CanvasNode[] = [];
 	const folds: FoldTile[] = [];
@@ -141,7 +140,6 @@ export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
 	const lanes: LaneHead[] = [];
 	const groups: GroupHead[] = [];
 	const R = 6; /* elbow radius */
-	const trunkX = (i: number) => colX(i) - 16;
 	const mk = (c: FleetCluster, x: number, y: number, hubNode: boolean): CanvasNode => {
 		const st = nodeState(c);
 		const callout = calloutOf(c);
@@ -161,10 +159,22 @@ export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
 		};
 	};
 
+	/* FOLD: past maxPerCol keep every cluster that needs attention, moves or is held, fill by name, fold the remainder */
+	const pick = (sg: Segment) => {
+		if (sg.clusters.length <= G.maxPerCol) return { shown: sg.clusters, folded: [] as FleetCluster[] };
+		const keep = new Set(sg.clusters.filter((c) => needsAttention(c) || c.counts.moving || c.counts.held).slice(0, G.maxPerCol - 1));
+		for (const c of sg.clusters) if (keep.size < G.maxPerCol - 1 && !keep.has(c)) keep.add(c);
+		return { shown: sg.clusters.filter((c) => keep.has(c)), folded: sg.clusters.filter((c) => !keep.has(c)) };
+	};
+	/* ROWS SHARE ONE PITCH across the top segments: a row reserves the callout slot when any column has a callout in it, so tops align */
+	const tops = cols.map((col) => pick(col[0]!));
+	const rowCall = (r: number) => tops.some((t) => !!(t.shown[r] && calloutOf(t.shown[r]!)));
+	const slot = G.callGap + G.callH;
+
 	let bottom = tagY;
+	const liveLanes = new Set<string>();
 	cols.forEach((col, i) => {
 		let y = tagY;
-		const stubs: number[] = [];
 		col.forEach((sg, k) => {
 			const prevCol = i > 0 ? cols[i - 1]! : null;
 			/* ONE label per tier: PROD's later groups continue the PROD tag drawn in the column to their left (on top or stacked) */
@@ -176,53 +186,43 @@ export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
 				let j = i;
 				if (k === 0) while (j + 1 < cols.length && cols[j + 1]!.length === 1 && cols[j + 1]![0]!.tier === sg.tier && col.length === 1) j++;
 				lanes.push({ tier: sg.tier, label: sg.tier.toUpperCase(), x: colX(i), w: colX(j) + cw - colX(i), y });
+				/* the drop: one short wire from the bus into a top-row lane tag; stacked lanes hang under their column's */
+				if (k === 0) wires.push(`M${colX(i) + 24} ${busY}V${y}`);
 			}
 			y += 20 + 12;
 			if (sg.group) { groups.push({ label: sg.group, x: colX(i), y }); y += 20 + 16; }
 			else if (k === 0 && anyGroupTop) y += 20 + 16;
 			else y += 4;
-			/* FOLD: past maxPerCol keep every cluster that needs attention, moves or is held, fill by name, fold the remainder */
-			let shown = sg.clusters;
-			let folded: FleetCluster[] = [];
-			if (sg.clusters.length > G.maxPerCol) {
-				const keep = new Set(sg.clusters.filter((c) => needsAttention(c) || c.counts.moving || c.counts.held).slice(0, G.maxPerCol - 1));
-				for (const c of sg.clusters) if (keep.size < G.maxPerCol - 1 && !keep.has(c)) keep.add(c);
-				shown = sg.clusters.filter((c) => keep.has(c));
-				folded = sg.clusters.filter((c) => !keep.has(c));
-			}
-			for (const c of shown) {
+			const { shown, folded } = k === 0 ? tops[i]! : pick(sg);
+			shown.forEach((c, r) => {
 				const node = mk(c, colX(i), y, false);
 				nodes.push(node);
-				stubs.push(y + row1 / 2 + 2);
-				y += G.nodeH + (node.callout ? G.callGap + G.callH : 0) + G.nodeGap;
-			}
+				if (node.live) liveLanes.add(sg.tier);
+				y += G.nodeH + ((k === 0 ? rowCall(r) : !!node.callout) ? slot : 0) + G.nodeGap;
+			});
 			if (folded.length) {
 				const healthy = folded.every((c) => !needsAttention(c) && !c.counts.moving && !c.counts.held);
 				folds.push({ kind: 'fold', key: `${sg.tier}-${sg.group ?? ''}`, x: colX(i), y, w: cw, h: 44, text: `+${folded.length} ${healthy ? 'healthy' : 'more'}`, names: folded.map((c) => c.name) });
-				stubs.push(y + 22);
 				y += 44 + G.nodeGap;
 			}
 			y -= G.nodeGap;
 		});
 		bottom = Math.max(bottom, y);
-		/* the trunk: down the gutter from the bus, an elbow into every stub */
-		const tx = trunkX(i);
-		const last = stubs[stubs.length - 1]!;
-		wires.push(`M${tx} ${busY}V${last - R}Q${tx} ${last} ${tx + R} ${last}H${colX(i)}`);
-		for (const st of stubs.slice(0, -1)) wires.push(`M${tx} ${st - R}Q${tx} ${st} ${tx + R} ${st}H${colX(i)}`);
-		/* the live pulse: hub -> bus -> trunk -> this node, one per moving cluster (capped) */
-		nodes.filter((nd) => nd.live && nd.x === colX(i)).forEach((nd) => {
-			const sy = nd.y + row1 / 2 + 2;
-			pulses.push({ path: `M${G.padL + 24} ${hubY + G.hubH}V${busY}H${tx}V${sy}H${nd.x}`, delay: (pulses.length * 0.9) % 3.6 });
-		});
 	});
 
-	/* the hub node, top-left, and the bus: a stub from its foot down to the bus, the bus spanning every trunk */
+	/* the hub node, top-left, and the bus: a stub from its foot down to the bus, the bus out to the last lane's drop */
+	const hx = G.padL + 24;
 	if (hub) {
 		nodes.unshift(mk(hub, G.padL, hubY, true));
-		const hx = G.padL + 24;
-		const lastTrunk = cols.length ? trunkX(cols.length - 1) : hx;
-		wires.unshift(`M${hx} ${hubY + G.hubH}V${busY}`, `M${trunkX(0)} ${busY}H${lastTrunk}`);
+		const topLanes = lanes.filter((l) => l.y === tagY);
+		const lastDrop = topLanes.length ? topLanes[topLanes.length - 1]!.x + 24 : hx;
+		wires.unshift(`M${hx} ${hubY + G.hubH}V${busY - R}Q${hx} ${busY} ${hx + R} ${busY}H${lastDrop}`);
+	}
+	/* the live pulse: hub -> bus -> the drop into each lane with a deploy in flight (a lane stacked under another rides its column's drop) */
+	for (const l of lanes) {
+		if (!liveLanes.has(l.tier)) continue;
+		const top = lanes.find((t) => t.y === tagY && t.x === l.x) ?? l;
+		pulses.push({ path: `M${hx} ${hubY + G.hubH}V${busY}H${top.x + 24}V${tagY}`, delay: pulses.length * 0.9 });
 	}
 	const right = cols.length ? colX(cols.length - 1) + cw : G.padL + cw;
 	return {

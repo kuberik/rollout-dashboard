@@ -20,9 +20,9 @@ it('lanes come in pipeline order and PROD splits into the region groups that exi
 	expect(x('dev') < x('stage') && x('stage') < x('edge-use1') && x('edge-use1') < x('edge-aps1')).toBe(true);
 	expect(L.nodes[0]!.hub).toBe(true);
 });
-it('every node gets one wire (a tree): one per stub plus the hub stub and the bus', () => {
+it('wiring is one bus from the hub plus one short drop per top-row lane', () => {
 	const L = fleetCanvas(fleet([c('hub-eu', [], { role: 'hub' }), c('a', [['dev', 1]]), c('b', [['dev', 1]]), c('p', [['prod', 1]])]), 1288);
-	expect(L.wires.length).toBe(2 + 3);
+	expect(L.wires.length).toBe(1 + L.lanes.length);
 });
 it('a full column keeps problems and movers, folds the healthy rest into one tile', () => {
 	const many = Array.from({ length: 9 }, (_, i) => c(`edge-use1-0${i}`, [['prod', 1]], region('us-east-1')));
@@ -43,7 +43,7 @@ it('state word: unreachable wins, then failing > held > deploying; healthy and e
 it('one callout, most severe first, never the node word again', () => {
 	expect(calloutOf(c('a', [['dev', 1]]))).toBeNull();
 	const f = c('a', [['dev', 1]], { counts: { failing: 2, held: 0, moving: 0, waiting: 0, rest: 0 }, named: { failing: ['x', 'y'], held: [], moving: [] }, attention: [{ kind: 'flux-suspended', word: 'Flux suspended' }] });
-	expect(calloutOf(f)).toEqual({ tone: 'danger', text: '2 apps failed' });
+	expect(calloutOf(f)).toEqual({ tone: 'danger', text: 'x failed', more: 1 });
 	const b = c('b', [['prod', 1]], { ...region('ap-south-1'), attention: [{ kind: 'controller-behind', word: 'Behind' }] });
 	b.facts!.kuberik = '0.9.2';
 	expect(calloutOf(b)).toEqual({ tone: 'held', text: 'Behind', mono: '0.9.2' });
