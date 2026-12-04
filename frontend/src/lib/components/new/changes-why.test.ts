@@ -37,12 +37,16 @@ for (const hs of ['incident', 'calm'] as const) {
 		expect(W.team.perStop.reduce((n, s) => n + s.n, 0)).toBe(W.team.all.length);
 		expect(W.team.perStop.map((s) => s.col)).toEqual([...STOPS]);
 		expect(W.team.stopped.every((r) => ['failed', 'held', 'approval', 'approval-yours'].includes(r.state))).toBe(true);
-		expect(TEAM_STOPPED_CAP).toBe(3);
-		/* r5 (AD r4 P3/D3): the fold holds only what the digest did not show; each shown change is drawn once, its where-and-why once per group */
+		expect(TEAM_STOPPED_CAP).toBe(6);
+		/* r6 (AD r5 D1/P1): every stopped team change is under its group line (listed, or counted past the cap); the folds hold the rest
+		   once each: "N more" the other in-flight ones, "N at rest" the resting ones; the three add up to every team change */
 		const shown = W.team.groups.flatMap((g) => g.rows);
 		expect(shown.length).toBe(Math.min(TEAM_STOPPED_CAP, W.team.stopped.length));
-		expect(W.team.more.length + shown.length).toBe(W.team.all.length);
-		for (const r of shown) expect(W.team.more.includes(r)).toBe(false);
+		expect(shown.length + W.team.groups.reduce((n, g) => n + g.hidden, 0)).toBe(W.team.stopped.length);
+		expect(W.team.more.length + shown.length + W.team.rest.length).toBe(W.team.all.length);
+		for (const r of shown) expect([...W.team.more, ...W.team.rest].includes(r)).toBe(false);
+		expect(W.team.rest.every((r) => r.rest)).toBe(true);
+		expect(W.team.rest.length).toBe(W.team.counts.rest);
 		expect(new Set(W.team.groups.map((g) => g.key)).size).toBe(W.team.groups.length);
 	});
 }
@@ -102,4 +106,17 @@ it('r4: an approval ask that also waits on a window names both, as Home does', (
 	expect(alsoOf({ alsoApproval: { other: 'Business hours', persistent: false, kind: 'window' } } as never)).toBe('deploy window');
 	expect(alsoOf({ alsoApproval: { other: 'Payout sign-off', persistent: true } } as never)).toBe('by Payout sign-off');
 	expect(alsoOf({ alsoApproval: null } as never)).toBe(null);
+});
+it('r6 (AD r5 D2/D3): the stop line counts what the rollup counts, and a change wears the glyph Home draws for it', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const W = changesWhy(hs);
+		const onLine = W.mine.stops.reduce((n, s) => n + s.rows.filter((r) => !r.rest).length, 0);
+		expect(onLine).toBe(W.mine.counts.flying + W.mine.live.filter((r) => r.ask).length);
+		expect(onLine).toBe(W.mine.live.length);
+		const H = homeFilm(hs);
+		for (const t of H.tracks) {
+			const r = [...W.mine.live, ...W.mine.rest].find((x) => x.key === t.key);
+			if (r) expect(r.app).toBe(t.app);
+		}
+	}
 });

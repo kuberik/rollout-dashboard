@@ -22,6 +22,8 @@ import type { Svc } from './change/service-spread';
 export type WhyMark = 'failed' | 'held' | 'deploying' | 'checking' | 'approval' | 'approval-yours' | 'done' | 'notreached';
 export type WhyRow = {
 	key: string; repo: string; ref: string; title: string; href: string; col: string; state: string; mark: WhyMark; recovered: boolean;
+	/** r6 (AD r5 D3): the app the glyph draws, Home's rule (home-film tracks: the change's first app, else the repo), so a change wears one glyph on both pages */
+	app: string;
 	/** one word, neutral ink (FILM-BAR §5a): the mark carries the hue. Empty for a change resting at its stop: the done dot and the stop say it (r2) */
 	word: string;
 	/** why it is not moving, short ("HighErrorRate", "your approval for prod", "deploy window"); null when it moves or rests */
@@ -46,7 +48,7 @@ export type WhyCounts = {
 	rest: number;
 	stopped: number; failing: number; held: number; waiting: number; /** r4: the asks Home carries apart from "in flight" */ toApprove: number };
 /** r5 (AD r4 D3): the team's stopped changes that share one where-and-why (stop, word, cause) are drawn under that line ONCE */
-export type WhyGroup = { key: string; col: string; mark: WhyMark; recovered: boolean; word: string; cause: string | null; rows: WhyRow[] };
+export type WhyGroup = { key: string; col: string; mark: WhyMark; recovered: boolean; word: string; cause: string | null; rows: WhyRow[]; /** r6: rows of this group past the cap, counted on its line */ hidden: number };
 export type ChangesWhy = {
 	mine: { stops: WhyStop[]; counts: WhyCounts; /** r4: the stopped and moving ones, listed in full (stop order, worst first) */ live: WhyRow[]; /** r4: the resting ones, counted on the stop line, listed behind one fold */ rest: WhyRow[] };
 	landed: PlumbLanded[];
@@ -56,13 +58,15 @@ export type ChangesWhy = {
 	team: {
 		stops: WhyStop[]; counts: WhyCounts; stopped: WhyRow[]; people: number; perStop: { col: string; n: number }[];
 		/** every team change, flat, in stop order */ all: WhyRow[];
-		/** r5: the first TEAM_STOPPED_CAP stopped changes, grouped by their one where-and-why line (said once per group) */ groups: WhyGroup[];
-		/** r5 (AD r4 P3): the fold holds only what the digest did not already show ("N more") */ more: WhyRow[];
+		/** r6 (AD r5 D1/P1): EVERY stopped team change, grouped by its one where-and-why line (said once per group); a group lists at most
+		 *  the titles left in TEAM_STOPPED_CAP and counts the rest (`hidden`), so the digest stays one size at any volume (§5c) */ groups: WhyGroup[];
+		/** r6: the in-flight team changes the groups do not list (moving ones, and stopped ones past the cap): the "N more in flight" fold */ more: WhyRow[];
+		/** r6: the resting team changes, said once: the "N at rest" fold, as in Your changes */ rest: WhyRow[];
 	};
 };
 
 /** how many stopped team changes the digest lists before the rest go behind the fold (§5c) */
-export const TEAM_STOPPED_CAP = 3;
+export const TEAM_STOPPED_CAP = 6;
 
 const STOPPED = new Set(['failed', 'held', 'approval', 'approval-yours']);
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
@@ -124,6 +128,7 @@ function rowOf(p: PChange, hs: HomeState, team: boolean, asks: TRow[]): WhyRow {
 	const w = ask ? { ...w0, cause: [`your approval for ${ask.tier}`, alsoOf(ask)].filter(Boolean).join(' · ') } : w0;
 	return {
 		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, col: p.col, state: q.state, mark: w.mark,
+		app: p.c.apps[0] ?? p.c.repo.split('/').pop() ?? p.c.repo,
 		recovered: p.state === 'failed' && !!p.c.failure?.recovered, word: w.word, cause: w.cause,
 		worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null, noReleases: null,
 		person: team ? personName(p.c.author ?? p.c.person) : null, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p)),
@@ -176,6 +181,8 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		const teamLanded = teamP.filter((p) => p.state === 'landed' && k(p) && within(sinceOf(p)))
 			.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), person: personName(p.c.author ?? p.c.person) }))
 			.sort((a, b) => b.at - a.at);
+		const teamGroups = capped(groupsOf(stopped), TEAM_STOPPED_CAP);
+		const teamShown = new Set(teamGroups.flatMap((g) => g.rows));
 		const mineStops = stopsOf(mineRows);
 		/* plumbOf stamps `at` only on the calendar day's landings; the rest get their own clock back from the change, then newest first */
 		const landedAt = new Map(mineP.filter((p) => p.state === 'landed').map((p) => [`${p.c.repo} ${p.ref}`, Date.parse(sinceOf(p))]));
@@ -193,8 +200,9 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 				people: new Set(teamRows.map((r) => r.person).filter(Boolean)).size,
 				perStop: teamStops.map((s) => ({ col: s.col, n: s.rows.length })),
 				all: flat(teamStops),
-				groups: groupsOf(stopped.slice(0, TEAM_STOPPED_CAP)),
-				more: flat(teamStops).filter((r) => !stopped.slice(0, TEAM_STOPPED_CAP).includes(r))
+				groups: teamGroups,
+				more: flat(teamStops).filter((r) => !teamShown.has(r) && !(r.rest && !r.ask)),
+				rest: flat(teamStops).filter((r) => r.rest && !r.ask)
 			}
 		};
 	});
@@ -209,9 +217,14 @@ export function groupsOf(rows: WhyRow[]): WhyGroup[] {
 		const key = `${r.col}|${r.mark}|${r.recovered}|${r.word}|${r.cause ?? ''}`;
 		const g = out.find((x) => x.key === key);
 		if (g) g.rows.push(r);
-		else out.push({ key, col: r.col, mark: r.mark, recovered: r.recovered, word: r.word, cause: r.cause, rows: [r] });
+		else out.push({ key, col: r.col, mark: r.mark, recovered: r.recovered, word: r.word, cause: r.cause, rows: [r], hidden: 0 });
 	}
 	return out;
+}
+/** keep the first `cap` titles across the groups (worst first); a group past the cap keeps its line and counts what it no longer lists */
+function capped(groups: WhyGroup[], cap: number): WhyGroup[] {
+	let left = cap;
+	return groups.map((g) => { const n = Math.max(0, Math.min(left, g.rows.length)); left -= n; return { ...g, rows: g.rows.slice(0, n), hidden: g.rows.length - n }; });
 }
 
 /** the card rollup: how many are in flight, then the stopped ones by their word (neutral ink, FILM-BAR §5a); "10 in flight · 1 failing · 2 held" */

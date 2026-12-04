@@ -83,12 +83,12 @@
      No age on an in-flight row (the film's rows carry none); it rides in the title tooltip with repo #ref and the author. -->
 {#snippet why(r: { col: string; mark: WhyRow['mark']; recovered: boolean; word: string; noReleases?: string | null }, parts: string[], tail?: Snippet)}
 	<span class="cw-why" data-why-word={r.word} data-why-cause={parts.join(' · ')}>
-		<span class="cw-head">{@render tag(r.col)}<FilmMark mark={r.mark} recovered={r.recovered} label={r.word || (r.noReleases ?? 'Deployed')} />{#if r.word && !MOVING.has(r.mark)}<span class="cw-word">{r.word}</span>{/if}</span>{#each parts as c, i (i)}{' '}<span class="cw-part">{#if (r.word && !MOVING.has(r.mark)) || i}<span class="cw-dot" aria-hidden="true">·</span>{/if}{c}</span>{/each}{#if tail}{' '}{@render tail()}{/if}
+		<span class="cw-head">{@render tag(r.col)}<FilmMark mark={r.mark} recovered={r.recovered} label={r.word || (r.noReleases ?? 'Deployed')} />{#if r.word && !MOVING.has(r.mark)}<span class="cw-word">{r.word}</span>{/if}</span>{#if parts.length}{' '}<span class="cw-causes">{#each parts as c, i (i)}{i ? ' ' : ''}<span class="cw-part">{#if (r.word && !MOVING.has(r.mark)) || i}<span class="cw-dot" aria-hidden="true">·</span>{/if}{c}</span>{/each}</span>{/if}{#if tail}{' '}{@render tail()}{/if}
 	</span>
 {/snippet}
 {#snippet line(r: WhyRow, folds: boolean)}
 	<li class="cw-row tap-zone" data-state={r.state} data-key={r.key} data-why-row>
-		<span class="cw-glyph"><AppGlyph name={r.repo} size={20} /></span>
+		<span class="cw-glyph"><AppGlyph name={r.app} size={20} /></span>
 		<span class="cw-flow">
 			<span class="cw-lead"><a href={r.href} class="tap-link cw-title" title={tipOf(r)}>{r.title}</a>{#if r.person && r.ask}<span class="cw-person" data-ask-person>{r.person}</span>{/if}</span>
 			{#snippet svcs()}{#if folds && r.services}<button type="button" class="cw-svcs-n" data-services-count aria-expanded={!!opened[r.key]} aria-controls="svcs-{r.key}" onclick={() => (opened[r.key] = !opened[r.key])}>{r.services.length} services<ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}{/snippet}
@@ -114,14 +114,16 @@
 	{#if col === 'merged'}<Chip role="env" label="released" wide />{:else}<Chip role="env" theme={envTheme(col)} label={col} wide />{/if}
 {/snippet}
 
-<!-- r4 FOCAL: the line to prod, drawn as the film's environment strip (tags joined by the hairline), each stop with its worst mark and a
+<!-- r6 (AD r5 D2): the stop line counts what the rollup counts (in flight and the ask); the resting changes are said once, in their fold.
+     r4 FOCAL: the line to prod, drawn as the film's environment strip (tags joined by the hairline), each stop with its worst mark and a
      20/600 count (Home's Fleet figure). It is the ONLY place the per-stop counts are said; the rows below list only what is not resting. -->
 {#snippet strip(stops: WhyStop[])}
 	<ol class="cw-strip" data-strip data-layout="canvas">
 		{#each stops as s, i (s.col)}
+			{@const live = s.rows.filter((r) => !r.rest)}
 			<li class="cw-strip-stop" data-strip-stop={s.col}>
 				<span class="cw-strip-top">{@render tag(s.col)}{#if i < stops.length - 1}<span class="cw-join" aria-hidden="true"></span>{/if}</span>
-				<span class="cw-strip-fig" class:zero={!s.rows.length}>{#if s.rows.length}<FilmMark mark={s.rows[0].mark} recovered={s.rows[0].recovered} />{/if}<span class="cw-strip-n">{s.rows.length}</span></span>
+				<span class="cw-strip-fig" class:zero={!live.length}>{#if live.length}<FilmMark mark={live[0].mark} recovered={live[0].recovered} />{/if}<span class="cw-strip-n">{live.length}</span></span>
 			</li>
 		{/each}
 	</ol>
@@ -176,28 +178,33 @@
 						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-team-rollup>{whyRollup(W.team.counts)}</span>{/snippet}
 						<div class="cw-cq">
 							{#if W.team.groups.length}
-								<!-- r5 (AD r4 D3): changes stopped on the same where-and-why are listed under that line, said once -->
+								<!-- r6 (AD r5 D1/D4/P1): every stopped team change sits under its where-and-why line, said once; each change is one 48px
+								     title row (the page's one row drawing); past the cap a line counts what it no longer lists -->
 								<ul class="cw-rows" data-team-stopped>
 									{#each W.team.groups as g (g.key)}
-										{#if g.rows.length === 1}{@render line(g.rows[0], false)}{:else}
-											<li class="cw-ghead" data-team-group={g.key}>{@render why(g, g.cause ? g.cause.split(' · ') : [])}</li>
-											{#each g.rows as r (r.key)}
-												<li class="cw-row cw-row--sub tap-zone" data-state={r.state} data-key={r.key} data-why-row>
-													<span class="cw-glyph"><AppGlyph name={r.repo} size={20} /></span>
-													<span class="cw-flow"><span class="cw-lead"><a href={r.href} class="tap-link cw-title" title={tipOf(r)}>{r.title}</a></span></span>
-												</li>
-											{/each}
-										{/if}
+										<li class="cw-ghead" data-team-group={g.key}>{@render why(g, g.cause ? g.cause.split(' · ') : [])}{#if g.hidden}<span class="cw-gn">{g.rows.length ? `+${g.hidden}` : g.hidden}</span>{/if}</li>
+										{#each g.rows as r (r.key)}
+											<li class="cw-row tap-zone" data-state={r.state} data-key={r.key} data-why-row>
+												<span class="cw-glyph"><AppGlyph name={r.app} size={20} /></span>
+												<span class="cw-flow"><span class="cw-lead"><a href={r.href} class="tap-link cw-title" title={tipOf(r)}>{r.title}</a></span></span>
+											</li>
+										{/each}
 									{/each}
 								</ul>
 							{:else}
 								<p class="cw-calm" data-team-calm><FilmMark mark="done" /><span>Nothing of the team's is stopped</span></p>
 							{/if}
+							<!-- r6 (AD r5 P1): the folds say what they hold, as in Your changes: the other in-flight changes, then the resting ones -->
 							{#if W.team.more.length}
-								<!-- r5 (AD r4 P3): the fold holds only the changes not shown above -->
-								<details class="cw-fold" data-team-all>
-									<summary class="cw-fold-sum"><ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" />{W.team.more.length} more</summary>
+								<details class="cw-fold" data-team-more>
+									<summary class="cw-fold-sum"><ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" />{W.team.more.length} more in flight</summary>
 									<ul class="cw-rows">{#each W.team.more as r (r.key)}{@render line(r, false)}{/each}</ul>
+								</details>
+							{/if}
+							{#if W.team.rest.length}
+								<details class="cw-fold" data-team-rest>
+									<summary class="cw-fold-sum"><ChevronDownOutline class="cw-chev h-3.5 w-3.5" aria-hidden="true" />{W.team.rest.length} at rest</summary>
+									<ul class="cw-rows">{#each W.team.rest as r (r.key)}{@render line(r, false)}{/each}</ul>
 								</details>
 							{/if}
 						</div>
@@ -241,7 +248,7 @@
 	.cw-join { flex: 1 1 auto; min-width: 8px; height: 1px; margin-right: 8px; background: var(--k-line-strong); }
 	.cw-strip-fig { display: inline-flex; align-items: center; gap: 8px; height: 24px; }
 	.cw-strip-n { font-size: 20px; line-height: 24px; font-weight: 600; color: var(--k-fg); font-variant-numeric: tabular-nums; }
-	.cw-strip-fig.zero .cw-strip-n { font-weight: 500; color: var(--k-fg-subtle); }
+	.cw-strip-fig.zero .cw-strip-n { color: var(--k-fg-subtle); }
 
 	/* r5: a row is Home's Your changes row: glyph · [title · TAG mark Word · cause], 48px and one line while it fits; the where-and-why wraps
 	   under the title as one unit when it does not (same elements, same order, at every width) */
@@ -256,7 +263,8 @@
 	.cw-title { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; }
 	/* the author of a change that is not yours but asks for you (AD r4 P5), as Home's Needs you prints it beside the title */
 	.cw-person { margin-left: 8px; font-size: 12px; line-height: 20px; color: var(--k-fg-subtle); white-space: nowrap; }
-	.cw-why { display: block; min-width: 0; max-width: 100%; font-size: 12px; line-height: 20px; color: var(--k-fg-subtle); }
+	.cw-why { display: block; min-width: 0; max-width: 100%; font-size: 12px; font-weight: 500; line-height: 20px; color: var(--k-fg-subtle); }
+	.cw-causes { display: inline; }
 	.cw-head { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; white-space: nowrap; }
 	.cw-word { font-weight: 500; color: var(--k-fg-muted); }
 	/* a cause part is one name with its own leading dot: it never breaks inside, and a line never ends on the separator (AD r4 P2) */
@@ -264,9 +272,9 @@
 	.cw-dot { margin-right: 4px; }
 	.cw-cq > .cw-rows:first-child > :first-child, .cw-cq > .cw-calm:first-child { border-top: 0; }
 	.cw-age { justify-self: end; font-size: 12px; line-height: 20px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
-	/* the Team digest: one where-and-why line, then the changes it stops (indented under the glyph column's width) */
-	.cw-ghead { display: flex; align-items: center; min-height: 40px; padding: 8px 16px 0; border-top: 1px solid var(--k-line-subtle); }
-	.cw-row--sub { border-top: 0; min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+	/* the Team digest: one where-and-why line, then the changes it stops, each the page's one 48px row */
+	.cw-ghead { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 16px; border-top: 1px solid var(--k-line-subtle); }
+	.cw-gn { margin-left: auto; font-size: 12px; font-weight: 500; line-height: 20px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.cw-svcs-n { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: 12px; line-height: 20px; vertical-align: top; color: var(--k-fg-muted); }
 	.cw-svcs-n:hover { color: var(--k-fg); }
 	.cw-svcs-n:focus-visible { outline: 2px solid var(--k-active); outline-offset: 1px; border-radius: 4px; }
@@ -275,13 +283,13 @@
 	.cw-svcs-li { list-style: none; }
 	.cw-svcs { list-style: none; margin: 0 0 8px; padding: 0; }
 	.cw-svc { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto 40px; column-gap: 12px; align-items: center; min-height: 32px; padding: 0 16px 0 48px; }
-	.cw-svc-name { min-width: 0; font-size: 13px; color: var(--k-fg); overflow-wrap: anywhere; }
+	.cw-svc-name { min-width: 0; font-size: 14px; font-weight: 500; color: var(--k-fg); overflow-wrap: anywhere; }
 	.cw-svc-word { font-size: 12px; font-weight: 500; color: var(--k-fg-muted); text-align: right; }
 	.cw-svc-age { justify-self: end; font-size: 12px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 
 	.cw-calm { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); border-top: 1px solid var(--k-line-subtle); }
 	.cw-fold { border-top: 1px solid var(--k-line-subtle); }
-	.cw-fold-sum { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: 13px; font-weight: 500; color: var(--k-fg-muted); }
+	.cw-fold-sum { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: 12px; font-weight: 500; color: var(--k-fg-muted); }
 	.cw-fold-sum::-webkit-details-marker { display: none; }
 	.cw-fold-sum:hover { color: var(--k-fg); }
 
@@ -295,5 +303,12 @@
 		.cw-svcs-n { min-height: 44px; margin: -12px 0; vertical-align: middle; }
 		.cw-svc { padding: 4px 16px 4px 16px; grid-template-columns: 16px 20px minmax(0, 1fr) auto; min-height: 44px; }
 		.cw-svc-age { display: none; }
+	}
+	/* r6 (AD r5 P3/P4): a phone card draws every row the same way: the title, then TAG mark Word on line 2, then the cause on its own line
+	   (no leading dot), never a separator at either end of a line */
+	@container (max-width: 440px) {
+		.cw-why { flex-basis: 100%; }
+		.cw-causes { display: block; }
+		.cw-causes > .cw-part:first-child > .cw-dot { display: none; }
 	}
 </style>
