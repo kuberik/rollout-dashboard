@@ -69,6 +69,7 @@
 	});
 	const F = $derived(filterList(P, fixedCluster ? { ...f, clauses: [...f.clauses.filter((c) => c.key !== 'cluster'), { key: 'cluster', op: 'is', values: [fixedCluster] }] } : f));
 	/* zero terms are dropped everywhere; a rollup is never empty ("0 rollouts" when nothing matches) */
+	const b = $derived(fixedCluster && !P.banner?.openHref?.startsWith(`/rollouts/${fixedCluster}/`) ? undefined : P.banner);
 	const nFailing = $derived((F.counts.failing ?? 0) + (b ? 1 : 0));
 	/* the strand track is as wide as the longest strand on the page (MiniPipeline xs: (n - 1) x 22 + 10, folded past 10 nodes), so the sentence follows the strand */
 	const strandW = $derived.by(() => {
@@ -87,7 +88,6 @@
 		];
 		return parts.length ? parts : ['0 rollouts'];
 	});
-	const b = $derived(fixedCluster && !P.banner?.openHref?.startsWith(`/rollouts/${fixedCluster}/`) ? undefined : P.banner);
 	/** a holder that is itself held (dependency chain): one quiet line under the Held group; none when there is no chain */
 	const chain = $derived(heldChain(heldCauses(hs), fleetGraph(liveSource())));
 	/* r5 (Luka: "either needs to have a sidebar or offer more information on each rollout on bigger screen"): two answers, both built.

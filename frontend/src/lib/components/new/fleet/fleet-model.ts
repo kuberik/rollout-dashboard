@@ -35,6 +35,8 @@ export type FleetCluster = {
 	places: number;
 	apps: number;
 	counts: FleetCounts;
+	/** the app names behind `counts.failing` / `held` / `moving`, sorted (the canvas callout names the first) */
+	named: { failing: string[]; held: string[]; moving: string[] };
 	worst: Worst;
 	deploys7d: number[];
 	failures7d: number[];
@@ -131,6 +133,8 @@ export function fleetModel(inp: FleetInput): Fleet {
 		if (facts?.fluxSuspended) attention.push({ kind: 'flux-suspended', word: 'Flux suspended' });
 		if (facts && facts.kuberik !== facts.kuberikLatest) attention.push({ kind: 'controller-behind', word: 'Behind' });
 		const ownRollouts = inp.rollouts.filter((r) => rolloutCluster(r) === c.name);
+		const namesIn = (st: StateKey) => [...new Set(es.filter((e) => e.state === st).map((e) => e.name))].sort();
+		const named = { failing: [...new Set([...namesIn('failing'), ...(leadHere ? [leadAt!.name] : [])])].sort(), held: namesIn('held'), moving: namesIn('progress') };
 		return {
 			name: c.name,
 			role: i === 0 ? 'hub' : 'spoke',
@@ -142,6 +146,7 @@ export function fleetModel(inp: FleetInput): Fleet {
 			places: es.length + (leadHere ? 1 : 0),
 			apps: new Set([...es.map((e) => e.name), ...(leadHere ? [leadAt!.name] : [])]).size,
 			counts,
+			named,
 			worst: worstOf(counts),
 			...series(ownRollouts),
 			facts,

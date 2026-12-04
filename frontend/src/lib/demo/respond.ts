@@ -537,17 +537,17 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 			// hub serves it. See THE DEPENDENCIES FIXTURE in ./mock-data.ts
 			// for what each entry is there to exercise.
 			// Live copies: `/api/demo/deps?step=` (deps-story.ts) moves them.
-			rolloutDependencies: { items: getStoryDependencies().filter(inOnly) },
+			rolloutDependencies: { items: getStoryDependencies().filter(inOnly).map((x) => (fleetClustersOn() ? stampSourceCluster(x as never) : x)) },
 			kustomizations: { items: extraListKustomizations().map((x) => stampSourceCluster(x as never)) },
 			kruiseRollouts: { items: extraListKruise().map((x) => stampSourceCluster(x as never)) },
-			clusters: opts.partial ? mockClusters.slice(0, 2) : mockClusters,
+			clusters: opts.partial ? (fleetClustersOn() ? mockClusters.filter((c) => c.name !== 'edge-use1') : mockClusters.slice(0, 2)) : mockClusters,
 			clusterErrors: opts.stale
 				? staleClusterErrors(opts.stale)
 				: opts.partial
 				? [
 						{
-							name: 'prod',
-							url: 'https://kuberik-prod.example.com',
+							name: fleetClustersOn() ? 'edge-use1' : 'prod',
+							url: fleetClustersOn() ? 'https://edge-use1.k8s.example.com' : 'https://kuberik-prod.example.com',
 							error:
 								'Get "https://kuberik-prod.example.com/api/rollouts": dial tcp 10.96.0.31:443: i/o timeout'
 						}

@@ -140,7 +140,7 @@ export async function mockApiPlugin(): Promise<Plugin> {
 	}
 	/** `MOCK_FIXTURES=fleet` serves the PROPOSED `GET /api/fleet/clusters` (k8s/Flux/controller versions, nodes, region per cluster; fleet-clusters-mock.ts). Mock only. */
 	if (fixtureFlags.includes('fleet')) {
-		(await import('./src/lib/demo/fleet-clusters-mock')).install(true);
+		(await import('./src/lib/demo/fleet-clusters-mock')).install(true, fixtureFlags.includes('stress-fleet'));
 	}
 	const homeFixture = loadHomeFixture();
 	/**

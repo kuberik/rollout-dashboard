@@ -29,7 +29,7 @@
 	const c = $derived(src.fleet?.clusters.find((x) => x.name === name) ?? null);
 	const f = $derived(c?.facts ?? null);
 	const wins = $derived(c ? windowsOf(liveSource()?.schedules, scheduleKey(c), c.name) : []);
-	const state = $derived(c ? { word: clusterWord(c).toLowerCase(), role: ({ bad: 'issue', held: 'held', ok: 'ready' } as const)[clusterTone(c)] } : null);
+	const chipState = $derived(c ? { word: clusterWord(c).toLowerCase(), role: ({ bad: 'issue', held: 'held', ok: 'ready' } as const)[clusterTone(c)] } : null);
 	const since = $derived(c?.lastSeen ? formatTimeAgoCompact(c.lastSeen) : '');
 	let allRegions = $state(false);
 	const regions = $derived(!c ? [] : allRegions ? c.regions : c.regions.slice(0, 8));
@@ -47,7 +47,7 @@
 					<span class="fd-glyph" aria-hidden="true"><ServerOutline class="h-4 w-4" /></span>
 					<h1 class="t-title min-w-0 break-words text-fg">{c.name}</h1>
 					<span class="fd-tag">{c.role}</span>
-					{#if state}<Chip role={state.role} label={state.word} class="shrink-0" />{/if}
+					{#if chipState}<Chip role={chipState.role} label={chipState.word} class="shrink-0" />{/if}
 					{#if c.reach === 'unreachable' && since}<span class="t-meta text-fg-subtle">last seen {since}</span>{/if}
 				</div>
 				{#if c.envs.length}
