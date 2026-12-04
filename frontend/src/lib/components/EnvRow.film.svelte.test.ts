@@ -39,12 +39,13 @@ describe('EnvRow film strip', () => {
 		expect(css).toMatch(/\.env-row--film \.env-box--current,[\s\S]*?background-color: var\(--k-surface\);[\s\S]*?border-color: var\(--k-line-strong\);/);
 		expect(css).not.toMatch(/\.env-row--film[^{]*\{[^}]*opacity/);
 	});
-	it('healthy is the film\'s small green dot: a wholly done wave shrinks to 6px in the film strip only', () => {
+	it('healthy is the film\'s small green dot: every WaveMark dot is r 3 (film5.js mark \'dot\'), so no shrink rule is needed', () => {
 		const { container } = render(EnvRow, { cells: [dev, prod], variant: 'film' });
 		expect(container.querySelector('[data-tier="dev"] svg[data-kinds="done"]')).not.toBeNull();
 		const css = readFileSync('src/lib/components/EnvRow.svelte', 'utf8');
-		// film5.js mark 'dot': r 3 in the 16px slot = WaveMark's r 5 disc at 0.6
-		expect(css).toMatch(/\.env-row--film :global\(\.env-box:not\(:has\(svg\[data-wave-mark\]:not\(\[data-kinds='done'\]\)\)\) svg\[data-kinds='done'\] path\) \{[^}]*transform: scale\(0\.6\);/);
+		// Luka 2026-12-04 13:27: every state is the 6px dot, the film's healthy dot; the old 0.6 shrink is gone
+		expect(css).not.toMatch(/transform: scale\(0\.6\)/);
+		expect(readFileSync('src/lib/components/WaveMark.svelte', 'utf8')).toMatch(/const R = 3;/);
 		// prod (deploying beside a done wave) has a mark that is not done, so the rule leaves its done wave alone
 		expect(container.querySelector('[data-tier="prod"] svg[data-wave-mark]:not([data-kinds="done"])')).not.toBeNull();
 	});
