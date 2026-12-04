@@ -54,7 +54,7 @@
 	import { ShareNodesOutline, CalendarWeekOutline, UserOutline, ShieldCheckOutline, UndoOutline, ChevronDoubleRightOutline, LockSolid, QuestionCircleOutline } from 'flowbite-svelte-icons';
 	import Chip from './Chip.svelte';
 	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
-	import type { BannerAnatomy, BannerGlyph, FactValue } from '$lib/view-models/banner-anatomy';
+	import type { BannerAnatomy, BannerGlyph } from '$lib/view-models/banner-anatomy';
 
 	interface Props {
 		/** the banner's condition: false collapses it out (300 ms) instead of unmounting in one frame */
