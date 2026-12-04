@@ -5,7 +5,8 @@ import { classifyChanges } from './changes-page';
 for (const hs of ['incident', 'calm'] as const) {
 	it(`${hs}: every in-flight change of mine sits in exactly one stop, at its product col`, () => {
 		const pl = plumbOf(hs);
-		const flying = classifyChanges(hs).mineP.filter((p) => p.state !== 'landed');
+		/* identity r3: the line holds only what the viewer WROTE (a team change waiting on the viewer stays with its author) */
+		const flying = classifyChanges(hs).mineP.filter((p) => p.authored && p.state !== 'landed');
 		expect(pl.total).toBe(flying.length);
 		expect(pl.stops.map((s) => s.col)).toEqual([...STOPS]);
 		for (const s of pl.stops) for (const r of s.rows) expect(flying.find((p) => p.c.key === r.key)!.col).toBe(s.col);

@@ -7,7 +7,7 @@ const STATES: NodeState[] = ['failed', 'stuck', 'held', 'deploying', 'checking',
 
 /** Markup without Svelte's scoping hashes, so a snapshot pins structure and classes only. */
 const markup = (state: NodeState, resolved = false) =>
-	render(StatusMark, { state, resolved }).container.innerHTML.replace(/\s*svelte-[a-z0-9]+/g, '').replace(/<!---->/g, '');
+	render(StatusMark, { state, resolved }).container.innerHTML.replace(/\s*svelte-[a-z0-9]+/g, '').replace(/<!---->/g, '').replace(/ data-sm-ring="[a-z]+"/g, ''); // data-sm-ring is the ?marks=film hook (wavemark lane), not part of the drawing
 
 describe('StatusMark: every existing state draws exactly as before the approval variant', () => {
 	// Snapshots recorded on design/rollout 3ff95e1a BEFORE `approval` was added.

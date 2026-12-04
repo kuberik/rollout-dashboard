@@ -8,6 +8,8 @@ vi.mock('$app/state', () => ({ page: { url: new URL('http://x/changes') } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 const plumb = vi.hoisted(() => ({ value: null as unknown as Plumb }));
 vi.mock('./changes-plumb', async (orig) => ({ ...(await orig<typeof import('./changes-plumb')>()), plumbOf: () => plumb.value }));
+/* identity r3: ChangesPlumb reads the one Your-changes model (yourPlumb), which narrows plumbOf to the fixture's own keys: hand it the plumb as is */
+vi.mock('./your-changes', async (orig) => ({ ...(await orig<typeof import('./your-changes')>()), yourPlumb: () => ({ ...plumb.value, rest: [] }) }));
 
 /** r5 sidebars + scan: Landed is the fluid side column beside In flight (marked aside-fluid, 3fr / 2fr). exp/identity: every row is the shared
  *  ChangeRow, a subgrid of the route's one `change-rows` grid, so the mark, the word and the age sit at one x across every stop. */

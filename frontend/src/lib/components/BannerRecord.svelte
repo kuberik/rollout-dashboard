@@ -18,6 +18,7 @@
 <script lang="ts">
 	import type { BannerRecord, RecordCheck, RecordState } from '$lib/view-models/banner-record';
 	import Chip from './Chip.svelte';
+	import { TONE } from '$lib/view-models/state-tone';
 	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
 
 	/* `named`: the names the collapsed facts row already prints; such a check's row shows its result under a label, not its name again (AD r5: each fact once) */
@@ -27,7 +28,8 @@
 
 	const checks = $derived(record.checks ?? []);
 	const facts = $derived(record.facts ?? []);
-	const MARK: Record<RecordState, string> = { failing: 'var(--k-danger-solid)', warning: 'var(--k-warning-solid)', recovered: 'var(--k-success-solid)', pending: 'var(--k-fg-subtle)', passing: 'var(--k-success-solid)' };
+	/* the solids come from the one state table (state-tone.ts); a recovered CHECK is passing again, so it takes the done green */
+	const MARK: Record<RecordState, string> = { failing: TONE.failed.solid, warning: TONE.stuck.solid, recovered: TONE.done.solid, pending: TONE.notreached.solid, passing: TONE.done.solid };
 	const TIER_ENV: Record<string, string> = { prod: 'production' };
 	const envTheme = (tier: string) => getRolloutEnvironmentTheme(null, TIER_ENV[tier] ?? tier);
 	/* the bar: the budget sits at 2/3 of the track, so a value up to 1.5x the budget fits and a breach reads as running past the tick */

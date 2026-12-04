@@ -29,9 +29,10 @@ for (const hs of ['incident', 'calm'] as const) {
 	});
 	it(`${hs}: the team digest counts every team change once, and lists at most the cap`, () => {
 		const W = changesWhy(hs);
-		const flying = classifyChanges(hs).teamP.filter((p) => p.state !== 'landed');
-		const moved = W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person).length;
-		expect(W.team.all.length + moved).toBe(flying.length);
+		/* identity r3: the team holds every change the viewer did not write, the ones waiting on the viewer included (none move to Your changes) */
+		const C = classifyChanges(hs);
+		const flying = [...C.teamP, ...C.mineP.filter((p) => !p.authored)].filter((p) => p.state !== 'landed');
+		expect(W.team.all.length).toBe(flying.length);
 		/* r5 (AD r4 D5): "in flight" and "at rest" never overlap; with the asks they are every team change */
 		expect(W.team.counts.flying + W.team.counts.rest).toBe(W.team.all.filter((r) => !r.ask).length);
 		expect(W.team.perStop.reduce((n, s) => n + s.n, 0)).toBe(W.team.all.length);
@@ -66,11 +67,11 @@ it('a failing row names its check without the repo prefix the row already prints
 	expect(checkShort('HighErrorRate', 'checkout-api')).toBe('HighErrorRate');
 	expect(checkShort(null, 'x')).toBe(null);
 });
-it('a team change Home asks YOU to approve sits in Your changes, worded Waiting · your approval', () => {
+it('identity r3: a team change Home asks YOU to approve stays with its author (team rows), never in Your changes', () => {
 	for (const hs of ['incident', 'calm'] as const) {
 		const W = changesWhy(hs);
-		expect(W.team.stopped.some((r) => r.state === 'approval-yours')).toBe(false);
-		for (const r of W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person)) expect(r.cause).toMatch(/^your approval/);
+		expect(W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person)).toEqual([]);
+		expect(W.mine.stops.flatMap((s) => s.rows).some((r) => r.state === 'approval-yours')).toBe(false);
 	}
 });
 it('a hold names its cause as "by X", several rules as the first +N', () => {
@@ -91,7 +92,8 @@ it('r5: Home\'s tracks are /changes\' in flight plus at rest; the asks are count
 		const H = homeFilm(hs);
 		expect(W.mine.counts.flying + W.mine.counts.rest).toBe(H.tracks.length);
 		expect(W.mine.counts.rest).toBe(W.mine.rest.length);
-		expect(W.mine.counts.toApprove).toBe(H.counts.toApprove);
+		/* identity r3: Your changes carries no ask (the asks are Home's Needs you, counted apart) */
+		expect(W.mine.counts.toApprove).toBe(0);
 	}
 });
 it('r4: the stop line counts every listed change once: the live rows plus the resting fold', () => {

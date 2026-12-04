@@ -7,6 +7,8 @@ vi.mock('$app/state', () => ({ page: { url: new URL('http://x/changes') } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 const plumb = vi.hoisted(() => ({ value: null as unknown as Plumb }));
 vi.mock('./changes-plumb', async (orig) => ({ ...(await orig<typeof import('./changes-plumb')>()), plumbOf: () => plumb.value }));
+/* identity r3: ChangesPlumb reads the one Your-changes model (yourPlumb), which narrows plumbOf to the fixture's own keys: hand it the plumb as is */
+vi.mock('./your-changes', async (orig) => ({ ...(await orig<typeof import('./your-changes')>()), yourPlumb: () => ({ ...plumb.value, rest: [] }) }));
 
 /** The Changes plumb: a failed change whose checks recovered is the ring on its row; a failed service of a multi-service change is the ring on its own mark; failing now is the solid disc. */
 describe('ChangesPlumb: the failed marks', () => {
