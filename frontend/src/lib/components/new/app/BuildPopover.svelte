@@ -38,7 +38,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import { portal } from '$lib/a11y.svelte';
 	import { ensurePrMeta } from '$lib/stores/pr-meta.svelte';
-	import { avatarSrc } from '../data';
+	import { avatarSrc, isViewer, personName } from '../data';
 
 	let {
 		open = false,
@@ -55,7 +55,8 @@
 		prRef = null,
 		folded = null,
 		deploy = null,
-		changeHref = null
+		changeHref = null,
+		titleOnRow = false
 	}: {
 		open?: boolean;
 		/** the owner closes it (one popover per card: AppBuilds holds which build is open) */
@@ -80,7 +81,11 @@
 		deploy?: { place: string; run: () => void } | null;
 		/** the build's change page, when it has a PR */
 		changeHref?: string | null;
+		/** the row already prints this build's #PR title (unsettled builds): the anchored popover then has no head, it says only what the row does not (r5b). The phone sheet keeps its head: it is detached from the row. */
+		titleOnRow?: boolean;
 	} = $props();
+	/* the author as a person (the display name every page prints; "you" for the viewer, with no avatar, as Facia/ChangeHistory do) */
+	const who = $derived(author ? (isViewer(author) ? 'you' : personName(author) ?? author) : null);
 
 	let panel: HTMLElement | undefined = $state();
 
@@ -189,7 +194,7 @@
 		</div>
 	{:else}
 		<div class="bp-meta t-meta tabular-nums text-fg-subtle" data-build-pop-facts>
-			{#if author}<span class="inline-flex items-center gap-2 text-fg-muted"><Avatar name={author} src={avatarSrc(author)} size={16} />{author}</span>{/if}
+			{#if author && who}<span class="inline-flex items-center gap-2 text-fg-muted" data-build-pop-who>{#if !isViewer(author)}<Avatar name={who} src={avatarSrc(author)} size={16} />{/if}{who}</span>{/if}
 			<span>{age}</span>
 			{#if lag}<span>{lag}</span>{/if}
 		</div>
@@ -231,7 +236,7 @@
 	</div>
 {:else if open}
 	<div bind:this={panel} {id} class="build-pop" style="position: fixed" role="dialog" aria-label={folded ? 'Builds not running anywhere' : `Build ${build}`} data-build-pop={folded ? 'fold' : build}>
-		<div class="bp-head">{@render head()}</div>
+		{#if folded || !titleOnRow}<div class="bp-head">{@render head()}</div>{/if}
 		{@render body()}
 	</div>
 {/if}
@@ -265,6 +270,8 @@
 		padding: 0 12px 8px;
 	}
 	.bp-head-sheet { padding: 4px 4px 0 16px; align-items: center; }
+	/* r5b: no head when the row already prints the title, so the facts line opens the panel at the head's own inset */
+	.build-pop > .bp-meta:first-child { padding-top: 8px; }
 	.bp-list { display: grid; padding: 4px 0; border-top: 1px solid var(--k-line-subtle, var(--k-line)); }
 	.bp-row { display: flex; align-items: baseline; gap: 8px; padding: 4px 12px; overflow-wrap: anywhere; }
 	.bp-link { min-height: 32px; align-items: center; }

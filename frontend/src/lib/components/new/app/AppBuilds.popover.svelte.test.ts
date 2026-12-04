@@ -45,11 +45,14 @@ describe('AppBuilds build details, option a (popover)', () => {
 		expect(row.getAttribute('aria-expanded')).toBe('true');
 		expect(row.getAttribute('aria-haspopup')).toBe('dialog');
 	});
-	it('shows the build as structured facts: #PR title, author, age, lag; Deploy and Open change where they exist', async () => {
+	it('shows the build as structured facts: author, age, lag; Deploy and Open change where they exist; no head repeating the row\'s #PR title (r5b)', async () => {
 		const { container } = render(AppBuilds, { props: props('a') as never });
-		await fireEvent.click(container.querySelectorAll('button.stop')[0]);
+		const row = container.querySelectorAll('button.stop')[0];
+		expect(row.querySelector('.s-ttl')?.textContent).toContain('#112 Add Apple Pay to checkout');
+		await fireEvent.click(row);
 		const pop = container.querySelector('[data-build-pop]')!;
-		expect(pop.querySelector('[data-build-pop-title]')?.textContent).toBe('#112 Add Apple Pay to checkout');
+		expect(pop.querySelector('[data-build-pop-title]')).toBeNull();
+		expect(pop.textContent).not.toContain('Add Apple Pay to checkout');
 		expect(pop.querySelector('[data-build-pop-facts]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('MMark Collins built 2h ago Newest');
 		expect(pop.querySelector('[data-build-pop-deploy]')?.textContent).toBe('Deploy to staging');
 		expect(pop.querySelector('[data-build-pop-change]')?.getAttribute('href')).toMatch(/\/changes\/github\.com\/acme\/shop\/pull\/112$/);
