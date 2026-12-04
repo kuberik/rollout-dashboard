@@ -16,11 +16,23 @@
 	import { ServerOutline } from 'flowbite-svelte-icons';
 	import { envTheme } from '../rollout-view';
 	import { fleetCanvas, type CanvasNode } from './fleet-canvas';
+	import FleetPreview from './FleetPreview.svelte';
 	import type { Fleet } from './fleet-model';
 
 	let { fleet, now = Date.now() }: { fleet: Fleet; now?: number } = $props();
 	let w = $state(0);
-	const L = $derived(w ? fleetCanvas(fleet, w) : null);
+	/* SELECT -> PREVIEW: a plain click opens the cluster over the canvas's right side; a modified click (new tab) keeps the link. */
+	let selected = $state<string | null>(null);
+	const sel = $derived(selected ? (fleet.clusters.find((c) => c.name === selected) ?? null) : null);
+	/* COLLAPSE: a fold tile opens its column in place (no animation: the column grows, nothing slides) and "Show fewer" folds it back */
+	let expanded = $state<Set<string>>(new Set());
+	const toggle = (key: string) => { const n = new Set(expanded); if (n.has(key)) n.delete(key); else n.add(key); expanded = n; };
+	const L = $derived(w ? fleetCanvas(fleet, w, expanded) : null);
+	const pick = (e: MouseEvent, name: string) => {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+		e.preventDefault();
+		selected = selected === name ? null : name;
+	};
 	let fill = $state(0);
 	let el = $state<HTMLElement | null>(null);
 	$effect(() => {
@@ -44,7 +56,7 @@
 		{#if L}
 			<div class="fc-stage" style:height="{L.height}px" style:width="{L.width}px">
 				<svg class="fc-wires" width={L.width} height={L.height} aria-hidden="true">
-					{#each L.wires as d, i (i)}<path {d} />{/each}
+					{#each L.wires as wr, i (i)}<path d={wr.d} class="fc-w-{wr.tone}" />{/each}
 					{#each L.pulses as p, i (i)}<circle class="fc-pulse" r="3" style="offset-path: path('{p.path}'); animation-delay: {p.delay}s" />{/each}
 				</svg>
 				{#each L.lanes as lane (lane.tier + lane.y + lane.x)}
@@ -57,23 +69,24 @@
 					<span class="fc-group t-ui-sm text-fg-muted" style:left="{g.x}px" style:top="{g.y}px">{g.label}</span>
 				{/each}
 				{#each L.nodes as n (n.name)}
-					<a href={toHref(n.href)} class="fc-node {n.hub ? 'fc-hub' : ''} {n.halo ? `fc-halo fc-halo-${n.halo}` : n.tone === 'done' && !n.hub ? 'fc-quiet' : ''}" style:left="{n.x}px" style:top="{n.y}px" style:width="{n.w}px" style:height="{n.h}px" data-fleet-node={n.name} data-tone={n.tone}>
+					<a href={toHref(n.href)} onclick={(e) => pick(e, n.name)} aria-current={selected === n.name ? 'true' : undefined} class="fc-node {selected === n.name ? 'fc-sel' : ''} {n.hub ? 'fc-hub' : ''} {n.halo ? `fc-halo fc-halo-${n.halo}` : n.tone === 'done' && !n.hub ? 'fc-quiet' : ''}" style:left="{n.x}px" style:top="{n.y}px" style:width="{n.w}px" style:height="{n.h}px" data-fleet-node={n.name} data-tone={n.tone}>
 						<span class="fc-r1"><span class="t-card-title truncate text-fg">{n.name}</span><span class="t-card-rollup ml-auto shrink-0 tabular-nums text-fg-muted">{n.apps}</span></span>
-						<span class="fc-r2"><WaveMark mark={mark(n)} /><span class="t-card-rollup truncate text-fg">{n.word}</span>{#if n.hub}<span class="fc-tag t-chip">Hub</span>{/if}</span>
+						<span class="fc-r2"><WaveMark mark={mark(n)} /><span class="t-card-rollup truncate text-fg">{n.word}</span>{#if n.hub}<span class="fc-tag t-chip">Hub</span>{:else if n.behind}<span class="t-code-sm ml-auto shrink-0 text-fg-muted" title="kuberik {n.behind}; {n.cluster.facts?.kuberikLatest} is out">{n.behind}</span>{/if}</span>
 					</a>
 					{#if n.callout}
 						<span class="fc-stub" style:left="{n.x + 24}px" style:top="{n.y + n.h}px" aria-hidden="true"></span>
 						<span class="fc-call fc-call-{n.callout.tone} t-card-rollup" style:left="{n.x + 12}px" style:top="{n.y + n.h + 12}px" data-fleet-callout={n.name}>
 							<span class="fc-dot" aria-hidden="true"></span>
 							<span class="truncate text-fg">{n.callout.text}{#if n.callout.text === 'Last seen'} {ago(n.cluster.lastSeen)}{/if}</span>
-							{#if n.callout.mono}<span class="t-code-sm text-fg-muted">{n.callout.mono}</span>{/if}{#if n.callout.more}<span class="tabular-nums text-fg-muted">+{n.callout.more}</span>{/if}
+							{#if n.callout.more}<span class="tabular-nums text-fg-muted">+{n.callout.more}</span>{/if}
 						</span>
 					{/if}
 				{/each}
 				{#each L.folds as f (f.key)}
-					<div class="fc-fold t-card-rollup text-fg-muted" style:left="{f.x}px" style:top="{f.y}px" style:width="{f.w}px" style:height="{f.h}px" title={f.names.join(', ')} data-fleet-fold={f.key}>{f.text}</div>
+					<button type="button" class="fc-fold t-card-rollup text-fg-muted" style:left="{f.x}px" style:top="{f.y}px" style:width="{f.w}px" style:height="{f.h}px" title={f.names.join(', ') || undefined} aria-expanded={f.open} onclick={() => toggle(f.key)} data-fleet-fold={f.key}>{f.text}</button>
 				{/each}
 			</div>
+			{#if sel}<div class="fc-preview">{#key sel.name}<FleetPreview cluster={sel} {now} onclose={() => (selected = null)} />{/key}</div>{/if}
 		{/if}
 	</div>
 </Card>
@@ -83,6 +96,9 @@
 	.fc-stage { position: relative; }
 	.fc-wires { position: absolute; inset: 0; overflow: visible; }
 	.fc-wires path { fill: none; stroke: var(--k-line-strong); stroke-width: 1.5; }
+	.fc-wires path.fc-w-live { stroke: var(--k-active-line); }
+	.fc-wires path.fc-w-danger { stroke: var(--k-danger-line); }
+	.fc-wires path.fc-w-held { stroke: var(--k-held-line); }
 	.fc-pulse { fill: var(--k-active-solid); opacity: 0; offset-rotate: 0deg; }
 	@media (prefers-reduced-motion: no-preference) {
 		.fc-pulse { animation: fc-travel 3.6s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
@@ -117,5 +133,9 @@
 	.fc-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 	.fc-call-danger .fc-dot { background: var(--k-danger-solid); }
 	.fc-call-held .fc-dot { background: var(--k-held-solid); }
-	.fc-fold { position: absolute; display: flex; align-items: center; padding: 0 12px; border: 1px dashed var(--k-line-strong); border-radius: 8px; }
+	.fc-fold { position: absolute; display: flex; align-items: center; padding: 0 12px; border: 1px dashed var(--k-line-strong); border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+	.fc-fold:hover { color: var(--k-fg); border-color: var(--k-fg-subtle); }
+	.fc-sel { border-color: var(--k-active-line) !important; }
+	/* the preview: docked over the canvas's right side (Railway's service panel), 400 wide, never wider than the canvas less a gutter */
+	.fc-preview { position: absolute; top: 16px; right: 16px; width: min(400px, calc(100% - 32px)); z-index: 2; }
 </style>

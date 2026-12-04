@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { fleetCanvas, laneOf, nodeState, calloutOf, G } from './fleet-canvas';
+import { fleetCanvas, laneOf, nodeState, calloutOf, behindOf, G } from './fleet-canvas';
 import type { Fleet, FleetCluster } from './fleet-model';
 
 const base = { reach: 'ok', lastSeen: null, stale: false, regions: [], apps: 1, counts: { failing: 0, held: 0, moving: 0, waiting: 0, rest: 1 }, named: { failing: [], held: [], moving: [] }, worst: 'ok', deploys7d: [], failures7d: [], facts: null, attention: [], href: '/fleet/clusters/x', rolloutsHref: '' } as const;
@@ -20,9 +20,10 @@ it('lanes come in pipeline order and PROD splits into the region groups that exi
 	expect(x('dev') < x('stage') && x('stage') < x('edge-use1') && x('edge-use1') < x('edge-aps1')).toBe(true);
 	expect(L.nodes[0]!.hub).toBe(true);
 });
-it('wiring is one bus from the hub plus one short drop per top-row lane', () => {
+it('wiring: the hub spoke, the bus, a stub per region; healthy clusters are not wired', () => {
 	const L = fleetCanvas(fleet([c('hub-eu', [], { role: 'hub' }), c('a', [['dev', 1]]), c('b', [['dev', 1]]), c('p', [['prod', 1]])]), 1288);
-	expect(L.wires.length).toBe(1 + L.lanes.length);
+	expect(L.wires.length).toBe(2 + L.groups.length);
+	expect(L.wires.every((w) => w.tone === 'base')).toBe(true);
 });
 it('a full column keeps problems and movers, folds the healthy rest into one tile', () => {
 	const many = Array.from({ length: 9 }, (_, i) => c(`edge-use1-0${i}`, [['prod', 1]], region('us-east-1')));
@@ -35,21 +36,23 @@ it('a full column keeps problems and movers, folds the healthy rest into one til
 	expect(L.folds[0]!.text).toBe('+5 healthy');
 	expect(shown.length + L.folds[0]!.names.length).toBe(9);
 });
-it('state word: unreachable wins, then failing > held > deploying; healthy and empty are quiet', () => {
-	expect(nodeState(c('a', [['dev', 1]]))).toEqual({ tone: 'done', word: 'Healthy' });
-	expect(nodeState(c('a', [['dev', 1]], { counts: { failing: 0, held: 2, moving: 1, waiting: 0, rest: 0 } })).word).toBe('2 held');
-	expect(nodeState(c('a', [['dev', 1]], { reach: 'unreachable', counts: { failing: 3, held: 0, moving: 0, waiting: 0, rest: 0 } })).word).toBe('Unreachable');
-});
-it('one callout, most severe first, never the node word again', () => {
-	expect(calloutOf(c('a', [['dev', 1]]))).toBeNull();
-	const f = c('a', [['dev', 1]], { counts: { failing: 2, held: 0, moving: 0, waiting: 0, rest: 0 }, named: { failing: ['x', 'y'], held: [], moving: [] }, attention: [{ kind: 'flux-suspended', word: 'Flux suspended' }] });
-	expect(calloutOf(f)).toEqual({ tone: 'danger', text: 'x failed', more: 1 });
+it('one rule: the word names the worst condition, the halo only when deploys stop, version lag is quiet', () => {
+	expect(nodeState(c('a', [['dev', 1]]))).toEqual({ tone: 'done', word: 'Healthy', halo: null });
+	expect(nodeState(c('a', [['dev', 1]], { counts: { failing: 0, held: 2, moving: 1, waiting: 0, rest: 0 } }))).toEqual({ tone: 'held', word: '2 held', halo: null });
+	expect(nodeState(c('a', [['dev', 1]], { reach: 'unreachable', counts: { failing: 3, held: 0, moving: 0, waiting: 0, rest: 0 } }))).toMatchObject({ word: 'Unreachable', halo: 'danger' });
+	expect(nodeState(c('a', [['dev', 1]], { counts: { failing: 0, held: 1, moving: 0, waiting: 0, rest: 0 }, attention: [{ kind: 'flux-suspended', word: 'Flux suspended' }] }))).toEqual({ tone: 'held', word: 'Flux suspended', halo: 'held' });
 	const b = c('b', [['prod', 1]], { ...region('ap-south-1'), attention: [{ kind: 'controller-behind', word: 'Behind' }] });
 	b.facts!.kuberik = '0.9.2';
-	expect(calloutOf(b)).toEqual({ tone: 'held', text: 'Behind', mono: '0.9.2' });
+	expect([nodeState(b).halo, calloutOf(b), behindOf(b)]).toEqual([null, null, '0.9.2']);
+});
+it('the callout is the cause detail only', () => {
+	expect(calloutOf(c('a', [['dev', 1]]))).toBeNull();
+	const f = c('a', [['dev', 1]], { counts: { failing: 2, held: 0, moving: 0, waiting: 0, rest: 0 }, named: { failing: ['x', 'y'], held: [], moving: [] } });
+	expect(calloutOf(f)).toEqual({ tone: 'danger', text: 'x failed', more: 1 });
+	expect(calloutOf(c('s', [['dev', 1]], { attention: [{ kind: 'flux-suspended', word: 'Flux suspended' }] }))).toBeNull();
 });
 it('the rollup counts clusters that carry a callout', () => {
-	const L = fleetCanvas(fleet([c('hub-eu', [], { role: 'hub' }), c('a', [['dev', 1]], { attention: [{ kind: 'slow', word: 'Slow' }] }), c('b', [['dev', 1]])]), 1288);
+	const L = fleetCanvas(fleet([c('hub-eu', [], { role: 'hub' }), c('a', [['dev', 1]], { reach: 'slow' }), c('b', [['dev', 1]])]), 1288);
 	expect(L.rollup).toEqual({ clusters: 3, attention: 1 });
 });
 it('narrow: the shortest neighbouring lanes stack instead of squeezing nodes below their names', () => {
@@ -59,8 +62,9 @@ it('narrow: the shortest neighbouring lanes stack instead of squeezing nodes bel
 	const xs = (L: ReturnType<typeof fleetCanvas>) => new Set(L.nodes.filter((n) => !n.hub).map((n) => n.x)).size;
 	expect(xs(wide)).toBe(6);
 	expect(xs(narrow)).toBeLessThan(6);
-	const ci = narrow.nodes.find((n) => n.name === 'ci-euw1')!;
-	expect(narrow.nodes.some((n) => n !== ci && !n.hub && n.x === ci.x)).toBe(true);
+	const x = (n: string) => narrow.nodes.find((nd) => nd.name === n)!.x;
+	expect(x('edge-use1') === x('edge-aps1') || x('edge-euw1') === x('edge-use1')).toBe(true);
+	expect(x('dev-euw1') < x('ci-euw1') && x('ci-euw1') < x('stage-euw1')).toBe(true);
 	expect(narrow.width).toBe(900);
 	expect(narrow.lanes.map((l) => l.label)).toEqual(['DEV', 'TEST', 'STAGING', 'PROD']);
 });

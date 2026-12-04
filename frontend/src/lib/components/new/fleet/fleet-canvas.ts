@@ -8,7 +8,7 @@
  * PURE: data + width in, geometry out. Columns and order come from TOPOLOGY (tier, region, name); state only decides which nodes a
  * full column folds into "+N healthy" and what each node's dot, word, halo and callout say.
  */
-import { clusterTone, type Fleet, type FleetCluster } from './fleet-model';
+import type { Fleet, FleetCluster } from './fleet-model';
 
 export type NodeTone = 'failed' | 'held' | 'deploying' | 'done' | 'notreached';
 export type Callout = { tone: 'danger' | 'held'; text: string; mono?: string; more?: number };
@@ -23,16 +23,22 @@ export type CanvasNode = {
 	tone: NodeTone;
 	word: string;
 	apps: string;
+	/** the ONE focal halo of the canvas (the worst problem); other problems carry their dot, lit path and callout only */
 	halo: 'danger' | 'held' | null;
+	/** a problem (deploys stop): its path is lit in this tone */
+	alert: 'danger' | 'held' | null;
 	callout: Callout | null;
+	behind: string | null;
 	live: boolean;
 	href: string;
 	cluster: FleetCluster;
 };
-export type FoldTile = { kind: 'fold'; key: string; x: number; y: number; w: number; h: number; text: string; names: string[] };
-export type LaneHead = { tier: string; label: string; x: number; w: number; y: number };
+export type FoldTile = { kind: 'fold'; key: string; x: number; y: number; w: number; h: number; text: string; names: string[]; open: boolean };
+export type LaneHead = { tier: string; label: string; x: number; w: number; y: number; /** sits on the bus (top row): no hairline of its own */ onBus: boolean };
 export type GroupHead = { label: string; x: number; y: number };
 export type Pulse = { path: string; delay: number };
+/** base = the bus, the hub spoke, region stubs; live = a path to a cluster with a deploy in flight; danger/held = a path to a problem */
+export type Wire = { d: string; tone: 'base' | 'live' | 'danger' | 'held' };
 export type CanvasLayout = {
 	width: number;
 	height: number;
@@ -40,12 +46,12 @@ export type CanvasLayout = {
 	groups: GroupHead[];
 	nodes: CanvasNode[];
 	folds: FoldTile[];
-	wires: string[];
+	wires: Wire[];
 	pulses: Pulse[];
 	rollup: { clusters: number; attention: number };
 };
 
-export const G = { pad: 24, padL: 24, gap: 24, minCol: 148, maxCol: 260, nodeH: 76, nodeGap: 16, callH: 24, callGap: 12, hubH: 76, maxPerCol: 5 } as const;
+export const G = { pad: 24, padL: 36, gap: 24, minCol: 148, maxCol: 260, nodeH: 76, nodeGap: 16, callH: 24, callGap: 12, hubH: 76, maxPerCol: 5 } as const;
 
 const TIERS = ['dev', 'test', 'staging', 'prod'];
 const GROUPS = ['EMEA', 'Americas', 'APAC'] as const;
@@ -62,32 +68,41 @@ export function laneOf(c: FleetCluster): string {
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
-/** the node's one dot and one word: unreachable first (nothing is known about its apps), then the worst app state */
-export function nodeState(c: FleetCluster): { tone: NodeTone; word: string } {
-	if (c.reach === 'unreachable') return { tone: 'failed', word: 'Unreachable' };
-	if (c.counts.failing) return { tone: 'failed', word: `${c.counts.failing} failing` };
-	if (c.counts.held) return { tone: 'held', word: `${c.counts.held} held` };
-	if (c.counts.moving) return { tone: 'deploying', word: `${c.counts.moving} deploying` };
-	if (c.role === 'hub' && !c.places) return { tone: 'done', word: 'Healthy' };
-	if (!c.places) return { tone: 'notreached', word: 'Empty' };
-	return { tone: 'done', word: 'Healthy' };
+/**
+ * ONE RULE for a node's dot, word, halo and callout (coordinator r2 ruling):
+ *  - the dot and word name the cluster's WORST condition: unreachable > failing apps > Flux suspended / slow > held apps > deploying > healthy;
+ *  - the halo appears exactly when that condition stops deploys: red for unreachable / failing, amber for Flux suspended / slow. Held apps (a
+ *    rule holds them, the normal case) and deploys get no halo;
+ *  - the callout carries only the CAUSE detail of a haloed condition, never the word again: "<app> failed +N", "Last seen 47m ago";
+ *  - a controller behind the latest release is upkeep, not trouble: no halo, no callout, its version printed muted on the node.
+ */
+export type NodeCondition = { tone: NodeTone; word: string; halo: 'danger' | 'held' | null };
+export function nodeState(c: FleetCluster): NodeCondition {
+	if (c.reach === 'unreachable') return { tone: 'failed', word: 'Unreachable', halo: 'danger' };
+	if (c.counts.failing) return { tone: 'failed', word: `${c.counts.failing} failing`, halo: 'danger' };
+	if (c.attention.some((a) => a.kind === 'flux-suspended')) return { tone: 'held', word: 'Flux suspended', halo: 'held' };
+	if (c.reach === 'slow') return { tone: 'held', word: 'Slow', halo: 'held' };
+	if (c.counts.held) return { tone: 'held', word: `${c.counts.held} held`, halo: null };
+	if (c.counts.moving) return { tone: 'deploying', word: `${c.counts.moving} deploying`, halo: null };
+	if (c.counts.waiting) return { tone: 'held', word: `${c.counts.waiting} waiting`, halo: null };
+	if (!c.places && c.role !== 'hub') return { tone: 'notreached', word: 'Empty', halo: null };
+	return { tone: 'done', word: 'Healthy', halo: null };
 }
 
-/** at most ONE callout, the most severe; never restating the node's own word */
+/** the cause detail under a haloed node (see the rule above); null when the word says it all */
 export function calloutOf(c: FleetCluster): Callout | null {
-	if (c.reach === 'unreachable') return { tone: 'danger', text: c.lastSeen ? 'Last seen' : 'No answer' };
+	const st = nodeState(c);
+	if (!st.halo) return null;
+	if (c.reach === 'unreachable') return c.lastSeen ? { tone: 'danger', text: 'Last seen' } : null;
 	if (c.counts.failing) {
 		const n = c.named.failing;
 		return { tone: 'danger', text: `${n[0] ?? 'An app'} failed`, ...(n.length > 1 ? { more: n.length - 1 } : {}) };
 	}
-	const a = c.attention[0];
-	if (!a) return null;
-	if (a.kind === 'flux-suspended') return { tone: 'held', text: 'Flux suspended' };
-	if (a.kind === 'slow') return { tone: 'held', text: 'Slow to answer' };
-	if (a.kind === 'controller-behind' && c.facts) return { tone: 'held', text: 'Behind', mono: c.facts.kuberik };
-	return { tone: clusterTone(c) === 'bad' ? 'danger' : 'held', text: a.word };
+	return null;
 }
-const needsAttention = (c: FleetCluster) => !!calloutOf(c);
+/** the controller version a node prints muted when it is behind the latest release (upkeep, no halo) */
+export const behindOf = (c: FleetCluster): string | null => (c.facts && c.facts.kuberik !== c.facts.kuberikLatest ? c.facts.kuberik : null);
+const needsAttention = (c: FleetCluster) => !!nodeState(c).halo;
 
 type Segment = { tier: string; group: string | null; clusters: FleetCluster[] };
 type Column = Segment[];
@@ -95,7 +110,8 @@ type Column = Segment[];
 /** the width a node needs for its longest name and count (14/600 name, 12/500 count; Inter widths, measured on the product) */
 const needWidth = (cs: FleetCluster[]) => Math.max(0, ...cs.map((c) => 24 + 8 + c.name.length * 8.2 + `${c.apps} apps`.length * 6.6));
 
-export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
+/** `expanded`: fold keys the reader opened (`${tier}-${group}`); an open fold shows every cluster and becomes a "Show fewer" tile */
+export function fleetCanvas(fleet: Fleet, width: number, expanded: ReadonlySet<string> = new Set()): CanvasLayout {
 	const hub = fleet.clusters.find((c) => c.role === 'hub') ?? null;
 	const spokes = fleet.clusters.filter((c) => c !== hub || (hub && hub.places > 0));
 	/* segments: one per lane, PROD split into its region groups (only the groups that exist), in pipeline order */
@@ -109,50 +125,59 @@ export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
 			if (gs.length) segs.push({ tier, group: g, clusters: gs });
 		}
 	}
-	/* columns: one segment each, until they do not fit; then the shortest segment stacks under its left neighbour (TEST under DEV,
-	   APAC under Americas ...), never squeezing a node below the width its names need */
+	/* columns: one segment each, until they do not fit; then segments stack, PROD's region groups first (the pipeline axis stays
+	   left to right), then the shortest neighbouring pair, never squeezing a node below the width its names need */
 	const avail = width - G.padL - G.pad;
-	const need = Math.max(G.minCol, Math.ceil(needWidth(spokes.concat(hub ? [hub] : []))));
+	const need = Math.max(G.minCol, Math.ceil(needWidth(spokes)));
 	let cols: Column[] = segs.map((sg) => [sg]);
 	const fits = (n: number) => Math.floor((avail - (n - 1) * G.gap) / n) >= need;
 	const height = (col: Column) => col.reduce((a, sg) => a + Math.min(sg.clusters.length, G.maxPerCol), 0);
+	const sameTier = (i: number) => cols[i - 1]!.every((sg) => sg.tier === cols[i]![0]!.tier) && cols[i]!.every((sg) => sg.tier === cols[i - 1]![0]!.tier);
 	while (cols.length > 1 && !fits(cols.length)) {
 		let best = -1;
-		for (let i = 1; i < cols.length; i++) if (best < 0 || height(cols[i - 1]) + height(cols[i]) < height(cols[best - 1]) + height(cols[best])) best = i;
-		cols = [...cols.slice(0, best - 1), [...cols[best - 1], ...cols[best]], ...cols.slice(best + 1)];
+		const score = (i: number) => (sameTier(i) ? 0 : 1000) + height(cols[i - 1]!) + height(cols[i]!);
+		for (let i = 1; i < cols.length; i++) if (best < 0 || score(i) < score(best)) best = i;
+		cols = [...cols.slice(0, best - 1), [...cols[best - 1]!, ...cols[best]!], ...cols.slice(best + 1)];
 	}
 	const n = Math.max(1, cols.length);
 	const cw = Math.max(need, Math.min(G.maxCol, Math.floor((avail - (n - 1) * G.gap) / n)));
 	/* wide screens: columns stop at maxCol and the gutters take the rest (up to 3x), so the drawing spreads instead of floating */
 	const gap = n > 1 ? Math.min(G.gap * 3, Math.max(G.gap, Math.floor((avail - n * cw) / (n - 1)))) : G.gap;
 	const colX = (i: number) => G.padL + i * (cw + gap);
+	const right = cols.length ? colX(cols.length - 1) + cw : G.padL + cw;
 
-	/* vertical rhythm: hub row, bus, then per column: env tag row, region head, nodes; a stacked segment repeats tag/head under the last node */
+	/* vertical rhythm: the hub centred over the estate, its spoke down into the bus, the bus IS the lane line the env tags sit on */
 	const hubY = G.pad;
-	const busY = hubY + G.hubH + 20;
-	const tagY = busY + 16;
+	const hubW = Math.min(G.maxCol + 40, Math.max(cw + 40, 220));
+	const hubX = Math.round((G.padL + right) / 2 - hubW / 2);
+	const tagY = hubY + G.hubH + 28;
+	const busY = tagY + 10;
 	const anyGroupTop = cols.some((c) => c[0]!.group);
 
 	const nodes: CanvasNode[] = [];
 	const folds: FoldTile[] = [];
-	const wires: string[] = [];
+	const wires: Wire[] = [];
 	const pulses: Pulse[] = [];
 	const lanes: LaneHead[] = [];
 	const groups: GroupHead[] = [];
 	const R = 6; /* elbow radius */
+	/* the ONE focal problem: unreachable, then the most failing apps, then Flux suspended / slow; ties by name */
+	const rank = (c: FleetCluster) => (c.reach === 'unreachable' ? 3000 : 0) + c.counts.failing * 10 + (nodeState(c).halo === 'held' ? 1 : 0);
+	const focal = spokes.filter(needsAttention).sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name))[0]?.name ?? null;
 	const mk = (c: FleetCluster, x: number, y: number, hubNode: boolean): CanvasNode => {
 		const st = nodeState(c);
-		const callout = calloutOf(c);
 		return {
 			kind: 'cluster',
 			name: c.name,
 			hub: hubNode,
-			x, y, w: cw, h: G.nodeH,
+			x, y, w: hubNode ? hubW : cw, h: G.nodeH,
 			tone: st.tone,
 			word: st.word,
 			apps: hubNode && !c.places ? plural(fleet.clusters.length - 1, 'spoke') : plural(c.apps, 'app'),
-			halo: callout ? callout.tone : null,
-			callout,
+			halo: c.name === focal ? st.halo : null,
+			alert: st.halo,
+			callout: calloutOf(c),
+			behind: behindOf(c),
 			live: c.counts.moving > 0 && c.reach !== 'unreachable',
 			href: c.href,
 			cluster: c
@@ -160,8 +185,9 @@ export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
 	};
 
 	/* FOLD: past maxPerCol keep every cluster that needs attention, moves or is held, fill by name, fold the remainder */
+	const keyOf = (sg: Segment) => `${sg.tier}-${sg.group ?? ''}`;
 	const pick = (sg: Segment) => {
-		if (sg.clusters.length <= G.maxPerCol) return { shown: sg.clusters, folded: [] as FleetCluster[] };
+		if (sg.clusters.length <= G.maxPerCol || expanded.has(keyOf(sg))) return { shown: sg.clusters, folded: [] as FleetCluster[] };
 		const keep = new Set(sg.clusters.filter((c) => needsAttention(c) || c.counts.moving || c.counts.held).slice(0, G.maxPerCol - 1));
 		for (const c of sg.clusters) if (keep.size < G.maxPerCol - 1 && !keep.has(c)) keep.add(c);
 		return { shown: sg.clusters.filter((c) => keep.has(c)), folded: sg.clusters.filter((c) => !keep.has(c)) };
@@ -172,9 +198,9 @@ export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
 	const slot = G.callGap + G.callH;
 
 	let bottom = tagY;
-	const liveLanes = new Set<string>();
 	cols.forEach((col, i) => {
 		let y = tagY;
+		const lit: CanvasNode[] = [];
 		col.forEach((sg, k) => {
 			const prevCol = i > 0 ? cols[i - 1]! : null;
 			/* ONE label per tier: PROD's later groups continue the PROD tag drawn in the column to their left (on top or stacked) */
@@ -182,49 +208,53 @@ export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
 			if (k > 0) y += 8;
 			if (k > 0 && continues) y -= 32; /* same tier below: no second tag row */
 			if (!continues) {
-				/* the lane tag: across every following column that is the same tier alone */
 				let j = i;
 				if (k === 0) while (j + 1 < cols.length && cols[j + 1]!.length === 1 && cols[j + 1]![0]!.tier === sg.tier && col.length === 1) j++;
-				lanes.push({ tier: sg.tier, label: sg.tier.toUpperCase(), x: colX(i), w: colX(j) + cw - colX(i), y });
-				/* the drop: one short wire from the bus into a top-row lane tag; stacked lanes hang under their column's */
-				if (k === 0) wires.push(`M${colX(i) + 24} ${busY}V${y}`);
+				lanes.push({ tier: sg.tier, label: sg.tier.toUpperCase(), x: colX(i), w: colX(j) + cw - colX(i), y, onBus: k === 0 });
 			}
 			y += 20 + 12;
-			if (sg.group) { groups.push({ label: sg.group, x: colX(i), y }); y += 20 + 16; }
-			else if (k === 0 && anyGroupTop) y += 20 + 16;
+			if (sg.group) {
+				/* every region hangs off its lane: a short stub from the bus (or its stacked tag) down to the region head */
+				wires.push({ d: `M${colX(i) + 12} ${k === 0 ? busY : y - 12}V${y + 8}H${colX(i) + 24}`, tone: 'base' });
+				groups.push({ label: sg.group, x: colX(i) + 32, y });
+				y += 20 + 16;
+			} else if (k === 0 && anyGroupTop) y += 20 + 16;
 			else y += 4;
 			const { shown, folded } = k === 0 ? tops[i]! : pick(sg);
 			shown.forEach((c, r) => {
 				const node = mk(c, colX(i), y, false);
 				nodes.push(node);
-				if (node.live) liveLanes.add(sg.tier);
+				if (node.live || node.alert) lit.push(node);
 				y += G.nodeH + ((k === 0 ? rowCall(r) : !!node.callout) ? slot : 0) + G.nodeGap;
 			});
-			if (folded.length) {
+			if (sg.clusters.length > G.maxPerCol && expanded.has(keyOf(sg))) {
+				folds.push({ kind: 'fold', key: keyOf(sg), x: colX(i), y, w: cw, h: 44, text: 'Show fewer', names: [], open: true });
+				y += 44 + G.nodeGap;
+			} else if (folded.length) {
 				const healthy = folded.every((c) => !needsAttention(c) && !c.counts.moving && !c.counts.held);
-				folds.push({ kind: 'fold', key: `${sg.tier}-${sg.group ?? ''}`, x: colX(i), y, w: cw, h: 44, text: `+${folded.length} ${healthy ? 'healthy' : 'more'}`, names: folded.map((c) => c.name) });
+				folds.push({ kind: 'fold', key: keyOf(sg), x: colX(i), y, w: cw, h: 44, text: `+${folded.length} ${healthy ? 'healthy' : 'more'}`, names: folded.map((c) => c.name), open: false });
 				y += 44 + G.nodeGap;
 			}
 			y -= G.nodeGap;
 		});
 		bottom = Math.max(bottom, y);
+		/* LIT PATHS (the film's lit edge): only clusters that move or need attention are wired, down the gutter from the bus with an elbow
+		   into the node; healthy clusters hang free under their lane. Live first, problems drawn over them. */
+		const gx = colX(i) - 12;
+		const pathTo = (nd: CanvasNode) => { const sy = nd.y + 19; return `M${gx} ${busY}V${sy - R}Q${gx} ${sy} ${gx + R} ${sy}H${nd.x}`; };
+		for (const nd of lit.filter((x) => !x.alert)) {
+			wires.push({ d: pathTo(nd), tone: 'live' });
+			pulses.push({ path: pathTo(nd), delay: (pulses.length * 0.7) % 4.2 });
+		}
+		for (const nd of lit.filter((x) => x.alert)) wires.push({ d: pathTo(nd), tone: nd.alert! });
 	});
 
-	/* the hub node, top-left, and the bus: a stub from its foot down to the bus, the bus out to the last lane's drop */
-	const hx = G.padL + 24;
+	/* the hub centred over the estate; its spoke drops into the bus, which runs under every lane tag (the tags sit on it) */
 	if (hub) {
-		nodes.unshift(mk(hub, G.padL, hubY, true));
-		const topLanes = lanes.filter((l) => l.y === tagY);
-		const lastDrop = topLanes.length ? topLanes[topLanes.length - 1]!.x + 24 : hx;
-		wires.unshift(`M${hx} ${hubY + G.hubH}V${busY - R}Q${hx} ${busY} ${hx + R} ${busY}H${lastDrop}`);
+		nodes.unshift(mk(hub, hubX, hubY, true));
+		wires.unshift({ d: `M${hubX + hubW / 2} ${hubY + G.hubH}V${busY}`, tone: 'base' }, { d: `M${G.padL - 12} ${busY}H${right}`, tone: 'base' });
+		for (const p of pulses) p.path = `M${hubX + hubW / 2} ${hubY + G.hubH}V${busY}H${p.path.slice(1).split(' ')[0]}` + p.path.slice(p.path.indexOf('V'));
 	}
-	/* the live pulse: hub -> bus -> the drop into each lane with a deploy in flight (a lane stacked under another rides its column's drop) */
-	for (const l of lanes) {
-		if (!liveLanes.has(l.tier)) continue;
-		const top = lanes.find((t) => t.y === tagY && t.x === l.x) ?? l;
-		pulses.push({ path: `M${hx} ${hubY + G.hubH}V${busY}H${top.x + 24}V${tagY}`, delay: pulses.length * 0.9 });
-	}
-	const right = cols.length ? colX(cols.length - 1) + cw : G.padL + cw;
 	return {
 		width: Math.max(width, right + G.pad),
 		height: bottom + G.pad + 8,
@@ -233,7 +263,7 @@ export function fleetCanvas(fleet: Fleet, width: number): CanvasLayout {
 		nodes,
 		folds,
 		wires,
-		pulses: pulses.slice(0, 6),
+		pulses: pulses.slice(0, 8),
 		rollup: { clusters: fleet.clusters.length, attention: fleet.clusters.filter(needsAttention).length }
 	};
 }
