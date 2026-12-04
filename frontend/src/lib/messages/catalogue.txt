@@ -911,47 +911,44 @@ lib/components/new/change/where-words.ts	code	… … places
 lib/components/new/change/where-words.ts	code	… places
 lib/components/new/change/where-words.ts	code	… prod regions
 lib/components/new/change/where-words.ts	code	and $1
+lib/components/new/changes-attention.ts	code	… … regions
+lib/components/new/changes-attention.ts	code	… failed
+lib/components/new/changes-attention.ts	code	… failing
+lib/components/new/changes-attention.ts	code	… to approve
 lib/components/new/changes-page.ts	code	… to approve
 lib/components/new/changes-page.ts	code	landed …
+lib/components/new/changes-plumb.ts	code	… at rest
 lib/components/new/changes-plumb.ts	code	… in …
+lib/components/new/changes-plumb.ts	code	… in flight
+lib/components/new/changes-plumb.ts	code	… to approve
 lib/components/new/changes-plumb.ts	code	Checking in …
 lib/components/new/changes-plumb.ts	code	Deploying to …
 lib/components/new/changes-plumb.ts	code	Held before …
 lib/components/new/changes-plumb.ts	code	Needs your approval for …
+lib/components/new/changes-plumb.ts	code	Not deployed yet
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
-lib/components/new/changes-why-checks.ts	code	… yours
-lib/components/new/changes-why-checks.ts	code	to approve
+lib/components/new/changes-team-rows.ts	code	… landed
+lib/components/new/changes-team-rows.ts	code	not reached
 lib/components/new/changes-why.ts	code	… in flight
 lib/components/new/changes-why.ts	code	… to approve
-lib/components/new/changes-why.ts	code	… yours
 lib/components/new/changes-why.ts	code	…${n ?
 lib/components/new/changes-why.ts	code	deploy window
 lib/components/new/changes-why.ts	code	Not deployed
 lib/components/new/changes-why.ts	code	promotion order
 lib/components/new/changes-why.ts	code	your approval for …
+lib/components/new/Changes.svelte	text	… more repos
+lib/components/new/Changes.svelte	text	All apps
 lib/components/new/Changes.svelte	text	No changes of yours yet
+lib/components/new/Changes.svelte	text	Show less
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
-lib/components/new/ChangesLanes.svelte	title	… …{l.person ? ` · $…` : ''}
-lib/components/new/ChangesLanes.svelte	title	… …{r.person ? ` · $…` : ''}
-lib/components/new/ChangesLanes.svelte	code	… at rest
-lib/components/new/ChangesLanes.svelte	text	… in flight
-lib/components/new/ChangesLanes.svelte	code	… more
-lib/components/new/ChangesLanes.svelte	text	… of the team's landed too
-lib/components/new/ChangesLanes.svelte	text	… yours …
-lib/components/new/ChangesLanes.svelte	title	Changes in flight at each stop
-lib/components/new/ChangesLanes.svelte	text	Clear filters
-lib/components/new/ChangesLanes.svelte	title	In flight
-lib/components/new/ChangesLanes.svelte	text	Landed … …
-lib/components/new/ChangesLanes.svelte	text	No change matches this filter.
-lib/components/new/ChangesLanes.svelte	code	Not deployed
-lib/components/new/ChangesLanes.svelte	text	Nothing in flight
-lib/components/new/ChangesLanes.svelte	text	Nothing landed
-lib/components/new/ChangesLanes.svelte	text	Nothing of yours landed … in 24h
-lib/components/new/ChangesLanes.svelte	label	Search and filter changes
-lib/components/new/ChangesLanes.svelte	placeholder	Search or filter changes
-lib/components/new/ChangesLanes.svelte	title	Your changes that reached prod in the last 24 hours
+lib/components/new/ChangesAttention.svelte	text	Roll back
+lib/components/new/ChangesBefore.svelte	text	No changes of yours yet
+lib/components/new/ChangesBefore.svelte	title	Your changes
+lib/components/new/ChangesBefore.svelte	text	Your changes show up here once released, until they reach prod.
 lib/components/new/ChangesPlumb.svelte	text	… services
+lib/components/new/ChangesPlumb.svelte	code	… today
+lib/components/new/ChangesPlumb.svelte	text	At rest
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
 lib/components/new/ChangesPlumb.svelte	text	No change in flight matches this filter.
@@ -959,6 +956,27 @@ lib/components/new/ChangesPlumb.svelte	code	Not deployed yet
 lib/components/new/ChangesPlumb.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesPlumb.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumb.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesPlumbBefore.svelte	text	… services
+lib/components/new/ChangesPlumbBefore.svelte	text	Clear filters
+lib/components/new/ChangesPlumbBefore.svelte	title	In flight
+lib/components/new/ChangesPlumbBefore.svelte	text	No change in flight matches this filter.
+lib/components/new/ChangesPlumbBefore.svelte	code	Not deployed yet
+lib/components/new/ChangesPlumbBefore.svelte	text	Nothing has landed … yet.
+lib/components/new/ChangesPlumbBefore.svelte	label	Search and filter changes
+lib/components/new/ChangesPlumbBefore.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesTeamList.svelte	text	… more at …
+lib/components/new/ChangesTeamList.svelte	text	… more landed
+lib/components/new/ChangesTeamList.svelte	text	… of …
+lib/components/new/ChangesTeamList.svelte	text	… services
+lib/components/new/ChangesTeamList.svelte	text	Clear filters
+lib/components/new/ChangesTeamList.svelte	title	In flight
+lib/components/new/ChangesTeamList.svelte	text	No change in flight matches this filter.
+lib/components/new/ChangesTeamList.svelte	code	Not deployed yet
+lib/components/new/ChangesTeamList.svelte	text	Nothing has landed … yet.
+lib/components/new/ChangesTeamList.svelte	label	Search and filter changes
+lib/components/new/ChangesTeamList.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesTeamRows.svelte	text	… more …
+lib/components/new/ChangesTeamRows.svelte	text	All apps
 lib/components/new/ChangesWhy.svelte	text	… at rest
 lib/components/new/ChangesWhy.svelte	code	… at this stop
 lib/components/new/ChangesWhy.svelte	text	… more in flight
@@ -1168,6 +1186,7 @@ lib/components/new/envs-model.ts	code	Waiting for approval
 lib/components/new/envs-model.ts	code	Waiting on
 lib/components/new/envs-model.ts	code	Waiting on a dependency
 lib/components/new/envs-model.ts	code	Waiting on check
+lib/components/new/EnvTagStrip.svelte	code	not reached
 lib/components/new/Facia.svelte	code	… is … build… behind the newest
 lib/components/new/Facia.svelte	code	… of … prod regions
 lib/components/new/Facia.svelte	code	… of … regions
@@ -1361,6 +1380,7 @@ lib/components/RecoveryModeWarningModal.svelte	text	to cancel
 lib/components/ReleaseSourceNotice.svelte	text	… … … … . … … … Set
 lib/components/ReleaseSourceNotice.svelte	title	No release source
 lib/components/ReleaseSourceNotice.svelte	text	on the ReleaseSource to read from that ImagePolicy ( … ). … …
+lib/components/RepoCard.svelte	text	… landed
 lib/components/RepoCard.svelte	title	deploys …
 lib/components/ResourcesCard.svelte	title	… — Deployment
 lib/components/ResourcesCard.svelte	text	… … … ready resource …
@@ -1458,12 +1478,7 @@ lib/components/StuckBadge.svelte	code	… version…
 lib/components/StuckBadge.svelte	code	Stuck — … for …
 lib/components/StuckBadge.svelte	code	Stuck — … release… waiting for ……
 lib/components/StuckBadge.svelte	code	Stuck — …behind … (advanced … ago)
-lib/components/WaveMark.svelte	code	M12 4a8 8 0 1 1-8 8
-lib/components/WaveMark.svelte	code	M12 6v7M12 18h.01
-lib/components/WaveMark.svelte	code	M12 7v5l3 2
-lib/components/WaveMark.svelte	code	M3 9h13a5 5 0 0 1 0 10H7M3 9l4-4M3 9l4 4
 lib/components/WaveMark.svelte	code	M8 8L8 …A… … 0 0 1 … 8Z
-lib/components/WaveMark.svelte	code	M9 5.5v13M15 5.5v13
 lib/deployment-timeline-logic.ts	code	clusterActivation: empty cluster
 lib/display-time.ts	code	${d.toLocaleString(undefined, { timeZone: displayTimeZone() })} …
 lib/environment-theme.ts	code	--rollout-theme-accent: …
@@ -2310,6 +2325,7 @@ lib/view-models/waits-for-text.ts	code	to allow
 lib/view-models/waits-for-text.ts	code	to deploy
 lib/view-models/waits-for-text.ts	code	to ship
 lib/view-models/wave-mark.ts	code	… of …
+lib/view-models/wave-mark.ts	code	… waiting
 lib/view-models/wave-mark.ts	code	(you can approve)
 lib/view-models/wave-mark.ts	code	M… …a… … 0 1 1 0 …a… … 0 1 1 0 …Z
 lib/view-models/wave-mark.ts	code	M… …L…A… … 0 … 1 …Z
