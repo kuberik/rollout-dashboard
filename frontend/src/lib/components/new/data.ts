@@ -79,6 +79,7 @@ import { scoped } from './derivation-scope';
 /** `homeModel` once per derivation scope (the calm/quiet lenses rebuild the sketch on every call) */
 const homeModel = (state: HomeState): ReturnType<typeof homeModelRaw> => scoped(`hm|${state}`, () => homeModelRaw(state));
 import { stateWord as sharedWord, severity, failedWord } from './state-words';
+import { STATE_WORD } from '$lib/view-models/app-state-word';
 import type { EnvPipeline, EnvState } from '$lib/view-models/home-model';
 import { buildTopology, deployNameOf, siteNodeOf, upstreamOf, type AppTopology } from '$lib/view-models/sites-waves';
 import type { Environment, HealthObservation, HealthCheck } from '../../../types';
@@ -1354,6 +1355,9 @@ export function tabPill(row: Pick<RolloutRow, 'href'> & { state?: string; pipeli
 	const cand = liveCands(st)?.[0]?.tag ?? liveCands(st)?.[0]?.version;
 	const gs = st?.gates ?? [];
 	const n = gs.filter((g) => g.allowedVersions != null && !!cand && !g.allowedVersions.includes(cand)).length;
+	/* wavemark AD r3 (truth): a place the controller rolled back inside the fresh window runs a healthy build, but the strip, the picker and /apps call it
+	   "Rolled back" (STATE_WORD.rolledBack, held role); the title chip says the same word instead of DEPLOYED. Only a resting chip changes. */
+	if (chip.label === 'deployed' && rolledBackAt(row.href)) return { word: STATE_WORD.rolledBack.toUpperCase(), role: 'held', holding: null };
 	return { word: chip.label.toUpperCase(), role: chip.role, holding: n ? (n === gs.length ? `${n} gate${n === 1 ? '' : 's'} holding` : `${n} of ${gs.length} gates holding`) : null };
 }
 export type Cleared = { kind: 'rollback' | 'recovered' | 'approved'; app: string; place: string; what: string; who: string; at: string; href: string };
