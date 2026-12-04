@@ -1221,7 +1221,7 @@
 					</section>
 				{:else if allEntries.length > 0}
 					<section id="deploys" data-section="deploys" data-tour="activity-chart">
-						<SectionHeader title="Deploys" icon={ChartOutline}>
+						<SectionHeader title="Deploys" icon={ChartOutline} titleRole="card">
 							{#snippet action()}{@render rangeControl('hidden sm:block')}{/snippet}
 						</SectionHeader>
 						<div class="act-chart rounded-md border border-line bg-surface">
@@ -1408,6 +1408,7 @@
 								{@const rows = groupRows(dayGroup)}
 								<section data-section="day" data-day={dayGroup.label}>
 									<SectionHeader
+										titleRole="card"
 										title={dayGroup.label}
 										icon={dayGroup.label === 'In the last hour' ? ClockOutline : CalendarMonthOutline}
 										rollup={rollup.parts}

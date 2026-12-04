@@ -290,10 +290,11 @@
 	.ac-row--stack .ac-act { grid-column: 2 / -1; justify-content: flex-end; }
 	.ac-fig { font-size: 32px; line-height: 40px; }
 	.ac-fig--lead { font-size: 40px; line-height: 48px; }
-	.ac-title { font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -0.012em; }
+	/* the change's title is the change as every list spells it (14/600, as Home's Spotlight): no text above 16px but the page title (Luka 2026-12-04) */
+	.ac-title { font-size: 14px; line-height: 20px; font-weight: 600; }
 	.ac-app { font-size: 21px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 	@media (max-width: 639px) {
-		.ac-title { font-size: 17px; line-height: 24px; } .ac-app { font-size: 18px; line-height: 24px; }
+		.ac-app { font-size: 18px; line-height: 24px; }
 		.ac-fig, .ac-fig--lead { font-size: 32px; line-height: 36px; }
 		.ac-act { width: 100%; }
 		.ac-act :global(.btn) { flex: 1; height: 44px; }
