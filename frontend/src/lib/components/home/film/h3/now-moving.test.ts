@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chooseMoving, nowMoving, movingEnvOnly } from './now-moving';
+import { chooseMoving, nowMoving, movingEnvOnly, nextWaveHrefs } from './now-moving';
 import { homeFilm } from '../home-film';
 
 const r = (app: string, regions: number, since: string, mine = false, group = 'moving') => ({ app, group, regions: Array(regions).fill('x'), since, change: { mine } });
@@ -48,5 +48,22 @@ describe('now moving: only the env that is moving is drawn', () => {
 		const r = movingEnvOnly(st([col('dev', null), col('staging', null)], [[pl('dev', 'dev', 'deployed')], [pl('staging', 'staging', 'held')]]));
 		expect(r.stages.columns.map((c) => c.tier)).toEqual(['staging']);
 		expect(r.lone).toBe(true);
+	});
+});
+
+describe('nextWaveHrefs (r4: the next wave countdown sits on the tiles it starts)', () => {
+	const pl = (href: string, state: string) => ({ href, state }) as never;
+	const st = (cols: { tier: string; places: [string, string][] }[]) => ({
+		columns: cols.map((c, i) => ({ key: String(i), tier: c.tier, wave: i + 1, label: c.tier, multi: true })),
+		lanes: [{ app: 'a', cells: cols.map((c) => ({ places: c.places.map(([h, s]) => pl(h, s)) })) }],
+		rollup: { text: '', parts: [] }
+	}) as never;
+	it('returns the first all-waiting wave after one that started', () => {
+		const s = st([{ tier: 'prod', places: [['u1', 'deploying'], ['u2', 'checking']] }, { tier: 'prod', places: [['e1', 'notreached']] }, { tier: 'prod', places: [['a1', 'notreached']] }]);
+		expect([...nextWaveHrefs(s, 'prod')]).toEqual(['e1']);
+	});
+	it('nothing when no wave has started', () => {
+		const s = st([{ tier: 'prod', places: [['u1', 'notreached']] }, { tier: 'prod', places: [['e1', 'notreached']] }]);
+		expect(nextWaveHrefs(s, 'prod').size).toBe(0);
 	});
 });

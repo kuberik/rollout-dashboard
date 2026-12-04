@@ -18,11 +18,14 @@
 	import DeliveryPulse from './DeliveryPulse.svelte';
 	import EnvPulse from './EnvPulse.svelte';
 	import { collectJourney } from './journey';
+	import { nowMoving } from './now-moving';
 	import type { HomeFilm } from '../home-film';
 	import type { HomeState } from '$lib/components/new/data';
 	let { hs, F, opt }: { hs: HomeState; F: HomeFilm; opt: 'h3a' | 'h3b' | 'h3c' } = $props();
 	/* one fact once: the change the Journey draws is not also a row under Your changes */
 	const jKey = $derived(opt === 'h3b' ? (collectJourney(hs)?.key ?? null) : null);
+	/* h3a: the ONE pick the live canvas draws, derived once; its next wave sits on the tiles, so Up next drops that row (no pop after paint) */
+	const moving = $derived(opt === 'h3a' ? nowMoving(hs, F) : undefined);
 	const Fb = $derived(jKey ? { ...F, tracks: F.tracks.filter((t) => t.key !== jKey), counts: { ...F.counts, tracks: F.tracks.filter((t) => t.key !== jKey).length } } : F);
 </script>
 
@@ -32,8 +35,8 @@
 		<!-- r4 (AD r3: failures fell below the fold under a full-width live canvas): two fluid columns, each stacking on its own (no stretched cards):
 		     main = live canvas, Your changes; side = Fleet, Up next. Phone order: Spotlight, live canvas, Fleet, Your changes, Up next -->
 		<div class="h3-split h3-cols" data-layout="aside-fluid" data-layout-reason="the live canvas and your changes beside the Fleet and what happens next: different content, both fluid">
-			<div class="h3-main"><div class="o1"><NowMoving {hs} {F} /></div><div class="o3"><YourChanges {F} calmPrefix={!F.needs.length} /></div></div>
-			<aside class="h3-side" aria-label="Fleet and what happens next"><div class="o2"><FleetStates {hs} {F} /></div><div class="o4"><UpNext {hs} {F} /></div></aside>
+			<div class="h3-main"><div class="o1"><NowMoving {hs} {F} {moving} /></div><div class="o3"><YourChanges {F} calmPrefix={!F.needs.length} /></div></div>
+			<aside class="h3-side" aria-label="Fleet and what happens next"><div class="o2"><FleetStates {hs} {F} /></div><div class="o4"><UpNext {hs} {F} drawn={moving?.pick?.app ?? null} /></div></aside>
 		</div>
 	{:else if opt === 'h3b'}
 		<ChangeJourney {hs} {F} />

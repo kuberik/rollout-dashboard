@@ -21,22 +21,23 @@
 	import { schedulesLoading } from '../loading';
 	import Countdown from './Countdown.svelte';
 	import { collectUpNext, upcoming } from './up-next';
-	let { hs, F, cap = 4 }: { hs: HomeState; F: HomeFilm; cap?: number } = $props();
+	let { hs, F, cap = 4, drawn = null }: { hs: HomeState; F: HomeFilm; cap?: number; /** h3a r4: the app Now moving draws; its next wave is on the canvas tiles, so that row is not repeated here */ drawn?: string | null } = $props();
 	/* ONE 1 s tick: a countdown that reaches 0 drops its row, the rollup follows (never "in 0s" or "Now" lingering) */
 	let tick = $state(NOW.getTime());
 	$effect(() => { tick = NOW.getTime(); const id = setInterval(() => { tick = NOW.getTime(); }, 1000); return () => clearInterval(id); });
-	const all = $derived(collectUpNext(hs, F, 1000).rows);
+	const all = $derived(collectUpNext(hs, F, 1000).rows.filter((r) => !(drawn && r.kind === 'wave' && r.app === drawn)));
 	const live = $derived(upcoming(all, tick));
 	const U = $derived({ rows: live.slice(0, cap), more: Math.max(0, live.length - cap) });
 	/** a deploy window's icon: the one the Gates tab draws for a schedule gate (GateRecord gateMark: calendar), neutral ink */
 	const WindowMark = gateMark({ kind: 'schedule', clears: 'clock', pending: false } as never);
 	/* the schedules (windows) arrive after the fleet: until then no count, no "Nothing scheduled" */
 	const loading = $derived(schedulesLoading());
+	/* r4 density: the rollup counts only when rows are capped ("6 coming" over four rows); two rows need no "2 coming" */
 	const total = $derived(U.rows.length + U.more);
 </script>
 
 <Card icon={ClockOutline} title="Up next" padded={false} id="up-next">
-	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if loading}<SkeletonBar width="w-20" height="h-3" inline />{:else}{total ? `${total} coming` : 'Nothing scheduled'}{/if}</span>{/snippet}
+	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if loading}<SkeletonBar width="w-20" height="h-3" inline />{:else}{U.more ? `${total} coming` : ''}{/if}</span>{/snippet}
 	{#if U.rows.length}
 		<div class="un-box"><ul class="un-list m-0 list-none p-0" data-up-next>
 			{#each U.rows as r (r.key)}

@@ -62,9 +62,27 @@ export function movingEnvOnly(st: Stages): { stages: Stages; lone: boolean } {
 	if (ci < 0) ci = st.columns.length - 1;
 	const tier = st.columns[ci]?.tier;
 	const keep = st.columns.map((c, i) => (c.tier === tier ? i : -1)).filter((i) => i >= 0);
-	const columns = keep.map((i) => st.columns[i]);
+	/* r4 density: no "Wave N" labels on Home; the wave gap between tiles and the next wave's "Starts in" countdown say it (Progress keeps them) */
+	const columns = keep.map((i) => ({ ...st.columns[i], multi: false }));
 	const lanes = st.lanes.map((l) => ({ ...l, cells: keep.map((i) => l.cells[i]) }));
 	const places = lanes.flatMap((l) => l.cells.flatMap((c) => c?.places ?? []));
 	const lone = places.length === 1 && places[0].name === tier;
 	return { stages: { ...st, columns, lanes }, lone };
+}
+
+/**
+ * r4: the hrefs of the NEXT wave's waiting places in the drawn tier: the first wave column whose places are all not reached, after a column
+ * that has started. Their tiles carry Up next's "Next wave" countdown (one fact once; Up next drops that row on h3a).
+ */
+export function nextWaveHrefs(st: Stages, tier: string): Set<string> {
+	const cols = st.columns.map((c, i) => ({ c, i })).filter((x) => x.c.tier === tier);
+	const placesAt = (i: number) => st.lanes.flatMap((l) => l.cells[i]?.places ?? []);
+	let started = false;
+	for (const { i } of cols) {
+		const ps = placesAt(i);
+		if (!ps.length) continue;
+		if (ps.every((p) => p.state === 'notreached')) { if (started) return new Set(ps.map((p) => p.href)); continue; }
+		started = true;
+	}
+	return new Set();
 }

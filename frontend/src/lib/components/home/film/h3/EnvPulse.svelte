@@ -7,15 +7,15 @@
 	 * chart icon, and the product's own `charts/ActivityChart.svelte` fed 14 daily buckets (count, failed, rolledBack; today the last bar), so it
 	 * scales with the viewport exactly as /activity's does and draws failures / rollbacks as its own segments. New by design only the line under
 	 * the chart (the rollup already says "today"): per env an env Chip (the Up next rows' Chip + envTheme) and its count, with a failed mark when any failed.
-	 * No tiles, no connector, no canvas, no per-env bars. The rollup's N, the chips' sum and the chart's last bar are ONE number (`deploysToday`).
+	 * No tiles, no connector, no canvas, no per-env bars. The rollup's N and the chart's last bar are ONE number (`deploysToday`).
+	 * r4 density (Home at most h2b + 15 items): the per-env "Today" chip line is cut (8 items saying the rollup's number again, split) and the
+	 * axis keeps only its two ends ("14d ago" … "Now"); the bars and the avg line carry the shape.
 	 */
 	import { onMount } from 'svelte';
 	import Card from '$lib/components/Card.svelte';
-	import Chip from '$lib/components/Chip.svelte';
 	import ActivityChart from '$lib/components/charts/ActivityChart.svelte';
 	import { ChartOutline } from 'flowbite-svelte-icons';
-	import { envTheme } from '$lib/components/new/rollout-view';
-	import { envToday, deploysToday, dayBuckets } from './pulse';
+	import { deploysToday, dayBuckets } from './pulse';
 	import type { DeliveryStats } from '$lib/api/delivery-stats';
 	import { fetchDeliveryStats } from '$lib/api/delivery-stats';
 
@@ -24,23 +24,13 @@
 	onMount(async () => { if (stats === undefined) loaded = await fetchDeliveryStats(14); });
 	const S = $derived(stats !== undefined ? stats : loaded);
 	const buckets = $derived(S ? dayBuckets(S) : []);
-	const envs = $derived(S ? envToday(S) : []);
 </script>
 
 <Card icon={ChartOutline} title="Deploys" padded={false} id="env-pulse">
 	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-env-pulse-rollup>{S ? `${deploysToday(S).toLocaleString('en-US')} today` : ''}</span>{/snippet}
 	<div class="ep" data-env-pulse data-state={S === undefined ? 'loading' : S ? 'ready' : 'empty'}>
 		{#if S}
-			<ActivityChart {buckets} plotMax={140} yLabels={false} ariaLabel="Deploys, one bar per day for the last {buckets.length} days, today last" />
-			<div class="ep-line t-ui-sm" data-env-today aria-label="Today by environment (failures are the red caps on the bars)">
-				<span class="ep-today t-meta">Today</span>
-				{#each envs as t (t.env)}
-					<span class="ep-env" data-env-tile={t.env}>
-						<Chip role="env" theme={envTheme(t.env)} label={t.env} />
-						<span class="ep-count tabular-nums" data-env-count>{t.deploys.toLocaleString('en-US')}</span>
-					</span>
-				{/each}
-			</div>
+			<ActivityChart {buckets} plotMax={140} yLabels={false} tickCount={1} ariaLabel="Deploys, one bar per day for the last {buckets.length} days, today last" />
 		{:else if S === undefined}
 			<div class="ep-sk" aria-hidden="true"></div>
 		{:else}
@@ -51,10 +41,6 @@
 
 <style>
 	.ep { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-	.ep-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-	.ep-env { display: inline-flex; align-items: center; gap: 8px; }
-	.ep-today { color: var(--k-fg-muted); }
-	.ep-count { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); }
 	.ep-sk { height: 176px; background: var(--k-line-subtle); border-radius: 4px; opacity: 0.5; }
 	.ep-empty { display: flex; align-items: center; justify-content: center; margin: 0; min-height: 176px; }
 </style>

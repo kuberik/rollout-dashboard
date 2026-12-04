@@ -50,7 +50,8 @@
 		onBucketClick = undefined,
 		ariaLabel,
 		plotMax = 300,
-		yLabels = true
+		yLabels = true,
+		tickCount = undefined
 	}: {
 		buckets: ActivityBucket[];
 		previous?: DeployBucket[] | null;
@@ -65,6 +66,8 @@
 		plotMax?: number;
 		/** the gridline value labels; Home drops them (the avg line and the rollup carry the scale); /activity keeps them */
 		yLabels?: boolean;
+		/** ADDITIVE (Home h3c r4, density): how many "Nd ago" ticks before "Now"; Home passes 1 (the window's two ends), /activity keeps its width rule */
+		tickCount?: number;
 	} = $props();
 
 	let width = $state(0);
@@ -85,7 +88,7 @@
 	const slot = $derived(plotW / Math.max(1, buckets.length));
 	const barW = $derived(Math.max(2, Math.min(22, slot * 0.5)));
 	const avg = $derived(averageCount(buckets, observedFromMs));
-	const ticks = $derived(axisTicks(s0, s1, W < 640 ? 3 : buckets.length > 20 ? 6 : 4));
+	const ticks = $derived(axisTicks(s0, s1, tickCount ?? (W < 640 ? 3 : buckets.length > 20 ? 6 : 4)));
 	const xOfMs = (ms: number) => PAD_L + ((ms - s0) / (s1 - s0 || 1)) * plotW;
 
 	let hover = $state<number | null>(null);
