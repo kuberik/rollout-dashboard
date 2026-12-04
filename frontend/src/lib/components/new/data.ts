@@ -36,7 +36,7 @@
 import { whereWords } from './change/where-words';
 import { findRolloutByPath } from '$lib/rollout-identity';
 import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
-import { oldestFirst, newestFirst, earliest, isNotEarlier } from '$lib/instant';
+import { oldestFirst, newestFirst, earliest, isNotEarlier, instantMs } from '$lib/instant';
 import { availableReleases, releaseCandidates, noReleasesOf } from '$lib/releases/registry.svelte';
 import { catalogueOrder, newestOf, behindIn, catalogueBehind } from '$lib/releases/order';
 import { ledgerCustomOf } from './app/app-model';
@@ -1739,6 +1739,10 @@ export function stateVerb(row: TRow, state: HomeState = 'incident'): { facts: st
 }
 /** (ff) The rows of ONE place (a region or a non-prod environment): folded rows are unfolded so a region page lists that region only. */
 export function rowsOf(state: HomeState, tier: TierKey, label: string): TRow[] {
+	/* perf: asked once per (change x place) by `classified`; the answer is the place's, so one per scope */
+	return scoped(`rowsOf|${state}|${tier}|${label}`, () => rowsOfRaw(state, tier, label));
+}
+function rowsOfRaw(state: HomeState, tier: TierKey, label: string): TRow[] {
 	const out: TRow[] = [];
 	/* placeLabel prints a lone "prod" region as "production"; callers hold that DISPLAY label, so accept it for the raw region (else the row is lost and a failing place reads as a healthy rest place) */
 	const raw = tier === 'prod' && label === 'production' ? 'prod' : label;
@@ -1788,15 +1792,19 @@ export const releaseLineOf = (state: HomeState, app: string): ((build: string | 
 	const set = custom;
 	return (build) => !set.has(shortBuild(build) ?? build ?? '');
 };
+/** perf: what a change does NOT decide about an app's places (the place, its build and whether the build is on the release line), built once per app per scope; a change only adds `containsChange` */
+function placeBases(state: HomeState, app: string) {
+	return scoped(`pbase|${state}|${app}`, () => {
+		const onLine = releaseLineOf(state, app);
+		return placesOf(state, app).map((p) => ({
+			app, place: placeLabel({ tier: p.tier, regions: [p.label] }), tier: p.tier, build: buildName(app, p.version), state: p.state, href: p.href,
+			sha: shortRevisionOrNull(rawOf(p.href)?.status.history?.[0]?.version.revision) ?? p.version ?? '', onLine: onLine(p.version)
+		}));
+	});
+}
 function placesOfChangeRaw(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState): PlaceOfChange {
 	const { contained } = changeBuilds(c);
-	return c.apps.flatMap((app) => {
-		const onLine = releaseLineOf(state, app);
-		return placesOf(state, app).map((p) => {
-			const sha = shortRevisionOrNull(rawOf(p.href)?.status.history?.[0]?.version.revision) ?? p.version ?? '';
-			return { app, place: placeLabel({ tier: p.tier, regions: [p.label] }), tier: p.tier, build: buildName(app, p.version), state: p.state, href: p.href, containsChange: contained.includes(sha) && p.state !== 'failed' && onLine(p.version) };
-		});
-	});
+	return c.apps.flatMap((app) => placeBases(state, app).map((b) => ({ app, place: b.place, tier: b.tier, build: b.build, state: b.state, href: b.href, containsChange: contained.includes(b.sha) && b.state !== 'failed' && b.onLine })));
 }
 /** (hh) The PR's own commits (head commit with the PR's title and author) and, separately, the builds carrying the change. */
 export function changeCommits(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState = 'incident'): { commits: { sha: string; title: string; author: string | null }[]; builds: { app: string; build: string; places: string[] }[] } {
@@ -1812,21 +1820,32 @@ type HistoryOfChange = { app: string; place: string; build: string; at: string; 
 export function historyOfChange(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState = 'incident'): HistoryOfChange {
 	return scoped(`hoc|${state}|${c.repo}|${c.mergedAt}|${c.title}|${c.apps.join(',')}`, () => historyOfChangeRaw(c, state));
 }
+/** perf: an app's deploy history entries with what a change does not decide (the revision, the release line, the printed row), built once per app per scope */
+function historyBases(state: HomeState, app: string) {
+	return scoped(`hbase|${state}|${app}`, () => {
+		const onLine = releaseLineOf(state, app);
+		const out: { rev: string; onLine: boolean; ms: number | null; row: HistoryOfChange[number] }[] = [];
+		for (const e of homeModel(state).apps.find((x) => x.app === app)?.envs ?? []) {
+			const raw = rawOf(e.href);
+			if (!raw || e.state === 'not-deployed') continue;
+			const acts = deployActs(raw as never);
+			const place = placeLabel({ tier: tierOfEnv(e), regions: [e.label] });
+			(raw.status.history ?? []).forEach((h, i) => {
+				const k = acts[i]?.kind;
+				out.push({ rev: shortRevision(h.version.revision ?? h.version.tag ?? ''), ms: instantMs(h.timestamp), onLine: onLine(h.version.version ?? h.version.tag ?? h.version.revision), row: { app, place, build: shortBuild(h.version.version ?? h.version.tag ?? h.version.revision) ?? '', at: h.timestamp, idx: i, ...(h.id != null ? { id: h.id } : {}), kind: k === 'rollback' ? 'rollback' : k === 'redeploy' ? 'redeploy' : 'deploy', who: h.triggeredBy?.kind === 'User' && h.triggeredBy.name ? RD.pretty(h.triggeredBy.name) ?? 'Automatic' : 'Automatic', outcome: h.bakeStatus ?? 'Succeeded', href: e.href } });
+			});
+		}
+		return out;
+	});
+}
 function historyOfChangeRaw(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState): HistoryOfChange {
 	const { contained } = changeBuilds(c);
 	const out: HistoryOfChange = [];
-	for (const app of c.apps) { const onLine = releaseLineOf(state, app); for (const e of homeModel(state).apps.find((x) => x.app === app)?.envs ?? []) {
-		const raw = rawOf(e.href);
-		if (!raw || e.state === 'not-deployed') continue;
-		const acts = deployActs(raw as never);
-		(raw.status.history ?? []).forEach((h, i) => {
-			if (!contained.includes(shortRevision(h.version.revision ?? h.version.tag ?? ''))) return;
-			if (!onLine(h.version.version ?? h.version.tag ?? h.version.revision)) return; /* a Custom build never carried the change (releaseLineOf) */
-			const k = acts[i]?.kind;
-			out.push({ app, place: placeLabel({ tier: tierOfEnv(e), regions: [e.label] }), build: shortBuild(h.version.version ?? h.version.tag ?? h.version.revision) ?? '', at: h.timestamp, idx: i, ...(h.id != null ? { id: h.id } : {}), kind: k === 'rollback' ? 'rollback' : k === 'redeploy' ? 'redeploy' : 'deploy', who: h.triggeredBy?.kind === 'User' && h.triggeredBy.name ? RD.pretty(h.triggeredBy.name) ?? 'Automatic' : 'Automatic', outcome: h.bakeStatus ?? 'Succeeded', href: e.href });
-		});
-	} }
-	return out.sort((x, y) => oldestFirst(x.at, y.at));
+	/* a Custom build never carried the change (releaseLineOf) */
+	const ms = new Map<HistoryOfChange[number], number | null>();
+	for (const app of c.apps) for (const b of historyBases(state, app)) if (b.onLine && contained.includes(b.rev)) { const r = { ...b.row }; out.push(r); ms.set(r, b.ms); }
+	/* the instants are parsed once per entry (in historyBases), not once per comparison: same order as `oldestFirst` (earliest first, no instant last, stable) */
+	return out.sort((x, y) => { const a = ms.get(x)!, b = ms.get(y)!; return a === null || b === null ? (a === b ? 0 : a === null ? 1 : -1) : a - b; });
 }
 /** (jj) The cost of a failure: the newer builds a place holds behind it, with the PR each one carries and whether it is the viewer's. */
 export function heldBehind(row: Pick<RolloutRow, 'app' | 'href'>): { count: number; builds: { build: string; pr: number | null; title: string | null; author: string | null; mine: boolean }[]; includesViewer: boolean } {

@@ -21,6 +21,7 @@ import { rides, waitsOnMe, rideAction, ownTier, TIERS, type Ride } from './chang
 import { dedupeCommitOfPr } from './change-cards';
 import { rideTruth } from './change-truth';
 import { inScope, scoped } from './derivation-scope';
+import { sharedByState } from './shared-derived.svelte';
 import { rowAction, actionHref } from './rollout-view';
 import { attentionModel, type AttentionModel } from '$lib/view-models/attention';
 import { repoCardModel, rollupParts, type RepoCardModel, type RepoChange, type RollupPart } from '$lib/view-models/repo-card';
@@ -117,8 +118,10 @@ const plural = (n: number, w: string, many = w + 's') => `${n} ${n === 1 ? w : m
 
 /** every live change classified once, as the Changes page and Home both read it: the viewer's (mine) and the team's, with the lead failing change's key */
 export function classifyChanges(hs: HomeState): { mineP: PChange[]; teamP: PChange[]; leadKey: string | null } {
-	return inScope(() => scoped(`classify|${hs}`, () => classifyChangesRaw(hs)));
+	/* inside a $derived / effect every consumer reads ONE shared derived (shared-derived.svelte.ts); anywhere else it is computed here */
+	return classifyShared(hs);
 }
+const classifyShared = sharedByState((hs: HomeState) => inScope(() => scoped(`classify|${hs}`, () => classifyChangesRaw(hs))));
 function classifyChangesRaw(hs: HomeState): { mineP: PChange[]; teamP: PChange[]; leadKey: string | null } {
 	const C = changes(hs, { rolledBackLands: true });
 	const R = rollouts(hs);
@@ -160,8 +163,9 @@ export function attentionRollupParts(failing: number, recovered: number, toAppro
 	return attentionRollupOf(failing, recovered, toApprove ? { text: `${toApprove} to approve`, ink: 'held' as const } : null);
 }
 export function changesPage(hs: HomeState): ChangesPage {
-	return inScope(() => changesPageRaw(hs));
+	return pageShared(hs);
 }
+const pageShared = sharedByState((hs: HomeState) => inScope(() => changesPageRaw(hs)));
 function changesPageRaw(hs: HomeState): ChangesPage {
 	const { mineP, teamP, leadKey } = classifyChanges(hs);
 
