@@ -1332,3 +1332,12 @@ dialog[role='dialog'][aria-modal='true'] {
    before the title and the time). lib/components/new/identity/ChangeRow.svelte. */
 /* the first and last tracks are the row's 16px inset (8 + the 8 gap): a subgrid row's own padding would eat into its edge tracks */
 .change-rows { display: grid; grid-template-columns: 8px 20px minmax(0, 1fr) max-content 16px max-content max-content 8px; column-gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* ?marks=film (wavemark lane, AD round 3, coordinator ruling 2026-12-04): OPT-IN film-matched marks for Luka to compare, the default is unchanged.
+   The film (film-replica .mk-bad / .mk-dep) draws failed as the danger tint + the danger line + a "!" in danger ink, never the solid disc,
+   and deploying's disc with the dim active line. MarksFlag.svelte sets html[data-marks="film"]. Unlayered, so it wins over the utilities. */
+html[data-marks='film'] [data-sm-ring='failed'] { background-color: var(--k-danger-tint); --tw-ring-color: var(--k-danger-line); color: var(--k-danger-fg); }
+html[data-marks='film'] [data-sm-ring='deploying'] { --tw-ring-color: var(--k-active-line); }
+html[data-marks='film'] svg[data-wave-mark] circle[data-badge='failed'] { fill: var(--k-danger-tint); stroke: var(--k-danger-line); }
+html[data-marks='film'] svg[data-wave-mark] circle[data-badge='failed'] + g path { stroke: var(--k-danger-fg); }
+html[data-marks='film'] svg[data-wave-mark] circle[data-badge='deploying'] { stroke: var(--k-active-line); }
+html[data-marks='film'] .sm-pm-active .sm-pm-disc { stroke: var(--k-active-line); }

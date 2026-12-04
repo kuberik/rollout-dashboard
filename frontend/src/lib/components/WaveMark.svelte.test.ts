@@ -12,17 +12,17 @@ describe('WaveMark: a recovered place is the failed disc with its fill taken out
 		const svg = ring(true);
 		expect(svg.getAttribute('data-kinds')).toBe('recovered');
 		const c = svg.querySelector('circle[stroke-width="1.5"]')!;
-		expect([c.getAttribute('fill'), c.getAttribute('stroke'), c.getAttribute('r')]).toEqual(['none', 'var(--k-danger-solid)', '7.25']);
+		expect([c.getAttribute('fill'), c.getAttribute('stroke'), c.getAttribute('r')]).toEqual(['none', 'var(--k-danger-solid)', '2.25']);
 		expect(svg.querySelector('path[fill]:not([fill="none"])')).toBeNull();
-		// it keeps StatusMark's "!" in danger ink (it WAS a failure): one recovered mark on Activity and Newer builds
-		expect(svg.querySelector('path[data-bang]')?.getAttribute('stroke')).toBe('var(--k-danger-solid)');
+		// Luka 2026-12-04 13:27: no glyph inside the mark, so no "!" (the small ring is the whole mark)
+		expect(svg.querySelector('path[data-bang]')).toBeNull();
 	});
 	it('a failing place is still the solid disc', () => {
 		const svg = ring(false);
 		expect(svg.getAttribute('data-kinds')).toBe('failed');
-		// failed = the solid danger disc (badge circle) carrying a white "!" glyph
-		expect(svg.querySelector('circle[data-badge="failed"][fill="var(--k-danger-solid)"]')).not.toBeNull();
-		expect(svg.querySelector('path[stroke="#fff"], path[fill="#fff"]')).not.toBeNull();
+		// failed = the small solid danger dot, no glyph (Luka 2026-12-04 13:27: no icons in env pills)
+		expect(svg.querySelector('path[data-badge="failed"][fill="var(--k-danger-solid)"]')).not.toBeNull();
+		expect(svg.querySelector('path[stroke="#fff"], path[fill="#fff"]')).toBeNull();
 		expect(svg.querySelector('circle[stroke-width="1.5"]')).toBeNull();
 	});
 	it('in a pie the ring is clipped to its slice', () => {
@@ -51,9 +51,9 @@ describe('WaveMark', () => {
 		expect(svg.querySelector('line, polyline, text')).toBeNull();
 	});
 	it('only checking breathes and only deploying sweeps', () => {
-		expect(draw(['done']).querySelector('.wm-halo, .wm-sweep')).toBeNull();
-		expect(draw(['checking']).querySelector('.wm-halo')).not.toBeNull();
-		expect(draw(['deploying']).querySelector('.wm-arc')).not.toBeNull(); // a lone deploying place is the 16px badge with a turning arc
+		expect(draw(['done']).querySelector('.wm-breathe, .wm-sweep')).toBeNull();
+		expect(draw(['checking']).querySelector('.wm-breathe')).not.toBeNull(); // checking breathes inside its dot
+		expect(draw(['deploying']).querySelector('.wm-sweep')).not.toBeNull(); // a lone deploying place is the small dot with its sweep
 		expect(draw(['done', 'deploying']).querySelector('.wm-sweep')).not.toBeNull();
 		expect(draw(['done', 'deploying']).querySelectorAll('.wm-sweep')).toHaveLength(1);
 	});
