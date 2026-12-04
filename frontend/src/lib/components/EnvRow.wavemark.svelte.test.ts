@@ -56,7 +56,7 @@ describe('?opt=wavemark: one mark per node plus a true count', () => {
 });
 
 describe('?opt=wavemark: an approval reads with the approval mark, in one-site and many-site nodes alike', () => {
-	it('draws StatusMark\'s approval glyph, never the rule-hold pause bars, and counts approvals', () => {
+	it('draws the small held dot (no glyph in a pill, Luka 2026-12-04 13:27), is tagged an approval, and counts approvals', () => {
 		at('wavemark');
 		const ask = (key: string, sites: ReturnType<typeof mk>[]) => ({ key, label: key, word: 'Waiting', sites });
 		const a = { ...mk('st', null, 'held'), state: 'approval' } as unknown as ReturnType<typeof mk>;
@@ -65,7 +65,7 @@ describe('?opt=wavemark: an approval reads with the approval mark, in one-site a
 		const { container } = render(EnvRow, { cells: [ask('staging', [a]), ask('prod', [b, c])], variant: 'film' });
 		for (const t of ['staging', 'prod']) {
 			expect(box(container, t).querySelector('[data-stage-state="approval"]')).not.toBeNull();
-			expect(box(container, t).querySelector('[data-paused], [data-held]')).toBeNull();
+			expect(box(container, t).querySelector('[data-wave-mark] path[stroke]')).toBeNull();
 		}
 		expect(box(container, 'prod').querySelector('[data-env-word-slot] [data-env-phrase]')?.textContent).toBe('Waiting1 of 2');
 	});

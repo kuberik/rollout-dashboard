@@ -33,7 +33,7 @@ describe('the picker row agrees with the strip dot', () => {
 
 describe('the viewer\'s approval carries a ring and nothing else changes', () => {
 	// the viewer's ring REPLACES the badge's 1px line: same circle, 1.5px at r 7.25 (single-slice badge), same 16px slot
-	const ringOf = (c: HTMLElement) => c.querySelector('[data-wave-mark] circle[data-held][stroke-width="1.5"]');
+	const ringOf = (c: HTMLElement) => c.querySelector('[data-wave-mark] circle[data-yours]');
 	const disc = (c: HTMLElement) => [...c.querySelectorAll('[data-wave-mark] path')].map((e) => `${e.getAttribute('d')}|${e.getAttribute('fill')}`);
 	it('approval-yours is the approval orange plus a ring, the same slot, the same disc', () => {
 		const other = render(WaveMark, { props: { mark: waveMark([{ state: 'approval' }]) } }).container;

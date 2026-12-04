@@ -10,12 +10,11 @@
 	 *
 	 *   wavemark  the most urgent site's own mark (severity.ts order); `count` adds "Held 1 of 3" after it (EnvRow puts it after its word instead)
 	 *   wavedots  one mark per site, topology order, at most 5 (the most urgent are kept), then "+N"
-	 *   wavebar   one 40x6 bar, a segment per site in topology order; the same width at 2 sites or 12
+	 *   wavebar   one 40x4 bar, a segment per site in topology order; the same width at 2 sites or 12
 	 *
 	 * Callers pass the sites in topology order (wave, leader, name), never by state, so a state change repaints and moves nothing.
 	 */
 	import WaveMark from '$lib/components/WaveMark.svelte';
-	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { waveMark, nodeMark, siteDots, kindOf, type MarkKind, type MarkSiteState, type WaveOpt } from '$lib/view-models/wave-mark';
 	import { TONE } from '$lib/view-models/state-tone';
 
@@ -34,7 +33,7 @@
 
 {#if opt === 'wavemark' && nm}
 	<span class="nm" data-node-mark="wavemark">
-		<span class="nm-site" class:nm-here={sites.some((x) => x.here) && nm.kind !== 'recovered'} data-stage-row={stageRow ? `${stageRow}|node` : undefined} data-stage-state={nm.approval ? 'approval' : nm.kind}>{#if nm.approval}<StatusMark state="approval" yours={nm.yours} label={nm.mark.label} />{:else}<WaveMark mark={nm.mark} />{/if}</span>
+		<span class="nm-site" class:nm-here={sites.some((x) => x.here) && nm.kind !== 'recovered'} data-stage-row={stageRow ? `${stageRow}|node` : undefined} data-stage-state={nm.approval ? 'approval' : nm.kind}><WaveMark mark={nm.mark} /></span>
 		{#if count && nm.countText}<span class="nm-count t-card-rollup tabular-nums text-fg-subtle" data-node-count>{nm.noun.charAt(0).toUpperCase() + nm.noun.slice(1)} {nm.countText}</span>{/if}
 	</span>
 {:else if opt === 'wavedots'}
@@ -58,11 +57,12 @@
 	.nm--dots {
 		gap: 2px;
 	}
-	/* AD r1: healthy is the film's small dot in every box (EnvRow--film shrinks it only in all-healthy boxes), so one state has one size */
-	.nm--dots :global(svg[data-kinds='done'] path) {
-		transform-box: view-box;
-		transform-origin: 8px 8px;
-		transform: scale(0.6);
+	/* Luka 2026-12-04 13:27: every state is the same small 6px dot; per-site dots sit 3px apart (a 10px pitch), not in 16px slots */
+	.nm--dots .nm-site {
+		width: 10px;
+	}
+	.nm--dots .nm-site :global(svg) {
+		margin: 0 -3px;
 	}
 	/* AD r1: a new wave opens a wider gap, so the bar and the dots keep the wave structure the default strip showed */
 	.nm--dots .nm-wave {
@@ -86,11 +86,11 @@
 	.nm-more {
 		margin-left: 4px;
 	}
-	/* one object: 40x6, the tag's 4px radius, 1px gaps; segments share the width, so the bar never grows with the site count */
+	/* one object: 40x4 (Luka 13:27: "a thin bar"), the tag's 4px radius, 1px gaps; segments share the width, so the bar never grows with the site count */
 	.nm-bar {
 		display: inline-flex;
 		width: 40px;
-		height: 6px;
+		height: 4px;
 		gap: 1px;
 		overflow: hidden;
 		border-radius: 4px;

@@ -520,11 +520,7 @@
 	/* exp/overview-film-deps r3 (landing thread 2026-11-29): healthy is the film's small green dot (film5.js mark 'dot': r 3 in the
 	   16px slot, fill --f-ok = --k-success-solid), not WaveMark's 10px disc. Only on a box whose every mark is done (dev, staging
 	   "Deployed"); a box that is still moving (prod Deploying beside a done wave) keeps its marks as they are (R3-AD1-1). */
-	.env-row--film :global(.env-box:not(:has(svg[data-wave-mark]:not([data-kinds='done']))) svg[data-kinds='done'] path) {
-		transform-box: view-box;
-		transform-origin: 8px 8px;
-		transform: scale(0.6);
-	}
+	/* (Luka 2026-12-04 13:27) every WaveMark state is now the 7px dot, so the all-healthy shrink is gone */
 	.env-row--film .env-box--current .env-name {
 		color: var(--k-fg);
 	}
