@@ -12,7 +12,7 @@ describe('WaveMark: a recovered place is the failed disc with its fill taken out
 		const svg = ring(true);
 		expect(svg.getAttribute('data-kinds')).toBe('recovered');
 		const c = svg.querySelector('circle[stroke-width="1.5"]')!;
-		expect([c.getAttribute('fill'), c.getAttribute('stroke'), c.getAttribute('r')]).toEqual(['none', 'var(--k-danger-solid)', '4.25']);
+		expect([c.getAttribute('fill'), c.getAttribute('stroke'), c.getAttribute('r')]).toEqual(['none', 'var(--k-danger-solid)', '7.25']);
 		expect(svg.querySelector('path[fill]')).toBeNull();
 	});
 	it('a failing place is still the solid disc', () => {
