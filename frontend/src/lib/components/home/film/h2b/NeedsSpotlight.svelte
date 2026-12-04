@@ -34,7 +34,7 @@
 				<AppGlyph name={lead.app} size={32} />
 				<a href={lead.href} class="tap-link sp-name">{lead.app}</a>
 				{#if lead.build}<span class="sp-build" data-need-build>{lead.build}</span>{/if}
-				{#if lead.title || lead.cause}<span class="sp-slash" aria-hidden="true">/</span><span class="sp-change">{#if lead.ref}<span class="sp-mono">{lead.ref}</span> {/if}{lead.cause ?? lead.title}</span>{/if}
+				{#if lead.title || lead.cause}<span class="sp-slash" aria-hidden="true">/</span><span class="sp-change">{#if lead.ref}<span class="sp-mono">{lead.ref}</span>{' '}{/if}{lead.cause ?? lead.title}</span>{/if}
 				{#if lead.person}<span class="sp-who">{lead.person}</span>{/if}
 				<span class="sp-act">
 					{#if lead.approve}<ApproveButton target={lead.approve} fallbackHref={lead.href} class="btn btn-primary btn-sm max-sm:min-h-11" />
