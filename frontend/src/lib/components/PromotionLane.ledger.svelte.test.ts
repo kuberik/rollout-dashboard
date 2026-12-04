@@ -40,4 +40,17 @@ describe('PromotionLane `ledger` (app page film r5)', () => {
 		expect(container.querySelectorAll('[data-env-tally]').length).toBe(0);
 		expect(container.querySelector('[data-tier="prod"]')!.querySelectorAll('[data-stage-row]').length).toBeGreaterThan(0);
 	});
+	it('an approval draws the ledger\'s person glyph (StatusMark approval), never a disc (Luka 2026-12-04: one drawing everywhere)', () => {
+		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger } as never });
+		const fam = container.querySelector('[data-tier="prod"] [data-env-tally="approval"]')!;
+		expect(fam.querySelector('[data-approval-glyph]')).not.toBeNull();
+		expect(fam.querySelector('.sm-ask')).not.toBeNull();
+		expect(fam.querySelector('svg[data-wave-mark]')).toBeNull();
+		/* yours: the same glyph with the viewer's ring, still no disc */
+		const mine = (n: { env: string }) => (n.env === 'prod-ap-southeast-2' ? { word: 'Waiting', mark: 'approval-yours' as const, recovered: false } : ledger(n));
+		const r2 = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger: mine } as never });
+		const fam2 = r2.container.querySelector('[data-tier="prod"] [data-env-tally="approval-yours"]')!;
+		expect(fam2.querySelector('.sm-ask-yours')).not.toBeNull();
+		expect(fam2.querySelector('svg[data-wave-mark]')).toBeNull();
+	});
 });

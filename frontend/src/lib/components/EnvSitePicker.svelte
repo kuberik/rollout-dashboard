@@ -14,8 +14,11 @@
 	 */
 	import type { EnvSite } from './EnvRow.svelte';
 	import SiteMark from './SiteMark.svelte';
+	import StatusMark from './StatusMark.svelte';
 
-	let { sites, title, sub, anchor, open = $bindable(false), id }: { sites: EnvSite[]; title: string; sub: string; anchor: HTMLElement | undefined; open?: boolean; id: string } = $props();
+	/** `personApproval` (app page ?opt=film, Luka 2026-12-04: a waiting approval is ONE drawing everywhere): an approval row draws the
+	 *  ledger's person glyph (StatusMark `approval`) instead of the strip's disc. Set by EnvRow on a `tally` box only. */
+	let { sites, title, sub, anchor, open = $bindable(false), id, personApproval = false }: { sites: EnvSite[]; title: string; sub: string; anchor: HTMLElement | undefined; open?: boolean; id: string; personApproval?: boolean } = $props();
 
 	let panel: HTMLElement | undefined = $state();
 	const waves = $derived([...new Set(sites.map((s) => s.wave ?? 0))]);
@@ -81,7 +84,7 @@
 			{#if multiWave}<div class="sp-wave t-meta text-fg-subtle">Wave {w}</div>{/if}
 			{#each sites.filter((s) => (s.wave ?? 0) === w) as s (s.key)}
 				<a href={s.href} class="sp-row" class:sp-row--here={s.here} aria-current={s.here ? 'location' : undefined} onclick={() => close()} data-site-row={s.key}>
-					<span class="sp-mk"><SiteMark state={s.state} recovered={s.recovered} /></span>
+					<span class="sp-mk">{#if personApproval && (s.state === 'approval' || s.state === 'approval-yours')}<span class="flex" data-approval-glyph><StatusMark state="approval" yours={s.state === 'approval-yours'} tone={s.state === 'approval' ? 'neutral' : undefined} /></span>{:else}<SiteMark state={s.state} recovered={s.recovered} />{/if}</span>
 					<span class="sp-name t-ui-sm text-fg">{s.name}{#if s.here}<span class="t-meta ml-2 text-fg-muted">This rollout</span>{/if}</span>
 					{#if s.build}<span class="sp-build t-code-sm text-fg-subtle">{s.build}</span>{/if}
 					<span class="sp-state t-meta"><span class={s.wordInk ?? 'text-fg-muted'}>{s.word}</span>{#if s.detail}<span class="text-fg-muted">{" · " + s.detail}</span>{/if}</span>

@@ -37,7 +37,7 @@ describe('AppBuilds ledger (film round 3)', () => {
 		expect(rows[1].classList.contains('empty')).toBe(true);
 		expect(rows[1].querySelector('.s-ttl')).not.toBeNull(); // hidden by CSS at every width (.stop.empty:not(.newest) .s-ttl)
 		expect(container.querySelector('[data-failing-part]')).toBeNull();
-		expect(container.querySelector('[data-builds-rollup]')?.textContent).toBe('0 of 0 places on the newest build');
+		expect(container.querySelector('[data-builds-rollup]')?.textContent).toBe('0 of 0 on the newest'); // r6: the phone's words at every width (text budget)
 		await fireEvent.click(rows[1]);
 		expect(container.querySelector('.disc')?.textContent).toContain('#108 Show saved cards first');
 	});
