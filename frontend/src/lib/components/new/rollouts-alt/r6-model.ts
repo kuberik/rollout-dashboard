@@ -184,18 +184,58 @@ export function markOf(i: DirItem): WaveMark {
 	return waveMark([{ state, recovered: i.recovered }]);
 }
 
-/** C (where): the app's places in the row's tier as one mark per wave (a tier without waves: one dot), and "k of N" when the tier has more than one place.
- *  k = places the newest build has reached (not behind, not unaffected). Pure over the app's lane, so it is testable without the DOM. */
+/** C (where): the app's places (regions) in the row's tier as ONE state dot + "k of N regions". The dot is the tier's worst / most active place (never a split pie,
+ *  Luka 2026-12-04); k = places the newest build has reached (not behind, not unaffected); `title` names every state ("2 of 3 prod regions deployed · 1 checking"). */
 const NODE_SITE: Record<string, MarkSiteState> = { failed: 'failed', stuck: 'stuck', deploying: 'deploying', checking: 'checking', paused: 'paused', held: 'held', behind: 'notreached', newest: 'done', none: 'notaffected' };
-export type Where = { marks: WaveMark[]; k: number; n: number };
-export function placesOf(lane: { byTier: Partial<Record<string, { state: string; card: { wave?: number | null } }[]>> } | null, tier: string): Where | null {
+/** worst first: what the dot shows when the places disagree */
+const WORST: string[] = ['failed', 'stuck', 'held', 'paused', 'checking', 'deploying', 'newest', 'behind', 'none'];
+const NOUN_OF: Record<string, string> = { failed: 'failing', stuck: 'stuck', held: 'held', paused: 'paused', checking: 'checking', deploying: 'deploying', newest: 'deployed', behind: 'behind', none: 'not affected' };
+export type Where = { mark: WaveMark; k: number; n: number; title: string };
+export function placesOf(lane: { byTier: Partial<Record<string, { state: string; card?: { wave?: number | null } }[]>> } | null, tier: string): Where | null {
 	const ns = lane?.byTier[tier] ?? [];
 	if (ns.length < 2) return null; /* one place: B's dot already says it, the cell stays empty so D keeps its x */
-	const waves = new Map<number, MarkSiteState[]>();
-	for (const n of [...ns].sort((a, b) => (a.card.wave ?? 1) - (b.card.wave ?? 1))) {
-		const w = n.card.wave ?? 1;
-		(waves.get(w) ?? waves.set(w, []).get(w)!).push(NODE_SITE[n.state] ?? 'done');
-	}
-	const marks = [...waves.entries()].map(([w, ss]) => waveMark(ss.map((state) => ({ state })), waves.size > 1 ? `Wave ${w}` : tier));
-	return { marks, k: ns.filter((n) => n.state !== 'behind' && n.state !== 'none').length, n: ns.length };
+	const counts = new Map<string, number>();
+	for (const n of ns) counts.set(n.state, (counts.get(n.state) ?? 0) + 1);
+	const worst = WORST.find((s) => counts.has(s)) ?? 'newest';
+	const k = ns.filter((n) => n.state !== 'behind' && n.state !== 'none').length;
+	const rest = WORST.filter((s) => counts.has(s) && s !== 'newest').map((s) => `${counts.get(s)} ${NOUN_OF[s]}`);
+	const title = `${counts.get('newest') ?? 0} of ${ns.length} ${tier} regions deployed` + (rest.length ? ' · ' + rest.join(' · ') : '');
+	return { mark: waveMark([{ state: NODE_SITE[worst] ?? 'done' }], tier), k, n: ns.length, title };
+}
+
+/** VIRTUAL LIST (Luka 18:20 "load every rollout"): the list is a flat run of items of fixed heights (group dividers 32, rows 44 / 56 on a phone); only the
+ *  window the viewer can see plus an overscan is in the DOM, the rest is two spacers. Pure: `offsets` is the prefix sum of the heights (length n + 1). */
+export const GROUP_H = 32;
+export type ListItem = { kind: 'group'; group: GroupId; at: number } | { kind: 'row'; item: DirItem; at: number };
+/** the rows with a divider before each group's first row (grouped) or just the rows, each with its index in `rows` */
+export function listItems(rows: readonly DirItem[], groupOf: ((i: DirItem) => GroupId) | null): ListItem[] {
+	const out: ListItem[] = [];
+	let prev: GroupId | null = null;
+	rows.forEach((item, at) => {
+		const g = groupOf ? groupOf(item) : null;
+		if (g && g !== prev) out.push({ kind: 'group', group: g, at });
+		prev = g;
+		out.push({ kind: 'row', item, at });
+	});
+	return out;
+}
+export function offsetsOf(items: readonly ListItem[], rowH: number): Float64Array {
+	const o = new Float64Array(items.length + 1);
+	for (let i = 0; i < items.length; i++) o[i + 1] = o[i]! + (items[i]!.kind === 'group' ? GROUP_H : rowH);
+	return o;
+}
+/** the items [from, to) to render for a viewport of `view` px starting `top` px into the list, `overscan` px extra each side */
+export function virtualRange(offsets: ArrayLike<number>, top: number, view: number, overscan = 240): { from: number; to: number } {
+	const n = offsets.length - 1;
+	if (n <= 0) return { from: 0, to: 0 };
+	const lo = Math.max(0, top - overscan);
+	const hi = Math.min(offsets[n]!, top + view + overscan);
+	if (hi <= lo) return { from: Math.min(n, lo >= offsets[n]! ? n : 0), to: lo >= offsets[n]! ? n : 0 };
+	/* first item whose bottom is past lo; first item whose top is at or past hi */
+	let a = 0, b = n;
+	while (a < b) { const m = (a + b) >> 1; if (offsets[m + 1]! <= lo) a = m + 1; else b = m; }
+	const from = a;
+	a = from; b = n;
+	while (a < b) { const m = (a + b) >> 1; if (offsets[m]! < hi) a = m + 1; else b = m; }
+	return { from, to: a };
 }

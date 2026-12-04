@@ -11,11 +11,13 @@
 	 *   < 1024   the list alone; a row tap opens the preview as a sheet (R6Sheet: bottom < 640, right 640-1023), never a silent navigation.
 	 * NEW BY DESIGN: R6Row (a finder row: no existing row is one line of mark, name, tag, age) and R6Preview (no existing card shows one rollout
 	 * beside a list). Reuses Card, QueryBar (RolloutFilters), StatusMark/FilmMark, Chip env tag, StopTrack, AppGlyph, nav-link, .btn.
-	 * Scale: the list shows 50 then "Show N more" in place; the preview is one object of constant size.
+	 * Scale: EVERY rollout is in the list (Luka 18:20): a virtual list, only the window the viewer sees plus an overscan is in the DOM (fixed heights: rows
+	 * 44 / 56 phone, group dividers 32), the scroller is <main> from sm up and the window below (frontend/src/lib/CLAUDE.md scroll model), never an inner
+	 * scrollbar. The preview is one object of constant size. Views and sort sit on one line under the bar: chips with a leading mark + a sort menu.
 	 */
-	import { untrack, type Snippet } from 'svelte';
+	import { untrack, tick, type Snippet } from 'svelte';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
-	import { ListOutline } from 'flowbite-svelte-icons';
+	import { ListOutline, UserOutline, UserCircleOutline, SortOutline, CheckOutline, ChevronDownOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -33,7 +35,7 @@
 	import { waveMark } from '$lib/view-models/wave-mark';
 	import { apps } from '../data';
 	import { laneOf } from '../Footprint.svelte';
-	import { r6Base, r6Filter, CAP, selectedKey, moveSel, viewQuery, parseR6, r6Params, r6Text, placesOf, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId } from './r6-model';
+	import { r6Base, r6Filter, selectedKey, listItems, offsetsOf, virtualRange, type ListItem, moveSel, viewQuery, parseR6, r6Params, r6Text, placesOf, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId } from './r6-model';
 	import type { PageProps } from '../pages';
 
 	let { state: hs, header }: PageProps & { header?: Snippet } = $props();
@@ -67,7 +69,6 @@
 	});
 
 	/* derive once: the fleet half follows the state (and the clock by the minute, for the ages), a keystroke only re-filters */
-	let limit = $state(CAP);
 	const minute = $derived(Math.floor(nowMs / 60000));
 	/* derive once, then at most once a second: the fleet half (1,000+ items, ~150 ms) is built at once on the first data, then follows the live
 	   source's DATA (its arrays) or the minute on a 1 s trailing beat, never on every update or clock tick; a keystroke only re-filters (stress: the
@@ -96,7 +97,7 @@
 		else fList = next;
 		return () => clearTimeout(listTimer);
 	});
-	const M = $derived(r6Filter(B, fList, limit, sel));
+	const M = $derived(r6Filter(B, fList, Infinity, sel));
 	const key = $derived(selectedKey(M.rows, sel, B.asks));
 	const cur = $derived(M.rows.find((r) => r.key === key) ?? null);
 	const filtered = $derived(M.matched !== M.D.total);
@@ -133,6 +134,7 @@
 		if (!k) return;
 		e.preventDefault(); e.stopPropagation();
 		select(k);
+		reveal(k);
 	}
 	function onkey(e: KeyboardEvent) {
 		if (!split || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
@@ -143,21 +145,94 @@
 			if (!k) return;
 			e.preventDefault();
 			select(k);
-			requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-r6-row][data-key="${CSS.escape(k)}"] a`)?.focus({ preventScroll: false }));
+			reveal(k);
+			void tick().then(() => document.querySelector<HTMLElement>(`[data-r6-row][data-key="${CSS.escape(k)}"] a`)?.focus({ preventScroll: true }));
 		} else if (e.key === 'Enter' && cur && (t === document.body || t?.closest('[data-r6-list]'))) {
 			e.preventDefault();
 			void goto(cur!.href);
 		}
 	}
 	const HINTS: Record<string, string> = { state: 'In flight, Waiting, Held, At rest', sort: 'State, Recent, Name, Env' };
-	const pick = (id: ViewId) => { write(viewQuery(id, f), null); limit = CAP; };
+	const pick = (id: ViewId) => write(viewQuery(id, f), null);
 	const sortNow = $derived(sortOf(f));
 	const setSort = (id: SortId) => write(withSort(f, id), sel);
 	const SORT_LABEL: Record<SortId, string> = { state: 'State', recent: 'Recent', name: 'Name', env: 'Env' };
 	/* the bar's counts treat the sort token as matching every row (it orders, it never filters) */
 	const barDefs = $derived(M.defs.map((d) => (d.key === 'sort' ? { ...d, of: () => sortNow } : d)));
 	const GROUP = new Map(GROUPS.map((g) => [g.id, g]));
-	const grp = (it: Parameters<typeof groupOf>[0]) => (M.grouped ? groupOf(it, B.asks) : null);
+	const grp = (it: Parameters<typeof groupOf>[0]) => (M.grouped ? (B.group.get(it) ?? groupOf(it, B.asks)) : null);
+
+	/* the virtual list: a flat run of items (dividers and rows) of fixed heights; the range follows the scroller */
+	let phone = $state(false);
+	$effect(() => {
+		const mq = matchMedia('(min-width: 640px)');
+		const on = () => (phone = !mq.matches);
+		on();
+		mq.addEventListener('change', on);
+		return () => mq.removeEventListener('change', on);
+	});
+	const rowH = $derived(phone ? 56 : 44);
+	const items = $derived(listItems(M.rows, M.grouped ? (i) => grp(i)! : null));
+	const offsets = $derived(offsetsOf(items, rowH));
+	let listEl = $state<HTMLElement | null>(null);
+	let range = $state({ from: 0, to: 40 });
+	const OVERSCAN = 400;
+	/* the scroller: the nearest scrolling ancestor (<main> from sm up), else the window (phone) */
+	function scrollerOf(el: HTMLElement): HTMLElement | null {
+		for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if (o === 'auto' || o === 'scroll') return p; }
+		return null;
+	}
+	function geometry() {
+		const sc = listEl ? scrollerOf(listEl) : null;
+		const top = sc ? sc.getBoundingClientRect().top : 0;
+		const view = sc ? sc.clientHeight : innerHeight;
+		const rel = top - listEl!.getBoundingClientRect().top; /* list px at the scroller's top edge */
+		return { sc, view, rel };
+	}
+	function update() {
+		if (!listEl) return;
+		const { view, rel } = geometry();
+		const r = virtualRange(offsets, rel, view, OVERSCAN);
+		if (r.from !== range.from || r.to !== range.to) range = r;
+	}
+	let raf = 0;
+	const onscroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
+	$effect(() => {
+		if (!listEl) return;
+		const sc = scrollerOf(listEl);
+		const tgt: HTMLElement | Window = sc ?? window;
+		tgt.addEventListener('scroll', onscroll, { passive: true });
+		window.addEventListener('resize', onscroll);
+		return () => { tgt.removeEventListener('scroll', onscroll); window.removeEventListener('resize', onscroll); };
+	});
+	$effect(() => { void offsets; void listEl; untrack(update); });
+	const slice = $derived(items.slice(range.from, range.to));
+	const topPad = $derived(offsets[Math.min(range.from, items.length)] ?? 0);
+	const botPad = $derived((offsets[items.length] ?? 0) - (offsets[Math.min(range.to, items.length)] ?? 0));
+	/* an arrow press scrolls the selected row into view (a row outside the window is not in the DOM, so scroll by arithmetic, then render it now) */
+	function reveal(k: string) {
+		if (!listEl) return;
+		const i = items.findIndex((x) => x.kind === 'row' && x.item.key === k);
+		if (i < 0) return;
+		const { sc, view, rel } = geometry();
+		const padT = sc ? 8 : 64, padB = sc ? 8 : 72;
+		const t = offsets[i]!, b = offsets[i + 1]!;
+		/* a divider right above the row stays with it */
+		const tt = items[i - 1]?.kind === 'group' ? offsets[i - 1]! : t;
+		const dy = tt < rel + padT ? tt - rel - padT : b > rel + view - padB ? b - (rel + view - padB) : 0;
+		if (!dy) return;
+		if (sc) sc.scrollTop += dy; else window.scrollBy({ top: dy, behavior: 'instant' });
+		update();
+	}
+	const itemKey = (x: ListItem) => (x.kind === 'group' ? `g:${x.group}` : x.item.key);
+	let sortOpen = $state(false);
+	$effect(() => {
+		if (!sortOpen) return;
+		const away = (e: Event) => { if (!(e.target as HTMLElement | null)?.closest('[data-r6-sort]')) sortOpen = false; };
+		const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { sortOpen = false; document.querySelector<HTMLElement>('[data-sort-btn]')?.focus(); } };
+		document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+		return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+	});
 </script>
 
 <svelte:window onkeydown={onkey} onkeydowncapture={barkey} />
@@ -170,10 +245,13 @@
 		<div class="qbw mb-4"><QueryBar rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n, null)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
 		<div class="vr"><div class="vw" role="tablist" aria-label="Saved views" data-r6-views>
 			{#each M.views as v (v.id)}
-				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>{v.label}<span class="vn">{v.count.toLocaleString('en-US')}</span></button>
+				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>
+					{#if v.id === 'needs'}<UserCircleOutline class="vi" size="sm" aria-hidden="true" />{:else if v.id === 'mine'}<UserOutline class="vi" size="sm" aria-hidden="true" />{:else if v.id === 'failing'}<span class="vd"><WaveMark mark={waveMark([{ state: 'failed' }])} /></span>{:else if v.id === 'held'}<span class="vd"><WaveMark mark={waveMark([{ state: 'held' }])} /></span>{/if}{v.label}<span class="vn">{v.count.toLocaleString('en-US')}</span></button>
 			{/each}
 		</div>
-		<div class="sw" role="group" aria-label="Sort" data-r6-sort><span class="sl">Sort</span>{#each SORTS as id (id)}<button type="button" class="vt" aria-pressed={sortNow === id} data-sort={id} onclick={() => setSort(id)}>{SORT_LABEL[id]}</button>{/each}</div></div>
+		<div class="sw" data-r6-sort><button type="button" class="vt vs" aria-haspopup="menu" aria-expanded={sortOpen} data-sort-btn title="Sort" onclick={() => (sortOpen = !sortOpen)}><SortOutline class="vi" size="sm" aria-hidden="true" />{SORT_LABEL[sortNow]}<ChevronDownOutline class="vi" size="sm" aria-hidden="true" /></button>
+			{#if sortOpen}<div class="sm" role="menu" aria-label="Sort by">{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); sortOpen = false; }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}</div>{/if}
+		</div></div>
 		<!-- the header slot: a caller's own, else the Fleet lane's slim strip when the query names exactly one env: or cluster: (exp/fleet filter-head) -->
 		{#if header}<div class="mb-4" data-r6-header-slot>{@render header()}</div>
 		{:else if soleValue(f, 'env') && !soleValue(f, 'cluster')}<div class="mb-4" data-r6-header-slot><EnvFilterHeader {f} now={nowMs} /></div>
@@ -182,9 +260,12 @@
 			<section class="min-w-0" data-rollout-list data-r6-list>
 				{#if M.rows.length}
 					<Card icon={ListOutline} title="Rollouts" padded={false}>
-						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{M.more || filtered ? `${M.rows.length.toLocaleString('en-US')} of ${(M.more ? M.matched : M.D.total).toLocaleString('en-US')}` : M.D.total.toLocaleString('en-US')}</span>{/snippet}
-						<ul class="rows" data-row-grid>{#each M.rows as it, i (it.key)}{@const g = grp(it)}{#if g && (i === 0 || grp(M.rows[i - 1]!) !== g)}<li class="gh" data-r6-group={g}><WaveMark mark={waveMark([{ state: GROUP.get(g)!.mark }])} /><span class="gw">{GROUP.get(g)!.label}</span><span class="gn">{M.groupCounts[g].toLocaleString('en-US')}</span></li>{/if}<R6Row item={it} selected={split && it.key === key} where={whereOf(it)} onselect={tap} />{/each}</ul>
-						{#if M.more}<div class="more"><button type="button" class="btn btn-secondary btn-sm" data-r6-more onclick={() => (limit += CAP)}>Show {Math.min(CAP, M.more)} more</button></div>{/if}
+						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${M.rows.length.toLocaleString('en-US')} of ${M.D.total.toLocaleString('en-US')}` : M.D.total.toLocaleString('en-US')}</span>{/snippet}
+						<ul class="rows" data-row-grid bind:this={listEl}>
+							{#if topPad}<li class="sp-h" style="height:{topPad}px" aria-hidden="true"></li>{/if}
+							{#each slice as x (itemKey(x))}{#if x.kind === 'group'}<li class="gh" data-r6-group={x.group}><WaveMark mark={waveMark([{ state: GROUP.get(x.group)!.mark }])} /><span class="gw">{GROUP.get(x.group)!.label}</span><span class="gn">{M.groupCounts[x.group].toLocaleString('en-US')}</span></li>{:else}<R6Row item={x.item} selected={split && x.item.key === key} where={whereOf(x.item)} onselect={tap} />{/if}{/each}
+							{#if botPad}<li class="sp-h" style="height:{botPad}px" aria-hidden="true"></li>{/if}
+						</ul>
 					</Card>
 				{:else}
 					<div class="empty" data-list-empty data-filter-empty>
@@ -205,34 +286,39 @@
 	.empty p { margin: 0; }
 	.rows { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
 	/* the four columns of ROW-SPEC-r6 (>= 640); the 0-wide edge tracks + the 16 gap = the card's 16 inset */
-	@media (min-width: 640px) { .rows { grid-template-columns: 0 minmax(9rem, 1.2fr) minmax(8rem, 1fr) 6rem 2.5rem 0; column-gap: 16px; } }
+	@media (min-width: 640px) { .rows { grid-template-columns: 0 minmax(7rem, 1.2fr) 9rem minmax(7rem, 1fr) 6.5rem 2.5rem 0; column-gap: 16px; } }
 	/* the spec's tracks (15rem / 12rem) once the list is wide enough for them; the 1024-1279 split gives the list ~470-600 */
 	/* 1024-1279: the preview takes 2fr, so the list (~470 at 1100) drops column C (the wave dots; the preview strip draws the places) and its
 	   tracks shrink to fit: nothing overflows the card or pushes the age out (1100 check, 2026-12-04) */
-	@media (min-width: 1024px) and (max-width: 1279.98px) { .rows { grid-template-columns: 0 minmax(0, 1.3fr) minmax(0, 1fr) 0 2.5rem 0; } }
-	@media (min-width: 1280px) { .rows { grid-template-columns: 0 minmax(15rem, 1.2fr) minmax(12rem, 1fr) 6rem 2.5rem 0; } }
+	@media (min-width: 1024px) and (max-width: 1279.98px) { .rows { grid-template-columns: 0 minmax(0, 1.2fr) 8rem minmax(0, 1fr) 0 2.5rem 0; } }
+	@media (min-width: 1280px) { .rows { grid-template-columns: 0 minmax(10rem, 1.2fr) 10rem minmax(9rem, 1fr) 7rem 2.5rem 0; } }
 	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
 	.qbw :global(.qb) { max-width: none; }
-	.more { padding: 8px 16px 12px; border-top: 1px solid var(--k-line-subtle); }
+	.sp-h { grid-column: 1 / -1; padding: 0; }
 	.vr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
-	.sw { display: flex; align-items: center; gap: 4px; }
-	.sl { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); margin-right: 4px; }
-	.vt[aria-pressed='true'] { background: var(--k-hover); color: var(--k-fg); }
+	.sw { position: relative; }
+	.sm { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10rem; padding: 4px; border-radius: 8px; background: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); display: flex; flex-direction: column; }
+	.si { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 4px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; line-height: 20px; color: var(--k-fg); text-align: left; cursor: pointer; }
+	.si:hover, .si:focus-visible { background: var(--k-hover); outline: none; }
+	.sc { display: inline-flex; width: 16px; justify-content: center; flex: none; }
 	.gh { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 16px 0 12px; border-top: 1px solid var(--k-line-subtle); background: var(--k-surface); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.gh:first-child { border-top: 0; }
 	.gn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; margin-left: 4px; }
 	.rows :global(.gh + .r .in) { border-top: 0; }
-	.vw { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
-	.vt { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; border: 0; background: transparent; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); white-space: nowrap; cursor: pointer; }
+	.vw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; }
+	.vt { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent; background: transparent; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); white-space: nowrap; cursor: pointer; }
 	.vt:hover { background: var(--k-hover); }
-	.vt[aria-selected='true'] { background: var(--k-hover); color: var(--k-fg); }
+	.vt[aria-selected='true'] { background: var(--k-surface); border-color: var(--k-line-strong); color: var(--k-fg); }
+	.vt :global(.vi) { width: 16px; height: 16px; color: var(--k-fg-subtle); flex: none; }
+	.vd { display: inline-flex; margin: 0 -4px 0 -5px; }
+	.vs[aria-expanded='true'] { background: var(--k-hover); }
 	.vt:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 	.vn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.sp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 	@media (min-width: 1024px) {
-		.sp { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+		.sp { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); align-items: start; }
 		.pvw { display: block; position: sticky; top: 16px; min-width: 0; }
 	}
 	/* phone: the views scroll sideways; the last one fades at the edge so the row reads as more than the screen (AD r2 M5) */
-	@media (max-width: 639.98px) { .vw { flex-basis: 100%; } .vt { height: 44px; } .vw { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); padding-right: 48px; } }
+	@media (max-width: 639.98px) { .vt { height: 44px; } .si { height: 44px; } .vr { gap: 4px; justify-content: flex-start; } .vw { display: contents; } .sw { margin-left: auto; } }
 </style>

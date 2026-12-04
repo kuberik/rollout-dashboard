@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { r6Page, activeView, viewQuery, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP } from './r6-model';
+import { r6Page, activeView, viewQuery, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H } from './r6-model';
 import { EMPTY_QUERY } from '$lib/components/filter/filter-model';
 import { NOW } from '../data';
 
@@ -113,14 +113,32 @@ it('state word is one word; reason only for failing / waiting', () => {
 		if (i.state !== 'failing' && i.state !== 'waiting') expect(reasonOf(i)).toBe('');
 	}
 });
-it('places: one mark per wave, k of N', () => {
+it('places: ONE dot (the worst place), k of N regions, a title naming every state', () => {
 	const node = (state: string, wave: number | null) => ({ state, card: { wave } });
 	const w = placesOf({ byTier: { prod: [node('newest', 1), node('newest', 1), node('behind', 2), node('none', 3), node('checking', 3), node('newest', 3)] } }, 'prod')!;
-	expect(w.marks).toHaveLength(3);
+	expect(w.mark.slices).toHaveLength(1);
+	expect(w.mark.slices[0]!.kind).toBe('checking');
 	expect(w.n).toBe(6);
 	expect(w.k).toBe(4);
+	expect(w.title).toBe('3 of 6 prod regions deployed · 1 checking · 1 behind · 1 not affected');
 	expect(placesOf({ byTier: {} }, 'dev')).toBeNull();
 	expect(placesOf({ byTier: { dev: [node('newest', null)] } }, 'dev')).toBeNull();
+});
+it('virtual range: only the window plus overscan; groups are items', () => {
+	const rows = r6Page('incident', now, EMPTY_QUERY).rows;
+	const items = listItems(rows, (i) => (i.state === 'failing' ? 'attention' : 'rest'));
+	expect(items.length).toBeGreaterThan(rows.length);
+	const o = offsetsOf(items, 44);
+	expect(o[items.length]).toBe(items.filter((x) => x.kind === 'row').length * 44 + items.filter((x) => x.kind === 'group').length * GROUP_H);
+	const r = virtualRange(o, 0, 400, 0);
+	expect(r.from).toBe(0);
+	expect(o[r.to - 1]!).toBeLessThan(400);
+	expect(o[r.to]!).toBeGreaterThanOrEqual(400);
+	const far = virtualRange(o, 1000, 400, 100);
+	expect(o[far.from + 1]!).toBeGreaterThan(900);
+	expect(o[far.from]!).toBeLessThanOrEqual(900);
+	expect(virtualRange(o, 1e9, 400)).toEqual({ from: items.length, to: items.length });
+	expect(virtualRange([0], 0, 400)).toEqual({ from: 0, to: 0 });
 });
 
 it('?cluster= round-trips and the bar always has the cluster facet', () => {
