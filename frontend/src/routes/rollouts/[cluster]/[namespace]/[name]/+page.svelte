@@ -100,6 +100,7 @@
 	import PromotionLane from '$lib/components/PromotionLane.svelte';
 	import { buildLanes } from '$lib/view-models/promotion-lanes';
 	import { buildRolloutCards } from '$lib/rollout-cards';
+	import { appEnvState } from '$lib/view-models/home-model';
 	import type { RolloutCard } from '$lib/rollout-cards';
 	import { waitsFor, verdictForGates, causeLabelForGates } from '$lib/view-models/held';
 	import Chip from '$lib/components/Chip.svelte';
@@ -3009,7 +3010,7 @@
 					</span>
 				{/snippet}
 				{#snippet heroIdentity()}
-					{@const stateChip = rolloutStateChip(latestEntry.bakeStatus, latestEntry, headFailingNow(healthChecks, latestEntry as never), stepPaused)}
+					{@const stateChip = rolloutStateChip(latestEntry.bakeStatus, latestEntry, headFailingNow(healthChecks, latestEntry as never), stepPaused, hereCard ? appEnvState(hereCard) : undefined)}
 					<Chip role={stateChip.role} label={stateChip.label} title={stateChip.title} />
 					{#if stuckReason}
 						<StuckBadge reason={stuckReason} />
