@@ -253,7 +253,7 @@
 		const why = notRolled ? notRolledBackSentence(notRolled.reason, notRolled.failed, notRolled.rows) : null;
 		return {
 			checks,
-			facts: why ? [{ label: 'Not rolled back', value: why }] : [],
+			facts: why ? [{ label: 'Reason', value: why }] : [], /* the facts row says "not rolled back"; the record names why */
 			link: rollout?.metadata?.namespace && rollout?.metadata?.name ? { label: 'Open logs', href: rolloutPath(cluster ?? '', rollout.metadata.namespace, rollout.metadata.name, 'logs') } : null
 		};
 	});

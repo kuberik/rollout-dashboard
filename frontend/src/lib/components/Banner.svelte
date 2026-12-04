@@ -743,7 +743,7 @@
 	:global(html:not(.dark)) .bn--v2[data-severity='critical'] { --h-mix: 40%; }
 	:global(html:not(.dark)) .bn--v2[data-severity='info'] { --h-mix: 45%; }
 	:global(html:not(.dark)) .bn--v2[data-severity='success'] { --h-mix: 45%; }
-	:global(.dark) .bn--v2[data-severity='critical'] { --h-mix: 48%; }
+	:global(.dark) .bn--v2[data-severity='critical'] { --h-mix: 40%; }
 	:global(.dark) .bn--v2[data-severity='held'] { --h-mix: 58%; }
 	:global(.dark) .bn--v2[data-severity='info'] { --h-mix: 40%; }
 	:global(.dark) .bn--v2[data-severity='success'] { --h-mix: 40%; }
