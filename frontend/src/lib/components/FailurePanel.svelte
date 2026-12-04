@@ -255,7 +255,7 @@
 			checks,
 			/* Luka 18:34: sentences, never label: value */
 			notes: [
-				...(why ? [`${why}, so it was not rolled back automatically`] : []),
+				...(why ? [why] : []) /* the facts row says "not rolled back"; Details names why, once (AD r7) */,
 				...(checks.length && healthChecks.length === 0 ? ['From the last deploy; no check selects this rollout now'] : [])
 			],
 			link: rollout?.metadata?.namespace && rollout?.metadata?.name ? { label: 'Open logs', href: rolloutPath(cluster ?? '', rollout.metadata.namespace, rollout.metadata.name, 'logs') } : null

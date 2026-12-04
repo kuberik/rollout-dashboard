@@ -30,9 +30,11 @@
 	const MARK: Record<RecordState, string> = { failing: 'var(--k-danger-solid)', warning: 'var(--k-warning-solid)', recovered: 'var(--k-success-solid)', pending: 'var(--k-fg-subtle)', passing: 'var(--k-success-solid)' };
 	const TIER_ENV: Record<string, string> = { prod: 'production' };
 	const envTheme = (tier: string) => getRolloutEnvironmentTheme(null, TIER_ENV[tier] ?? tier);
-	/* the bar: the budget at 2/3 of the track, so a value up to 1.5x the budget fits and a breach visibly runs past the tick */
-	const TICK = 2 / 3;
-	const fill = (c: RecordCheck) => Math.max(0.04, Math.min(1, (c.figure?.ratio ?? 0) * TICK));
+	/* the bar's geometry is true (AD r7): the track spans max(value, budget), so the fill and the budget tick sit at their real proportions
+	   (1840 against 500: the tick at 27%, the fill the whole track) */
+	const span = (c: RecordCheck) => Math.max(1, c.figure?.ratio ?? 0);
+	const fill = (c: RecordCheck) => Math.max(0.04, (c.figure?.ratio ?? 0) / span(c));
+	const tick = (c: RecordCheck) => 1 / span(c);
 	const breach = (c: RecordCheck) => !!c.figure && (c.figure.bad === 'above' ? c.figure.ratio > 1 : c.figure.ratio < 1);
 </script>
 
@@ -44,13 +46,9 @@
 	{#if seq}
 		<!-- the rollback, drawn: what was deployed, what failed, where it went back to, when -->
 		<p class="br-seq" data-record-sequence>
-			<span class="br-chip br-chip--old">{seq.from}</span>
-			<span class="br-w">deployed</span>
-			<ArrowRightOutline class="br-arrow" aria-hidden="true" />
-			{#if seq.check}<span class="br-seg">{@render mark('failing')}<span class="br-name">{seq.check}</span><span class="br-w">failed</span></span><ArrowRightOutline class="br-arrow" aria-hidden="true" />{/if}
-			<span class="br-w">rolled back{seq.auto ? ' automatically' : ''} to</span>
-			<span class="br-chip">{seq.to}</span>
-			{#if seq.at}<span class="br-at">· {seq.at}</span>{/if}
+			<span class="br-step"><span class="br-chip br-chip--old">{seq.from}</span><span class="br-w">deployed</span></span>
+			{#if seq.check}<span class="br-step"><ArrowRightOutline class="br-arrow" aria-hidden="true" />{@render mark('failing')}<span class="br-name">{seq.check}</span><span class="br-w">failed</span></span>{/if}
+			<span class="br-step"><ArrowRightOutline class="br-arrow" aria-hidden="true" /><span class="br-w">rolled back to</span><span class="br-chip">{seq.to}</span>{#if seq.at}<span class="br-at">· {seq.at}</span>{/if}</span>
 		</p>
 	{/if}
 	{#each checks as c (c.key)}
@@ -61,9 +59,9 @@
 				<span class="br-meter">
 					<span class="br-bar" role="img" aria-label="{c.figure.value}, budget {c.figure.limit}">
 						<span class="br-bar-fill" style:width="{fill(c) * 100}%" style:background={breach(c) ? MARK[c.state] : 'var(--k-fg-subtle)'}></span>
-						<span class="br-bar-tick" style:left="{TICK * 100}%"></span>
+						<span class="br-bar-tick" style:left="{tick(c) * 100}%"></span>
 					</span>
-					<span class="br-fig"><span class="br-strong">{c.figure.value}</span><span class="br-w">&nbsp;· budget {c.figure.limit}</span></span>
+					<span class="br-fig"><span class="br-strong">{c.figure.value}</span> <span class="br-w">· budget {c.figure.limit}</span></span>
 				</span>
 			{:else if c.message}
 				<span class="br-msg">{c.message}</span>
@@ -131,7 +129,13 @@
 		align-items: baseline;
 		gap: 8px;
 		min-width: 0;
-		flex-wrap: wrap;
+		flex-wrap: nowrap; /* the mark never orphans: a long name wraps inside itself (AD r7) */
+	}
+	.br-step {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
 	}
 	/* the rollback sequence: one line of chips, words and arrows (wraps in reading order on a phone) */
 	.br-seq {
@@ -261,8 +265,25 @@
 		.br-link {
 			min-height: 44px;
 		}
+		/* the meter: the bar on its own full-width line, the label one line under it (AD r7) */
 		.br-meter {
 			padding-left: 16px;
+			flex-basis: 100%;
+			flex-direction: column;
+			align-items: stretch;
+			gap: 6px;
+		}
+		.br-bar {
+			width: 100%;
+		}
+		.br-fig {
+			white-space: nowrap;
+		}
+		/* the rollback as steps: one per line, each later one starting with its arrow (AD r7: no dangling arrows) */
+		.br-seq {
+			flex-direction: column;
+			align-items: flex-start;
+			row-gap: 6px;
 		}
 		.br-row {
 			grid-template-columns: minmax(0, 1fr);
