@@ -965,6 +965,8 @@ lib/components/new/ChangesPlumb.svelte	code	Not deployed yet
 lib/components/new/ChangesPlumb.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesPlumb.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumb.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesPlumbBefore.svelte	text	… … at rest
+lib/components/new/ChangesPlumbBefore.svelte	text	… Hide at rest
 lib/components/new/ChangesPlumbBefore.svelte	text	… services
 lib/components/new/ChangesPlumbBefore.svelte	text	Clear filters
 lib/components/new/ChangesPlumbBefore.svelte	title	In flight
@@ -973,8 +975,10 @@ lib/components/new/ChangesPlumbBefore.svelte	code	Not deployed yet
 lib/components/new/ChangesPlumbBefore.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesPlumbBefore.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumbBefore.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesTeamList.svelte	text	… … at rest
 lib/components/new/ChangesTeamList.svelte	text	… … more at …
 lib/components/new/ChangesTeamList.svelte	text	… … more landed
+lib/components/new/ChangesTeamList.svelte	text	… Hide at rest
 lib/components/new/ChangesTeamList.svelte	text	… services
 lib/components/new/ChangesTeamList.svelte	text	… Show less
 lib/components/new/ChangesTeamList.svelte	text	Clear filters
