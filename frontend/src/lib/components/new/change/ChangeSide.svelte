@@ -23,6 +23,7 @@
 		timing,
 		refWord,
 		placesValue,
+		tallies = [],
 		prodValue,
 		builds,
 		failed
@@ -32,8 +33,10 @@
 		timing: SideTiming;
 		/** "Merge" for a PR, "Commit" for a direct commit */
 		refWord: string;
-		/** "1 of 7 · 1 held" (the Summary's own count, from the strip's model) */
+		/** "1 of 7" (the Summary's own count, from the strip's model) */
 		placesValue: string;
+		/** the places not at rest, each a mark + a neutral count word ("1 held", "3 failing"): drawn under the dots, never folded into the count */
+		tallies?: { state: MarkSiteState; text: string }[];
 		/** "0 of 5" when prod has more than one place, else null */
 		prodValue: string | null;
 		builds: number;
@@ -56,7 +59,12 @@
 {/snippet}
 
 {#snippet placeDots()}
-	<span class="cs-dots" data-side-places>{#each tiers as t (t.tier)}<span class="cs-tier" data-side-tier={t.tier}>{#each t.waves as w, i (i)}{@render wave(w, i)}{/each}</span>{/each}</span>
+	<!-- a tier of more than MAX_WAVE_DOTS places is ONE mixed mark + its count on this line (its waves are the Prod line's) -->
+	<span class="cs-dots" data-side-places>{#each tiers as t (t.tier)}<span class="cs-tier" data-side-tier={t.tier}>{#if t.of > MAX_WAVE_DOTS}{@render wave({ wave: null, sites: t.waves.flatMap((w) => w.sites) }, 0)}{:else}{#each t.waves as w, i (i)}{@render wave(w, i)}{/each}{/if}</span>{/each}</span>
+{/snippet}
+
+{#snippet tally()}
+	{#if tallies.length}<span class="cs-tally" data-side-tally>{#each tallies as x (x.text)}<span class="cs-ti"><WaveMark mark={m(x.state, x.text)} /><span>{x.text}</span></span>{/each}</span>{/if}
 {/snippet}
 
 {#snippet prodDots()}
@@ -81,7 +89,7 @@
 				<span class="cs-hn" data-side-node="prod">{@render node(timing.prodState, 'Prod')}<span class="cs-hl">Prod</span></span>
 			</div>
 			<dl class="cs-reach">
-				<div class="cs-line" data-summary-places><dt>Places</dt><dd>{@render placeDots()}<span class="cs-v" data-summary-value>{placesValue}</span></dd></div>
+				<div class="cs-line" data-summary-places><dt>Places</dt><dd>{@render placeDots()}<span class="cs-v" data-summary-value>{placesValue}</span></dd>{#if tallies.length}<div class="cs-trow">{@render tally()}</div>{/if}</div>
 				{#if prodValue}<div class="cs-line" data-summary-prod><dt>Prod regions{#if wavesN > 1}<span class="cs-sub">{' · '}{wavesN} waves</span>{/if}</dt><dd>{@render prodDots()}<span class="cs-v" data-summary-value>{prodValue}</span></dd></div>{/if}
 			</dl>
 		</div>
@@ -99,7 +107,7 @@
 		<ol class="cs-steps" data-side-pipeline>
 			<li class="cs-step" data-side-node="merged">{@render node('done', startWord)}<span class="cs-sn">{startWord}</span></li>
 			<li class="cs-join" class:cs-join-on={!!timing.toFirst}><span class="cs-jl"></span><span class="cs-tag">{@render joinText(timing.toFirst, timing.pendingFirst)}</span></li>
-			<li class="cs-step" data-side-node="first" data-summary-places>{@render node(timing.firstState, firstWord)}<span class="cs-sn">{firstWord}</span><span class="cs-right">{@render placeDots()}<span class="cs-v" data-summary-value>{placesValue}</span></span></li>
+			<li class="cs-step" data-side-node="first" data-summary-places>{@render node(timing.firstState, firstWord)}<span class="cs-sn">{firstWord}</span><span class="cs-right">{@render placeDots()}<span class="cs-v" data-summary-value>{placesValue}</span></span>{#if tallies.length}<span class="cs-trow cs-trow-b">{@render tally()}</span>{/if}</li>
 			<li class="cs-join" class:cs-join-on={!!timing.firstToProd}><span class="cs-jl"></span><span class="cs-tag">{@render joinText(timing.firstToProd, timing.pendingProd)}</span></li>
 			<li class="cs-step" data-side-node="prod" data-summary-prod={prodValue ? '' : undefined}>{@render node(timing.prodState, 'Prod')}<span class="cs-sn">Prod{#if wavesN > 1}<span class="cs-sub">{' · '}{wavesN} waves</span>{/if}</span>{#if prodValue}<span class="cs-right">{@render prodDots()}<span class="cs-v" data-summary-value>{prodValue}</span></span>{/if}</li>
 		</ol>
@@ -144,6 +152,12 @@
 	.cs-hj > :global(span) { position: relative; top: -16px; padding: 0 6px; }
 	.cs-reach { margin: 0; border-top: 1px solid var(--k-line-subtle); }
 	.cs-line { display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 12px; }
+	.cs-line { flex-wrap: wrap; }
+	.cs-trow { display: flex; flex-basis: 100%; justify-content: flex-end; margin: -8px 0 8px; }
+	.cs-tally { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 12px; row-gap: 4px; }
+	.cs-ti { display: inline-flex; align-items: center; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.cs-step { flex-wrap: wrap; }
+	.cs-trow-b { margin: -6px 0 8px; }
 	.cs-line + .cs-line { border-top: 1px solid var(--k-line-subtle); }
 	.cs-line dt { flex: none; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); white-space: nowrap; }
 	.cs-line dd { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 12px; margin: 0; }

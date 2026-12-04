@@ -239,7 +239,13 @@
 			prodWord: adverse?.text ?? null
 		};
 	});
-	const sPlaces = $derived(where ? `${where.counts.run} of ${where.counts.of}${where.counts.held ? ` · ${where.counts.held} held` : ''}${where.counts.failing ? ` · ${where.counts.failing} failing` : ''}${checkingN ? ` · ${checkingN} checking` : ''}${deployingN ? ` · ${deployingN} deploying` : ''}` : '');
+	const sPlaces = $derived(where ? `${where.counts.run} of ${where.counts.of}` : '');
+	const sTallies = $derived(!where ? [] : [
+		...(where.counts.failing ? [{ state: 'failed' as const, text: `${where.counts.failing} failing` }] : []),
+		...(where.counts.held ? [{ state: 'held' as const, text: `${where.counts.held} held` }] : []),
+		...(checkingN ? [{ state: 'checking' as const, text: `${checkingN} checking` }] : []),
+		...(deployingN ? [{ state: 'deploying' as const, text: `${deployingN} deploying` }] : [])
+	]);
 	/* ?opt=better Summary: the strip's own model (whereOf); partial production ("2 of 4 apps") when some apps, not all, run it in production */
 	const prodPartial = $derived(where && where.prodApps.of > 1 && where.prodApps.n > 0 && where.prodApps.n < where.prodApps.of ? `${where.prodApps.n} of ${where.prodApps.of} apps` : null);
 	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
@@ -353,7 +359,7 @@
 			{#if better ? showHoldB : showHold}<HoldingCard {holds} class="cd-hold" />{/if}
 			{#if side}
 			<Card icon={ChartLineUpOutline} title="Summary" padded={false} class="cd-summary">
-				<ChangeSide variant={side} tiers={sTiers} timing={sTiming} refWord={c.prNumber != null ? 'Merge' : 'Commit'} placesValue={sPlaces} prodValue={prod.of > 1 ? `${prod.n} of ${prod.of}${prodPartial ? ` · ${prodPartial}` : ''}` : null} builds={carrying} failed={how.failed} />
+				<ChangeSide variant={side} tiers={sTiers} timing={sTiming} refWord={c.prNumber != null ? 'Merge' : 'Commit'} placesValue={sPlaces} tallies={sTallies} prodValue={prod.of > 1 ? `${prod.n} of ${prod.of}${prodPartial ? ` · ${prodPartial}` : ''}` : null} builds={carrying} failed={how.failed} />
 			</Card>
 			{:else}
 			<Card icon={ChartLineUpOutline} title="Summary" verdict={better ? undefined : `${ago(c.mergedAt)} since ${c.prNumber != null ? 'merge' : 'commit'}`} padded={false} class="cd-summary">
