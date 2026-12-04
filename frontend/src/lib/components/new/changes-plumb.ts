@@ -12,7 +12,7 @@ import { ago, NOW, noReleasesApp, type HomeState } from './data';
 import { failedWord } from './state-words';
 import { beadRank } from '$lib/view-models/severity';
 import { inScope } from './derivation-scope';
-import { classifyChanges, changesPage, type PChange } from './changes-page';
+import { yourChangesP, changesPage, type PChange } from './changes-page';
 import type { Svc } from './change/service-spread';
 import { TIERS as TIER_LIST } from '$lib/view-models/sites-waves';
 
@@ -48,7 +48,8 @@ export function plumbOf(hs: HomeState, repos: readonly string[] | PlumbKeep = []
 	return inScope(() => plumbOfRaw(hs, repos));
 }
 function plumbOfRaw(hs: HomeState, repos: readonly string[] | PlumbKeep): Plumb {
-	const { mineP } = classifyChanges(hs);
+	/* identity r3: Your changes = the changes the viewer wrote (one membership with Home) */
+	const mineP = yourChangesP(hs);
 	const P = changesPage(hs);
 	const keepBy: PlumbKeep = typeof repos === 'function' ? repos : (c) => !repos.length || repos.includes(c.repo);
 	const flying = mineP.filter((p) => p.state !== 'landed');

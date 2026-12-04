@@ -164,15 +164,15 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		const noRel = new Map<string, string>();
 		for (const s of plumb.stops) for (const r of s.rows) if (r.noReleases) noRel.set(r.key, r.noReleases);
 		/* R3-8: a change with no release source has reached nothing: the hollow mark, never the done dot */
-		const mineRows: WhyRow[] = mineP.filter((p) => p.state !== 'landed' && k(p)).map((p) => {
+		/* identity r3 (Luka ruling): Your changes holds ONLY what the viewer wrote; a change someone else wrote that waits on the viewer stays
+		   with its author (team rows; Home carries it under Needs you, /changes under Attention) */
+		const mineRows: WhyRow[] = mineP.filter((p) => p.authored && p.state !== 'landed' && k(p)).map((p) => {
 			const r = rowOf(p, hs, false, asks);
 			const nr = noRel.get(p.c.key) ?? null;
 			return nr && r.mark === 'done' ? { ...r, noReleases: nr, mark: 'notreached' as const } : { ...r, noReleases: nr };
 		});
-		const teamAll = teamP.filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true, asks));
-		/* r3: a team change that waits for YOUR approval is yours to act on (Home lists it under Needs you): it moves to Your changes, author kept */
-		mineRows.push(...teamAll.filter((r) => r.state === 'approval-yours'));
-		const teamRows = teamAll.filter((r) => r.state !== 'approval-yours');
+		const teamAll = [...teamP, ...mineP.filter((p) => !p.authored)].filter((p) => p.state !== 'landed' && k(p)).map((p) => rowOf(p, hs, true, asks));
+		const teamRows = teamAll;
 		const teamStops = stopsOf(teamRows);
 		/* a change that needs YOU leads, then the product's severity order */
 		const stopped = teamRows.filter((r) => STOPPED.has(r.state)).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since);
@@ -188,7 +188,7 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		const teamShown = new Set(teamGroups.flatMap((g) => [...g.rows, ...g.extra]));
 		const mineStops = stopsOf(mineRows);
 		/* plumbOf stamps `at` only on the calendar day's landings; the rest get their own clock back from the change, then newest first */
-		const landedAt = new Map(mineP.filter((p) => p.state === 'landed').map((p) => [`${p.c.repo} ${p.ref}`, Date.parse(sinceOf(p))]));
+		const landedAt = new Map(mineP.filter((p) => p.authored && p.state === 'landed').map((p) => [`${p.c.repo} ${p.ref}`, Date.parse(sinceOf(p))]));
 		const landed = plumb.landed.map((l) => ({ ...l, at: l.at || landedAt.get(`${l.repo} ${l.ref}`) || 0 })).sort((a, b) => b.at - a.at);
 		const flat = (st: WhyStop[]) => st.flatMap((x) => x.rows);
 		/* the ask first (it needs you), then stop order (released -> prod), worst first inside a stop */

@@ -27,7 +27,8 @@
 	import { parseChangeFilter, changeParams, keepChange, changeEntries, changeDefs, changeText } from './changes-filter';
 	import { stateWord } from './state-words';
 	import { ago, type HomeState } from './data';
-	import { plumbOf, serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
+	import { serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
+	import { yourPlumb } from './your-changes';
 	import type { Svc } from './change/service-spread';
 
 	let { state: hs }: { state: HomeState } = $props();
@@ -46,9 +47,11 @@
 		written = cur;
 		f = parseChangeFilter(page.url.searchParams);
 	});
-	const all = $derived(plumbOf(hs));
-	const rows = $derived(changeEntries(all));
-	const P = $derived(plumbOf(hs, keepChange(f)));
+	/* identity r3: Your changes in flight is Home's list (new/your-changes.ts); the resting ones sit behind one fold */
+	const all = $derived(yourPlumb(hs));
+	const rows = $derived(changeEntries({ stops: [...all.stops, { col: 'rest', rows: all.rest }] }));
+	const P = $derived(yourPlumb(hs, keepChange(f)));
+	let restOpen = $state(false);
 	const filtered = $derived(isFiltered(f));
 
 	/* changes-r6 (Luka 2026-12-03 "missing stuff"): the per-service list is back as a fold under its row (closed by default, the row stays two
@@ -57,7 +60,7 @@
 	$effect.pre(() => {
 		const o = page.url.searchParams.get('open');
 		if (!o) return;
-		for (const s of P.stops) for (const r of s.rows) if ((r.key === o || `${r.repo} ${r.ref}` === o) && opened[r.key] === undefined) opened[r.key] = true;
+		for (const r of [...P.stops.flatMap((s) => s.rows), ...P.rest]) if ((r.key === o || `${r.repo} ${r.ref}` === o) && opened[r.key] === undefined) opened[r.key] = true;
 	});
 	/* an idle service (nothing moving at its stop, not done) only falls back to 'checking': it reads "In <tier>", never "Checking" (spreadOf agrees) */
 	const svcWord = (x: Svc) => (x.idle && x.state === 'checking' ? `In ${x.tier}` : serviceWord(x));
@@ -88,7 +91,7 @@
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			<Card icon={RocketOutline} title="In flight" padded={false}>
-				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${P.total} of ${all.total} changes` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/snippet}
+				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${P.total} of ${all.total} in flight` : `${P.total} in flight`}</span>{/snippet}
 				{#if filtered && !P.total}
 					<div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3" data-filter-empty>
 						<p class="t-ui text-fg-muted">No change in flight matches this filter.</p>
@@ -143,6 +146,27 @@
 								</ul>
 							</li>
 						{/each}
+						{#if P.rest.length}
+							<!-- identity r3: the changes resting at the stop they reached (healthy there, short of their last env) are Your changes
+							     too, but not in flight (Home's rule): one fold, on the same grid -->
+							<li class="plb-stop plb-rest" data-stop="rest">
+								<div class="plb-head">
+									<button type="button" class="plb-rest-t" aria-expanded={restOpen} aria-controls="plb-rest-rows" onclick={() => (restOpen = !restOpen)} data-rest-toggle>
+										<span class="t-ui-sm tabular-nums text-fg-muted">{P.rest.length} at rest</span><ChevronDownOutline class="plb-chev h-3.5 w-3.5 text-fg-subtle" aria-hidden="true" />
+									</button>
+								</div>
+								{#if restOpen}
+									<ul class="plb-rows" id="plb-rest-rows">
+										{#each P.rest as it (it.key)}
+											<ChangeRow app={it.app ?? repoName(it.repo)} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={null}
+												word={it.noReleases ?? `In ${it.col}`} wordClass="text-fg-muted" age={it.age} ageTitle="at this stop" class="plb-row" attrs={{ 'data-state': it.state, 'data-key': it.key }}>
+												{#snippet mark()}<StatusMark {...markOf(it.state, it.col, !!it.recovered)} />{/snippet}
+											</ChangeRow>
+										{/each}
+									</ul>
+								{/if}
+							</li>
+						{/if}
 					</ol>
 				</div>
 			</Card>
@@ -203,6 +227,15 @@
 	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
 	.plb-landed { padding: 4px 0; }
+	/* identity r3: the at-rest fold sits off the line (no node), its toggle a 44px target on the row inset */
+	.plb-rest .plb-head { padding-top: 8px; z-index: 1; background: var(--k-surface); }
+	/* the route line stops at prod: the fold (head and rows) is opaque over it */
+	.plb-rest :global(.plb-row) { position: relative; z-index: 1; background: var(--k-surface); }
+	.plb-rest-t { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -12px 0; }
+	.plb-rest-t:hover span { color: var(--k-fg); }
+	.plb-rest-t:focus-visible { outline: 2px solid var(--k-active); outline-offset: 1px; border-radius: 4px; }
+	.plb-rest-t :global(.plb-chev) { transition: transform 120ms ease; }
+	.plb-rest-t[aria-expanded='true'] :global(.plb-chev) { transform: rotate(180deg); }
 	@container (max-width: 560px) {
 		.plb-route::before { left: 19.5px; }
 		.plb-node { left: 16px; }
