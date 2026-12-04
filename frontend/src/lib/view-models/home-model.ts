@@ -1252,6 +1252,53 @@ function heldHere(
 	return { since: since != null ? new Date(since).toISOString() : null, ...(pv && pv.state !== 'running' ? { verdict: pv.state } : {}) };
 }
 
+
+/**
+ * PERF (2026-12-04, changes-improve r2): FleetGate rebuilds the source as hc / schedules / GitHub answer, and each rebuild used to redo the whole card
+ * stack (cardContext, buildRolloutCards, lanes, facts: ~1.4 s on the stress fleet) although rollouts / environments / dependencies had not changed.
+ * One slot per stage, keyed by the IDENTITY of its inputs (the same arrays while the fleet query's data is the same) and the minute; a miss recomputes
+ * exactly as before, so the output is identical. The stages are pure, so the cached objects are shared read-only between builds.
+ */
+let fleetMemo: { k: unknown[]; v: { cardCtx: ReturnType<typeof cardContext>; cards: RolloutCard[]; lanes: Lane[]; laneByApp: Map<string, Lane>; facts: FleetFacts } } | null = null;
+let signalsMemo: { k: unknown[]; v: Signal[] } | null = null;
+function signalsStage(cards: readonly RolloutCard[], lanes: readonly Lane[], changes: readonly Change[], now: Date, hc: HomeModelInput["healthChecks"]): Signal[] {
+	const k = [cards, lanes, changes, now.getTime(), hc ?? null];
+	if (signalsMemo && sameKey(signalsMemo.k, k)) return signalsMemo.v;
+	const v = buildSignals(cards, lanes, changes, now, hc);
+	signalsMemo = { k, v };
+	return v;
+}
+let rowsMemo: { k: unknown[]; v: ChangeRowVM[] } | null = null;
+/** drop the stage memos (tests that count work per build) */
+export function clearHomeModelMemo(): void { fleetMemo = signalsMemo = rowsMemo = null; }
+const sameKey = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+function fleetStage(
+	input: HomeModelInput, rollouts: Rollout[], environments: Environment[], deps: HomeModelInput['rolloutDependencies'] | null, now: Date, pulseRange: PulseRange
+) {
+	const k = [rollouts, environments, deps, input.schedulesByCluster ?? null, now.getTime(), pulseRange];
+	if (fleetMemo && sameKey(fleetMemo.k, k)) return fleetMemo.v;
+	const cardCtx = cardContext({
+		rollouts,
+		environments: { items: environments },
+		rolloutDependencies: deps,
+		schedulesByCluster: input.schedulesByCluster,
+		schedulesExpected: input.schedulesByCluster != null
+	});
+	const cards = withHealthWitness(buildRolloutCards(rollouts, environments, now, cardCtx.gateContext, cardCtx.contractHoldsFor));
+	const lanes = buildLanes(cards);
+	const laneByApp = new Map(lanes.map((l) => [l.app, l] as const));
+	const facts = fleetFacts(cards, rollouts, now.getTime(), pulseRange);
+	const v = { cardCtx, cards, lanes, laneByApp, facts };
+	fleetMemo = { k, v };
+	return v;
+}
+function rowsStage(changes: readonly Change[], rollouts: Rollout[], environments: Environment[], deps: HomeModelInput['rolloutDependencies'] | null, now: Date): ChangeRowVM[] {
+	const k = [changes, rollouts, environments, deps, now.getTime()];
+	if (rowsMemo && sameKey(rowsMemo.k, k)) return rowsMemo.v;
+	const v = buildChangeRows(changes, rollouts, environments, deps, now);
+	rowsMemo = { k, v };
+	return v;
+}
 export function buildHomeModel(input: HomeModelInput): HomeModel {
 	const { changes, rollouts, environments, rolloutDependencies, me, now } = input;
 	const kustomizations = input.kustomizations ?? [];
@@ -1272,27 +1319,10 @@ export function buildHomeModel(input: HomeModelInput): HomeModel {
 	// not asked to build it here (no schedules fetch in this pure model), so
 	// `schedulesExpected: false` so a schedule-only check gate reads its own
 	// honest "nothing more to say" instead of a perpetual "pending".
-	const cardCtx = cardContext({
-		rollouts,
-		environments: { items: environments },
-		rolloutDependencies: rolloutDependencies ?? null,
-		schedulesByCluster: input.schedulesByCluster,
-		schedulesExpected: input.schedulesByCluster != null
-	});
-	const cards = withHealthWitness(
-		buildRolloutCards(rollouts, environments, now, cardCtx.gateContext, cardCtx.contractHoldsFor)
-	);
-	const lanes = buildLanes(cards);
-	const laneByApp = new Map(lanes.map((l) => [l.app, l] as const));
-	const facts = fleetFacts(cards, rollouts, now.getTime(), pulseRange);
+	const fleet = fleetStage(input, rollouts, environments, rolloutDependencies ?? null, now, pulseRange);
+	const { cardCtx, cards, lanes, laneByApp, facts } = fleet;
 
-	const allRows = buildChangeRows(
-		changes,
-		rollouts,
-		environments,
-		rolloutDependencies ?? null,
-		now
-	);
+	const allRows = rowsStage(changes, rollouts, environments, rolloutDependencies ?? null, now);
 	const meLower = me.toLowerCase();
 	const myRows = allRows.filter((r) => r.author.toLowerCase() === meLower);
 
@@ -1350,7 +1380,7 @@ export function buildHomeModel(input: HomeModelInput): HomeModel {
 			facts,
 			holdNamer(cardCtx.gateContext, cardCtx.contractHoldsFor, now)
 		),
-		signals: buildSignals(cards, lanes, changes, now, input.healthChecks),
+		signals: signalsStage(cards, lanes, changes, now, input.healthChecks),
 		apps
 	};
 }
