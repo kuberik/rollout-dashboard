@@ -49,7 +49,11 @@
 	/* PHONE: mark . name + tag (the tag drops under a long name) . age: one line when it fits, never more than two */
 	.id { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 	@media (max-width: 1023.98px) { .in { min-height: 44px; } }
-	.sn { display: none; }
+	/* PHONE / narrow: mark . name + tag . age, then the state word under the name (12/500; the detail lives on the rollout) */
+	.sn { grid-column: 2; grid-row: 2; display: flex; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
+	.sn .dt { display: none; }
+	.mk { grid-row: 1; }
+	.ag { grid-row: 1; }
 	/* a wide card: one subgrid of the list (RolloutsR6 .rows), so the tag, the state word and the age sit at ONE x down the whole list */
 	@media (min-width: 1024px) {
 		.r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
@@ -58,8 +62,10 @@
 		.id { display: contents; }
 		.nm { grid-column: 3; max-width: 20rem; }
 		.tg { grid-column: 4; }
-		.sn { grid-column: 5; display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
+		.mk, .ag { grid-row: auto; }
+		.sn { grid-row: auto; grid-column: 5; display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 		.wd { white-space: nowrap; }
+		.sn .dt { display: inline; }
 		.dt { font-weight: 400; color: var(--k-fg-subtle); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 		.ag { grid-column: 6; }
 	}

@@ -52,3 +52,10 @@ it('Needs you is Home\'s asks: same count, same rollouts', async () => {
 		expect(new Set(P.rows.map((r) => r.href))).toEqual(asks);
 	}
 });
+it('Held counts exactly the rows drawn with the held mark (a held ask files under Waiting with the ask mark)', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const P = r6Page(hs, now, viewQuery('held'));
+		expect(P.rows.every((r) => r.mark === 'held')).toBe(true);
+		expect(P.matched).toBe(P.all.filter((i) => i.mark === 'held').length);
+	}
+});

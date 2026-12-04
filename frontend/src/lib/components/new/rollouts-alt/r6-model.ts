@@ -61,20 +61,27 @@ export function activeView(f: FilterQuery): ViewId | null {
 /** the query a saved view writes into the bar (picking a view replaces the search) */
 export const viewQuery = (id: ViewId): FilterQuery => VIEW_Q[id];
 
-export type R6Page = { views: R6View[]; D: DirPage; all: DirItem[]; defs: FacetDef<DirItem>[]; rows: DirItem[]; more: number; matched: number };
+export type R6Base = { D: DirPage; all: DirItem[]; defs: FacetDef<DirItem>[]; counts: Record<ViewId, number> };
+export type R6Page = R6Base & { views: R6View[]; rows: DirItem[]; more: number; matched: number };
 
-export function r6Page(hs: HomeState, nowMs: number, f: FilterQuery, showAll = false): R6Page {
+/** the fleet half (state only, NOT the query): derived once per state, so a keystroke never rebuilds 1,000 items (stress: 0.9 s -> a filter) */
+export function r6Base(hs: HomeState, nowMs: number): R6Base {
 	const D = dirPage(hs, nowMs, EMPTY_QUERY, 'state');
 	const all = D.all;
 	const defs = r6Defs(all, { asks: askHrefs(hs), mine: mineHrefs(hs) });
-	const keep = (q: FilterQuery) => (isEmpty(q) ? all : all.filter((i) => matches(i, q, defs, r6Text)));
-	const kept = keep(f);
-	const rows = showAll || kept.length <= CAP + 2 ? kept : kept.slice(0, CAP);
+	const counts = Object.fromEntries((Object.keys(VIEW_Q) as ViewId[]).map((v) => [v, v === 'all' ? all.length : all.filter((i) => matches(i, VIEW_Q[v], defs, r6Text)).length])) as Record<ViewId, number>;
+	return { D, all, defs, counts };
+}
+/** the query half: what the bar keeps, the first `limit` shown ("Show 50 more" raises it by CAP) */
+export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP): R6Page {
+	const kept = isEmpty(f) ? B.all : B.all.filter((i) => matches(i, f, B.defs, r6Text));
+	const rows = kept.length <= limit + 2 ? kept : kept.slice(0, limit);
 	const id = activeView(f);
 	// a view with nothing in it is not offered, except All: a tab that always shows an empty list is noise
-	const views = (['all', 'needs', 'mine', 'prod', 'held'] as ViewId[]).map((v) => ({ id: v, label: LABEL[v], count: v === 'all' ? all.length : keep(VIEW_Q[v]).length, active: v === id })).filter((v) => v.id === 'all' || v.count > 0 || v.active);
-	return { views, D, all, defs, rows, more: kept.length - rows.length, matched: kept.length };
+	const views = (['all', 'needs', 'mine', 'prod', 'held'] as ViewId[]).map((v) => ({ id: v, label: LABEL[v], count: B.counts[v], active: v === id })).filter((v) => v.id === 'all' || v.count > 0 || v.active);
+	return { ...B, views, rows, more: kept.length - rows.length, matched: kept.length };
 }
+export const r6Page = (hs: HomeState, nowMs: number, f: FilterQuery, limit = CAP): R6Page => r6Filter(r6Base(hs, nowMs), f, limit);
 
 /** the selected key: the URL's when it is in the list, else the first row's */
 export const selectedKey = (rows: readonly DirItem[], sel: string | null): string | null => (sel && rows.some((r) => r.key === sel) ? sel : (rows[0]?.key ?? null));

@@ -23,7 +23,7 @@
 	import { EMPTY_QUERY, queryString, type FilterQuery } from '$lib/components/filter/filter-model';
 	import R6Row from './R6Row.svelte';
 	import R6Preview from './R6Preview.svelte';
-	import { r6Page, selectedKey, moveSel, viewQuery, parseR6, r6Params, r6Text, type ViewId } from './r6-model';
+	import { r6Base, r6Filter, CAP, selectedKey, moveSel, viewQuery, parseR6, r6Params, r6Text, type ViewId } from './r6-model';
 	import type { PageProps } from '../pages';
 
 	let { state: hs }: PageProps = $props();
@@ -49,8 +49,11 @@
 		f = parseR6(page.url.searchParams);
 	});
 
-	let showAll = $state(false);
-	const M = $derived(r6Page(hs, nowMs, f, showAll));
+	/* derive once: the fleet half follows the state (and the clock by the minute, for the ages), a keystroke only re-filters */
+	let limit = $state(CAP);
+	const minute = $derived(Math.floor(nowMs / 60000));
+	const B = $derived(r6Base(hs, minute * 60000));
+	const M = $derived(r6Filter(B, f, limit));
 	const key = $derived(selectedKey(M.rows, sel));
 	const cur = $derived(M.rows.find((r) => r.key === key) ?? null);
 	const filtered = $derived(M.matched !== M.D.total);
@@ -81,7 +84,7 @@
 		}
 	}
 	const HINTS: Record<string, string> = { state: 'In flight, Waiting, Held, At rest' };
-	const pick = (id: ViewId) => { write(viewQuery(id), null); showAll = false; };
+	const pick = (id: ViewId) => { write(viewQuery(id), null); limit = CAP; };
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -103,7 +106,7 @@
 					<Card icon={ListOutline} title="Rollouts" padded={false}>
 						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${M.matched} of ${M.D.total}` : M.D.total}</span>{/snippet}
 						<ul class="rows" data-row-grid>{#each M.rows as it (it.key)}<R6Row item={it} selected={split && it.key === key} {split} onselect={select} />{/each}</ul>
-						{#if M.more}<div class="more"><button type="button" class="btn btn-secondary btn-sm" data-r6-more onclick={() => (showAll = true)}>Show {M.more} more</button></div>{/if}
+						{#if M.more}<div class="more"><button type="button" class="btn btn-secondary btn-sm" data-r6-more onclick={() => (limit += CAP)}>Show {Math.min(CAP, M.more)} more</button></div>{/if}
 					</Card>
 				{:else}
 					<div class="empty" data-list-empty data-filter-empty>
