@@ -5,6 +5,7 @@
 	import MobileTabBar from '../lib/MobileTabBar.svelte';
 	import FailureToasts from '../lib/components/FailureToasts.svelte';
 	import LiveRegion from '$lib/components/LiveRegion.svelte';
+	import MarksFlag from '$lib/components/MarksFlag.svelte';
 	import FleetAppNames from '$lib/components/FleetAppNames.svelte';
 	import FleetGate from '$lib/components/new/FleetGate.svelte';
 	import ApprovalLayer from '$lib/components/new/ApprovalLayer.svelte';
@@ -429,6 +430,7 @@
 				</main>
 		</div>
 		<MobileTabBar />
+		<MarksFlag />
 		<LiveRegion />
 		<ApprovalLayer />
 		<FailureToasts />

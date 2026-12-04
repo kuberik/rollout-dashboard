@@ -1022,6 +1022,7 @@ lib/components/new/data.ts	code	Waiting on …
 lib/components/new/data.ts	code	Waiting on a check
 lib/components/new/data.ts	code	Waiting on a dependency
 lib/components/new/data.ts	code	waits on approval
+lib/components/new/env/EnvAppRow.svelte	code	Rolled back
 lib/components/new/env/EnvPage.svelte	text	… healthy
 lib/components/new/env/EnvPage.svelte	text	Nothing runs here yet.
 lib/components/new/env/EnvsFilmCards.svelte	text	… healthy
@@ -1303,6 +1304,7 @@ lib/components/NextStep.svelte	code	Review approval
 lib/components/NextStep.svelte	code	Review approval in …
 lib/components/NextStep.svelte	code	Roll back
 lib/components/NextStep.svelte	code	See what's blocking
+lib/components/NodeMark.svelte	text	+ … more
 lib/components/NotFound.svelte	text	Go back
 lib/components/NotFound.svelte	title	Where to look
 lib/components/OverflowMenu.svelte	code	More actions
@@ -1434,12 +1436,7 @@ lib/components/StuckBadge.svelte	code	… version…
 lib/components/StuckBadge.svelte	code	Stuck — … for …
 lib/components/StuckBadge.svelte	code	Stuck — … release… waiting for ……
 lib/components/StuckBadge.svelte	code	Stuck — …behind … (advanced … ago)
-lib/components/WaveMark.svelte	code	M12 4a8 8 0 1 1-8 8
-lib/components/WaveMark.svelte	code	M12 6v7M12 18h.01
-lib/components/WaveMark.svelte	code	M12 7v5l3 2
-lib/components/WaveMark.svelte	code	M3 9h13a5 5 0 0 1 0 10H7M3 9l4-4M3 9l4 4
 lib/components/WaveMark.svelte	code	M8 8L8 …A… … 0 0 1 … 8Z
-lib/components/WaveMark.svelte	code	M9 5.5v13M15 5.5v13
 lib/deployment-timeline-logic.ts	code	clusterActivation: empty cluster
 lib/display-time.ts	code	${d.toLocaleString(undefined, { timeZone: displayTimeZone() })} …
 lib/environment-theme.ts	code	--rollout-theme-accent: …
@@ -2285,6 +2282,8 @@ lib/view-models/waits-for-text.ts	code	the deploy window to reopen
 lib/view-models/waits-for-text.ts	code	to allow
 lib/view-models/waits-for-text.ts	code	to deploy
 lib/view-models/waits-for-text.ts	code	to ship
+lib/view-models/wave-mark.ts	code	… of …
+lib/view-models/wave-mark.ts	code	… waiting
 lib/view-models/wave-mark.ts	code	(you can approve)
 lib/view-models/wave-mark.ts	code	M… …a… … 0 1 1 0 …a… … 0 1 1 0 …Z
 lib/view-models/wave-mark.ts	code	M… …L…A… … 0 … 1 …Z
