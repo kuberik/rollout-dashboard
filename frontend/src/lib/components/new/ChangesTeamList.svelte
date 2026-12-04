@@ -23,6 +23,7 @@
 	import { toneInk } from '$lib/view-models/state-tone';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
+	import QuickFilters, { type QuickItem, type QuickLead } from '$lib/components/filter/QuickFilters.svelte';
 	import { isFiltered, EMPTY_QUERY, type FilterQuery, queryString } from '$lib/components/filter/filter-model';
 	import { parseChangeFilter, changeParams, keepChangeAuthor, changeDefsAuthor, changeText } from './changes-filter';
 	import { stateWord } from './state-words';
@@ -62,6 +63,9 @@
 	/* the bar's options and the quick filters' counts: every in-flight row and every landed one, unfiltered */
 	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.rest.map(entryOfRow), ...all.landed.map(entryOfLanded)]);
 	/* AD opts r2 #7: a preset counts what pressing it would leave (within the rest of the query) */
+	/* the chips (Luka 18:37: "with icons like we did on rollouts"): the shared QuickFilters, rollouts r6's chip */
+	const LEAD: Record<string, QuickLead> = { mine: { icon: 'user' }, failing: { dot: 'failed' }, waiting: { dot: 'approval' }, prod: { env: 'prod' }, today: { icon: 'check' } };
+	const quick = $derived<QuickItem[]>(PRESETS.map((q) => ({ id: q.id, label: q.id === 'prod' ? '' : q.label, name: q.label, count: counts[q.id], active: presetActive(f, q), lead: LEAD[q.id] })));
 	const counts = $derived(Object.fromEntries(PRESETS.map((q) => [q.id, rows.filter(keepChangeAuthor(presetActive(f, q) ? f : togglePreset(f, q))).length])) as Record<string, number>);
 	const P = $derived(allChanges(hs, keepChangeAuthor(f), { pinMine: merged }));
 	const filtered = $derived(isFiltered(f));
@@ -144,12 +148,7 @@
 	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={changesRollup(all)} />
 	<div class="plb-filter" data-repo-filter>
 		<QueryBar {rows} defs={changeDefsAuthor} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository', author: 'a person, or me' }} />
-		<div class="qf" role="group" aria-label="Quick filters" data-quick-filters>
-			{#each PRESETS as q (q.id)}
-				{@const on = presetActive(f, q)}
-				<button type="button" class="qf-chip" aria-pressed={on} data-quick={q.id} onclick={() => setFilter(togglePreset(f, q))}>{q.label}<span class="qf-n">{counts[q.id].toLocaleString('en-US')}</span></button>
-			{/each}
-		</div>
+		<QuickFilters items={quick} onpick={(id) => setFilter(togglePreset(f, PRESETS.find((q) => q.id === id)!))} class="plb-qf" />
 	</div>
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
@@ -209,7 +208,10 @@
 </div>
 
 <style>
-	.plb-filter { min-width: 0; }
+	/* the bar and the quick filters share one row when it fits (as rollouts r6), the chips wrap under it when not */
+	.plb-filter { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+	.plb-filter > :global(.qb) { flex: 1 1 320px; min-width: 0; }
+	.plb-filter > :global(.plb-qf) { flex: 0 1 auto; }
 	/* the fold row: a quiet text button on the title's x (44) like the "N services" toggle, 40px tall, snaps to the row rhythm */
 	.plb-more-li { grid-column: 1 / -1; list-style: none; }
 	.plb-more { display: flex; align-items: center; gap: 4px; min-height: 40px; margin: 0; padding: 0 16px 0 76px; width: 100%; border: 0; background: transparent; color: var(--k-fg-muted); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
@@ -219,7 +221,7 @@
 	@container (max-width: 560px) { .plb-more { padding-left: 36px; min-height: 44px; } .plb-more-l { padding-left: 12px; } }
 	.plb-all { display: flex; flex-direction: column; gap: 12px; min-width: 0; container: plball / inline-size; }
 	/* the filter ends on In flight's right edge (the 3fr track) when Landed sits beside it */
-	@container plball (min-width: 1080px) { .plb-filter { width: calc((100% - 16px) * 3 / 5); } .plb-filter > :global(.qb) { max-width: none !important; } }
+	@container plball (min-width: 1080px) { .plb-filter > :global(.qb) { max-width: calc((100% - 16px) * 3 / 5 - 12px) !important; } }
 	/* r5 sidebars (Luka 2026-11-30, the side column was good): from a ~1080px body Landed is a FLUID side column beside In flight (3fr / 2fr,
 	   it grows with the screen; never a fixed track). Below that it follows In flight. Two different lists, each one column. */
 	.plb-wrap { container: plbwrap / inline-size; min-width: 0; }
@@ -265,15 +267,4 @@
 		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }
 	}
 	.plb-svcs-n :global(.plb-chev) { margin-right: -3px; }
-	/* QUICK FILTERS: the rollouts r6 saved-view chip grammar (32 tall, r6, 12/500, count at meta size). The active one is filled and in fg,
-	   with a 1px line, so it reads as pressed (coordinator: "the active chip must be clearly marked"). */
-	.qf { display: flex; align-items: center; gap: 4px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
-	.qf-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent; background: transparent; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); white-space: nowrap; cursor: pointer; }
-	.qf-chip:hover { background: var(--k-hover); }
-	.qf-chip[aria-pressed='true'] { background: var(--k-surface); border-color: var(--k-fg-subtle); color: var(--k-fg); font-weight: 600; }
-	.qf-chip[aria-pressed='true'] .qf-n { color: var(--k-fg-muted); }
-	.qf-chip:focus-visible { outline: 2px solid var(--k-active); outline-offset: 2px; }
-	.qf-n { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
-	/* phone: every preset in view, wrapping to a second line (AD opts r2 #4: a scrolled-off chip had no hint) */
-	@media (max-width: 639.98px) { .qf-chip { height: 44px; } .qf { flex-wrap: wrap; overflow: visible; } }
 </style>

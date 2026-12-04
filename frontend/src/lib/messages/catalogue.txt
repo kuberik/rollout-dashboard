@@ -524,6 +524,7 @@ lib/components/filter/QueryBar.svelte	aria-label	Remove … filter
 lib/components/filter/QueryBar.svelte	code	Search and filter
 lib/components/filter/QueryBar.svelte	code	Search or filter
 lib/components/filter/QueryBar.svelte	code	Tip: type …:… or -…:name
+lib/components/filter/QuickFilters.svelte	code	Quick filters
 lib/components/GateLabel.svelte	text	… from
 lib/components/GateLabel.svelte	aria-label	Open …
 lib/components/GateLines.svelte	title	… serves … …
@@ -982,7 +983,6 @@ lib/components/new/ChangesTeamList.svelte	text	… Show less
 lib/components/new/ChangesTeamList.svelte	text	Clear filters
 lib/components/new/ChangesTeamList.svelte	title	In flight
 lib/components/new/ChangesTeamList.svelte	text	No changes match this filter.
-lib/components/new/ChangesTeamList.svelte	aria-label	Quick filters
 lib/components/new/ChangesTeamList.svelte	label	Search and filter changes
 lib/components/new/ChangesTeamList.svelte	placeholder	Search or filter changes
 lib/components/new/ChangesTeamRows.svelte	text	… more … …
