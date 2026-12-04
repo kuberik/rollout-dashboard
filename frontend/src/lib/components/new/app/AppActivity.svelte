@@ -8,7 +8,7 @@
 	 */
 	import { placeKeyOf } from '$lib/view-models/sites-waves';
 	import Card from '$lib/components/Card.svelte';
-	import { ClockOutline } from 'flowbite-svelte-icons';
+	import { ClockOutline, ChevronRightOutline } from 'flowbite-svelte-icons';
 	import FeedRow from '$lib/components/activity/FeedRow.svelte';
 	import { activityVerb, bareVerb } from '$lib/view-models/activity-verb';
 	import { formatClockTime } from '$lib/display-time';
@@ -30,7 +30,7 @@
 	import { fanIn } from './activity-fan';
 	import type { Rollout, Environment } from '../../../../types';
 
-	let { rollouts, environments = [], limit = 6, recoveredOf = undefined, film = false }: { /** ?opt=film (app-page-film): one list of at most `limit` one-line rows, no filled day band (FILM-BAR §4: only the banner and the failing row get a fill), one-word verbs, the age in the time track */ film?: boolean; rollouts: Rollout[]; environments?: Environment[]; limit?: number; /** the place's failure is current and its checks are all OK again: the newest failure event takes the recovered ring (history stays resolved) */ recoveredOf?: (r: Rollout) => boolean } = $props();
+	let { rollouts, environments = [], limit = 6, recoveredOf = undefined, film = false, allHref = href('/activity') }: { /** ?opt=film r5b (FILM-BAR §5c): the footer's link to the whole feed, scoped to this app (/activity?app=<rollout>) */ allHref?: string; /** ?opt=film (app-page-film): one list of at most `limit` one-line rows, no filled day band (FILM-BAR §4: only the banner and the failing row get a fill), one-word verbs, the age in the time track */ film?: boolean; rollouts: Rollout[]; environments?: Environment[]; limit?: number; /** the place's failure is current and its checks are all OK again: the newest failure event takes the recovered ring (history stays resolved) */ recoveredOf?: (r: Rollout) => boolean } = $props();
 
 	type Entry = { key: string; ts: string; kind: ActivityKind; current: boolean; recovered: boolean; env: string; theme: ReturnType<typeof getRolloutEnvironmentTheme>; from: string | null; to: string; actor: Actor; /** places this row stands for (a release's fan-out collapsed, see fanIn) */ n: number };
 	/* a day is the display zone's day: `startOfDayMs` (display-time.ts) is the one bucket rule */
@@ -113,7 +113,12 @@
 		{/if}
 		<div class="flex h-11 items-center justify-between gap-3 border-t border-line px-4">
 			{#if film}<span></span>{:else}<span class="t-meta tabular-nums text-fg-muted">{footLeft}</span>{/if}
+			{#if film}
+				<!-- ?opt=film r5b (FILM-BAR §5c): the card is capped at `limit` rows whatever the volume; the rest is one link away, drawn as the page's other nav links (All environments) -->
+				<a href={allHref} class="nav-link t-ui-sm !py-0 max-sm:min-h-11" data-activity-all>All activity<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>
+			{:else}
 			<a href={href('/activity')} class="t-ui-sm inline-flex items-center gap-1 text-fg hover:underline max-sm:min-h-11">All activity <span aria-hidden="true">→</span></a>
+			{/if}
 		</div>
 	{/if}
 </Card>

@@ -532,7 +532,7 @@
 					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} approveOf={holdApprove} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
 					{#if film || deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
 					<!-- ?opt=film (Luka 2026-12-04, "improve, don't redesign"): Recent activity is back in film too; its removal (AD r2) was never OK'd -->
-					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} />
+					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} {film} allHref={film ? href(`/activity?app=${encodeURIComponent([...new Set(live.map((r) => r.metadata?.name).filter(Boolean))].join(','))}`) : undefined} />
 				</aside>
 			</div></div>
 			{/if}
