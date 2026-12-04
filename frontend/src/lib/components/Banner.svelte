@@ -191,7 +191,6 @@
 	});
 	/* v2: a designed record replaces the legacy rows/body (?details=a|b picks the take) */
 	const record = $derived(anat && shown.record && ((shown.record.checks?.length ?? 0) + (shown.record.facts?.length ?? 0) > 0) ? shown.record : undefined);
-	const recordVariant = $derived.by<'a' | 'b'>(() => { try { return page.url.searchParams.get('details') === 'b' ? 'b' : 'a'; } catch { return 'a'; } });
 	/* a fact the phone's row drops: a long check name (it lives in Details there) or a fact marked phone-off */
 	const phoneOff = (f: BannerFact) => !!f.phoneOff || (f.label === 'Check' && hasDetails && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24));
 	const hasDetails = $derived(!!record || rows.length > 0 || !!detailsBody || (!!anat && ((!!shown.line && !lineRepeats) || !!shown.body)));
@@ -305,7 +304,7 @@
 					</div>
 					{#if hasDetails}
 						<div class="bn-panel" id={panelId} hidden={!detailsOpen} data-banner-panel>
-							{#if record}<BannerRecord {record} variant={recordVariant} named={facts.flatMap((f) => f.values.map((v) => (v.as === 'chip' || v.as === 'text' ? v.text : '')))} phoneHidden={facts.filter(phoneOff).flatMap((f) => f.values.map((v) => (v.as === 'chip' || v.as === 'text' ? v.text : '')))} />{:else}
+							{#if record}<BannerRecord {record} />{:else}
 							{#if rows.length > 0}
 								<ul class="bn-rows t-body" class:bn-rows--tag={hasTag}>
 									{#each rows as r (r.key)}

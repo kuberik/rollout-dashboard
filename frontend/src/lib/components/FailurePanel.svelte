@@ -253,11 +253,10 @@
 		const why = notRolled ? notRolledBackSentence(notRolled.reason, notRolled.failed, notRolled.rows) : null;
 		return {
 			checks,
-			facts: [
-				...(why ? [{ label: 'Reason', value: why }] : []) /* the facts row says "not rolled back"; the record names why */,
-				/* the checks above come from the failed deploy's own record while no live HealthCheck selects the rollout now: say so, so the
-				   page's Health checks card ("none") and this record read as one story (coordinator 2026-12-04) */
-				...(checks.length && healthChecks.length === 0 ? [{ label: 'Source', value: 'From the last deploy · no check selects this rollout now' }] : [])
+			/* Luka 18:34: sentences, never label: value */
+			notes: [
+				...(why ? [`${why}, so it was not rolled back automatically`] : []),
+				...(checks.length && healthChecks.length === 0 ? ['From the last deploy; no check selects this rollout now'] : [])
 			],
 			link: rollout?.metadata?.namespace && rollout?.metadata?.name ? { label: 'Open logs', href: rolloutPath(cluster ?? '', rollout.metadata.namespace, rollout.metadata.name, 'logs') } : null
 		};

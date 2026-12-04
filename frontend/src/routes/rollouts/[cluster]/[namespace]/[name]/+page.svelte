@@ -115,7 +115,7 @@
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import FailurePanel from '$lib/components/FailurePanel.svelte';
 	import { autoRollbackView, ROLLBACK_FRESH_MS, failedBakeHeld, triggerSentence, verdictDetailRows, shortRef } from '$lib/view-models/auto-rollback';
-	import { recordChecksOfVerdicts } from '$lib/view-models/banner-record';
+	import { recordChecksOfLive } from '$lib/view-models/banner-record';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { measuredOf } from '$lib/view-models/health-failures';
 	import Banner from '$lib/components/Banner.svelte';
@@ -3560,6 +3560,7 @@
 					severity="warning"
 					title="Held"
 					anatomy={bannerAnatomy({ kind: 'check-failing', ...v2Where, check: healthChecks.find((h) => h.status?.status === 'Unhealthy')?.metadata?.name ?? null, measured: measuredOf(healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status?.observations?.find((o) => o.healthy === false)), age: ((t) => (t ? formatTimeAgoCompact(t, $now) : null))((healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status as { lastChangeTime?: string } | undefined)?.lastChangeTime ?? deploymentBlockedCondition?.lastTransitionTime) /* AD r2 D2: Since = when the check began failing, the time Details states */ })}
+					record={{ checks: recordChecksOfLive(healthChecks.filter((h) => h.status?.status === 'Unhealthy'), (iso) => formatTimeAgoCompact(iso, $now)), link: { label: 'Open logs', href: rolloutPath(cluster, namespace, name, 'logs') } }}
 					message={page.url.searchParams.get('banner') === 'v2' ? undefined /* AD r2 D2/D7: the condition's sentence restates the check and a frozen age; the facts row carries both */ : deploymentBlockedCondition?.message || 'Health checks are unhealthy.'}
 					footnote="A deploy you start by hand still applies immediately."
 					pulse
@@ -3771,7 +3772,7 @@
 								move={{ from: failedName, to: autoRolled.target }}
 								line={skippedSentence(autoRolled.rollback.autoRollback) || triggerSentence(autoRolled.triggers)}
 								rows={[...verdictDetailRows([...autoRolled.triggers, ...autoRolled.spared]), ...skippedDetailRows(autoRolled.rollback.autoRollback, cluster, name)]}
-								record={{ checks: recordChecksOfVerdicts([...autoRolled.triggers, ...autoRolled.spared], (ref) => healthChecks.find((h) => h.metadata?.name === ref.slice(ref.lastIndexOf('/') + 1))?.metadata?.annotations?.['kuberik.com/display-name']), facts: skippedDetailRows(autoRolled.rollback.autoRollback, cluster, name).map((r) => ({ label: r.name, value: r.text ?? '' })), link: { label: 'Open history', href: rolloutPath(cluster, namespace, name, 'history') } }}
+								record={{ sequence: { from: failedName, to: autoRolled.target, check: autoRolled.triggers[0] ? (healthChecks.find((h) => h.metadata?.name === shortRef(autoRolled.triggers[0].ref))?.metadata?.annotations?.['kuberik.com/display-name'] ?? shortRef(autoRolled.triggers[0].ref)) : null, auto: true, at: autoRolled.rollback.timestamp ? formatTimeAgoCompact(autoRolled.rollback.timestamp, $now) : null }, excerpt: autoRolled.triggers[0]?.message ?? null, link: { label: 'Open history', href: rolloutPath(cluster, namespace, name, 'history') } } /* Luka 18:34: the rollback drawn as what happened, the failing check's own words, one way out */}
 								secondary={canModify && failedBakeHeld(rollout, autoRolled.failed.version.tag)
 									? {
 											label: 'Deploy anyway',
