@@ -58,8 +58,12 @@
 	/* N4: the counts are said once, on the In flight card; the section header only says how many repos */
 	const reposWord = $derived(`${P.counts.repos} ${P.counts.repos === 1 ? 'repo' : 'repos'}`);
 	/* N2: the Team grid shows the repos with a stopped change first (capped); the rest sit behind one fold */
-	const T = $derived(teamSplit(P.team));
-	let teamOpen = $state(false);
+	/* r2 D-3: the Team grid's columns come from its own box with the page-local breakpoints below (1 / 2 from 760 / 3 from 1480 / 4 from 2000), so the
+	   visible count is whole rows and no row ends in a lone card. "N more repos" opens ONE more whole-row batch (never the whole fleet). */
+	let teamW = $state(0);
+	const teamCols = $derived(teamW >= 2000 ? 4 : teamW >= 1480 ? 3 : teamW >= 760 ? 2 : teamW > 0 ? 1 : 3);
+	let teamBatches = $state(0);
+	const T = $derived(teamSplit(P.team, teamCols, teamBatches));
 </script>
 
 <svelte:head><title>{pageTitle('Changes')}</title></svelte:head>
@@ -108,13 +112,23 @@
 		{#if P.team.length && !why}
 			<section id="team" data-section="team">
 				<SectionHeader title="Team" icon={UsersGroupOutline} rollup={plain(P.teamRollup)} />
-				<RepoGrid team class="rg-over">
-					{#each teamOpen ? [...T.shown, ...T.more] : T.shown as r (r.repo)}<RepoCard model={r.card} href={r.href} team />{/each}
-				</RepoGrid>
-				{#if T.more.length}
-					<button type="button" class="btn btn-secondary btn-xs mt-3 t-ui-sm" data-team-more aria-expanded={teamOpen} onclick={() => (teamOpen = !teamOpen)}>
-						{teamOpen ? 'Fewer repos' : `${T.more.length} more repos`}<ChevronDownOutline class="team-chev h-3.5 w-3.5 {teamOpen ? 'rotate-180' : ''}" aria-hidden="true" />
-					</button>
+				<div bind:clientWidth={teamW}>
+					<RepoGrid team class="rg-over">
+						{#each T.shown as r (r.repo)}<RepoCard model={r.card} href={r.href} team />{/each}
+					</RepoGrid>
+				</div>
+				{#if T.more.length || teamBatches > 0}
+					<div class="mt-3 flex flex-wrap items-center gap-2" data-team-folds>
+						{#if T.more.length}
+							<button type="button" class="btn btn-secondary btn-xs t-ui-sm fold-ring" data-team-more onclick={() => teamBatches++}>
+								{T.more.length} more repos<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />
+							</button>
+						{/if}
+						{#if teamBatches > 0}
+							<button type="button" class="btn btn-secondary btn-xs t-ui-sm fold-ring" data-team-less onclick={() => (teamBatches = 0)}>Show less</button>
+						{/if}
+						{#if T.more.length}<a href="/apps" class="btn btn-ghost btn-xs t-ui-sm fold-ring" data-team-all>All apps</a>{/if}
+					</div>
 				{/if}
 			</section>
 		{/if}
@@ -126,6 +140,7 @@
 	section { scroll-margin-top: 16px; }
 	/* N8: RepoCard env pills wrapped a lone "prod" at 3 columns (cards ~375px at 1440). Page-local: 1 column under 760px of grid, 2 up to 1480, 3 from 1480, 4 from 2000
 	   (cards stay >= ~480px). The shared RepoGrid keeps its own 1/2/3/4 steps for every other page. */
+	:global(.rg-over) :global(.rg) { align-items: stretch; }
 	@container (min-width: 760px) { :global(.rg-over) :global(.rg) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 	@container (min-width: 1480px) { :global(.rg-over) :global(.rg) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 	@container (min-width: 2000px) { :global(.rg-over) :global(.rg) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

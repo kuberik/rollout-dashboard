@@ -3,6 +3,9 @@ import { changesWhy, wordOf, whyRollup, checkShort, heldCause, alsoOf, TEAM_STOP
 import { homeFilm } from '$lib/components/home/film/home-film';
 import { plumbOf, STOPS } from './changes-plumb';
 import { classifyChanges } from './changes-page';
+import { asksOf } from './home-page';
+import { isViewer } from './data';
+const othersAsk = (hs: 'incident' | 'calm') => { const k = new Set(asksOf(hs).map((a) => a.key)); return (p: { c: { who?: string | null }; ride: { row: { key: string } | null } }) => !isViewer(p.c.who) && !!p.ride.row && k.has(p.ride.row.key); };
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 
 /* '' = a change resting at its stop: the done dot and the stop tag say it */
@@ -13,7 +16,9 @@ for (const hs of ['incident', 'calm'] as const) {
 		const W = changesWhy(hs);
 		const P = plumbOf(hs);
 		expect(W.mine.stops.map((s) => s.col)).toEqual([...STOPS]);
-		const own = <T extends { person: string | null }>(rows: T[]) => rows.filter((r) => !r.person);
+		/* r2 D8: the line leaves out an ask another person's change carries (Attention has it); the ?opt=why page still lists it */
+		const gone = new Set(classifyChanges(hs).mineP.filter((p) => othersAsk(hs)(p)).map((p) => p.c.key));
+		const own = <T extends { person: string | null; key: string }>(rows: T[]) => rows.filter((r) => !r.person && !gone.has(r.key));
 		expect(own(W.mine.stops.flatMap((s) => s.rows)).length).toBe(P.total);
 		for (const s of P.stops) expect(own(W.mine.stops.find((x) => x.col === s.col)!.rows).map((r) => r.key).sort()).toEqual(s.rows.map((r) => r.key).sort());
 		/* the same landings as the default page, newest first (r5: each with its own clock) */

@@ -14,7 +14,7 @@ vi.mock('./changes-plumb', async (orig) => ({ ...(await orig<typeof import('./ch
 describe('ChangesPlumb: Landed beside In flight, one right track', () => {
 	const row = (key: string): PlumbRow => ({ key, repo: 'acme/widget', ref: '#1', title: key, href: `/c/${key}`, state: 'checking', col: 'prod', age: '3m', since: 1, worst: null, services: null, rest: false, ask: false });
 	it('marks the split and puts Landed last', () => {
-		plumb.value = { stops: [{ col: 'prod', rows: [row('a')] }], total: 1, chips: [], landed: [], counts: { inFlight: 1, toApprove: 0, atRest: 0 }, landedToday: 0 };
+		plumb.value = { stops: [{ col: 'prod', rows: [row('a')] }], total: 1, chips: [], landed: [], counts: { inFlight: 1, toApprove: 0, atRest: 0 }, landedToday: 0, rest: [], liveStops: [{ col: 'prod', rows: [row('a')] }] };
 		const c = render(ChangesPlumb, { props: { state: 'incident' } }).container;
 		const split = c.querySelector('[data-layout="aside-fluid"]')!;
 		expect(split.getAttribute('data-layout-reason')).toBeTruthy();
@@ -23,10 +23,10 @@ describe('ChangesPlumb: Landed beside In flight, one right track', () => {
 		const kids = [...r.children].map((e) => e.className.split(' ')[0]);
 		expect(kids.indexOf('plb-word')).toBeLessThan(kids.indexOf('plb-age'));
 	});
-	it('the word and the age share the last track; the side column is an fr share', () => {
+	it('r2: the word and the age share one fixed track after the title (left-aligned); the side column is an fr share', () => {
 		const src = readFileSync('src/lib/components/new/ChangesPlumb.svelte', 'utf8');
-		expect(src).toContain('.plb-word { grid-column: 4; grid-row: 1; justify-self: end;');
-		expect(src).toContain('.plb-age { grid-column: 4; grid-row: 2; justify-self: end;');
-		expect(src).toContain('.plb { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }');
+		expect(src).toContain('.plb-word { grid-column: 4; grid-row: 1; justify-self: start;');
+		expect(src).toContain('.plb-age { grid-column: 4; grid-row: 2; justify-self: start;');
+		expect(src).toContain('.plb { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);');
 	});
 });

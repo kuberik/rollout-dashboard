@@ -22,9 +22,11 @@ export function groupAsks(items: readonly AttentionItem[]): AttentionGroup[] {
 
 /** "N to approve · N failing" in neutral ink (zero parts left out); a recovered failure reads "failed" */
 export function attentionRollupWords(items: readonly AttentionItem[]): string {
-	const failing = items.filter((a) => a.model.state === 'failed' && !a.model.recovered).length;
-	const failed = items.filter((a) => a.model.state === 'failed' && a.model.recovered).length;
-	const ask = items.filter((a) => a.model.state !== 'failed').length;
+	/* r2 D3: count ASKS (one rollout row each, as Home's Needs you does), not the changes riding them */
+	const asks = [...new Map(items.map((a) => [a.ask ?? a.key, a])).values()];
+	const failing = asks.filter((a) => a.model.state === 'failed' && !a.model.recovered).length;
+	const failed = asks.filter((a) => a.model.state === 'failed' && a.model.recovered).length;
+	const ask = asks.filter((a) => a.model.state !== 'failed').length;
 	return [ask && `${ask} to approve`, failing && `${failing} failing`, failed && `${failed} failed`].filter(Boolean).join(' · ');
 }
 

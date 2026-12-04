@@ -29,6 +29,7 @@ import { attentionRollupOf } from './state-words';
 import { failedBannerTitle } from '$lib/view-models/banner';
 import { failingNowOf, bannerMeta, type BannerMeta, type ChangeLine } from './rollouts-page';
 import { servicesOf, spreadOf, type Svc } from './change/service-spread';
+import { asksOf, type AskItem } from './home-page';
 
 const NONTIER = (w: string | null | undefined) => !!w && !/^(production|prod|staging|dev|test)$/.test(w);
 
@@ -52,7 +53,7 @@ export type PChange = {
 	worst?: string;
 };
 
-export type AttentionItem = { key: string; p: PChange; model: AttentionModel; href: string; openHref: string; rollbackHref: string | null; /** the rollout the failure is on (where Retry lives), not the change page */ retryHref?: string; yours: boolean; id: { name: string; ref: string; person?: string; you: boolean }; card: RepoCardModel };
+export type AttentionItem = { key: string; /** r2 D3: the ask this item belongs to (the rollout row's key, Home's Needs-you key); several changes of one ride fold under one ask */ ask: string; p: PChange; model: AttentionModel; href: string; openHref: string; rollbackHref: string | null; /** the rollout the failure is on (where Retry lives), not the change page */ retryHref?: string; yours: boolean; id: { name: string; ref: string; person?: string; you: boolean }; card: RepoCardModel };
 export type RepoGroup = { repo: string; changes: PChange[]; landed: PChange[]; flying: number; worst: number; href: string };
 export type RestRepo = { key: string; repo: string; href: string; ref: string; title: string; age: string };
 export type Banner = { p: PChange; title: string; check: { name: string; message: string } | null; line: string | null; change: ChangeLine; openHref: string; rollbackHref: string | null; recovered?: boolean; meta: BannerMeta };
@@ -77,7 +78,8 @@ const SEV = (s: string): number => beadRank(s);
 
 /** a ride's own state as a bead state: an approval the viewer can give is `approval-yours` */
 function beadState(r: Ride): BeadState {
-	if (r.state === 'approval') return rideAction(r)?.kind === 'approve' ? 'approval-yours' : 'approval';
+	/* r2 D-1: the viewer's ask is the ROLLOUT ROW's `needsYou` (the one rule Home's Needs you reads); a lead approval's action reads "Review", not "Approve", and was a plain 'approval' here */
+	if (r.state === 'approval') return rideAction(r)?.kind === 'approve' || !!r.row?.needsYou ? 'approval-yours' : 'approval';
 	return r.state as BeadState;
 }
 /** the column a change sits in: a held/waiting change in the tier it reached (null = merged, not deployed yet), a moving / failing one where it is */
@@ -104,7 +106,12 @@ export function cardOf(g: RepoGroup, tiers: readonly string[], o: { team?: boole
 export const tiersOf = (ps: PChange[]) => TIERS.filter((t) => ps.some((p) => p.c.tiers.includes(t)));
 /** section rollup: failing takes ink, everything else is subtle (rail-d), then the scope word */
 function sectionRollup(ps: PChange[], scope: string): Rollup {
-	return [...rollupParts(ps.map((p) => ({ state: p.state, recovered: p.state === 'failed' && !!p.c.failure?.recovered }))).map((x) => (x.ink === 'danger' ? { text: x.text, ink: 'danger' as const } : x.text)), scope];
+	const parts = rollupParts(ps.map((p) => ({ state: p.state, recovered: p.state === 'failed' && !!p.c.failure?.recovered }))).map((x) => (x.ink === 'danger' ? { text: x.text, ink: 'danger' as const } : x.text));
+	/* r2 D6: a count that is not apps names its unit: "31 changes moving" (the app pages say "11 in flight" over APPS). The unit rides the last count once, beside the scope. */
+	const last = parts.length - 1;
+	const withUnit = (t: string) => t.replace(/^(\d+) (?=(failing|failed|waiting|moving)$)/, (_m, n) => `${n} ${n === '1' ? 'change' : 'changes'} `);
+	if (last >= 0) { const x = parts[last]; parts[last] = typeof x === 'string' ? withUnit(x) : { ...x, text: withUnit(x.text) }; }
+	return [...parts, scope];
 }
 const plural = (n: number, w: string, many = w + 's') => `${n} ${n === 1 ? w : many}`;
 
@@ -173,31 +180,29 @@ function changesPageRaw(hs: HomeState): ChangesPage {
 		? { p: lead, title: failedBannerTitle(lead.ride.app, gateOf(lead.c) || lead.c.at || '', placeOf(lead.c), failingNowOf(lead.ride.row)), check: lead.c.failure?.check ? { name: lead.c.failure.check, message: lead.c.failure.message ?? '' } : null, line: lead.c.failure?.line ?? null, change: changeLine(lead), meta: bannerMeta(lead.ride.row), openHref: lead.ride.href, rollbackHref: rollbackOf(lead), recovered: !!lead.ride.row?.failure?.recovered }
 		: null;
 
-	/* Attention: your changes that need you (failing, or an approval you can give), minus the banner's; failing first, then oldest ask first */
-	const askSince = (p: PChange): string | null => attentionSince(p, () => { const r = rowOf(p); return r ? waitClock(r, hs) : null; });
-	const attP = attentionOrder(mineP.filter((p) => (p.state === 'failed' || p.state === 'approval-yours') && p !== lead), askSince);
-	const attention: AttentionItem[] = attP.map((p) => {
-		const failed = p.state === 'failed';
-		const you = isViewer(p.c.who);
-		const person = personName(p.c.who);
-		const model = attentionModel({
-			state: failed ? 'failed' : 'approval', age: ago(failed ? p.c.failure?.since ?? askSince(p) : askSince(p)), ageAt: failed ? (p.c.failure?.since ?? p.ride.since ?? p.c.since ?? null) : null, tier: failed ? p.c.at ?? '' : gateOf(p.c), place: failed ? placeOf(p.c) : '',
-			check: failed ? { name: p.c.failure?.check ?? null, message: p.c.failure?.message ?? p.c.failure?.line ?? '' } : null,
-			observations: failed ? p.c.failure?.observations ?? null : null,
-			cls: failed ? p.c.failure?.cls : undefined,
-			note: failed ? p.c.failure?.note ?? null : null,
-			recovered: failed ? !!p.c.failure?.recovered : false,
-			recoveredAt: failed ? p.c.failure?.recoveredAt ?? null : null,
-			regions: !failed && gateOf(p.c) === 'prod' ? regionStates(p.ride.app, hs) : null,
-			gateSentence: failed || (p.c.scope ?? '').includes(' of ') ? null : (p.c.scope ?? '').replace(/^Wait(?:s|ing) for your approval · /, '').replace(/^prod-/, '') || null,
-			title: p.c.title
+	/* Attention (r2 D3): built from THE SAME asks Home's Needs you lists (home-page.ts `asksOf`), minus the banner's own. One ask = one rollout row;
+	   the changes that ride that row fold under it ("N more for <app>"), whoever wrote them. An ask no change rides still shows (a stub carries the row). */
+	const asksAll = asksOf(hs);
+	const bannerRow = lead?.ride.row?.key ?? null;
+	const asks = asksAll.filter((a) => a.key !== bannerRow);
+	const ridersOf = (a: AskItem) => [...mineP, ...teamP].filter((p) => p.state !== 'landed' && p.ride.row?.key === a.key);
+	const stubOf = (a: AskItem): PChange => ({
+		c: { key: a.key, repo: a.app, title: a.id.title ?? a.app, apps: [a.app], tiers: [a.row.tier], who: null, mine: false, href: a.href, changeHref: a.href, failure: null } as unknown as TChange,
+		ride: { key: a.key, state: a.failed ? 'failed' : 'approval', app: a.app, href: a.href, items: [], since: a.row.since ?? null, row: a.row, reach: null } as unknown as Ride,
+		state: a.failed ? 'failed' : 'approval-yours', col: a.row.tier, ref: a.id.ref ?? '', mine: false
+	});
+	const attention: AttentionItem[] = asks.flatMap((a) => {
+		const riders = ridersOf(a);
+		const head = riders.find((p) => !a.id.ref || p.ref === a.id.ref) ?? riders[0] ?? null;
+		const p = head ?? stubOf(a);
+		const one = (x: PChange): RepoGroup => ({ repo: x.c.repo, changes: [x], landed: [], flying: 1, worst: 0, href: '' });
+		const mk = (x: PChange, model: AttentionModel, id: AttentionItem['id'], key: string): AttentionItem => ({
+			key, ask: a.key, p: x, model, href: x.c.changeHref ?? a.href, openHref: x.c.changeHref ?? a.href, rollbackHref: a.rollbackHref, retryHref: a.href, yours: !a.failed, id,
+			card: cardOf(one(x), TIERS.filter((t) => x.c.tiers.includes(t)))
 		});
-		const one: RepoGroup = { repo: p.c.repo, changes: [p], landed: [], flying: 1, worst: 0, href: '' };
-		return {
-			key: p.c.key, p, model, href: p.c.changeHref ?? p.ride.href, openHref: p.c.changeHref ?? p.ride.href, rollbackHref: failed ? rollbackOf(p) : null, retryHref: p.ride.href, yours: !failed,
-			id: { name: p.ride.app, ref: p.ref, person: you ? undefined : person ?? undefined, you },
-			card: cardOf(one, TIERS.filter((t) => p.c.tiers.includes(t)))
-		};
+		const first = mk(p, a.model, { name: a.app, ref: a.id.ref ?? p.ref, person: a.id.you ? undefined : a.id.person, you: !!a.id.you }, head ? head.c.key : a.key);
+		const extra = riders.filter((x) => x !== head).map((x) => mk(x, { ...a.model, title: x.c.title }, { name: a.app, ref: x.ref, person: isViewer(x.c.who) ? undefined : personName(x.c.who) ?? undefined, you: isViewer(x.c.who) }, x.c.key));
+		return [first, ...extra];
 	});
 
 	const mineG = groupByRepo(mineP), teamG = groupByRepo(teamP);
@@ -205,9 +210,10 @@ function changesPageRaw(hs: HomeState): ChangesPage {
 	const teamFly = teamG.filter((g) => g.flying);
 	const people = new Set(teamP.filter((p) => p.state !== 'landed').map((p) => p.c.who)).size;
 	const rest: RestRepo[] = restG.map((g) => { const n = g.landed[g.landed.length - 1]; return { key: g.repo, repo: g.repo, href: n.c.changeHref ?? n.c.href, ref: n.ref, title: n.c.title, age: `landed ${ago(n.ride.since ?? n.c.since ?? n.c.mergedAt)}` }; });
-	const failing = attP.filter((p) => p.state === 'failed').length;
-	const recoveredN = attP.filter((p) => p.state === 'failed' && p.c.failure?.recovered).length;
-	const toApprove = attP.length - failing;
+	/* the counts are the asks' (Home's rollup is the same numbers): one per ask row, never one per change */
+	const failing = asks.filter((a) => a.failed).length;
+	const recoveredN = asks.filter((a) => a.failed && !!a.row.failure?.recovered).length;
+	const toApprove = asks.length - failing;
 
 	return {
 		banner, attention,

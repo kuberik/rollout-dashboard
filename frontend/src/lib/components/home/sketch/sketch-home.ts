@@ -333,7 +333,7 @@ export function buildSketch(m: HomeModel, me: string): SketchHome {
 							: `${VERB[e.state]} ${placeName(e)}`,
 					since: e.heldSince ?? e.arrivedAt,
 					tone: toneOf(e.state),
-					canAct: kind === 'approval',
+					canAct: kind === 'approval' && !!me, /* an approval is the viewer's only when there IS a viewer (r2 D3): with nobody signed in nothing is "yours" */
 					ask: ask ? alsoApprovalAsk(ask, need?.facts.window?.opensAt ?? null) : null,
 					action: kind === 'approval' ? { label: 'Review', href: e.href } : null,
 					change: kind === 'failing' ? failedChangeOf(a.app, e.href) : changeOf(a.app)

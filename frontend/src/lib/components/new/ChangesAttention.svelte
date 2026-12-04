@@ -25,6 +25,8 @@
 	let { items, state: hs }: { items: AttentionItem[]; state: HomeState } = $props();
 	const groups = $derived(groupAsks(items));
 	let opened = $state<Record<string, boolean>>({});
+	/* r2 D-9: Approve is the page's ONE .btn-primary (32px): the first approval ask; every other action is secondary */
+	const lead = $derived(items.find((a) => a.model.state !== 'failed')?.key ?? null);
 
 	const tagLabel = (a: AttentionItem) => (!a.model.place ? a.model.tier : /^\d+ regions?$/.test(a.model.place) ? a.model.place.replace(/ (regions?)$/, ` ${a.model.tier} $1`) : `${a.model.tier}-${a.model.place}`);
 </script>
@@ -52,7 +54,7 @@
 					{#if a.model.forAge}<span class="t-meta tabular-nums text-fg-subtle">{a.model.forAge}</span>{/if}
 				</span>
 				{#if !failed}
-					<ApproveButton target={r ? approvalTarget(r, hs) : null} fallbackHref={a.openHref} class="btn btn-secondary btn-xs ca-btn" />
+					<ApproveButton target={r ? approvalTarget(r, hs) : null} fallbackHref={a.openHref} class={a.key === lead ? 'btn btn-primary btn-sm ca-btn' : 'btn btn-secondary btn-xs ca-btn'} />
 				{:else if a.model.recovered && a.retryHref}
 					<!-- a recovered failure (every check OK again) leads with Retry, as AttentionCard's retryLead did -->
 					<a href={a.retryHref} class="btn btn-secondary btn-xs ca-btn relative z-[1]" data-action="retry">Retry</a>
@@ -69,7 +71,7 @@
 {/snippet}
 
 <section id="attention" data-section="attention">
-	<Card icon={InboxOutline} title="Attention" padded={false}>
+	<Card icon={InboxOutline} title="Attention" padded={false} smooth={false}>
 		{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{attentionRollupWords(items)}</span>{/snippet}
 		<ul class="ca-list">
 			{#each groups as g (g.key)}
@@ -77,7 +79,7 @@
 					{@render row(g.head, false)}
 					{#if g.more.length}
 						<button type="button" class="ca-more t-ui-sm tap-link" data-more aria-expanded={!!opened[g.key]} aria-controls="ask-{g.key}" onclick={() => (opened[g.key] = !opened[g.key])}>
-							{g.more.length} more for {g.head.id.name}<ChevronDownOutline class="ca-chev h-3.5 w-3.5" aria-hidden="true" />
+							{opened[g.key] ? 'Show less' : `${g.more.length} more for ${g.head.id.name}`}<ChevronDownOutline class="ca-chev h-3.5 w-3.5" aria-hidden="true" />
 						</button>
 						{#if opened[g.key]}
 							<div id="ask-{g.key}" class="ca-folded">
@@ -95,27 +97,30 @@
 	section { scroll-margin-top: 16px; }
 	.ca-list { list-style: none; margin: 0; padding: 0; container: ca / inline-size; }
 	.ca-item + .ca-item { border-top: 1px solid var(--k-line); }
-	.ca-row { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 48px; padding: 8px 16px; }
-	.ca-row:hover { background: var(--k-hover); }
-	.ca-row.nested { background: transparent; padding-left: 48px; }
+	/* r2 D-2: title track capped at 28rem, the state facts follow it on a fixed track (not the far card edge), the button keeps the edge (.ca-right is `contents`) */
+	.ca-row { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, 28rem) auto minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 48px; padding: 8px 16px; }
+	@media (hover: hover) { .ca-row:hover { background: var(--k-hover); } }
+	/* r2 D-7: an opened fold keeps the row's left edge (the folded rows are rows, not an indent) */
+	.ca-row.nested { background: transparent; }
 	.ca-mark, .ca-glyph { display: inline-flex; }
 	.ca-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 0; min-width: 0; }
 	.ca-title { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 	.ca-meta { min-width: 0; overflow-wrap: anywhere; }
-	.ca-right { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-width: 0; }
-	.ca-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; min-width: 0; }
-	.ca-more { display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 8px 64px; min-height: 28px; color: var(--k-fg-muted); position: relative; z-index: 2; }
+	.ca-right { display: contents; }
+	.ca-state { grid-column: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 10px; min-width: 0; }
+	.ca-right :global(.ca-btn) { grid-column: 6; }
+	.ca-more { display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 8px 76px; min-height: 28px; color: var(--k-fg-muted); position: relative; z-index: 2; }
 	.ca-more:hover { color: var(--k-fg); }
-	.ca-more:focus-visible { outline: 2px solid var(--k-active); outline-offset: 1px; border-radius: 4px; }
+	.ca-more:focus-visible { outline: 2px solid var(--k-active); outline-offset: 2px; border-radius: 4px; }
 	.ca-more :global(.ca-chev) { transition: transform 120ms ease; }
 	.ca-more[aria-expanded='true'] :global(.ca-chev) { transform: rotate(180deg); }
 	/* under ~560px of card: line 1 = mark, glyph, title + meta; line 2 = tag, word, age and the button (44px tap) */
 	@container ca (max-width: 560px) {
 		.ca-row { grid-template-columns: 16px 20px minmax(0, 1fr); row-gap: 8px; padding: 10px 12px; }
-		.ca-row.nested { padding-left: 32px; }
-		.ca-right { grid-column: 1 / -1; justify-content: space-between; gap: 12px; }
-		.ca-state { justify-content: flex-start; }
+		.ca-right { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+		.ca-state { grid-column: auto; }
+		.ca-right :global(.ca-btn) { grid-column: auto; }
 		.ca-right :global(.ca-btn) { min-height: 44px; padding: 0 16px; }
-		.ca-more { margin-left: 48px; min-height: 44px; }
+		.ca-more { margin-left: 72px; min-height: 44px; }
 	}
 </style>

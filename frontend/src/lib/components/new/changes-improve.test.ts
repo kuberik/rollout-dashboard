@@ -79,3 +79,21 @@ describe('N1 Attention grouping', () => {
 		}
 	});
 });
+
+
+describe('r2 D-3 Team rows are whole', () => {
+	const mk = (n: number, worst: number) => Array.from({ length: n }, (_, i) => ({ repo: `r${i}`, card: { worst } }));
+	const move = beadRank('deploying'), stop = beadRank('failed');
+	it('the visible count is a multiple of the columns at 1/2/3/4 while more remain', () => {
+		for (const cols of [1, 2, 3, 4]) {
+			const s = teamSplit(mk(60, move), cols);
+			expect(s.shown.length % cols).toBe(0);
+			expect(s.shown.length).toBeGreaterThanOrEqual(3);
+			expect(s.shown.length).toBeLessThanOrEqual(TEAM_CAP);
+			const next = teamSplit(mk(60, move), cols, 1);
+			expect(next.shown.length % cols).toBe(0);
+			expect(next.shown.length - s.shown.length).toBe(s.batch);
+		}
+	});
+	it('stopped repos fill whole rows (5 stopped at 4 cols = 8 shown)', () => { expect(teamSplit(mk(5, stop).concat(mk(40, move)), 4).shown.length).toBe(8); });
+});

@@ -21,6 +21,8 @@
 
 	let { model, href, shell = 'card', team = false, class: className = '' }: { model: RepoCardModel; href: string; shell?: 'card' | 'item'; team?: boolean; class?: string } = $props();
 	/** a repo that deploys several apps says which, once, quietly under the title: "deploys a, b +2" (two names, the full list in the title attribute); single-app repos print nothing */
+	/* r2 D-3: on a card the "N landed" count is a part of the header rollup (it used to sit alone under the row and made cards of one row unequal) */
+	const landedUp = $derived(shell === 'card' && model.landed > 0);
 	const deploys = $derived((model.apps?.length ?? 0) > 1 && shell === 'card' ? { text: `deploys ${model.apps!.slice(0, 2).join(', ')}${model.apps!.length > 2 ? ` +${model.apps!.length - 2}` : ''}`, full: model.apps!.join(', ') } : null);
 </script>
 
@@ -31,11 +33,19 @@
 		<h3 class="min-w-0 truncate {team ? 't-ui font-medium' : 't-card-title'} text-fg">{model.repo}</h3>
 		<span class="t-meta ml-auto flex shrink-0 items-center gap-1.5 tabular-nums">
 			{#each model.rollup as p, i (p.text)}{#if i}<span class="text-fg-disabled" aria-hidden="true">·</span>{/if}<span class={hueInk(p.ink)}>{p.text}</span>{/each}
+			{#if landedUp}{#if model.rollup.length}<span class="text-fg-disabled" aria-hidden="true">·</span>{/if}<span class="text-fg-subtle" title={model.landedTitle} data-landed>{model.landed} landed</span>{/if}
 		</span>
 	</header>
 	{#if deploys}<p class="t-meta pointer-events-none relative z-[1] -mt-1 min-w-0 truncate text-fg-subtle {team ? '' : 'pl-7'}" title="deploys {deploys.full}" data-repo-apps>{deploys.text}</p>{/if}
 	<div class="rc-row pointer-events-none relative z-[1] flex min-w-0 gap-1.5 {shell === 'item' ? 'items-center gap-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5' : 'flex-col'}">
 		<RepoCells cells={model.cells} />
-		{#if model.landed}<span class="t-meta pointer-events-auto shrink-0 whitespace-nowrap text-fg-subtle {shell === 'card' ? 'self-end' : 'max-sm:self-end'}" title={model.landedTitle}><b class="font-medium tabular-nums text-fg-muted">{model.landed}</b> landed</span>{/if}
+		{#if model.landed && !landedUp}<span class="t-meta pointer-events-auto shrink-0 whitespace-nowrap text-fg-subtle {shell === 'card' ? 'self-end' : 'max-sm:self-end'}" title={model.landedTitle}><b class="font-medium tabular-nums text-fg-muted">{model.landed}</b> landed</span>{/if}
 	</div>
 </svelte:element>
+
+<style>
+	/* r2 D-5: a repo card's tier boxes are their content (no 72px floor: an empty tier is a short box, not a fixed-width one) and a card fills its grid row, so
+	   cards of one row are equal height */
+	.rc :global(.env-row) { --env-min: 0px; }
+	article.rc { height: 100%; }
+</style>

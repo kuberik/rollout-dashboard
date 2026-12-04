@@ -1326,3 +1326,6 @@ dialog[role='dialog'][aria-modal='true'] {
 .app-glyph.id4 { --h: 245; } .app-glyph.id5 { --h: 175; } .app-glyph.id6 { --h: 110; } .app-glyph.id7 { --h: 280; }
 
 /* change-stages r3: token-only tail (the component styles live in Stages.svelte / ChangeDetail.svelte) */
+
+/* changes improve r2: every fold on /changes ("N services", "N more for <app>", "N more repos", "Show less") takes the 2px offset focus ring, clear of the text beside it. Unlayered. */
+.fold-ring:focus-visible { outline: 2px solid var(--k-active); outline-offset: 2px; }
