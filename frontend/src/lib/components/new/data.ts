@@ -415,6 +415,21 @@ function reachByAncestry(state: HomeState, apps: string[], sha: string | null, m
 	return best;
 }
 
+/** `heldCarries` for a change as the Changes pages hold it (repo + mergedAt), its sha read from the fixture's own change record. */
+export function heldCarriesChange(href: string, app: string, c: { repo: string; mergedAt: string }): boolean {
+	const ch = chgList().find((x) => x.repo === c.repo && x.mergedAt === c.mergedAt);
+	return heldCarries(href, app, shortRevisionOrNull(ch?.mergeCommitSha) ?? null, c.mergedAt);
+}
+/** Does the build an approval at `href` holds (its live release candidates) BE this change's build, or carry it (a later build on the same line)? Matched by build, never by app: shipping-api 3.28.0 is not held by an approval on 3.26.0. */
+export function heldCarries(href: string, app: string, sha: string | null, mergedAt: string): boolean {
+	const cands = liveCands(rawOf(href)?.status) ?? [];
+	return cands.some((c) => {
+		const v = shortRevision(c.revision ?? c.tag ?? '');
+		if (sha && v === sha) return true;
+		const ch = changeBySha(app, v);
+		return !!ch && isNotEarlier(ch.mergedAt, mergedAt);
+	});
+}
 /** AD d: the places (at `reach` tier) that run a build carrying this change and are not failing/held; the latest arrival is when the change is fully there. */
 function livePlaces(state: HomeState, apps: string[], sha: string | null, mergedAt: string, reach: TierKey | null, includeHeld = false): { href: string; at: string; n: number; label: string } | null {
 	if (!reach) return null;
@@ -507,7 +522,7 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 				i.where = TWORD[reach];
 				/* AD v2 (a): the next tier's place is gated by an approval (even while it checks its own deploy): the change waits for approval there */
 				/* a pure promotion hold (held-by-rule) is the same wait: the change page says "Held in staging", so the list does too (2026-11-13: checkout-edge #89) */
-				const gated = next ? R.rows.find((r) => i.apps.includes(r.app) && r.tier === next && (r.state === 'awaiting-approval' || r.state === 'held-by-rule')) : null;
+				const gated = next ? R.rows.find((r) => i.apps.includes(r.app) && r.tier === next && ((r.state === 'awaiting-approval' && heldCarries(r.href, r.app, sha, i.mergedAt)) || r.state === 'held-by-rule')) : null; /* truth (r2e B): an approval gates THIS change only when the build it holds is the change's build or carries it (an older held build gates nothing of a newer change) */
 				if (gated) { const appr = gated.state === 'awaiting-approval'; i.group = 'waiting'; i.glyph = appr ? 'approval' : 'held'; i.where = gated.regionsOf || gated.regions.length > 1 ? `${gated.regions.length} prod regions` : gated.place; i.fact = appr ? `${sharedWord('approval')} in ${i.where}` : `Held in ${i.where}`; i.tabHref = gated.href; i.href = gated.href; i.since = gated.since ?? i.since; }
 			} else if (reach) {
 				/* one rule for every landed change: regions that RUN a build carrying it (a held place still runs its deployed build), named when one, counted when several */

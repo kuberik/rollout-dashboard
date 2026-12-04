@@ -268,6 +268,8 @@ export type AppEnv = {
 	pinned: boolean;
 	/** A rule gate is the primary hold here, and an approval ALSO refuses the build (`RolloutCard.heldAlso`): the approval ask stays, naming the other hold. `persistent`: it will not clear by itself (a failing check, a dependency, an unattributed rule); a window or promotion order clears on its own. */
 	alsoApproval?: { other: string; persistent: boolean; kind: 'window' | 'order' | 'hold' } | null;
+	/** Who may give this place's approval, when its approval gate lists them (`status.gates[].approvers`: logins or group names); null = the gate lists nobody, so anyone with access may (the viewer predicate: `viewerMayApprove`). */
+	approvers?: string[] | null;
 	/** the place reads its approval or rule hold while its OWN build is still baking (`placeVerdict`): the row keeps the bake's pipeline nodes */
 	stillChecking?: boolean;
 	/** the place is baking with its clock stopped by a not-Healthy check, OR a canary step waits for a person (`EnvPipeline.stepPaused`): it reads "Paused", not "Checking" / "Deploying" (a flag beside `state`: it is still in flight) */
@@ -844,6 +846,7 @@ function buildAppEnvs(
 		heldSince: ageKindFor(appEnvState(node.card)) === 'held' ? eventAge(node.card, 'held') : null,
 		pinned: pinHoldsBuilds(node.card),
 		alsoApproval: alsoApprovalOf(node.card),
+		approvers: approversOf(node.card),
 		placeVerdict: cardVerdict(node.card),
 		bakePaused: nodeState(node.card) === 'paused' || buildEnvPipelineStepPaused(node.card, kustomizations, kruiseRollouts),
 		stillChecking: !!cardVerdict(node.card) && cardVerdict(node.card)!.state !== 'running' && (node.card.bakeStatus === 'Deploying' || node.card.bakeStatus === 'InProgress' || node.card.stuck != null),
@@ -851,6 +854,21 @@ function buildAppEnvs(
 		pipeline: buildEnvPipeline(node.card, kustomizations, kruiseRollouts),
 		href: cardHref(node.card)
 	}));
+}
+
+/** The approvers an approval gate on this card's rollout lists (`approvers`), or null when no approval gate lists any. */
+function approversOf(c: RolloutCard): string[] | null {
+	const gates = ((c.rollout as { status?: { gates?: { kind?: string; allowedVersions?: unknown; approvers?: string[] | null }[] } } | undefined)?.status?.gates ?? []);
+	const lists = gates.filter((g) => (g.kind === 'approval' || Array.isArray(g.allowedVersions)) && Array.isArray(g.approvers) && g.approvers.length).flatMap((g) => g.approvers!);
+	return lists.length ? [...new Set(lists)] : null;
+}
+
+/** The viewer predicate behind every "yours" approval: no approver list = anyone signed in may; else the viewer's login must be in it (a group name never matches a person). */
+export function viewerMayApprove(approvers: readonly string[] | null | undefined, me: string): boolean {
+	if (!me) return false;
+	if (!approvers || !approvers.length) return true;
+	const norm = (x: string) => x.toLowerCase().replace(/^(oidc|user|github):/, '');
+	return approvers.some((a) => norm(a) === norm(me));
 }
 
 /** The other hold an approval ask names, read off the card's `heldAlso` (set only when the place verdict has an Approve target, `place-verdict.ts`): a window or promotion order clears by itself, any other refuser does not and is named; null when the card has no such ask. */

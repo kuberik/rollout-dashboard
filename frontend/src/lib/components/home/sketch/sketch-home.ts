@@ -6,7 +6,8 @@
  */
 import { shortRevision } from '$lib/version-utils';
 import { oldestFirst, newestFirst, earliest } from '$lib/instant';
-import type { AppEnv, AppModel, EnvState, HomeModel } from '$lib/view-models/home-model';
+import { CALM_APPROVAL_APP, CALM_APPROVERS } from '$lib/view-models/calm-approvers';
+import { viewerMayApprove, type AppEnv, type AppModel, type EnvState, type HomeModel } from '$lib/view-models/home-model';
 import fixture from '$lib/view-models/home/fixtures/incident-input.json';
 import { liveSource } from './fleet-source.svelte';
 import { formatTransitionAt } from '$lib/api/schedules';
@@ -205,6 +206,8 @@ export function calmModel(m: HomeModel): HomeModel {
 			...a,
 			envs: a.envs.map((e) => ({
 				...calmEnv(e),
+				/* calm keeps one approval that someone else gives: payments-core's gate lists a group the viewer is not in */
+				...(a.app === CALM_APPROVAL_APP && e.state === 'awaiting-approval' ? { approvers: CALM_APPROVERS } : {}),
 				state: calmState(e.state),
 				myChanges: e.myChanges.map((c) => ({ ...c, state: calmState(c.state) }))
 			}))
@@ -333,7 +336,7 @@ export function buildSketch(m: HomeModel, me: string): SketchHome {
 							: `${VERB[e.state]} ${placeName(e)}`,
 					since: e.heldSince ?? e.arrivedAt,
 					tone: toneOf(e.state),
-					canAct: kind === 'approval' && !!me, /* an approval is the viewer's only when there IS a viewer (r2 D3): with nobody signed in nothing is "yours" */
+					canAct: kind === 'approval' && !!me && viewerMayApprove(e.approvers, me), /* an approval is the viewer's only when there IS a viewer (r2 D3): with nobody signed in nothing is "yours" */
 					ask: ask ? alsoApprovalAsk(ask, need?.facts.window?.opensAt ?? null) : null,
 					action: kind === 'approval' ? { label: 'Review', href: e.href } : null,
 					change: kind === 'failing' ? failedChangeOf(a.app, e.href) : changeOf(a.app)

@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
 import { homePage, asksRollupOf } from './home-page';
+import { viewerMayApprove } from '$lib/view-models/home-model';
 import { needsYouRedirect } from '$lib/view-models/needs-you-redirect';
 
 /* r39 build: the Home composition. Each ask once; Your changes never repeats an ask's change; the viewer is 'you'; no figure without data. */
@@ -27,12 +28,25 @@ it('Your changes never repeats a change an ask carries, and the viewer is never 
 	for (const a of P.asks) expect(a.id.person?.toLowerCase()).not.toBe('danielreed');
 	expect(askRepos.size).toBeGreaterThan(0);
 });
-it('calm: the only ask is the approval Home leads with (yours whether or not it leads), the page still has its body', () => {
+it('calm: nothing asks the viewer; the one approval that waits is someone else\'s (its gate lists a group the viewer is not in)', () => {
 	const P = homePage('calm');
-	/* r2c ruling: an approval the viewer can give is theirs even when it is Home's lead; before, the lead was dropped from asks and calm read "nothing asks" */
-	expect(P.asks.map((a) => a.app)).toEqual(['payments-core']);
-	expect(P.calm).toBe(false);
+	expect(P.asks).toEqual([]);
+	expect(P.calm).toBe(true);
 	expect(P.fleet.deploys.length).toBeLessThanOrEqual(5);
+	const waiting = rollouts('calm').rows.filter((r) => r.state === 'awaiting-approval');
+	expect(waiting.length).toBeGreaterThan(0);
+	expect(waiting.every((r) => !r.needsYou)).toBe(true);
+	expect(waiting.some((r) => r.app === 'payments-core')).toBe(true);
+});
+it('calm: Home asks and /changes Attention agree (both empty)', () => {
+	expect(homePage('calm').asks.length).toBe(changesPage('calm').attention.length);
+	expect(changesPage('calm').attention).toEqual([]);
+});
+it('viewerMayApprove: no list = anyone; a list needs the viewer; a group is not a person', () => {
+	expect(viewerMayApprove(null, 'danielreed')).toBe(true);
+	expect(viewerMayApprove(['group:release-managers'], 'danielreed')).toBe(false);
+	expect(viewerMayApprove(['oidc:DanielReed', 'wyatt'], 'danielreed')).toBe(true);
+	expect(viewerMayApprove(null, '')).toBe(false);
 });
 it('/needs-you redirects to / keeping the query', () => {
 	expect(needsYouRedirect(new URL('https://x/needs-you?calm=1'))).toBe('/?calm=1');
@@ -41,7 +55,7 @@ it('/needs-you redirects to / keeping the query', () => {
 
 /* QA #6: a rollout that waits on an approval (or is moving) must show on Home even when it is not the viewer's ask */
 import { rollouts } from './data';
-import { classifyChanges } from './changes-page';
+import { classifyChanges, changesPage } from './changes-page';
 it.each(['incident', 'calm', 'quiet'] as const)('%s: every approval-held or moving rollout is on Home exactly once (ask, your change, or Fleet)', (s) => {
 	const P = homePage(s);
 	const R = rollouts(s);

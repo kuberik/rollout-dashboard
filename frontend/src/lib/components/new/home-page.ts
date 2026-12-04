@@ -237,6 +237,9 @@ export { plural as _plural, TIERS as _TIERS };
  * The Home nav item's badge: how many asks Home's Attention shows (the same `inbox` rows `homePage` draws as cards), read from the LIVE
  * source only. Null until a page has installed the live FleetSource (FleetGate), so the badge never counts the built-in fixture.
  */
+export function homeAsksLive(): boolean {
+	return !!liveSource();
+}
 export function homeAskCount(): number | null {
 	if (!liveSource()) return null;
 	return inbox('incident').items.length;
