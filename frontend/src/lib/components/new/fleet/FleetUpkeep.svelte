@@ -56,7 +56,7 @@
 				<span class="fv-cell justify-end">{#if u.cmd}<CopyButton value={u.cmd.value} text={u.cmd.label} label="{u.cmd.label} command for {u.r.name}" size="xs" />{:else}<a class="nav-link t-ui-sm" href={toHref(u.r.href)}>Open<ChevronRightOutline class="h-3.5 w-3.5" aria-hidden="true" /></a>{/if}</span>
 			</li>
 		{/each}
-		<li class="fv-row fu-row"><span class="fv-cell"><WaveMark mark={waveMark([{ state: 'done' }], 'current')} /><span class="t-card-rollup text-fg-muted">{current} cluster{current === 1 ? '' : 's'} current: kuberik, Flux and Kubernetes up to date, connected</span></span></li>
+		<li class="fv-row fu-row"><span class="fv-cell"><WaveMark mark={waveMark([{ state: 'done' }], 'current')} /><span class="t-card-rollup text-fg-muted">{current} cluster{current === 1 ? '' : 's'} current and connected</span></span></li>
 	</ul>
 </Card>
 

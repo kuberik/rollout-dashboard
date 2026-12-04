@@ -1214,12 +1214,13 @@ lib/components/new/fleet/filter-head.ts	code	…d ago
 lib/components/new/fleet/filter-head.ts	code	…h ago
 lib/components/new/fleet/filter-head.ts	code	…m ago
 lib/components/new/fleet/filter-head.ts	code	…s ago
+lib/components/new/fleet/filter-head.ts	code	At rest
 lib/components/new/fleet/fleet-canvas.ts	code	… apps
-lib/components/new/fleet/fleet-canvas.ts	code	… deploying
 lib/components/new/fleet/fleet-canvas.ts	code	… failed
 lib/components/new/fleet/fleet-canvas.ts	code	… failing
 lib/components/new/fleet/fleet-canvas.ts	code	… held
-lib/components/new/fleet/fleet-canvas.ts	code	… waiting
+lib/components/new/fleet/fleet-canvas.ts	code	… in flight
+lib/components/new/fleet/fleet-canvas.ts	code	At rest
 lib/components/new/fleet/fleet-canvas.ts	code	Controller behind
 lib/components/new/fleet/fleet-canvas.ts	code	Flux suspended
 lib/components/new/fleet/fleet-canvas.ts	code	Last seen
@@ -1250,6 +1251,28 @@ lib/components/new/fleet/FleetBands.svelte	text	No window
 lib/components/new/fleet/FleetCanvas.svelte	text	Every cluster is connected and current.
 lib/components/new/fleet/FleetCanvas.svelte	title	kuberik …; … is out
 lib/components/new/fleet/FleetCanvas.svelte	title	Needs attention
+lib/components/new/fleet/FleetCards.svelte	text	+ … healthy
+lib/components/new/fleet/FleetCardsEnv.svelte	text	at rest
+lib/components/new/fleet/FleetCardsEnv.svelte	text	cluster … …
+lib/components/new/fleet/FleetCardsEnv.svelte	code	Controller behind
+lib/components/new/fleet/FleetCardsEnv.svelte	text	in flight
+lib/components/new/fleet/FleetCardsEnv.svelte	aria-label	Needs attention
+lib/components/new/fleet/FleetCardsEnv.svelte	text	Needs attention
+lib/components/new/fleet/FleetCardsEnv.svelte	text	No cluster matches.
+lib/components/new/fleet/FleetCardsEnv.svelte	label	Quick filters
+lib/components/new/fleet/FleetCardsEnv.svelte	label	Search and filter clusters
+lib/components/new/fleet/FleetCardsEnv.svelte	placeholder	Search clusters, or filter by state, region, env
+lib/components/new/fleet/FleetCardsEnv.svelte	text	Show fewer
+lib/components/new/fleet/FleetCardsEnv.svelte	text	to fix
+lib/components/new/fleet/FleetClusterCard.svelte	text	… app …
+lib/components/new/fleet/FleetClusterCard.svelte	aria-label	… apps
+lib/components/new/fleet/FleetClusterCard.svelte	text	… deploy … · 24h
+lib/components/new/fleet/FleetClusterCard.svelte	aria-label	… deploys in 24h
+lib/components/new/fleet/FleetClusterCard.svelte	text	Controller behind
+lib/components/new/fleet/FleetClusterCard.svelte	code	Flux suspended
+lib/components/new/fleet/FleetClusterCard.svelte	text	Flux suspended
+lib/components/new/fleet/FleetClusterCard.svelte	code	in flight
+lib/components/new/fleet/FleetClusterCard.svelte	text	last seen …
 lib/components/new/fleet/FleetClusterPage.svelte	text	… place …
 lib/components/new/fleet/FleetClusterPage.svelte	aria-label	…, … places
 lib/components/new/fleet/FleetClusterPage.svelte	text	Deploy windows
@@ -1272,6 +1295,8 @@ lib/components/new/fleet/FleetList.svelte	text	to fix
 lib/components/new/fleet/FleetMap.svelte	text	… … · last seen … …
 lib/components/new/fleet/FleetMap.svelte	aria-label	… rollouts
 lib/components/new/fleet/FleetMap.svelte	aria-label	Regions of …
+lib/components/new/fleet/FleetMapList.svelte	aria-label	Fleet topology
+lib/components/new/fleet/FleetMapList.svelte	aria-label	Show … clusters
 lib/components/new/fleet/FleetPreview.svelte	text	… · … nodes
 lib/components/new/fleet/FleetPreview.svelte	code	…h ago
 lib/components/new/fleet/FleetPreview.svelte	code	…m ago
@@ -1282,7 +1307,7 @@ lib/components/new/fleet/FleetPreview.svelte	text	Kubernetes · Flux
 lib/components/new/fleet/FleetPreview.svelte	text	No apps
 lib/components/new/fleet/FleetRegions.svelte	code	Asia Pacific
 lib/components/new/fleet/FleetRegions.svelte	text	to fix
-lib/components/new/fleet/FleetUpkeep.svelte	text	… cluster … current: kuberik, Flux and Kubernetes on their newest versions, connected
+lib/components/new/fleet/FleetUpkeep.svelte	text	… cluster … current and connected
 lib/components/new/fleet/FleetUpkeep.svelte	label	… command for …
 lib/components/new/fleet/FleetUpkeep.svelte	code	Controller behind
 lib/components/new/fleet/FleetUpkeep.svelte	code	Copy resume
