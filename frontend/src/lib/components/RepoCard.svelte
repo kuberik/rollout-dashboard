@@ -48,4 +48,14 @@
 	   cards of one row are equal height */
 	.rc :global(.env-row) { --env-min: 0px; }
 	article.rc { height: 100%; }
+	/* r2b 3a: under a 420px card the env pills are ONE row that never wraps (a lone "prod" used to drop to line 2): the pills shrink together, the ref
+	   text inside a bead truncates with an ellipsis, the tier word and the mark never do. */
+	@container (max-width: 419.98px) {
+		.rc :global(.env-row) { flex-wrap: nowrap; }
+		.rc :global(.env-cell) { flex: 0 1 auto; min-width: 0; }
+		.rc :global(.env-box) { min-width: 0; }
+		.rc :global(.env-box > .env-name), .rc :global(.env-box > .env-mk), .rc :global(.env-box > .env-word) { flex: none; }
+		.rc :global(.cd-bead) { min-width: 0; max-width: 100%; }
+		.rc :global(.cd-bead > :not(span:first-child)), .rc :global(.cd-bead > .cd-x) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+	}
 </style>

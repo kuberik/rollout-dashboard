@@ -25,6 +25,7 @@
 	import { stateWord } from './state-words';
 	import { STATE_WORD } from '$lib/view-models/app-state-word';
 	import { ago, type HomeState } from './data';
+	import { earlierLanded, earlierBound } from './changes-landed';
 	import { plumbOf, serviceWord, servicesByUrgency, countsWords, type PlumbRow } from './changes-plumb';
 	import type { Svc } from './change/service-spread';
 
@@ -44,13 +45,30 @@
 		written = cur;
 		f = parseChangeFilter(page.url.searchParams);
 	});
+	/* r2d: "At rest" is a fold, closed by default. ?rest=1 opens it (like ?open= for service folds: replaceState, no scroll, focus kept). */
+	let restOpen = $state(page.url.searchParams.get('rest') === '1');
+	function toggleRest() {
+		restOpen = !restOpen;
+		const u = new URL(page.url);
+		if (restOpen) u.searchParams.set('rest', '1'); else u.searchParams.delete('rest');
+		written = u.search;
+		void goto(`${u.pathname}${u.search}${u.hash}`, { replaceState: true, noScroll: true, keepFocus: true });
+	}
+	$effect(() => { restOpen = page.url.searchParams.get('rest') === '1'; });
 	const all = $derived(plumbOf(hs));
 	const rows = $derived(changeEntries(all));
 	const P = $derived(plumbOf(hs, keepChange(f)));
 	const filtered = $derived(isFiltered(f));
 	/* r2 D2: at-rest rows (model: P.rest) leave their stops (P.liveStops) and close the card under an "At rest" divider */
 	/* N6: "N today" when every landed row is from the last 24 hours (Home's window); older at-rest repos follow, their age says when */
-	const landedRollup = $derived(P.landed.length === P.landedToday ? `${P.landedToday} today` : [P.landedToday && `${P.landedToday} today`, `${P.landed.length - P.landedToday} earlier`].filter(Boolean).join(' · '));
+	const landedRollup = $derived(`${P.landedToday} today`);
+	/* r2b: Landed = today's rows, then an "Earlier" divider and the viewer's older landed changes, as many as fit In flight's height (row counts, 56px rows),
+	   at most 12. Stacked (under 1080px of body) there is no neighbour to match: at most 3. */
+	let bodyW = $state(0);
+	const side = $derived(bodyW >= 1080);
+	const today = $derived(P.landed.slice(0, P.landedToday));
+	const earlierAll = $derived(earlierLanded(hs, keepChange(f)));
+	const earlier = $derived(earlierAll.slice(0, earlierBound({ todayRows: today.length, stopRows: P.liveStops.map((s) => s.rows.length), restRows: P.rest.length, restOpen, available: earlierAll.length, fixed: side ? undefined : 3 })));
 
 	/* changes-r6 (Luka 2026-12-03 "missing stuff"): the per-service list is back as a fold under its row (closed by default, the row stays two
 	   lines); "N services" is the toggle. ?open=<key or "repo #ref"> opens one on load (main's deep link). */
@@ -92,7 +110,7 @@
 		<span class="plb-glyph"><AppGlyph name={it.repo} size={20} /></span>
 		<a href={it.href} class="plb-title tap-link t-ui {rest ? 'text-fg-muted' : 'text-fg'}">{it.title}</a>
 		<span class="plb-word"><span class="t-ui-sm {rest ? 'text-fg-subtle' : w[1]}">{rest && w[0] === 'Deployed' ? `Deployed to ${it.col}` : w[0]}</span></span>
-		<span class="plb-sub t-meta text-fg-subtle"><span class="text-fg-muted">{it.repo}</span> <span class="t-code-sm">{it.ref}</span>{#if it.worst}<span class="plb-worst" data-worst>{' · '}{it.worst}</span>{/if}{#if it.noReleases}<span class="plb-norel" data-no-releases>{' · '}{it.noReleases.toLowerCase()}</span>{/if}{#if sv}{' · '}<button type="button" class="plb-svcs-n tap-link" data-services-count aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>{opened[it.key] ? 'Show less' : `${sv.length} services`}<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}</span>
+		<span class="plb-sub t-meta text-fg-subtle"><span class="text-fg-muted">{it.repo}</span> <span class="t-code-sm">{it.ref}</span>{#if it.worst}<span class="plb-worst" data-worst>{' · '}{it.worst}</span>{/if}{#if it.noReleases}<span class="plb-norel" data-no-releases>{' · '}{it.noReleases.toLowerCase()}</span>{/if}{#if sv}{' · '}<button type="button" class="plb-svcs-n" data-services-count aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>{opened[it.key] ? 'Show less' : `${sv.length} services`}<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}</span>
 		<span class="plb-age t-meta tabular-nums text-fg-subtle" title="at this stop">{it.age}</span>
 	</div>
 	{#if sv && opened[it.key]}
@@ -109,13 +127,22 @@
 	{/if}
 {/snippet}
 
+{#snippet lrow(l: { key: string; repo: string; ref: string; title: string; href: string; age: string })}
+	<li class="plb-l tap-zone">
+		<AppGlyph name={l.repo} size={20} />
+		<a href={l.href} class="tap-link t-ui text-fg">{l.title}</a>
+		<span class="plb-l-sub t-meta text-fg-subtle"><span class="text-fg-muted">{l.repo}</span> <span class="t-code-sm">{l.ref}</span></span>
+		<span class="plb-l-age t-meta tabular-nums text-fg-subtle">{l.age}</span>
+	</li>
+{/snippet}
+
 <div class="plb-all" data-plumb>
 	{#if all.chips.length > 1}
 		<div class="plb-filter" data-repo-filter>
 			<QueryBar {rows} defs={changeDefs} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository' }} />
 		</div>
 	{/if}
-	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
+	<div class="plb-wrap" bind:clientWidth={bodyW}><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			<Card icon={RocketOutline} title="In flight" padded={false}>
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${P.total} of ${all.total} · ` : ''}{countsWords(P.counts) || '0 in flight'}</span>{/snippet}
@@ -143,10 +170,15 @@
 						{/each}
 					</ol>
 					{#if P.rest.length}
-						<div class="plb-restdiv" data-at-rest-divider><span class="t-label text-fg-subtle">At rest</span><span class="t-meta tabular-nums text-fg-subtle">{P.rest.length}</span></div>
-						<div class="plb-rest" data-at-rest>
-							{#each P.rest as it (it.key)}{@render prow(it, true)}{/each}
-						</div>
+						<button type="button" class="plb-restdiv plb-restfold" data-at-rest-divider aria-expanded={restOpen} aria-controls="plb-rest" onclick={toggleRest}>
+							<span class="t-label text-fg-subtle">At rest</span><span class="t-meta tabular-nums text-fg-subtle">{P.rest.length}</span>
+							<span class="plb-restact t-meta text-fg-muted">{restOpen ? 'Show less' : ''}<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></span>
+						</button>
+						{#if restOpen}
+							<div class="plb-rest" id="plb-rest" data-at-rest>
+								{#each P.rest as it (it.key)}{@render prow(it, true)}{/each}
+							</div>
+						{/if}
 					{/if}
 				</div>
 			</Card>
@@ -154,17 +186,16 @@
 		<section class="plb-side" id="landed" data-group="Landed">
 			<Card icon={CheckOutline} title="Landed" padded={false} class="plb-landed-card">
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{landedRollup}</span>{/snippet}
-				{#if P.landed.length}
+				{#if today.length || earlier.length}
 					<ul class="plb-landed">
-						{#each P.landed as l (l.key)}
-							<li class="plb-l tap-zone">
-								<AppGlyph name={l.repo} size={20} />
-								<a href={l.href} class="tap-link t-ui text-fg">{l.title}</a>
-								<span class="plb-l-sub t-meta text-fg-subtle"><span class="text-fg-muted">{l.repo}</span> <span class="t-code-sm">{l.ref}</span></span>
-								<span class="plb-l-age t-meta tabular-nums text-fg-subtle">{l.age}</span>
-							</li>
-						{/each}
+						{#each today as l (l.key)}{@render lrow(l)}{/each}
 					</ul>
+					{#if earlier.length}
+						<div class="plb-restdiv plb-earlier" data-earlier-divider class:first={!today.length}><span class="t-label text-fg-subtle">Earlier</span><span class="t-meta tabular-nums text-fg-subtle">{earlier.length}</span></div>
+						<ul class="plb-landed plb-earlier-list" data-earlier>
+							{#each earlier as l (l.key)}{@render lrow(l)}{/each}
+						</ul>
+					{/if}
 				{:else}
 					<p class="t-meta px-4 py-4 text-fg-subtle">Nothing has landed{filtered ? ' in this selection' : ''} yet.</p>
 				{/if}
@@ -208,7 +239,7 @@
 	.plb-svcs-n { white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; position: relative; z-index: 2; color: var(--k-fg-muted); }
 	.plb-svcs-n:hover { color: var(--k-fg); }
 	.plb-svcs-n { margin-inline: 2px; }
-	.plb-svcs-n:focus-visible { outline: 2px solid var(--k-active); outline-offset: 2px; border-radius: 4px; }
+	.plb-svcs-n:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; border-radius: 4px; }
 	.plb-svcs-n :global(.plb-chev) { transition: transform 120ms ease; }
 	.plb-svcs-n[aria-expanded='true'] :global(.plb-chev) { transform: rotate(180deg); }
 	/* the fold: one line per service, its mark under the title's x (44 + 16 + 12 + 20 + 12), the word on the row's right edge (one x with the rows above) */
@@ -217,6 +248,11 @@
 	.plb-svcs.rest .plb-svc { padding-left: 76px; }
 	/* r2 D2: the At rest divider (t-label) and its list: same rows, fg-muted ink, no route line (they left their stop) */
 	.plb-restdiv { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; padding: 12px 16px 4px; border-top: 1px solid var(--k-line); }
+	.plb-restfold { width: 100%; padding-bottom: 12px; text-align: left; background: none; border-left: 0; border-right: 0; border-bottom: 0; cursor: pointer; position: relative; align-items: center; }
+	.plb-restfold:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; border-radius: 4px; }
+	.plb-restact { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+	.plb-restfold :global(.plb-chev) { transition: transform 120ms ease; }
+	.plb-restfold[aria-expanded='true'] :global(.plb-chev) { transform: rotate(180deg); }
 	.plb-rest { --plb-pl: 16px; padding-bottom: 4px; }
 	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
 	.plb-svc-word { justify-self: end; white-space: nowrap; }
@@ -226,20 +262,25 @@
 		.plb-l > :global(.app-glyph) { grid-row: 1 / span 2; }
 	.plb-l > a { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
 	.plb-l-sub { grid-column: 2; grid-row: 2; overflow-wrap: anywhere; }
+	.plb-restdiv.plb-earlier { padding-left: 16px; padding-right: 16px; }
+	.plb-earlier.first { margin-top: 0; border-top: 0; }
+	.plb-earlier-list { padding-top: 0; }
 	.plb-l-age { grid-column: 3; grid-row: 1 / span 2; text-align: right; }
 	@container (max-width: 560px) {
 		.plb-route::before { left: 19.5px; }
 		.plb-node { left: 16px; }
 		.plb-head { padding-left: 36px; padding-right: 12px; }
-		.plb-row { grid-template-columns: 16px minmax(0, 1fr) auto; padding: 10px 12px 10px var(--plb-pl, 36px); row-gap: 4px; }
+		/* r2b: title takes the full width; the state word and age share ONE line under the meta ("Deployed to staging · 20h") */
+		.plb-row { grid-template-columns: 16px auto minmax(0, 1fr); padding: 10px 12px 10px var(--plb-pl, 36px); row-gap: 2px; column-gap: 12px; }
 		.plb-rest { --plb-pl: 12px; }
 		.plb-restdiv { padding-left: 12px; padding-right: 12px; }
 		.plb-svcs.rest .plb-svc { padding-left: 12px; }
 		.plb-glyph { display: none !important; }
 		.plb-row > .plb-mark { grid-row: 1; align-self: start; padding-top: 2px; }
-		.plb-title, .plb-sub { grid-column: 2; }
-		.plb-word { grid-column: 3; grid-row: 1; align-self: start; justify-self: end; }
-		.plb-age { grid-column: 3; grid-row: 2; justify-self: end; }
+		.plb-title, .plb-sub { grid-column: 2 / -1; }
+		.plb-word { grid-column: 2; grid-row: 3; justify-self: start; align-self: center; }
+		.plb-age { grid-column: 3; grid-row: 3; justify-self: start; margin-left: -8px; }
+		.plb-age::before { content: '·\00a0'; }
 		.plb-svcs-n { min-height: 44px; margin: -14px 0; }
 		.plb-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr); row-gap: 0; min-height: 44px; }
 		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }

@@ -98,29 +98,33 @@
 	.ca-list { list-style: none; margin: 0; padding: 0; container: ca / inline-size; }
 	.ca-item + .ca-item { border-top: 1px solid var(--k-line); }
 	/* r2 D-2: title track capped at 28rem, the state facts follow it on a fixed track (not the far card edge), the button keeps the edge (.ca-right is `contents`) */
-	.ca-row { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, 28rem) auto minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 48px; padding: 8px 16px; }
+	/* r2b: ONE two-line anatomy at every row: title 14/500 on line 1, app · #ref · person on line 2 (col 3); the state facts (tag, place, word, age) on the
+	   fixed track after the title (col 4, centred across both lines), the action on the card edge. 56px, the same as an In flight row. */
+	.ca-row { position: relative; display: grid; grid-template-columns: 16px 20px minmax(0, 28rem) auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; min-height: 56px; padding: 8px 16px; }
 	@media (hover: hover) { .ca-row:hover { background: var(--k-hover); } }
 	/* r2 D-7: an opened fold keeps the row's left edge (the folded rows are rows, not an indent) */
 	.ca-row.nested { background: transparent; }
 	.ca-mark, .ca-glyph { display: inline-flex; }
-	.ca-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 0; min-width: 0; }
+	.ca-main { grid-column: 3; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	.ca-title { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
-	.ca-meta { min-width: 0; overflow-wrap: anywhere; }
+	.ca-meta { min-width: 0; overflow-wrap: anywhere; line-height: 16px; }
 	.ca-right { display: contents; }
 	.ca-state { grid-column: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 10px; min-width: 0; }
+	.ca-state > :global(*) { white-space: nowrap; }
 	.ca-right :global(.ca-btn) { grid-column: 6; }
 	.ca-more { display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 8px 76px; min-height: 28px; color: var(--k-fg-muted); position: relative; z-index: 2; }
 	.ca-more:hover { color: var(--k-fg); }
-	.ca-more:focus-visible { outline: 2px solid var(--k-active); outline-offset: 2px; border-radius: 4px; }
+	.ca-more:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; border-radius: 4px; }
 	.ca-more :global(.ca-chev) { transition: transform 120ms ease; }
 	.ca-more[aria-expanded='true'] :global(.ca-chev) { transform: rotate(180deg); }
-	/* under ~560px of card: line 1 = mark, glyph, title + meta; line 2 = tag, word, age and the button (44px tap) */
+	/* under ~560px of card (r2b): line 1 title, line 2 app · ref · person, line 3 the state facts (wrap only between whole items) with the action right-aligned
+	   on its own row (44px tap target) */
 	@container ca (max-width: 560px) {
-		.ca-row { grid-template-columns: 16px 20px minmax(0, 1fr); row-gap: 8px; padding: 10px 12px; }
-		.ca-right { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
-		.ca-state { grid-column: auto; }
-		.ca-right :global(.ca-btn) { grid-column: auto; }
-		.ca-right :global(.ca-btn) { min-height: 44px; padding: 0 16px; }
+		.ca-row { grid-template-columns: 16px 20px minmax(0, 1fr) auto; row-gap: 6px; align-items: start; padding: 10px 12px; }
+		.ca-mark, .ca-glyph { grid-row: 1; padding-top: 1px; }
+		.ca-main { grid-column: 3 / -1; }
+		.ca-state { grid-column: 3 / -1; grid-row: 2; align-self: center; }
+		.ca-right :global(.ca-btn) { grid-column: 3 / -1; grid-row: 3; justify-self: end; min-height: 44px; padding: 0 16px; }
 		.ca-more { margin-left: 72px; min-height: 44px; }
 	}
 </style>

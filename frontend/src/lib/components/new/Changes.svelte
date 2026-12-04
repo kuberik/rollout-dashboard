@@ -144,6 +144,11 @@
 	@container (min-width: 760px) { :global(.rg-over) :global(.rg) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 	@container (min-width: 1480px) { :global(.rg-over) :global(.rg) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 	@container (min-width: 2000px) { :global(.rg-over) :global(.rg) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+	/* r2b 3b: on a phone the Team rollup sits on its own line under the title and never breaks inside an item (items are nowrap; whole items drop) */
+	@media (max-width: 639.98px) {
+		#team :global(.section-header) { flex-wrap: wrap; }
+		#team :global(.section-header .dot-list) { flex: 1 0 100%; margin-left: 0; margin-top: 0; padding-left: 24px; }
+	}
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 </style>
