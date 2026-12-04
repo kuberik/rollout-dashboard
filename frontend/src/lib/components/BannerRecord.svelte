@@ -20,7 +20,9 @@
 	import Chip from './Chip.svelte';
 	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
 
-	let { record, variant = 'a' }: { record: BannerRecord; variant?: 'a' | 'b' } = $props();
+	/* `named`: the names the collapsed facts row already prints; such a check's row shows its result under a label, not its name again (AD r5: each fact once) */
+	let { record, variant = 'a', named = [] }: { record: BannerRecord; variant?: 'a' | 'b'; named?: string[] } = $props();
+	const once = (c: RecordCheck) => named.includes(c.name);
 
 	const checks = $derived(record.checks ?? []);
 	const facts = $derived(record.facts ?? []);
@@ -52,8 +54,7 @@
 			<div class="br-gauge" data-record-check={c.state}>
 				<div class="br-gl1">
 					{@render mark(c.state)}
-					<span class="br-name">{c.name}</span>
-					<span class="br-word">{c.word}</span>
+					{#if once(c)}<span class="br-word">{c.figure ? 'Measured' : 'Result'}</span>{:else}<span class="br-name">{c.name}</span>{/if}
 					{#if c.since}<span class="br-since">{c.since}</span>{/if}
 				</div>
 				<div class="br-gl2">
@@ -80,10 +81,10 @@
 	</div>
 {:else}
 	<div class="br br--a" data-banner-record="a">
-		<div class="br-box">
+		<div class="br-box" class:br-box--checks={checks.length > 0}>
 			{#each checks as c (c.key)}
 				<div class="br-row br-row--check" data-record-check={c.state}>
-					<span class="br-c1">{@render mark(c.state)}<span class="br-name">{c.name}</span></span>
+					<span class="br-c1">{@render mark(c.state)}{#if once(c)}<span class="br-label br-label--check">{c.figure ? 'Measured' : 'Result'}</span>{:else}<span class="br-name">{c.name}</span>{/if}</span>
 					<span class="br-c2">
 						{#if c.figure}<span class="br-strong">{c.figure.value}</span> <span class="br-muted">· budget {c.figure.limit}</span>{:else if c.message}<span class="br-msg">{c.message}</span>{:else}<span class="br-muted">{c.word}</span>{/if}
 					</span>
@@ -164,7 +165,13 @@
 	.br-label {
 		font-size: 12px;
 		color: var(--k-fg-muted);
-		padding-left: 16px; /* the label column starts on the check names' text, past the 8px mark + 8 gap */
+	}
+	/* with check rows, a fact's label starts on the check names' text (past the 8px mark + 8 gap); without, no empty gutter */
+	.br-box--checks .br-row--fact .br-label {
+		padding-left: 16px;
+	}
+	.br-label--check {
+		padding-left: 0;
 	}
 	.br-strong {
 		font-weight: 500;
@@ -182,9 +189,11 @@
 	.br-mono {
 		font: 400 13px/20px var(--font-mono);
 	}
+	/* the way out sits on the record's text edge, close under the box (AD r5: not stranded at the far right) */
 	.br-foot {
 		display: flex;
-		justify-content: flex-end;
+		margin-top: -4px;
+		padding-left: 12px;
 	}
 	.br-link {
 		display: inline-flex;
@@ -285,6 +294,9 @@
 	}
 	/* phone: one column per row; the since moves under the name's line end */
 	@container (max-width: 639px) {
+		.br-link {
+			min-height: 44px;
+		}
 		.br-box {
 			grid-template-columns: minmax(0, 1fr) auto;
 		}
@@ -299,6 +311,8 @@
 		}
 		.br-row--fact .br-c2--span {
 			grid-column: 1 / -1;
+		}
+		.br-box--checks .br-row--fact .br-c2--span {
 			padding-left: 16px;
 		}
 		.br-row--fact .br-label {

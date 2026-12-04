@@ -206,12 +206,13 @@
 	/* banner v2 (AD r3 M1/M2): Details = the refused banner's label/value rows: the rule id once (mono), then ONE next step; nothing the facts row says */
 	const v2Rows = $derived.by(() => {
 		try { if (page.url.searchParams.get('banner') !== 'v2') return undefined; } catch { return undefined; }
-		const ids = (story.gates ?? []).map((g) => g.id);
+		/* the rule in words (the gate's own label), never its generated id (AD r5: no raw mono dumps) */
+		const ids = (story.gates ?? []).map((g) => (g.label && g.label !== g.id ? g.label : g.id));
 		const res = (story.resolution ?? '').trim();
 		const until = /until then (?:the only way forward is )?(.+?)\.?$/i.exec(res)?.[1];
 		const next = until && /hand-started deploy/i.test(until) ? 'Deploy by hand to bypass the check' : until ? until.charAt(0).toUpperCase() + until.slice(1) : res.split(/(?<=\.)\s+/).pop()?.replace(/\.$/, '') ?? '';
 		return [
-			...(ids.length ? [{ key: 'rule', name: ids.length > 1 ? 'Rules' : 'Rule', text: ids.join(', '), textMono: true }] : []),
+			...(ids.length ? [{ key: 'rule', name: ids.length > 1 ? 'Rules' : 'Rule', text: ids.join(', ') }] : []),
 			...(next ? [{ key: 'next', name: 'Next step', text: next }] : [])
 		];
 	});
@@ -340,7 +341,7 @@
 	footnoteBody={v2Rows ? undefined : gates.length === 0 ? undefined : gateBody}
 	footnoteCount={v2Rows ? undefined : gates.length === 0 ? undefined : gates.length}
 	rows={v2Rows}
-	record={v2Rows ? { facts: v2Rows.map((r) => ({ label: r.name, value: r.text, mono: !!r.textMono })) } : undefined}
+	record={v2Rows ? { facts: v2Rows.map((r) => ({ label: r.name, value: r.text })) } : undefined}
 	{icon}
 	{anatomy}
 	{actions}

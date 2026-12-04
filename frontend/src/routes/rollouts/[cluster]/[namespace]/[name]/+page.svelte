@@ -3372,7 +3372,7 @@
 					title={readyBanner?.title ?? 'Deploy refused'}
 					line={readyShown ? readyLine(readyShown) : undefined}
 					rows={readyShown ? readyRows(readyShown, formatTimeAgoCompact).filter((r) => !(v2Ready && (r.key === 'Since' || r.key === 'Controller'))) /* AD r3 M1: Details adds only new facts (the age is a token) and ONE next step */ : undefined}
-					record={readyShown && v2Ready ? { facts: readyRows(readyShown, formatTimeAgoCompact).filter((r) => r.key === 'next' || r.key === 'object' || r.key === 'Reason').map((r) => ({ label: r.name, value: r.text ?? '', mono: r.key === 'Reason' })) } : undefined}
+					record={readyShown && v2Ready ? { facts: readyRows(readyShown, formatTimeAgoCompact).filter((r) => r.key === 'next' || r.key === 'object').map((r) => ({ label: r.name, value: (r.text ?? '').replace(/\.$/, '') })), link: { label: 'Open logs', href: rolloutPath(cluster, namespace, name, 'logs') } } : undefined /* AD r5: words, not the reason code; one link out (the action copies, it does not navigate) */}
 					secondary={copyFieldAct}
 					anatomy={v2Ready}
 					dataTour="ready-banner"

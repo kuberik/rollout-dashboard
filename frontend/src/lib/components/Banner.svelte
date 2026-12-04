@@ -303,7 +303,7 @@
 					</div>
 					{#if hasDetails}
 						<div class="bn-panel" id={panelId} hidden={!detailsOpen} data-banner-panel>
-							{#if record}<BannerRecord {record} variant={recordVariant} />{:else}
+							{#if record}<BannerRecord {record} variant={recordVariant} named={facts.flatMap((f) => f.values.map((v) => (v.as === 'chip' || v.as === 'text' ? v.text : '')))} />{:else}
 							{#if rows.length > 0}
 								<ul class="bn-rows t-body" class:bn-rows--tag={hasTag}>
 									{#each rows as r (r.key)}
@@ -805,6 +805,10 @@
 	.bn-fval {
 		font: 500 13px/18px var(--font-sans);
 		font-feature-settings: 'tnum';
+	}
+	/* a name is not a figure: no tabular digits (they widen its hyphens against the same name in Details) */
+	.bn-fval.bn-name {
+		font-feature-settings: normal;
 	}
 	.bn-fval.bn-mono {
 		font-family: var(--font-mono);
