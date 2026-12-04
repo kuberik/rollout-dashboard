@@ -80,6 +80,7 @@
 		footnoteLabel,
 		footnoteBody,
 		shape,
+		anatomy,
 		class: className = 'mb-0'
 	}: {
 		severity: Severity;
@@ -145,6 +146,8 @@
 		footnoteBody?: Snippet;
 		/** drawn facts (a region chip) inline on the sentence's row */
 		shape?: Snippet;
+		/** banner v2 (`?banner=v2`): the kind's anatomy (generic title, glyph, facts), passed to the shell */
+		anatomy?: import('$lib/view-models/banner-anatomy').BannerAnatomy;
 		class?: string;
 	} = $props();
 
@@ -228,6 +231,7 @@
 	{shape}
 	{footnoteLabel}
 	{footnoteBody}
+	{anatomy}
 	class={className}
 	actionBar={true}
 	messageBody={hasBody ? bodySnip : undefined}

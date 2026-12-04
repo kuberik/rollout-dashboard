@@ -50,6 +50,11 @@
 	import InfoGlyph from './InfoMarkGlyph.svelte';
 	import CheckGlyph from './CheckMarkGlyph.svelte';
 	import { hueSolid } from '$lib/view-models/state-tone';
+	import { page } from '$app/state';
+	import { ShareNodesOutline, CalendarWeekOutline, UserOutline, ShieldCheckOutline, UndoOutline, ChevronDoubleRightOutline, LockSolid, QuestionCircleOutline } from 'flowbite-svelte-icons';
+	import Chip from './Chip.svelte';
+	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
+	import type { BannerAnatomy, BannerGlyph } from '$lib/view-models/banner-anatomy';
 
 	interface Props {
 		/** the banner's condition: false collapses it out (300 ms) instead of unmounting in one frame */
@@ -96,6 +101,8 @@
 		role?: 'alert' | 'status';
 		dataTour?: string;
 		class?: string;
+		/** v2 (`?banner=v2`): the kind's generic title, its glyph and the facts row (`bannerAnatomy`); replaces title, icon, extra, line and shape */
+		anatomy?: BannerAnatomy;
 	}
 
 	// every prop is read through `shown` (frozen while the banner collapses), which the rule cannot follow
@@ -132,10 +139,35 @@
 		success: { icon: CheckGlyph, disc: `${hueSolid('success')} text-white`, face: 'bn-f-success border-success-line' }
 	} as const;
 
-	const severity = $derived(shown.severity ?? 'info');
+	/* BANNER v2 (Luka 2026-12-04): a generic title that names the kind, a kind glyph, the specifics in a facts row */
+	const v2 = $derived.by(() => {
+		try {
+			return page.url.searchParams.get('banner') === 'v2';
+		} catch {
+			return false;
+		}
+	});
+	const anat = $derived(v2 ? shown.anatomy : undefined);
+	const GLYPH: Record<BannerGlyph, Component> = {
+		failure: BangGlyph,
+		check: ShieldCheckOutline,
+		rollback: UndoOutline,
+		dependency: ShareNodesOutline,
+		window: CalendarWeekOutline,
+		approval: UserOutline,
+		promotion: ChevronDoubleRightOutline,
+		pause: HeldGlyph,
+		pin: LockSolid,
+		info: InfoGlyph,
+		success: CheckGlyph,
+		unknown: QuestionCircleOutline
+	};
+	const TIER_ENV: Record<string, string> = { prod: 'production' };
+	const envThemeOf = (tier: string) => getRolloutEnvironmentTheme(null, TIER_ENV[tier] ?? tier);
+	const severity = $derived(shown.severity ?? anat?.tone ?? 'info');
 	const sev = $derived(SEV[severity]);
 	const disc = $derived(SEV[shown.markTone ?? severity].disc);
-	const Icon = $derived(shown.icon ?? SEV[shown.markTone ?? severity].icon);
+	const Icon = $derived(anat ? GLYPH[anat.glyph] : (shown.icon ?? SEV[shown.markTone ?? severity].icon));
 	const role = $derived(shown.role ?? (severity === 'critical' ? 'alert' : 'status'));
 	const rows = $derived(shown.rows ?? []);
 	const detailsBody = $derived(shown.detailsBody);
@@ -154,9 +186,10 @@
 	const note = $derived(shown.note);
 
 	/** "Rolling back to `5.1.0` would break `checkout`" -> text and code parts */
-	const parts = $derived((shown.line ?? '').split('`').map((text, i) => ({ text, code: i % 2 === 1 })).filter((p) => p.text));
-	const hasLine = $derived(parts.length > 0 || !!shown.body);
-	const hasShape = $derived(!!shown.move || !!shown.shape);
+	const parts = $derived((anat ? '' : (shown.line ?? '')).split('`').map((text, i) => ({ text, code: i % 2 === 1 })).filter((p) => p.text));
+	const hasLine = $derived(parts.length > 0 || (!anat && !!shown.body));
+	const hasShape = $derived(!anat && (!!shown.move || !!shown.shape));
+	const facts = $derived(anat?.facts ?? []);
 
 	let detailsOpen = $state(false);
 	const panelId = `bn-${Math.random().toString(36).slice(2, 8)}`;
@@ -173,7 +206,7 @@
 	>
 		<div class="bn-collapse-inner">
 			<div class="bn-cq">
-				<section class="bn rounded-md border text-fg {sev.face}" class:bn--acts={hasActions} class:bn--more={more.length > 0} class:is-open={detailsOpen} {role} data-banner data-severity={severity}>
+				<section class="bn rounded-md border text-fg {sev.face}" class:bn--acts={hasActions} class:bn--more={more.length > 0} class:is-open={detailsOpen} class:bn--v2={v2} {role} data-banner data-severity={severity} data-banner-kind={anat?.kind}>
 					<div class="bn-st">
 					<span class="bn-icon relative inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full {disc}" aria-hidden="true" data-banner-mark>
 						{#if shown.pulse}<span class="bn-halo absolute inset-0 rounded-full opacity-30 {disc}"></span>{/if}
@@ -181,10 +214,28 @@
 					</span>
 						<div class="bn-txt min-w-0">
 					<div class="bn-head min-w-0">
-						{#if shown.heading}{@render shown.heading()}{:else}<p class="t-heading inline text-fg [overflow-wrap:anywhere]" data-banner-title>{shown.title}</p>{/if}
-						{#if shown.extra}<span class="bn-extra inline-flex align-baseline">{@render shown.extra()}</span>{/if}
+						{#if anat}<p class="t-heading inline text-fg [overflow-wrap:anywhere]" data-banner-title>{anat.title}</p>{:else if shown.heading}{@render shown.heading()}{:else}<p class="t-heading inline text-fg [overflow-wrap:anywhere]" data-banner-title>{shown.title}</p>{/if}
+						{#if shown.extra && !anat}<span class="bn-extra inline-flex align-baseline">{@render shown.extra()}</span>{/if}
 											{#if hasDetails}<button type="button" class="bn-details bn-det-ph t-ui-sm hit-32 inline-flex items-center gap-1 text-fg-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:outline-none" data-banner-details aria-expanded={detailsOpen} aria-controls={panelId} onclick={() => (detailsOpen = !detailsOpen)}>{detailsLabel}<ChevronRightOutline class="h-3 w-3 shrink-0 transition-transform {detailsOpen ? 'rotate-90' : ''}" aria-hidden="true" /></button>{/if}
 					</div>
+					{#if facts.length > 0}
+						<dl class="bn-facts" data-banner-facts>
+							{#each facts as f (f.label)}
+								<div class="bn-fact">
+									<dt class="t-meta text-fg-muted">{f.label}</dt>
+									<dd class="bn-fv">
+										{#each f.values as v, vi (vi)}
+											{#if v.as === 'env'}<Chip role="env" theme={envThemeOf(v.tier)} label={v.label ?? v.tier} wide />
+											{:else if v.as === 'chip'}<span class="bn-fchip {v.mono ? 't-code-sm' : 't-ui-sm'} text-fg">{v.text}</span>
+											{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old t-code-sm" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip t-code-sm text-fg">{v.to}</span>
+											{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fchip t-ui-sm text-fg">{n}</span>{/each}
+											{:else}<span class="{v.mono ? 't-code-sm' : 't-ui-sm'} text-fg tabular-nums">{v.text}</span>{/if}
+										{/each}
+									</dd>
+								</div>
+							{/each}
+						</dl>
+					{/if}
 					{#if hasLine || hasShape}
 						<div class="bn-row2 min-w-0" class:bn-row2--block={!!shown.body}>
 							{#if hasShape}
@@ -581,6 +632,61 @@
 		.bn-text {
 			grid-column: 1 / -1;
 			grid-row: 2;
+		}
+	}
+
+	/* ── v2 (`?banner=v2`, Luka 2026-12-04): height fits content; the facts row under the title ── */
+	.bn--v2 {
+		min-height: 0 !important;
+	}
+	.bn-facts {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 16px;
+		row-gap: 6px;
+		margin: 6px 0 0;
+	}
+	.bn-fact {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 20px;
+		min-width: 0;
+	}
+	.bn-fact dt {
+		white-space: nowrap;
+	}
+	.bn-fv {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		margin: 0;
+		min-width: 0;
+	}
+	/* a name chip: the product Chip's geometry (20 tall, radius 4), surface fill, neutral hairline, neutral ink */
+	.bn-fchip {
+		display: inline-flex;
+		align-items: center;
+		height: 20px;
+		padding: 0 6px;
+		border-radius: 4px;
+		background: var(--k-surface);
+		border: 1px solid color-mix(in oklab, var(--h-line) 55%, var(--k-line));
+		white-space: nowrap;
+	}
+	.bn-fchip--old {
+		color: var(--k-fg-muted);
+		text-decoration: line-through;
+		text-decoration-color: color-mix(in oklab, var(--k-fg-muted) 60%, transparent);
+	}
+	@container (min-width: 640px) {
+		.bn--v2 .bn-st {
+			padding: 14px 16px;
+		}
+		.bn--v2 .bn-acts {
+			padding: 12px 16px 12px 0;
 		}
 	}
 

@@ -66,6 +66,8 @@ export interface BannerAnatomy {
 /** what a call site knows; every field is optional, the kind decides which ones become facts */
 export interface BannerInput {
 	kind: BannerKind;
+	/** the app, only on pages that list several apps (on the app's own page the header names it): the first fact */
+	app?: string | null;
 	/** the environment tier (dev / staging / prod) or a place label */
 	env?: string | null;
 	/** a region / cluster under the tier, when the tier has several */
@@ -188,16 +190,19 @@ function push(out: BannerFact[], f: BannerFact | null) {
 const fact = (label: string, v: FactValue | null | undefined): BannerFact | null => (v ? { label, values: [v] } : null);
 const chip = (s?: string | null, mono = false): FactValue | null => (has(s) ? { as: 'chip', text: s, mono } : null);
 const text = (s?: string | null, mono = false): FactValue | null => (has(s) ? { as: 'text', text: s, mono } : null);
+/** an age reads as a duration after its label ("Since 17m", "For 6h"): the trailing "ago" a caller's formatter adds is dropped */
+const ageText = (s?: string | null): FactValue | null => text(s?.replace(/\s+ago$/, ''));
 
 /** THE MAP: every banner kind → { title, glyph, tone, facts }. The title is constant per kind; the facts carry the specifics. */
 export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	const facts: BannerFact[] = [];
 	const people = (i.people ?? []).filter(has);
+	push(facts, fact('App', chip(i.app)));
 	switch (i.kind) {
 		case 'held-dependency':
 			push(facts, i.cause ? { label: 'Blocked by', values: [{ as: 'chip', text: i.cause }, ...(has(i.needs) ? [{ as: 'text', text: i.needs, mono: true } as FactValue] : [])] } : null);
 			push(facts, where(i));
-			push(facts, fact('For', text(i.age)));
+			push(facts, fact('For', ageText(i.age)));
 			break;
 		case 'held-window':
 			push(facts, fact('Window', chip(i.window)));
@@ -207,26 +212,26 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 		case 'held-approval':
 			push(facts, people.length ? { label: 'Needs', values: [{ as: 'people', names: people }] } : null);
 			push(facts, where(i));
-			push(facts, fact('For', text(i.age)));
+			push(facts, fact('For', ageText(i.age)));
 			break;
 		case 'held-promotion':
 			push(facts, has(i.cause) ? { label: 'After', values: [{ as: 'env', tier: i.cause }] } : null);
 			push(facts, where(i));
-			push(facts, fact('For', text(i.age)));
+			push(facts, fact('For', ageText(i.age)));
 			break;
 		case 'held-check':
 			push(facts, fact('Check', chip(i.check ?? i.cause)));
 			push(facts, where(i));
-			push(facts, fact('For', text(i.age)));
+			push(facts, fact('For', ageText(i.age)));
 			break;
 		case 'held-unknown':
 			push(facts, where(i));
-			push(facts, fact('For', text(i.age)));
+			push(facts, fact('For', ageText(i.age)));
 			break;
 		case 'deploy-failed':
 			push(facts, fact('Version', chip(i.version, true)));
 			push(facts, where(i));
-			push(facts, fact('Since', text(i.age)));
+			push(facts, fact('Since', ageText(i.age)));
 			break;
 		case 'check-failing':
 		case 'check-failed':
@@ -234,7 +239,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			push(facts, fact('Check', chip(i.check)));
 			push(facts, where(i));
 			push(facts, fact('Version', chip(i.version, true)));
-			push(facts, fact('Since', text(i.age)));
+			push(facts, fact('Since', ageText(i.age)));
 			break;
 		case 'rolled-back':
 		case 'rolling-back':
@@ -250,12 +255,12 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 		case 'paused':
 			push(facts, where(i));
 			push(facts, people.length ? { label: 'By', values: [{ as: 'people', names: people }] } : null);
-			push(facts, fact('For', text(i.age)));
+			push(facts, fact('For', ageText(i.age)));
 			break;
 		case 'stuck':
 			push(facts, fact('Version', chip(i.version, true)));
 			push(facts, where(i));
-			push(facts, fact('For', text(i.age)));
+			push(facts, fact('For', ageText(i.age)));
 			break;
 		case 'checking':
 			push(facts, fact('Check', chip(i.check)));
@@ -265,7 +270,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 		case 'recovered':
 			push(facts, fact('Check', chip(i.check)));
 			push(facts, where(i));
-			push(facts, fact('After', text(i.age)));
+			push(facts, fact('After', ageText(i.age)));
 			break;
 		case 'partial':
 		case 'error':

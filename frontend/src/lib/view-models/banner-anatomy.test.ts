@@ -77,6 +77,11 @@ describe('bannerAnatomy', () => {
 		expect(a.facts[1].values[0]).toEqual({ as: 'env', tier: 'staging' });
 	});
 
+	it('names the app first only when the page lists several apps', () => {
+		expect(factsText(bannerAnatomy({ kind: 'check-failing', app: 'checkout-api', env: 'prod', check: 'HighErrorRate' }).facts)).toBe('App checkout-api · Check HighErrorRate · Where prod');
+		expect(bannerAnatomy({ kind: 'check-failing', app: 'checkout-api' }).title).toBe('Health check failing');
+	});
+
 	it('drops facts it has no data for instead of printing a label alone', () => {
 		const a = bannerAnatomy({ kind: 'held-dependency', env: 'staging' });
 		expect(a.facts.map((f) => f.label)).toEqual(['Where']);

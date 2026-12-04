@@ -63,6 +63,8 @@
 		/** Read by the landing page's guided tour to find this banner by a stable name. */
 		dataTour?: string;
 		open?: boolean;
+		/** banner v2 (`?banner=v2`): the kind's anatomy, passed to the shell */
+		anatomy?: import('$lib/view-models/banner-anatomy').BannerAnatomy;
 	}
 
 	// actionBar, follow and compact are accepted from old callers and deliberately ignored
@@ -130,4 +132,5 @@
 	role={p.severity === 'error' ? 'alert' : 'status'}
 	class={p.class ?? 'mb-4'}
 	dataTour={p.dataTour}
+	anatomy={p.anatomy}
 />
