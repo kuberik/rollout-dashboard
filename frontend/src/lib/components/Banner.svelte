@@ -181,8 +181,13 @@
 	const hasDetails = $derived(rows.length > 0 || !!detailsBody || (!!anat && (!!shown.line || !!shown.body)));
 	const hasTag = $derived(rows.some((r) => r.tag));
 	const plain = (a?: Act): Act | undefined => (a && v2 && a.after ? { ...a, after: false } : a); /* v2 (AD r2 D9): the primary is always last */ // icons only where one genuinely fits: the caller decides (Roll back, Approve, Retry, Copy); links keep their trailing chevron
-	const primary0 = $derived(plain(shown.primary));
-	const secondary0 = $derived((shown.secondary === undefined ? [] : Array.isArray(shown.secondary) ? shown.secondary : [shown.secondary]).map((a) => plain(a)!));
+	const primaryIn = $derived(plain(shown.primary));
+	const secondaryIn = $derived((shown.secondary === undefined ? [] : Array.isArray(shown.secondary) ? shown.secondary : [shown.secondary]).map((a) => plain(a)!));
+	/* v2 (coordinator ruling, AD r2 D9): blue only for the action that changes what runs (Roll back); Retry is secondary, the primary is last */
+	const demote = $derived(!!anat && primaryIn?.key === 'retry');
+	const rbAt = $derived(demote ? secondaryIn.findIndex((a) => a.key === 'rollback') : -1);
+	const primary0 = $derived(demote ? (rbAt >= 0 ? secondaryIn[rbAt] : undefined) : primaryIn);
+	const secondary0 = $derived(demote ? [primaryIn!, ...secondaryIn.filter((_, i) => i !== rbAt)] : secondaryIn);
 	const more0 = $derived((shown.more ?? []).map((a) => plain(a)!));
 	/* v2 (film density): at most ONE visible action; the rest move into the ⋯ menu */
 	const primary = $derived(primary0);

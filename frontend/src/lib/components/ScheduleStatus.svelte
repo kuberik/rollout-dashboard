@@ -644,7 +644,7 @@
 		severity="pinned"
 		title={story?.blocked ? story.headline : 'Automatic deploys are paused'}
 		message={story?.blocked
-			? shapedConsequence(story)
+			? v2On && v2Anatomy?.kind === 'held-window' ? shapedConsequence(story).replace(/\b([Rr])eopens in [^—]+? — /, '$1eopens at ') /* AD r2 D7: the countdown is the facts row's */ : shapedConsequence(story)
 			: nextChange
 				? v2On ? `Opens ${formatAbsoluteReopen(nextChange)}.` /* v2: the countdown is the facts row's; Details adds only the clock time */ : `Reopens in ${formatTimeUntil(nextChange)} — ${formatAbsoluteReopen(nextChange)}.`
 				: 'Nothing promotes itself while this schedule is closed.'}

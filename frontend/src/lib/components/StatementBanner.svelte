@@ -70,8 +70,8 @@
 		toggle,
 		age,
 		body,
-		primary,
-		secondary = [],
+		primary: primaryIn,
+		secondary: secondaryIn = [],
 		openHref,
 		phoneMax = 2,
 		note,
@@ -155,6 +155,12 @@
 	const tone = $derived(
 		severity === 'failed' ? 'error' : severity === 'approval' || severity === 'held' ? 'pinned' : 'info'
 	);
+	/* v2 (coordinator ruling, AD r2 D9): blue only for Roll back; a Retry primary becomes the first secondary and Roll back takes the primary */
+	const v2Early = $derived.by(() => { try { return !!anatomy && page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
+	const demote = $derived(v2Early && primaryIn?.key === 'retry');
+	const rbAt = $derived(demote ? (secondaryIn ?? []).findIndex((a) => a.key === 'rollback') : -1);
+	const primary = $derived(demote ? (rbAt >= 0 ? secondaryIn[rbAt] : undefined) : primaryIn);
+	const secondary = $derived(demote ? [{ ...primaryIn!, after: false }, ...secondaryIn.filter((_, i) => i !== rbAt)] : secondaryIn);
 	const acts = $derived<Act[]>(severity === 'failed' && !primary && !secondary.length && openHref ? [{ label: 'Open rollout', href: openHref, after: true, key: 'open-rollout' }] : secondary);
 	/* at most two visible buttons (the banner rule): the primary and one more; the rest go in "⋯" at every width */
 	/* DOM order = visual order (Tab meets the primary last, as the eye does): no `after` reordering inside a banner */

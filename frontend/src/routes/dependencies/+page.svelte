@@ -553,7 +553,7 @@ import { heldHereGates } from '$lib/view-models/held';
 					anatomy={bannerAnatomy({ kind: 'held-dependency', count: heldN, cause: topBlocker.node.name, frees: topBlocker.frees.length === heldN ? undefined : topBlocker.frees.length, env: topBlocker.cell.col === NO_ENV ? null : colWord(topBlocker.cell.col), age: lanes.oldestSince ? ageOf(lanes.oldestSince, now) : null })}
 					severity="pinned"
 					title={`${heldN} rollout${heldN === 1 ? ' is' : 's are'} held by another deploy`}
-					message={`Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}${topBlocker.frees.length === heldN ? '' : `, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}`}.`}
+					message={page.url.searchParams.get('banner') === 'v2' ? undefined /* AD r2 D7: the facts row says it (ledger-core frees 7) */ : `Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}${topBlocker.frees.length === heldN ? '' : `, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}`}.`}
 					footnote={lanes.oldestSince ? `Oldest hold ${ageOf(lanes.oldestSince, now)}, newest ${ageOf(lanes.newestSince, now)} ago. ${lanes.heldLinks} of ${lanes.totalLinks} links held.` : undefined}
 				>
 					{#snippet actions()}
