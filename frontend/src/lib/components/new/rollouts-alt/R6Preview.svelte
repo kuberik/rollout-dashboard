@@ -29,18 +29,19 @@
 	import { envTheme } from '../rollout-view';
 	import { getDisplayVersion, formatTimeAgoCompact } from '$lib/utils';
 	import { now } from '$lib/stores/time';
-	import { wordText, type DirItem } from './dir-model';
+	import type { DirItem } from './dir-model';
+	import { stateWord } from './r6-model';
 	import type { Rollout } from '../../../../types';
 
 	let { item, hs }: { item: DirItem; hs: HomeState } = $props();
 	const act = $derived(item.act);
-	const word = $derived(wordText(item.word));
+	/* M1: ONE word per object = the list row's word (stateWord), never wordText's full clause */
+	const word = $derived(stateWord(item));
 
 	/* the hero: the app page's own strip, the film look, this rollout's box raised */
 	const A = $derived(apps(hs));
 	const appItem = $derived(A.items.find((a) => a.app === item.name) ?? null);
 	const lane = $derived(appItem ? laneOf(appItem, A.R.c.m as never, A.R.c.events as never).lane : null);
-	const rname = $derived(item.href.split(/[?#]/)[0]!.split('/').filter(Boolean).pop() ?? item.name);
 	const hrefFor = (n: { card: unknown }) => (n.card as { href?: string }).href ?? '';
 
 	/* the last three deploys of THIS rollout, newest first (status.history) */
@@ -61,7 +62,7 @@
 	const chg = $derived(item.change ? { title: item.change.title, ref: item.change.ref ? changeRef({ ref: item.change.ref }) : null, person: item.change.person } : null);
 	const builds = $derived.by((): Build[] => {
 		const out: Build[] = [];
-		if (waits && chg) out.push({ key: 'waiting', kind: 'waiting', mark: item.mark === 'approval' ? 'approval' : 'held', version: '', change: chg, word: 'Waiting', age: '' });
+		if (waits && chg) out.push({ key: 'waiting', kind: 'waiting', mark: item.mark === 'approval' ? 'approval' : 'held', version: '', change: chg, word: '', age: '' });
 		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: d.mark, version: d.version, change: !waits && i === 0 && d.version === item.version ? chg : null, word: d.word, age: d.age }));
 		return out;
 	});
@@ -82,7 +83,7 @@
 			{#if item.place}<span class="pl">{item.place}</span>{/if}
 		</div>
 		{#if lane}
-			<div class="hero" data-r6-strip><PromotionLane {lane} film sites youAreHere current={{ ns: item.ns, name: rname }} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
+			<div class="hero" data-r6-strip><PromotionLane {lane} film sites youAreHere current={{ ns: item.tier, name: item.name }} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
 		{/if}
 		{#if statement}
 			<!-- the banner's grammar at card scale: headline + one chips line, the one action at the right -->
@@ -127,15 +128,20 @@
 	/* the film strip keeps its hairline joins at card scale: EnvRow drops them under a 560 container (a phone row that may wrap); here the
 	   pills carry no words, so the row stays one line at the preview's ~420 and the joins are the strip's ORDER, as in the film */
 	.hero :global(.env-cell.env-cell--flow + .env-cell--flow::before) { display: block; }
+	/* M1: the selected place's pill drops its word (the list row's word is the statement's headline; the mark stays) */
+	.hero :global(.env-box--current .env-word) { display: none; }
+	/* M3: the current place raised as in the film rollback frame (EnvRow's film rule is scoped to .env-box--current; restated here so a
+	   pill that does not take that class path still gets it): surface, 1px strong neutral edge, 1px shadow */
+	.hero :global(.env-box--current) { background-color: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent); }
 	.op { gap: 4px; }
 	/* the statement: the film banner at card scale (radius 8, 12 inset); held = the banner's muted amber, failing neutral (red only on the marks) */
-	.sm { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-surface-2, var(--k-hover)); }
+	.sm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-surface-2, var(--k-hover)); }
 	.sm-held { background: color-mix(in srgb, oklch(0.8 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in srgb, oklch(0.75 0.05 80) 40%, var(--k-line)); }
 	:global(.dark) .sm-held { background: color-mix(in srgb, oklch(0.42 0.03 84) 42%, var(--k-surface)); border-color: color-mix(in srgb, oklch(0.5 0.05 80) 40%, var(--k-line)); }
-	.sb { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+	.sb { flex: 1 1 11rem; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 	.sh { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sl { margin: 0; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.sm .btn { flex: none; gap: 8px; }
+	.sm .btn { flex: none; gap: 8px; margin-left: auto; }
 	.deps { list-style: none; margin: 0; padding: 4px 16px 8px; border-top: 1px solid var(--k-line-subtle); display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) max-content max-content; column-gap: 12px; }
 	.dc { grid-column: 3; min-width: 0; overflow: hidden; }
 	/* a build waiting here has no version on this place yet: its change starts in the version column */
@@ -143,7 +149,9 @@
 	.dw { grid-column: 4; }
 	.da { grid-column: 5; }
 	.dc :global(.cid) { min-width: 0; }
-	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 4px 0; }
+	/* M2: the change title shows whole, wrapping to 2 lines (no ellipsis), the meta line under it */
+	.dc :global(.cid-title) { white-space: normal; overflow: visible; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 6px 0; }
 	.dv { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); white-space: nowrap; }
 	.dw { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.da { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; text-align: right; }

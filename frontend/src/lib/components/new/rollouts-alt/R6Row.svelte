@@ -27,15 +27,18 @@
 		onselect?.(item.key, e);
 	}
 	const word = $derived(stateWord(item));
-	const reason = $derived(reasonOf(item));
+	/* m1: a waiting (approval) row's reason repeats the preview's statement, so only failing keeps one */
+	const reason = $derived(item.state === 'waiting' ? '' : reasonOf(item));
 	const mark = $derived(markOf(item));
+	/* m2: a wave that has not reached a state would draw a hollow dotted ring (a speck); only reached waves get a mark, the rest is "k of N" */
+	const reached = (m: { slices: { kind: string }[] }) => m.slices.some((x) => x.kind !== 'notreached' && x.kind !== 'notaffected');
 </script>
 
 <li class="r" data-r6-row data-key={item.key} data-state={item.state} data-selected={selected ? '' : undefined}>
 	<a href={item.href} class="in" aria-current={selected ? 'true' : undefined} onclick={click} data-r6-link>
 		<span class="id" data-col="a"><span class="nm">{item.name}</span><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span>
 		<span class="sn" data-col="b"><span class="mk"><WaveMark {mark} /></span><span class="wd" data-state-word>{word}</span>{#if reason}<span class="dt">{reason}</span>{/if}</span>
-		<span class="wh" data-col="c">{#if where}{#each where.marks as m, i (i)}<WaveMark mark={m} />{/each}{#if where.n > 1}<span class="kn">{where.k} of {where.n}</span>{/if}{/if}</span>
+		<span class="wh" data-col="c">{#if where}{#each where.marks as m, i (i)}{#if reached(m)}<WaveMark mark={m} />{/if}{/each}{#if where.n > 1}<span class="kn">{where.k} of {where.n}</span>{/if}{/if}</span>
 		<span class="ag" data-col="d">{item.age}</span>
 	</a>
 </li>

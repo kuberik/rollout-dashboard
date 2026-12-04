@@ -15,7 +15,7 @@ import { asksOf } from '../home-page';
 import { rollouts, type HomeState } from '../data';
 import { trackOf, type Track } from '$lib/components/home/film/home-film';
 import { TIERS } from '$lib/view-models/sites-waves';
-import { dirPage, wordText, type DirItem, type DirPage } from './dir-model';
+import { dirPage, wordText, byName, byRecent, tierRank, type DirItem, type DirPage } from './dir-model';
 import { waveMark, type WaveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 import { rolloutDefs, type Entry } from '../rollouts-filter';
 import { EMPTY_QUERY, matches, parseQuery, queryParams, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
@@ -23,6 +23,25 @@ import { EMPTY_QUERY, matches, parseQuery, queryParams, type FacetDef, type Filt
 export type ViewId = 'all' | 'needs' | 'failing' | 'mine' | 'held';
 export type R6View = { id: ViewId; label: string; count: number; active: boolean };
 export const CAP = 50;
+export const SORTS = ['state', 'recent', 'name', 'env'] as const;
+export type SortId = (typeof SORTS)[number];
+/** the sort a query spells (the implicit one is state) */
+export const sortOf = (f: FilterQuery): SortId => (f.clauses.find((c) => c.key === 'sort')?.values[0] as SortId | undefined) ?? 'state';
+/** the query with its filters only (the sort token orders, it never filters) */
+export const coreOf = (f: FilterQuery): FilterQuery => ({ ...f, clauses: f.clauses.filter((c) => c.key !== 'sort') });
+/** the query with the sort set (state is the default and is spelt by no token) */
+export const withSort = (f: FilterQuery, s: SortId): FilterQuery => ({ ...coreOf(f), clauses: [...coreOf(f).clauses, ...(s === 'state' ? [] : [{ key: 'sort', op: 'is' as const, values: [s] }])] });
+
+/** the state groups of the list (Luka 14:38 "how is it sorted?"): Attention = failing + what needs you; then in flight, waiting, held, at rest */
+export type GroupId = 'attention' | 'flight' | 'waiting' | 'held' | 'rest';
+export const GROUPS: { id: GroupId; label: string; mark: MarkSiteState }[] = [
+	{ id: 'attention', label: 'Attention', mark: 'failed' },
+	{ id: 'flight', label: 'In flight', mark: 'deploying' },
+	{ id: 'waiting', label: 'Waiting', mark: 'approval' },
+	{ id: 'held', label: 'Held', mark: 'held' },
+	{ id: 'rest', label: 'At rest', mark: 'done' }
+];
+export const groupOf = (i: DirItem, asks: ReadonlySet<string>): GroupId => (i.state === 'failing' || asks.has(i.href) ? 'attention' : i.state === 'progress' ? 'flight' : i.state);
 
 /** the rollouts behind Home's Needs you (asksOf, the ONE list of asks), by href */
 export const askHrefs = (hs: HomeState): Set<string> => new Set(asksOf(hs).map((a) => a.row.href));
@@ -38,14 +57,16 @@ export function r6Defs(all: readonly DirItem[], ctx: R6Ctx): FacetDef<DirItem>[]
 	return [
 		...base,
 		...cluster,
+		/* Sort is a token that ORDERS, never filters (r6Matches strips it): sort:state (default) | recent | name | env */
+		{ key: 'sort', label: 'Sort', of: () => '', values: [...SORTS], single: true, word: (v: string) => v[0]!.toUpperCase() + v.slice(1) },
 		{ key: 'needs', label: 'Needs', of: (i) => (ctx.asks.has(i.href) ? 'you' : ''), values: ['you'], single: true, word: (v: string) => v },
 		{ key: 'by', label: 'Change by', of: (i) => (ctx.mine.has(i.href) ? 'me' : ''), values: ['me'], single: true, word: (v: string) => v }
 	];
 }
 /** every key the URL can spell (cluster always parses, as on the current page) */
-const URL_KEYS = ['state', 'env', 'ns', 'cluster', 'needs', 'by'].map((key) => ({ key }));
+const URL_KEYS = ['state', 'env', 'ns', 'cluster', 'needs', 'by', 'sort'].map((key) => ({ key }));
 export function parseR6(params: URLSearchParams): FilterQuery {
-	const q = parseQuery(params, URL_KEYS.map((d) => ({ ...d, values: d.key === 'needs' ? ['you'] : d.key === 'by' ? ['me'] : undefined })));
+	const q = parseQuery(params, URL_KEYS.map((d) => ({ ...d, values: d.key === 'needs' ? ['you'] : d.key === 'by' ? ['me'] : d.key === 'sort' ? [...SORTS] : undefined })));
 	return { ...q, clauses: q.clauses.map((c) => (c.key === 'env' ? { ...c, values: c.values.map((v) => v.toLowerCase()) } : c)) };
 }
 export const r6Params = (params: URLSearchParams, f: FilterQuery): URLSearchParams => queryParams(params, f, URL_KEYS);
@@ -55,25 +76,25 @@ export const r6Text = (i: DirItem): string[] => [i.name, i.ns, i.version, i.tier
  *  ("checkout-api us-east-1", "checkout prod"). The shared `matches` takes the whole string as one substring, so the words go through it one by one. */
 export const wordsOf = (q: string): string[] => q.toLowerCase().split(/\s+/).filter(Boolean);
 export const r6Matches = (i: DirItem, f: FilterQuery, defs: FacetDef<DirItem>[]): boolean =>
-	matches(i, { q: '', clauses: f.clauses }, defs, r6Text) && wordsOf(f.q).every((w) => r6Text(i).some((x) => x.toLowerCase().includes(w)));
+	matches(i, { q: '', clauses: coreOf(f).clauses }, defs, r6Text) && wordsOf(f.q).every((w) => r6Text(i).some((x) => x.toLowerCase().includes(w)));
 
 const clause = (key: string, v: string): FilterQuery => ({ q: '', clauses: [{ key, op: 'is', values: [v] }] });
 const VIEW_Q: Record<ViewId, FilterQuery> = { all: EMPTY_QUERY, needs: clause('needs', 'you'), failing: clause('state', 'failing'), mine: clause('by', 'me'), held: clause('state', 'held') };
 const LABEL: Record<ViewId, string> = { all: 'All', needs: 'Needs you', failing: 'Failing', mine: 'Mine', held: 'Held' };
 const ORDER: ViewId[] = ['all', 'needs', 'failing', 'mine', 'held'];
 const TIER_RANK: Record<string, number> = { dev: 0, test: 1, staging: 2, prod: 3 };
-const isEmpty = (f: FilterQuery) => !f.q.trim() && !f.clauses.some((c) => c.values.length);
-const sameAs = (f: FilterQuery, v: FilterQuery) => !f.q.trim() && f.clauses.length === 1 && v.clauses.length === 1 && f.clauses[0]!.key === v.clauses[0]!.key && f.clauses[0]!.op === 'is' && f.clauses[0]!.values.length === 1 && f.clauses[0]!.values[0] === v.clauses[0]!.values[0];
+const isEmpty = (f: FilterQuery) => !f.q.trim() && !coreOf(f).clauses.some((c) => c.values.length);
+const sameAs = (f0: FilterQuery, v: FilterQuery) => { const f = coreOf(f0); return !f.q.trim() && f.clauses.length === 1 && v.clauses.length === 1 && f.clauses[0]!.key === v.clauses[0]!.key && f.clauses[0]!.op === 'is' && f.clauses[0]!.values.length === 1 && f.clauses[0]!.values[0] === v.clauses[0]!.values[0]; };
 /** the view a query spells (All only when the bar is empty; any other mix is no view) */
 export function activeView(f: FilterQuery): ViewId | null {
 	if (isEmpty(f)) return 'all';
 	return (['needs', 'failing', 'mine', 'held'] as ViewId[]).find((v) => sameAs(f, VIEW_Q[v])) ?? null;
 }
 /** the query a saved view writes into the bar (picking a view replaces the search) */
-export const viewQuery = (id: ViewId): FilterQuery => VIEW_Q[id];
+export const viewQuery = (id: ViewId, keep?: FilterQuery): FilterQuery => (keep ? withSort(VIEW_Q[id], sortOf(keep)) : VIEW_Q[id]);
 
 export type R6Base = { D: DirPage; all: DirItem[]; defs: FacetDef<DirItem>[]; counts: Record<ViewId, number>; asks: Set<string> };
-export type R6Page = R6Base & { views: R6View[]; rows: DirItem[]; more: number; matched: number };
+export type R6Page = R6Base & { views: R6View[]; rows: DirItem[]; more: number; matched: number; sort: SortId; grouped: boolean; groupCounts: Record<GroupId, number> };
 
 /** the fleet half (state only, NOT the query): derived once per state, so a keystroke never rebuilds 1,000 items (stress: 0.9 s -> a filter) */
 export function r6Base(hs: HomeState, nowMs: number): R6Base {
@@ -87,13 +108,20 @@ export function r6Base(hs: HomeState, nowMs: number): R6Base {
 /** the query half: what the bar keeps, the first `limit` shown ("Show 50 more" raises it by CAP) */
 export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | null = null): R6Page {
 	let kept = isEmpty(f) ? B.all : B.all.filter((i) => r6Matches(i, f, B.defs));
-	/* a search finds an APP: its exact name first, then names that start with it, each app's rollouts together in pipeline order (dev -> prod),
-	   the worst state first inside an app only through the tie-break; without a search the list stays in state order */
+	/* ORDER (Luka 14:38). sort:state (default) = the state groups (Attention, In flight, Waiting, Held, At rest), inside a group the most recent
+	   activity first, ties by name; a SEARCH keeps the groups and orders each by name (its exact match, then prefix matches, each app's rollouts
+	   dev -> prod together). sort:recent / name / env = one flat list, no groups. */
+	const sort = sortOf(f);
 	const q = wordsOf(f.q)[0] ?? '';
-	if (q) {
-		const rank = (n: string) => (n === q ? 0 : n.startsWith(q) ? 1 : 2);
-		kept = [...kept].sort((a, b) => rank(a.name.toLowerCase()) - rank(b.name.toLowerCase()) || a.name.localeCompare(b.name) || (TIER_RANK[a.tier] ?? 9) - (TIER_RANK[b.tier] ?? 9) || a.place.localeCompare(b.place));
-	}
+	const rank = (n: string) => (n === q ? 0 : n.startsWith(q) ? 1 : 2);
+	const byEnv = (a: DirItem, b: DirItem) => tierRank(a.tier) - tierRank(b.tier) || byName(a, b);
+	const gRank = new Map(GROUPS.map((g, i) => [g.id, i]));
+	const gOf = new Map<DirItem, GroupId>(kept.map((i) => [i, groupOf(i, B.asks)]));
+	const byNameQ = (a: DirItem, b: DirItem) => (q ? rank(a.name.toLowerCase()) - rank(b.name.toLowerCase()) : 0) || a.name.localeCompare(b.name) || tierRank(a.tier) - tierRank(b.tier) || a.place.localeCompare(b.place);
+	const cmp = sort === 'state' ? (a: DirItem, b: DirItem) => gRank.get(gOf.get(a)!)! - gRank.get(gOf.get(b)!)! || (q ? byNameQ(a, b) : byRecent(a, b)) : sort === 'recent' ? byRecent : sort === 'name' ? byNameQ : byEnv;
+	kept = [...kept].sort(cmp);
+	const groupCounts = Object.fromEntries(GROUPS.map((g) => [g.id, 0])) as Record<GroupId, number>;
+	for (const i of kept) groupCounts[gOf.get(i)!]++;
 	/* M5: a selection (?sel=) beyond the cap raises the limit to include it, so a shared link never lands on a different rollout */
 	const at = sel ? kept.findIndex((k) => k.key === sel) : -1;
 	const lim = at >= limit ? at + 1 : limit;
@@ -101,7 +129,7 @@ export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | n
 	const id = activeView(f);
 	// a view with nothing in it is not offered, except All: a tab that always shows an empty list is noise
 	const views = ORDER.map((v) => ({ id: v, label: LABEL[v], count: B.counts[v], active: v === id })).filter((v) => v.id === 'all' || v.count > 0 || v.active);
-	return { ...B, views, rows, more: kept.length - rows.length, matched: kept.length };
+	return { ...B, views, rows, more: kept.length - rows.length, matched: kept.length, sort, grouped: sort === 'state', groupCounts };
 }
 export const r6Page = (hs: HomeState, nowMs: number, f: FilterQuery, limit = CAP, sel: string | null = null): R6Page => r6Filter(r6Base(hs, nowMs), f, limit, sel);
 

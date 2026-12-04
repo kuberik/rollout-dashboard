@@ -94,9 +94,10 @@ it('sel beyond the cap, built from a long synthetic list', () => {
 	const many = Array.from({ length: 200 }, (_, i) => ({ ...B0.all[0]!, key: `k${i}`, name: `app-${i}` }));
 	const B = { ...B0, all: many };
 	expect(r6Filter(B, EMPTY_QUERY, CAP, null).rows).toHaveLength(CAP);
-	const R = r6Filter(B, EMPTY_QUERY, CAP, 'k120');
+	const far = r6Filter(B, EMPTY_QUERY, 1000).rows[120]!.key;
+	const R = r6Filter(B, EMPTY_QUERY, CAP, far);
 	expect(R.rows).toHaveLength(121);
-	expect(R.rows.at(-1)!.key).toBe('k120');
+	expect(R.rows.at(-1)!.key).toBe(far);
 	expect(R.more).toBe(79);
 });
 it('preselect: the top needs-you row, else the first', () => {
@@ -127,4 +128,47 @@ it('?cluster= round-trips and the bar always has the cluster facet', () => {
 	expect(f.clauses).toEqual([{ key: 'cluster', op: 'is', values: ['x'] }]);
 	expect(r6Params(new URLSearchParams(), f).get('cluster')).toBe('x');
 	expect(r6Base('calm', now).defs.some((d) => d.key === 'cluster')).toBe(true);
+});
+
+import { GROUPS, groupOf, sortOf, withSort, coreOf } from './r6-model';
+import { byRecent } from './dir-model';
+it('default order: groups in order, inside a group the most recent first, ties by name', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const B = r6Base(hs, now);
+		const P = r6Filter(B, EMPTY_QUERY, 10000);
+		expect(P.grouped).toBe(true);
+		const order = GROUPS.map((g) => g.id);
+		const gs = P.rows.map((r) => groupOf(r, B.asks));
+		expect(gs.map((g) => order.indexOf(g))).toEqual([...gs.map((g) => order.indexOf(g))].sort((a, b) => a - b));
+		for (let i = 1; i < P.rows.length; i++) if (gs[i] === gs[i - 1]) expect(byRecent(P.rows[i - 1]!, P.rows[i]!)).toBeLessThanOrEqual(0);
+		expect(Object.values(P.groupCounts).reduce((a, b) => a + b, 0)).toBe(P.matched);
+	}
+});
+it('sort is a token that orders and never filters; it round-trips via the URL', () => {
+	const B = r6Base('incident', now);
+	const base = r6Filter(B, EMPTY_QUERY, 10000);
+	for (const s of ['recent', 'name', 'env'] as const) {
+		const f = withSort(EMPTY_QUERY, s);
+		const R = r6Filter(B, f, 10000);
+		expect(R.matched).toBe(base.matched);
+		expect(R.grouped).toBe(false);
+		expect(R.views.find((v) => v.active)?.id).toBe('all');
+		const back = parseR6(r6Params(new URLSearchParams(), f));
+		expect(sortOf(back)).toBe(s);
+	}
+	expect(withSort(withSort(EMPTY_QUERY, 'name'), 'state').clauses).toEqual([]);
+	const names = r6Filter(B, withSort(EMPTY_QUERY, 'name'), 10000).rows.map((r) => r.name);
+	expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+	const envs = r6Filter(B, withSort(EMPTY_QUERY, 'env'), 10000).rows;
+	const rank = ['dev', 'test', 'staging', 'prod'];
+	expect(envs.map((r) => rank.indexOf(r.tier)).filter((x) => x >= 0)).toEqual(envs.map((r) => rank.indexOf(r.tier)).filter((x) => x >= 0).sort((a, b) => a - b));
+	expect(coreOf(withSort({ q: 'x', clauses: viewQuery('held').clauses }, 'name')).clauses).toEqual(viewQuery('held').clauses);
+});
+it('search keeps the groups and orders each by name', () => {
+	const B = r6Base('incident', now);
+	const R = r6Filter(B, { q: 'a', clauses: [] }, 10000);
+	expect(R.grouped).toBe(true);
+	const order = GROUPS.map((g) => g.id);
+	const gs = R.rows.map((r) => order.indexOf(groupOf(r, B.asks)));
+	expect(gs).toEqual([...gs].sort((a, b) => a - b));
 });
