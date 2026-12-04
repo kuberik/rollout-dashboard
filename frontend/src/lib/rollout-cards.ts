@@ -31,7 +31,8 @@ import type { CheckFailure } from './view-models/health-witness';
 import {
 	sourceDashboardURL,
 	sourceClusterName,
-	rolloutMatchesEnvironment
+	rolloutOfEnvironment,
+	environmentOfRollout
 } from './source-dashboard';
 import { blockingStory } from './view-models/blocking-story';
 import type { BlockingStory, GateContext, ContractHolds } from './view-models/blocking-story';
@@ -509,7 +510,7 @@ function buildAppIndex(
 		if (!appName || !env.spec?.environment) continue;
 		// The PLACE (`placeKey`): two prod sites are two peers, not one.
 		const envName = placeKeyOf(env, environments);
-		const r = rollouts.find((x) => rolloutMatchesEnvironment(x, env));
+		const r = rolloutOfEnvironment(rollouts, env);
 		if (!r) continue;
 		if (!map.has(appName)) map.set(appName, []);
 		map.get(appName)!.push({ envName, rollout: r });
@@ -622,7 +623,7 @@ export function buildRolloutCards(
 	const orders = catalogueOrdersByRollout(rollouts, environments);
 	return rollouts.map((r) => {
 		const latest = r.status?.history?.[0];
-		const env = environments.find((e) => rolloutMatchesEnvironment(r, e));
+		const env = environmentOfRollout(environments, r);
 		const theme = getRolloutEnvironmentTheme(
 			r,
 			env,
