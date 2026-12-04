@@ -38,9 +38,13 @@ export type FleetCluster = {
 	counts: FleetCounts;
 	/** the app names behind `counts.failing` / `held` / `moving`, sorted (the canvas callout names the first) */
 	named: { failing: string[]; held: string[]; moving: string[] };
+	/** every app on the cluster once, at its worst state there (failing > held > progress > waiting > rest), worst first then by name */
+	appList: { name: string; state: StateKey }[];
 	worst: Worst;
 	deploys7d: number[];
 	failures7d: number[];
+	/** the last 24 hours in hourly buckets, oldest first: deploys started, and whether any of them failed (for the card sparkline) */
+	hours24: { n: number; failed: boolean }[];
 	facts: FleetFacts | null;
 	attention: FleetAttention[];
 	href: string;
@@ -113,6 +117,18 @@ export function fleetModel(inp: FleetInput): Fleet {
 	const rolloutCluster = (r: Rollout) => sourceClusterName(r as never) || hub;
 	const failedOnly = (rs: readonly Rollout[]): Rollout[] =>
 		rs.map((r) => ({ ...r, status: { ...r.status, history: (r.status?.history ?? []).filter((h) => h.bakeStatus === 'Failed') } }) as Rollout);
+	const hours24 = (rs: readonly Rollout[]) => {
+		const out = Array.from({ length: 24 }, () => ({ n: 0, failed: false }));
+		for (const r of rs) for (const h of r.status?.history ?? []) {
+			if (!h.timestamp) continue;
+			const ago = Math.floor((nowMs - new Date(h.timestamp).getTime()) / 3_600_000);
+			if (ago < 0 || ago > 23) continue;
+			const b = out[23 - ago]!;
+			b.n++;
+			if (h.bakeStatus === 'Failed') b.failed = true;
+		}
+		return out;
+	};
 	const series = (rs: readonly Rollout[]) => ({
 		deploys7d: dayDeployBuckets(rs as Rollout[], 7, nowMs).map((b) => b.count),
 		failures7d: dayDeployBuckets(failedOnly(rs), 7, nowMs).map((b) => b.count)
@@ -135,6 +151,11 @@ export function fleetModel(inp: FleetInput): Fleet {
 		if (facts && facts.kuberik !== facts.kuberikLatest) attention.push({ kind: 'controller-behind', word: 'Behind' });
 		const ownRollouts = inp.rollouts.filter((r) => rolloutCluster(r) === c.name);
 		const namesIn = (st: StateKey) => [...new Set(es.filter((e) => e.state === st).map((e) => e.name))].sort();
+		const RANKS: StateKey[] = ['failing', 'held', 'progress', 'waiting', 'rest'];
+		const worstApp = new Map<string, StateKey>();
+		for (const e of es) { const w = worstApp.get(e.name); if (!w || RANKS.indexOf(e.state) < RANKS.indexOf(w)) worstApp.set(e.name, e.state); }
+		if (leadHere) worstApp.set(leadAt!.name, 'failing');
+		const appList = [...worstApp].map(([name, state]) => ({ name, state })).sort((a, b) => RANKS.indexOf(a.state) - RANKS.indexOf(b.state) || a.name.localeCompare(b.name));
 		const named = { failing: [...new Set([...namesIn('failing'), ...(leadHere ? [leadAt!.name] : [])])].sort(), held: namesIn('held'), moving: namesIn('progress') };
 		return {
 			name: c.name,
@@ -148,8 +169,10 @@ export function fleetModel(inp: FleetInput): Fleet {
 			apps: new Set([...es.map((e) => e.name), ...(leadHere ? [leadAt!.name] : [])]).size,
 			counts,
 			named,
+			appList,
 			worst: worstOf(counts),
 			...series(ownRollouts),
+			hours24: hours24(ownRollouts),
 			facts,
 			attention,
 			href: rolloutsFilterHref('cluster', c.name),

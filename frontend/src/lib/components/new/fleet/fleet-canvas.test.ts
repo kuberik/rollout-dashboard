@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import { fleetCanvas, laneOf, nodeState, calloutOf, behindOf, attentionRows, G } from './fleet-canvas';
 import type { Fleet, FleetCluster } from './fleet-model';
 
-const base = { reach: 'ok', lastSeen: null, stale: false, regions: [], apps: 1, counts: { failing: 0, held: 0, moving: 0, waiting: 0, rest: 1 }, named: { failing: [], held: [], moving: [] }, worst: 'ok', deploys7d: [], failures7d: [], facts: null, attention: [], href: '/fleet/clusters/x', rolloutsHref: '' } as const;
+const base = { reach: 'ok', lastSeen: null, stale: false, regions: [], apps: 1, counts: { failing: 0, held: 0, moving: 0, waiting: 0, rest: 1 }, named: { failing: [], held: [], moving: [] }, appList: [], worst: 'ok', deploys7d: [], failures7d: [], hours24: [], facts: null, attention: [], href: '/fleet/clusters/x', rolloutsHref: '' } as const;
 const c = (name: string, envs: [string, number][], over: Partial<FleetCluster> = {}): FleetCluster =>
 	({ ...base, name, role: 'spoke', envs: envs.map(([tier, places]) => ({ tier, places })), places: envs.reduce((a, [, n]) => a + n, 0), ...over }) as FleetCluster;
 const region = (r: string) => ({ facts: { region: r, k8s: '', flux: '', fluxSuspended: false, kuberik: '0.10.0', kuberikLatest: '0.10.0', nodes: 3, provider: '', lastContact: '' } });
