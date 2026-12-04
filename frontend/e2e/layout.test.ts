@@ -258,6 +258,10 @@ const rollout = (tab: string): Spec => ({
 
 const SPECS: Spec[] = [
 	fixed('home', '/'),
+	/* exp/home-h3: the three takes with new visual components around the h2b base (Spotlight + queue); default stays h2b */
+	fixed('home h3a', '/?opt=h3a'),
+	fixed('home h3b', '/?opt=h3b'),
+	fixed('home h3c', '/?opt=h3c'),
 	fixed('rollouts', '/rollouts'),
 	fixed('apps', '/apps'),
 	/* round 8: ?opt=f3b, the refinement awaiting Luka's OK; its lists are ONE column each (data-layout=list), In progress is a grid of cells */

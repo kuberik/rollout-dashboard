@@ -124,6 +124,7 @@ lib/CommandPalette.svelte	code	Your pull requests
 lib/components/activity-filter.ts	code	In flight
 lib/components/activity-filter.ts	code	Rolled back
 lib/components/activity/FeedLedgerRow.svelte	code	400px 0px
+lib/components/activity/FeedLedgerRow.svelte	text	deployed by …
 lib/components/activity/FeedLedgerRow.svelte	code	Show details
 lib/components/activity/FeedRow.svelte	code	Show details
 lib/components/ActivityDayHeader.svelte	text	… … failed … … …
@@ -575,17 +576,47 @@ lib/components/HistorySummaryCard.svelte	text	Rolled back
 lib/components/HistorySummaryCard.svelte	code	to healthy
 lib/components/home/film/h2b/ask-words.ts	code	… failing
 lib/components/home/film/h2b/ask-words.ts	code	… recovered
-lib/components/home/film/h2b/ask-words.ts	code	… to approve
 lib/components/home/film/h2b/ask-words.ts	code	All clear
+lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
 lib/components/home/film/h2b/FleetStates.svelte	text	… apps
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	+ … more ›
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
+lib/components/home/film/h2b/NeedsSpotlight.svelte	code	Window opens
 lib/components/home/film/h2b/YourChanges.svelte	text	… landed today ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… more on Changes ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… Nothing needs you … … … … …
 lib/components/home/film/h2b/YourChanges.svelte	text	Nothing of yours in flight
 lib/components/home/film/h2b/YourChanges.svelte	title	Your changes
+lib/components/home/film/h3/ChangeJourney.svelte	text	… None yet …
+lib/components/home/film/h3/ChangeJourney.svelte	title	Latest change
+lib/components/home/film/h3/ChangeJourney.svelte	text	No change of yours yet
+lib/components/home/film/h3/Countdown.svelte	code	in …d …h
+lib/components/home/film/h3/Countdown.svelte	code	in …h …m
+lib/components/home/film/h3/Countdown.svelte	code	in …m …s
+lib/components/home/film/h3/DeliveryPulse.svelte	title	Delivery pulse
+lib/components/home/film/h3/DeliveryPulse.svelte	text	No history yet
+lib/components/home/film/h3/EnvPulse.svelte	text	No history yet
+lib/components/home/film/h3/HomeH3.svelte	aria-label	Delivery pulse
+lib/components/home/film/h3/HomeH3.svelte	aria-label	Fleet and what happens next
+lib/components/home/film/h3/journey.ts	code	+…d …h
+lib/components/home/film/h3/journey.ts	code	+…h …m
+lib/components/home/film/h3/journey.ts	code	${new Date(at).toLocaleDateString('en-GB', { ...o, weekday: 'short' })} …
+lib/components/home/film/h3/NowMoving.svelte	text	… · deployed … ago
+lib/components/home/film/h3/NowMoving.svelte	text	Nothing moving
+lib/components/home/film/h3/NowMoving.svelte	title	Now moving
+lib/components/home/film/h3/pulse.ts	code	… days
+lib/components/home/film/h3/pulse.ts	code	…-day median
+lib/components/home/film/h3/pulse.ts	code	Change failure rate
+lib/components/home/film/h3/pulse.ts	code	Median time to prod
+lib/components/home/film/h3/pulse.ts	code	Time to recover
+lib/components/home/film/h3/up-next.ts	code	Bake ends
+lib/components/home/film/h3/up-next.ts	code	Deploy window
+lib/components/home/film/h3/up-next.ts	code	Next wave
+lib/components/home/film/h3/up-next.ts	code	Window opens
+lib/components/home/film/h3/UpNext.svelte	text	+ … more ›
+lib/components/home/film/h3/UpNext.svelte	text	Nothing scheduled
+lib/components/home/film/h3/UpNext.svelte	title	Up next
 lib/components/home/film/rollups.ts	code	… in flight
 lib/components/home/film/rollups.ts	code	… to approve
 lib/components/home/film/rollups.ts	code	All clear
@@ -816,6 +847,7 @@ lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
+lib/components/new/change/ChangeDetail.svelte	text	merged by …
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
@@ -908,7 +940,6 @@ lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
 lib/components/new/ChangesPlumb.svelte	text	… services
-lib/components/new/ChangesPlumb.svelte	title	at this stop
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
 lib/components/new/ChangesPlumb.svelte	text	No change in flight matches this filter.

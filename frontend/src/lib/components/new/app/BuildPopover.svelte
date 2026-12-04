@@ -33,6 +33,7 @@
 	 * leaving close it, Escape returns focus to the row). No new shape: the action is `.btn-secondary`, the link is `.nav-link`.
 	 */
 	import Avatar from '$lib/components/Avatar.svelte';
+	import ChangeIdentity from '../identity/ChangeIdentity.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { PlaySolid, ArrowRightOutline, CloseOutline } from 'flowbite-svelte-icons';
 	import { fade, fly } from 'svelte/transition';
@@ -194,7 +195,7 @@
 		</div>
 	{:else}
 		<div class="bp-meta t-meta tabular-nums text-fg-subtle" data-build-pop-facts>
-			{#if author && who}<span class="inline-flex items-center gap-2 text-fg-muted" data-build-pop-who>{#if !isViewer(author)}<Avatar name={who} src={avatarSrc(author)} size={16} />{/if}{who}</span>{/if}
+			{#if author && who && !title}<span class="inline-flex items-center gap-2 text-fg-muted" data-build-pop-who>{#if !isViewer(author)}<Avatar name={who} src={avatarSrc(author)} size={16} />{/if}{who}</span>{/if}
 			<span>{age}</span>
 			{#if lag}<span>{lag}</span>{/if}
 		</div>
@@ -218,7 +219,7 @@
 	{/if}
 {/snippet}
 {#snippet head()}
-	<span class="t-ui min-w-0 text-fg" data-build-pop-title>{#if folded}{folded.length} builds not running anywhere{:else if title}{#if pr}#{pr}{' '}{/if}{title}{:else}No change recorded{/if}</span>
+	{#if !folded && title}<!-- identity (exp/identity): the change's one spelling, title over #PR · author --><span class="min-w-0" data-build-pop-title><ChangeIdentity title={title} ref={pr != null ? { label: `#${pr}`, href: null, kind: 'pr' } : null} author={author} /></span>{:else}<span class="t-ui min-w-0 text-fg" data-build-pop-title>{#if folded}{folded.length} builds not running anywhere{:else}No change recorded{/if}</span>{/if}
 	{#if !folded}<span class="t-code-sm shrink-0 text-fg-subtle">{build}</span>{/if}
 {/snippet}
 

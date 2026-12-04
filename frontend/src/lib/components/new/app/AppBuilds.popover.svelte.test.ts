@@ -48,12 +48,14 @@ describe('AppBuilds build details, option a (popover)', () => {
 	it('shows the build as structured facts: author, age, lag; Deploy and Open change where they exist; no head repeating the row\'s #PR title (r5b)', async () => {
 		const { container } = render(AppBuilds, { props: props('a') as never });
 		const row = container.querySelectorAll('button.stop')[0];
-		expect(row.querySelector('.s-ttl')?.textContent).toContain('#112 Add Apple Pay to checkout');
+		/* exp/identity: the row spells the change once, title then #PR · author */
+		expect(row.querySelector('.s-ttl .cid-title')?.textContent).toBe('Add Apple Pay to checkout');
+		expect(row.querySelector('.s-ttl [data-meta-ref]')?.textContent).toBe('#112');
 		await fireEvent.click(row);
 		const pop = container.querySelector('[data-build-pop]')!;
 		expect(pop.querySelector('[data-build-pop-title]')).toBeNull();
 		expect(pop.textContent).not.toContain('Add Apple Pay to checkout');
-		expect(pop.querySelector('[data-build-pop-facts]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('MMark Collins built 2h ago Newest');
+		expect(pop.querySelector('[data-build-pop-facts]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('built 2h ago Newest'); // the author is on the row's meta line (each fact once)
 		expect(pop.querySelector('[data-build-pop-deploy]')?.textContent).toBe('Deploy to staging');
 		expect(pop.querySelector('[data-build-pop-change]')?.getAttribute('href')).toMatch(/\/changes\/github\.com\/acme\/shop\/pull\/112$/);
 	});

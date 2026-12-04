@@ -2,17 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import AppBuilds from './AppBuilds.svelte';
 
-/** overview-film (builds lane): the build row as the landing film draws it. mark · id · "#PR title" · NEW; the lag and the age live in the
+/** overview-film (builds lane): the build row as the landing film draws it. mark · id · title #PR · author · NEW (exp/identity: the change's one spelling); the lag and the age live in the
  *  stop's disclosure, never as columns on the row. */
 const stop = (build: string, index: number, title: string, pr: number) => ({ key: build, build, title, author: 'Mark Collins', created: null, age: '2h', ageLabel: 'built 2h ago', pr, index, custom: false, places: [], deployTo: [] });
 const props = () => ({ stops: [stop('4.46.0', 0, 'Add Apple Pay to checkout', 112), stop('4.45.0', 1, 'Show saved cards first', 108)], places: [], view: () => ({}) as never, onDeploy: () => {} });
 
 describe('AppBuilds build rows (film)', () => {
-	it('the newest build no place runs carries the NEW chip after its "#PR title"', () => {
+	it('the newest build no place runs carries the NEW chip after its change: the title, then #PR · author (exp/identity)', () => {
 		const { container } = render(AppBuilds, { props: props() });
 		const rows = container.querySelectorAll('button.stop');
 		expect(rows[0].classList.contains('newest')).toBe(true);
-		expect(rows[0].querySelector('.s-ttl')?.textContent).toContain('#112 Add Apple Pay to checkout');
+		expect(rows[0].querySelector('.s-ttl .cid-title')?.textContent).toBe('Add Apple Pay to checkout');
+		expect(rows[0].querySelector('.s-ttl [data-meta-ref]')?.textContent).toBe('#112');
+		expect(rows[0].querySelector('.s-ttl [data-meta-author]')?.textContent).toContain('Mark Collins');
 		expect(rows[0].textContent).toMatch(/new/i);
 		expect(rows[1].classList.contains('newest')).toBe(false);
 		expect(rows[1].textContent).not.toMatch(/\bnew\b/i);
@@ -40,7 +42,10 @@ describe('AppBuilds ledger (film round 3)', () => {
 		expect(container.querySelector('[data-builds-rollup]')?.textContent).toBe('0 of 0 on the newest'); // r6: the phone's words at every width (text budget)
 		await fireEvent.click(rows[1]);
 		/* 2026-12-04: film opens a floating popover, never an in-card disclosure (AppBuilds.popover.svelte.test.ts) */
-		expect(container.querySelector('[data-build-pop-title]')?.textContent).toBe('#108 Show saved cards first');
+		/* exp/identity: the head is the change's one spelling, title over #PR · author */
+		expect(container.querySelector('[data-build-pop-title] .cid-title')?.textContent).toBe('Show saved cards first');
+		expect(container.querySelector('[data-build-pop-title] [data-meta-ref]')?.textContent).toBe('#108');
+		expect(container.querySelector('[data-build-pop-facts] [data-build-pop-who]')).toBeNull();
 	});
 	it('every ledger row ends in one 28px slot (source pin)', async () => {
 		const { readFileSync } = await import('node:fs');

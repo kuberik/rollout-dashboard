@@ -10,5 +10,5 @@ export function needsRollup(F: Pick<HomeFilm, 'needs'>): string {
 	const parts = [...failedParts(failing, recovered), approve ? `${approve} to approve` : ''].filter(Boolean);
 	return parts.length ? parts.join(' · ') : 'All clear';
 }
-/** "5 in flight" */
-export const tracksRollup = (F: Pick<HomeFilm, 'tracks'>): string => (F.tracks.length ? `${F.tracks.length} in flight` : 'None in flight');
+/** "5 in flight"; while the changes load, nothing (the card draws a skeleton bar: a count before the data is a lie) */
+export const tracksRollup = (F: Pick<HomeFilm, 'tracks'> & { loading?: boolean }): string => (F.loading ? '' : F.tracks.length ? `${F.tracks.length} in flight` : 'None in flight');
