@@ -15,7 +15,6 @@
 	import { href as hrefOf } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
 	import type { WhyEnv } from './why-model';
-	import './held-amber.css';
 
 	let { env: e, cap = 8, moreHref, flush = false, count = true }: { env: WhyEnv; cap?: number; moreHref?: string; flush?: boolean; count?: boolean } = $props();
 </script>
