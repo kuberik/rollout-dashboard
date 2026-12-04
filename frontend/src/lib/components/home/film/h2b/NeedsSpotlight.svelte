@@ -5,7 +5,7 @@
 	 * NEEDS YOU, THE SPOTLIGHT WITH ITS QUEUE (Home's default since Luka picked h2b, 2026-12-03).
 	 * The asks in ONE order (home-film.ts `askUrgency`: prod failure, other failure, approvals waiting longest first, recovered failures).
 	 * The first is the full-width spotlight (title row, then the film env strip with the gate on the hop); the rest a stacked queue under it,
-	 * at most `cap` one-line QueueRows (links: only the lead acts), then "+N more" to /needs-you.
+	 * at most `cap` one-line QueueRows (links: only the lead acts), then "+N more" unfolds the rest in place (AD h3c r4: /needs-you only redirected to Home).
 	 */
 	import { InboxOutline, UndoOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
@@ -20,6 +20,8 @@
 	import { askUrgency, type HomeFilm } from '../home-film';
 	import { asksRollup, bareAge, spotlightText } from './ask-words';
 	let { F, cap = 3 }: { F: HomeFilm; cap?: number } = $props();
+	/* "+N more" unfolds in place, instantly (no height tween; FILM-BAR interactions rule) */
+	let all = $state(false);
 	const asks = $derived(askUrgency(F.needs));
 	const lead = $derived(asks[0] ?? null);
 	const rest = $derived(asks.slice(1));
@@ -55,8 +57,8 @@
 		</div>
 		{#if rest.length}
 			<div class="q" data-ask-queue>
-				<ul class="change-rows">{#each rest.slice(0, cap) as n (n.key)}<QueueRow row={n} />{/each}</ul>
-				{#if rest.length > cap}<a href="/needs-you" class="q-all t-meta" data-ask-all>+{rest.length - cap} more ›</a>{/if}
+				<ul class="change-rows" id="ask-queue-rows">{#each all ? rest : rest.slice(0, cap) as n (n.key)}<QueueRow row={n} />{/each}</ul>
+				{#if rest.length > cap}<button type="button" class="q-all t-meta" data-ask-all aria-expanded={all} aria-controls="ask-queue-rows" onclick={() => (all = !all)}>{all ? 'Show fewer' : `+${rest.length - cap} more`}</button>{/if}
 			</div>
 		{/if}
 	</Card>
@@ -75,7 +77,9 @@
 	.sp-why { min-width: 0; }
 	.sp-age { font-size: 12px; color: var(--k-fg-subtle); white-space: nowrap; font-variant-numeric: tabular-nums; }
 	.q { border-top: 1px solid var(--k-line); }
-	.q-all { display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 68px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
+	/* one indent for every "+N more" on Home: the card inset (Fleet's and Up next's folds sit there too, AD h3c r4) */
+	.q-all { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 16px; border: 0; border-top: 1px solid var(--k-line-subtle); background: none; text-align: left; cursor: pointer; color: var(--k-fg-subtle); }
+	.q-all:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 	.q-all:hover { color: var(--k-fg); }
 	@media (max-width: 639.98px) {
 		.sp-title { flex-wrap: wrap; row-gap: 8px; }

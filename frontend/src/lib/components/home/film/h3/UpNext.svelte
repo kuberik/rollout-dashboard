@@ -77,19 +77,19 @@
 	.un-ph { pointer-events: none; }
 	.un-ph > :nth-child(1) { grid-column: 2; }
 	.un-ph > :nth-child(3) { grid-column: 4 / 7; }
-	.un-more { display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
+	.un-more { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.un-more:hover { color: var(--k-fg); }
 	.un-end { margin: 0; display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
-	/* a narrow CARD (the side column at 1280/1440, a phone), not a narrow viewport: one 48px line, so the env chip drops (the mark and the word say it).
-	   Wide cards keep every cell. */
+	/* the side column at 1280/1440 (~430-450): gaps close to 8 and the name truncates first, so the env tag keeps its column at every
+	   desktop width (AD h3c r4: the row lost WHERE at the widths people use). */
 	@container (max-width: 519.98px) {
-		.un-list { grid-template-columns: 4px 16px 20px minmax(0, 1fr) auto auto 4px; column-gap: 12px; }
-		.un-env { display: none; }
+		.un-list { grid-template-columns: 4px 16px 20px minmax(0, 1fr) max-content auto auto 4px; column-gap: 8px; }
 		.un-word { font-size: 12px; }
-		.un-ph > :nth-child(3) { grid-column: 4 / 7; }
 	}
-	/* narrower still the gaps close to 8; the glyph stays (identity, exp/identity: a service is its glyph + name on every surface) */
-	@container (max-width: 359.98px) {
-		.un-list { column-gap: 8px; }
+	/* a phone card: one 48px line, the env chip drops (the mark and the word say it); the glyph stays (identity: glyph + name everywhere) */
+	@container (max-width: 379.98px) {
+		.un-list { grid-template-columns: 4px 16px 20px minmax(0, 1fr) auto auto 4px; }
+		.un-env { display: none; }
+		.un-ph > :nth-child(3) { grid-column: 4 / 7; }
 	}
 </style>

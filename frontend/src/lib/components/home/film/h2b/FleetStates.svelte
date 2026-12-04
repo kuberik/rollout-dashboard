@@ -33,7 +33,7 @@
 
 <Card icon={GridOutline} title="Fleet" padded={false} class="h-full" bodyClass="flex flex-col">
 	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-fleet-rollup>{S.total} apps</span>{/snippet}
-	<div class="fx" data-fleet-states>
+	<div class="fx" class:fx--bare={!bar} data-fleet-states>
 		<!-- data-layout="canvas": four counts of one summary side by side (a stat row), not one list split into columns -->
 		<ul class="fx-cells m-0 list-none p-0" data-layout="canvas">
 			{#each cells as c (c.k)}
@@ -54,6 +54,8 @@
 
 <style>
 	.fx { display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 20px; }
+	/* h3c (no bar): the count band is one 48 row, the film's row rhythm (AD h3c r4: 72 tall once the bar was cut) */
+	.fx--bare { padding: 6px 16px; }
 	/* groups sized to their content (a count and its word never part), whole groups wrap when they cannot fit; never stretched to quarters */
 	.fx-cells { display: flex; flex-wrap: wrap; gap: 0 12px; }
 	.fx-c { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 8px; min-height: 44px; padding: 8px; margin: -4px -8px; border-radius: 8px; }
