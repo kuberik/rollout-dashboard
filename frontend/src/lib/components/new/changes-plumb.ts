@@ -25,6 +25,8 @@ const SEV = (s: string): number => beadRank(s);
 
 export type PlumbRow = {
 	key: string; repo: string; ref: string; title: string; href: string; state: string; col: string; age: string; since: number;
+	/** identity (exp/identity): the service the meta line names (the one app, or the repo for a change that ships several) and the PR/commit URL */
+	app?: string; prNumber?: number | null; refHref?: string | null;
 	/** the service named under the state word (a multi-service change whose worst service is not every service) */
 	worst: string | null; services: Svc[] | null;
 	/** a failed change whose checks are all OK again: the row's mark is the ring */
@@ -39,7 +41,7 @@ export type PlumbRow = {
 	ask: boolean;
 };
 export type PlumbStop = { col: string; rows: PlumbRow[] };
-export type PlumbLanded = { key: string; repo: string; ref: string; title: string; href: string; age: string; at: number };
+export type PlumbLanded = { key: string; repo: string; ref: string; title: string; href: string; age: string; at: number; app?: string; prNumber?: number | null; refHref?: string | null };
 export type PlumbChip = { repo: string; count: number };
 export type PlumbCounts = { inFlight: number; toApprove: number; atRest: number };
 export type Plumb = { stops: PlumbStop[]; total: number; chips: PlumbChip[]; landed: PlumbLanded[]; counts: PlumbCounts; /** landed rows from the last 24 hours (Home's rule); the rest of `landed` is older at-rest repos */ landedToday: number;
@@ -64,6 +66,9 @@ export const countsWords = (c: PlumbCounts): string => [c.inFlight && `${c.inFli
 /** the last 24 hours, Home's landedToday rule */
 export const withinDay = (iso: string | null | undefined): boolean => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) && NOW.getTime() - t < 24 * 3600000; };
 
+/** identity (exp/identity): the one app a change ships (its repo's name when it ships several, or none is known) and its PR/commit link */
+const idOf = (p: PChange) => ({ app: p.c.apps.length === 1 ? p.c.apps[0] : (p.c.repo.split('/').pop() ?? p.c.repo), prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null });
+const appOfRest = (ps: PChange[], repo: string, ref: string): string => { const p = ps.find((x) => x.c.repo === repo && x.ref === ref); return p ? idOf(p).app : (repo.split('/').pop() ?? repo); };
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
 
 /** the whole line, narrowed to `repos` (empty = every repo) */
@@ -87,7 +92,7 @@ function plumbOfRaw(hs: HomeState, repos: readonly string[] | PlumbKeep): Plumb 
 
 	const places = rollouts(hs).rows;
 	const rows: PlumbRow[] = flying.filter((p) => keepBy({ repo: p.c.repo, ref: p.ref, title: p.c.title })).map((p) => ({
-		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, state: p.state, col: p.col, age: askAge.get(p.ride.row?.key ?? '') ?? ago(sinceOf(p)), since: Date.parse(sinceOf(p)),
+		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, state: p.state, col: p.col, age: askAge.get(p.ride.row?.key ?? '') ?? ago(sinceOf(p)), since: Date.parse(sinceOf(p)), ...idOf(p),
 		worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null,
 		...(p.state === 'failed' && p.c.failure?.recovered ? { recovered: true } : {}),
 		...restOf(p, places),
@@ -96,10 +101,10 @@ function plumbOfRaw(hs: HomeState, repos: readonly string[] | PlumbKeep): Plumb 
 	const stops = STOPS.map((col) => ({ col, rows: rows.filter((r) => r.col === col).sort((a, b) => Number(a.rest) - Number(b.rest) || SEV(a.state) - SEV(b.state) || a.since - b.since) }));
 
 	const today: PlumbLanded[] = mineP.filter((p) => p.state === 'landed' && keepBy({ repo: p.c.repo, ref: p.ref, title: p.c.title }) && withinDay(sinceOf(p)))
-		.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)) }))
+		.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), ...idOf(p) }))
 		.sort((a, b) => b.at - a.at);
 	const rest: PlumbLanded[] = P.rest.filter((r) => keepBy({ repo: r.repo, ref: r.ref, title: r.title }) && !today.some((l) => l.repo === r.repo && l.ref === r.ref))
-		.map((r) => ({ key: r.key, repo: r.repo, ref: r.ref, title: r.title, href: r.href, age: r.age.replace(/^landed /, ''), at: 0 }));
+		.map((r) => ({ key: r.key, repo: r.repo, ref: r.ref, title: r.title, href: r.href, age: r.age.replace(/^landed /, ''), at: 0, app: appOfRest(mineP, r.repo, r.ref), prNumber: null, refHref: null }));
 	return { stops, total: rows.length, chips, landed: [...today, ...rest], counts: plumbCounts(rows), landedToday: today.length, rest: stops.flatMap((s) => s.rows.filter((r) => r.rest)), liveStops: stops.map((s) => ({ col: s.col, rows: s.rows.filter((r) => !r.rest) })) };
 }
 

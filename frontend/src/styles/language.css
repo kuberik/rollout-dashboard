@@ -1329,3 +1329,8 @@ dialog[role='dialog'][aria-modal='true'] {
 
 /* changes improve r2: every fold on /changes ("N services", "N more for <app>", "N more repos", "Show less") takes the 2px offset focus ring, clear of the text beside it. Unlayered. */
 .fold-ring:focus-visible { outline: 2px solid var(--k-active); outline-offset: 2px; }
+/* ── exp/identity (Luka 2026-12-04, identity lane round 0): ONE change-row grid. A list of ChangeRows carries `change-rows`; every row is
+   its subgrid, so glyph | title + meta | ENV tag | mark | word | time sit at one x down the list (8px between the cells; ChangeRow adds 4
+   before the title and the time). lib/components/new/identity/ChangeRow.svelte. */
+/* the first and last tracks are the row's 16px inset (8 + the 8 gap): a subgrid row's own padding would eat into its edge tracks */
+.change-rows { display: grid; grid-template-columns: 8px 20px minmax(0, 1fr) max-content 16px max-content max-content 8px; column-gap: 8px; margin: 0; padding: 0; list-style: none; }

@@ -11,6 +11,9 @@ import { mkdirSync } from 'node:fs';
  */
 const PAGES = [
 	'/',
+	'/?opt=h3a',
+	'/?opt=h3b',
+	'/?opt=h3c',
 	'/rollouts',
 	'/apps/payments-gateway',
 	'/rollouts/prod/payments-gateway-prod-default/payments-gateway',

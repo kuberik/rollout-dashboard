@@ -25,6 +25,9 @@
 	import CheckGlyph from '$lib/components/CheckGlyph.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import ChangeIdentity from '$lib/components/new/identity/ChangeIdentity.svelte';
+	import AppIdentity from '$lib/components/new/identity/AppIdentity.svelte';
+	import { changeRef } from '$lib/components/new/identity/identity';
 	import ApproveButton from '$lib/components/new/ApproveButton.svelte';
 	import { envTheme } from '$lib/components/new/rollout-view';
 	import { rollbackOwnedReason, type ApprovalTarget } from '$lib/components/new/data';
@@ -37,7 +40,7 @@
 	import { atoms } from '$lib/components/atoms/atoms-context';
 	import RegionMeter from '$lib/components/atoms/RegionMeter.svelte';
 
-	type Identity = { name: string; ref?: string; title?: string; person?: string; you?: boolean };
+	type Identity = { name: string; ref?: string; title?: string; person?: string; you?: boolean; /** the change's repo, for the #PR / sha link (exp/identity) */ repo?: string };
 	let {
 		model,
 		href,
@@ -110,6 +113,7 @@
 	const acts = $derived(cardActs({ state: failed ? 'failed' : 'approval', recovered: !!model.recovered, rollback: !!rollbackHref, retry: retryLead, open: !!openHref && !(retryLead && openHref === retryHref), approve: !!approve || !!approveFallbackHref }));
 	const hasActions = $derived(acts.length > 0);
 	const label = $derived(id.title || id.name);
+	const idRef = $derived(changeRef({ ref: id.ref ?? null, repo: id.repo ?? null }));
 	/* the tier chip names its place the way every env chip does: "prod-eu-west", a folded set "5 prod regions" (Chip splits it into the tinted tier + neutral place halves) */
 	const tierLabel = $derived(!model.place ? model.tier : /^\d+ regions?$/.test(model.place) ? model.place.replace(/ (regions?)$/, ` ${model.tier} $1`) : `${model.tier}-${model.place}`);
 </script>
@@ -248,13 +252,15 @@
 			{#if appLead}
 				<h3 class="ac-app flex min-w-0 items-center gap-3 text-fg" data-app-lead><AppGlyph name={id.name} size={24} class="shrink-0" /><span class="min-w-0 [overflow-wrap:anywhere]">{id.name}</span></h3>
 				{#if model.title || (id.person && !id.you)}
-					<p class="t-meta min-w-0 text-fg-muted">{#if model.title}<span class="[overflow-wrap:anywhere]">{model.title}</span>{/if}{#if id.ref}{' '}<span class="t-code">{id.ref}</span>{/if}{#if id.person && !id.you}<span class="text-fg-subtle">{model.title ? ' · ' : ''}{id.person}</span>{/if}</p>
+					<!-- identity (exp/identity): title, then #PR · author (ChangeIdentity; the app is the lead above) -->
+					<ChangeIdentity title={model.title || null} ref={idRef} author={id.you ? null : (id.person ?? null)} class="min-w-0" />
 				{/if}
 			{:else if model.title}<h3 class="ac-title text-fg">{model.title}</h3>{/if}
 			{#if !compact && !appLead}
-				<div class="t-meta flex min-w-0 items-center gap-2 text-fg-subtle">
-					<AppGlyph name={id.name} size={20} class="shrink-0" /><b class="truncate font-medium text-fg-muted">{id.name}</b>{#if id.ref}<span class="t-code shrink-0">{id.ref}</span>{/if}{#if id.person && !id.you}<span aria-hidden="true">·</span><span class="inline-flex min-w-0 items-center gap-1.5"><Avatar name={id.person} size={16} /><span class="truncate">{id.person}</span></span>{/if}
-				</div>
+				<!-- identity (exp/identity): ONE meta line in the one order, app (glyph + name) · #PR or sha (linked) · author -->
+				<ChangeIdentity layout="meta" ref={idRef} author={id.you ? null : (id.person ?? null)} class="min-w-0">
+					{#snippet lead()}<span data-identity><AppIdentity name={id.name} tone="muted" /></span>{/snippet}
+				</ChangeIdentity>
 			{/if}
 			{@render factLine('t-body flex items-baseline gap-2 text-fg-muted')}
 			{@render noteLine()}

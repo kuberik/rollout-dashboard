@@ -8,10 +8,10 @@ import { installEdge, uninstallEdge } from '$lib/testing/edge-source';
 afterEach(uninstallEdge);
 
 describe('the Home Spotlight, rendered', () => {
-	it('a failing-now ask has Roll back, and its app name is the link to the rollout', () => {
+	it('a failing-now ask has Roll back, and its title (the change, or the app when there is none) is the link to the rollout', () => {
 		installEdge();
 		const c = render(WithQueryClient, { props: { component: Home as never, props: { state: 'incident' } } }).container;
 		expect(c.querySelectorAll('[data-spotlight] [data-action="rollback"]').length).toBeGreaterThan(0);
-		expect(c.querySelector('[data-spotlight] a.sp-name')?.getAttribute('href')).toMatch(/^\/rollouts\//);
+		expect(c.querySelector('[data-spotlight] a.tap-link')?.getAttribute('href')).toMatch(/^\/rollouts\//);
 	});
 });

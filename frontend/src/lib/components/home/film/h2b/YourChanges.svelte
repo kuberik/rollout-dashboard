@@ -21,7 +21,7 @@
 		<!-- loading: three 48px rows (ChangeLine's height), no count, no calm sentence; the card does not move when the data lands -->
 		<ul class="m-0 list-none p-0" aria-hidden="true" data-yc-loading>{#each [0, 1, 2] as i (i)}<li class="yc-sk"><SkeletonBar width="w-4" height="h-4" /><SkeletonBar width="w-48" height="h-3.5" /></li>{/each}</ul>
 	{:else if F.tracks.length}
-		<ul class="m-0 list-none p-0" data-change-lines>{#each F.tracks.slice(0, limit) as t (t.key)}<ChangeLine row={t} />{/each}</ul>
+		<ul class="change-rows" data-change-lines>{#each F.tracks.slice(0, limit) as t (t.key)}<ChangeLine row={t} />{/each}</ul>
 		{#if F.tracks.length > limit}<a href="/changes" class="yc-more t-meta" data-more-changes>{F.tracks.length - limit} more on Changes ›</a>{/if}
 	{:else}
 		<p class="yc-calm"><FilmMark mark="notreached" /><span>Nothing of yours in flight</span></p>
@@ -29,9 +29,11 @@
 </Card>
 
 <style>
-	.yc-more { margin-top: auto; display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
+	.yc-more { margin-top: auto; display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.yc-more:hover { color: var(--k-fg); }
 	.yc-sk { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); }
 	.yc-sk:first-child { border-top: 0; }
 	.yc-calm { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--k-fg-muted); }
+	/* the rollup link's hit area, 44 tall, without growing the line */
+	:global([data-landed-today])::after { content: ''; position: absolute; inset: -15px -10px; }
 </style>

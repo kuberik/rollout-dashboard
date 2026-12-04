@@ -9,8 +9,8 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 const plumb = vi.hoisted(() => ({ value: null as unknown as Plumb }));
 vi.mock('./changes-plumb', async (orig) => ({ ...(await orig<typeof import('./changes-plumb')>()), plumbOf: () => plumb.value }));
 
-/** r5 sidebars + scan: Landed is the fluid side column beside In flight (marked aside-fluid, 3fr / 2fr); a row's state word sits over its age
- *  in ONE right track (the word in row 1, the age in row 2, both in the last column), never a mid-row column of its own. */
+/** r5 sidebars + scan: Landed is the fluid side column beside In flight (marked aside-fluid, 3fr / 2fr). exp/identity: every row is the shared
+ *  ChangeRow, a subgrid of the route's one `change-rows` grid, so the mark, the word and the age sit at one x across every stop. */
 describe('ChangesPlumb: Landed beside In flight, one right track', () => {
 	const row = (key: string): PlumbRow => ({ key, repo: 'acme/widget', ref: '#1', title: key, href: `/c/${key}`, state: 'checking', col: 'prod', age: '3m', since: 1, worst: null, services: null, rest: false, ask: false });
 	it('marks the split and puts Landed last', () => {
@@ -21,12 +21,13 @@ describe('ChangesPlumb: Landed beside In flight, one right track', () => {
 		expect(split.lastElementChild?.id).toBe('landed');
 		const r = c.querySelector('[data-key="a"]')!;
 		const kids = [...r.children].map((e) => e.className.split(' ')[0]);
-		expect(kids.indexOf('plb-word')).toBeLessThan(kids.indexOf('plb-age'));
+		expect(kids.indexOf('crow-word')).toBeGreaterThan(-1);
+		expect(kids.indexOf('crow-word')).toBeLessThan(kids.indexOf('crow-age'));
 	});
-	it('r2: the word and the age share one fixed track after the title (left-aligned); the side column is an fr share', () => {
+	it('the rows are ONE grid (identity ChangeRow subgrid: mark, word, age at one x down the line); the side column is an fr share', () => {
 		const src = readFileSync('src/lib/components/new/ChangesPlumb.svelte', 'utf8');
-		expect(src).toContain('.plb-word { grid-column: 4; grid-row: 1; justify-self: start;');
-		expect(src).toContain('.plb-age { grid-column: 4; grid-row: 2; justify-self: start;');
+		expect(src).toContain('<ol class="plb-route change-rows">');
+		expect(src).toContain('.plb-stop, .plb-rows { display: contents; }');
 		expect(src).toContain('.plb { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);');
 	});
 });
