@@ -18,7 +18,19 @@
 	import { agoWords } from './filter-head';
 	import { rowDot, type ClusterRow } from './fleet-variants';
 
-	let { r, peak, now = Date.now() }: { r: ClusterRow; peak: number; now?: number } = $props();
+	let { r, peak, section = null, now = Date.now() }: { r: ClusterRow; peak: number; /** the env section the card sits in: its own env is not repeated */ section?: string | null; now?: number } = $props();
+	/* one statement per fact (fleet r1 R1-DES-2/3): the pipeline only when it says more than the section; counts labelled, minus the header's */
+	const pipe = $derived(!section || r.c.envs.length > 1 || r.c.envs[0]?.tier !== section);
+	const others = $derived.by(() => {
+		const k = r.c.counts;
+		const all = [
+			{ n: k.failing, word: 'failing', state: 'failed' as const },
+			{ n: k.held + k.waiting, word: 'held', state: 'held' as const },
+			{ n: k.moving, word: 'in flight', state: 'deploying' as const }
+		].filter((o) => o.n > 0);
+		return all.filter((o) => r.word !== `${o.n} ${o.word}`);
+	});
+	const footer = $derived(r.c.reach !== 'ok' || (!!r.c.facts?.fluxSuspended && r.word !== 'Flux suspended') || !!r.behind);
 	const GLYPHS = 6;
 	const W = 240, H = 24;
 	const sp = $derived.by(() => {
@@ -35,49 +47,46 @@
 	<Card icon={ServerOutline} title={r.name} titleHref={toHref(r.href)} padded={false} smooth={false} class="fcard {r.rank === 0 ? `fcard-halo fcard-halo-${rowDot(r) === 'failed' ? 'danger' : 'held'}` : ''}">
 		{#snippet rollup()}<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: rowDot(r) }], r.name)} /><span class="text-fg">{r.word}</span></span>{/snippet}
 		<div class="fcard-body" data-fleet-card={r.name}>
-			<!-- WHERE: the envs it hosts, in promotion order, as a mini pipeline; the region on the right -->
+			<!-- WHERE: the region; the envs it hosts as a mini pipeline only when they add something (more than the section's own env) -->
 			<div class="fcard-line">
 				<span class="fcard-pipe">
-					
-					{#each c.envs as e, i (e.tier)}{#if i}<span class="fcard-conn" aria-hidden="true"></span>{/if}<span class="fv-cell"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg-muted">{e.places}</span></span>{/each}
+					{#if pipe}{#each c.envs as e, i (e.tier)}{#if i}<span class="fcard-conn" aria-hidden="true"></span>{/if}<span class="fv-cell"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg-muted">{e.places}</span></span>{/each}{/if}
+					<span class="t-code-sm text-fg-subtle {pipe ? 'fcard-region' : ''}">{r.region}</span>
 				</span>
-				<span class="t-code-sm text-fg-subtle">{r.region}</span>
+				<span class="t-card-rollup tabular-nums text-fg-muted">{c.apps} app{c.apps === 1 ? '' : 's'}</span>
 			</div>
-			<!-- WHAT: the apps that run here (glyph stack, worst first) and the states that need a look -->
+			<!-- WHAT: the apps that run here (worst first), then every other non-zero state as mark + word (the header already says the worst) -->
 			{#if c.appList.length}
 				<div class="fcard-line">
 					<span class="fcard-stack" aria-label="{c.appList.length} apps">
 						{#each c.appList.slice(0, GLYPHS) as a (a.name)}<span class="fcard-g" title="{a.name}"><AppGlyph name={a.name} size={20} /></span>{/each}
 						{#if c.appList.length > GLYPHS}<span class="t-card-rollup tabular-nums text-fg-muted fcard-more">+{c.appList.length - GLYPHS}</span>{/if}
 					</span>
-					<span class="fv-cell t-card-rollup tabular-nums text-fg-muted fcard-counts">
-						{#if c.counts.failing}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'failed' }], 'failing')} /><span class="text-fg">{c.counts.failing}</span></span>{/if}
-						{#if c.counts.held}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'held' }], 'held')} /><span class="text-fg">{c.counts.held}</span></span>{/if}
-						{#if c.counts.moving}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'deploying' }], 'moving')} /><span class="text-fg">{c.counts.moving}</span></span>{/if}
-						<span>{c.apps} app{c.apps === 1 ? '' : 's'}</span>
-					</span>
 				</div>
 			{/if}
-			<!-- WHEN: deploys over the last 24h, one 1.5px line; a red dot on an hour with a failure -->
-			{#if r.tier !== 'hub'}
-				<div class="fcard-line">
-					<svg class="fcard-spark" viewBox="0 0 {W} {H}" preserveAspectRatio="none" aria-label="{sp.n} deploys in 24h">
-						<line x1="0" y1={H - 2} x2={W} y2={H - 2} class="fcard-base" />
-						{#if sp.n}<path d={sp.d} class="fcard-line-path" vector-effect="non-scaling-stroke" />{/if}
-						{#each sp.fails as p, i (i)}<line x1={p.x} x2={p.x} y1={H - 2} y2={Math.min(p.y, H - 8)} class="fcard-fail" vector-effect="non-scaling-stroke" />{/each}
-					</svg>
-					<span class="t-card-rollup tabular-nums text-fg-muted fcard-n">{sp.n} deploy{sp.n === 1 ? '' : 's'} · 24h</span>
+			{#if others.length}
+				<div class="fcard-counts t-card-rollup tabular-nums text-fg-muted">
+					{#each others as o (o.word)}<span class="fv-cell"><WaveMark mark={waveMark([{ state: o.state }], o.word)} /><span class="text-fg">{o.n}</span>{o.word}</span>{/each}
 				</div>
 			{/if}
+			<!-- WHEN: deploys over the last 24h, one 1.5px line; a red tick on an hour with a failure -->
+			<div class="fcard-line">
+				<svg class="fcard-spark" viewBox="0 0 {W} {H}" preserveAspectRatio="none" aria-label="{sp.n} deploys in 24h">
+					<line x1="0" y1={H - 2} x2={W} y2={H - 2} class="fcard-base" />
+					{#if sp.n}<path d={sp.d} class="fcard-line-path" vector-effect="non-scaling-stroke" />{/if}
+					{#each sp.fails as p, i (i)}<line x1={p.x} x2={p.x} y1={H - 2} y2={Math.min(p.y, H - 8)} class="fcard-fail" vector-effect="non-scaling-stroke" />{/each}
+				</svg>
+				<span class="t-card-rollup tabular-nums text-fg-muted fcard-n">{sp.n} deploy{sp.n === 1 ? '' : 's'} · 24h</span>
+			</div>
 		</div>
-		<!-- HOW IT IS CONNECTED: one footer line; versions only when behind, Flux only when suspended -->
-		<div class="fcard-foot">
-			<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: rc.s }], rc.w)} /><span class="text-fg">{rc.w}</span>{#if c.lastSeen}<span class="tabular-nums text-fg-muted">synced {agoWords(c.lastSeen, now)}</span>{/if}</span>
-			<span class="fv-cell">
-				{#if c.facts?.fluxSuspended}<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: 'held' }], 'flux')} /><span class="text-fg">Flux suspended</span></span>{/if}
-				{#if r.behind}<span class="fv-cell"><span class="t-card-rollup text-fg-muted">kuberik</span><span class="t-code-sm text-fg-muted">{r.behind}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{c.facts?.kuberikLatest}</span></span>{/if}
-			</span>
-		</div>
+		<!-- ONLY WHEN SOMETHING IS OFF (fleet r1 R1-DES-2: "Connected · synced" on every card said nothing): connection, Flux, controller -->
+		{#if footer}
+			<div class="fcard-foot">
+				{#if rc.s !== 'done'}<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: rc.s }], rc.w)} /><span class="text-fg">{rc.w}</span>{#if c.lastSeen}<span class="tabular-nums text-fg-muted">last seen {agoWords(c.lastSeen, now)}</span>{/if}</span>{/if}
+				{#if c.facts?.fluxSuspended && r.word !== 'Flux suspended'}<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: 'held' }], 'flux')} /><span class="text-fg">Flux suspended</span></span>{/if}
+				{#if r.behind}<span class="fv-cell"><span class="t-card-rollup text-fg">Controller behind</span><span class="t-code-sm text-fg-muted">{r.behind}</span><span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{c.facts?.kuberikLatest}</span></span>{/if}
+			</div>
+		{/if}
 	</Card>
 
 <style>
@@ -90,7 +99,8 @@
 	.fcard-g { display: inline-flex; margin-left: 4px; }
 	.fcard-g:first-child { margin-left: 0; }
 	.fcard-more { margin-left: 8px; }
-	.fcard-counts { gap: 10px; }
+	.fcard-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+	.fcard-region { margin-left: 12px; }
 	.fcard-spark { flex: 1; height: 24px; min-width: 0; overflow: visible; }
 	.fcard-base { stroke: var(--k-line-subtle, var(--k-line)); stroke-width: 1; }
 	.fcard-line-path { fill: none; stroke: var(--k-fg-subtle); stroke-width: 1.5; stroke-linejoin: round; }

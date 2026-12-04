@@ -18,7 +18,7 @@
 
 	let { fleet }: { fleet: Fleet } = $props();
 	const CAP = 8;
-	const NAME = { EU: 'Europe', US: 'Americas', APAC: 'Asia Pacific' } as const;
+	const NAME = { EMEA: 'EMEA', Americas: 'Americas', APAC: 'Asia Pacific' } as const;
 	const all = $derived(clusterRows(fleet));
 	const regions = $derived(
 		REGION_GROUPS.map((g) => {

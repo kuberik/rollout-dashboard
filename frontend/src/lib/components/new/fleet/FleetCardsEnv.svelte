@@ -17,8 +17,7 @@
 	 */
 	import Chip from '$lib/components/Chip.svelte';
 	import Banner from '$lib/components/Banner.svelte';
-	import StatusMark from '$lib/components/StatusMark.svelte';
-	import { GlobeOutline } from 'flowbite-svelte-icons';
+	import QuickFilters from '$lib/components/filter/QuickFilters.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
@@ -45,12 +44,12 @@
 	/* SEARCH: the shared QueryBar over clusters; facets state / region / env; quick filters write the same clauses */
 	const STATE_OF = (r: ClusterRow) => (r.c.reach !== 'ok' ? 'disconnected' : r.rank === 0 ? 'problem' : r.behind ? 'behind' : r.rank === 2 ? 'moving' : 'healthy');
 	const DEFS: FacetDef<ClusterRow>[] = [
-		{ key: 'state', label: 'State', of: (r) => STATE_OF(r), values: ['problem', 'disconnected', 'behind', 'moving', 'healthy'] },
+		{ key: 'state', label: 'State', of: (r) => STATE_OF(r), values: ['problem', 'disconnected', 'behind', 'in-flight', 'at-rest'] },
 		{ key: 'region', label: 'Region', of: (r) => r.group, values: [...REGION_GROUPS] },
 		{ key: 'env', label: 'Environment', of: (r) => r.tier }
 	];
 	let q = $state<FilterQuery>(EMPTY_QUERY);
-	/* the chips match rollouts r6's QuickFilters (28 tall, radius 6, a 16px StatusMark icon + word + count); regions carry the globe */
+	/* quick filters: presets of the bar (state problem / disconnected / behind, the three regions), drawn by the shared QuickFilters */
 	const QUICK: { key: string; value: string; label: string; dot?: 'failed' | 'held' }[] = [
 		{ key: 'state', value: 'problem', label: 'Problems', dot: 'failed' },
 		{ key: 'state', value: 'disconnected', label: 'Disconnected', dot: 'failed' },
@@ -58,6 +57,10 @@
 		...REGION_GROUPS.map((g) => ({ key: 'region', value: g, label: g }))
 	];
 	const isOn = (k: string, v: string) => !!clauseOf(q, k)?.values.includes(v);
+	/* the shared chip (filter/QuickFilters.svelte, r6 + /changes): a chip whose count is 0 would only filter to nothing, so it is not drawn */
+	const countOf = (f: (typeof QUICK)[number]) => all.filter((r) => (f.key === 'state' ? (f.value === 'problem' ? r.rank === 0 : STATE_OF(r) === f.value) : r.group === f.value)).length;
+	const chips = $derived(QUICK.map((f) => ({ id: `${f.key}:${f.value}`, label: f.label, count: countOf(f), active: isOn(f.key, f.value), lead: f.dot ? { dot: f.dot } : { icon: 'globe' as const } })).filter((c) => c.count > 0 || c.active));
+	const pickChip = (id: string) => { const [k, v] = id.split(':'); q = toggleValue(q, k!, v!); };
 	const rows = $derived(searching ? applyQuery(all, q, DEFS, (r) => [r.name, r.region, r.tier, r.word]) : all);
 
 	/* SECTIONS: the envs in promotion order; PROD splits into its region groups */
@@ -79,7 +82,9 @@
 	});
 	/* SMALL SECTIONS SHARE A ROW: a section of 1-2 cards (no region split) spans only its own cards in one card grid, so DEV / TEST / STAGING
 	   sit side by side instead of each taking a full-width row of mostly ground (and the problem cards stay above the fold) */
-	const small = (s: Section) => mode !== 'lanes' && s.subs.length === 1 && !s.subs[0]!.label && s.total <= 2;
+	/* a section's visible slots: the cards it shows plus its fold tile (a folded DEV of 4 is 1 card + "+3", i.e. 2 slots) */
+	const slots = (s: Section) => { const f = fold(`${s.key}-`, s.subs[0]!.rows); return f.shown.length + (f.rest.length ? 1 : 0); };
+	const small = (s: Section) => mode !== 'lanes' && s.subs.length === 1 && !s.subs[0]!.label && slots(s) <= 2;
 	const blocks = $derived.by(() => {
 		const out: { key: string; row: Section[] | null; sec: Section | null }[] = [];
 		for (const sec of sections) {
@@ -91,11 +96,15 @@
 		return out;
 	});
 	/* FOLD per sub-group: every card that needs a look stays; healthy ones past KEEP fold */
+	/* problems before the fold (fleet r1 R1-DES-1): only clusters that need a person always stay; a group with none shows 1 and folds the
+	   rest, so healthy / in-flight DEV cards never push STAGING's and PROD's fires off the first screen */
 	const fold = (key: string, rs: ClusterRow[]) => {
-		if (open.has(key) || rs.length <= KEEP) return { shown: rs, rest: [] as ClusterRow[] };
-		const must = rs.filter((r) => r.rank < 3);
-		const room = Math.max(0, KEEP - 1 - must.length);
-		const shown = [...must, ...rs.filter((r) => r.rank === 3).slice(0, room)];
+		const must = rs.filter((r) => r.rank <= 1);
+		if (open.has(key)) return { shown: rs, rest: [] as ClusterRow[] };
+		/* a calm group: its first card, the rest behind one tile; a group with problems: every problem, then calm ones up to KEEP - 1 */
+		const limit = must.length ? Math.max(must.length, KEEP - 1) : 1;
+		if (rs.length <= (must.length ? KEEP : 1)) return { shown: rs, rest: [] as ClusterRow[] };
+		const shown = [...must, ...rs.filter((r) => r.rank > 1)].slice(0, limit);
 		return { shown, rest: rs.filter((r) => !shown.includes(r)) };
 	};
 
@@ -116,10 +125,10 @@
 
 {#snippet sectionView(s: Section, inRow: boolean)}
 	{@const env = s.tier ? envOf(s.tier) : null}
-		<section class="fce-sec" data-fleet-section={s.key} style:grid-column={inRow ? `span ${s.total}` : undefined}>
-			<header class="fce-head {rich && s.tier ? 'tap-zone' : ''}">
+		<section class="fce-sec" data-fleet-section={s.key} style:grid-column={inRow ? `span ${slots(s)}` : undefined}>
+			<svelte:element this={rich && s.tier ? 'a' : 'header'} href={rich && s.tier ? toHref(rolloutsFilterHref('env', s.tier)) : undefined} class="fce-head {rich && s.tier ? 'fce-headlink' : ''}">
 				{#if s.tier}
-					{#if rich}<a class="fce-tag tap-link" href={toHref(rolloutsFilterHref('env', s.tier))} aria-label="{s.tier}: its rollouts"><Chip role="env" theme={envTheme(s.tier)} label={s.tier.toUpperCase()} /></a>{:else}<Chip role="env" theme={envTheme(s.tier)} label={s.tier.toUpperCase()} />{/if}
+					<Chip role="env" theme={envTheme(s.tier)} label={s.tier.toUpperCase()} />
 				{/if}
 				{#if rich && s.tier && env}
 					{@const w = windowOf(s.tier)}
@@ -127,26 +136,27 @@
 						{@const t = inWords(w.next, now)}
 						<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: w.open ? 'done' : 'held' }], w.name)} /><span class="text-fg">{w.name}</span><span class="tabular-nums text-fg-muted">{w.open ? 'open' : 'closed'}{t ? ` · ${w.open ? 'closes' : 'opens'} in ${t}` : ''}</span></span>
 					{/if}
-					{#if env.counts.held}<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: 'held' }], 'held')} /><span class="text-fg">{env.counts.held}</span><span class="text-fg-muted">held by rules</span></span>{/if}
+					<!-- r6's group words and counts for this env (failing, held = rules + approvals, in flight, at rest) -->
 					<span class="fce-counts t-card-rollup tabular-nums text-fg-muted">
 						{#if env.counts.failing}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'failed' }], 'failing')} /><span class="text-fg">{env.counts.failing}</span> failing</span>{/if}
-						{#if env.counts.moving + env.counts.waiting}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'deploying' }], 'moving')} /><span class="text-fg">{env.counts.moving + env.counts.waiting}</span> moving</span>{/if}
-						<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'done' }], 'healthy')} /><span class="text-fg">{env.counts.rest}</span> healthy</span>
+						{#if env.counts.held + env.counts.waiting}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'held' }], 'held')} /><span class="text-fg">{env.counts.held + env.counts.waiting}</span> held</span>{/if}
+						{#if env.counts.moving}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'deploying' }], 'in flight')} /><span class="text-fg">{env.counts.moving}</span> in flight</span>{/if}
+						<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'done' }], 'at rest')} /><span class="text-fg">{env.counts.rest}</span> at rest</span>
 					</span>
 				{:else}
 					<span class="fce-meta t-card-rollup tabular-nums text-fg-muted"><span class="text-fg">{s.total}</span> cluster{s.total === 1 ? '' : 's'}{#if s.problems}<span aria-hidden="true">·</span><span class="fv-cell"><WaveMark mark={waveMark([{ state: s.subs.some((x) => x.rows.some((r) => r.rank === 0 && rowDot(r) === 'failed')) ? 'failed' : 'held' }], 'problems')} /><span class="text-fg">{s.problems}</span> to fix</span>{/if}</span>
 				{/if}
 				<span class="fce-rule" aria-hidden="true"></span>
-			</header>
+			</svelte:element>
 			{#each s.subs as sub (sub.label ?? s.key)}
 				{@const k = `${s.key}-${sub.label ?? ''}`}
 				{@const f = fold(k, sub.rows)}
 				{#if sub.label}<div class="fce-sub t-card-rollup text-fg-muted">{sub.label}<span class="tabular-nums">{sub.rows.length}</span></div>{/if}
 				<div class={mode === 'lanes' ? 'fce-lane' : inRow ? 'fce-inrow' : 'fce-grid'} data-layout={mode === 'lanes' ? 'canvas' : 'grid'}>
-					{#each f.shown as r (r.name)}<FleetClusterCard {r} {peak} {now} />{/each}
+					{#each f.shown as r (r.name)}<FleetClusterCard {r} {peak} section={s.tier} {now} />{/each}
 					{#if f.rest.length}
-						<button type="button" class="fce-fold t-card-rollup text-fg-muted" onclick={() => toggle(k)} title={f.rest.map((r) => r.name).join(', ')}><WaveMark mark={waveMark([{ state: f.rest.every((r) => r.rank === 3) ? 'done' : 'deploying' }], 'fold')} />+{f.rest.length} {f.rest.every((r) => r.rank === 3) ? 'healthy' : 'more'}</button>
-					{:else if open.has(k) && sub.rows.length > KEEP}
+						<button type="button" class="fce-fold t-card-rollup text-fg-muted" onclick={() => toggle(k)} title={f.rest.map((r) => r.name).join(', ')}><WaveMark mark={waveMark([{ state: f.rest.every((r) => r.rank === 3) ? 'done' : 'deploying' }], 'fold')} />+{f.rest.length} {f.rest.every((r) => r.rank === 3) ? 'at rest' : 'more'}</button>
+					{:else if open.has(k) && sub.rows.length > 1}
 						<button type="button" class="fce-fold t-card-rollup text-fg-muted" onclick={() => toggle(k)}>Show fewer</button>
 					{/if}
 				</div>
@@ -161,11 +171,7 @@
 	{#if searching}
 		<div class="flex flex-col gap-3">
 			<QueryBar defs={DEFS} rows={all} text={(r) => [r.name, r.region, r.tier, r.word]} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />
-			<div class="fv-qf" role="group" aria-label="Quick filters">
-				{#each QUICK as f (f.key + f.value)}
-					<button type="button" class="fv-qc" aria-pressed={isOn(f.key, f.value)} onclick={() => (q = toggleValue(q, f.key, f.value))}>{#if f.dot}<StatusMark state={f.dot} />{:else}<GlobeOutline class="h-4 w-4 shrink-0" aria-hidden="true" />{/if}{f.label}<span class="tabular-nums">{all.filter((r) => (f.key === 'state' ? STATE_OF(r) === f.value || (f.value === 'problem' && r.rank === 0) : r.group === f.value && r.tier !== 'hub')).length}</span></button>
-				{/each}
-			</div>
+			<QuickFilters items={chips} onpick={pickChip} label="Quick filters" />
 		</div>
 	{/if}
 
@@ -197,20 +203,23 @@
 	.fce-sec { display: flex; flex-direction: column; gap: 12px; }
 	/* the section header: tag + meta on one 28px line, then a hairline to the edge (the film's env tag over its line) */
 	.fce-head { display: flex; align-items: center; gap: 12px; min-height: 28px; flex-wrap: wrap; }
-	.fce-tag { display: inline-flex; text-decoration: none; }
+	/* the whole header row is the one link into the env's rollouts (fleet r1 R1-DES-7) */
+	.fce-headlink { text-decoration: none; color: inherit; border-radius: 6px; }
+	.fce-headlink:hover .fce-rule { background: var(--k-line-strong); }
+	.fce-headlink:focus-visible { outline: 2px solid var(--k-focus, var(--k-active-solid)); outline-offset: 4px; }
 	.fce-meta, .fce-counts { display: inline-flex; align-items: center; gap: 8px; }
 	.fce-counts { gap: 12px; }
 	.fce-rule { flex: 1; min-width: 24px; height: 1px; background: var(--k-line); }
 	.fce-sub { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
-	.fce-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+	.fce-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: stretch; }
 	/* lanes: one row of cards per section, scrolling sideways inside the lane only (the page never scrolls sideways) */
 	/* a row of small sections: the same card track as the grid; each section spans its own cards, its header across them */
 	.fce-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
-	.fce-inrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 16px; align-items: start; }
+	.fce-inrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 	/* a phone (one card track): a section's span would add implicit columns and scroll sideways; each section takes the full track */
 	@media (max-width: 720px) { .fce-row > :global(.fce-sec) { grid-column: auto !important; } .fce-inrow { grid-template-columns: minmax(0, 1fr); } }
 	.fce-lane { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(320px, 360px); gap: 16px; overflow-x: auto; padding-bottom: 4px; align-items: start; scrollbar-width: thin; }
-	.fce-fold { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 64px; border: 1px dashed var(--k-line-strong); border-radius: 8px; background: transparent; cursor: pointer; }
+	.fce-fold { display: flex; align-items: center; justify-content: center; gap: 6px; align-self: start; height: 64px; border: 1px dashed var(--k-line-strong); border-radius: 8px; background: transparent; cursor: pointer; }
 	.fce-fold:hover { color: var(--k-fg); }
 	.fce-attn { border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); }
 	.fce-attn-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 16px; border-bottom: 1px solid var(--k-line); }
