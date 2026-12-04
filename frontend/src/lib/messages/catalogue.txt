@@ -1174,6 +1174,54 @@ lib/components/new/rollout-view.ts	code	Next: … waits for approval in ….
 lib/components/new/rollout-view.ts	code	Roll back
 lib/components/new/rollout-view.ts	code	Waiting for approval
 lib/components/new/rollout-view.ts	code	Your approval
+lib/components/new/rollouts-alt/r1-model.ts	code	… failing
+lib/components/new/rollouts-alt/r1-model.ts	code	… held
+lib/components/new/rollouts-alt/r1-model.ts	code	… waiting
+lib/components/new/rollouts-alt/r1-model.ts	code	Also failing
+lib/components/new/rollouts-alt/r1-model.ts	code	In flight
+lib/components/new/rollouts-alt/r1-model.ts	code	Landed 24h
+lib/components/new/rollouts-alt/r1-model.ts	code	Needs attention
+lib/components/new/rollouts-alt/R1Row.svelte	title	… more change… in this release
+lib/components/new/rollouts-alt/R2Row.svelte	title	… more change… in this release
+lib/components/new/rollouts-alt/R3Cadence.svelte	aria-label	… deploys in the last … days
+lib/components/new/rollouts-alt/R3Cadence.svelte	title	Deploy cadence
+lib/components/new/rollouts-alt/R3Cadence.svelte	text	last … days
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	… changes
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	… live · 24h
+lib/components/new/rollouts-alt/RolloutsR1.svelte	label	…, per hour, last 24 hours
+lib/components/new/rollouts-alt/RolloutsR1.svelte	code	Entered Failing
+lib/components/new/rollouts-alt/RolloutsR1.svelte	code	Held since
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	Rollouts appear here as soon as one is deployed.
+lib/components/new/rollouts-alt/RolloutsR1.svelte	code	Started waiting
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	… at rest
+lib/components/new/rollouts-alt/RolloutsR2.svelte	code	… failing
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	… queued
+lib/components/new/rollouts-alt/RolloutsR2.svelte	code	… to approve
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	+ … more
+lib/components/new/rollouts-alt/RolloutsR2.svelte	code	All clear
+lib/components/new/rollouts-alt/RolloutsR2.svelte	title	Needs a person
+lib/components/new/rollouts-alt/RolloutsR2.svelte	title	Next deploy window
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	Nothing held by a window
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	Nothing moving
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	Nothing needs a person
+lib/components/new/rollouts-alt/RolloutsR3.svelte	code	… app… at rest
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… failing
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… in flight
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more apps at rest
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more failing
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more in flight
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more on hold
+lib/components/new/rollouts-alt/RolloutsR3.svelte	code	… on hold
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	All apps
+lib/components/new/rollouts-alt/RolloutsR3.svelte	title	Also failing
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	At rest
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	On hold
+lib/components/new/rollouts-alt/RolloutsR3.svelte	aria-label	Recent deploys and cadence
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	Rollouts appear here once one is deployed.
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	Show all
 lib/components/new/rollouts-filter.ts	code	At rest
 lib/components/new/rollouts-filter.ts	code	In flight
 lib/components/new/rollouts-page.ts	code	… behind
@@ -1189,7 +1237,7 @@ lib/components/new/rollouts-page.ts	code	On the newest
 lib/components/new/rollouts-page.ts	code	Roll back
 lib/components/new/rollouts-page.ts	code	Rolled back
 lib/components/new/Rollouts.svelte	text	… app …
-lib/components/new/Rollouts.svelte	code	… at rest
+lib/components/new/Rollouts.svelte	code	… app… at rest
 lib/components/new/Rollouts.svelte	code	… failing
 lib/components/new/Rollouts.svelte	code	… held
 lib/components/new/Rollouts.svelte	code	… in flight
@@ -1206,15 +1254,20 @@ lib/components/new/Rollouts.svelte	aria-label	Recent deploys
 lib/components/new/Rollouts.svelte	text	Rollouts appear here as soon as one is deployed.
 lib/components/new/rollouts/change-rows.ts	code	… … regions
 lib/components/new/rollouts/change-rows.ts	code	$1 of $2 unhealthy
+lib/components/new/rollouts/change-rows.ts	code	over $1
 lib/components/new/rollouts/change-rows.ts	code	Rolled back
 lib/components/new/rollouts/change-rows.ts	code	Up to … behind
-lib/components/new/rollouts/ChangeRowItem.svelte	code	… … regions
-lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	… more change…
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	… more change… in this release
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	… places
 lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	…, … in …
 lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	also needs …approval
 lib/components/new/rollouts/ChangeRowItem.svelte	title	Also needs …approval
-lib/components/new/rollouts/ChangeRowItem.svelte	code	waiting for approval
 lib/components/new/rollouts/HeaderChanges.svelte	text	… changes
+lib/components/new/rollouts/RecentLanded.svelte	aria-label	… … … …, … ago
+lib/components/new/rollouts/RecentLanded.svelte	text	… landed in 24h
+lib/components/new/rollouts/RecentLanded.svelte	text	All activity
+lib/components/new/rollouts/RecentLanded.svelte	text	Nothing landed yet
+lib/components/new/rollouts/RecentLanded.svelte	title	Recent deploys
 lib/components/new/rollouts/RestAppRow.svelte	aria-label	…, at rest in …
 lib/components/new/rollouts/RolloutFilters.svelte	code	In flight, Waiting, Held, At rest
 lib/components/new/rollouts/RolloutFilters.svelte	label	Search and filter rollouts
