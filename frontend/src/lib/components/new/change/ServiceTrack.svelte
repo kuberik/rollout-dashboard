@@ -31,7 +31,7 @@
 		<span class="sv-cell" style="--col: {colOf(p.tier)}">
 		{#if p.bare}
 			<svelte:element this={p.href ? 'a' : 'span'} href={p.href ?? undefined} class="sv-bare" data-stop={p.tier} data-stop-state={p.state} data-stop-bare title="{p.name}: deployed">
-				<span class="sv-dot" data-film-mark="done"></span><span class="sr-only">{p.name} deployed</span>
+				<FilmMark mark="done" /><span class="sr-only">{p.name} deployed</span>
 			</svelte:element>
 		{:else}
 		<svelte:element this={p.href ? 'a' : 'span'} href={p.href ?? undefined} class="sv-stop sv-stop--{!p.reached ? 'next' : p.state === 'rest' ? 'rest' : 'stop'}" data-stop={p.tier} data-stop-state={p.state} data-stop-word={p.word ?? ''} aria-label="{app} in {p.name}{p.word ? `: ${p.word}` : p.reached ? '' : ': not reached'}{p.countText ? `, ${p.countText}` : ''}">
@@ -59,7 +59,6 @@
 	/* a passed tier of a > 3-app row: a bare 8px dot on the line; its hit area is the 44px slop */
 	.sv-bare { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 28px; flex: none; justify-self: start; }
 	.sv-bare::before { content: ''; position: absolute; inset: -8px -4px; }
-	.sv-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--k-success-solid); }
 	.sv-stop--stop { background: var(--k-raised); border-color: var(--k-line-strong); }
 	.sv-stop--next { background: transparent; border-color: var(--k-line); border-style: dashed; padding: 0 12px; }
 	.sv-stop--next .sv-tier { color: var(--k-fg-subtle); }
