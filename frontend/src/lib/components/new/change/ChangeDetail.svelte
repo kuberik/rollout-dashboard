@@ -231,6 +231,17 @@
 	/* ?side=a|b: the drawn Summary reads the SAME stages (dots) and the SAME instants (howFacts) the old rows printed */
 	const side = $derived(better && where ? sideOpt : null);
 	/* ?side=c reads the same instants (sTiming) without drawing them */
+	/* side=c r2 (AD side-c-r1 SC1, truth): prod is "reached" only when every prod place runs it and none fails; a failure says failed; some apps
+	   or regions there says how many, in words; otherwise not yet / rolled back / won't reach prod */
+	const sProd = $derived.by(() => {
+		if (!where) return { kind: 'pending' as const, text: 'not yet' };
+		const adverse = !!how.toProd?.some((x) => x.ink !== 'fg') || where.counts.failing > 0 && places.some((p) => p.tier === 'prod' && p.kind === 'failed');
+		if (adverse) return { kind: 'failed' as const };
+		const pr = where.counts.prod;
+		if (pr.of > 0 && pr.n === pr.of) return { kind: 'done' as const, lead: sTiming.lead };
+		if (pr.n > 0) return { kind: 'partial' as const, text: multiApp && where.prodApps.of > 1 ? `in ${where.prodApps.n} of ${where.prodApps.of} apps so far` : `in ${pr.n} of ${plural(pr.of, 'region')} so far` };
+		return { kind: 'pending' as const, text: sTiming.pendingProd };
+	});
 	const sTiers = $derived(side && where ? sideTiers(stg, where.rolledBack) : []);
 	const sTiming = $derived.by((): SideTiming => {
 		const adverse = how.toProd?.find((x) => x.ink !== 'fg') ?? null;
@@ -364,7 +375,7 @@
 			{#if side === 'c'}
 			<!-- ?side=c (Luka 18:25): the PR's own facts, timing as labelled figures, links; where it runs is the main column's alone -->
 			{#if better ? showHoldB : showHold}<HoldingCard {holds} class="cd-hold" />{/if}
-			<ChangeFacts sha={(prInfo?.mergeCommitSha ?? cardCommits.find((k) => /^[0-9a-f]{7,40}$/.test(k.sha))?.sha ?? null)?.slice(0, 7) ?? null} base={prInfo?.base ?? null} add={prInfo?.additions ?? whyStat?.add ?? null} del={prInfo?.deletions ?? whyStat?.del ?? null} files={prInfo?.changedFiles ?? whyStat?.files ?? null} commits={Math.max(1, cm.commits.length)} openFor={prInfo?.openedAt && c.mergedAt ? how.span(prInfo.openedAt, c.mergedAt) : null} checks={prInfo?.checks ? { total: prInfo.checks.total, failed: prInfo.checks.failed, state: prInfo.checks.state as never, href: prInfo.checks.url ?? null } : null} toFirst={sTiming.toFirst} firstToProd={sTiming.firstToProd} lead={sTiming.lead} pendingProd={sTiming.pendingProd} builds={carrying} prHref={ext} prLabel={c.prNumber != null ? `Pull request #${c.prNumber}` : 'Commit on GitHub'} appHref={c.apps.length === 1 ? `/apps/${c.apps[0]}` : null} appName={c.apps.length === 1 ? c.apps[0] : null} />
+			<ChangeFacts isPr={c.prNumber != null} author={c.author} {mine} mergedBy={mergedByB} opened={prInfo?.openedAt ? ago(prInfo.openedAt) : null} openFor={prInfo?.openedAt && c.mergedAt ? how.span(prInfo.openedAt, c.mergedAt) : null} sha={(prInfo?.mergeCommitSha ?? cardCommits.find((k) => /^[0-9a-f]{7,40}$/.test(k.sha))?.sha ?? null)?.slice(0, 7) ?? null} base={prInfo?.base ?? null} add={prInfo?.additions ?? whyStat?.add ?? null} del={prInfo?.deletions ?? whyStat?.del ?? null} files={prInfo?.changedFiles ?? whyStat?.files ?? null} commits={Math.max(1, cm.commits.length)} checks={prInfo?.checks ? { total: prInfo.checks.total, failed: prInfo.checks.failed, state: prInfo.checks.state as never, href: prInfo.checks.url ?? null } : null} toFirst={sTiming.toFirst} prod={sProd} builds={carrying} appHref={c.apps.length === 1 ? `/apps/${c.apps[0]}` : null} appName={c.apps.length === 1 ? c.apps[0] : null} />
 			{:else}
 			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
 			     its file count and the checks line live (da72c4d5b dropped them with the card) -->

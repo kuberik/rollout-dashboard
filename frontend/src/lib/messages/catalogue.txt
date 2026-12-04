@@ -847,6 +847,8 @@ lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
 lib/components/new/change/ChangeDetail.svelte	text	Failed deploys
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
+lib/components/new/change/ChangeDetail.svelte	code	in … of … apps so far
+lib/components/new/change/ChangeDetail.svelte	code	in … of … so far
 lib/components/new/change/ChangeDetail.svelte	text	not deployed yet
 lib/components/new/change/ChangeDetail.svelte	code	not yet
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
@@ -858,19 +860,20 @@ lib/components/new/change/ChangeDetail.svelte	code	Rolled back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back automatically
 lib/components/new/change/ChangeDetail.svelte	aria-label	What holds this change and what happened to it
 lib/components/new/change/ChangeDetail.svelte	code	won't reach prod
+lib/components/new/change/ChangeFacts.svelte	text	… … into … … …
+lib/components/new/change/ChangeFacts.svelte	code	… builds carry it
+lib/components/new/change/ChangeFacts.svelte	text	… builds of …
 lib/components/new/change/ChangeFacts.svelte	aria-label	… lines added, … removed
 lib/components/new/change/ChangeFacts.svelte	code	… of … failing
 lib/components/new/change/ChangeFacts.svelte	code	… running
+lib/components/new/change/ChangeFacts.svelte	code	1 build carries it
 lib/components/new/change/ChangeFacts.svelte	code	1 check passing
 lib/components/new/change/ChangeFacts.svelte	code	All … checks passing
-lib/components/new/change/ChangeFacts.svelte	text	Builds carrying it
-lib/components/new/change/ChangeFacts.svelte	text	Builds of …
-lib/components/new/change/ChangeFacts.svelte	text	First deploy → prod
-lib/components/new/change/ChangeFacts.svelte	text	Merged → first deploy
-lib/components/new/change/ChangeFacts.svelte	text	Merged → prod
+lib/components/new/change/ChangeFacts.svelte	code	Both checks passing
+lib/components/new/change/ChangeFacts.svelte	text	first deploy&nbsp;
 lib/components/new/change/ChangeFacts.svelte	code	No checks reported
 lib/components/new/change/ChangeFacts.svelte	text	not yet
-lib/components/new/change/ChangeFacts.svelte	text	Open before merge
+lib/components/new/change/ChangeFacts.svelte	text	opened it … ago … , merged … later … … by … …
 lib/components/new/change/ChangeHistory.svelte	text	… earlier …
 lib/components/new/change/ChangeHistory.svelte	verdict	… events
 lib/components/new/change/ChangeHistory.svelte	code	CI run

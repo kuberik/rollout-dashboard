@@ -72,6 +72,14 @@ describe('?side=a|b: the drawn Summary', () => {
 		expect(list.className).not.toContain('min-h-12');
 		unmount();
 	});
+	it('prod is reached only when every prod place runs it: a failure says failed, a partial rollout says how many in words', () => {
+		const f = render(ChangeDetail, { props: { change: chg('failed'), scenario: 'incident', better: true, side: 'c', prInfo: null } as never });
+		expect(f.container.querySelector('[data-side-timing]')!.textContent).toContain('failed');
+		f.unmount();
+		const m = render(ChangeDetail, { props: { change: chg('multi'), scenario: 'incident', better: true, side: 'c', prInfo: null } as never });
+		expect(m.container.querySelector('[data-side-timing]')!.textContent).toMatch(/in \d+ of \d+ apps so far/);
+		m.unmount();
+	});
 });
 
 describe('?side=c: the PR\'s own facts, no second drawing of where it runs', () => {
@@ -80,14 +88,22 @@ describe('?side=c: the PR\'s own facts, no second drawing of where it runs', () 
 		const { container, unmount } = render(ChangeDetail, { props: { change: chg('held'), scenario: 'incident', better: true, side: 'c', prInfo: pr } as never });
 		const side = container.querySelector('[data-side="c"]')!;
 		expect(side.querySelector('[data-diff-stat]')!.textContent).toContain('+24');
-		expect(side.textContent).toContain('Merged into main');
-		expect(side.querySelectorAll('[data-check-row] [data-wave-mark]').length).toBe(2);
-		expect(side.textContent).toContain('All 2 checks passing');
+				expect(side.querySelectorAll('[data-check-row] [data-wave-mark]').length).toBe(2);
+		expect(side.textContent).toContain('Both checks passing');
+		expect(side.textContent).toContain('into main');
+		expect(container.querySelector('aside.cd-rail dl')).toBeNull(); /* no label:value sheet (Luka 18:34) */
 		const rail = container.querySelector('aside.cd-rail')!;
-		expect(rail.querySelector('[data-side-timing]')!.textContent).toContain('Merged → first deploy');
+		expect(rail.querySelector('[data-side-timing]')!.textContent).toMatch(/Merged\s*→\s*first deploy/);
 		expect(rail.querySelector('[data-side-pipeline]')).toBeNull();
-		expect(rail.textContent).not.toMatch(/(^|[^\w])\d+ of \d+(?! checks)/);
-		expect(rail.querySelector('[data-link="side-pr"]')!.getAttribute('href')).toContain('/pull/');
+		expect(rail.querySelector('[data-link="side-checks"]')!.getAttribute('href')).toContain('/checks');
 		unmount();
+	});
+	it('prod is reached only when every prod place runs it: a failure says failed, a partial rollout says how many in words', () => {
+		const f = render(ChangeDetail, { props: { change: chg('failed'), scenario: 'incident', better: true, side: 'c', prInfo: null } as never });
+		expect(f.container.querySelector('[data-side-timing]')!.textContent).toContain('failed');
+		f.unmount();
+		const m = render(ChangeDetail, { props: { change: chg('multi'), scenario: 'incident', better: true, side: 'c', prInfo: null } as never });
+		expect(m.container.querySelector('[data-side-timing]')!.textContent).toMatch(/in \d+ of \d+ apps so far/);
+		m.unmount();
 	});
 });
