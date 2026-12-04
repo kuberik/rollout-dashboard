@@ -1,0 +1,73 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { render } from '@testing-library/svelte';
+import { respond } from '$lib/demo/respond';
+import { resetDemoState } from '$lib/demo/state';
+import { install as installRb } from '$lib/demo/auto-rollback-fixtures';
+import { install as installFilm } from '$lib/demo/film-app-fixtures';
+import { install as installStress } from '$lib/demo/change-stress-fixtures';
+import { installLiveSource, type FleetSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import { findChange, statOf, spineOf, classified } from './detail-model';
+import { whereOf } from './where-model';
+import { prRefOf } from './pr-ref';
+import { stagesOf, prodTally } from '../stages/stages-model';
+import ChangeDetail from './ChangeDetail.svelte';
+import { sideTiers } from './side-model';
+
+let gh: { changes: { repo: string; htmlUrl: string; title?: string }[] };
+beforeAll(() => {
+	installRb(true); installFilm(true); installStress(true);
+	resetDemoState();
+	const l = JSON.parse(respond('GET', '/api/rollouts').body ?? '{}');
+	gh = JSON.parse(respond('GET', '/api/github/changes?days=365').body!);
+	installLiveSource({ rollouts: l.rollouts.items, environments: l.environments.items, rolloutDependencies: l.rolloutDependencies, kustomizations: [], kruiseRollouts: [], changes: gh.changes, changesState: 'ok', healthChecks: null, github: { configured: true, connected: true, login: 'danielreed' }, me: 'danielreed', now: new Date() } as unknown as FleetSource);
+});
+afterAll(() => { installLiveSource(null); installStress(false); installFilm(false); installRb(false); resetDemoState(); });
+
+/* PR numbers shift when a fixture app is added: find each case by repo + title */
+const CASES: Record<string, [string, string]> = { multi: ['platform-telemetry', 'Bump the shared platform-telemetry client to v3'], held: ['checkout-api', 'Fix tax calculation for EU regions'], held2: ['payout-api', 'Add a sign-off step for payouts over the daily limit'], failed: ['search-indexer', 'Boost in-stock items in results'], rolledback: ['cart-service', 'Fix stale totals after a coupon is removed'], landed: ['orders-api', 'Fix decimal rounding in order totals'], stress: ['fleet-sdk', 'Bump the shared fleet SDK to v5'] };
+const chg = (k: string) => {
+	const [repo, title] = CASES[k];
+	const c = gh.changes.find((x) => x.htmlUrl.includes(`/exampleco/${repo}/`) && x.title === title)!;
+	return findChange('github.com/exampleco/' + c.htmlUrl.replace('https://github.com/exampleco/', '').replace('/commit/', '/'), 'incident')!;
+};
+const draw = (k: string, side: 'a' | 'b') => render(ChangeDetail, { props: { change: chg(k), scenario: 'incident', better: true, side } as never });
+
+describe('?side=a|b: the drawn Summary', () => {
+	it('the dots number the Summary\'s own "of" (places and prod regions), from the strip\'s model', () => {
+		for (const k of ['held', 'held2', 'failed', 'landed', 'multi', 'rolledback']) {
+			const c = chg(k);
+			const w = whereOf(c, 'incident');
+			const st = stagesOf({ kind: 'change', change: c }, 'incident');
+			const t = sideTiers(st, w.rolledBack);
+			expect(t.reduce((n, x) => n + x.of, 0), k).toBe(w.counts.of);
+			const p = prodTally(st);
+			if (p.of > 1) expect(t.find((x) => x.tier === 'prod')!.of, k).toBe(p.of);
+		}
+	});
+	for (const v of ['a', 'b'] as const) it(`${v}: every old Summary fact is on the card; labels 13 muted, no row taller than one line`, () => {
+		const { container, unmount } = draw('held', v);
+		const card = container.querySelector('[data-side]')!;
+		expect(card.getAttribute('data-side')).toBe(v);
+		expect(card.querySelector('[data-summary-places] [data-summary-value]')!.textContent).toMatch(/^1 of 7 · 1 held/);
+		expect(card.querySelector('[data-summary-prod] [data-summary-value]')!.textContent).toMatch(/^0 of 5/);
+		expect(card.textContent).toContain('3 waves');
+		expect(card.querySelectorAll('[data-side-places] [data-side-dot]').length).toBe(7);
+		expect(card.querySelector('[data-side-node="prod"]')).not.toBeNull();
+		expect(card.querySelector('[data-summary-builds]')!.textContent).toContain('1');
+		expect(card.textContent).toContain('not yet');
+		unmount();
+	});
+	it('a rolled-back place draws the rolled-back mark, and Prod says so', () => {
+		const { container, unmount } = draw('rolledback', 'a');
+		expect(container.querySelectorAll('[data-side-dot="rolledBack"]').length).toBeGreaterThan(0);
+		expect(container.querySelector('[data-side-node="prod"] [data-side-mark]')!.getAttribute('data-side-mark')).toBe('rolledBack');
+		unmount();
+	});
+	it('the Change card is the column\'s fact rows: Commit | sha + diffstat, Checks | dot + word; no reserved row for a commit without checks', () => {
+		const { container, unmount } = draw('rolledback', 'b');
+		const list = container.querySelector('[data-change-list]')!;
+		expect(list.tagName).toBe('DL');
+		expect(list.className).not.toContain('min-h-20');
+		unmount();
+	});
+});

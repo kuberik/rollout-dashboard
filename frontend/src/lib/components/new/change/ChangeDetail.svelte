@@ -54,6 +54,8 @@
 	import { failedWord } from '../state-words';
 	import { changeKeyOf, stageKeyOf, STATE_WORD, type StateKey } from '$lib/view-models/app-state-word';
 	import ChangeWhere from './ChangeWhere.svelte';
+	import ChangeSide from './ChangeSide.svelte';
+	import { sideTiers, type SideTiming } from './side-model';
 	import { prRefOf, checkRowOf } from './pr-ref';
 	import ChangeJourney from './ChangeJourney.svelte';
 	import { whereOf, journeyOf, rollbackOf } from './where-model';
@@ -63,7 +65,7 @@
 	import { changeCommits } from '../data';
 	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, statOf, type Place, type Ev } from './detail-model';
 
-	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false, better = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean; /** change-page-rich `?opt=better` (needs Luka's OK): the DEFAULT page, improved: the strip is ChangeWhere's grammar unboxed, one-line History capped at 6, the Change card carries the PR's own diffstat and checks, the Summary counts read the strip's model */ better?: boolean } = $props();
+	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false, better = false, side: sideOpt = null }: { change: TChange; /** ?side=a|b (Luka 2026-12-04 "the sidebar just looks too plain", needs his pick): the Summary drawn (ChangeSide), the Change card on the identity line; ?opt=better only */ side?: 'a' | 'b' | null; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean; /** change-page-rich `?opt=better` (needs Luka's OK): the DEFAULT page, improved: the strip is ChangeWhere's grammar unboxed, one-line History capped at 6, the Change card carries the PR's own diffstat and checks, the Summary counts read the strip's model */ better?: boolean } = $props();
 	/** the banner's why-headlines and the Where model serve both options */
 	const wb = $derived(why || better);
 	const lean = $derived(leanOpt);
@@ -220,6 +222,24 @@
 	const checkingN = $derived(places.filter((p) => p.kind === 'running' && p.row?.state === 'checking' && !p.row.paused).length);
 	const deployingN = $derived(places.filter((p) => p.kind === 'running' && p.row?.state === 'deploying').length);
 	const checkRow = $derived(better && checks?.text ? { text: checks.text, state: checkRowOf(checks.text) } : null);
+	/* ?side=a|b: the drawn Summary reads the SAME stages (dots) and the SAME instants (howFacts) the old rows printed */
+	const side = $derived(better && where ? sideOpt : null);
+	const sTiers = $derived(side && where ? sideTiers(stg, where.rolledBack) : []);
+	const sTiming = $derived.by((): SideTiming => {
+		const adverse = how.toProd?.find((x) => x.ink !== 'fg') ?? null;
+		const prodT = sTiers.find((t) => t.tier === 'prod');
+		return {
+			toFirst: how.toFirst,
+			firstToProd: how.prodAt ? how.span(how.firstAt, how.prodAt) : null,
+			lead: how.toProd?.find((x) => x.ink === 'fg')?.text ?? null,
+			firstState: how.toFirst ? 'done' : 'notreached',
+			prodState: noReleases && !how.toProd ? 'notaffected' : adverse ? 'failed' : prodT?.worst === 'rolledBack' ? 'rolledBack' : how.prodAt ? 'done' : prodT && prodT.worst !== 'notreached' && prodT.worst !== 'done' ? prodT.worst : 'notreached',
+			pendingFirst: 'not yet',
+			pendingProd: noReleases && !how.toProd ? "won't reach prod" : prodT?.worst === 'rolledBack' && !how.prodAt ? 'rolled back' : 'not yet',
+			prodWord: adverse?.text ?? null
+		};
+	});
+	const sPlaces = $derived(where ? `${where.counts.run} of ${where.counts.of}${where.counts.held ? ` · ${where.counts.held} held` : ''}${where.counts.failing ? ` · ${where.counts.failing} failing` : ''}${checkingN ? ` · ${checkingN} checking` : ''}${deployingN ? ` · ${deployingN} deploying` : ''}` : '');
 	/* ?opt=better Summary: the strip's own model (whereOf); partial production ("2 of 4 apps") when some apps, not all, run it in production */
 	const prodPartial = $derived(where && where.prodApps.of > 1 && where.prodApps.n > 0 && where.prodApps.n < where.prodApps.of ? `${where.prodApps.n} of ${where.prodApps.of} apps` : null);
 	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
@@ -329,8 +349,13 @@
 		<aside class="cd-rail flex min-w-0 flex-col gap-4" aria-label="What holds this change and what happened to it">
 			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
 			     its file count and the checks line live (da72c4d5b dropped them with the card) -->
-			{#if cm.commits.length > 0}{#if better}<ChangeCard commits={cardCommits} stat={whyStat} prTitle={c.title} omitAuthor={c.author} {checkRow} reserve class="cd-change" />{:else}<ChangeCard commits={cm.commits} stat={whyStat} checkText={checkText} class="cd-change" />{/if}{/if}
+			{#if cm.commits.length > 0}{#if better}<ChangeCard commits={cardCommits} facts={!!side} stat={whyStat} prTitle={c.title} omitAuthor={c.author} {checkRow} reserve={side ? !!c.prHref : true} class="cd-change" />{:else}<ChangeCard commits={cm.commits} stat={whyStat} checkText={checkText} class="cd-change" />{/if}{/if}
 			{#if better ? showHoldB : showHold}<HoldingCard {holds} class="cd-hold" />{/if}
+			{#if side}
+			<Card icon={ChartLineUpOutline} title="Summary" padded={false} class="cd-summary">
+				<ChangeSide variant={side} tiers={sTiers} timing={sTiming} refWord={c.prNumber != null ? 'Merge' : 'Commit'} placesValue={sPlaces} prodValue={prod.of > 1 ? `${prod.n} of ${prod.of}${prodPartial ? ` · ${prodPartial}` : ''}` : null} builds={carrying} failed={how.failed} />
+			</Card>
+			{:else}
 			<Card icon={ChartLineUpOutline} title="Summary" verdict={better ? undefined : `${ago(c.mergedAt)} since ${c.prNumber != null ? 'merge' : 'commit'}`} padded={false} class="cd-summary">
 				{#if better && where}
 				<dl class="divide-y divide-line-subtle" data-summary-better>
@@ -355,6 +380,7 @@
 				</dl>
 				{/if}
 			</Card>
+			{/if}
 		</aside>
 	</div></div>
 	{/if}

@@ -18,11 +18,13 @@
 	import { isViewer, plural } from '../change-view';
 	import type { Commit } from './detail-model';
 	import { href as toHref } from '$lib/paths';
+	import WaveMark from '$lib/components/WaveMark.svelte';
+	import { waveMark } from '$lib/view-models/wave-mark';
 
 	/** a commit row may also carry its own diffstat and the change page it links to (the App page's "In this release" reuses this card) */
 	export type CardCommit = Commit & { add?: number | null; del?: number | null; href?: string | null };
 
-	let { commits, stat = null, checkText = null, checkRow = null, reserve = false, title = 'Change', max = null, more = null, prTitle = null, omitAuthor = null, class: className = '' }: { commits: CardCommit[]; /** the card's title (default "Change") */ title?: string; /** cap the rows; the rest is `more` */ max?: number | null; /** the link that stands for the rows past `max` */ more?: { text: string; href: string } | null; /** change page `?opt=why`: the PR's title; a single commit that carries it draws as the short sha and its diffstat only (the title is the page's, the author the header's) */ prTitle?: string | null; /** change page `?opt=why`: an author the header already names; a commit by them does not repeat the face and name */ omitAuthor?: string | null; /** the range's size: additions / deletions when known, always the file count */ stat?: { add: number | null; del: number | null; files: number } | null; checkText?: string | null; /** ?opt=better: the PR's checks as a row (a mark + a neutral word) instead of text in the rollup */ checkRow?: { text: string; state: 'done' | 'failed' | 'checking' | 'none' } | null; /** ?opt=better: hold the card's height while the checks row and diffstat arrive (a bare card is a commit row + a checks row: 2 x 48px), so nothing moves after first paint */ reserve?: boolean; class?: string } = $props();
+	let { commits, facts = false, stat = null, checkText = null, checkRow = null, reserve = false, title = 'Change', max = null, more = null, prTitle = null, omitAuthor = null, class: className = '' }: { commits: CardCommit[]; /** ?side=a|b: a one-commit change draws as the side column's fact rows (label 13 muted | value 14/500, 40px): Commit | sha + diffstat, Checks | the 6px dot + one word */ facts?: boolean; /** the card's title (default "Change") */ title?: string; /** cap the rows; the rest is `more` */ max?: number | null; /** the link that stands for the rows past `max` */ more?: { text: string; href: string } | null; /** change page `?opt=why`: the PR's title; a single commit that carries it draws as the short sha and its diffstat only (the title is the page's, the author the header's) */ prTitle?: string | null; /** change page `?opt=why`: an author the header already names; a commit by them does not repeat the face and name */ omitAuthor?: string | null; /** the range's size: additions / deletions when known, always the file count */ stat?: { add: number | null; del: number | null; files: number } | null; checkText?: string | null; /** ?opt=better: the PR's checks as a row (a mark + a neutral word) instead of text in the rollup */ checkRow?: { text: string; state: 'done' | 'failed' | 'checking' | 'none' } | null; /** ?opt=better: hold the card's height while the checks row and diffstat arrive (a bare card is a commit row + a checks row: 2 x 48px), so nothing moves after first paint */ reserve?: boolean; class?: string } = $props();
 	const HEX = /^[0-9a-f]{7,40}$/;
 	const lead = $derived(commits.length ? plural(commits.length, 'commit') : '');
 	const tail = $derived([stat ? plural(stat.files, 'file') : '', checkText ?? ''].filter(Boolean).join(' · '));
@@ -33,6 +35,17 @@
 <!-- Group's chrome (Card, padded false, divided rows), with the diffstat in GitHub's colours (owner 2026-11-12: "the diff +- lines is not colored") -->
 <Card icon={CodeBranchOutline} {title} padded={false} class={className}>
 	{#snippet rollup()}<span class="t-ui-sm tabular-nums text-fg-subtle" data-change-rollup>{#if bare}{[plural(1, 'commit'), tail].filter(Boolean).join(' · ')}{:else}{lead}{#if lead && stat?.add != null}{' · '}{/if}{#if stat?.add != null}<span class="text-fg-muted" data-diff-add>+{stat.add}</span>{' '}<span class="text-fg" data-diff-del>−{stat.del}</span>{/if}{#if tail}{' · '}{tail}{/if}{/if}</span>{/snippet}
+	{#if facts && bare}
+	<!-- ?side=a|b: the same rows as the Summary below it (one grammar for the column); min-h 80 = two 40px rows, so the checks arriving moves nothing -->
+	<dl class="cc-facts {reserve ? 'min-h-20' : ''}" data-change-list>
+		{#each commits.filter((k) => HEX.test(k.sha)).slice(0, 1) as k (k.sha)}
+		<div class="cc-f" data-commit={k.sha} data-commit-bare><dt>Commit</dt><dd>{#if k.author && k.author !== omitAuthor}<span class="cc-who" data-commit-author><Avatar name={k.author} src={avatarSrc(k.author)} size={16} /><span class="truncate">{k.author}</span></span>{/if}<span class="cc-sha">{k.sha}</span>{#if stat?.add != null}<span class="cc-stat" data-diff-stat><span data-diff-add>+{stat.add}</span>{' '}<span data-diff-del>−{stat.del}</span></span>{/if}</dd></div>
+		{/each}
+		{#if checkRow}
+		<div class="cc-f" data-check-row data-check-state={checkRow.state}><dt>Checks</dt><dd>{#if checkRow.state !== 'none'}<WaveMark mark={waveMark([{ state: checkRow.state === 'done' ? 'done' : checkRow.state === 'failed' ? 'failed' : 'checking' }], `Checks ${checkRow.text}`)} />{/if}<span class="cc-v">{(checkRow.text.replace(/^checks\s+/i, '')).charAt(0).toUpperCase() + checkRow.text.replace(/^checks\s+/i, '').slice(1)}</span></dd></div>
+		{/if}
+	</dl>
+	{:else}
 	<ul class="divide-y divide-line-subtle {reserve && bare ? 'min-h-24' : ''}" data-change-list>
 	{#each max ? commits.slice(0, max) : commits as k (k.sha + k.title)}
 		{#if bare}
@@ -60,10 +73,21 @@
 		</li>
 	{/if}
 	</ul>
+	{/if}
 	{#if more && max && commits.length > max}<a href={toHref(more.href)} class="nav-link t-ui-sm flex min-h-11 items-center border-t border-line-subtle px-4" data-commit-more>{more.text}</a>{/if}
 </Card>
 
 <style>
+	.cc-facts { margin: 0; }
+	.cc-f { display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; }
+	.cc-f + .cc-f { border-top: 1px solid var(--k-line-subtle); }
+	.cc-f dt { flex: none; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); }
+	.cc-f dd { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 12px; margin: 0; }
+	.cc-who { display: inline-flex; min-width: 0; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); }
+	.cc-sha { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; line-height: 16px; color: var(--k-fg); white-space: nowrap; }
+	.cc-stat { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.cc-stat [data-diff-add] { color: var(--k-fg-muted); }
+	.cc-v { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); white-space: nowrap; }
 	.cc-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: start; }
 	.cc-mark { grid-column: 1; } .cc-main { grid-column: 2; } .cc-id { grid-column: 3; justify-self: end; } .cc-sub { grid-column: 2; }
 </style>
