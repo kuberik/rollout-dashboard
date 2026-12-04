@@ -94,7 +94,7 @@
 	{#if M.D.empty}
 		<div class="empty" data-list-empty><ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" /><p class="t-ui text-fg">No rollouts yet</p><p class="t-meta text-fg-subtle">Rollouts appear here as soon as one is deployed.</p></div>
 	{:else}
-		<div class="mb-4"><RolloutFilters {P} filter={f} onchange={(n) => write(n, view === 'needs' || view === 'mine' ? view : null, null)} /></div>
+		<div class="qbw mb-4"><RolloutFilters {P} filter={f} onchange={(n) => write(n, view === 'needs' || view === 'mine' ? view : null, null)} /></div>
 		<div class="vw" role="tablist" aria-label="Saved views" data-r6-views>
 			{#each M.views as v (v.id)}
 				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>{v.label}<span class="vn">{v.count}</span></button>
@@ -106,7 +106,7 @@
 					<Card icon={ListOutline} title="Rollouts" padded={false}>
 						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${M.matched} of ${M.D.total}` : M.D.total}</span>{/snippet}
 						<ul class="rows" data-row-grid>{#each M.rows as it (it.key)}<R6Row item={it} selected={split && it.key === key} {split} onselect={select} />{/each}</ul>
-						{#if M.more}<div class="more"><button type="button" class="nav-link t-meta" data-r6-more onclick={() => (showAll = true)}>Show {M.more} more</button></div>{/if}
+						{#if M.more}<div class="more"><button type="button" class="btn btn-secondary btn-sm" data-r6-more onclick={() => (showAll = true)}>Show {M.more} more</button></div>{/if}
 					</Card>
 				{:else}
 					<div class="empty" data-list-empty data-filter-empty>
@@ -125,6 +125,9 @@
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
 	.rows { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+	@media (min-width: 1024px) { .rows { grid-template-columns: 4px 16px minmax(8rem, max-content) max-content minmax(0, 1fr) max-content 4px; column-gap: 12px; /* 4 + gap 12 = the card's 16 inset */ } }
+	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
+	.qbw :global(.qb) { max-width: none; }
 	.more { padding: 8px 16px 12px; border-top: 1px solid var(--k-line-subtle); }
 	.vw { display: flex; align-items: center; gap: 4px; margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
 	.vt { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; border: 0; background: transparent; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); white-space: nowrap; cursor: pointer; }

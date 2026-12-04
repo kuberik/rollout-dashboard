@@ -21,7 +21,7 @@
 	import { wordText, type DirItem } from './dir-model';
 	import DirSpark from './DirSpark.svelte';
 
-	let { item, showSpark = false, showVersion = false, showDetail = false, showTier = true }: { item: DirItem; showTier?: boolean; showSpark?: boolean; showVersion?: boolean; showDetail?: boolean } = $props();
+	let { item, showSpark = false, showVersion = false, showDetail = true, showTier = true }: { item: DirItem; showTier?: boolean; showSpark?: boolean; showVersion?: boolean; showDetail?: boolean } = $props();
 	const word = $derived(wordText(item.word));
 	const tip = $derived(item.change ? [item.change.title, [item.change.ref, item.change.person].filter(Boolean).join(' · ')].filter(Boolean).join('  ') : undefined);
 	const attrs = $derived(item.src.kind === 'active' ? truthAttrs(item.src.row.row) : { 'data-truth-state': 'healthy', 'data-truth-group': 'rest' });
@@ -48,7 +48,7 @@
 	:global(.dr:first-child) .in { border-top: 0; }
 	.lead { grid-column: lead; display: flex; align-items: center; }
 	.mk { display: inline-grid; flex: none; }
-	.nm { grid-column: nm; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; border-radius: 4px; justify-self: start; }
+	.nm { grid-column: nm; max-width: 20rem; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; border-radius: 4px; justify-self: start; }
 	.nm:hover { text-decoration: underline; text-underline-offset: 2px; }
 	.nm:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 	.ev { grid-column: ev; display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -57,7 +57,7 @@
 	.sk { grid-column: sk; display: flex; align-items: center; }
 	.sn { grid-column: sn; margin: 0; display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.wd { white-space: nowrap; }
-	.dt { font-weight: 400; color: var(--k-fg-subtle); min-width: 0; overflow-wrap: anywhere; }
+	.dt { font-weight: 400; color: var(--k-fg-subtle); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.ag { grid-column: ag; justify-self: end; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	@container (min-width: 720px) {
 		.dr { padding: 0; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
@@ -79,8 +79,8 @@
 
 	/* THE DIRECTORY CARD'S ONE COLUMN GRID (fluid fr, no fixed rail): wrap the rows' sections in `.dir-rg` and every row is a subgrid of it */
 	@container (min-width: 720px) {
-		:global(.dir-rg) { display: grid; column-gap: 16px; grid-template-columns: [s] 0px [lead] 16px [nm] minmax(0, 1fr) [ev] fit-content(18rem) [sn] fit-content(24rem) [ag] max-content [x] 0px [e]; }
-		:global(.dir-rg.dir-rg-full) { grid-template-columns: [s] 0px [lead] 16px [nm] minmax(0, 1fr) [ev] fit-content(18rem) [vr] fit-content(9rem) [sk] 56px [sn] fit-content(22rem) [ag] max-content [x] 0px [e]; }
+		:global(.dir-rg) { display: grid; column-gap: 16px; grid-template-columns: [s] 0px [lead] 16px [nm] minmax(10rem, max-content) [ev] max-content [sn] minmax(0, 1fr) [ag] max-content [x] 0px [e]; }
+		:global(.dir-rg.dir-rg-full) { grid-template-columns: [s] 0px [lead] 16px [nm] minmax(10rem, max-content) [ev] max-content [vr] max-content [sk] 56px [sn] minmax(0, 1fr) [ag] max-content [x] 0px [e]; }
 		:global(.dir-rg > .dir-gp), :global(.dir-rg .dir-rows) { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
 		:global(.dir-rg > .dir-gp > *) { grid-column: 1 / -1; }
 	}

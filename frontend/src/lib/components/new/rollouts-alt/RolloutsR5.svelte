@@ -12,7 +12,6 @@
 	 */
 	import { ListOutline, GridOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
-	import SectionHeader from '$lib/components/SectionHeader.svelte';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import RolloutFilters from '../rollouts/RolloutFilters.svelte';
 	import { queryString, EMPTY_QUERY, type FilterQuery } from '$lib/components/filter/filter-model';
@@ -86,7 +85,8 @@
 			</div>
 		{:else if view === 'cards'}
 			<section data-r5-view="cards" data-rollout-list class="min-w-0">
-				<SectionHeader title="Rollouts" icon={GridOutline} rollup={[rollupText(D.shown.length, failing)]} />
+				<!-- the card-title role (14/600) over the grid, not the 16/600 section heading: no text above 14 but the page title (FILM-BAR hard rule) -->
+				<div class="ch"><GridOutline class="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" /><h2 class="t-card-title text-fg">Rollouts</h2><span class="t-card-rollup tabular-nums text-fg-subtle">{rollupText(D.shown.length, failing)}</span></div>
 				<ul class="grid" data-layout="grid" data-layout-reason="Rollout cards: one card per rollout, fluid columns">
 					{#each C.shown as i (i.key)}<R5Tile item={i} />{/each}
 				</ul>
@@ -97,7 +97,7 @@
 				<Card icon={ListOutline} title="Rollouts" padded={false}>
 					{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{rollupText(D.shown.length, failing)}</span>{/snippet}
 					<div class="dir-rg" data-row-grid><section class="dir-gp"><ul class="dir-rows">{#each L.shown as i (i.key)}<DirRow item={i} showSpark={false} showVersion={false} />{/each}</ul></section></div>
-					{#if L.more || (moreList && D.shown.length > ENV_CAP)}<div class="more"><button type="button" class="nav-link t-meta" aria-expanded={moreList} onclick={() => (moreList = !moreList)}>{moreList ? 'Show fewer' : `Show ${L.more} more`}</button></div>{/if}
+					{#if L.more || (moreList && D.shown.length > ENV_CAP)}<div class="more"><button type="button" class="btn btn-secondary btn-sm" aria-expanded={moreList} onclick={() => (moreList = !moreList)}>{moreList ? 'Show fewer' : `Show ${L.more} more`}</button></div>{/if}
 				</Card>
 			</section>
 		{/if}
@@ -105,6 +105,9 @@
 </div>
 
 <style>
+	.ch { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 12px; }
+	.ch h2 { margin: 0; }
+	.ch .t-card-rollup { margin-left: auto; }
 	.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 	.qb { flex: 1 1 320px; }
 	:global(.seg-top) { flex: none; }

@@ -3,7 +3,7 @@
 <script lang="ts">
 	/**
 	 * R6 ROW (rollouts-alt r6, Linear's finder row). Role: ONE rollout in the compact finder list, 40px, selectable.
-	 *   mark . name . env tag + region                                         age
+	 *   mark . name | env tag + region | state word + detail                    age   (one x per column: a subgrid of the list)
 	 * Why not RolloutGrid's row / ChangeRowItem: those carry the change, the state word and a track (48+ px, 6 facts); a finder row is only
 	 * "which one is it, and is it OK" so the other facts live in the preview. References: the film row (mark first, name 14/500, the film env
 	 * tag, age 12 subtle on the right). The row is ONE real link to the rollout: at >=1280 a click SELECTS (the preview shows it, Enter
@@ -13,7 +13,7 @@
 	import FilmMark from '$lib/components/home/film/FilmMark.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import { envTheme } from '../rollout-view';
-	import type { DirItem } from './dir-model';
+	import { wordText, type DirItem } from './dir-model';
 
 	let { item, selected = false, split = false, onselect }: { item: DirItem; selected?: boolean; split?: boolean; onselect?: (key: string) => void } = $props();
 	function click(e: MouseEvent) {
@@ -21,6 +21,7 @@
 		e.preventDefault();
 		onselect?.(item.key);
 	}
+	const word = $derived(wordText(item.word));
 </script>
 
 <li class="r" data-r6-row data-key={item.key} data-state={item.state} data-selected={selected ? '' : undefined}>
@@ -28,6 +29,7 @@
 		<span class="mk">{#if item.mark === 'done'}<FilmMark mark="done" />{:else if item.mark === 'rolledback'}<FilmMark mark="back" />{:else}<StatusMark state={item.mark} recovered={item.recovered} />{/if}</span>
 		<span class="id"><span class="nm">{item.name}</span>
 		<span class="tg"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
+		<span class="sn"><span class="wd" data-state-word>{word}</span>{#if item.detail}<span class="dt">{item.detail}</span>{/if}</span>
 		<span class="ag">{item.age}</span>
 	</a>
 </li>
@@ -47,10 +49,18 @@
 	/* PHONE: mark . name + tag (the tag drops under a long name) . age: one line when it fits, never more than two */
 	.id { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 	@media (max-width: 1023.98px) { .in { min-height: 44px; } }
-	/* a wide card draws the tag in its own column between the name and the age */
+	.sn { display: none; }
+	/* a wide card: one subgrid of the list (RolloutsR6 .rows), so the tag, the state word and the age sit at ONE x down the whole list */
 	@media (min-width: 1024px) {
-		.in { grid-template-columns: 16px minmax(0, 1fr) auto auto; }
+		.r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+		.in { grid-column: 1 / -1; grid-template-columns: subgrid; padding: 8px 0; }
+		.mk { grid-column: 2; }
 		.id { display: contents; }
-		.nm { grid-column: 2; }
+		.nm { grid-column: 3; max-width: 20rem; }
+		.tg { grid-column: 4; }
+		.sn { grid-column: 5; display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
+		.wd { white-space: nowrap; }
+		.dt { font-weight: 400; color: var(--k-fg-subtle); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+		.ag { grid-column: 6; }
 	}
 </style>
