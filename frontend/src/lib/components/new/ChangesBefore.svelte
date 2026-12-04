@@ -23,6 +23,9 @@
 	import RepoCells from '$lib/components/RepoCells.svelte';
 	import ChangesPlumb from './ChangesPlumbBefore.svelte';
 	import ChangesWhy from './ChangesWhy.svelte';
+	import ChangesTeamList from './ChangesTeamList.svelte';
+	import ChangesTeamPeople from './ChangesTeamPeople.svelte';
+	import ChangesTeamRows from './ChangesTeamRows.svelte';
 	import { approvalTarget, truthAttrs } from './data';
 	import { changesPage } from './changes-page';
 	import { page } from '$app/state';
@@ -50,6 +53,11 @@
 	   Removal behind the opt: the Attention cards and the Team repo-card grid (needs Luka's OK). */
 	const why = $derived(page.url.searchParams.get('opt') === 'why');
 	const b = $derived(P.banner);
+	/* Luka 2026-12-04: ?opt=before is the base; the Team repo cards are replaced by one of three options (no cards):
+	   team-list = one "Changes" list with a Mine / Team / All scope in the search bar (no Team section);
+	   team-people = Your changes as is + Team as a people strip that filters the team list;
+	   team-rows = Your changes as is + Team as one-line app rows (Apps f3 row style). */
+	const teamOpt = $derived(((o) => (o === 'team-list' || o === 'team-people' || o === 'team-rows' ? o : null))(page.url.searchParams.get('opt')));
 </script>
 
 <svelte:head><title>{pageTitle('Changes')}</title></svelte:head>
@@ -80,6 +88,9 @@
 			</section>
 		{/if}
 
+		{#if teamOpt === 'team-list'}
+			<ChangesTeamList state={hs} />
+		{:else}
 		<section id="your-changes" data-section="mine">
 			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
 			{#if why}
@@ -105,7 +116,13 @@
 			{/if}
 		</section>
 
-		{#if P.team.length && !why}
+		{/if}
+
+		{#if teamOpt === 'team-people'}
+			<ChangesTeamPeople state={hs} />
+		{:else if teamOpt === 'team-rows'}
+			<ChangesTeamRows state={hs} />
+		{:else if P.team.length && !why && !teamOpt}
 			<section id="team" data-section="team">
 				<SectionHeader title="Team" icon={UsersGroupOutline} rollup={P.teamRollup} />
 				<RepoGrid team>

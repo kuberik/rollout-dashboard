@@ -52,7 +52,7 @@
 	const why = $derived(page.url.searchParams.get('opt') === 'why');
 	const b = $derived(P.banner);
 	/* ?opt=before: the page as it was before changes-improve r1 (a verbatim copy, for the before/after) */
-	const before = $derived(page.url.searchParams.get('opt') === 'before');
+	const before = $derived(['before', 'team-list', 'team-people', 'team-rows'].includes(page.url.searchParams.get('opt') ?? ''));
 	/* N7: this page's rollups are neutral ink: the danger / held parts become plain strings here (shared SectionHeader and RepoCard are not touched) */
 	const plain = (r: typeof P.teamRollup) => r.map((x) => (typeof x === 'string' ? x : x.text));
 	/* N4: the counts are said once, on the In flight card; the section header only says how many repos */
