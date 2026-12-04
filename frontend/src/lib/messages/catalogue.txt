@@ -986,7 +986,6 @@ lib/components/new/env/EnvsWhy.svelte	text	… more
 lib/components/new/env/EnvsWhy.svelte	text	… waiting
 lib/components/new/env/EnvsWhy.svelte	code	.tile .nm, .tile .l2
 lib/components/new/env/EnvsWhy.svelte	text	+ … more
-lib/components/new/env/EnvsWhy.svelte	aria-label	Closed to new deploys
 lib/components/new/env/EnvsWhy.svelte	code	minmax(…px, …px)
 lib/components/new/env/EnvsWhy.svelte	text	need a look
 lib/components/new/env/EnvsWhy.svelte	text	Next in line
@@ -1027,15 +1026,17 @@ lib/components/new/env/pipeline.ts	code	In progress
 lib/components/new/env/pipeline.ts	code	Waiting for approval
 lib/components/new/env/stage-model.ts	code	… healthy
 lib/components/new/env/stage-model.ts	code	No apps
+lib/components/new/env/why-model.ts	code	… need approval
 lib/components/new/env/why-model.ts	code	… places need a look
+lib/components/new/env/why-model.ts	code	1 place needs a look
 lib/components/new/env/why-model.ts	code	Any time
 lib/components/new/env/why-model.ts	code	Closed to new deploys
 lib/components/new/env/why-model.ts	code	Closed to new deploys · …
 lib/components/new/env/why-model.ts	code	Every place healthy
 lib/components/new/env/why-model.ts	code	In progress
-lib/components/new/env/why-model.ts	code	Needs a look: …
+lib/components/new/env/why-model.ts	code	Needs approval
 lib/components/new/env/why-model.ts	code	No apps
-lib/components/new/env/why-model.ts	code	Nothing needs a look
+lib/components/new/env/why-model.ts	code	No place needs a look
 lib/components/new/Environments.svelte	text	… healthy
 lib/components/new/Environments.svelte	text	… Wave … …
 lib/components/new/Environments.svelte	text	A rollout deployed to an environment shows up here.
