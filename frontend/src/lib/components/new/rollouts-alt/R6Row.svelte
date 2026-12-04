@@ -33,11 +33,11 @@
 	const mark = $derived(markOf(item));
 </script>
 
-<li class="r" data-r6-row data-key={item.key} data-state={item.state} data-selected={selected ? '' : undefined}>
+<li class="r" data-r6-row data-key={item.key} data-state={item.state} data-selected={selected ? '' : undefined} data-nowhere={where ? undefined : ''}>
 	<a href={item.href} class="in" aria-current={selected ? 'true' : undefined} onclick={click} data-r6-link>
 		<span class="id"><span class="nm" data-col="a">{item.name}</span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
 		<span class="sn" data-col="b"><span class="mk"><WaveMark {mark} /></span><span class="wd" data-state-word>{word}</span>{#if reason}<span class="dt">{reason}</span>{/if}</span>
-		<span class="wh" data-col="c" title={where?.title}>{#if where}<WaveMark mark={where.mark} /><span class="kn"><span class="kl">{where.k} of {where.n} regions</span><span class="ks">{where.k}/{where.n} regions</span></span>{/if}</span>
+		<span class="wh" data-col="c" title={where?.title}>{#if where}<WaveMark mark={where.mark} /><span class="kn"><span class="kl">{where.k} of {where.n} regions deployed</span><span class="ks">{where.k}/{where.n} deployed</span></span>{/if}</span>
 		<span class="ag" data-col="d">{item.age}</span>
 	</a>
 </li>
@@ -71,6 +71,9 @@
 		.sn { grid-column: 4; grid-row: auto; }
 		.wh { grid-column: 5; min-width: 0; overflow: hidden; display: flex; align-items: center; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); }
 		.wh :global(.wm) { margin: 0 0 0 -4px; }
+		/* D4: no where mark = the reason runs into column C, so a failing reason is not clipped beside empty space */
+		.r[data-nowhere] .sn { grid-column: 4 / 6; }
+		.r[data-nowhere] .wh { display: none; }
 		.kn { margin-left: 0; font-variant-numeric: tabular-nums; }
 		.ks { display: none; }
 		.ag { grid-column: 6; grid-row: auto; }
@@ -78,6 +81,7 @@
 	}
 	@media (min-width: 1024px) and (max-width: 1279.98px) {
 		.wh { display: none; }
+		.sn { grid-column: 4 / 6; }
 	}
 	/* tight (< 1536): "2/3 regions" */
 	@media (max-width: 1535.98px) { .kl { display: none; } .ks { display: inline; } }

@@ -48,7 +48,7 @@
 	/* M1: the selection is local state (an arrow press never waits for the URL round trip); the URL follows, and an outside change of ?sel= wins */
 	let sel = $state<string | null>(page.url.searchParams.get('sel'));
 	let urlTimer: ReturnType<typeof setTimeout> | undefined;
-	function write(nextF: FilterQuery, nextSel: string | null) {
+	function write(nextF: FilterQuery, nextSel: string | null, lazy = false) {
 		f = nextF;
 		sel = nextSel;
 		const p = r6Params(page.url.searchParams, nextF);
@@ -58,7 +58,7 @@
 		/* the list follows `f` at once; the URL catches up after a pause in typing (a navigation per keystroke cost ~200 ms on 1,000 rollouts) */
 		clearTimeout(urlTimer);
 		const to = `${page.url.pathname}${written}${page.url.hash}`;
-		urlTimer = setTimeout(() => void goto(to, { replaceState: true, keepFocus: true, noScroll: true }), nextF === f && nextSel !== null ? 0 : 250);
+		urlTimer = setTimeout(() => void goto(to, { replaceState: true, keepFocus: true, noScroll: true }), lazy ? 200 : nextF === f && nextSel !== null ? 0 : 250);
 	}
 	$effect(() => {
 		const cur = page.url.search;
@@ -97,9 +97,21 @@
 		else fList = next;
 		return () => clearTimeout(listTimer);
 	});
-	const M = $derived(r6Filter(B, fList, Infinity, sel));
+	/* the selection is NOT an input of the filter (limit Infinity keeps every row): an arrow press re-derives only `key`, never the 1,000-row list (lag fix) */
+	const M = $derived(r6Filter(B, fList, Infinity, null));
 	const key = $derived(selectedKey(M.rows, sel, B.asks));
-	const cur = $derived(M.rows.find((r) => r.key === key) ?? null);
+	const rowOf = $derived(new Map(M.rows.map((r) => [r.key, r])));
+	/* the highlight (`key`) moves at once; the preview follows on an 80 ms trailing beat, so holding an arrow never rebuilds it per row */
+	let pvKey = $state<string | null>(untrack(() => key));
+	let pvTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		const k = key;
+		if (untrack(() => pvKey) === k) return;
+		clearTimeout(pvTimer);
+		pvTimer = setTimeout(() => (pvKey = k), 80);
+		return () => clearTimeout(pvTimer);
+	});
+	const cur = $derived((pvKey && rowOf.get(pvKey)) || (key ? rowOf.get(key) : null) || null);
 	const filtered = $derived(M.matched !== M.D.total);
 
 	/* column C: the app's lane (the preview's own), built lazily for the rows on screen only, once per app */
@@ -123,7 +135,7 @@
 		mq.addEventListener('change', on);
 		return () => mq.removeEventListener('change', on);
 	});
-	const select = (k: string | null) => write(f, k);
+	const select = (k: string | null) => write(f, k, true);
 	function tap(k: string) { select(k); if (!split) sheet = true; }
 	/* ↑/↓ from the search bar while its panel is closed move the selection too (capture: before the bar would open its panel) */
 	function barkey(e: KeyboardEvent) {
@@ -176,7 +188,7 @@
 	const offsets = $derived(offsetsOf(items, rowH));
 	let listEl = $state<HTMLElement | null>(null);
 	let range = $state({ from: 0, to: 40 });
-	const OVERSCAN = 400;
+	/* D3: overscan = max(1200 px, 2 viewports) each side, in update(); ~two viewports of rows each side (>= 1200 px) so a fling never outruns the DOM; dividers are items in `offsets`, so they cannot break the window math */
 	/* the scroller: the nearest scrolling ancestor (<main> from sm up), else the window (phone) */
 	function scrollerOf(el: HTMLElement): HTMLElement | null {
 		for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if (o === 'auto' || o === 'scroll') return p; }
@@ -192,7 +204,7 @@
 	function update() {
 		if (!listEl) return;
 		const { view, rel } = geometry();
-		const r = virtualRange(offsets, rel, view, OVERSCAN);
+		const r = virtualRange(offsets, rel, view, Math.max(1200, 2 * view));
 		if (r.from !== range.from || r.to !== range.to) range = r;
 	}
 	let raf = 0;
@@ -292,6 +304,8 @@
 	   tracks shrink to fit: nothing overflows the card or pushes the age out (1100 check, 2026-12-04) */
 	@media (min-width: 1024px) and (max-width: 1279.98px) { .rows { grid-template-columns: 0 minmax(0, 1.2fr) 8rem minmax(0, 1fr) 0 2.5rem 0; } }
 	@media (min-width: 1280px) { .rows { grid-template-columns: 0 minmax(10rem, 1.2fr) 10rem minmax(9rem, 1fr) 7rem 2.5rem 0; } }
+	/* D2: the long form "2 of 3 regions deployed" (>= 1536) needs a wider where column than the short "2/3 deployed" */
+	@media (min-width: 1536px) { .rows { grid-template-columns: 0 minmax(10rem, 1.2fr) 10rem minmax(9rem, 1fr) 11rem 2.5rem 0; } }
 	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
 	.qbw :global(.qb) { max-width: none; }
 	.sp-h { grid-column: 1 / -1; padding: 0; }

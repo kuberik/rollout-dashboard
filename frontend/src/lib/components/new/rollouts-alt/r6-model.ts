@@ -184,9 +184,8 @@ export function markOf(i: DirItem): WaveMark {
 	return waveMark([{ state, recovered: i.recovered }]);
 }
 
-/** C (where): the app's places (regions) in the row's tier as ONE state dot + "k of N regions". The dot is the tier's worst / most active place (never a split pie,
- *  Luka 2026-12-04); k = places the newest build has reached (not behind, not unaffected); `title` names every state ("2 of 3 prod regions deployed · 1 checking"). */
-const NODE_SITE: Record<string, MarkSiteState> = { failed: 'failed', stuck: 'stuck', deploying: 'deploying', checking: 'checking', paused: 'paused', held: 'held', behind: 'notreached', newest: 'done', none: 'notaffected' };
+/** C (where): the app's places (regions) in the row's tier as ONE state dot + "k of N regions". The dot is the counted state's (never a split pie,
+ *  Luka 2026-12-04); k = places on the newest build = "deployed"; `title` names every state ("2 of 3 prod regions deployed · 1 checking"). */
 /** worst first: what the dot shows when the places disagree */
 const WORST: string[] = ['failed', 'stuck', 'held', 'paused', 'checking', 'deploying', 'newest', 'behind', 'none'];
 const NOUN_OF: Record<string, string> = { failed: 'failing', stuck: 'stuck', held: 'held', paused: 'paused', checking: 'checking', deploying: 'deploying', newest: 'deployed', behind: 'behind', none: 'not affected' };
@@ -196,11 +195,12 @@ export function placesOf(lane: { byTier: Partial<Record<string, { state: string;
 	if (ns.length < 2) return null; /* one place: B's dot already says it, the cell stays empty so D keeps its x */
 	const counts = new Map<string, number>();
 	for (const n of ns) counts.set(n.state, (counts.get(n.state) ?? 0) + 1);
-	const worst = WORST.find((s) => counts.has(s)) ?? 'newest';
-	const k = ns.filter((n) => n.state !== 'behind' && n.state !== 'none').length;
+	/* D2: ONE counted state = "deployed" (the places on the newest build); the label, the tooltip and the dot all speak it */
+	const k = counts.get('newest') ?? 0;
 	const rest = WORST.filter((s) => counts.has(s) && s !== 'newest').map((s) => `${counts.get(s)} ${NOUN_OF[s]}`);
-	const title = `${counts.get('newest') ?? 0} of ${ns.length} ${tier} regions deployed` + (rest.length ? ' · ' + rest.join(' · ') : '');
-	return { mark: waveMark([{ state: NODE_SITE[worst] ?? 'done' }], tier), k, n: ns.length, title };
+	const title = `${k} of ${ns.length} ${tier} regions deployed` + (rest.length ? ' · ' + rest.join(' · ') : '');
+	/* the dot is the counted state's colour (green), or the hollow not-reached ring when nothing is deployed yet: never another region's state */
+	return { mark: waveMark([{ state: k ? 'done' : 'notreached' }], tier), k, n: ns.length, title };
 }
 
 /** VIRTUAL LIST (Luka 18:20 "load every rollout"): the list is a flat run of items of fixed heights (group dividers 32, rows 44 / 56 on a phone); only the

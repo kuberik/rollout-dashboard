@@ -77,6 +77,25 @@
 	/* one fact once: the strip's raised box already says "Failing", so a failing statement leads with its cause; a hold leads with its rule */
 	const head = $derived(item.state === 'failing' && item.detail ? item.detail : word);
 	const line = $derived(head === word ? causeOf(item) : '');
+
+	/* D1 (no split disc): EnvRow draws a mixed wave as a two-colour pie (WaveMark, shared, not edited here). In THIS strip every wave is ONE
+	   single-colour 6px dot: a mixed wave takes its most urgent kind's colour (CSS below, on WaveMark's data-kinds) and its <title> (added here
+	   from the mark's own label, "Wave 1: 1 deployed, 1 checking") names the split. */
+	let heroEl = $state<HTMLElement | null>(null);
+	$effect(() => {
+		const el = heroEl;
+		if (!el) return;
+		const fix = () => el.querySelectorAll<SVGElement>('svg.wm[data-kinds*=" "]').forEach((m) => {
+			if (m.querySelector(':scope > title')) return;
+			const t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+			t.textContent = m.getAttribute('aria-label') ?? '';
+			m.prepend(t);
+		});
+		fix();
+		const mo = new MutationObserver(fix);
+		mo.observe(el, { childList: true, subtree: true });
+		return () => mo.disconnect();
+	});
 </script>
 
 <Card icon={EyeOutline} title="Preview" padded={false}>
@@ -88,7 +107,7 @@
 			{#if item.place}<span class="pl">{item.place}</span>{/if}
 		</div>
 		{#if lane}
-			<div class="hero" data-r6-strip><PromotionLane {lane} film sites youAreHere {current} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
+			<div class="hero" data-r6-strip bind:this={heroEl}><PromotionLane {lane} film sites youAreHere {current} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
 		{/if}
 		{#if statement}
 			<!-- the banner's grammar at card scale: headline + one chips line, the one action at the right -->
@@ -140,6 +159,15 @@
 	/* M3: the current place raised as in the film rollback frame (EnvRow's film rule is scoped to .env-box--current; restated here so a
 	   pill that does not take that class path still gets it): surface, 1px strong neutral edge, 1px shadow */
 	.hero :global(.env-box--current) { background-color: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent); }
+	/* D1: a mixed wave (data-kinds has two or more kinds) is one dot, never a pie: hide the slices, paint a 6px disc (the colour of the most urgent
+	   kind; later rules win, so the order below is least to most urgent) */
+	.hero :global(svg.wm[data-kinds*=' ']) { --d: var(--k-success-solid); background: radial-gradient(circle at 50% 50%, var(--d) 0 3px, transparent 3.5px); }
+	.hero :global(svg.wm[data-kinds*=' '] > :not(title)) { display: none; }
+	.hero :global(svg.wm[data-kinds~='deploying'][data-kinds*=' ']) { --d: var(--k-active-solid); }
+	.hero :global(svg.wm[data-kinds~='checking'][data-kinds*=' ']) { --d: var(--k-progress-solid); }
+	.hero :global(svg.wm[data-kinds~='rolledBack'][data-kinds*=' ']), .hero :global(svg.wm[data-kinds~='paused'][data-kinds*=' ']), .hero :global(svg.wm[data-kinds~='held'][data-kinds*=' ']) { --d: var(--k-held-solid); }
+	.hero :global(svg.wm[data-kinds~='stuck'][data-kinds*=' ']) { --d: var(--k-warning-solid); }
+	.hero :global(svg.wm[data-kinds~='failed'][data-kinds*=' ']) { --d: var(--k-danger-solid); }
 	.op { gap: 4px; }
 	/* the statement: the film banner at card scale (radius 8, 12 inset); held = the banner's muted amber, failing neutral (red only on the marks) */
 	.sm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-surface-2, var(--k-hover)); }

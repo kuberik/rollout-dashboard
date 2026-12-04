@@ -113,13 +113,13 @@ it('state word is one word; reason only for failing / waiting', () => {
 		if (i.state !== 'failing' && i.state !== 'waiting') expect(reasonOf(i)).toBe('');
 	}
 });
-it('places: ONE dot (the worst place), k of N regions, a title naming every state', () => {
+it('places: ONE dot (the counted state), k of N regions deployed, a title naming every state', () => {
 	const node = (state: string, wave: number | null) => ({ state, card: { wave } });
 	const w = placesOf({ byTier: { prod: [node('newest', 1), node('newest', 1), node('behind', 2), node('none', 3), node('checking', 3), node('newest', 3)] } }, 'prod')!;
 	expect(w.mark.slices).toHaveLength(1);
-	expect(w.mark.slices[0]!.kind).toBe('checking');
+	expect(w.mark.slices[0]!.kind).toBe('done');
 	expect(w.n).toBe(6);
-	expect(w.k).toBe(4);
+	expect(w.k).toBe(3);
 	expect(w.title).toBe('3 of 6 prod regions deployed · 1 checking · 1 behind · 1 not affected');
 	expect(placesOf({ byTier: {} }, 'dev')).toBeNull();
 	expect(placesOf({ byTier: { dev: [node('newest', null)] } }, 'dev')).toBeNull();
