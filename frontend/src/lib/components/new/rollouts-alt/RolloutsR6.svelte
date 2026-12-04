@@ -102,14 +102,14 @@
 	const M = $derived(r6Filter(B, fList, Infinity, null));
 	const key = $derived(selectedKey(M.rows, sel, B.asks));
 	const rowOf = $derived(new Map(M.rows.map((r) => [r.key, r])));
-	/* the highlight (`key`) moves at once; the preview follows on an 80 ms trailing beat, so holding an arrow never rebuilds it per row */
+	/* the highlight (`key`) moves at once; the preview follows on a 30 ms trailing beat (lands ~80 ms after the key with its render), so holding an arrow never rebuilds it per row */
 	let pvKey = $state<string | null>(untrack(() => key));
 	let pvTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
 		const k = key;
 		if (untrack(() => pvKey) === k) return;
 		clearTimeout(pvTimer);
-		pvTimer = setTimeout(() => (pvKey = k), 80);
+		pvTimer = setTimeout(() => (pvKey = k), 30);
 		return () => clearTimeout(pvTimer);
 	});
 	const cur = $derived((pvKey && rowOf.get(pvKey)) || (key ? rowOf.get(key) : null) || null);

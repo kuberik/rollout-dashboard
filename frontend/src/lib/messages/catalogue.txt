@@ -1347,7 +1347,6 @@ lib/components/new/rollouts-alt/r6-model.ts	code	Change by
 lib/components/new/rollouts-alt/r6-model.ts	code	In flight
 lib/components/new/rollouts-alt/r6-model.ts	code	Needs you
 lib/components/new/rollouts-alt/r6-model.ts	code	not affected
-lib/components/new/rollouts-alt/r6-model.ts	code	on an older build
 lib/components/new/rollouts-alt/r6-model.ts	code	on the newest
 lib/components/new/rollouts-alt/R6Preview.svelte	text	Open rollout
 lib/components/new/rollouts-alt/R6Row.svelte	text	… / … on newest

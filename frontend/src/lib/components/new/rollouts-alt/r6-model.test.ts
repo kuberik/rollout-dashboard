@@ -120,7 +120,7 @@ it('places: ONE dot (the counted state), k of N regions on the newest, a title n
 	expect(w.mark.slices[0]!.kind).toBe('done');
 	expect(w.n).toBe(6);
 	expect(w.k).toBe(3);
-	expect(w.title).toBe('3 of 6 prod regions on the newest build · 1 checking · 1 on an older build · 1 not affected');
+	expect(w.title).toBe('3 of 6 prod regions on the newest build · 1 checking · 1 behind · 1 not affected');
 	expect(placesOf({ byTier: {} }, 'dev')).toBeNull();
 	expect(placesOf({ byTier: { dev: [node('newest', null)] } }, 'dev')).toBeNull();
 });

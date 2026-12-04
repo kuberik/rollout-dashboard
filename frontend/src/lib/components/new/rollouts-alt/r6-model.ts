@@ -188,7 +188,7 @@ export function markOf(i: DirItem): WaveMark {
  *  Luka 2026-12-04); k = places on the newest build = "on the newest"; `title` names every state ("2 of 3 prod regions on the newest build · 1 checking"). */
 /** worst first: what the dot shows when the places disagree */
 const WORST: string[] = ['failed', 'stuck', 'held', 'paused', 'checking', 'deploying', 'newest', 'behind', 'none'];
-const NOUN_OF: Record<string, string> = { failed: 'failing', stuck: 'stuck', held: 'held', paused: 'paused', checking: 'checking', deploying: 'deploying', newest: 'on the newest', behind: 'on an older build', none: 'not affected' };
+const NOUN_OF: Record<string, string> = { failed: 'failing', stuck: 'stuck', held: 'held', paused: 'paused', checking: 'checking', deploying: 'deploying', newest: 'on the newest', behind: 'behind', none: 'not affected' };
 export type Where = { mark: WaveMark; k: number; n: number; title: string };
 export function placesOf(lane: { byTier: Partial<Record<string, { state: string; card?: { wave?: number | null } }[]>> } | null, tier: string): Where | null {
 	const ns = lane?.byTier[tier] ?? [];
