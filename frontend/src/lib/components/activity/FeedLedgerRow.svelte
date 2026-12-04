@@ -118,7 +118,7 @@
 	);
 
 	const waveMark = $derived<WaveMarkModel | null>(
-		mark === 'resolved' ? null : { slices: [{ kind: mark, count: 1, share: 1, from: 0, to: 1 }], mixed: false, label: markLabel, yours: false }
+		{ slices: [{ kind: mark === 'resolved' ? 'recovered' : mark, count: 1, share: 1, from: 0, to: 1 }], mixed: false, label: markLabel, yours: false }
 	);
 	const ref = $derived(from && to ? `${from} → ${to}` : (to ?? ''));
 </script>

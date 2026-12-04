@@ -74,7 +74,7 @@
 	const href = (app: string) => `/apps/${encodeURIComponent(app)}`;
 	const label = (t: RefinedApp) => `${t.app}: ${t.word.word}`;
 	const solid = (t: RefinedApp) => toneSolid(t.word.state === 'failed' && t.word.recovered ? 'recovered' : t.word.state);
-	const BADGED = new Set<string>(['held', 'paused', 'approval', 'failed', 'stuck', 'checking']);
+	const BADGED = new Set<string>(['held', 'paused', 'approval', 'failed', 'stuck', 'checking', 'deploying']);
 	/** the first section on the page carries the Service map link (f3's rule) */
 	const first = $derived(P.failing.length ? 'failing' : P.moving.length ? 'moving' : P.held.length ? 'held' : 'rest');
 

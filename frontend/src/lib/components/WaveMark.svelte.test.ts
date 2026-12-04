@@ -51,7 +51,8 @@ describe('WaveMark', () => {
 	it('only checking breathes and only deploying sweeps', () => {
 		expect(draw(['done']).querySelector('.wm-halo, .wm-sweep')).toBeNull();
 		expect(draw(['checking']).querySelector('.wm-halo')).not.toBeNull();
-		expect(draw(['deploying']).querySelector('.wm-sweep')).not.toBeNull();
+		expect(draw(['deploying']).querySelector('.wm-arc')).not.toBeNull(); // a lone deploying place is the 16px badge with a turning arc
+		expect(draw(['done', 'deploying']).querySelector('.wm-sweep')).not.toBeNull();
 		expect(draw(['done', 'deploying']).querySelectorAll('.wm-sweep')).toHaveLength(1);
 	});
 	it('reduced motion is static: animations exist only inside no-preference, transform and opacity only', () => {

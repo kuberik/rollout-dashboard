@@ -26,13 +26,14 @@
 	/* ONE BADGE GRAMMAR, as StatusMark's chips: a 16px tinted disc with a 1px line and a glyph in the hue's ink. Held, paused, rolled back, stuck and
 	   checking share the 1px weight; failed is the one solid disc with a white mark. Glyphs are drawn in a 24-unit box scaled into the badge. */
 	type Badge = { tint: string; line: string; fg: string; glyph: string; box: number; sw: number; solid?: boolean };
-	const PAUSE = 'M9 5.5v13M15 5.5v13', UNDO = 'M3 9h13a5 5 0 0 1 0 10H7M3 9l4-4M3 9l4 4', BANG = 'M12 6v7M12 18h.01', CLOCK = 'M12 7v5l3 2';
+	const PAUSE = 'M9 5.5v13M15 5.5v13', UNDO = 'M3 9h13a5 5 0 0 1 0 10H7M3 9l4-4M3 9l4 4', BANG = 'M12 6v7M12 18h.01', CLOCK = 'M12 7v5l3 2', ARC = 'M12 4a8 8 0 1 1-8 8';
 	const BADGES: Partial<Record<string, Badge>> = {
 		held: { tint: 'var(--k-held-tint)', line: 'var(--k-held-line)', fg: 'var(--k-held-fg)', glyph: PAUSE, box: 12, sw: 3 },
 		paused: { tint: 'var(--k-held-tint)', line: 'var(--k-held-line)', fg: 'var(--k-held-fg)', glyph: PAUSE, box: 12, sw: 3 },
 		rolledBack: { tint: 'var(--k-held-tint)', line: 'var(--k-held-line)', fg: 'var(--k-held-fg)', glyph: UNDO, box: 11, sw: 2.6 },
 		stuck: { tint: 'var(--k-warning-tint)', line: 'var(--k-warning-line)', fg: 'var(--k-warning-fg)', glyph: BANG, box: 10, sw: 3 },
 		checking: { tint: 'var(--k-progress-tint)', line: 'var(--k-progress-solid)', fg: 'var(--k-progress-fg)', glyph: CLOCK, box: 10, sw: 3 },
+		deploying: { tint: 'var(--k-active-tint)', line: 'var(--k-active-solid)', fg: 'var(--k-active-fg)', glyph: ARC, box: 10, sw: 3 },
 		failed: { tint: 'var(--k-danger-solid)', line: 'var(--k-danger-solid)', fg: '#fff', glyph: BANG, box: 10, sw: 3, solid: true }
 	};
 	const badgeOf = (kind: string): Badge | undefined => (single ? BADGES[kind] : undefined);
@@ -55,7 +56,7 @@
 				<!-- BADGE (single-slice marks): the product's StatusMark chip drawn as one 16px SVG, so a strip, an Apps row, Activity and /rollouts say held, paused, rolled back, stuck, checking and failed in ONE shape each: held/paused = pause bars, rolled back = undo arrow, stuck = "!", checking = clock, failed = the solid disc with "!". At 390 the strip drops its state words, so shape (not hue) has to carry it. The viewer's approval swaps the line for the held ring. A mixed wave keeps its pie. -->
 				{#if s.kind === 'checking'}<circle class="wm-halo" cx="8" cy="8" r="8" fill={TONE.checking.solid} />{/if}
 				<circle data-paused={s.kind === 'paused' ? '' : undefined} data-held={s.kind === 'held' ? '' : undefined} data-rolled-back={s.kind === 'rolledBack' ? '' : undefined} data-badge={s.kind} cx="8" cy="8" r={mark.yours && s.kind === 'held' ? 7.25 : 7.5} fill={b.tint} stroke={mark.yours && s.kind === 'held' ? (TONE['approval-yours'].ring ?? b.line) : b.line} stroke-width={mark.yours && s.kind === 'held' ? 1.5 : 1} />
-				<path d={b.glyph} transform="translate({8 - 12 * sc} {8 - 12 * sc}) scale({sc})" fill="none" stroke={b.fg} stroke-width={b.sw} stroke-linecap="round" stroke-linejoin="round" />
+<g class={s.kind === 'deploying' ? 'wm-arc' : undefined}>				<path d={b.glyph} transform="translate({8 - 12 * sc} {8 - 12 * sc}) scale({sc})" fill="none" stroke={b.fg} stroke-width={b.sw} stroke-linecap="round" stroke-linejoin="round" /></g>
 			{:else if s.kind === 'paused' || s.kind === 'rolledBack'}
 				<path d={slicePath(s.from, s.to, R)} fill={TONE.held.solid} />
 			{:else if s.kind === 'notreached' || s.kind === 'notaffected'}
@@ -92,6 +93,7 @@
 		.wm-halo {
 			animation: wm-breathe 1.6s ease-in-out infinite;
 		}
+		.wm-arc { transform-origin: 8px 8px; animation: wm-sweep 1.2s linear infinite; }
 		.wm-sweep {
 			animation: wm-sweep 2.4s linear infinite;
 		}

@@ -61,7 +61,7 @@
 
 	/** the word's mark, in the state's solid (a recovered failure is the hollow ring: it was a failure, it is not one now) */
 	const markSolid = $derived(toneSolid(word.state === 'failed' && word.recovered ? 'recovered' : word.state));
-	const BADGED = new Set<string>(['held', 'paused', 'approval', 'failed', 'stuck', 'checking']);
+	const BADGED = new Set<string>(['held', 'paused', 'approval', 'failed', 'stuck', 'checking', 'deploying']);
 	const markHollow = $derived(word.state === 'failed' && !!word.recovered);
 	const label = $derived(`${app}: ${word.word}`);
 </script>
