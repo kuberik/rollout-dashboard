@@ -4,7 +4,8 @@ import { render, fireEvent } from '@testing-library/svelte';
 /* ?opt=film&build=b resolves a build's change page from the identity /changes prints; the unit fixture names one PR build */
 vi.mock('../data', async (orig) => ({
 	...(await orig<typeof import('../data')>()),
-	buildIdentity: (b: string | null | undefined) => (b === '4.46.0' ? { pr: 112, title: 'Add Apple Pay to checkout', author: 'Mark Collins', href: 'https://github.com/acme/shop/pull/112', repo: 'shop' } : null)
+	buildIdentity: (b: string | null | undefined) => (b === '4.46.0' || b === '4.44.0' ? { pr: 112, title: 'Add Apple Pay to checkout', author: 'Mark Collins', href: 'https://github.com/acme/shop/pull/112', repo: 'shop' } : null),
+	rangeOfBuild: (_h: string, b: string) => (b === '4.46.0' ? { commits: Array.from({ length: 7 }, (_, i) => ({ sha: `abc123${i}`, title: `Commit ${i}`, author: 'Mark Collins' })) } : null)
 }));
 const { default: AppBuilds } = await import('./AppBuilds.svelte');
 
@@ -89,5 +90,82 @@ describe('AppBuilds build details, option b (navigate)', () => {
 		expect(row).not.toBeNull();
 		await fireEvent.click(row);
 		expect(container.querySelector('[data-build-pop]')?.getAttribute('data-build-pop')).toBe('4.45.0');
+	});
+});
+
+const foldProps = (buildOpen: 'a' | 'b' = 'a') => {
+	const p = props(buildOpen);
+	/* four builds no place runs between the newest and the last: foldLedger folds them into one row */
+	const mid = ['4.44.0', '4.43.0', '4.42.0', '4.41.0'].map((b, i) => stop(b, i + 1, `Change ${b}`, i === 0 ? 112 : null));
+	return { ...p, stops: [p.stops[0], ...mid, stop('4.40.0', 5, 'Old', null)] };
+};
+
+describe('AppBuilds popover content', () => {
+	it('has no places list (the ledger draws them under the row); commits render, five then "+N more"', async () => {
+		const { container } = render(AppBuilds, { props: props('a') as never });
+		await fireEvent.click(container.querySelectorAll('button.stop')[0]);
+		const pop = container.querySelector('[data-build-pop]')!;
+		expect(pop.querySelector('[data-build-pop-places]')).toBeNull();
+		expect(pop.querySelector('.bp-places')).toBeNull();
+		expect(pop.querySelectorAll('[data-commit-row]').length).toBe(5);
+		expect(pop.querySelector('[data-build-pop-more]')?.textContent).toBe('+2 more');
+	});
+	it('a build whose range is unknown shows no commits block', async () => {
+		const { container } = render(AppBuilds, { props: props('a') as never });
+		await fireEvent.click(container.querySelectorAll('button.stop')[1]);
+		expect(container.querySelector('[data-build-pop-commits]')).toBeNull();
+	});
+});
+
+describe('AppBuilds fold, film', () => {
+	it('opens a popover listing the folded builds and adds nothing to the card flow', async () => {
+		const { container } = render(AppBuilds, { props: foldProps('a') as never });
+		const fold = container.querySelector<HTMLButtonElement>('.fold-row')!;
+		expect(fold.textContent).toContain('4 builds not running anywhere');
+		const before = flow(container);
+		await fireEvent.click(fold);
+		const pop = container.querySelector('[data-build-pop="fold"]')!;
+		expect(pop).not.toBeNull();
+		expect(pop.querySelectorAll('[data-fold-row]').length).toBe(4);
+		expect(flow(container)).toBe(before);
+		expect(fold.getAttribute('aria-haspopup')).toBe('dialog');
+		expect(fold.getAttribute('aria-expanded')).toBe('true');
+		/* a build with a PR links to its change page, one without is plain */
+		expect(pop.querySelector('a[data-fold-row]')?.getAttribute('href')).toMatch(/pull\/112$/);
+		expect(pop.querySelectorAll('a[data-fold-row]').length).toBe(1);
+		await fireEvent.keyDown(document, { key: 'Escape' });
+		expect(container.querySelector('[data-build-pop]')).toBeNull();
+		expect(document.activeElement).toBe(fold);
+	});
+});
+
+/* the sheet leaves with its fly-out transition; closed state = the row no longer reports expanded */
+const popKeyClosed = () => document.body.querySelector('button.stop[aria-expanded="true"]') === null;
+
+describe('AppBuilds phone sheet', () => {
+	it('below 640px the popover is a bottom sheet in the product shell: scrim and close button close it, focus returns to the row', async () => {
+		const prev = window.innerWidth;
+		const prevMq = window.matchMedia;
+		/* jsdom has no Web Animations: the sheet's fly/fade transitions need a stub */
+		(Element.prototype as never as { animate: unknown }).animate = () => ({ onfinish: null, cancel() {}, finished: Promise.resolve() });
+		window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as never;
+		Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+		try {
+			const { container } = render(AppBuilds, { props: props('a') as never });
+			const row = container.querySelectorAll<HTMLButtonElement>('button.stop')[0];
+			await fireEvent.click(row);
+			const sheet = document.body.querySelector<HTMLElement>('[data-build-sheet]')!;
+			expect(sheet).not.toBeNull();
+			expect(sheet.getAttribute('aria-modal')).toBe('true');
+			expect(sheet.className).toMatch(/inset-x-2 bottom-2/);
+			expect(sheet.className).toMatch(/bg-overlay/);
+			expect(document.body.querySelector('[data-build-pop-scrim]')).not.toBeNull();
+			await fireEvent.click(document.body.querySelector('[data-build-pop-scrim]')!);
+			expect(popKeyClosed()).toBe(true);
+			expect(document.activeElement).toBe(row);
+		} finally {
+			Object.defineProperty(window, 'innerWidth', { value: prev, configurable: true });
+			window.matchMedia = prevMq;
+		}
 	});
 });

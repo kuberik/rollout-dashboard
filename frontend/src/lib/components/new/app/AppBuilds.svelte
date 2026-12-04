@@ -24,11 +24,9 @@
 	import Card from '$lib/components/Card.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { CodeOutline, ChevronDownOutline, ChevronRightOutline, PlaySolid, MapPinAltOutline } from 'flowbite-svelte-icons';
-	import { avatarSrc, noReleasesAt, buildIdentity, type PlaceHold, type TRow, type HomeState } from '../data';
+	import { avatarSrc, noReleasesAt, buildIdentity, rangeOfBuild, type PlaceHold, type TRow, type HomeState } from '../data';
 	import { changePath } from '$lib/pr-ref';
-	import { envTheme, tabEnv } from '../rollout-view';
-	import { ledgerPlace } from './ledger-word';
-	import BuildPopover, { type BuildPlace } from './BuildPopover.svelte';
+	import BuildPopover, { type FoldedBuild, type BuildCommit, type PrRef } from './BuildPopover.svelte';
 	import { hueInk } from '$lib/view-models/state-tone';
 	import { failedPartsOfHrefs } from '../change/detail-model';
 	import { foldLedger, stopWord, stopShort, placeNote, ledgerWait, type Stop } from './app-model';
@@ -67,14 +65,25 @@
 		return null;
 	};
 	const changeHrefs = $derived(new Map(film ? stops.map((s) => [s.key, changeHrefOf(s)] as const) : []));
-	/** the places that run a build, drawn as the ledger draws them (ledger-word.ts: the one mark + word the row and the strip print) */
-	const popPlaces = (s: Stop): BuildPlace[] =>
-		s.places.map((p) => {
-			const v = view(p);
-			const lp = ledgerPlace(v.row, p, v.pinned, ledgerWait(p, places, occupied));
-			const env = tabEnv(v.row);
-			return { href: v.row.href, label: env === 'production' ? 'prod' : env, theme: envTheme(v.row.tier), mark: lp.mark, recovered: lp.recovered, word: lp.word };
-		});
+	/** the commits in a build (the History tab's range, data.ts rangeOfBuild): read at a place that runs it, else at any place of the app */
+	const commitsOf = (s: Stop): BuildCommit[] => {
+		for (const p of [...s.places, ...places]) {
+			const r = rangeOfBuild(p.href, s.build);
+			if (r?.commits?.length) return r.commits;
+		}
+		return [];
+	};
+	/** the build's PR as `owner/repo#n`, to read its checks */
+	const prRefOf = (s: Stop): PrRef | null => {
+		if (!film || !s.pr) return null;
+		for (const p of places) {
+			const idn = buildIdentity(s.build, p.href);
+			const owner = idn?.href ? /github\.com\/([^/]+)\//.exec(idn.href)?.[1] ?? null : null;
+			if (idn?.pr && owner) return { owner, repo: idn.repo, number: idn.pr };
+		}
+		return null;
+	};
+	const foldedOf = (stops: Stop[]): FoldedBuild[] => stops.map((s) => ({ build: s.build, title: s.title, pr: s.pr, age: s.ageLabel.replace(/^built /, ''), href: changeHrefs.get(s.key) ?? null }));
 	const failedWords = $derived(failedPartsOfHrefs(places.filter((p) => p.state === 'failed').map((p) => p.href)));
 </script>
 
@@ -85,7 +94,7 @@
 		<ul class="ledger relative" class:film data-ledger>
 			{#each items as it (it.kind === 'fold' ? `fold:${it.key}` : it.stop.key)}
 				{#if it.kind === 'fold'}
-					<li class="fold"><button type="button" class="fold-row t-meta tap-zone w-full text-left" onclick={() => (openFolds = flipIn(openFolds, it.key))} aria-expanded="false"><span class="fold-dash" aria-hidden="true"></span><span class="min-w-0 truncate text-fg-subtle">{it.stops.length} builds not running anywhere</span><span class="t-code-sm text-fg-disabled max-sm:hidden">{it.stops[0].build} – {it.stops[it.stops.length - 1].build}</span><span class="fold-slot" aria-hidden="true"></span></button></li>
+					<li class="fold">{#if film}<button type="button" class="fold-row t-meta tap-zone w-full text-left" aria-haspopup="dialog" aria-expanded={popKey === `fold:${it.key}`} aria-controls="build-pop-fold-{it.key}" bind:this={anchors[`fold:${it.key}`]} onclick={() => (popKey = popKey === `fold:${it.key}` ? null : `fold:${it.key}`)}><span class="fold-dash" aria-hidden="true"></span><span class="min-w-0 truncate text-fg-subtle">{it.stops.length} builds not running anywhere</span><span class="t-code-sm text-fg-disabled max-sm:hidden">{it.stops[0].build} – {it.stops[it.stops.length - 1].build}</span><span class="fold-slot" aria-hidden="true"></span></button><BuildPopover open={popKey === `fold:${it.key}`} onclose={() => { if (popKey === `fold:${it.key}`) popKey = null; }} anchor={anchors[`fold:${it.key}`]} id="build-pop-fold-{it.key}" build="" title={null} pr={null} author={null} age="" lag="" folded={foldedOf(it.stops)} />{:else}<button type="button" class="fold-row t-meta tap-zone w-full text-left" onclick={() => (openFolds = flipIn(openFolds, it.key))} aria-expanded="false"><span class="fold-dash" aria-hidden="true"></span><span class="min-w-0 truncate text-fg-subtle">{it.stops.length} builds not running anywhere</span><span class="t-code-sm text-fg-disabled max-sm:hidden">{it.stops[0].build} – {it.stops[it.stops.length - 1].build}</span><span class="fold-slot" aria-hidden="true"></span></button>{/if}</li>
 				{:else}
 					{@const s = it.stop}
 					{@const open = openStops.has(s.key)}
@@ -111,7 +120,7 @@
 									{#if s.title && !(film && settled)}<span class="s-ttl t-body"><span class="min-w-0" title={s.title}>{#if s.pr}#{s.pr}{' '}{/if}{s.title}</span>{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 									<ChevronDownOutline class="s-cv h-4 w-4" aria-hidden="true" />
 								</button>
-								<BuildPopover open={popKey === s.key} onclose={() => { if (popKey === s.key) popKey = null; }} anchor={anchors[s.key]} id="build-pop-{s.key}" build={s.build} title={s.title} pr={s.pr} author={s.author} age={s.ageLabel} lag={noReleases ? '' : stopWord(s)} places={popPlaces(s)} deploy={s.deployTo[0] ? { place: s.deployTo[0].place, run: () => onDeploy(s.deployTo[0], s.build) } : null} changeHref={changeHrefs.get(s.key) ?? null} />
+								<BuildPopover open={popKey === s.key} onclose={() => { if (popKey === s.key) popKey = null; }} anchor={anchors[s.key]} id="build-pop-{s.key}" build={s.build} title={s.title} pr={s.pr} author={s.author} age={s.ageLabel} lag={noReleases ? '' : stopWord(s)} commits={popKey === s.key ? commitsOf(s) : []} prRef={popKey === s.key ? prRefOf(s) : null} deploy={s.deployTo[0] ? { place: s.deployTo[0].place, run: () => onDeploy(s.deployTo[0], s.build) } : null} changeHref={changeHrefs.get(s.key) ?? null} />
 							{/if}
 						{:else}
 							<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:ok={settled && !film} class:custom={s.custom} aria-expanded={open} aria-label="{s.build}{noReleases ? '' : `, ${stopWord(s)}`}{s.title ? `, ${s.title}` : ''}" onclick={() => (openStops = flipIn(openStops, s.key))}>
