@@ -8,6 +8,7 @@
  */
 import { ago, avatarSrc, isViewer, personName, rollouts, noReleasesApp, type HomeState } from './data';
 import { inScope } from './derivation-scope';
+import { viewerLogin } from '$lib/components/home/sketch/home-data';
 import { classifyChanges, type PChange } from './changes-page';
 import { beadRank } from '$lib/view-models/severity';
 import { plumbOf, placeWordOf, withinDay, STOPS, type PlumbRow, type PlumbLanded, type PlumbChip } from './changes-plumb';
@@ -27,7 +28,7 @@ const SEV = (s: string) => beadRank(s);
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
 const whoOf = (login: string | null | undefined): Who => {
 	const mine = isViewer(login);
-	const person = personName(login);
+	const person = personName(login) ?? (mine ? login ?? null : null);
 	return { author: mine ? 'me' : person ?? '', mine, person, src: person ? avatarSrc(login) ?? null : null };
 };
 
@@ -70,10 +71,11 @@ export function allChanges(hs: HomeState, keep: AuthorKeep = () => true, o: { pi
 	return inScope(() => {
 		const mine = plumbOf(hs);
 		const whoByKey = new Map(classifyChanges(hs).mineP.map((p) => [p.c.key, whoOf(p.c.who)]));
-		const own = (k: string): Who => whoByKey.get(k) ?? { author: 'me', mine: true, person: null, src: null };
+		/* the viewer's own rows carry the viewer's name and avatar too (the merged page marks them with it) */
+		const own = (k: string): Who => { const w = whoByKey.get(k); return w?.person ? w : { ...whoOf(viewerLogin()), author: 'me', mine: true }; };
 		const all: ScopeRow[] = [...mine.stops.flatMap((s) => s.rows).map((r) => ({ ...r, ...own(r.key) })), ...teamRows(hs)].filter((r) => keep(r));
 		const pin = (a: { mine: boolean }, b: { mine: boolean }) => (o.pinMine ? Number(b.mine) - Number(a.mine) : 0);
-		const stops = STOPS.map((col) => ({ col, rows: all.filter((r) => r.col === col).sort((a, b) => Number(a.rest) - Number(b.rest) || pin(a, b) || SEV(a.state) - SEV(b.state) || a.since - b.since) }));
+		const stops = STOPS.map((col) => ({ col, rows: all.filter((r) => r.col === col).sort((a, b) => pin(a, b) || Number(a.rest) - Number(b.rest) || SEV(a.state) - SEV(b.state) || a.since - b.since) }));
 		const landed: ScopeLanded[] = [...mine.landed.map((l) => ({ ...l, ...own(l.key) })), ...teamLanded(hs)].filter((l) => keep(l)).sort((a, b) => pin(a, b) || b.at - a.at);
 		return { stops, total: all.length, landed, chips: chipsOf(all), people: new Set(all.filter((r) => !r.mine && r.person).map((r) => r.person)).size };
 	});
