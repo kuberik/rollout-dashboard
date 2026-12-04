@@ -63,7 +63,7 @@
 						<span class="br-bar-fill" style:width="{fill(c) * 100}%" style:background={breach(c) ? MARK[c.state] : 'var(--k-fg-subtle)'}></span>
 						<span class="br-bar-tick" style:left="{TICK * 100}%"></span>
 					</span>
-					<span class="br-fig"><span class="br-strong">{c.figure.value}</span><span class="br-w"> · budget {c.figure.limit}</span></span>
+					<span class="br-fig"><span class="br-strong">{c.figure.value}</span><span class="br-w">&nbsp;· budget {c.figure.limit}</span></span>
 				</span>
 			{:else if c.message}
 				<span class="br-msg">{c.message}</span>
