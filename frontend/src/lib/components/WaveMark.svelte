@@ -70,6 +70,8 @@
 			{:else if s.kind === 'recovered'}
 				<!-- RECOVERED: the failed disc with its fill taken out: a 1.5px danger ring (outer edge at R, so it fills exactly the disc's box), clipped to the slice -->
 				<circle cx="8" cy="8" r={single ? 7.25 : R - 0.75} fill="none" stroke={TONE.recovered.solid} stroke-width="1.5" clip-path={single ? undefined : `url(#${id}-c${i})`} />
+				<!-- the single ring keeps StatusMark's "!" in danger ink (it WAS a failure), so Activity and Newer builds draw one recovered mark -->
+				{#if single}<path d={BANG} data-bang transform="translate(3 3) scale(0.4167)" fill="none" stroke={TONE.recovered.solid} stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />{/if}
 			{:else}
 				<path d={slicePath(s.from, s.to, R)} fill={TONE[s.kind].solid} />
 			{/if}
