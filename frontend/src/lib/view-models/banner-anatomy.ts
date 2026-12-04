@@ -57,6 +57,8 @@ export interface BannerFact {
 	values: FactValue[];
 	/** the "+1" of a mixed hold: drawn as a quiet count chip whose label names the other kinds */
 	more?: boolean;
+	/** drawn at desktop only: below 640 the token would wrap onto a row of its own (AD r2 D8, refused "1h") */
+	phoneOff?: boolean;
 }
 
 export interface BannerAnatomy {
@@ -214,7 +216,7 @@ const text = (s?: string | null, mono = false): FactValue | null => (has(s) ? { 
 /** the check's evidence beside its name: the figure ("Measured 4.2% / 1%"), else a short outcome ("Result 1 test failed"); a long message stays behind Details */
 const RESULT_MAX = 32;
 function measuredFact(i: BannerInput): BannerFact | null {
-	if (has(i.measured)) return fact('Measured', text(i.measured.trim()));
+	if (has(i.measured)) return fact('Measured', text(i.measured.trim().replace(/^(\S+) (.+?) \/ (\S+) \2$/, '$1 / $3 $2')));
 	const r = i.result?.trim();
 	return r && r.length <= RESULT_MAX && !/\n/.test(r) ? fact('Result', text(r)) : null;
 }
@@ -241,7 +243,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	push(facts, fact('App', chip(i.app)));
 	switch (i.kind) {
 		case 'held-dependency':
-			push(facts, typeof i.count === 'number' ? fact('Held', text(`${i.count} rollout${i.count === 1 ? '' : 's'}`)) : null);
+			push(facts, typeof i.count === 'number' && typeof i.frees !== 'number' ? fact('Held', text(`${i.count} rollout${i.count === 1 ? '' : 's'}`)) : null);
 			push(facts, i.cause ? { label: typeof i.frees === 'number' ? 'Unblocks the most' : 'Depends on', values: [{ as: 'chip', text: i.cause }, ...(has(i.needs) ? [{ as: 'text', text: i.needs, mono: true } as FactValue] : []), ...(typeof i.frees === 'number' ? [{ as: 'text', text: `frees ${i.frees}` } as FactValue] : [])] } : null);
 			push(facts, W());
 			push(facts, age('For'));
@@ -276,7 +278,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			push(facts, fact('Field', text(i.subject, true)));
 			push(facts, fact('Version', chip(i.version, true)));
 			push(facts, W());
-			push(facts, age('Since'));
+			{ const a = age('Since'); push(facts, a ? { ...a, phoneOff: true } : null); }
 			break;
 		case 'deploy-failed':
 			push(facts, fact('Version', chip(i.version, true)));
@@ -338,7 +340,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			break;
 	}
 	/* a mixed hold led by another kind still says when its window opens: that is the one clock the reader can wait on */
-	if (i.kind !== 'held-window' && (i.also ?? []).includes('window') && has(i.opens)) push(facts, fact('Window opens', text(`window ${i.opens}`)));
+	/* (a mixed hold's window countdown was drawn here; AD r2 D8: a visible token belongs to the lead kind, the +1 hold's clock opens under Details) */
 	/* no word twice: a plain-text fact that repeats a title word ("1 test failed" under "Health check failed") goes; names never count */
 	const tw = new Set(words(TITLE[i.kind]));
 	const kept = facts.filter((f) => f.values.some((v) => v.as !== 'text') || !words(f.values.map(valueText).join(' ')).some((w) => tw.has(w)));

@@ -436,6 +436,8 @@
 		if (waitsOnApproval && !all.some((h) => h.kind === 'approval')) all.unshift({ kind: 'approval', tiers: w.tiers, place: w.place, age: stateRow ? ago(waitClock(stateRow, scenario)) : null });
 		return all.length ? heldAnatomy(all, { where: false }) : undefined; /* the app page draws its places: no Where */
 	});
+	/* banner v2 (AD r2 D7): Details adds only new facts; one check is already the facts row (its name and result), so no Details */
+	const failDetailsNew = $derived(!!failEv && !(failAnatomy && page.url.searchParams.get('banner') === 'v2' && failEv.pool.length <= 1));
 	/* banner v2: the failure statement (the page names the app: no App fact) */
 	const failAnatomy = $derived(failRow ? bannerAnatomy({ kind: failRow.failure?.recovered ? 'check-failed' : failingNowAt(failRow.href) ? 'check-failing' : failRow.failure?.check ? 'check-failed' : 'deploy-failed', check: failRow.failure?.check ?? null, measured: failRow.failure?.recovered ? null : measuredOf(failRow.failure?.observations?.[0]), result: failRow.failure?.recovered ? null : (failRow.failure?.message?.split(/;\s/)[0] ?? null), version: failRow.version, age: failRow.failure?.since ? formatTimeAgoCompact(failRow.failure.since, $now) : null }) : undefined);
 	/** the wait / held statement above the ledger is showing (it names the hold) */
@@ -493,7 +495,7 @@
 			{#if failRow}
 				<div data-ad-statement>
 					{#snippet failDetails()}{#if failEv}<FailureDetails pool={failEv.pool} />{/if}{/snippet}
-					<StatementBanner anatomy={failAnatomy} severity="failed" title={film ? `Deployment failed in ${rowPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={failEv ? failEv.check : failCheck ?? undefined} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failEv ? 'Details' : undefined} footnoteBody={failEv ? failDetails : undefined}
+					<StatementBanner anatomy={failAnatomy} severity="failed" title={film ? `Deployment failed in ${rowPlaceName(failRow)}` : 'Deployment failed'} recovered={!!failRow.failure?.recovered} check={failEv ? failEv.check : failCheck ?? undefined} observations={failEv ? failEv.observations : failRow.failure?.observations} message={failEv?.message} footnoteLabel={failDetailsNew ? 'Details' : undefined} footnoteBody={failDetailsNew ? failDetails : undefined}
 						primary={failActs.primary} secondary={failActs.secondary} />
 				</div>
 			{/if}

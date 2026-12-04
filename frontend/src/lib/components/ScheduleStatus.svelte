@@ -646,7 +646,7 @@
 		message={story?.blocked
 			? shapedConsequence(story)
 			: nextChange
-				? `Reopens in ${formatTimeUntil(nextChange)} — ${formatAbsoluteReopen(nextChange)}.`
+				? v2On ? `Opens ${formatAbsoluteReopen(nextChange)}.` /* v2: the countdown is the facts row's; Details adds only the clock time */ : `Reopens in ${formatTimeUntil(nextChange)} — ${formatAbsoluteReopen(nextChange)}.`
 				: 'Nothing promotes itself while this schedule is closed.'}
 		footnote={story?.blocked ? story.resolution : 'A deploy you start by hand still applies immediately.'}
 		icon={story?.blocked ? iconForStory(story) : CalendarWeekSolid}
@@ -660,7 +660,7 @@
 				<!-- (2026-09-03, vocabulary pass) Was `N schedule(s)` — the
 				     generic obstacle noun is `rule` everywhere; see the
 				     compact-form note above. -->
-				{blockingSchedules.length} rule{blockingSchedules.length > 1 ? 's' : ''}
+				{v2On ? `Show rule${blockingSchedules.length > 1 ? 's' : ''}` : `${blockingSchedules.length} rule${blockingSchedules.length > 1 ? 's' : ''}`}
 			</button>
 			{/if}
 		{/snippet}

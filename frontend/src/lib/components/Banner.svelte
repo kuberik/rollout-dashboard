@@ -167,9 +167,10 @@
 	const TIER_ENV: Record<string, string> = { prod: 'production' };
 	const envThemeOf = (tier: string) => getRolloutEnvironmentTheme(null, TIER_ENV[tier] ?? tier);
 	/* v2: a kind that is a failure is drawn critical whatever the caller's legacy severity (the health block was an amber "Held" beside a strip that says Failing) */
-	const severity = $derived(anat?.tone === 'critical' ? 'critical' : (shown.severity ?? anat?.tone ?? 'info'));
+	/* v2: the kind decides the face (AD r2 D3: a warning check was drawn with the critical face because its caller said "failed") */
+	const severity = $derived(anat ? anat.tone : (shown.severity ?? 'info'));
 	const sev = $derived(SEV[severity]);
-	const disc = $derived(SEV[shown.markTone ?? severity].disc);
+	const disc = $derived(SEV[anat ? severity : (shown.markTone ?? severity)].disc);
 	const Icon = $derived(anat ? GLYPH[anat.glyph] : (shown.icon ?? SEV[shown.markTone ?? severity].icon));
 	const role = $derived(shown.role ?? (severity === 'critical' ? 'alert' : 'status'));
 	const rows = $derived(shown.rows ?? []);
@@ -179,7 +180,7 @@
 	const lineParts = $derived((shown.line ?? '').split('`').map((text, i) => ({ text, code: i % 2 === 1 })).filter((p) => p.text));
 	const hasDetails = $derived(rows.length > 0 || !!detailsBody || (!!anat && (!!shown.line || !!shown.body)));
 	const hasTag = $derived(rows.some((r) => r.tag));
-	const plain = (a?: Act): Act | undefined => a; // icons only where one genuinely fits: the caller decides (Roll back, Approve, Retry, Copy); links keep their trailing chevron
+	const plain = (a?: Act): Act | undefined => (a && v2 && a.after ? { ...a, after: false } : a); /* v2 (AD r2 D9): the primary is always last */ // icons only where one genuinely fits: the caller decides (Roll back, Approve, Retry, Copy); links keep their trailing chevron
 	const primary0 = $derived(plain(shown.primary));
 	const secondary0 = $derived((shown.secondary === undefined ? [] : Array.isArray(shown.secondary) ? shown.secondary : [shown.secondary]).map((a) => plain(a)!));
 	const more0 = $derived((shown.more ?? []).map((a) => plain(a)!));
@@ -222,7 +223,7 @@
 				<section class="bn rounded-md border text-fg {sev.face}" class:bn--acts={hasActions} class:bn--more={more.length > 0} class:is-open={detailsOpen} class:bn--v2={v2} {role} data-banner data-severity={severity} data-banner-kind={anat?.kind}>
 					<div class="bn-st">
 					<span class="bn-icon relative inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full {disc}" aria-hidden="true" data-banner-mark>
-						{#if shown.pulse}<span class="bn-halo absolute inset-0 rounded-full opacity-30 {disc}"></span>{/if}
+						{#if shown.pulse && !v2}<span class="bn-halo absolute inset-0 rounded-full opacity-30 {disc}"></span>{/if}
 						<Icon class="relative h-3 w-3" />
 					</span>
 						<div class="bn-txt min-w-0">
@@ -232,14 +233,14 @@
 						{#if facts.length > 0}
 							<dl class="bn-facts" data-banner-facts>
 								{#each facts as f (f.label)}
-									<div class="bn-fact" class:bn-fact--phone-off={f.label === 'Check' && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24)} title={f.more ? f.label : undefined}>
+									<div class="bn-fact" class:bn-fact--phone-off={f.phoneOff || (f.label === 'Check' && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24))} title={f.more ? f.label : undefined}>
 										<dt class="sr-only">{f.label}</dt>
 										<dd class="bn-fv" class:bn-fv--wrap={f.values.some((v) => v.as === 'people') || f.values.filter((v) => v.as === 'env').length > 1}>
 											{#each f.values as v, vi (vi)}
 												{#if v.as === 'env'}<Chip role="env" theme={envThemeOf(v.tier)} label={v.label ?? v.tier} wide />
 												{:else if f.more && v.as === 'chip'}<span class="bn-fchip bn-fval bn-more text-fg-muted">{v.text}</span>
 												{:else if v.as === 'chip' && v.mono && !v.plain}<span class="bn-fchip bn-fval bn-mono text-fg">{v.text}</span>
-												{:else if v.as === 'chip'}<span class="bn-fval bn-name text-fg" class:bn-mono={v.mono}>{v.text}</span>
+												{:else if v.as === 'chip'}<span class="bn-fval bn-name text-fg" class:bn-mono={v.mono || f.label === 'Check'}>{v.text}</span>
 												{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old bn-fval bn-mono" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip bn-fval bn-mono text-fg">{v.to}</span>
 												{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fval bn-name text-fg">{n}</span>{/each}
 												{:else if v.text === '→'}<ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="then" />
@@ -623,8 +624,9 @@
 		.bn {
 			position: relative;
 		}
-		.bn--more .bn-head {
-			padding-right: 44px;
+		.bn--more .bn-head,
+		.bn:has(:global(.ar-more)) .bn-head {
+			padding-right: 52px; /* the ⋯ 52px hit box (inset -10) never overlaps Details' own 44px box (AD r2 D1) */
 		}
 		.bn .bn-acts :global(.ar .ar-more) {
 			position: absolute;
@@ -824,6 +826,9 @@
 		}
 	}
 	@container (min-width: 640px) {
+		.bn--v2 .bn-panel {
+			padding-left: 52px; /* the title's x (AD r2 nit: was 4px left of it) */
+		}
 		.bn--v2 .bn-st {
 			padding: 15px 16px; /* 15 + 24 + 4 + 20 + 15 + 2 border = the film's 80 */
 			align-items: center; /* the film: disc and action on one axis */

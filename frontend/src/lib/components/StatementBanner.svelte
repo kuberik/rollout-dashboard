@@ -166,7 +166,9 @@
 			return false;
 		}
 	});
-	const shown = $derived(v2 ? (primary ? 0 : 1) : primary ? 1 : 2);
+	const shown0 = $derived(v2 ? (primary ? 0 : 1) : primary ? 1 : 2);
+	/* v2 (coordinator ruling 2026-12-04): a ⋯ that would hold ONE item is that item, inline */
+	const shown = $derived(v2 && acts.length - shown0 === 1 ? shown0 + 1 : shown0);
 	const visibleActs = $derived(acts.slice(0, shown).map((a) => (a.after && !a.quiet ? { ...a, after: false } : a)));
 	const moreActs = $derived(acts.slice(shown));
 	const hasActions = $derived(!!primary || acts.length > 0);

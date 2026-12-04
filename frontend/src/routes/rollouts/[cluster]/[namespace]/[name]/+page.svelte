@@ -3557,7 +3557,7 @@
 					)}
 					severity="warning"
 					title="Held"
-					anatomy={bannerAnatomy({ kind: 'check-failing', ...v2Where, check: healthChecks.find((h) => h.status?.status === 'Unhealthy')?.metadata?.name ?? null, measured: measuredOf(healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status?.observations?.find((o) => o.healthy === false)), age: deploymentBlockedCondition?.lastTransitionTime ? formatTimeAgoCompact(deploymentBlockedCondition.lastTransitionTime, $now) : null })}
+					anatomy={bannerAnatomy({ kind: 'check-failing', ...v2Where, check: healthChecks.find((h) => h.status?.status === 'Unhealthy')?.metadata?.name ?? null, measured: measuredOf(healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status?.observations?.find((o) => o.healthy === false)), age: ((t) => (t ? formatTimeAgoCompact(t, $now) : null))((healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status as { lastChangeTime?: string } | undefined)?.lastChangeTime ?? deploymentBlockedCondition?.lastTransitionTime) /* AD r2 D2: Since = when the check began failing, the time Details states */ })}
 					message={deploymentBlockedCondition?.message || 'Health checks are unhealthy.'}
 					footnote="A deploy you start by hand still applies immediately."
 					pulse
