@@ -252,7 +252,7 @@
 	.cw-glyph { display: inline-flex; }
 	.cw-flow { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; min-width: 0; }
 	/* the title and (on an ask) its author flow as text: the author follows the title's last line instead of taking a line of its own */
-	.cw-lead { display: block; min-width: 0; max-width: 100%; }
+	.cw-lead { display: block; min-width: 0; max-width: 100%; font-size: 14px; line-height: 20px; }
 	.cw-title { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--k-fg); min-width: 0; overflow-wrap: anywhere; }
 	/* the author of a change that is not yours but asks for you (AD r4 P5), as Home's Needs you prints it beside the title */
 	.cw-person { margin-left: 8px; font-size: 12px; line-height: 20px; color: var(--k-fg-subtle); white-space: nowrap; }
@@ -263,7 +263,7 @@
 	.cw-part { display: inline-block; max-width: 100%; white-space: nowrap; vertical-align: top; }
 	.cw-dot { margin-right: 4px; }
 	.cw-cq > .cw-rows:first-child > :first-child, .cw-cq > .cw-calm:first-child { border-top: 0; }
-	.cw-age { justify-self: end; font-size: 12px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.cw-age { justify-self: end; font-size: 12px; line-height: 20px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	/* the Team digest: one where-and-why line, then the changes it stops (indented under the glyph column's width) */
 	.cw-ghead { display: flex; align-items: center; min-height: 40px; padding: 8px 16px 0; border-top: 1px solid var(--k-line-subtle); }
 	.cw-row--sub { border-top: 0; min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
