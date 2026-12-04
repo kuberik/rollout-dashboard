@@ -178,13 +178,13 @@
 	.empty p { margin: 0; }
 	.rows { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
 	/* the four columns of ROW-SPEC-r6 (>= 640); the 0-wide edge tracks + the 16 gap = the card's 16 inset */
-	@media (min-width: 640px) { .rows { grid-template-columns: 0 minmax(9rem, 1.2fr) minmax(8rem, 1fr) max-content max-content 0; column-gap: 16px; } }
+	@media (min-width: 640px) { .rows { grid-template-columns: 0 minmax(9rem, 1.2fr) minmax(8rem, 1fr) 6rem 2.5rem 0; column-gap: 16px; } }
 	/* the spec's tracks (15rem / 12rem) once the list is wide enough for them; the 1024-1279 split gives the list ~470-600 */
-	@media (min-width: 1280px) { .rows { grid-template-columns: 0 minmax(15rem, 1.2fr) minmax(12rem, 1fr) max-content max-content 0; } }
+	@media (min-width: 1280px) { .rows { grid-template-columns: 0 minmax(15rem, 1.2fr) minmax(12rem, 1fr) 6rem 2.5rem 0; } }
 	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
 	.qbw :global(.qb) { max-width: none; }
 	.more { padding: 8px 16px 12px; border-top: 1px solid var(--k-line-subtle); }
-	.vr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; margin-bottom: 16px; }
+	.vr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
 	.sw { display: flex; align-items: center; gap: 4px; }
 	.sl { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); margin-right: 4px; }
 	.vt[aria-pressed='true'] { background: var(--k-hover); color: var(--k-fg); }

@@ -27,7 +27,7 @@
 
 {#if c && reach}
 	<div class="fh mb-4" data-cluster-filter-header={c.name}>
-		<span class="fh-item"><span class="t-card-rollup text-fg-muted" data-fh-role>{c.role === 'hub' ? 'Hub' : 'Spoke'}</span></span>
+		<span class="fh-item"><span class="t-card-rollup text-fg" data-fh-role>{c.role === 'hub' ? 'Hub' : 'Spoke'}</span></span>
 		<span class="fh-item"><WaveMark mark={waveMark([{ state: reach.state }], 'connection')} /><span class="t-card-rollup text-fg">{reach.word}</span>{#if c.lastSeen}<span class="t-card-rollup tabular-nums text-fg-muted">synced {agoWords(c.lastSeen, now)}</span>{/if}</span>
 		{#if fx}
 			<span class="fh-item" data-cluster-versions><span class="t-card-rollup text-fg-muted">kuberik</span><span class="t-code-sm {fx.kuberik === fx.kuberikLatest ? 'text-fg' : 'text-fg-muted'}">{fx.kuberik}</span>{#if fx.kuberik !== fx.kuberikLatest}<span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{fx.kuberikLatest}</span>{/if}</span>
@@ -40,4 +40,6 @@
 {/if}
 <style>
 	.fh, .fh-item { min-height: 36px; }
+	.fh { flex-wrap: nowrap; overflow: hidden; }
+	.fh-item { min-width: 0; white-space: nowrap; }
 </style>

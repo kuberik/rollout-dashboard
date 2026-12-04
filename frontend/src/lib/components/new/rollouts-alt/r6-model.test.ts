@@ -60,7 +60,7 @@ it('Held counts exactly the rows drawn with the held mark (a held ask files unde
 	}
 });
 
-import { r6Base, r6Filter, r6Matches, wordsOf, placesOf, stateWord, reasonOf } from './r6-model';
+import { r6Base, r6Filter, r6Matches, wordsOf, placesOf, stateWord, reasonOf, causeOf } from './r6-model';
 it('free text is word-AND over name, env and region', () => {
 	const B = r6Base('incident', now);
 	const withPlace = B.all.find((i) => i.place && i.tier === 'prod') ?? B.all.find((i) => i.place)!;
@@ -164,11 +164,20 @@ it('sort is a token that orders and never filters; it round-trips via the URL', 
 	expect(envs.map((r) => rank.indexOf(r.tier)).filter((x) => x >= 0)).toEqual(envs.map((r) => rank.indexOf(r.tier)).filter((x) => x >= 0).sort((a, b) => a - b));
 	expect(coreOf(withSort({ q: 'x', clauses: viewQuery('held').clauses }, 'name')).clauses).toEqual(viewQuery('held').clauses);
 });
-it('search keeps the groups and orders each by name', () => {
+it('search keeps the groups and each group is newest first', () => {
 	const B = r6Base('incident', now);
 	const R = r6Filter(B, { q: 'a', clauses: [] }, 10000);
 	expect(R.grouped).toBe(true);
 	const order = GROUPS.map((g) => g.id);
 	const gs = R.rows.map((r) => order.indexOf(groupOf(r, B.asks)));
 	expect(gs).toEqual([...gs].sort((a, b) => a - b));
+	for (let i = 1; i < R.rows.length; i++) if (gs[i] === gs[i - 1]) expect(byRecent(R.rows[i - 1]!, R.rows[i]!)).toBeLessThanOrEqual(0);
+});
+it('waiting rows say Waiting with the approval as the reason; the cause line drops Held', () => {
+	const B = r6Base('incident', now);
+	const base = B.all.find((i) => i.state === 'waiting')!;
+	const w = { ...base, word: 'Waiting for approval', detail: '' };
+	expect(stateWord(w)).toBe('Waiting');
+	expect(reasonOf(w)).toBe('for approval');
+	expect(causeOf({ ...base, state: 'failing', detail: 'Held by Business hours' })).toBe('Business hours');
 });

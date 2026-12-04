@@ -30,12 +30,17 @@
 	<div class="fh mb-4" data-env-filter-header={tier}>
 		{#each wins.slice(0, 2) as w (w.name + '|' + (w.env ?? ''))}
 			{@const t = inWords(w.next, now)}
-			<span class="fh-item" data-env-window><WaveMark mark={waveMark([{ state: w.open ? 'done' : 'held' }], w.name)} /><span class="t-card-rollup text-fg">{w.name}</span><span class="t-card-rollup tabular-nums text-fg-muted">{w.open ? 'open' : 'closed'}{t ? ` · ${w.open ? 'closes' : 'opens'} in ${t}` : ''}</span></span>
+			<span class="fh-item" data-env-window><WaveMark mark={waveMark([{ state: w.open ? 'done' : 'held' }], w.name)} /><span class="t-card-rollup text-fg-muted">{w.name}</span><span class="t-card-rollup tabular-nums text-fg">{w.open ? 'open' : 'closed'}{t ? ` · ${w.open ? 'closes' : 'opens'} in ${t}` : ''}</span></span>
 		{/each}
-		<span class="fh-item min-w-0"><span class="t-card-rollup text-fg-muted">{hosts.length} cluster{hosts.length === 1 ? '' : 's'}</span>{#each hosts.slice(0, SHOW) as c (c.name)}<a class="fh-link t-card-rollup" href={href(c.href)}>{c.name}</a>{/each}{#if hosts.length > SHOW}<span class="t-card-rollup text-fg-muted">+{hosts.length - SHOW}</span>{/if}</span>
+		<span class="fh-item min-w-0"><span class="fh-n t-card-rollup text-fg-muted">{hosts.length} cluster{hosts.length === 1 ? '' : 's'}</span>{#each hosts.slice(0, SHOW) as c (c.name)}<a class="fh-link t-card-rollup" href={href(c.href)}>{c.name}</a>{/each}{#if hosts.length > SHOW}<span class="t-card-rollup text-fg-muted">+{hosts.length - SHOW}</span>{/if}</span>
 	</div>
 {/if}
 
 <style>
 	.fh, .fh-item { min-height: 36px; }
+	/* one line at every width: the strip never wraps; at phone width the count word goes (the links name the clusters) and a window truncates */
+	.fh { flex-wrap: nowrap; overflow: hidden; }
+	.fh-item { min-width: 0; white-space: nowrap; }
+	[data-env-window] { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+	@media (max-width: 639.98px) { .fh-n { display: none; } }
 </style>

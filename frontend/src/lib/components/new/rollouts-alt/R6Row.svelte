@@ -67,7 +67,7 @@
 		.in { grid-column: 1 / -1; grid-template-columns: subgrid; padding: 0; min-height: 44px; row-gap: 0; }
 		.id { grid-column: 2; grid-row: auto; }
 		.sn { grid-column: 3; grid-row: auto; }
-		.wh { grid-column: 4; display: flex; align-items: center; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); }
+		.wh { grid-column: 4; min-width: 0; overflow: hidden; display: flex; align-items: center; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); }
 		.wh :global(.wm) { margin: 0 -3px; }
 		.wh :global(.wm:first-child) { margin-left: -4px; }
 		.kn { margin-left: 10px; font-variant-numeric: tabular-nums; }

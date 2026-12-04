@@ -30,7 +30,7 @@
 	import { getDisplayVersion, formatTimeAgoCompact } from '$lib/utils';
 	import { now } from '$lib/stores/time';
 	import type { DirItem } from './dir-model';
-	import { stateWord } from './r6-model';
+	import { stateWord, causeOf } from './r6-model';
 	import type { Rollout } from '../../../../types';
 
 	let { item, hs }: { item: DirItem; hs: HomeState } = $props();
@@ -63,7 +63,8 @@
 	const builds = $derived.by((): Build[] => {
 		const out: Build[] = [];
 		if (waits && chg) out.push({ key: 'waiting', kind: 'waiting', mark: item.mark === 'approval' ? 'approval' : 'held', version: '', change: chg, word: '', age: '' });
-		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: d.mark, version: d.version, change: !waits && i === 0 && d.version === item.version ? chg : null, word: d.word, age: d.age }));
+		/* M1: the selected place's running build adds no second word while the place is failing / waiting / held (its row word is the one) */
+		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: d.mark, version: d.version, change: !waits && i === 0 && d.version === item.version ? chg : null, word: i === 0 && (waits || item.state === 'failing') ? '' : d.word, age: d.age }));
 		return out;
 	});
 	const approve = $derived(item.state === 'waiting' && item.src.kind === 'active' && (item.src.row.row as { needsYou?: boolean }).needsYou ? approveAct(approvalTarget(item.src.row.row as never, hs)) : undefined);
@@ -71,7 +72,7 @@
 	const statement = $derived(item.state !== 'rest' && item.state !== 'progress');
 	/* one fact once: the strip's raised box already says "Failing", so a failing statement leads with its cause; a hold leads with its rule */
 	const head = $derived(item.state === 'failing' && item.detail ? item.detail : word);
-	const line = $derived(head === word ? item.detail : '');
+	const line = $derived(head === word ? causeOf(item) : '');
 </script>
 
 <Card icon={EyeOutline} title="Preview" padded={false}>
@@ -109,9 +110,9 @@
 				<li class="dep" data-build-kind={d.kind}>
 					<span class="mk">{#if d.mark === 'done'}<FilmMark mark="done" />{:else}<StatusMark state={d.mark} />{/if}</span>
 					{#if d.version}<span class="dv">{d.version}</span>{/if}
-					<span class="dc" class:dc-wide={!d.version}>{#if d.change}<ChangeIdentity title={d.change.title} ref={d.change.ref} author={d.change.person} layout="stack" />{/if}</span>
-					<span class="dw">{d.word}</span>
-					<span class="da">{d.age}</span>
+					<span class="dc" style="grid-column: {d.version ? 3 : 2} / {d.word ? 4 : d.age ? 5 : -1}">{#if d.change}<ChangeIdentity title={d.change.title} ref={d.change.ref} author={d.change.person} layout="stack" />{/if}</span>
+					{#if d.word}<span class="dw">{d.word}</span>{/if}
+					{#if d.age}<span class="da">{d.age}</span>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -143,9 +144,7 @@
 	.sl { margin: 0; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sm .btn { flex: none; gap: 8px; margin-left: auto; }
 	.deps { list-style: none; margin: 0; padding: 4px 16px 8px; border-top: 1px solid var(--k-line-subtle); display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) max-content max-content; column-gap: 12px; }
-	.dc { grid-column: 3; min-width: 0; overflow: hidden; }
-	/* a build waiting here has no version on this place yet: its change starts in the version column */
-	.dc-wide { grid-column: 2 / 4; }
+	.dc { min-width: 0; overflow: hidden; }
 	.dw { grid-column: 4; }
 	.da { grid-column: 5; }
 	.dc :global(.cid) { min-width: 0; }

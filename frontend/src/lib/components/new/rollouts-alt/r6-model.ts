@@ -108,9 +108,9 @@ export function r6Base(hs: HomeState, nowMs: number): R6Base {
 /** the query half: what the bar keeps, the first `limit` shown ("Show 50 more" raises it by CAP) */
 export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | null = null): R6Page {
 	let kept = isEmpty(f) ? B.all : B.all.filter((i) => r6Matches(i, f, B.defs));
-	/* ORDER (Luka 14:38). sort:state (default) = the state groups (Attention, In flight, Waiting, Held, At rest), inside a group the most recent
-	   activity first, ties by name; a SEARCH keeps the groups and orders each by name (its exact match, then prefix matches, each app's rollouts
-	   dev -> prod together). sort:recent / name / env = one flat list, no groups. */
+	/* ORDER (Luka 14:38; AD r5 B1). sort:state (default) = the state groups (Attention, In flight, Waiting, Held, At rest), inside a group the
+	   most recent activity first, ties by name, WITH or WITHOUT a search (a name-ordered result reads as random). sort:name ranks an exact / prefix
+	   match first; sort:recent / env = one flat list, no groups. */
 	const sort = sortOf(f);
 	const q = wordsOf(f.q)[0] ?? '';
 	const rank = (n: string) => (n === q ? 0 : n.startsWith(q) ? 1 : 2);
@@ -118,7 +118,7 @@ export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | n
 	const gRank = new Map(GROUPS.map((g, i) => [g.id, i]));
 	const gOf = new Map<DirItem, GroupId>(kept.map((i) => [i, groupOf(i, B.asks)]));
 	const byNameQ = (a: DirItem, b: DirItem) => (q ? rank(a.name.toLowerCase()) - rank(b.name.toLowerCase()) : 0) || a.name.localeCompare(b.name) || tierRank(a.tier) - tierRank(b.tier) || a.place.localeCompare(b.place);
-	const cmp = sort === 'state' ? (a: DirItem, b: DirItem) => gRank.get(gOf.get(a)!)! - gRank.get(gOf.get(b)!)! || (q ? byNameQ(a, b) : byRecent(a, b)) : sort === 'recent' ? byRecent : sort === 'name' ? byNameQ : byEnv;
+	const cmp = sort === 'state' ? (a: DirItem, b: DirItem) => gRank.get(gOf.get(a)!)! - gRank.get(gOf.get(b)!)! || byRecent(a, b) : sort === 'recent' ? byRecent : sort === 'name' ? byNameQ : byEnv;
 	kept = [...kept].sort(cmp);
 	const groupCounts = Object.fromEntries(GROUPS.map((g) => [g.id, 0])) as Record<GroupId, number>;
 	for (const i of kept) groupCounts[gOf.get(i)!]++;
@@ -159,10 +159,18 @@ export function previewTrack(hs: HomeState, it: DirItem): Track {
 /** B (state): ONE word per row. The words are dir-model's own; a hold says "Held" (its cause lives in the preview statement). */
 export function stateWord(i: DirItem): string {
 	if (i.state === 'held') return 'Held';
-	return wordText(i.word).split(' · ')[0]!;
+	const w = wordText(i.word).split(' · ')[0]!;
+	return /^Waiting\b/.test(w) ? 'Waiting' : w; /* "Waiting for approval" is the word Waiting, the approval its reason */
 }
 /** B (state): the reason follows the word ONLY for failing or waiting rows */
-export const reasonOf = (i: DirItem): string => (i.state === 'failing' || i.state === 'waiting' ? i.detail : '');
+export function reasonOf(i: DirItem): string {
+	if (i.state === 'failing') return i.detail;
+	if (i.state !== 'waiting') return '';
+	const w = wordText(i.word).split(' · ')[0]!;
+	return i.detail || (/^Waiting\s+(.+)/.exec(w)?.[1] ?? '');
+}
+/** the preview's cause line: the rule without the word Held ("Business hours"), never a second state word */
+export const causeOf = (i: DirItem): string => reasonOf(i).replace(/^Held (by|until|for)\s+/i, '');
 /** the row's own place as ONE wave mark (the dot at the start of column B) */
 export function markOf(i: DirItem): WaveMark {
 	const m = i.mark;
