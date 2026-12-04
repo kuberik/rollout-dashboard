@@ -612,7 +612,7 @@
 		.bn .bn-acts :global(.ar .ar-more .ar-more-btn::after) {
 			content: '';
 			position: absolute;
-			inset: -7px; /* padding box 30 + 14 = a 44px tap target around the 32px border box */
+			inset: -8px; /* at least 44: a 32px border box (30-31 padding box at fractional zoom) + 16 = 46px tap target (app-page lane measured 43 at -7) */
 		}
 		.bn-acts :global(.ar-more) {
 			flex: 0 0 44px;
@@ -716,6 +716,7 @@
 	@container (min-width: 640px) {
 		.bn--v2 .bn-st {
 			padding: 14px 16px;
+			align-items: flex-start; /* the disc sits on the title line, not centred on a two-line facts block */
 		}
 		.bn--v2 .bn-acts {
 			padding: 12px 16px 12px 0;

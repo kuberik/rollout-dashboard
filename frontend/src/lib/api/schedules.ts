@@ -149,6 +149,13 @@ export function formatReopensAt(iso: string, now: Date = new Date()): string {
 	return until ? `reopens in ${until} — ${absolute}` : `reopens ${absolute}`;
 }
 
+/** banner v2's "Opens" fact: `in 2d 22h · 08:00 UTC` (the countdown leads, the clock trails, as `formatReopensAt`); just the clock once the countdown has run out */
+export function formatOpens(iso: string, now: Date = new Date()): string {
+	const until = formatTimeUntil(iso, now);
+	const absolute = formatAbsoluteReopen(iso);
+	return until ? `in ${until} · ${absolute}` : absolute;
+}
+
 /**
  * The RAW schedule objects for one rollout.
  *

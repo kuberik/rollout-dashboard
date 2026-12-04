@@ -61,7 +61,7 @@ describe('bannerAnatomy', () => {
 	});
 
 	it('the facts carry the specifics', () => {
-		expect(factsText(bannerAnatomy(SAMPLE['held-dependency']).facts)).toBe('Blocked by payments-svc ~2.9.0 · Where staging · For 6h');
+		expect(factsText(bannerAnatomy(SAMPLE['held-dependency']).facts)).toBe('Depends on payments-svc ~2.9.0 · Where staging · For 6h');
 		expect(factsText(bannerAnatomy(SAMPLE['held-window']).facts)).toBe('Window Business hours · Where prod · Opens 14:00');
 		expect(factsText(bannerAnatomy(SAMPLE['held-approval']).facts)).toBe('Needs Tom Becker · Where prod · For 2h');
 		expect(factsText(bannerAnatomy(SAMPLE['rolled-back']).facts)).toBe('Version 4.46.0 → 4.45.0 · Cause HighErrorRate · Where prod');
@@ -131,7 +131,7 @@ describe('bannerAnatomy additions (builders: held count, pin in a mixed hold)', 
 	it('an aggregate dependency hold leads with how many rollouts it holds', () => {
 		const a = bannerAnatomy({ kind: 'held-dependency', count: 3, cause: 'payments-svc', env: 'staging' });
 		expect(a.title).toBe('Held by a dependency');
-		expect(factsText(a.facts)).toBe('Held 3 rollouts · Blocked by payments-svc · Where staging');
+		expect(factsText(a.facts)).toBe('Held 3 rollouts · Depends on payments-svc · Where staging');
 	});
 	it('a pin never leads a hold that something else holds: it is listed under Also', () => {
 		expect(heldKind(['dependency', 'pin'])).toEqual({ kind: 'held-dependency', also: ['pin'] });
@@ -164,3 +164,12 @@ describe('bannerAnatomy additions (builders: held count, pin in a mixed hold)', 
 	});
 });
 
+
+import { formatOpens } from '$lib/api/schedules';
+describe('formatOpens (the Opens fact)', () => {
+	it('leads with the countdown and trails the clock; just the clock once it has passed', () => {
+		const now = new Date('2026-12-04T09:00:00Z');
+		expect(formatOpens('2026-12-07T08:00:00Z', now)).toMatch(/^in 2d 23h · \d\d:\d\d /);
+		expect(formatOpens('2026-12-04T08:00:00Z', now)).not.toMatch(/^in /);
+	});
+});

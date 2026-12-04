@@ -51,7 +51,7 @@ export type FactValue =
 	| { as: 'text'; text: string; mono?: boolean };
 
 export interface BannerFact {
-	/** the muted label, one or two words ("Blocked by", "Where", "For") */
+	/** the muted label, one or two words ("Depends on", "Where", "For") */
 	label: string;
 	values: FactValue[];
 	/** drawn at desktop, dropped on a phone-width banner (the facts row stays two or three lines there) */
@@ -222,7 +222,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	switch (i.kind) {
 		case 'held-dependency':
 			push(facts, typeof i.count === 'number' ? fact('Held', chip(`${i.count} rollout${i.count === 1 ? '' : 's'}`)) : null);
-			push(facts, i.cause ? { label: 'Blocked by', values: [{ as: 'chip', text: i.cause }, ...(has(i.needs) ? [{ as: 'text', text: i.needs, mono: true } as FactValue] : [])] } : null);
+			push(facts, i.cause ? { label: 'Depends on', values: [{ as: 'chip', text: i.cause }, ...(has(i.needs) ? [{ as: 'text', text: i.needs, mono: true } as FactValue] : [])] } : null);
 			push(facts, where(i));
 			push(facts, fact('For', ageText(i.age)));
 			break;
@@ -321,7 +321,7 @@ export function heldKind(kinds: Array<'dependency' | 'window' | 'approval' | 'pr
 	return { kind: `held-${lead}` as BannerKind, also: [...order.filter((k) => k !== lead && set.has(k)), ...(set.has('pin') ? (['pin'] as const) : [])] };
 }
 
-/** plain-text form of the facts row, for aria and tests ("Blocked by payments-svc · Where staging · For 6h") */
+/** plain-text form of the facts row, for aria and tests ("Depends on payments-svc · Where staging · For 6h") */
 export function factsText(facts: BannerFact[]): string {
 	const v = (x: FactValue) => (x.as === 'env' ? (x.label ?? x.tier) : x.as === 'move' ? `${x.from} → ${x.to}` : x.as === 'people' ? x.names.join(', ') : x.text);
 	return facts.map((f) => `${f.label} ${f.values.map(v).join(' ')}`).join(' · ');

@@ -32,7 +32,8 @@ export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDi
 	const base: BannerInput = { kind: 'held-unknown', app: ctx.app, env: ctx.env, place: ctx.place };
 	if (story.pinnedTo) return bannerAnatomy({ ...base, kind: 'pinned', version: story.pinnedToDisplay ?? story.pinnedTo, people: ctx.people });
 	const gates = story.gates ?? [];
-	if (gates.length === 0 || gates.some((g) => g.fault)) return undefined;
+	/* a gate whose schedule join has not landed yet (`pending`) is not yet a check or a window: no kind until it is (never a flash of "Held by a check") */
+	if (gates.length === 0 || gates.some((g) => g.fault || g.pending)) return undefined;
 	const { kind, also } = heldKind(gates.map((g) => KIND[g.kind]));
 	const lead = gates.find((g) => `held-${KIND[g.kind]}` === kind);
 	return bannerAnatomy({

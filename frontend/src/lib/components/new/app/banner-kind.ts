@@ -83,11 +83,31 @@ const setFact = (facts: BannerFact[], label: string, values: FactValue[], at?: n
 	return next;
 };
 
+/** "business-hours" and "Business hours" are one name */
+const sameName = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase().replace(/[\s_-]+/g, ' ').trim() === b.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
 /**
- * The anatomy of a held banner from ALL the holds: the lead kind (`heldKind`) sets the title; its holds give Blocked by / Window / After / Where / For;
+ * A window gate whose schedule join has not landed in one place reads as a `check` hold named after the window ("Business hours"). It is the SAME
+ * window, not a second kind: fold it into the window hold (its tiers join Where) so the banner never says "Also Check" for the window it already names.
+ */
+export function foldWindowChecks(holds: HoldIn[]): HoldIn[] {
+	const windows = holds.filter((h) => h.kind === 'window');
+	if (!windows.length) return holds;
+	const out: HoldIn[] = holds.map((h) => ({ ...h }));
+	return out.filter((h) => {
+		if (h.kind !== 'check') return true;
+		const w = out.find((x) => x.kind === 'window' && sameName(x.window, h.check));
+		if (!w) return true;
+		w.tiers = uniq([...w.tiers, ...h.tiers]);
+		return false;
+	});
+}
+
+/**
+ * The anatomy of a held banner from ALL the holds: the lead kind (`heldKind`) sets the title; its holds give Depends on / Window / After / Where / For;
  * the others are listed under Also. `apps` (the change page lists several apps) becomes the App fact, one chip each.
  */
-export function heldAnatomy(holds: HoldIn[], o: { apps?: string[]; app?: string | null } = {}): BannerAnatomy {
+export function heldAnatomy(given: HoldIn[], o: { apps?: string[]; app?: string | null } = {}): BannerAnatomy {
+	const holds = foldWindowChecks(given);
 	const { kind, also } = heldKind(holds.map((h) => h.kind));
 	const leadWord = kind === 'pinned' ? 'pin' : kind.replace(/^held-/, '');
 	const mine = holds.filter((h) => h.kind === leadWord);
@@ -111,7 +131,7 @@ export function heldAnatomy(holds: HoldIn[], o: { apps?: string[]; app?: string 
 	const tiers = uniq(mine.flatMap((h) => h.tiers));
 	if (tiers.length > 1) facts = setFact(facts, 'Where', tiers.map((t) => ({ as: 'env', tier: t }) as FactValue));
 	const providers = uniq(mine.map((h) => h.provider ?? '').filter(Boolean));
-	if (kind === 'held-dependency' && providers.length > 1) facts = setFact(facts, 'Blocked by', providers.map((p) => ({ as: 'chip', text: p }) as FactValue));
+	if (kind === 'held-dependency' && providers.length > 1) facts = setFact(facts, 'Depends on', providers.map((p) => ({ as: 'chip', text: p }) as FactValue));
 	if (apps.length > 1) facts = setFact(facts, 'App', apps.map((p) => ({ as: 'chip', text: p }) as FactValue), 0);
 	return { ...a, facts };
 }

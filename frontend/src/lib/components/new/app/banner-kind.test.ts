@@ -10,7 +10,7 @@ describe('held banner kinds (banner v2)', () => {
 		const a = heldAnatomy([h]);
 		expect(a.kind).toBe('held-dependency');
 		expect(a.title).toBe('Held by a dependency');
-		expect(factsText(a.facts)).toBe('Blocked by payments-svc · Where staging · For 6h');
+		expect(factsText(a.facts)).toBe('Depends on payments-svc · Where staging · For 6h');
 	});
 	it('a window hold carries its name and when it opens', () => {
 		const h = holdOfCause({ cause: 'Held by Business Hours Only', window: { opens: 'opens Mon 09:00 UTC' }, rows: [row('prod', ['eu-west'])] });
@@ -29,14 +29,26 @@ describe('held banner kinds (banner v2)', () => {
 	it('a dependency + a pin stays truthful: dependency leads, the pin is listed under Also', () => {
 		const a = heldAnatomy([holdOfCause({ cause: 'Waiting on payments-svc', reason: 'dependency', rows: [row('staging')] }), holdOfPin('Pinned to 4.45.0 in prod')]);
 		expect(a.kind).toBe('held-dependency');
-		expect(factsText(a.facts)).toBe('Blocked by payments-svc · Where staging · Also Pin');
+		expect(factsText(a.facts)).toBe('Depends on payments-svc · Where staging · Also Pin');
 	});
 	it('several apps become one chip each in the App fact', () => {
 		const a = heldAnatomy([holdOfCause({ cause: 'Waiting on payments-svc', reason: 'dependency', rows: [row('prod')] })], { apps: ['checkout-api', 'cart-api'] });
-		expect(factsText(a.facts)).toBe('App checkout-api cart-api · Blocked by payments-svc · Where prod');
+		expect(factsText(a.facts)).toBe('App checkout-api cart-api · Depends on payments-svc · Where prod');
 	});
 	it('places across tiers are all drawn under Where', () => {
 		const a = heldAnatomy([holdOfCause({ cause: 'Waiting on payments-svc', reason: 'dependency', rows: [row('staging'), row('prod')] })]);
-		expect(factsText(a.facts)).toBe('Blocked by payments-svc · Where staging prod');
+		expect(factsText(a.facts)).toBe('Depends on payments-svc · Where staging prod');
+	});
+
+	it('a check hold named after the window it sits beside is that window, never "Also Check"', () => {
+		const a = heldAnatomy([
+			{ kind: 'window', window: 'Business hours', opens: 'Mon 08:00 UTC', tiers: ['prod'] },
+			{ kind: 'check', check: 'business-hours', tiers: ['staging'] }
+		]);
+		expect(a.title).toBe('Waiting for the deploy window');
+		expect(a.facts.some((f) => f.label === 'Also')).toBe(false);
+		expect(a.facts.find((f) => f.label === 'Where')?.values.length).toBe(2);
+		/* a different check stays a second kind */
+		expect(heldAnatomy([{ kind: 'window', window: 'Business hours', tiers: ['prod'] }, { kind: 'check', check: 'SmokeTests', tiers: ['prod'] }]).facts.some((f) => f.label === 'Also')).toBe(true);
 	});
 });

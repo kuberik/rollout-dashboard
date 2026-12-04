@@ -7,7 +7,7 @@
 	import { WANTED_VERSION_OWNED_REASON, rollbackTooltip } from '$lib/view-models/pin-hold';
 	import Banner from './Banner.svelte';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
-	import { agoOf, measuredOf } from '$lib/view-models/health-failures';
+	import { agoOf, measuredOf, failureSince } from '$lib/view-models/health-failures';
 	import { now } from '$lib/stores/time';
 	import { getDisplayVersion } from '$lib/utils';
 	import ChangeVersionFlow from './ChangeVersionFlow.svelte';
@@ -239,8 +239,8 @@
 	const v2Anatomy = $derived.by(() => {
 		const failed = (rollout?.status?.history?.[0] as { version?: { tag?: string }; timestamp?: string } | undefined);
 		const check = worst ? (worst.row?.name ?? worst.check.name) : shownList[0] ? findDisplayName(shownList[0]) : null;
-		const kind = notRolled && warningOnly({ reason: notRolled.reason, rows: notRolled.rows }) ? 'warning-check-failed' : allRecovered ? 'check-failed' : check ? 'check-failing' : 'deploy-failed';
-		return bannerAnatomy({ kind, check, measured: allRecovered ? null : measuredOf(worst?.row?.obs), result: allRecovered ? null : (worst?.row ? null : (shownList[0]?.message ?? null)), version: failed?.version ? getDisplayVersion(failed.version as never) : null, age: agoOf(failed?.timestamp, $now), blocks: relation ? [relation.name] : dependencyBlock && !nowSafe ? dependencyBlock.breaks.map((b) => b.name) : [] });
+		const kind = notRolled && warningOnly({ reason: notRolled.reason, rows: notRolled.rows }) ? 'warning-check-failed' : pool.some((c) => c.verdict === 'failing') ? 'check-failing' : check ? 'check-failed' : 'deploy-failed'; /* failing = a check fails NOW (the /rollouts banner's `failingNowOf` rule); one that stopped or recovered reads failed */
+		return bannerAnatomy({ kind, check, measured: allRecovered ? null : measuredOf(worst?.row?.obs), result: allRecovered ? null : (worst?.row ? null : (shownList[0]?.message ?? null)), version: failed?.version ? getDisplayVersion(failed.version as never) : null, age: agoOf(failureSince(pool) ?? (failed as { bakeEndTime?: string } | undefined)?.bakeEndTime ?? failed?.timestamp, $now), blocks: relation ? [relation.name] : dependencyBlock && !nowSafe ? dependencyBlock.breaks.map((b) => b.name) : [] });
 	});
 	const retryFirst = $derived(retryPrimary({ allRecovered, notRolledBackReason: notRolled?.reason }));
 	const retryAct = $derived({ label: 'Retry', icon: RefreshOutline, id: 'failure-retry-btn', key: 'retry', disabled: actionsPending, onclick: () => handleRetry() });

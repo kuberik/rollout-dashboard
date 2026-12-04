@@ -3556,7 +3556,7 @@
 					)}
 					severity="warning"
 					title="Held"
-					anatomy={bannerAnatomy({ kind: 'paused', ...v2Where, age: deploymentBlockedCondition?.lastTransitionTime ? formatTimeAgoCompact(deploymentBlockedCondition.lastTransitionTime, $now) : null })}
+					anatomy={bannerAnatomy({ kind: 'held-check', ...v2Where, check: healthChecks.find((h) => h.status?.status === 'Unhealthy')?.metadata?.name ?? null, age: deploymentBlockedCondition?.lastTransitionTime ? formatTimeAgoCompact(deploymentBlockedCondition.lastTransitionTime, $now) : null })}
 					message={deploymentBlockedCondition?.message || 'Health checks are unhealthy.'}
 					footnote="A deploy you start by hand still applies immediately."
 					pulse

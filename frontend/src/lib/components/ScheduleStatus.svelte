@@ -9,11 +9,13 @@
 	import type { Rollout } from '../../types';
 	import AlertPanel from './AlertPanel.svelte';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import { now as clockNow } from '$lib/stores/time';
 	import type { StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import { iconForStory } from './BlockingStoryPanel.svelte';
 	import {
 		formatAbsoluteReopen,
+		formatOpens,
 		scheduleMetaText,
 		scheduleWindowQueryKey
 	} from '$lib/api/schedules';
@@ -261,7 +263,7 @@
 
 	/* v2: this banner IS the window (a mixed hold is the page's other banner), so it is always the window kind: its name, when it opens */
 	const v2Anatomy = $derived(
-		bannerAnatomy({ kind: 'held-window', ...ctx, window: blockingSchedules[0] ?? null, opens: story?.clearsAt || nextChange ? formatAbsoluteReopen((story?.clearsAt ?? nextChange)!) : null })
+		bannerAnatomy({ kind: 'held-window', ...ctx, window: blockingSchedules[0] ?? null, opens: story?.clearsAt || nextChange ? formatOpens((story?.clearsAt ?? nextChange)!, $clockNow) : null })
 	);
 
 	const DAY_ORDER: Record<string, number> = {

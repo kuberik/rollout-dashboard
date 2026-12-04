@@ -114,7 +114,8 @@
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import type { Snippet } from 'svelte';
 	import { storyAnatomy, type StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
-	import { formatAbsoluteReopen } from '$lib/api/schedules';
+	import { formatOpens } from '$lib/api/schedules';
+	import { now as clockNow } from '$lib/stores/time';
 
 	let {
 		story: liveStory,
@@ -201,7 +202,7 @@
 
 	const gates = $derived(showRules ? story.gates : []);
 
-	const anatomy = $derived(storyAnatomy(story, { ...ctx, opens: ctx.opens ?? (story.clearsAt ? formatAbsoluteReopen(story.clearsAt) : null) }));
+	const anatomy = $derived(storyAnatomy(story, { ...ctx, opens: ctx.opens ?? (story.clearsAt ? formatOpens(story.clearsAt, $clockNow) : null) }));
 
 	const hasSecondaryFact = $derived(!!secondaryFact);
 

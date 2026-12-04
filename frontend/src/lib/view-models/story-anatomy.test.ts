@@ -14,7 +14,7 @@ describe('storyAnatomy', () => {
 	it('a dependency hold names the subject and the range it needs', () => {
 		const a = storyAnatomy(story({ gates: [gate({ subject: 'payments-svc', need: '~2.9.0' })] }), { age: '6h' });
 		expect(a?.title).toBe('Held by a dependency');
-		expect(factsText(a!.facts)).toBe('Blocked by payments-svc ~2.9.0 · For 6h');
+		expect(factsText(a!.facts)).toBe('Depends on payments-svc ~2.9.0 · For 6h');
 	});
 	it('a window hold shows the window and when it opens', () => {
 		const a = storyAnatomy(story({ gates: [gate({ kind: 'schedule', label: 'business-hours' })] }), { opens: '14:00 CEST' });
@@ -23,5 +23,9 @@ describe('storyAnatomy', () => {
 	});
 	it('a fault gate stays without anatomy', () => {
 		expect(storyAnatomy(story({ gates: [gate({ kind: 'check', fault: true })] }))).toBeUndefined();
+	});
+
+	it('a gate still waiting for its schedule join has no kind yet (never a flash of "Held by a check")', () => {
+		expect(storyAnatomy(story({ gates: [gate({ kind: 'check', label: 'Business hours', pending: true })] }))).toBeUndefined();
 	});
 });
