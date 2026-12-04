@@ -13,7 +13,8 @@
 	 * beside a list). Reuses Card, QueryBar (RolloutFilters), StatusMark/FilmMark, Chip env tag, StopTrack, AppGlyph, nav-link, .btn.
 	 * Scale: the list shows 50 then "Show N more" in place; the preview is one object of constant size.
 	 */
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
+	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import { ListOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
 	import { page } from '$app/state';
@@ -68,8 +69,34 @@
 	/* derive once: the fleet half follows the state (and the clock by the minute, for the ages), a keystroke only re-filters */
 	let limit = $state(CAP);
 	const minute = $derived(Math.floor(nowMs / 60000));
-	const B = $derived(r6Base(hs, minute * 60000));
-	const M = $derived(r6Filter(B, f, limit, sel));
+	/* derive once, then at most once a second: the fleet half (1,000+ items, ~150 ms) is built at once on the first data, then follows the live
+	   source's DATA (its arrays) or the minute on a 1 s trailing beat, never on every update or clock tick; a keystroke only re-filters (stress: the
+	   main thread was blocked 0.6-1.6 s at a time while the source streamed in, so typing lagged for 5 s) */
+	const srcKey = $derived.by(() => { const s = liveSource(); return s ? [s.rollouts, s.environments, s.changes, s.kustomizations, s.healthChecks, s.schedules, s.rolloutTests, s.me] : null; });
+	let B = $state.raw(untrack(() => r6Base(hs, minute * 60000)));
+	let baseTimer: ReturnType<typeof setTimeout> | undefined;
+	let first = true;
+	$effect(() => {
+		void srcKey; void minute; void hs;
+		if (first) { first = false; return; }
+		clearTimeout(baseTimer);
+		baseTimer = setTimeout(() => (B = untrack(() => r6Base(hs, minute * 60000))), 1000);
+		return () => clearTimeout(baseTimer);
+	});
+	/* the list follows the bar on a 120 ms trailing beat while TEXT is typed (tokens, views and sorts apply at once): a keystroke repaints only the
+	   bar, and the list, the groups and the preview catch up when the typing pauses (stress: the first key cost ~300 ms re-deriving the preview) */
+	let fList = $state.raw(untrack(() => f));
+	let listTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		const next = f;
+		const prev = untrack(() => fList);
+		clearTimeout(listTimer);
+		const onlyText = next.q !== prev.q && JSON.stringify(next.clauses) === JSON.stringify(prev.clauses);
+		if (onlyText) listTimer = setTimeout(() => (fList = next), 120);
+		else fList = next;
+		return () => clearTimeout(listTimer);
+	});
+	const M = $derived(r6Filter(B, fList, limit, sel));
 	const key = $derived(selectedKey(M.rows, sel, B.asks));
 	const cur = $derived(M.rows.find((r) => r.key === key) ?? null);
 	const filtered = $derived(M.matched !== M.D.total);

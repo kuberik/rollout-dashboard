@@ -93,35 +93,41 @@ export function activeView(f: FilterQuery): ViewId | null {
 /** the query a saved view writes into the bar (picking a view replaces the search) */
 export const viewQuery = (id: ViewId, keep?: FilterQuery): FilterQuery => (keep ? withSort(VIEW_Q[id], sortOf(keep)) : VIEW_Q[id]);
 
-export type R6Base = { D: DirPage; all: DirItem[]; defs: FacetDef<DirItem>[]; counts: Record<ViewId, number>; asks: Set<string> };
+/** `order`: the whole fleet pre-sorted ONCE per sort, so a keystroke filters a sorted array (filter keeps order) instead of sorting 1,000 items
+ *  (stress: 227 ms on the first key -> a filter); `group`: each item's state group, once */
+export type R6Base = { D: DirPage; all: DirItem[]; defs: FacetDef<DirItem>[]; counts: Record<ViewId, number>; asks: Set<string>; order: Record<SortId, DirItem[]>; group: Map<DirItem, GroupId> };
 export type R6Page = R6Base & { views: R6View[]; rows: DirItem[]; more: number; matched: number; sort: SortId; grouped: boolean; groupCounts: Record<GroupId, number> };
 
-/** the fleet half (state only, NOT the query): derived once per state, so a keystroke never rebuilds 1,000 items (stress: 0.9 s -> a filter) */
+/** the fleet half (state only, NOT the query): derived once per data change, so a keystroke never rebuilds or re-sorts 1,000 items */
 export function r6Base(hs: HomeState, nowMs: number): R6Base {
 	const D = dirPage(hs, nowMs, EMPTY_QUERY, 'state');
 	const all = D.all;
 	const asks = askHrefs(hs);
 	const defs = r6Defs(all, { asks, mine: mineHrefs(hs) });
 	const counts = Object.fromEntries((Object.keys(VIEW_Q) as ViewId[]).map((v) => [v, v === 'all' ? all.length : all.filter((i) => r6Matches(i, VIEW_Q[v], defs)).length])) as Record<ViewId, number>;
-	return { D, all, defs, counts, asks };
-}
-/** the query half: what the bar keeps, the first `limit` shown ("Show 50 more" raises it by CAP) */
-export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | null = null): R6Page {
-	let kept = isEmpty(f) ? B.all : B.all.filter((i) => r6Matches(i, f, B.defs));
-	/* ORDER (Luka 14:38; AD r5 B1). sort:state (default) = the state groups (Attention, In flight, Waiting, Held, At rest), inside a group the
-	   most recent activity first, ties by name, WITH or WITHOUT a search (a name-ordered result reads as random). sort:name ranks an exact / prefix
-	   match first; sort:recent / env = one flat list, no groups. */
-	const sort = sortOf(f);
-	const q = wordsOf(f.q)[0] ?? '';
-	const rank = (n: string) => (n === q ? 0 : n.startsWith(q) ? 1 : 2);
-	const byEnv = (a: DirItem, b: DirItem) => tierRank(a.tier) - tierRank(b.tier) || byName(a, b);
+	const group = new Map<DirItem, GroupId>(all.map((i) => [i, groupOf(i, asks)]));
 	const gRank = new Map(GROUPS.map((g, i) => [g.id, i]));
-	const gOf = new Map<DirItem, GroupId>(kept.map((i) => [i, groupOf(i, B.asks)]));
-	const byNameQ = (a: DirItem, b: DirItem) => (q ? rank(a.name.toLowerCase()) - rank(b.name.toLowerCase()) : 0) || a.name.localeCompare(b.name) || tierRank(a.tier) - tierRank(b.tier) || a.place.localeCompare(b.place);
-	const cmp = sort === 'state' ? (a: DirItem, b: DirItem) => gRank.get(gOf.get(a)!)! - gRank.get(gOf.get(b)!)! || byRecent(a, b) : sort === 'recent' ? byRecent : sort === 'name' ? byNameQ : byEnv;
-	kept = [...kept].sort(cmp);
+	/* sort:state = the state groups, newest first inside a group, ties by name; recent = newest first; name; env = tier order dev -> prod, then name */
+	const byState = (a: DirItem, b: DirItem) => gRank.get(group.get(a)!)! - gRank.get(group.get(b)!)! || byRecent(a, b);
+	const byEnv = (a: DirItem, b: DirItem) => tierRank(a.tier) - tierRank(b.tier) || byName(a, b);
+	const order = { state: [...all].sort(byState), recent: [...all].sort(byRecent), name: [...all].sort(byName), env: [...all].sort(byEnv) } as Record<SortId, DirItem[]>;
+	return { D, all, defs, counts, asks, order, group };
+}
+/** the query half: what the bar keeps, in the chosen sort's pre-built order, the first `limit` shown ("Show 50 more" raises it by CAP) */
+export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | null = null): R6Page {
+	/* ORDER (Luka 14:38; AD r5 B1; coordinator ruling): a search NEVER changes the order. sort:state (default) = the state groups (Attention, In
+	   flight, Waiting, Held, At rest), inside a group the most recent activity first, ties by name; sort:name ranks an exact / prefix match first;
+	   sort:recent / env = one flat list, no groups. */
+	const sort = sortOf(f);
+	const base = B.order[sort] ?? B.order.state;
+	let kept = isEmpty(f) ? base : base.filter((i) => r6Matches(i, f, B.defs));
+	const q = wordsOf(f.q)[0] ?? '';
+	if (sort === 'name' && q) {
+		const rank = (n: string) => (n === q ? 0 : n.startsWith(q) ? 1 : 2);
+		kept = kept.map((i, at) => ({ i, at, r: rank(i.name.toLowerCase()) })).sort((a, b) => a.r - b.r || a.at - b.at).map((x) => x.i);
+	}
 	const groupCounts = Object.fromEntries(GROUPS.map((g) => [g.id, 0])) as Record<GroupId, number>;
-	for (const i of kept) groupCounts[gOf.get(i)!]++;
+	for (const i of kept) groupCounts[B.group.get(i) ?? groupOf(i, B.asks)]++;
 	/* M5: a selection (?sel=) beyond the cap raises the limit to include it, so a shared link never lands on a different rollout */
 	const at = sel ? kept.findIndex((k) => k.key === sel) : -1;
 	const lim = at >= limit ? at + 1 : limit;

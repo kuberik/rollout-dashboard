@@ -92,7 +92,7 @@ it('sel beyond the cap raises the limit to include it', () => {
 it('sel beyond the cap, built from a long synthetic list', () => {
 	const B0 = r6Base('incident', now);
 	const many = Array.from({ length: 200 }, (_, i) => ({ ...B0.all[0]!, key: `k${i}`, name: `app-${i}` }));
-	const B = { ...B0, all: many };
+	const B = { ...B0, all: many, order: { state: many, recent: many, name: many, env: many } };
 	expect(r6Filter(B, EMPTY_QUERY, CAP, null).rows).toHaveLength(CAP);
 	const far = r6Filter(B, EMPTY_QUERY, 1000).rows[120]!.key;
 	const R = r6Filter(B, EMPTY_QUERY, CAP, far);
