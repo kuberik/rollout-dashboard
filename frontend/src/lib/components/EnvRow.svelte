@@ -257,7 +257,7 @@
 				{/if}
 				{#each l.cells as c, i (i)}
 					{#if c}
-						<div class="env-cell env-cell--lane" class:env-cell--join={i > 0 && !!l.cells[i - 1]} class:env-cell--after={i > 0} data-tier={c.key} data-stage-col="{l.key}|{c.key}" style="--c2: {base + 2 + i}; --r2: {row}">{@render boxOf(c, l.key)}</div>
+						<div class="env-cell env-cell--lane" class:env-cell--join={i > 0 && !!l.cells[i - 1]} class:env-cell--after={i > 0} data-tier={c.key} data-stage-col="{l.key}|{c.key}" style="--c2: {base + 2 + i}; --r2: {row}; --pc: {(i % 2) + 1}; --pr: {Math.floor(i / 2)}">{@render boxOf(c, l.key)}</div>
 					{:else}
 						<div class="env-cell env-cell--empty" aria-hidden="true" style="--c2: {base + 2 + i}; --r2: {row}"></div>
 					{/if}
@@ -544,6 +544,8 @@
 	}
 	.env-grid--rows .env-lane-head { display: contents; }
 	.env-grid--rows .env-lane-label { grid-column: 1; grid-row: var(--r2); max-width: none; padding-right: 12px; white-space: nowrap; }
+	/* a single app has no name: its empty label column adds no inset, so the first pill starts at the title's x (round-2 gate: it sat 12px in) */
+	.env-grid--rows .env-lane-label:empty { padding-right: 0; }
 	.env-grid--rows .env-lane-label--link { position: relative; text-decoration: none; }
 	.env-grid--rows .env-lane-label--link:hover .env-lane-name { text-decoration: underline; }
 	.env-grid--rows .env-lane-label--link::before { content: ''; position: absolute; inset: -8px 0; }
@@ -573,6 +575,16 @@
 		.env-grid--rows .env-cell--join::before { display: none; }
 		.env-grid--rows .env-cell--after { margin-left: 0; }
 	}
+	/* ?opt=better, a narrow phone strip (film round 2b): the word is inside every pill, so three tiers no longer fit one 358px line. A lane's
+	   pills wrap to a SECOND line on two SHARED columns (tier i sits in column i%2+1, line floor(i/2)): every row of the strip still puts a tier at
+	   one x, and a fit-in-one-line strip (a wider phone, a tablet) is untouched. A lane is three grid rows: name, line 1, line 2 (an empty one is 0px). */
+	@container (max-width: 519.98px) {
+		.env-grid.env-grid--rows { grid-template-columns: repeat(2, max-content); row-gap: 0; }
+		.env-grid--rows .env-lane-head { grid-row: calc(var(--r2) * 3 - 2); margin-bottom: 4px; }
+		.env-grid--rows .env-lane-head:has(.env-lane-label:empty) { margin-bottom: 0; }
+		.env-grid--rows .env-lane-head--fold { grid-row: calc(var(--r2) * 3 - 2) / span 3; margin-bottom: 0; }
+		.env-grid--rows .env-cell--lane, .env-grid--rows .env-cell--empty { grid-column: var(--pc); grid-row: calc(var(--r2) * 3 - 1 + var(--pr)); margin-top: calc(var(--pr) * 4px); }
+	}
 	.env-lane-label {
 		display: flex;
 		min-width: 0;
@@ -597,6 +609,10 @@
 		.env-box--sites .env-word,
 		.env-box--sites .env-word-slot { display: none; }
 	}
+	/* ?opt=better (film round 2b): the word is INSIDE every pill, always, on a phone too (the hide rules above are for the tiles and cards; this strip is the film's) */
+	.env-row.env-grid--rows .env-box--sites .env-word-slot { display: inline-grid; }
+	.env-row.env-grid--rows .env-box--sites .env-word-ghost + .env-word,
+	.env-row.env-grid--rows .env-box--sites .env-word { display: inline; }
 	@media (max-width: 639.98px) {
 		.env-box--sites.env-box--link::after {
 			content: '';

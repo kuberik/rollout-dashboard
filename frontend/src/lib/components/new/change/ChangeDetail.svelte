@@ -42,6 +42,8 @@
 	import ChangeStrip from './ChangeStrip.svelte';
 	import ChangeCard from './ChangeCard.svelte';
 	import Chip from '$lib/components/Chip.svelte';
+	import WaveMark from '$lib/components/WaveMark.svelte';
+	import { waveMark } from '$lib/view-models/wave-mark';
 	import ChangeHistory from './ChangeHistory.svelte';
 	import { heldCauses, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, rolledBackSince, type TChange, type HomeState } from '../data';
 	import { actionHref, retryActionHref, rowAction, holdWord } from '../rollout-view';
@@ -146,6 +148,19 @@
 	/* r4: the age the banner above already prints (the failed headline's, or the rollback's); a Where row with the same age does not repeat it */
 	/* r5: a hold's banner carries its age like the failed one ("Held by payments-svc in staging · 1h"): the held row's own clock (waitClock of THIS change's build), so the row prints neither word nor age */
 	const heldAge = $derived(!wb || !where || (st.kind !== 'waiting' && st.kind !== 'held') ? '' : (where.all.find((a) => a.state === 'held' || a.state === 'approval')?.age ?? ''));
+	/* ?opt=better (film round 2b): the banner's headline is the state in ONE word and its facts line is drawn: STAGING chip · "Since 3h" · the rule in the cause slot (StatementBanner place / since / cause; Banner `shape`); the build slot is for builds only */
+	const holdPlace = $derived(sortedPlaces.find((p) => p.kind === 'waiting') ?? null);
+	const holdRule = $derived.by(() => {
+		const names = [...new Set(holds.flatMap((h) => h.cause.replace(/^(Held by|Waiting on) /, '').replace(/\s·.*$/, '').split(/,\s*/)).map((n) => n.replace(/\s+/g, ' ').trim()).filter(Boolean))];
+		return names.length > 1 ? `${names.length} rules` : (names[0] ?? undefined);
+	});
+	/* the Summary's "1 of 7 places" wears the state mark of the worst place when not every place runs it (the strip's own mark, nothing new) */
+	const placesMark = $derived.by(() => {
+		if (!better || !where || where.counts.run >= where.counts.of) return null;
+		const k = where.key;
+		return k === 'failed' || k === 'stuck' || k === 'held' || k === 'approval' || k === 'deploying' || k === 'checking' || k === 'paused' || k === 'rolledBack' ? k : ('notreached' as const);
+	});
+	const betterFail = $derived(better && st.kind === 'failed' && failApps <= 1 && !!lead);
 	const bannerAge = $derived(!wb ? '' : st.kind === 'failed' && lead ? ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) : st.kind === 'waiting' || st.kind === 'held' ? heldAge : rolledBackRows.length ? rollbackOf(rolledBackRows[0].href ?? '').age : '');
 	const heldBannerTitle = $derived(`${st.kind === 'held' ? whyHeldTitle : whyTitle}${heldAge ? `\u00a0·\u00a0${heldAge}` : ''}`);
 	/* r5 (R4-W, binding): the headline of the banner the page draws; a Where row whose state word it already says drops the word */
@@ -254,19 +269,20 @@
 	<div class="mt-6 max-sm:mt-4 empty:hidden" data-statement>
 		{#if st.kind === 'failed' && check}
 			<!-- changedetail-9 CE8: the tab's set and order for a failed deploy: [Retry] [Roll back] + the quiet "Open rollout ›"; r34 S1a: the shared StatementBanner owns the shell and the phone action row -->
-			<StatementBanner severity="failed" title={failTitle} {check} observations={fb?.observations} message={fb?.message} footnoteLabel={fb?.ev ? 'Details' : undefined} footnoteBody={fb?.ev ? failDetails : undefined} recovered={!!lead?.row?.failure?.recovered}
+			<StatementBanner severity="failed" title={betterFail ? failedWord(!!lead?.row?.failure?.recovered) : failTitle} place={betterFail && lead ? { label: lead.tier } : undefined} build={betterFail ? (lead?.build ?? undefined) : undefined} since={betterFail ? ago(lead?.at ?? lead?.row?.failure?.since ?? lead?.row?.since) : undefined} {check} observations={fb?.observations} message={fb?.message} footnoteLabel={fb?.ev ? 'Details' : undefined} footnoteBody={fb?.ev ? failDetails : undefined} recovered={!!lead?.row?.failure?.recovered}
 				primary={failApps > 1 && !better ? undefined : failActs.primary?.key === 'rollback' && back ? (failActs.primary.disabled ? failActs.primary : { ...failActs.primary, title: `Roll back to ${back}` }) : failActs.primary}
 				secondary={failApps > 1 && better ? failActs.secondary.filter((a) => a.key === 'open-rollout').slice(0, 1) : failApps > 1 ? [] : failActs.secondary.filter((a) => !(dropOpen && a.key === 'open-rollout')).map((a) => (a.key === 'rollback' && back && !a.disabled ? { ...a, title: `Roll back to ${back}` } : a))} />
 		{:else if (st.kind === 'waiting' || st.kind === 'held') && lead}
 			<!-- the tab's held banner: the held hue with the pause disc; ONE button, and it says what it does: it navigates (CF1) -->
-			<StatementBanner severity="held" title={wb ? heldBannerTitle : st.title} message={wb ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
+			<StatementBanner severity="held" title={better ? (st.kind === 'held' ? 'Held' : 'Waiting') : wb ? heldBannerTitle : st.title} place={better && holdPlace ? { label: holdPlace.tier } : undefined} cause={better ? holdRule : undefined} since={better && heldAge ? heldAge : undefined} message={wb ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
 				primary={approve ? (approveAct(lead.row ? approvalTarget(lead.row, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(approve), icon: CheckOutline, key: 'approve' }) : undefined}
 				secondary={dropOpen ? [] : [{ label: 'Open rollout', href: lead.href, ...(approve ? { quiet: true } : {}), key: 'open-rollout' }]} />
 		{:else if wb && rolledBackRows.length}
 			<!-- change-page-why: the change failed and the controller rolled it back: the rollback banner's headline, the place in whereWords, one way to the rollout -->
 			{@const rb = rollbackOf(rolledBackRows[0].href ?? '')}
 			{#snippet rbAge()}{#if rb.age}<span class="t-meta tabular-nums" data-rollback-age>{rb.age}</span>{/if}{/snippet}
-			<Banner severity="warning" icon={UndoOutline} title={rb.auto ? 'Rolled back automatically' : `Rolled back in ${whereWords(rolledBackRows.map((r) => ({ tier: r.tier, label: r.label })))}`} extra={rbAge}
+			{#snippet rbShape()}{#if rolledBackRows[0]}<Chip role="env" label={rolledBackRows[0].tier} />{/if}{/snippet}
+			<Banner severity="warning" icon={UndoOutline} title={better ? 'Rolled back' : rb.auto ? 'Rolled back automatically' : `Rolled back in ${whereWords(rolledBackRows.map((r) => ({ tier: r.tier, label: r.label })))}`} shape={better ? rbShape : undefined} extra={rbAge}
 				move={rb.from && rb.to ? { from: rb.from, to: rb.to } : undefined} line={rb.line ?? undefined}
 				secondary={dropOpen ? undefined : { label: 'Open rollout', href: rolledBackRows[0].href ?? undefined, key: 'open-rollout' }} />
 		{:else if st.kind === 'landed' || st.kind === 'healthy'}
@@ -301,12 +317,12 @@
 			<Card icon={ChartLineUpOutline} title="Summary" verdict={better ? undefined : `${ago(c.mergedAt)} since ${c.prNumber != null ? 'merge' : 'commit'}`} padded={false} class="cd-summary">
 				{#if better && where}
 				<dl class="divide-y divide-line-subtle" data-summary-better>
-					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-places><dt class="t-meta text-fg-subtle">Places running it</dt><dd class="t-ui tabular-nums text-fg">{where.counts.run} of {where.counts.of}{#if where.counts.held}{' · '}{where.counts.held} held{/if}{#if where.counts.failing}{' · '}{where.counts.failing} failing{/if}{#if checkingN}{' · '}{checkingN} checking{/if}{#if deployingN}{' · '}{deployingN} deploying{/if}</dd></div>
-					{#if prod.of > 1}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-prod><dt class="t-meta text-fg-subtle">Prod regions deployed</dt><dd class="t-ui tabular-nums text-fg">{prodText}</dd></div>{/if}
-					{#if carrying}<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-builds><dt class="t-meta text-fg-subtle">Builds carrying it</dt><dd class="t-ui tabular-nums text-fg">{carrying}</dd></div>{/if}
-					<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">{c.prNumber != null ? 'Merge' : 'Commit'} to first deploy</dt><dd class="t-ui tabular-nums text-right text-fg">{#if how.toFirst}{how.toFirst}{:else}<span class="t-meta text-fg-subtle" data-pending>not deployed yet</span>{/if}</dd></div>
-					<div class="flex items-baseline justify-between gap-3 px-4 py-3" data-summary-toprod><dt class="t-meta text-fg-subtle">{c.prNumber != null ? 'Merge' : 'Commit'} to prod</dt><dd class="t-ui tabular-nums text-right text-fg">{#if how.toProd || prodPartial}{[...(how.toProd ?? []).map((x) => x.text), ...(prodPartial ? [prodPartial] : [])].join(' · ')}{:else}<span class="t-meta text-fg-subtle" data-pending>{noReleases ? `won't reach prod: ${noReleases.label.toLowerCase()}` : 'not yet'}</span>{/if}</dd></div>
-					{#if how.failed}<div class="flex items-baseline justify-between gap-3 px-4 py-3"><dt class="t-meta text-fg-subtle">Failed deploys</dt><dd class="t-ui tabular-nums text-right text-fg">{how.failed}</dd></div>{/if}
+					<div class="flex h-12 items-center justify-between gap-3 px-4" data-summary-places><dt class="t-ui shrink-0 text-fg">Places running it</dt><dd class="t-ui-sm flex min-w-0 items-center justify-end gap-2 whitespace-nowrap tabular-nums text-fg-muted" data-summary-value>{#if placesMark}<span class="inline-flex shrink-0" data-summary-mark><WaveMark mark={waveMark([{ state: placesMark }], 'Places running it')} /></span>{/if}<span class="min-w-0 truncate">{where.counts.run} of {where.counts.of}{#if where.counts.held}{' · '}{where.counts.held} held{/if}{#if where.counts.failing}{' · '}{where.counts.failing} failing{/if}{#if checkingN}{' · '}{checkingN} checking{/if}{#if deployingN}{' · '}{deployingN} deploying{/if}</span></dd></div>
+					{#if prod.of > 1}<div class="flex h-12 items-center justify-between gap-3 px-4" data-summary-prod><dt class="t-ui shrink-0 text-fg">Prod regions deployed</dt><dd class="t-ui-sm min-w-0 truncate whitespace-nowrap text-right tabular-nums text-fg-muted" data-summary-value>{prodText}</dd></div>{/if}
+					{#if carrying}<div class="flex h-12 items-center justify-between gap-3 px-4" data-summary-builds><dt class="t-ui shrink-0 text-fg">Builds carrying it</dt><dd class="t-ui-sm min-w-0 truncate whitespace-nowrap text-right tabular-nums text-fg-muted" data-summary-value>{carrying}</dd></div>{/if}
+					<div class="flex h-12 items-center justify-between gap-3 px-4"><dt class="t-ui shrink-0 text-fg">{c.prNumber != null ? 'Merge' : 'Commit'} to first deploy</dt><dd class="t-ui-sm min-w-0 truncate whitespace-nowrap text-right tabular-nums text-fg-muted" data-summary-value>{#if how.toFirst}{how.toFirst}{:else}<span class="text-fg-subtle" data-pending>not deployed yet</span>{/if}</dd></div>
+					<div class="flex h-12 items-center justify-between gap-3 px-4" data-summary-toprod><dt class="t-ui shrink-0 text-fg">{c.prNumber != null ? 'Merge' : 'Commit'} to prod</dt><dd class="t-ui-sm min-w-0 truncate whitespace-nowrap text-right tabular-nums text-fg-muted" data-summary-value>{#if how.toProd || prodPartial}{[...(how.toProd ?? []).map((x) => x.text), ...(prodPartial ? [prodPartial] : [])].join(' · ')}{:else}<span class="text-fg-subtle" data-pending>{noReleases ? `won't reach prod: ${noReleases.label.toLowerCase()}` : 'not yet'}</span>{/if}</dd></div>
+					{#if how.failed}<div class="flex h-12 items-center justify-between gap-3 px-4"><dt class="t-ui shrink-0 text-fg">Failed deploys</dt><dd class="t-ui-sm min-w-0 truncate whitespace-nowrap text-right tabular-nums text-fg-muted" data-summary-value>{how.failed}</dd></div>{/if}
 				</dl>
 				{:else}
 				<dl class="divide-y divide-line-subtle">

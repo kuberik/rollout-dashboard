@@ -111,8 +111,8 @@ describe('?opt=better', () => {
 	it('the strip is one row per app, never two columns (r2: the default strip EnvRow boxes, one column, folds only deployed apps)', () => {
 		for (const k of ['multi', 'stress', 'held']) {
 			const { container, unmount } = draw(k, 'better');
-			const rows = [...container.querySelectorAll('[data-better-strip] [data-env-state]')];
-			const apps = rows.map((r) => r.getAttribute('data-env-state'));
+			const rows = [...container.querySelectorAll('[data-better-strip] [data-env-lane]')];
+			const apps = rows.map((r) => r.getAttribute('data-env-lane'));
 			expect(new Set(apps).size, k).toBe(apps.length);
 			expect(container.querySelector('[data-better-strip] .env-grid--rows'), k).not.toBeNull();
 			expect(container.querySelector('[data-better-strip] .env-grid--pairs'), k).toBeNull();

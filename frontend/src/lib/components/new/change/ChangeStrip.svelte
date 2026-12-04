@@ -28,7 +28,7 @@
 
 	/**
 	 * `better` + `where` (?opt=better, round 2): the SAME EnvRow progression boxes, drawn as ONE column of rows (EnvRow `pairs={false}`): [glyph + app name, several apps]
-	 * . tier boxes on shared tier columns with a fixed 40px join . the row's ONE state word + age (whereOf's; the column exists exactly when the app names do, i.e. more than one app: a single app's state is the title chip and the banner, said once). Role: where each app's change is
+	 * . tier boxes on shared tier columns with a fixed 40px join . the state WORD inside every pill (film round 2b: the film's "dev ● Deployed"; no separate state column, no row age: History and the banner carry ages). Role: where each app's change is
 	 * and what it waits for, in the default strip's own grammar (no second pill style). A tier not reached is the same box with hollow marks. The fold
 	 * ("N more apps · deployed") hides only fully deployed apps (where-model `betterRowsOf`).
 	 */
@@ -69,12 +69,22 @@
 	const plan = $derived(better && where ? betterRowsOf(where.all, expanded) : null);
 	const byApp = $derived(new Map(where?.all.map((a) => [a.app, a]) ?? []));
 	const several = $derived((where?.all.length ?? 0) > 1);
+	/** the film's pill word (film-overview: "dev ● Deployed"): where-model's tier word, "Deployed" at rest, "Not reached" for a hollow tier. ALWAYS a word, so a pill never changes width when its state does. */
+	const pillWordOf = (app: string, tier: string): string => {
+		const p = byApp.get(app)?.pills.find((x) => x.tier === tier);
+		const w = p?.word ?? (p && !p.reached ? 'Not reached' : 'Deployed');
+		/* the strip's approval word is always the short one (PromotionLane's rule); the banner and the picker say "Needs your approval" */
+		return /approval/i.test(w) ? 'Waiting' : w;
+	};
+	/** every word a pill can say (EnvCell.wordSlot reserves the widest): the slot is the same on every pill, so the tier columns stay shared across rows and nothing moves when a word changes */
+	const WORD_SLOT = ['Deployed', 'Checking', 'Deploying', 'Held', 'Waiting', 'Paused', 'Failing', 'Failed', 'Stuck', 'Rolled back', 'Not reached', 'Newer build'];
 	const bLanes = $derived<EnvLane[]>(
 		plan
 			? [
 					...plan.rows.map((a) => {
 						const l = lanes.find((x) => x.key === a.app);
-						return { key: a.app, label: a.app, app: several ? a.app : undefined, href: `/apps/${a.app}`, state: several ? { word: a.word, age: a.age || undefined } : undefined, cells: l?.cells ?? [] } satisfies EnvLane;
+						const cells = (l?.cells ?? []).map((cell) => (cell ? ({ ...cell, word: pillWordOf(a.app, cell.key), wordSlot: WORD_SLOT, wordInk: 'text-fg-muted' } satisfies EnvCell) : cell));
+						return { key: a.app, label: a.app, app: several ? a.app : undefined, href: `/apps/${a.app}`, cells } satisfies EnvLane;
 					}),
 					...plan.folds.map((f) => ({ key: 'fold-' + f.key, label: f.text, cells: [], fold: { text: f.text, expanded: false, toggle: () => (expanded = true) } }) satisfies EnvLane),
 					...(expanded && where && where.all.length > 3 ? [{ key: 'fold-less', label: 'Show fewer', cells: [], fold: { text: 'Show fewer', expanded: true, toggle: () => (expanded = false) } } satisfies EnvLane] : [])
