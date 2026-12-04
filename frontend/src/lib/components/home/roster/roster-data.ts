@@ -155,10 +155,10 @@ export function rollouts(state: HomeState, starred: ReadonlySet<string> = stars.
 		const nyEntry = needs.get(`${p.app}@${p.env}`);
 		const failMine = p.state === 'failed' && (!!change?.mine || isLead || v.failures.some((f) => f.app === p.app) || starred.has(p.app));
 		const viewerAsks = !!appr.get(p.app) || (L?.kind === 'approval' && leadApp === p.app); /* the viewer can give this approval: it is in `v.approvals`, or it is the lead (which `v.approvals` leaves out); ONE expression for needsYou and alsoApproval.yours */
-		const needsYou = failMine || (p.state === 'awaiting-approval' && !!ap) || (p.state === 'held-by-rule' && !!p.also && viewerAsks); /* a rule holds the build but the approval ALSO refuses it: Home keeps the ask */
+		const needsYou = failMine || (p.state === 'awaiting-approval' && viewerAsks) || (p.state === 'held-by-rule' && !!p.also && viewerAsks); /* a rule holds the build but the approval ALSO refuses it: Home keeps the ask */
 		const word =
 			p.state === 'failed' ? 'Failing'
-			: p.state === 'awaiting-approval' ? (ap ? 'Waits for your approval' : 'Waits for approval')
+			: p.state === 'awaiting-approval' ? (viewerAsks ? 'Waits for your approval' : 'Waits for approval')
 			: p.state === 'held-by-rule' ? (p.prov ? `Held by ${p.prov}` : ny?.status?.startsWith('Waits on a dependency') ? 'Held by a dependency' : 'Held by a rule')
 			: p.paused ? 'Paused' : p.state === 'deploying' ? 'Deploying' : 'Checking';
 		const cause = isLead && L?.check ? `${L.check.name} ${L.check.message}` : nyEntry?.phrase ?? null;
@@ -167,9 +167,10 @@ export function rollouts(state: HomeState, starred: ReadonlySet<string> = stars.
 			where: p.tier === 'prod' ? (p.label === 'prod' ? 'production' : p.label) : p.label,
 			regions: [p.label], state: p.state, group: g, glyph: p.prov ? 'waiting' : glyphOf(p.state), word, change, version: p.version, since: p.since, href: p.href,
 			needsYou, lead: isLead, stillChecking: p.stillChecking, paused: p.paused,
-			action: isLead && L?.action ? { label: L.action.label.replace(/ to [0-9a-f]{7}$/, ''), href: L.action.href, kind: 'rollback' }
+			action: p.state === 'awaiting-approval' && viewerAsks ? { label: 'Approve', href: p.href, kind: 'approve' } /* the viewer's approval is theirs whether or not Home picked it as the lead */
+				: isLead && L?.action ? { label: L.action.label.replace(/ to [0-9a-f]{7}$/, ''), href: L.action.href, kind: 'rollback' }
 				: p.state === 'failed' ? { label: 'Roll back', href: p.href, kind: 'rollback' }
-				: p.state === 'awaiting-approval' && ap ? { label: 'Approve', href: p.href, kind: 'approve' } : null,
+				: null,
 			cause, pipeline: p.pipeline,
 			alsoApproval: p.also ? { ...p.also, yours: viewerAsks } : null
 		});

@@ -27,11 +27,11 @@ it('Your changes never repeats a change an ask carries, and the viewer is never 
 	for (const a of P.asks) expect(a.id.person?.toLowerCase()).not.toBe('danielreed');
 	expect(askRepos.size).toBeGreaterThan(0);
 });
-it('calm: nothing asks, the fleet reads healthy and the page still has its body', () => {
+it('calm: the only ask is the approval Home leads with (yours whether or not it leads), the page still has its body', () => {
 	const P = homePage('calm');
-	expect(P.calm).toBe(true);
-	expect(P.asks).toEqual([]);
-	expect(P.asksRollup).toEqual([]);
+	/* r2c ruling: an approval the viewer can give is theirs even when it is Home's lead; before, the lead was dropped from asks and calm read "nothing asks" */
+	expect(P.asks.map((a) => a.app)).toEqual(['payments-core']);
+	expect(P.calm).toBe(false);
 	expect(P.fleet.deploys.length).toBeLessThanOrEqual(5);
 });
 it('/needs-you redirects to / keeping the query', () => {
