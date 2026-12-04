@@ -24,6 +24,19 @@ describe('windowEvents', () => {
 	it('a Deny window that is active clears at its transition', () => expect(windowEvents(sched({ action: 'Deny', active: true }), [place], NOW)).toHaveLength(1));
 });
 
+describe('windowEvents (one clock)', () => {
+	it('agrees with window-clock for the same place and keeps one row per place at the soonest transition', async () => {
+		const { windowOpensAt } = await import('../window-clock');
+		const m = new Map([['', { rolloutSchedules: { items: [
+			{ metadata: { name: 'late', namespace: 'prod-ns' }, spec: { action: 'Allow' as const }, status: { active: false, nextTransition: '2026-12-03T15:00:00Z', managedGates: ['biz-gate'] } },
+			{ metadata: { name: 'soon', namespace: 'prod-ns' }, spec: { action: 'Allow' as const }, status: { active: false, nextTransition: '2026-12-03T11:00:00Z', managedGates: ['biz-gate'] } }] } }]]);
+		const ev = windowEvents(m, [place], NOW);
+		expect(ev).toHaveLength(1);
+		expect(ev[0].at).toBe(windowOpensAt(m, place, NOW));
+		expect(ev[0].at).toBe(Date.parse('2026-12-03T11:00:00Z'));
+	});
+});
+
 describe('foldWindows', () => {
 	const p2 = { ...place, app: 'payout-api', href: '/h2', held: 1 };
 	it('one schedule, several places: one row, summed held, shared tier kept', () => {

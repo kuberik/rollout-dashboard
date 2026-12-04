@@ -12,6 +12,7 @@
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import ApproveButton from '$lib/components/new/ApproveButton.svelte';
 	import { stateWord } from '$lib/components/new/state-words';
+	import Countdown from '../h3/Countdown.svelte';
 	import QueueRow from './QueueRow.svelte';
 	import StopTrack from '../StopTrack.svelte';
 	import { askUrgency, type HomeFilm } from '../home-film';
@@ -43,7 +44,7 @@
 			<!-- the film's env pills, the gate on the hop; a tier is done only if it runs the build (home-film.ts) -->
 			<div class="sp-strip" data-spotlight-strip>
 				<StopTrack track={lead.track} size="hero" word={leadWord} recovered={lead.recovered} />
-				{#if leadWhy || lead.age}<span class="sp-swhy">{#if leadWhy}<span>{leadWhy}</span>{/if}{#if lead.age}<span class="sp-age">{bareAge(lead.age)}</span>{/if}</span>{/if}
+				{#if leadWhy || lead.age || lead.opensAt}<span class="sp-swhy">{#if leadWhy}<span>{leadWhy}</span>{/if}{#if lead.opensAt}<span class="sp-age" data-opens-at={lead.opensAt}><Countdown at={lead.opensAt} /></span>{:else if lead.age}<span class="sp-age">{bareAge(lead.age)}</span>{/if}</span>{/if}
 			</div>
 		</div>
 		{#if rest.length}

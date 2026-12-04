@@ -2,18 +2,21 @@
 
 <script lang="ts">
 	/**
-	 * ENV PULSE. Role: "how much went out today, per environment". REFERENCE: the Progress canvas (`.canvas-dots`, Stages' place tile: 1px line,
-	 * radius 8, surface fill, 1.5px --k-line-strong connector). New by design only the tile's content (env chip, count, failed mark, MiniBars 24).
-	 * 2-5 tiles always fill the width; below 560px of card they stack and the connector runs down between them.
+	 * ENV PULSE (file name kept; HomeH3 imports it). Role: "how much shipped lately, and what is today made of". ONE chart card, no second env pipeline
+	 * (SPEC-R2 D2: env tiles with a connector repeated the Spotlight's env strip). REFERENCE: /activity's Deploys chart card: the same Card with the
+	 * chart icon, and the product's own `charts/ActivityChart.svelte` fed 14 daily buckets (count, failed, rolledBack; today the last bar), so it
+	 * scales with the viewport exactly as /activity's does and draws failures / rollbacks as its own segments. New by design only the line under
+	 * the chart (the rollup already says "today"): per env an env Chip (the Up next rows' Chip + envTheme) and its count, with a failed mark when any failed.
+	 * No tiles, no connector, no canvas, no per-env bars. The rollup's N, the chips' sum and the chart's last bar are ONE number (`deploysToday`).
 	 */
 	import { onMount } from 'svelte';
 	import Card from '$lib/components/Card.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
-	import { ServerOutline } from 'flowbite-svelte-icons';
+	import ActivityChart from '$lib/components/charts/ActivityChart.svelte';
+	import { ChartOutline } from 'flowbite-svelte-icons';
 	import { envTheme } from '$lib/components/new/rollout-view';
-	import MiniBars from './MiniBars.svelte';
-	import { envToday, deploysToday } from './pulse';
+	import { envToday, deploysToday, dayBuckets } from './pulse';
 	import type { DeliveryStats } from '$lib/api/delivery-stats';
 	import { fetchDeliveryStats } from '$lib/api/delivery-stats';
 
@@ -21,47 +24,38 @@
 	let loaded = $state<DeliveryStats | null | undefined>(undefined);
 	onMount(async () => { if (stats === undefined) loaded = await fetchDeliveryStats(14); });
 	const S = $derived(stats !== undefined ? stats : loaded);
-	const tiles = $derived(S ? envToday(S) : []);
-	const N = 3;
+	const buckets = $derived(S ? dayBuckets(S) : []);
+	const envs = $derived(S ? envToday(S) : []);
 </script>
 
-<Card icon={ServerOutline} title="Today by environment" padded={false} id="env-pulse">
-	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{S ? `${deploysToday(S).toLocaleString('en-US')} deploys today` : ''}</span>{/snippet}
-	<div class="ep canvas-dots" data-env-pulse data-state={S === undefined ? 'loading' : S ? 'ready' : 'empty'}>
+<Card icon={ChartOutline} title="Deploys" padded={false} id="env-pulse">
+	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-env-pulse-rollup>{S ? `${deploysToday(S).toLocaleString('en-US')} today` : ''}</span>{/snippet}
+	<div class="ep" data-env-pulse data-state={S === undefined ? 'loading' : S ? 'ready' : 'empty'}>
 		{#if S}
-			{#each tiles as t (t.env)}
-				<div class="ep-tile" data-env-tile={t.env}>
-					<Chip role="env" theme={envTheme(t.env)} label={t.env} wide />
-					<div class="ep-count tabular-nums">{t.deploys.toLocaleString('en-US')} deploys</div>
-					<div class="ep-failed">{#if t.failed > 0}<StatusMark state="failed" /><span class="tabular-nums">{t.failed} failed</span>{/if}</div>
-					<MiniBars values={t.series.values} height={24} label="{t.env}: deploys, last {t.series.values.length} days" />
-				</div>
-			{/each}
+			<ActivityChart {buckets} ariaLabel="Deploys, one bar per day for the last {buckets.length} days, today last" />
+			<div class="ep-line t-ui-sm" data-env-today aria-label="Today by environment">
+				{#each envs as t (t.env)}
+					<span class="ep-env" data-env-tile={t.env}>
+						<Chip role="env" theme={envTheme(t.env)} label={t.env} />
+						<span class="ep-count tabular-nums" data-env-count>{t.deploys.toLocaleString('en-US')}</span>
+						{#if t.failed > 0}<span class="ep-failed" title="{t.failed} failed" aria-label="{t.failed} failed"><StatusMark state="failed" /><span class="tabular-nums text-fg-muted">{t.failed}</span></span>{/if}
+					</span>
+				{/each}
+			</div>
+		{:else if S === undefined}
+			<div class="ep-sk" aria-hidden="true"></div>
 		{:else}
-			{#each Array(N) as _, i (i)}
-				<div class="ep-tile" aria-hidden="true">
-					<div class="ep-sk" style="width: 48px; height: 20px"></div>
-					<div class="ep-sk" style="width: 70%; height: 20px"></div>
-					<div class="ep-failed"></div>
-					<div class="ep-sk" style="height: 24px; opacity: .5"></div>
-				</div>
-			{/each}
-			{#if S === null}<p class="ep-empty t-ui-sm text-fg-muted" data-pulse-empty>No history yet</p>{/if}
+			<p class="ep-empty t-ui-sm text-fg-muted" data-pulse-empty>No history yet</p>
 		{/if}
 	</div>
 </Card>
 
 <style>
-	.ep { container-type: inline-size; position: relative; display: flex; flex-direction: column; gap: 24px; padding: 24px 16px; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
-	.ep-tile { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 16px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-surface); }
-	.ep-tile:not(:first-child)::before { content: ''; position: absolute; background: var(--k-line-strong); left: 50%; top: -25px; width: 1.5px; height: 24px; transform: translateX(-0.75px); }
-	.ep-count { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); margin-top: 4px; }
-	.ep-failed { display: flex; align-items: center; gap: 6px; min-height: 16px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); margin-bottom: 4px; }
-	.ep-sk { background: var(--k-line-subtle); border-radius: 4px; }
-	.ep-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; background: color-mix(in oklab, var(--k-ground) 70%, transparent); }
-	.ep-tile :global(.mb) { margin-top: 4px; }
-	@container (min-width: 560px) {
-		.ep { flex-direction: row; padding: 24px; }
-		.ep-tile:not(:first-child)::before { left: -25px; top: 24px; width: 24px; height: 1.5px; transform: none; }
-	}
+	.ep { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+	.ep-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+	.ep-env { display: inline-flex; align-items: center; gap: 8px; }
+	.ep-count { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); }
+	.ep-failed { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 500; }
+	.ep-sk { height: clamp(180px, 16vw, 330px); background: var(--k-line-subtle); border-radius: 4px; opacity: 0.5; }
+	.ep-empty { display: flex; align-items: center; justify-content: center; margin: 0; min-height: clamp(180px, 16vw, 330px); }
 </style>

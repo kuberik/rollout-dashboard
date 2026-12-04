@@ -52,9 +52,9 @@
 <style>
 	.h3 { display: flex; flex-direction: column; gap: 24px; }
 	.h3-split { display: flex; flex-direction: column; gap: 16px; }
+	/* cards take their own height (SPEC-R2 D5): no stretch; YourChanges (h3b) keeps its own `fill` */
 	.h3-main, .h3-side { min-width: 0; display: flex; flex-direction: column; }
-	.h3-main > :global(*), .h3-side > :global(*) { flex: 1 1 auto; }
 	@media (min-width: 1024px) {
-		.h3-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; gap: 16px; }
+		.h3-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
 	}
 </style>

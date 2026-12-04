@@ -1,15 +1,29 @@
 /** Pure view-model of the Delivery pulse and Env pulse: series for the 14 mini bars and the compact neutral value words. */
 import type { DeliveryStats } from '$lib/api/delivery-stats';
+import type { ActivityBucket } from '$lib/components/charts/ActivityChart.svelte';
 
-export type Series = { values: number[]; failed?: number[] };
+/** A day with no figure is `null` (no stub, no sliver); a 0 draws nothing either. */
+export type Series = { values: Array<number | null>; failed?: number[] };
 
-const nz = (n: number | null | undefined) => (n == null ? 0 : n);
+/** Bar heights for MiniBars: null for a day that draws nothing (null, 0, non-finite), else 2..height px scaled to the tallest day. */
+export function barHeights(values: Array<number | null | undefined>, height: number): Array<number | null> {
+	const top = Math.max(Number.EPSILON, ...values.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)));
+	return values.map((v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.max(2, (v / top) * height) : null));
+}
+
+/** The 14 daily buckets ActivityChart draws (today last): count, failed, rolledBack; day = the local day of `date`. */
+export function dayBuckets(s: DeliveryStats): ActivityBucket[] {
+	return s.days.map((d) => {
+		const [y, m, dd] = d.date.split('-').map(Number);
+		return { startMs: new Date(y, m - 1, dd).getTime(), endMs: new Date(y, m - 1, dd + 1).getTime(), count: d.deploys, failed: Math.min(d.failed, d.deploys), rolledBack: Math.min(d.rolledBack, Math.max(0, d.deploys - d.failed)) };
+	});
+}
 
 export const deploysSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => d.deploys), failed: s.days.map((d) => Math.min(d.failed, d.deploys)) });
-/** failed / deploys per day as a 0..1 fraction; a day with no deploys is 0 (null-safe). */
-export const failureRateSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => (d.deploys > 0 ? d.failed / d.deploys : 0)) });
-export const leadSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => nz(d.leadMinutes)) });
-export const recoverSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => nz(d.recoverMinutes)) });
+/** failed / deploys per day as a 0..1 fraction; a day with no deploys is null (draws nothing). */
+export const failureRateSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => (d.deploys > 0 ? d.failed / d.deploys : null)) });
+export const leadSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => d.leadMinutes) });
+export const recoverSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => d.recoverMinutes) });
 
 export function envSeries(s: DeliveryStats, env: string): Series {
 	return { values: s.days.map((d) => d.byEnv[env]?.deploys ?? 0), failed: s.days.map((d) => Math.min(d.byEnv[env]?.failed ?? 0, d.byEnv[env]?.deploys ?? 0)) };
@@ -46,13 +60,13 @@ export function fmtMinutes(m: number | null): string {
 	return h ? `${d}d ${h}h` : `${d}d`;
 }
 
-export type PulseCell = { key: 'deploys' | 'failure' | 'lead' | 'recover'; label: string; value: string; series: Series; aria: string };
+export type PulseCell = { key: 'failure' | 'lead' | 'recover'; label: string; value: string; /** the window the value covers, shown subtle beside it */ window: string; series: Series; aria: string };
 export function pulseCells(s: DeliveryStats): PulseCell[] {
+	const n = s.days.length;
 	const cells: Omit<PulseCell, 'aria'>[] = [
-		{ key: 'deploys', label: 'Deploys / day', value: fmtPerDay(perDay(s)), series: deploysSeries(s) },
-		{ key: 'failure', label: 'Change failure rate', value: fmtPercent(failureRate(s)), series: failureRateSeries(s) },
-		{ key: 'lead', label: 'Median time to prod', value: fmtMinutes(median(s.days.map((d) => d.leadMinutes))), series: leadSeries(s) },
-		{ key: 'recover', label: 'Time to recover', value: fmtMinutes(median(s.days.map((d) => d.recoverMinutes))), series: recoverSeries(s) }
+		{ key: 'failure', label: 'Change failure rate', value: fmtPercent(failureRate(s)), window: `${n} days`, series: failureRateSeries(s) },
+		{ key: 'lead', label: 'Median time to prod', value: fmtMinutes(median(s.days.map((d) => d.leadMinutes))), window: `${n}-day median`, series: leadSeries(s) },
+		{ key: 'recover', label: 'Time to recover', value: fmtMinutes(median(s.days.map((d) => d.recoverMinutes))), window: `${n}-day median`, series: recoverSeries(s) }
 	];
-	return cells.map((c) => ({ ...c, aria: `${c.label}, last ${s.days.length} days: ${c.value}` }));
+	return cells.map((c) => ({ ...c, aria: `${c.label}, ${c.window}: ${c.value}` }));
 }

@@ -13,6 +13,7 @@
 import { changesWhy } from '$lib/components/new/changes-why';
 import { isInFlight } from '$lib/components/new/in-flight';
 import { changesLoading } from './loading';
+import { opensAtForHref } from './window-clock';
 import { homePage, heldCauseOf, type HomePage, type FleetTrouble, type FleetDeploy } from '$lib/components/new/home-page';
 import { classifyChanges, type PChange } from '$lib/components/new/changes-page';
 import { TIERS } from '$lib/components/new/change-view';
@@ -35,6 +36,8 @@ export type NeedRow = {
 	failPhrase: string | null;
 	/** the build this ask is about, printed only when the same app also has a Fleet row (each row then names its build); null = not printed */
 	build: string | null;
+	/** the instant the deploy window holding this place opens (ms), from the ONE clock Up next reads (window-clock.ts); null = no window holds it */
+	opensAt: number | null;
 	href: string; rollbackHref: string | null; approve: ApprovalTarget | null; failed: boolean; track: Track;
 };
 export type TrackRow = { key: string; ref: string; title: string; repo: string; app: string; href: string; mark: Mark; recovered: boolean; word: string; age: string; track: Track; where: string };
@@ -99,6 +102,7 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			failPhrase: a.failed ? (a.row.failure?.line ?? a.row.failure?.phrase ?? a.row.failure?.check ?? null) : null,
 			age: a.model.forAge, /* an approval's clock is the wait clock its "for 1h" is printed from (home-page.ts askOf), so askUrgency can order the longest wait first */
 			ageAt: a.model.forAgeAt ?? (a.failed ? null : (waitClock(a.row, hs) ?? null)),
+			opensAt: a.failed ? null : opensAtForHref(a.href),
 			href: a.href, rollbackHref: a.rollbackHref, approve: a.failed ? null : approvalTarget(a.row, hs), track
 		};
 	});

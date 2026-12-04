@@ -15,6 +15,7 @@ import { parseGoDuration } from '$lib/utils';
 import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { prettyNameOf } from '$lib/view-models/gate-name';
 import type { Mark, HomeFilm } from '../home-film';
+import { windowFor, type SchedulesIn } from '../window-clock';
 
 export type UpNextKind = 'window' | 'wave' | 'bake';
 export type UpNextItem = {
@@ -29,31 +30,19 @@ export type UpNextItem = {
 };
 export const WORD: Record<UpNextKind, string> = { window: 'Window opens', wave: 'Next wave', bake: 'Bake ends' };
 
-type Sched = { metadata?: { name?: string; namespace?: string; annotations?: Record<string, string> }; spec?: { action?: 'Allow' | 'Deny' }; status?: { active?: boolean; nextTransition?: string; managedGates?: string[] } };
-export type SchedulesIn = ReadonlyMap<string, { rolloutSchedules?: { items?: Sched[] } | null; clusterRolloutSchedules?: { items?: Sched[] } | null }> | null | undefined;
+export type { SchedulesIn };
 export type PlaceIn = { app: string; tier: string; href: string; ns: string; gates: { name: string; passing?: boolean }[]; held: number };
-
-const allSchedules = (s: SchedulesIn): Sched[] => [...(s?.values() ?? [])].flatMap((n) => [...(n.rolloutSchedules?.items ?? []), ...(n.clusterRolloutSchedules?.items ?? [])]);
-/** a schedule refusing builds right now: an Allow window that is closed, or a Deny window that is active */
-const blocking = (s: Sched): boolean => (s.spec?.action === 'Allow' && s.status?.active !== true) || (s.spec?.action === 'Deny' && s.status?.active === true);
 
 /** one event per (app, tier): the soonest upcoming transition of a blocking window that manages a failing gate of that place */
 export function windowEvents(schedules: SchedulesIn, places: PlaceIn[], now: number): UpNextItem[] {
-	const out = new Map<string, UpNextItem>();
-	for (const s of allSchedules(schedules)) {
-		const at = s.status?.nextTransition ? Date.parse(s.status.nextTransition) : NaN;
-		if (!blocking(s) || !Number.isFinite(at) || at <= now) continue;
-		const managed = new Set(s.status?.managedGates ?? []);
-		for (const p of places) {
-			/* a RolloutSchedule lists gate names and only counts in its own namespace; a ClusterRolloutSchedule lists plain names or `namespace/name` */
-			const hit = p.gates.some((g) => g.passing !== true && (managed.has(`${p.ns}/${g.name}`) || (managed.has(g.name) && (!s.metadata?.namespace || s.metadata.namespace === p.ns))));
-			if (!hit) continue;
-			const key = `window|${p.app}|${p.tier}`, prev = out.get(key);
-			if (prev && prev.at <= at) continue;
-			out.set(key, { key, kind: 'window', app: p.app, tier: p.tier, href: p.href, word: WORD.window, name: prettyNameOf(s.metadata) ?? s.metadata?.name ?? null, at, dir: 'down', mark: 'held', held: p.held > 0 ? p.held : null, schedule: `${s.metadata?.namespace ?? ''}/${s.metadata?.name ?? ''}|${at}` });
-		}
+	const out: UpNextItem[] = [];
+	for (const p of places) {
+		const w = windowFor(schedules, p, now);
+		if (!w) continue;
+		const s = w.schedule, at = w.at;
+		out.push({ key: `window|${p.app}|${p.tier}`, kind: 'window', app: p.app, tier: p.tier, href: p.href, word: WORD.window, name: prettyNameOf(s.metadata) ?? s.metadata?.name ?? null, at, dir: 'down', mark: 'held', held: p.held > 0 ? p.held : null, schedule: `${s.metadata?.namespace ?? ''}/${s.metadata?.name ?? ''}|${at}` });
 	}
-	return [...out.values()];
+	return out;
 }
 
 /**
@@ -118,9 +107,12 @@ export function collectUpNext(hs: HomeState, F: Pick<HomeFilm, 'needs'>, cap = 4
 	const rawOf = (href: string) => (findRolloutByPath(raws as never, href) ?? null) as (typeof raws)[number] | null;
 	const baking = (href: string): number | null => { const r = rawOf(href); const h = r?.status?.history?.[0]; return bakeEnd(h, r?.spec?.bakeTime ?? r?.spec?.minBakeTime, now); };
 
-	const places: PlaceIn[] = rows.filter((r) => r.group === 'held').map((r) => {
+	/* every place with a failing gate (a window may hold an approval's place too: one clock with the Spotlight, window-clock.ts) */
+	const places: PlaceIn[] = rows.flatMap((r) => {
 		const raw = rawOf(r.href);
-		return { app: r.app, tier: r.tier, href: r.href, ns: raw?.metadata.namespace ?? '', gates: raw?.status?.gates ?? [], held: candidateBuilds({ app: r.app, href: r.href }).length };
+		const gates = raw?.status?.gates ?? [];
+		if (r.group !== 'held' && !gates.some((g) => g.passing !== true)) return [];
+		return [{ app: r.app, tier: r.tier, href: r.href, ns: raw?.metadata.namespace ?? '', gates, held: r.group === 'held' ? candidateBuilds({ app: r.app, href: r.href }).length : 0 }];
 	});
 	const checking = rows.filter((r) => r.state === 'checking');
 	const bakes: BakeIn[] = checking.map((r) => ({ app: r.app, tier: r.tier, href: r.href, end: baking(r.href) }));
@@ -133,6 +125,6 @@ export function collectUpNext(hs: HomeState, F: Pick<HomeFilm, 'needs'>, cap = 4
 	const waveEv = waveEvents(waves);
 	/* a bake whose end is exactly when the next wave starts is that wave's row (one fact once) */
 	const bakeEv = bakeEvents(bakes).filter((b) => !waveEv.some((w) => w.app === b.app && w.at === b.at));
-	const all = [...foldWindows(windowEvents(source().schedules, places, now).filter((e) => !asked.has(e.app))), ...waveEv, ...bakeEv].filter((e) => !asked.has(e.app) || e.kind === 'window');
+	const all = [...foldWindows(windowEvents(source().schedules, places, now)), ...waveEv, ...bakeEv].filter((e) => !asked.has(e.app) || e.kind === 'window');
 	return capUpNext(orderUpNext(all), cap);
 }

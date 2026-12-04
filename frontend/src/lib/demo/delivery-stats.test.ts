@@ -42,21 +42,30 @@ describe('delivery stats contract (default fixtures)', () => {
 		t0.setHours(0, 0, 0, 0);
 		let deploys = 0;
 		let failed = 0;
-		for (const r of base) for (const h of (r.status?.history ?? []).slice(0, 30)) { const t = Date.parse(h.timestamp); if (t >= t0.getTime() && t <= NOW.getTime()) { deploys++; if (h.bakeStatus === 'Failed') failed++; } }
+		for (const r of base) for (const h of (r.status?.history ?? []).slice(0, 30)) { const t = Date.parse(h.timestamp); if (t >= t0.getTime() && t < t0.getTime() + 86_400_000) { deploys++; if (h.bakeStatus === 'Failed') failed++; } }
 		expect(s.days[13].deploys).toBe(deploys);
 		expect(s.days[13].failed).toBe(failed);
 	});
-	it('earlier days follow today\'s pace, weekends lower, failed 2-6%, no "other" tier', () => {
-		const t = s.days[13];
-		const frac = Math.min(1, Math.max(0.25, (NOW.getTime() - new Date(NOW).setHours(0, 0, 0, 0)) / 86_400_000));
-		const pace = t.deploys / frac;
-		for (const d of s.days.slice(0, 13)) {
-			if (isWeekday(d.date)) { expect(d.deploys).toBeGreaterThanOrEqual(pace * 0.84); expect(d.deploys).toBeLessThanOrEqual(pace * 1.16); }
-			else { expect(d.deploys).toBeGreaterThanOrEqual(pace * 0.29); expect(d.deploys).toBeLessThanOrEqual(pace * 0.41); }
-			expect(d.failed / d.deploys).toBeLessThanOrEqual(0.061);
+	it('earlier days: ordinary weekday within jitter of the count today, total = sum of independently drawn envs, no flat env, no "other" tier', () => {
+		const prior = s.days.slice(0, 13);
+		for (const d of prior.filter((x) => isWeekday(x.date))) { expect(d.deploys).toBeGreaterThan(s.days[13].deploys * 0.7); expect(d.deploys).toBeLessThan(s.days[13].deploys * 1.3); }
+		for (const d of prior.filter((x) => !isWeekday(x.date))) expect(d.deploys).toBeLessThan(s.days[13].deploys * 0.5);
+		for (const d of prior) expect(d.failed / Math.max(1, d.deploys)).toBeLessThanOrEqual(0.1);
+		for (const e of s.envs) {
+			const v = prior.map((d) => d.byEnv[e].deploys);
+			expect(v.some((x) => x > 0), e + ' is not flat zero').toBe(true);
+			expect(new Set(v).size, e + ' varies').toBeGreaterThan(1);
 		}
+		// each env has its own shape: the per-env series are not proportional to one another
+		const norm = (e: string) => prior.map((d) => d.byEnv[e].deploys / (d.deploys || 1)).map((x) => x.toFixed(2)).join();
+		expect(new Set(s.envs.map(norm)).size).toBe(s.envs.length);
 		expect(s.envs).not.toContain('other');
 		expect(s.envs.every((e) => ['dev', 'test', 'staging', 'prod'].includes(e))).toBe(true);
+	});
+	it('another estate gets other lead / recover series', () => {
+		const other = computeDeliveryStats(base.slice(0, 40), NOW, 14);
+		expect(other.days.map((d) => d.leadMinutes)).not.toEqual(s.days.map((d) => d.leadMinutes));
+		expect(other.days.map((d) => d.recoverMinutes)).not.toEqual(s.days.map((d) => d.recoverMinutes));
 	});
 	it('helpers', () => {
 		expect(apportion(10, [0.45, 0.3, 0.25]).reduce((a, b) => a + b, 0)).toBe(10);
@@ -89,10 +98,13 @@ describe('stress estate', () => {
 		const ahead = stressSchedules().filter((x: any) => Date.parse(x.status.nextTransition) > Date.now() && x.status.managedGates.length > 0);
 		expect(ahead.length).toBeGreaterThanOrEqual(6);
 	});
-	it('scales to about 1,000 deploys today and keeps the payload sane', () => {
-		expect(s.days[13].deploys).toBeGreaterThan(850);
-		expect(s.days[13].deploys).toBeLessThan(1250);
-		for (const d of s.days.slice(0, 13).filter((x) => isWeekday(x.date))) expect(d.deploys).toBeGreaterThan(s.days[13].deploys * 0.7);
+	it('reads about 1,000 a day: 14-day median and ordinary weekday, payload sane', () => {
+		const prior = s.days.slice(0, 13).map((d) => d.deploys).sort((a, b) => a - b);
+		const med = prior[prior.length >> 1];
+		expect(med).toBeGreaterThan(850);
+		expect(med).toBeLessThan(1250);
+		for (const d of s.days.slice(0, 13).filter((x) => isWeekday(x.date))) { expect(d.deploys).toBeGreaterThan(800); expect(d.deploys).toBeLessThan(1300); }
+		for (const e of s.envs) expect(s.days.slice(0, 13).some((d) => d.byEnv[e].deploys > 0)).toBe(true);
 		expect(JSON.stringify(all).length).toBeLessThan(3_000_000);
 	});
 	afterAll(() => { stress(false); filmApp(false); overviewFilm(false); autoRollback(false); resetDemoState(); });

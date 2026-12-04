@@ -1,42 +1,50 @@
 /**
  * NOW MOVING model (Home h3, lane A). Which ONE live rollout the card draws, and the calm state when none moves.
- * Truth: `rollouts(hs)` rows in the `moving` group (state deploying / checking), the same rows /rollouts?state=in-flight lists.
- * Choice (SPEC 1): the viewer's own change that is moving; else the moving app with the most places; ties go to the most recently started.
- * The drawing itself is the product's Progress canvas (`stagesOf({kind:'app'})`); this file only decides which app, and the rollup words.
+ * Set: the apps Fleet counts as "Moving" (fleetStates: an app counted once, on its worst state; moving = nothing worse anywhere), so
+ * pick + more === Fleet's Moving figure by construction (tested on demo and stress).
+ * Choice, in order: (1) a COHERENT app first: the canvas's release (the build still in flight) is also the newest build any place
+ * runs, so no tile says "On <newer build>" and the rollup's build is the build the canvas is moving; (2) the most places drawn (a
+ * 5-place pipeline with waves beats a 2-place one: the canvas is the focal object); (3) the viewer's own change; (4) the most
+ * recently started; (5) name.
+ * The drawing itself is the product's Progress canvas (`stagesOf({kind:'app'})`); this file only decides which app.
  */
 import { rollouts, type HomeState } from '$lib/components/new/data';
+import { environmentsPipeline } from '$lib/components/new/env/pipeline';
+import { stagesOf } from '$lib/components/new/stages/stages-model';
 import type { HomeFilm } from '../home-film';
+import { fleetMovingApps } from './fleet-moving';
 
-export type MovingApp = { app: string; places: number; since: number; mine: boolean };
+export type MovingApp = { app: string; places: number; since: number; mine: boolean; coherent: boolean; /** places the canvas draws */ size: number; /** most places stacked in one tile (the canvas's height) */ rows: number };
 export type Calm = { app: string; age: string; href: string } | null;
-export type NowMoving = { pick: MovingApp | null; /** other apps moving besides the pick */ more: number; calm: Calm };
+export type NowMoving = { pick: MovingApp | null; /** the other apps Fleet counts as moving */ more: number; calm: Calm };
 
 type Row = { app: string; group: string; regions: string[]; since: string | null; change: { mine: boolean } | null };
 
-/** pure: group the moving rows by app and choose (exported for the test) */
-export function chooseMoving(rows: readonly Row[]): { pick: MovingApp | null; more: number } {
-	const by = new Map<string, MovingApp>();
+/** pure: choose among the candidate apps (exported for the test); `rows` gives places, start and ownership, `coherent` says which apps tell one story */
+export function chooseMoving(candidates: readonly string[], rows: readonly Row[], info: (app: string) => { coherent: boolean; size: number; rows: number } = () => ({ coherent: true, size: 0, rows: 1 })): { pick: MovingApp | null; more: number } {
+	const by = new Map<string, MovingApp>(candidates.map((a) => [a, { app: a, places: 0, since: 0, mine: false, ...info(a) }]));
 	for (const r of rows) {
-		if (r.group !== 'moving') continue;
+		const cur = by.get(r.app);
+		if (!cur || r.group !== 'moving') continue;
 		const t = r.since ? Date.parse(r.since) : 0;
-		const cur = by.get(r.app) ?? { app: r.app, places: 0, since: 0, mine: false };
 		cur.places += Math.max(1, r.regions.length);
 		cur.since = Math.max(cur.since, Number.isNaN(t) ? 0 : t);
 		cur.mine = cur.mine || !!r.change?.mine;
-		by.set(r.app, cur);
 	}
-	const all = [...by.values()].sort((a, b) => Number(b.mine) - Number(a.mine) || b.places - a.places || b.since - a.since || a.app.localeCompare(b.app));
+	const all = [...by.values()].sort((a, b) => Number(b.coherent) - Number(a.coherent) || b.size - a.size || Number(b.mine) - Number(a.mine) || b.places - a.places || b.since - a.since || a.app.localeCompare(b.app));
 	return { pick: all[0] ?? null, more: Math.max(0, all.length - 1) };
 }
 
-export function nowMoving(hs: HomeState, F: HomeFilm): NowMoving {
-	const { pick, more } = chooseMoving(rollouts(hs).rows as unknown as Row[]);
-	const d = F.fleet.deploys.find((x) => !x.failing) ?? F.fleet.deploys[0];
-	return { pick, more, calm: d ? { app: d.app, age: d.age, href: d.href } : null };
+/** what the canvas draws for the app's default release: is it one story (no place on a newer build), how many places, how tall the tallest tile */
+function infoOf(app: string, hs: HomeState) {
+	const cells = stagesOf({ kind: 'app', app, release: null }, hs).lanes[0]?.cells ?? [];
+	const ps = cells.flatMap((c) => c?.places ?? []);
+	return { coherent: !ps.some((p) => p.ahead), size: ps.length, rows: Math.max(1, ...cells.map((c) => c?.places.length ?? 0)) };
 }
 
-/** "4 of 7 places on 4.46.0" (Stages' rollup) → the card's rollup: `build` and the two counts; null when it reads otherwise (no releases) */
-export function placesRollup(text: string | undefined): { n: number; m: number; build: string } | null {
-	const m = /^(\d+) of (\d+) places? on (\S+)/.exec(text ?? '');
-	return m ? { n: +m[1], m: +m[2], build: m[3] } : null;
+export function nowMoving(hs: HomeState, F: HomeFilm): NowMoving {
+	const apps = fleetMovingApps(environmentsPipeline(hs));
+	const { pick, more } = chooseMoving(apps, rollouts(hs).rows as unknown as Row[], (a) => infoOf(a, hs));
+	const d = F.fleet.deploys.find((x) => !x.failing) ?? F.fleet.deploys[0];
+	return { pick, more, calm: d ? { app: d.app, age: d.age, href: d.href } : null };
 }
