@@ -30,12 +30,14 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import RolloutFilters from './rollouts/RolloutFilters.svelte';
+	import EnvFilterHeader from './fleet/EnvFilterHeader.svelte';
 	import RolloutsSide from './rollouts/RolloutsSide.svelte';
 	import { parseFilter, filterParams, filterList, EMPTY_QUERY } from './rollouts-filter';
 	import type { FilterQuery } from '$lib/components/filter/filter-model';
 	import type { PageProps } from './pages';
 
-	let { state: hs }: PageProps = $props();
+	/** `fixedCluster`: the cluster page (/fleet/clusters/<name>) embeds this list scoped to one cluster: no page padding, no other cluster's failure banner */
+	let { state: hs, fixedCluster = '' }: PageProps & { fixedCluster?: string } = $props();
 	const P = $derived(rolloutsList(hs));
 	/* An old /rollouts?state=held link redirects to /rollouts#held, but the sections render once the fleet has answered, after the browser
 	   already tried the anchor and found nothing: scroll to the section the hash names as soon as it exists (once per hash, so a person who
@@ -65,9 +67,9 @@
 		written = cur;
 		f = parseFilter(page.url.searchParams);
 	});
-	const F = $derived(filterList(P, f));
+	const F = $derived(filterList(P, fixedCluster ? { ...f, clauses: [...f.clauses.filter((c) => c.key !== 'cluster'), { key: 'cluster', op: 'is', values: [fixedCluster] }] } : f));
 	/* zero terms are dropped everywhere; a rollup is never empty ("0 rollouts" when nothing matches) */
-	const nFailing = $derived((F.counts.failing ?? 0) + (P.banner ? 1 : 0));
+	const nFailing = $derived((F.counts.failing ?? 0) + (b ? 1 : 0));
 	/* the strand track is as wide as the longest strand on the page (MiniPipeline xs: (n - 1) x 22 + 10, folded past 10 nodes), so the sentence follows the strand */
 	const strandW = $derived.by(() => {
 		const n = Math.min(10, Math.max(2, ...P.groups.flatMap((g) => g.rows.map((r) => r.nodes.length)), ...P.rest.map((r) => r.nodes?.length ?? 0)));
@@ -85,7 +87,7 @@
 		];
 		return parts.length ? parts : ['0 rollouts'];
 	});
-	const b = $derived(P.banner);
+	const b = $derived(fixedCluster && !P.banner?.openHref?.startsWith(`/rollouts/${fixedCluster}/`) ? undefined : P.banner);
 	/** a holder that is itself held (dependency chain): one quiet line under the Held group; none when there is no chain */
 	const chain = $derived(heldChain(heldCauses(hs), fleetGraph(liveSource())));
 	/* r5 (Luka: "either needs to have a sidebar or offer more information on each rollout on bigger screen"): two answers, both built.
@@ -94,7 +96,7 @@
 	const src = $derived(liveSource());
 </script>
 
-<div class="w-full px-4 py-6 sm:px-6">
+<div class={fixedCluster ? 'w-full' : 'w-full px-4 py-6 sm:px-6'}>
 	<div class="flex min-w-0 flex-col gap-8" data-rollouts-page>
 		{#if b}
 			<div class="contents" data-truth-kind="banner" data-truth-app={b.row.app} data-truth-href={b.row.href} data-truth-group={b.row.group} {...truthAttrs(b.row)}>
@@ -105,6 +107,7 @@
 		<div class="flex min-w-0 flex-col" class:side={opt === 2} data-rollouts-split data-opt={opt} {...opt === 2 ? { 'data-layout': 'sections' } : {}}>
 		<section id="all-rollouts" class="min-w-0" data-section="all" data-rollout-list style:--lr-strand="{strandW}px">
 			<SectionHeader title="All rollouts" icon={GridOutline} rollup={allRollup} />
+			<EnvFilterHeader {f} />
 			{#if P.groups.length || P.rest.length}
 				<div class="mb-4"><RolloutFilters {P} filter={f} onchange={setFilter} /></div>
 			{/if}

@@ -21,6 +21,7 @@
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { href } from '$lib/paths';
+	import { clusterWord, clusterTone } from './fleet-model';
 	import { createFleet } from './fleet-source.svelte';
 	import { windowsOf, scheduleKey } from './fleet-windows';
 	let { name }: { name: string } = $props();
@@ -28,13 +29,7 @@
 	const c = $derived(src.fleet?.clusters.find((x) => x.name === name) ?? null);
 	const f = $derived(c?.facts ?? null);
 	const wins = $derived(c ? windowsOf(liveSource()?.schedules, scheduleKey(c), c.name) : []);
-	const state = $derived.by(() => {
-		if (!c) return null;
-		if (c.reach === 'unreachable') return { word: 'unreachable', role: 'issue' as const };
-		if (c.reach === 'slow') return { word: 'slow', role: 'held' as const };
-		if (f?.fluxSuspended) return { word: 'flux suspended', role: 'held' as const };
-		return { word: 'healthy', role: 'ready' as const };
-	});
+	const state = $derived(c ? { word: clusterWord(c).toLowerCase(), role: ({ bad: 'issue', held: 'held', ok: 'ready' } as const)[clusterTone(c)] } : null);
 	const since = $derived(c?.lastSeen ? formatTimeAgoCompact(c.lastSeen) : '');
 	let allRegions = $state(false);
 	const regions = $derived(!c ? [] : allRegions ? c.regions : c.regions.slice(0, 8));
@@ -59,7 +54,7 @@
 					<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-fleet-hosts>
 						{#each c.envs as e (e.tier)}
 							<a href={href(`/rollouts?cluster=${encodeURIComponent(c.name)}&env=${encodeURIComponent(e.tier)}`)} class="fd-host" aria-label="{e.tier}, {e.places} places">
-								<Chip role="env" theme={envTheme(e.tier)} label={e.tier} wide /><span class="t-ui-sm text-fg-muted">{e.places}</span>
+								<Chip role="env" theme={envTheme(e.tier)} label={e.tier} wide /><span class="t-ui-sm text-fg-muted">{e.places} place{e.places === 1 ? '' : 's'}</span>
 							</a>
 						{/each}
 					</div>

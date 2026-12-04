@@ -3,13 +3,14 @@
  * Problem clusters first, healthy ones compact. Every number comes from fleet-model.ts; nothing is invented here.
  */
 import { formatTimeAgoCompact } from '$lib/utils';
-import type { Fleet, FleetCluster } from './fleet-model';
+import { clusterWord, clusterTone, type Fleet, type FleetCluster } from './fleet-model';
 
 const WORST_RANK = { failing: 0, held: 1, moving: 2, waiting: 3, ok: 4 } as const;
 const REACH_RANK = { unreachable: 0, slow: 1, ok: 2 } as const;
 
 /** a cluster needs a person: something is wrong with the machine, or its rollouts fail or are held */
-export const needsYou = (c: FleetCluster): boolean => c.attention.length > 0 || c.worst === 'failing' || c.worst === 'held';
+/** the machine needs a person (app failures are counts, never the cluster's state) */
+export const needsYou = (c: FleetCluster): boolean => c.attention.length > 0;
 
 export function splitClusters(f: Fleet): { problem: FleetCluster[]; healthy: FleetCluster[] } {
 	const problem = f.clusters
@@ -20,8 +21,7 @@ export function splitClusters(f: Fleet): { problem: FleetCluster[]; healthy: Fle
 
 /** the neutral header rollup: one word, plus how long when the cluster has gone quiet ("Unreachable · 47m") */
 export function rollupWord(c: FleetCluster, now: Date): string {
-	const first = c.attention[0]?.word;
-	const word = first ?? (c.worst === 'failing' ? 'Failing' : c.worst === 'held' ? 'Held' : 'Healthy');
+	const word = clusterWord(c);
 	const since = (c.reach !== 'ok' || c.stale) && c.lastSeen ? formatTimeAgoCompact(c.lastSeen, now) : '';
 	const more = c.attention.length > 1 ? ` +${c.attention.length - 1}` : '';
 	return since ? `${word} · ${since}` : `${word}${more}`;
@@ -60,3 +60,8 @@ export function failPct(c: Pick<FleetCluster, 'deploys7d' | 'failures7d'>): numb
 	const v = (c.failures7d.reduce((a, b) => a + b, 0) / n) * 100;
 	return v < 10 ? Math.round(v * 10) / 10 : Math.round(v);
 }
+
+/** the rollup mark: bad = failed mark, held = held mark, ok = none */
+export const clusterMarkState = (c: FleetCluster): 'failed' | 'held' | null => ({ bad: 'failed', held: 'held', ok: null } as const)[clusterTone(c)];
+/** neutral app counts for the footer ("2 failing · 1 held"); '' when none */
+export const appCounts = (c: FleetCluster): string => [c.counts.failing && `${c.counts.failing} failing`, c.counts.held && `${c.counts.held} held`].filter(Boolean).join(' · ');

@@ -20,7 +20,7 @@
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { envTheme } from '../rollout-view';
 	import type { Fleet, FleetCluster } from './fleet-model';
-	import { splitClusters, rollupWord, kuberikVersions, versionLine, failPct, deployTotal, plural } from './fleet-clusters';
+	import { splitClusters, rollupWord, clusterMarkState, appCounts, kuberikVersions, versionLine, failPct, deployTotal, plural } from './fleet-clusters';
 
 	let { fleet }: { fleet: Fleet } = $props();
 	const split = $derived(splitClusters(fleet));
@@ -34,6 +34,7 @@
 		<Card icon={ServerOutline} title={c.name} titleHref={href(c.href)} padded={false} class="fl-card">
 			{#snippet rollup()}
 				<span class="fl-tag">{c.role}</span>
+				{#if clusterMarkState(c)}<StatusMark state={clusterMarkState(c)!} />{/if}
 				<span class="t-ui-sm text-fg-muted" data-rollup>{rollupWord(c, $now)}</span>
 			{/snippet}
 			<div class="fl-body">
@@ -71,7 +72,7 @@
 				</dl>
 			</div>
 			<div class="fl-foot">
-				<a class="nav-link t-meta" href={href(c.rolloutsHref)}>{c.places} places · {c.apps} apps{lastKnown(c) ? ' · last known' : ''}</a>
+				<a class="nav-link t-meta" href={href(c.rolloutsHref)}>{c.places} places · {c.apps} apps{appCounts(c) ? ` · ${appCounts(c)}` : ''}{lastKnown(c) ? ' · last known' : ''}</a>
 			</div>
 		</Card>
 	{/each}

@@ -24,7 +24,7 @@
 	import ClusterMark from '$lib/components/ClusterMark.svelte';
 	import { href } from '$lib/paths';
 	import { envTheme } from '../rollout-view';
-	import type { Fleet } from './fleet-model';
+	import { clusterWord, type Fleet } from './fleet-model';
 	import { needsRows, summary, placesWord, regionsWord, clusterMark, lastContact, WORST_MARK } from './fleet-health';
 
 	let { fleet }: { fleet: Fleet } = $props();
@@ -77,7 +77,7 @@
 				{#each shown as c (c.name)}
 					{@const seen = lastContact(c, now)}
 					<li class="fh-row fh-cl">
-						<span class="fh-a"><StatusMark state={clusterMark(c)} label={c.reach === 'ok' ? undefined : c.reach} /></span>
+						<span class="fh-a"><StatusMark state={clusterMark(c)} label={clusterWord(c)} /></span>
 						<a class="fh-b t-ui truncate text-fg" href={href(c.href)}>{c.name}</a>
 						<span class="fh-c t-label inline-flex h-5 items-center rounded-xs border border-line px-1.5 text-fg-muted">{c.role}</span>
 						<span class="fh-d flex min-w-0 flex-wrap items-center gap-1">
@@ -115,7 +115,7 @@
 
 <style>
 	/* summary: one quiet meta line under the rollup; each count is a link, the line wraps on a phone */
-	.fh-line { display: flex; flex-wrap: wrap; column-gap: 8px; margin: 0; }
+	.fh-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin: 0; }
 	.fh-line a { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: inherit; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 	@media (max-width: 639px) { .fh-line { row-gap: 0; } .fh-line a, .fh-cl .fh-b, .fh-cl .fh-e, .fh-en .fh-e, .fh-en .fh-b a { min-height: 44px; display: inline-flex; align-items: center; } }
 	.fh-line a:hover { text-decoration-color: currentColor; }

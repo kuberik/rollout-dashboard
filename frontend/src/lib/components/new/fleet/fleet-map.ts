@@ -3,7 +3,7 @@
  * A cluster is drawn ONCE, under its main env (the env with most places; ties go to the earlier tier). Each other env it hosts
  * gets a connector. A cluster with no places has no env to claim, so it is `unplaced` (drawn on its own row, no connector).
  */
-import type { Fleet, FleetCluster } from './fleet-model';
+import { clusterWord, clusterTone, type Fleet, type FleetCluster } from './fleet-model';
 
 export type Placement = {
 	cluster: FleetCluster;
@@ -47,14 +47,12 @@ export function layoutMap(fleet: Fleet): MapLayout {
 	return { tiers, placements: raw, rows: taken.length };
 }
 
-/** one neutral word per cluster; what needs a person comes first (the model orders `attention`) */
-export function stateWord(c: FleetCluster): string {
-	return c.attention[0]?.word ?? 'Healthy';
-}
-export type MarkState = 'passed' | 'failed' | 'stuck' | 'paused' | 'behind';
+/** the word and the mark tone come from the model, so every Fleet surface agrees */
+export const stateWord = clusterWord;
+export type MarkState = 'passed' | 'failed' | 'held';
 export function stateMark(c: FleetCluster): MarkState {
-	const k = c.attention[0]?.kind;
-	return k === 'unreachable' ? 'failed' : k === 'slow' ? 'stuck' : k === 'flux-suspended' ? 'paused' : k === 'controller-behind' ? 'behind' : 'passed';
+	const t = clusterTone(c);
+	return t === 'bad' ? 'failed' : t === 'held' ? 'held' : 'passed';
 }
 
 /** "47m", "3h", "2d" since an ISO time; null when unknown */

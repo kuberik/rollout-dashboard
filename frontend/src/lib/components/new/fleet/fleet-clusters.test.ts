@@ -20,7 +20,7 @@ it('problem clusters first, every cluster exactly once', () => {
 	const s = splitClusters(fleet);
 	expect([...s.problem, ...s.healthy].map((c) => c.name).sort()).toEqual(fleet.clusters.map((c) => c.name).sort());
 	expect(s.problem.some((c) => c.name === 'staging')).toBe(true);
-	expect(s.problem.some((c) => c.name === 'prod')).toBe(true);
+	expect(s.healthy.some((c) => c.name === 'dev')).toBe(true);
 });
 it('behind controller draws a from/to pair; up to date draws one version', () => {
 	const { fleet } = build();

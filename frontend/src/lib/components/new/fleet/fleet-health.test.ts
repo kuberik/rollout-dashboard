@@ -36,9 +36,11 @@ it('the summary is constant-size data: counts, 7 bars, a percentage', () => {
 	expect(summary(build({}, false).fleet).behind).toBeNull();
 });
 
-it('rollup says all up only when every cluster is reachable', () => {
-	expect(summary(build().fleet).rollup).toBe('All clusters up');
-	expect(summary(build({ stale: 'unreachable' }).fleet).rollup).toBe('1 down');
+it('rollup agrees with Needs you', () => {
+	const { fleet } = build();
+	const n = fleet.clusters.filter((c) => c.attention.length).length;
+	expect(summary(fleet).rollup).toBe(n ? `${fleet.totals.up} of ${fleet.totals.clusters} up · ${n} need you` : 'All clusters up');
+	expect(summary(build({}, false).fleet).rollup).toBe('All clusters up');
 });
 
 it('helpers', () => {
@@ -46,7 +48,8 @@ it('helpers', () => {
 	expect(percent(0.024)).toBe('2.4%');
 	expect(percent(0.31)).toBe('31%');
 	expect(barHeights([0, 5, 10])).toEqual([20, 50, 100]);
-	expect(clusterMark({ reach: 'unreachable', attention: [] })).toBe('failed');
-	expect(clusterMark({ reach: 'ok', attention: [{ kind: 'controller-behind', word: 'Behind' }] })).toBe('behind');
+	expect(clusterMark({ attention: [{ kind: 'unreachable', word: 'Unreachable' }] })).toBe('failed');
+	expect(clusterMark({ attention: [{ kind: 'controller-behind', word: 'Behind' }] })).toBe('held');
+	expect(clusterMark({ attention: [] })).toBe('newest');
 	expect(lastContact({ lastSeen: null }, new Date())).toBeNull();
 });

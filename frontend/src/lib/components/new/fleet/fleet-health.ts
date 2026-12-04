@@ -2,7 +2,7 @@
  * FLEET HEALTH (v3 view-model): everything FleetHealth.svelte draws, as plain data so it can be unit-tested.
  * Pure: takes the Fleet from fleet-model.ts and `now`. No fetching, no DOM.
  */
-import type { Fleet, FleetCluster, FleetAttention, Worst } from './fleet-model';
+import { clusterTone, type ClusterTone, type Fleet, type FleetCluster, type FleetAttention, type Worst } from './fleet-model';
 import { formatTimeAgoCompact } from '$lib/utils';
 
 /** the StatusMark states this page draws (a subset of NodeState) */
@@ -10,14 +10,14 @@ export type HealthMark = 'failed' | 'stuck' | 'held' | 'deploying' | 'checking' 
 
 export const WORST_MARK: Record<Worst, HealthMark> = { failing: 'failed', held: 'held', moving: 'deploying', waiting: 'checking', ok: 'newest' };
 
-/** a cluster's own mark: reachability first, then anything that needs a person, else the rest dot */
-export function clusterMark(c: Pick<FleetCluster, 'reach' | 'attention'>): HealthMark {
-	return c.reach === 'unreachable' ? 'failed' : c.reach === 'slow' ? 'stuck' : c.attention.length ? 'behind' : 'newest';
+const TONE_MARK: Record<ClusterTone, HealthMark> = { bad: 'failed', held: 'held', ok: 'newest' };
+/** a cluster's mark comes from fleet-model's clusterTone (never from its apps' worst state) */
+export function clusterMark(c: Pick<FleetCluster, 'attention'>): HealthMark {
+	return TONE_MARK[clusterTone(c)];
 }
 
 export type NeedsRow = { key: string; cluster: string; href: string; word: string; since: string | null; mark: HealthMark };
 const ORDER: FleetAttention['kind'][] = ['unreachable', 'slow', 'flux-suspended', 'controller-behind'];
-const MARK_OF: Record<FleetAttention['kind'], HealthMark> = { unreachable: 'failed', slow: 'stuck', 'flux-suspended': 'held', 'controller-behind': 'behind' };
 
 /** one row per attention item, worst first; `since` only where the model knows a time (a stale cluster's last contact) */
 export function needsRows(fleet: Fleet, now: Date): NeedsRow[] {
@@ -31,7 +31,7 @@ export function needsRows(fleet: Fleet, now: Date): NeedsRow[] {
 				href: c.href,
 				word: a.word,
 				since: timed ? formatTimeAgoCompact(c.lastSeen!, now) : null,
-				mark: MARK_OF[a.kind],
+				mark: clusterMark({ attention: [a] }),
 				rank: ORDER.indexOf(a.kind),
 				i
 			});
@@ -68,6 +68,7 @@ export function summary(fleet: Fleet): Summary {
 	const allUp = t.up === t.clusters;
 	const bars = t.deploysPerDay;
 	const known = fleet.clusters.some((c) => c.facts);
+	const needing = fleet.clusters.filter((c) => c.attention.length).length;
 	return {
 		up: `${t.up} of ${t.clusters}`,
 		allUp,
@@ -77,7 +78,7 @@ export function summary(fleet: Fleet): Summary {
 		bars,
 		failRate: percent(t.failRate7d),
 		behind: known ? t.behind : null,
-		rollup: allUp ? 'All clusters up' : `${t.clusters - t.up} down`
+		rollup: needing ? `${t.up} of ${t.clusters} up · ${needing} need you` : 'All clusters up'
 	};
 }
 
