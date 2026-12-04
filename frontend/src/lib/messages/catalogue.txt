@@ -124,6 +124,7 @@ lib/CommandPalette.svelte	code	Your pull requests
 lib/components/activity-filter.ts	code	In flight
 lib/components/activity-filter.ts	code	Rolled back
 lib/components/activity/FeedLedgerRow.svelte	code	400px 0px
+lib/components/activity/FeedLedgerRow.svelte	text	deployed by …
 lib/components/activity/FeedLedgerRow.svelte	code	Show details
 lib/components/activity/FeedRow.svelte	code	Show details
 lib/components/ActivityDayHeader.svelte	text	… … failed … … …
@@ -582,17 +583,47 @@ lib/components/HistorySummaryCard.svelte	text	Rolled back
 lib/components/HistorySummaryCard.svelte	code	to healthy
 lib/components/home/film/h2b/ask-words.ts	code	… failing
 lib/components/home/film/h2b/ask-words.ts	code	… recovered
-lib/components/home/film/h2b/ask-words.ts	code	… to approve
 lib/components/home/film/h2b/ask-words.ts	code	All clear
+lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
 lib/components/home/film/h2b/FleetStates.svelte	text	… apps
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	+ … more ›
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
+lib/components/home/film/h2b/NeedsSpotlight.svelte	code	Window opens
 lib/components/home/film/h2b/YourChanges.svelte	text	… landed today ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… more on Changes ›
 lib/components/home/film/h2b/YourChanges.svelte	text	… Nothing needs you … … … … …
 lib/components/home/film/h2b/YourChanges.svelte	text	Nothing of yours in flight
 lib/components/home/film/h2b/YourChanges.svelte	title	Your changes
+lib/components/home/film/h3/ChangeJourney.svelte	text	… None yet …
+lib/components/home/film/h3/ChangeJourney.svelte	title	Latest change
+lib/components/home/film/h3/ChangeJourney.svelte	text	No change of yours yet
+lib/components/home/film/h3/Countdown.svelte	code	in …d …h
+lib/components/home/film/h3/Countdown.svelte	code	in …h …m
+lib/components/home/film/h3/Countdown.svelte	code	in …m …s
+lib/components/home/film/h3/DeliveryPulse.svelte	title	Delivery pulse
+lib/components/home/film/h3/DeliveryPulse.svelte	text	No history yet
+lib/components/home/film/h3/EnvPulse.svelte	text	No history yet
+lib/components/home/film/h3/HomeH3.svelte	aria-label	Delivery pulse
+lib/components/home/film/h3/HomeH3.svelte	aria-label	Fleet and what happens next
+lib/components/home/film/h3/journey.ts	code	+…d …h
+lib/components/home/film/h3/journey.ts	code	+…h …m
+lib/components/home/film/h3/journey.ts	code	${new Date(at).toLocaleDateString('en-GB', { ...o, weekday: 'short' })} …
+lib/components/home/film/h3/NowMoving.svelte	text	… · deployed … ago
+lib/components/home/film/h3/NowMoving.svelte	text	Nothing moving
+lib/components/home/film/h3/NowMoving.svelte	title	Now moving
+lib/components/home/film/h3/pulse.ts	code	… days
+lib/components/home/film/h3/pulse.ts	code	…-day median
+lib/components/home/film/h3/pulse.ts	code	Change failure rate
+lib/components/home/film/h3/pulse.ts	code	Median time to prod
+lib/components/home/film/h3/pulse.ts	code	Time to recover
+lib/components/home/film/h3/up-next.ts	code	Bake ends
+lib/components/home/film/h3/up-next.ts	code	Deploy window
+lib/components/home/film/h3/up-next.ts	code	Next wave
+lib/components/home/film/h3/up-next.ts	code	Window opens
+lib/components/home/film/h3/UpNext.svelte	text	+ … more ›
+lib/components/home/film/h3/UpNext.svelte	text	Nothing scheduled
+lib/components/home/film/h3/UpNext.svelte	title	Up next
 lib/components/home/film/rollups.ts	code	… in flight
 lib/components/home/film/rollups.ts	code	… to approve
 lib/components/home/film/rollups.ts	code	All clear
@@ -728,6 +759,7 @@ lib/components/new/app/AppActivity.svelte	text	Deploys and promotions of this ap
 lib/components/new/app/AppActivity.svelte	text	No activity yet
 lib/components/new/app/AppActivity.svelte	title	Recent activity
 lib/components/new/app/AppBuilds.svelte	text	… builds not running anywhere
+lib/components/new/app/AppBuilds.svelte	aria-label	…, open its change
 lib/components/new/app/AppBuilds.svelte	aria-label	…{noReleases ? '' : `, $…`}{s.title ? `, $…` : ''}
 lib/components/new/app/AppBuilds.svelte	text	Builds appear once a rollout deploys it.
 lib/components/new/app/AppBuilds.svelte	text	Builds from deploy history
@@ -755,6 +787,15 @@ lib/components/new/app/AppPulse.svelte	title	Last … days
 lib/components/new/app/banner-kind.ts	code	… regions
 lib/components/new/app/banner-kind.ts	code	Depends on
 lib/components/new/app/banner-kind.ts	code	Waiting for approval
+lib/components/new/app/BuildPopover.svelte	text	… … builds not running anywhere … No change recorded …
+lib/components/new/app/BuildPopover.svelte	code	… failed
+lib/components/new/app/BuildPopover.svelte	code	… passed
+lib/components/new/app/BuildPopover.svelte	code	… pending
+lib/components/new/app/BuildPopover.svelte	code	(max-width: 639.98px)
+lib/components/new/app/BuildPopover.svelte	text	+ … more
+lib/components/new/app/BuildPopover.svelte	aria-label	Deploy … to …
+lib/components/new/app/BuildPopover.svelte	title	Deploy … to …
+lib/components/new/app/BuildPopover.svelte	text	Open change
 lib/components/new/app/PlaceRow.svelte	aria-label	… in …
 lib/components/new/app/PlaceRow.svelte	aria-label	… the deployment pipeline of … in …
 lib/components/new/app/PlaceRow.svelte	text	… Waiting for
@@ -818,6 +859,7 @@ lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
+lib/components/new/change/ChangeDetail.svelte	text	merged by …
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
@@ -911,7 +953,6 @@ lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
 lib/components/new/ChangesPlumb.svelte	text	… services
-lib/components/new/ChangesPlumb.svelte	title	at this stop
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
 lib/components/new/ChangesPlumb.svelte	text	No change in flight matches this filter.
@@ -1004,6 +1045,7 @@ lib/components/new/data.ts	code	Waiting on …
 lib/components/new/data.ts	code	Waiting on a check
 lib/components/new/data.ts	code	Waiting on a dependency
 lib/components/new/data.ts	code	waits on approval
+lib/components/new/env/EnvAppRow.svelte	code	Rolled back
 lib/components/new/env/EnvPage.svelte	text	… healthy
 lib/components/new/env/EnvPage.svelte	text	Nothing runs here yet.
 lib/components/new/env/EnvsFilmCards.svelte	text	… healthy
@@ -1285,6 +1327,7 @@ lib/components/NextStep.svelte	code	Review approval
 lib/components/NextStep.svelte	code	Review approval in …
 lib/components/NextStep.svelte	code	Roll back
 lib/components/NextStep.svelte	code	See what's blocking
+lib/components/NodeMark.svelte	text	+ … more
 lib/components/NotFound.svelte	text	Go back
 lib/components/NotFound.svelte	title	Where to look
 lib/components/OverflowMenu.svelte	code	More actions
@@ -1415,12 +1458,7 @@ lib/components/StuckBadge.svelte	code	… version…
 lib/components/StuckBadge.svelte	code	Stuck — … for …
 lib/components/StuckBadge.svelte	code	Stuck — … release… waiting for ……
 lib/components/StuckBadge.svelte	code	Stuck — …behind … (advanced … ago)
-lib/components/WaveMark.svelte	code	M12 4a8 8 0 1 1-8 8
-lib/components/WaveMark.svelte	code	M12 6v7M12 18h.01
-lib/components/WaveMark.svelte	code	M12 7v5l3 2
-lib/components/WaveMark.svelte	code	M3 9h13a5 5 0 0 1 0 10H7M3 9l4-4M3 9l4 4
 lib/components/WaveMark.svelte	code	M8 8L8 …A… … 0 0 1 … 8Z
-lib/components/WaveMark.svelte	code	M9 5.5v13M15 5.5v13
 lib/deployment-timeline-logic.ts	code	clusterActivation: empty cluster
 lib/display-time.ts	code	${d.toLocaleString(undefined, { timeZone: displayTimeZone() })} …
 lib/environment-theme.ts	code	--rollout-theme-accent: …
@@ -2292,6 +2330,8 @@ lib/view-models/waits-for-text.ts	code	the deploy window to reopen
 lib/view-models/waits-for-text.ts	code	to allow
 lib/view-models/waits-for-text.ts	code	to deploy
 lib/view-models/waits-for-text.ts	code	to ship
+lib/view-models/wave-mark.ts	code	… of …
+lib/view-models/wave-mark.ts	code	… waiting
 lib/view-models/wave-mark.ts	code	(you can approve)
 lib/view-models/wave-mark.ts	code	M… …a… … 0 1 1 0 …a… … 0 1 1 0 …Z
 lib/view-models/wave-mark.ts	code	M… …L…A… … 0 … 1 …Z

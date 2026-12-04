@@ -14,8 +14,11 @@
 	 */
 	import type { EnvSite } from './EnvRow.svelte';
 	import SiteMark from './SiteMark.svelte';
+	import LedgerMark from './LedgerMark.svelte';
 
-	let { sites, title, sub, anchor, open = $bindable(false), id }: { sites: EnvSite[]; title: string; sub: string; anchor: HTMLElement | undefined; open?: boolean; id: string } = $props();
+	/** `ledgerMarks` (app page ?opt=film, Luka 2026-12-04: a waiting approval is ONE drawing everywhere): every row draws the ledger's
+	 *  own mark (LedgerMark), not the strip's disc. Set by EnvRow on a `tally` box only. */
+	let { sites, title, sub, anchor, open = $bindable(false), id, ledgerMarks = false }: { sites: EnvSite[]; title: string; sub: string; anchor: HTMLElement | undefined; open?: boolean; id: string; ledgerMarks?: boolean } = $props();
 
 	let panel: HTMLElement | undefined = $state();
 	const waves = $derived([...new Set(sites.map((s) => s.wave ?? 0))]);
@@ -81,7 +84,7 @@
 			{#if multiWave}<div class="sp-wave t-meta text-fg-subtle">Wave {w}</div>{/if}
 			{#each sites.filter((s) => (s.wave ?? 0) === w) as s (s.key)}
 				<a href={s.href} class="sp-row" class:sp-row--here={s.here} aria-current={s.here ? 'location' : undefined} onclick={() => close()} data-site-row={s.key}>
-					<span class="sp-mk"><SiteMark state={s.state} recovered={s.recovered} /></span>
+					<span class="sp-mk">{#if ledgerMarks}<LedgerMark state={s.state} recovered={s.recovered} label={s.name} />{:else}<SiteMark state={s.state} recovered={s.recovered} />{/if}</span>
 					<span class="sp-name t-ui-sm text-fg">{s.name}{#if s.here}<span class="t-meta ml-2 text-fg-muted">This rollout</span>{/if}</span>
 					{#if s.build}<span class="sp-build t-code-sm text-fg-subtle">{s.build}</span>{/if}
 					<span class="sp-state t-meta"><span class={s.wordInk ?? 'text-fg-muted'}>{s.word}</span>{#if s.detail}<span class="text-fg-muted">{" · " + s.detail}</span>{/if}</span>

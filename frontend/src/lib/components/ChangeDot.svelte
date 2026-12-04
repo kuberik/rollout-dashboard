@@ -26,7 +26,7 @@
 >
 	{#if bead.state !== 'landed'}<WaveMark mark={waveMark([{ state: SITE[bead.state], recovered: bead.recovered }])} />{/if}
 	{#if bead.count !== null}<span class="cd-x">{bead.count}</span>
-	{:else}{#each bead.refs as r, ri (ri)}<span>{r}</span>{/each}{#if bead.more}<span class="cd-x">+{bead.more}</span>{/if}{/if}
+	{:else}{#each bead.refs as r, ri (ri)}<span class:cd-pr={r.startsWith('#')}>{r}</span>{/each}{#if bead.more}<span class="cd-x">+{bead.more}</span>{/if}{/if}
 </svelte:element>
 
 <style>
@@ -47,6 +47,8 @@
 	:global(.dark) .cd-bead { background: var(--k-ground); }
 	.cd-bead--nomark { padding-left: 7px; }
 	a.cd-bead:hover { background: var(--k-hover); color: var(--k-fg); }
+	/* identity (exp/identity): mono is for a sha; a #PR is the sans face with tabular figures */
+	.cd-pr { font-family: var(--font-sans, inherit); font-variant-numeric: tabular-nums; }
 	.cd-x { font-family: var(--font-sans, inherit); color: var(--k-fg-subtle); font-weight: 500; }
 	.cd-bead--failed { background: color-mix(in srgb, var(--k-danger-tint) 45%, var(--k-surface)); color: var(--k-fg); }
 	:global(.dark) .cd-bead--failed { background: var(--k-danger-tint); }

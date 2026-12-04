@@ -24,7 +24,9 @@
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import { type SiteState } from '$lib/components/SiteMark.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
-	import { waveMark } from '$lib/view-models/wave-mark';
+	import { waveMark, waveOptOf, nodeMark } from '$lib/view-models/wave-mark';
+	import NodeMark from '$lib/components/NodeMark.svelte';
+	import { page } from '$app/state';
 	import EnvSitePicker from '$lib/components/EnvSitePicker.svelte';
 	import type { Bead } from '$lib/view-models/bead';
 
@@ -92,6 +94,11 @@
 		hang?: { lead?: string; text: string };
 		/** change-strip r1: the tier's sites (a progression box). Set it on every cell of a row, or on none. */
 		sites?: EnvSite[];
+		/** app page `?opt=film` (Luka 2026-12-04: "one mark per place family with a count, never 3 dots standing for 5 or 9 places"): a sites box
+		 *  draws its places as ONE mark per state family (the same states the ledger draws for those places) with the family's count, instead of
+		 *  one mark per wave. The count shows only when the box holds more than one place. Unset everywhere else.
+		 *  Every family draws ONE small 6px WaveMark dot (Luka 2026-12-04 13:27: no glyph badges in env pills; supersedes the LedgerMark glyphs of AD r4). */
+		tally?: { state: SiteState; recovered?: boolean; count: number }[];
 	};
 
 	let {
@@ -113,6 +120,8 @@
 		class?: string;
 	} = $props();
 
+	/** ?opt=wavemark | wavedots | wavebar (Luka 2026-12-04): a multi-site box draws ONE mark object instead of a pie per wave (wave-mark.ts) */
+	const waveOpt = $derived(waveOptOf(page?.url?.searchParams));
 	let openKey = $state<string | null>(null);
 	let anchors = $state<Record<string, HTMLElement | undefined>>({});
 	const cols = $derived(lanes ? Math.max(0, ...lanes.map((l) => l.cells.length)) : 0);
@@ -148,13 +157,48 @@
 	<span class="env-word t-ui-sm {c.wordInk ?? 'text-fg-muted'}" data-word-short={c.wordShort ?? undefined}>{#if c.wordShort}<span class="env-word-full">{c.word}</span><span class="env-word-short">{c.wordShort}</span>{:else}{c.word}{/if}</span>
 {/snippet}
 
+{#snippet phrase(count: string, word: string, ink: string | undefined)}
+	<!-- AD r3: the state word leads in its own case ("Failing"), as every other box's word does, then the quiet count ("1 of 6") -->
+	<span class="env-phrase" data-env-phrase><span class="env-word t-ui-sm {ink ?? 'text-fg-muted'}">{word}</span><span class="t-card-rollup tabular-nums text-fg-subtle" data-env-count>{count}</span></span>
+{/snippet}
+
 {#snippet sitesOf(c: EnvCell, lk: string)}
+	{@const ss = c.sites ?? []}
+	{#if c.tally}
+	<!-- Luka 2026-12-04 13:27 (binding, exp/wavemark merge): no glyph badges in env pills; each family is the 6px WaveMark dot -->
+	<span class="env-sites" class:env-sites--tally={!!c.tally} data-env-sites>
+		{#if c.tally}
+			{@const many = (c.sites?.length ?? 0) > 1}
+			<!-- app page ?opt=film r5 nit: the word sits right after its family ("● 4 Healthy ◎ 1", no gap before the next family); the width the
+			     widest word would take is held by an invisible copy of the same row stacked in the same grid cell, so the box keeps one width
+			     whatever its word and the slack sits at the box's end, not between the word and the next mark -->
+			<span class="env-tally-stack">
+				<span class="env-tally-row">
+					{#each c.tally as f, fi (fi)}
+						<span class="env-tally" data-env-tally={f.state} data-env-tally-count={f.count}><span class="env-site"><WaveMark mark={waveMark([{ state: f.state, recovered: f.recovered }], c.label)} /></span>{#if many}<span class="env-tally-n t-ui-sm tabular-nums text-fg-muted">{f.count}</span>{/if}{#if fi === 0 && c.word}{@render wordText(c)}{/if}</span>
+					{/each}
+				</span>
+				{#if c.wordSlot?.length}
+					<span class="env-tally-row env-tally-ghost" aria-hidden="true">
+						{#each c.tally as f, fi (fi)}
+							<span class="env-tally"><span class="env-site"></span>{#if many}<span class="env-tally-n t-ui-sm tabular-nums">{f.count}</span>{/if}{#if fi === 0}<span class="env-word-slot">{#each c.wordSlot as g (g)}<span class="env-word-ghost t-ui-sm">{g}</span>{/each}</span>{/if}</span>
+						{/each}
+					</span>
+				{/if}
+			</span>
+		{/if}
+	</span>
+	{:else if waveOpt && (ss.length > 1 || (waveOpt === 'wavemark' && ss.length === 1))}
+		<!-- ?opt=wavemark | wavedots | wavebar: ONE mark object for the node (NodeMark), never a pie per wave -->
+		<span class="env-sites" data-env-sites data-wave-opt={waveOpt}><NodeMark sites={ss} opt={waveOpt} label={c.label} stageRow="{lk}|{c.key}" /></span>
+	{:else}
 	<span class="env-sites" data-env-sites>
 		{#each wavesOf(c.sites ?? []) as g, gi (gi)}
 			{@const w = g[0].wave}
 			<span class="env-site" class:env-site--here={g.some((x) => x.here)} class:env-site--here-ring={g.some((x) => x.here) && waveMark(g).slices.some((x) => x.kind === 'recovered')} data-stage-row="{lk}|{c.key}|{w ? 'wave' + w : 'tier'}" data-stage-state={waveMark(g).slices.map((x) => x.kind).join('+')}><WaveMark mark={waveMark(g, w ? 'Wave ' + w : c.label)} /></span>
 		{/each}
 	</span>
+	{/if}
 {/snippet}
 
 {#snippet boxOf(c: EnvCell, lk: string)}
@@ -185,10 +229,25 @@
 		>
 			<span class="env-name t-ui-sm {c.hot || c.current ? 'text-fg' : 'text-fg-muted'}">{c.label}</span>
 			{@render sitesOf(c, lk)}
-			{@render wordOf(c)}
+			{#if c.tally}
+			{:else if waveOpt === 'wavemark' && many}
+				{@const nm = nodeMark(ss)!}
+				{@const noun = c.word ?? ''}
+				<!-- ?opt=wavemark (AD r1, r3): sites that differ read "Failing 1 of 6": the state word in the strip's own case, then the quiet count, so the
+				     number always says what it counts and every box leads with a capitalised word. Sites that agree read the word alone ("Deployed"). The slot is the widest
+				     of the box's words and THIS phrase, so a calm box keeps its old width and a mixed box carries no reserved tail. A phone keeps
+				     the phrase (only the bare word drops there, as on every sites box). -->
+				<span class="env-word-slot" data-env-word-slot>
+					{#each c.wordSlot ?? [] as g (g)}<span class="env-word-ghost t-ui-sm" aria-hidden="true">{g}</span>{/each}
+					{#if nm.countText}{@render phrase(nm.countText, noun, c.wordInk)}{:else if c.word}{@render wordText(c)}{/if}
+				</span>
+				{#if nm.countText}<span class="env-count-phone" aria-hidden="true">{@render phrase(nm.countText, noun, c.wordInk)}</span>{/if}
+			{:else}
+				{@render wordOf(c)}
+			{/if}
 			{#if c.fact}<span class="env-fact {c.factKind === 'detail' ? 'env-detail' : 'env-lag'} t-meta tabular-nums text-fg-subtle">{c.fact}</span>{/if}
 		</svelte:element>
-		{#if many}<EnvSitePicker sites={ss} title={c.label} sub={pickerSub(ss)} anchor={anchors[pk]} id="sp-{pk}" bind:open={() => openKey === pk, (v) => (openKey = v ? pk : openKey === pk ? null : openKey)} />{/if}
+		{#if many}<EnvSitePicker ledgerMarks={!!c.tally} sites={ss} title={c.label} sub={pickerSub(ss)} anchor={anchors[pk]} id="sp-{pk}" bind:open={() => openKey === pk, (v) => (openKey = v ? pk : openKey === pk ? null : openKey)} />{/if}
 	{:else}
 		<svelte:element
 			this={c.href ? 'a' : 'div'}
@@ -418,6 +477,33 @@
 	.env-site--here {
 		box-shadow: 0 0 0 1px var(--k-fg-muted);
 	}
+	/* app page ?opt=film: a family's mark and its count sit together (4px), families 8px apart */
+	.env-tally-stack {
+		display: inline-grid;
+		justify-items: start;
+	}
+	.env-tally-row {
+		grid-area: 1 / 1;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.env-tally-ghost {
+		visibility: hidden;
+		height: 0;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.env-tally {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	/* the box's word stands with the family it names (the biggest): "● 4 Healthy  ● 1", never "● 4 ● 1 Healthy" */
+	.env-tally > :global(.env-word),
+	.env-tally > .env-word-slot {
+		margin-left: 2px;
+	}
 	/* "here" round a mark that is itself a ring (recovered): any second ring reads as a target or a radio button, so the mark stands alone and the current box's own border (.env-box--current) carries "here" */
 	.env-site--here.env-site--here-ring {
 		box-shadow: none;
@@ -429,6 +515,30 @@
 	button.env-box:not(.env-box--current):hover,
 	button.env-box[aria-expanded='true']:not(.env-box--current) {
 		background-color: var(--k-hover);
+	}
+	/* ?opt=wavemark | wavedots | wavebar (Luka 2026-12-04, one mark per node) */
+	.env-phrase {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 4px;
+		white-space: nowrap;
+	}
+	.env-count-phone {
+		display: none;
+		flex: none;
+	}
+	@container (max-width: 379.98px) {
+		.env-count-phone { display: inline-flex; }
+		.env-box--sites .env-count-phone .env-word { display: inline; }
+	}
+	/* AD r3 (360 phone, "Rolled back 10 of 12" wrapped prod onto a second line): below 340px the box keeps its mark and word and drops the count;
+	   the picker and the box title still say "10 of 12". The ORDER stays on one line, as the 380px rule above wants. */
+	@container (max-width: 339.98px) {
+		.env-count-phone [data-env-count] { display: none; }
+	}
+	/* "here" is drawn by NodeMark's own ring; the film strip carries it on the raised box instead */
+	.env-row--film :global(.nm-here) {
+		box-shadow: none;
 	}
 	/* AD strip r1 (2): "here" is the fill and the ring, never a weight: a bold name widened the box 3px and moved the next one across tabs */
 	.env-box--sites.env-box--current .env-name {
@@ -466,11 +576,7 @@
 	/* exp/overview-film-deps r3 (landing thread 2026-11-29): healthy is the film's small green dot (film5.js mark 'dot': r 3 in the
 	   16px slot, fill --f-ok = --k-success-solid), not WaveMark's 10px disc. Only on a box whose every mark is done (dev, staging
 	   "Deployed"); a box that is still moving (prod Deploying beside a done wave) keeps its marks as they are (R3-AD1-1). */
-	.env-row--film :global(.env-box:not(:has(svg[data-wave-mark]:not([data-kinds='done']))) svg[data-kinds='done'] path) {
-		transform-box: view-box;
-		transform-origin: 8px 8px;
-		transform: scale(0.6);
-	}
+	/* (Luka 2026-12-04 13:27) every WaveMark state is now the 7px dot, so the all-healthy shrink is gone */
 	.env-row--film .env-box--current .env-name {
 		color: var(--k-fg);
 	}
@@ -534,8 +640,9 @@
 		.env-box--sites.env-box--link::after {
 			content: '';
 			position: absolute;
-			/* measured from the padding box: -9 = 8px past the 1px border, a 44px reach */
-			inset: -9px -1px;
+			/* measured from the padding box: -10 = 9px past the 1px border; app page r5 measured -9 as a 43px reach by real taps
+			   (elementFromPoint 1px steps), so -10 gives 45px */
+			inset: -10px -1px;
 		}
 	}
 </style>

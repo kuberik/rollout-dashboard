@@ -36,6 +36,9 @@
 	import type { Act } from '$lib/components/ActRow.svelte';
 	import { failureActs } from '$lib/view-models/failure-actions';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import ChangeIdentity from '../identity/ChangeIdentity.svelte';
+	import AppIdentity from '../identity/AppIdentity.svelte';
+	import { changeRef, repoName } from '../identity/identity';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { ChartLineUpOutline, UndoOutline, GithubSolid, RefreshOutline, CheckOutline } from 'flowbite-svelte-icons';
 	import HoldingCard from '../HoldingCard.svelte';
@@ -43,7 +46,7 @@
 	import ChangeCard from './ChangeCard.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import ChangeHistory from './ChangeHistory.svelte';
-	import { heldCauses, waitClock, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, type TChange, type HomeState } from '../data';
+	import { heldCauses, waitClock, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, personName, type TChange, type HomeState } from '../data';
 	import { actionHref, retryActionHref, rowAction, holdWord } from '../rollout-view';
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
@@ -77,6 +80,11 @@
 	const slugParts = $derived((c.changeHref ?? '').split('/').filter(Boolean));
 	const ref = $derived(c.prNumber != null ? `#${c.prNumber}` : (c.refLabel ?? ''));
 	const ext = $derived(c.prHref ?? c.commitHref);
+	/* identity (exp/identity): the meta line's ref and app, worked out by the one rule every list uses */
+	const idApp = $derived(c.apps.length === 1 ? c.apps[0] : repoName(c.repo));
+	/* the change page is the one place the repo always shows: owner/repo from the change's own address (github.com/<owner>/<repo>/…) */
+	const idRepo = $derived(slugParts[1] === 'github.com' && slugParts[2] && slugParts[3] ? `${slugParts[2]}/${slugParts[3]}` : c.repo);
+	const headRef = $derived(changeRef({ prNumber: c.prNumber, prHref: c.prHref, commitHref: c.commitHref, ref: c.refLabel, repo: idRepo }));
 	const mine = $derived(isViewer(c.author));
 	const multiApp = $derived(c.apps.length > 1);
 	const fr = $derived(st.kind === 'failed' ? lead?.row?.failure ?? null : null);
@@ -232,12 +240,21 @@
 			<!-- changedetail-8 CD8: a two-slot row: "Merged 5h ago" left, the author's face and login right; "merged by X" (only when the merger is not the author) and the links on the second line below lg -->
 			<!-- r34 r2: at most THREE facts, one .dot-list (never typed "·"): merged ago | people | the build; the diffstat and the files live in the Commits card, the links drop under the meta below lg -->
 			<div class="flex min-w-0 flex-col gap-1" data-meta-block>
+				{#if !why}
+				<!-- identity (exp/identity): the change page spells the change like every list does: app (with its repo, here only) · #PR
+				     (links to GitHub) · author, then the people roles and when. No build beside the title: it lives on the rollout and app pages. -->
+				<ChangeIdentity layout="meta" ref={headRef} author={mine ? null : byWho} class="cd-id">
+					{#snippet lead()}<span data-meta-app><AppIdentity name={idApp} repo={idRepo} showRepo="always" tone="muted" /></span>{/snippet}
+					{#snippet tail()}{#if mine}<span data-people>yours</span>{/if}{#if mergedBy}<span class="max-sm:hidden" data-merged-by>merged by {personName(c.author) ?? c.author}</span>{/if}<span data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/snippet}
+				</ChangeIdentity>
+				{:else}
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
 					{#if !why}<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/if}
 					{#if mine}<span class={why ? 'text-fg-muted' : ''} data-people>yours</span>{:else if (why ? whyBy : byWho)}{@const who = (why ? whyBy : byWho)!}<span class="inline-flex min-w-0 items-center gap-2 {why ? 'text-fg-muted' : ''}" data-people data-people-name={who}><Avatar name={who} src={avatarSrc(who)} size={24} /><span class="min-w-0 truncate">{who}{#if mergedBy && !why}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
 					{#if !why && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{:else if why && whyId}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-head-build>{whyId}</span>{/if}
 						{#if why && whyStat}<span class="t-code-sm whitespace-nowrap text-fg-subtle" data-diff-stat>+{whyStat.add} −{whyStat.del}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
 				</div></div>
+				{/if}
 				<span class="flex flex-wrap items-center gap-x-4 lg:hidden" data-header-links>
 					{#if ext}<a href={ext} target="_blank" rel="noopener noreferrer" class="nav-link inline-flex min-h-11 items-center max-sm:-my-1" data-link="pr-phone"><GithubSolid class="mr-1.5 h-4 w-4" aria-hidden="true" />{c.prHref ? 'Open PR' : 'Open commit'}<span aria-hidden="true" class="ml-1">↗</span></a>{/if}
 					{#if checks?.href}<a href={checks.href} target="_blank" rel="noopener noreferrer" class="nav-link inline-flex min-h-11 items-center whitespace-nowrap max-sm:-my-1" data-link="checks-phone">CI checks<span aria-hidden="true" class="ml-1">↗</span></a>{/if}
