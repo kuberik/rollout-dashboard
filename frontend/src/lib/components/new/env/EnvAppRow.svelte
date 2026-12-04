@@ -18,14 +18,24 @@
 	import { href as hrefOf } from '$lib/paths';
 	import { MARK_OF, type AppLine } from './pipeline';
 	import HoldKindMark from '../HoldKindMark.svelte';
+	import NodeMark from '$lib/components/NodeMark.svelte';
+	import { waveOptOf } from '$lib/view-models/wave-mark';
+	import { page } from '$app/state';
 
 	let { line, quiet = false, sites = false }: { line: AppLine; /** the section or group header already says the state ("Failing", "Held by Business hours"): the row drops its word, the mark keeps it */ quiet?: boolean; /** draw prod's regions (the environment page) */ sites?: boolean } = $props();
 	const INK: Record<AppLine['look'], string> = { failing: 'text-fg', held: 'text-fg', moving: 'text-fg-muted', healthy: 'text-fg-subtle' };
+	/** ?opt=wavemark | wavedots | wavebar (Luka 2026-12-04): prod's regions as ONE object. The row's own mark already is the worst place, so
+	 *  wavemark adds only the true count ("1 of 3"); wavedots caps the dots at 5 then +N; wavebar draws the one bar. */
+	const waveOpt = $derived(waveOptOf(page?.url?.searchParams));
+	const WORD_OF: Record<string, string> = { failed: 'Failing', stuck: 'Stuck', approval: 'Waiting', held: 'Held', rolledBack: 'Rolled back', paused: 'Paused', deploying: 'Deploying', checking: 'Checking', rest: 'Deployed' };
+	/** topology order (wave, leader, name), the strip's and the picker's own; the default row keeps its order */
+	const topo = (xs: AppLine['sites']) => [...xs].sort((a, b) => (a.wave ?? 1) - (b.wave ?? 1) || Number(!!b.leader) - Number(!!a.leader) || a.label.localeCompare(b.label));
+	const sitesTitle = $derived(line.sites.length > 1 ? topo(line.sites).map((s) => `${s.label}: ${s.key === 'failed' && s.recovered ? 'Failed' : WORD_OF[s.key] ?? s.key}`).join('\n') : undefined);
 	const ink = $derived(line.key === 'rolledBack' ? 'text-fg' : line.look === 'failing' && line.recovered ? 'text-fg-muted' : INK[line.look]);
 </script>
 
 <li class="ear" class:ear-q={quiet} data-env-app={line.app} data-look={line.look} data-state-key={line.key}>
-	<a class="ear-a" href={hrefOf(line.href)}>
+	<a class="ear-a" href={hrefOf(line.href)} title={waveOpt ? sitesTitle : undefined}>
 		<span class="ear-mark" title={line.word}>
 			{#if line.key === 'paused'}<span class="own own-paused" role="img" aria-label={line.word}><PauseOutline class="h-3 w-3" aria-hidden="true" /></span>
 			{:else if line.key === 'rolledBack'}<span class="own own-rb" role="img" aria-label={line.word}><UndoOutline class="h-2.5 w-2.5" aria-hidden="true" /></span>
@@ -35,9 +45,18 @@
 		<span class="ear-word t-ui-sm {ink}" class:ear-blank={quiet} data-word data-hold-kind={!quiet && line.cause && line.causeKind ? line.causeKind : undefined}>{#if !quiet && line.cause && line.causeKind}<HoldKindMark kind={line.causeKind} />{/if}{quiet ? '' : (line.cause ?? line.word)}</span>
 		<span class="ear-ver t-code-sm text-fg-subtle" class:ear-blank={!line.version}>{line.version ?? ''}</span>
 		{#if sites && line.sites.length}
+			{#if waveOpt === 'wavemark' && line.sites.length > 1}
+				<!-- ?opt=wavemark (AD r1): the row's own mark already IS the most urgent place, and a bare count beside the version read as "2.4.0 on
+				     1 of 6". The row draws no second object; the per-place breakdown is the row's title (hover) and the app's own strip. -->
+			{:else if waveOpt && line.sites.length > 1}
+				<span class="ear-sites" data-sites data-wave-opt={waveOpt}>
+					<NodeMark sites={topo(line.sites).map((s) => ({ key: s.label, name: s.label, state: s.state, recovered: s.recovered, wave: s.wave ?? null }))} opt={waveOpt} label={line.app} />
+				</span>
+			{:else}
 			<span class="ear-sites" data-sites>
 				{#each line.sites as s (s.label)}<span class="ear-site" title="{s.label}: {s.key === 'rest' ? 'Deployed' : s.key}" aria-label={s.label}><SiteMark state={s.state} recovered={s.recovered} /></span>{/each}
 			</span>
+			{/if}
 		{/if}
 	</a>
 </li>

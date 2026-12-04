@@ -108,6 +108,11 @@ export async function mockApiPlugin(): Promise<Plugin> {
 			resetDemoState();
 		}
 	}
+	/** `MOCK_FIXTURES=wavemark` (exp/wavemark) adds cart-pricing, order-router and fraud-scorer: a prod node with 2, 3 and 6 sites in mixed states (deploying, checking, held, failed, healthy) for the environment strip's one-mark-per-node options (wavemark-fixtures.ts). Additive: name it AFTER auto-rollback and film-app. Mock only. */
+	if (fixtureFlags.includes('wavemark')) {
+		(await import('./src/lib/demo/wavemark-fixtures')).install(true);
+		resetDemoState();
+	}
 	/** `MOCK_FIXTURES=deps-large` adds a 32-service storefront estate (4 places each, 46 contracts, promotion gates, releases in flight, 5 held consumers) for the dependency map (deps-large-fixtures.ts). Mock only. */
 	if (fixtureFlags.includes('deps-large')) {
 		(await import('./src/lib/demo/deps-large-fixtures')).install(true);
