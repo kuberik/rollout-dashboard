@@ -18,7 +18,7 @@
 	import { waveMark, nodeMark, siteDots, kindOf, type MarkKind, type MarkSiteState, type WaveOpt } from '$lib/view-models/wave-mark';
 	import { TONE } from '$lib/view-models/state-tone';
 
-	type Site = { key?: string; name?: string; state: MarkSiteState; recovered?: boolean; here?: boolean };
+	type Site = { key?: string; name?: string; state: MarkSiteState; recovered?: boolean; here?: boolean; /** null / absent = no waves */ wave?: number | null };
 	let { sites, opt, label = '', count = false, stageRow = undefined }: { sites: Site[]; opt: WaveOpt; label?: string; /** wavemark: print "k of N" after the mark (a caller without a state word) */ count?: boolean; /** data-stage-row prefix (EnvRow's hooks) */ stageRow?: string } = $props();
 
 	const nm = $derived(nodeMark(sites, label));
@@ -27,21 +27,23 @@
 	const segInk = (k: MarkKind) => (k === 'paused' || k === 'rolledBack' ? TONE.held.solid : TONE[k].solid);
 	const kOf = (x: Site) => kindOf(x.state, x.recovered === true);
 	const keyOf = (x: Site, i: number) => x.key ?? x.name ?? String(i);
+	/** the first site of a wave after the first: it opens the wider gap */
+	const opensWave = (xs: Site[], i: number) => i > 0 && xs[i].wave != null && xs[i - 1].wave != null && xs[i].wave !== xs[i - 1].wave;
 </script>
 
 {#if opt === 'wavemark' && nm}
 	<span class="nm" data-node-mark="wavemark">
 		<span class="nm-site" class:nm-here={sites.some((x) => x.here) && nm.kind !== 'recovered'} data-stage-row={stageRow ? `${stageRow}|node` : undefined} data-stage-state={nm.kind}><WaveMark mark={nm.mark} /></span>
-		{#if count && nm.countText}<span class="nm-count t-card-rollup tabular-nums text-fg-subtle" data-node-count>{nm.countText}</span>{/if}
+		{#if count && nm.countText}<span class="nm-count t-card-rollup tabular-nums text-fg-subtle" data-node-count>{nm.countText} {nm.noun}</span>{/if}
 	</span>
 {:else if opt === 'wavedots'}
 	<span class="nm nm--dots" data-node-mark="wavedots">
-		{#each dots.shown as x, i (keyOf(x, i))}<span class="nm-site" class:nm-here={x.here && kOf(x) !== 'recovered'} data-stage-row={stageRow ? `${stageRow}|${keyOf(x, i)}` : undefined} data-stage-state={kOf(x)}><WaveMark mark={waveMark([x], x.name ?? label)} /></span>{/each}
-		{#if dots.more}<span class="nm-more t-card-rollup tabular-nums text-fg-subtle" data-node-more>+{dots.more}</span>{/if}
+		{#each dots.shown as x, i (keyOf(x, i))}<span class="nm-site" class:nm-wave={opensWave(dots.shown, i)} class:nm-here={x.here && kOf(x) !== 'recovered'} data-stage-row={stageRow ? `${stageRow}|${keyOf(x, i)}` : undefined} data-stage-state={kOf(x)}><WaveMark mark={waveMark([x], x.name ?? label)} /></span>{/each}
+		{#if dots.more}<span class="nm-more t-card-rollup tabular-nums text-fg-subtle" data-node-more>+{dots.more} more</span>{/if}
 	</span>
 {:else}
 	<span class="nm" data-node-mark="wavebar">
-		<span class="nm-bar" role="img" aria-label={waveMark(sites, label).label} data-node-bar>{#each sites as x, i (keyOf(x, i))}<span class="nm-seg" style="background-color: {segInk(kOf(x))}" data-stage-state={kOf(x)}></span>{/each}</span>
+		<span class="nm-bar" role="img" aria-label={waveMark(sites, label).label} data-node-bar>{#each sites as x, i (keyOf(x, i))}<span class="nm-seg" class:nm-wave={opensWave(sites, i)} style="background-color: {segInk(kOf(x))}" data-stage-state={kOf(x)}></span>{/each}</span>
 	</span>
 {/if}
 
@@ -54,6 +56,19 @@
 	}
 	.nm--dots {
 		gap: 2px;
+	}
+	/* AD r1: healthy is the film's small dot in every box (EnvRow--film shrinks it only in all-healthy boxes), so one state has one size */
+	.nm--dots :global(svg[data-kinds='done'] path) {
+		transform-box: view-box;
+		transform-origin: 8px 8px;
+		transform: scale(0.6);
+	}
+	/* AD r1: a new wave opens a wider gap, so the bar and the dots keep the wave structure the default strip showed */
+	.nm--dots .nm-wave {
+		margin-left: 4px;
+	}
+	.nm-bar .nm-wave {
+		margin-left: 1px;
 	}
 	.nm-site {
 		display: inline-flex;

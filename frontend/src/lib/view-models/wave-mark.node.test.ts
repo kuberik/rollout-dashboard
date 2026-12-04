@@ -49,6 +49,11 @@ describe('the count states a true fact', () => {
 		expect(nodeMark(s('failed', 'deploying', 'checking', 'held', 'done', 'done'))!.countText).toBe('1 of 6');
 		expect(nodeMark(s('done', 'done'))!.countText).toBe('');
 	});
+	it('the count carries its noun, the shown state', () => {
+		expect(nodeMark(s('failed', 'done', 'done'))!.noun).toBe('failing');
+		expect(nodeMark(s('held', 'done'))!.noun).toBe('held');
+		expect(nodeMark(s('deploying', 'done'))!.noun).toBe('deploying');
+	});
 	it('approvals fold into held, as the mark does (both draw the pause bars)', () => {
 		const m = nodeMark(s('approval', 'held', 'done'))!;
 		expect(m.kind).toBe('held');

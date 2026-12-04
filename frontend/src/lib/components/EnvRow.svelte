@@ -152,6 +152,10 @@
 	<span class="env-word t-ui-sm {c.wordInk ?? 'text-fg-muted'}" data-word-short={c.wordShort ?? undefined}>{#if c.wordShort}<span class="env-word-full">{c.word}</span><span class="env-word-short">{c.wordShort}</span>{:else}{c.word}{/if}</span>
 {/snippet}
 
+{#snippet phrase(count: string, noun: string, ink: string | undefined)}
+	<span class="env-phrase" data-env-phrase><span class="t-card-rollup tabular-nums text-fg-subtle" data-env-count>{count}</span><span class="env-word t-ui-sm {ink ?? 'text-fg-muted'}">{noun}</span></span>
+{/snippet}
+
 {#snippet sitesOf(c: EnvCell, lk: string)}
 	{@const ss = c.sites ?? []}
 	{#if waveOpt && ss.length > 1}
@@ -197,14 +201,16 @@
 			{@render sitesOf(c, lk)}
 			{#if waveOpt === 'wavemark' && many}
 				{@const nm = nodeMark(ss)!}
-				<!-- ?opt=wavemark: the word, then the count right after it ("Deploying 1 of 3": 1 of the 3 sites is in the mark's state). The slot
-				     reserves the widest word WITH the widest count, so nothing moves and no gap opens between word and count. A phone drops the
-				     word (as every sites box does) and keeps the count beside the mark. -->
-				<span class="env-word-slot env-word-slot--count" data-env-word-slot>
-					{#each c.wordSlot ?? [c.word ?? ''] as g (g)}<span class="env-word-ghost" aria-hidden="true"><span class="t-ui-sm">{g}</span><span class="env-count-gap t-card-rollup tabular-nums">{nm.countSlot}</span></span>{/each}
-					<span class="env-word-count"><span class="env-word t-ui-sm {c.wordInk ?? 'text-fg-muted'}">{c.word ?? ''}</span><span class="env-count-gap t-card-rollup tabular-nums text-fg-subtle" data-env-count>{nm.countText}</span></span>
+				{@const noun = (c.word ?? '').toLowerCase()}
+				<!-- ?opt=wavemark (AD r1): sites that differ read "1 of 6 failing": the quiet count, then the state word as its noun, so the number
+				     always says what it counts and never reads as progress. Sites that agree read the word alone ("Deployed"). The slot is the widest
+				     of the box's words and THIS phrase, so a calm box keeps its old width and a mixed box carries no reserved tail. A phone keeps
+				     the phrase (only the bare word drops there, as on every sites box). -->
+				<span class="env-word-slot" data-env-word-slot>
+					{#each c.wordSlot ?? [] as g (g)}<span class="env-word-ghost t-ui-sm" aria-hidden="true">{g}</span>{/each}
+					{#if nm.countText}{@render phrase(nm.countText, noun, c.wordInk)}{:else if c.word}{@render wordText(c)}{/if}
 				</span>
-				<span class="env-count-phone t-card-rollup tabular-nums text-fg-subtle" aria-hidden="true">{nm.countText}</span>
+				{#if nm.countText}<span class="env-count-phone" aria-hidden="true">{@render phrase(nm.countText, noun, c.wordInk)}</span>{/if}
 			{:else}
 				{@render wordOf(c)}
 			{/if}
@@ -453,23 +459,19 @@
 		background-color: var(--k-hover);
 	}
 	/* ?opt=wavemark | wavedots | wavebar (Luka 2026-12-04, one mark per node) */
-	.env-count-gap {
-		margin-left: 6px;
-	}
-	.env-word-count {
+	.env-phrase {
 		display: inline-flex;
 		align-items: baseline;
-	}
-	.env-word-slot--count .env-word-ghost {
-		display: inline-flex;
-		align-items: baseline;
+		gap: 4px;
+		white-space: nowrap;
 	}
 	.env-count-phone {
 		display: none;
 		flex: none;
 	}
 	@container (max-width: 379.98px) {
-		.env-count-phone { display: inline; }
+		.env-count-phone { display: inline-flex; }
+		.env-box--sites .env-count-phone .env-word { display: inline; }
 	}
 	/* "here" is drawn by NodeMark's own ring; the film strip carries it on the raised box instead */
 	.env-row--film :global(.nm-here) {

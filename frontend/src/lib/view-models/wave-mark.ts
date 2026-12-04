@@ -144,6 +144,8 @@ export type NodeMark = {
 	countText: string;
 	/** the widest the count can be ("3 of 3"), reserved so a count change moves nothing */
 	countSlot: string;
+	/** what the count counts, the shown state as a noun ("failing", "held"): a caller with no state word of its own prints it after the count */
+	noun: string;
 };
 
 /** ?opt=wavemark: the node's ONE mark (its most urgent site) and a true count of the sites in that state */
@@ -161,7 +163,8 @@ export function nodeMark(sites: readonly { state: MarkSiteState; recovered?: boo
 		count,
 		total,
 		countText: total > 1 && count < total ? `${count} of ${total}` : '',
-		countSlot: total > 1 ? `${total} of ${total}` : ''
+		countSlot: total > 1 ? `${total} of ${total}` : '',
+		noun: NOUN[kind]
 	};
 }
 

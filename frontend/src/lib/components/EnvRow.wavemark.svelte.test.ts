@@ -32,13 +32,21 @@ describe('?opt=wavemark: one mark per node plus a true count', () => {
 		expect(counted(container, 'test')).toBe('1 of 3');
 		expect(counted(container, 'prod')).toBe('1 of 6');
 	});
-	it('the count rides right after the word and no larger than 12px (t-card-rollup), in neutral ink', () => {
+	it('the count names what it counts: "1 of 6 failing", the count quiet (12/500 t-card-rollup, subtle ink), the state word its noun', () => {
 		at('wavemark');
 		const { container } = render(EnvRow, { cells, variant: 'film' });
-		const c = box(container, 'prod').querySelector('[data-env-count]')!;
+		const c = box(container, 'prod').querySelector('[data-env-word-slot] [data-env-count]')!;
 		expect(c.classList.contains('t-card-rollup')).toBe(true);
 		expect(c.className).toMatch(/text-fg-subtle/);
-		expect(c.previousElementSibling?.textContent).toBe('Failing');
+		expect(c.nextElementSibling?.textContent).toBe('failing');
+		expect(box(container, 'test').querySelector('[data-env-word-slot] [data-env-phrase]')?.textContent).toBe('1 of 3waiting');
+	});
+	it('sites that agree say the word alone, no count', () => {
+		at('wavemark');
+		const calm = { key: 'prod', label: 'prod', word: 'Deployed', sites: [mk('us', 1, 'done'), mk('eu', 2, 'done'), mk('ap', 2, 'done')] };
+		const { container } = render(EnvRow, { cells: [calm], variant: 'film' });
+		expect(box(container, 'prod').querySelector('[data-env-count]')).toBeNull();
+		expect(box(container, 'prod').querySelector('[data-env-word-slot]')?.textContent).toMatch(/Deployed/);
 	});
 	it('the same node draws the same size at 2 sites and at 6 (one 16px mark)', () => {
 		at('wavemark');
@@ -61,7 +69,7 @@ describe('?opt=wavedots: one mark object per node, a dot per site, at most 5 the
 		const ks = [...box(container, 'prod').querySelectorAll('svg[data-wave-mark]')].map((s) => s.getAttribute('data-kinds'));
 		expect(ks).toHaveLength(5);
 		expect(ks).toContain('failed');
-		expect(box(container, 'prod').querySelector('[data-node-more]')?.textContent).toBe('+1');
+		expect(box(container, 'prod').querySelector('[data-node-more]')?.textContent).toBe('+1 more');
 	});
 });
 
