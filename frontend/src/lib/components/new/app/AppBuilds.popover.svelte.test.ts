@@ -30,7 +30,7 @@ const flow = (root: Element) => {
 
 describe('AppBuilds build details, option a (popover)', () => {
 	it('opening a build changes nothing in the card: no in-flow element is added, removed or resized; the popover floats', async () => {
-		const { container } = render(AppBuilds, { props: props('a') });
+		const { container } = render(AppBuilds, { props: props('a') as never });
 		const before = flow(container);
 		const row = container.querySelectorAll<HTMLButtonElement>('button.stop')[1];
 		await fireEvent.click(row);
@@ -45,7 +45,7 @@ describe('AppBuilds build details, option a (popover)', () => {
 		expect(row.getAttribute('aria-haspopup')).toBe('dialog');
 	});
 	it('shows the build as structured facts: #PR title, author, age, lag; Deploy and Open change where they exist', async () => {
-		const { container } = render(AppBuilds, { props: props('a') });
+		const { container } = render(AppBuilds, { props: props('a') as never });
 		await fireEvent.click(container.querySelectorAll('button.stop')[0]);
 		const pop = container.querySelector('[data-build-pop]')!;
 		expect(pop.querySelector('[data-build-pop-title]')?.textContent).toBe('#112 Add Apple Pay to checkout');
@@ -54,7 +54,7 @@ describe('AppBuilds build details, option a (popover)', () => {
 		expect(pop.querySelector('[data-build-pop-change]')?.getAttribute('href')).toMatch(/\/changes\/github\.com\/acme\/shop\/pull\/112$/);
 	});
 	it('Escape closes it and returns focus to the build row; one popover at a time', async () => {
-		const { container } = render(AppBuilds, { props: props('a') });
+		const { container } = render(AppBuilds, { props: props('a') as never });
 		const [r0, r1] = container.querySelectorAll<HTMLButtonElement>('button.stop');
 		await fireEvent.click(r0);
 		await fireEvent.click(r1);
@@ -67,7 +67,7 @@ describe('AppBuilds build details, option a (popover)', () => {
 	});
 	it('Deploy hands the build and its target to the page and closes the popover', async () => {
 		const onDeploy = vi.fn();
-		const { container } = render(AppBuilds, { props: props('a', onDeploy) });
+		const { container } = render(AppBuilds, { props: props('a', onDeploy) as never });
 		await fireEvent.click(container.querySelectorAll('button.stop')[0]);
 		await fireEvent.click(container.querySelector('[data-build-pop-deploy]')!);
 		expect(onDeploy).toHaveBeenCalledWith(target, '4.46.0');
@@ -77,14 +77,14 @@ describe('AppBuilds build details, option a (popover)', () => {
 
 describe('AppBuilds build details, option b (navigate)', () => {
 	it('a build with a PR is a link to its change page, as the Changes pages link it', () => {
-		const { container } = render(AppBuilds, { props: props('b') });
+		const { container } = render(AppBuilds, { props: props('b') as never });
 		const link = container.querySelector<HTMLAnchorElement>('li[data-truth-build="4.46.0"] > a.stop')!;
 		expect(link).not.toBeNull();
 		expect(link.getAttribute('href')).toMatch(/\/changes\/github\.com\/acme\/shop\/pull\/112$/);
 		expect(link.getAttribute('aria-label')).toBe('4.46.0, Newest, #112 Add Apple Pay to checkout, open its change');
 	});
 	it('a build without a PR keeps the popover (no change page to go to)', async () => {
-		const { container } = render(AppBuilds, { props: props('b') });
+		const { container } = render(AppBuilds, { props: props('b') as never });
 		const row = container.querySelector<HTMLButtonElement>('li[data-truth-build="4.45.0"] > button.stop')!;
 		expect(row).not.toBeNull();
 		await fireEvent.click(row);
