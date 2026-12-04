@@ -183,7 +183,7 @@
 					<a href={f.href} class="bp-row bp-link bp-one" onclick={() => close()} data-fold-row>
 						<span class="t-code-sm shrink-0 text-fg-subtle">{f.build}</span>
 						<span class="bp-ttl t-meta text-fg-muted" title={f.title ?? undefined}>{f.title ?? ''}</span>
-						{#if f.pr}<span class="t-meta shrink-0 text-fg-subtle">#{f.pr}</span>{/if}
+						<span class="bp-pr t-meta text-fg-subtle">{f.pr ? `#${f.pr}` : ''}</span>
 						{@render foldWho(f.author)}
 						<span class="bp-age t-meta shrink-0 tabular-nums text-fg-subtle">{f.age}</span>
 					</a>
@@ -191,6 +191,7 @@
 					<div class="bp-row bp-one" data-fold-row>
 						<span class="t-code-sm shrink-0 text-fg-subtle">{f.build}</span>
 						<span class="bp-ttl t-meta text-fg-muted" title={f.title ?? undefined}>{f.title ?? ''}</span>
+						<span class="bp-pr t-meta text-fg-subtle"></span>
 						{@render foldWho(f.author)}
 						<span class="bp-age t-meta shrink-0 tabular-nums text-fg-subtle">{f.age}</span>
 					</div>
@@ -225,7 +226,8 @@
 {/snippet}
 {#snippet foldWho(a: string | null | undefined)}
 	<!-- r5c phone B3 (identity): a fold row is a build row, so it carries the author (avatar; the name drops first on a phone) -->
-	{#if a}<span class="bp-who t-meta inline-flex shrink-0 items-center gap-1.5 text-fg-muted" title={isViewer(a) ? 'you' : personName(a) ?? a} data-fold-who>{#if !isViewer(a)}<Avatar name={personName(a) ?? a} src={avatarSrc(a)} size={16} />{/if}<span class="bp-who-n">{isViewer(a) ? 'you' : personName(a) ?? a}</span></span>{/if}
+	<!-- r5d AD: the author is its avatar only (the name is the tooltip), the viewer's own disc included, so every row keeps one track -->
+	<span class="bp-who inline-flex items-center" title={a ? (isViewer(a) ? 'you' : personName(a) ?? a) : undefined} data-fold-who={a ? '' : undefined}>{#if a}<Avatar name={personName(a) ?? a} src={avatarSrc(a)} size={16} />{/if}</span>
 {/snippet}
 {#snippet head()}
 	{#if !folded && title}<!-- identity (exp/identity): the change's one spelling, title over #PR · author --><span class="min-w-0" data-build-pop-title><ChangeIdentity title={title} ref={pr != null ? { label: `#${pr}`, href: null, kind: 'pr' } : null} author={author} /></span>{:else}<span class="t-ui min-w-0 text-fg" data-build-pop-title>{#if folded}{folded.length} builds not running anywhere{:else}No change recorded{/if}</span>{/if}
@@ -279,7 +281,7 @@
 		row-gap: 4px;
 		padding: 0 12px 8px;
 	}
-	.bp-head-sheet { padding: 4px 4px 0 16px; align-items: center; }
+	.bp-head-sheet { padding: 4px 4px 0 16px; align-items: flex-start; }
 	/* r5b: no head when the row already prints the title, so the facts line opens the panel at the head's own inset */
 	.build-pop > .bp-meta:first-child { padding-top: 8px; }
 	.bp-list { display: grid; padding: 4px 0; border-top: 1px solid var(--k-line-subtle, var(--k-line)); }
@@ -291,11 +293,19 @@
 	/* r5b AD B3: list rows are one line at one height (the film's rows); the title gives way with an ellipsis */
 	.bp-one { height: 32px; align-items: center; overflow-wrap: normal; white-space: nowrap; min-width: 0; }
 	/* r5c phone B2: a row never outgrows its panel; on a phone the author's name drops before the title shrinks below ~8ch */
-	.bp-who-n { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+	/* r5d AD B1: the fold list sits on fixed tracks (subgrid): id | title | #PR | author | age, each starting at one x on every row */
+	.bp-fold { grid-template-columns: max-content minmax(0, 1fr) max-content 16px max-content; column-gap: 8px; }
+	.bp-fold > .bp-one { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 8px; }
+	.bp-pr { text-align: right; }
+	.bp-age { text-align: right; }
+	.build-pop:has(.bp-fold) { width: min(560px, calc(100vw - 32px)); }
+	/* r5d AD B2: the sheet head is inset 16 like the fold sheet's; Close centres on the title line; the meta is the page's 12px meta */
+	/* (r5d: .bp-head-sheet aligns to the top; see above) */
+	.bp-head-sheet > [data-build-pop-title], .bp-head-sheet > .t-ui { padding-top: 12px; }
+	.bp-head :global(.cid-meta) { font-size: 12px; line-height: 16px; }
 	.bp-ttl { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 	/* the fold lists every folded build: a long fold scrolls inside the panel instead of hiding builds */
 	.bp-fold { max-height: 336px; overflow-y: auto; }
-	.build-pop:has(.bp-fold) { width: 420px; }
 	.bp-checks { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--k-line-subtle, var(--k-line)); }
 	.bp-acts {
 		display: flex;
@@ -309,7 +319,6 @@
 		.bp-link { min-height: 44px; }
 		.bp-one.bp-link { height: 44px; }
 		.bp-fold { max-height: none; }
-		.bp-who-n { display: none; }
 		.bp-row, .bp-more, .bp-checks, .bp-meta { padding-inline: 16px; }
 		.bp-acts { padding-inline: 16px; }
 		.bp-head { padding-inline: 16px; }
