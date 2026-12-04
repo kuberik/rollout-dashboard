@@ -15,6 +15,7 @@ import { entries, type Entry, type StateKey } from '../rollouts-filter';
 import type { RolloutsPage } from '../rollouts-page';
 import { dayDeployBuckets } from '$lib/view-models/deploy-buckets';
 import { sourceClusterName } from '$lib/source-dashboard';
+import { rolloutsFilterHref } from './filter-head';
 import type { ClusterError } from '$lib/api/rollouts';
 import type { Environment, Rollout } from '../../../../types';
 
@@ -151,8 +152,8 @@ export function fleetModel(inp: FleetInput): Fleet {
 			...series(ownRollouts),
 			facts,
 			attention,
-			href: `/rollouts?cluster=${encodeURIComponent(c.name)}`,
-			rolloutsHref: `/rollouts?cluster=${encodeURIComponent(c.name)}`
+			href: rolloutsFilterHref('cluster', c.name),
+			rolloutsHref: rolloutsFilterHref('cluster', c.name)
 		};
 	});
 
@@ -169,7 +170,7 @@ export function fleetModel(inp: FleetInput): Fleet {
 			apps: new Set([...es.map((e) => e.name), ...(leadHere ? [leadAt!.name] : [])]).size,
 			counts,
 			worst: worstOf(counts),
-			rolloutsHref: `/rollouts?env=${encodeURIComponent(tier)}`
+			rolloutsHref: rolloutsFilterHref('env', tier)
 		};
 	});
 

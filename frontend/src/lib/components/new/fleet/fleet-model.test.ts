@@ -25,7 +25,7 @@ const shown = (P: ReturnType<typeof rolloutsList>, qs: string) => {
 it('hub is the first cluster, spokes follow, ids and links are right', () => {
 	const { fleet } = build();
 	expect(fleet.clusters.map((c) => [c.name, c.role])).toEqual([['dev', 'hub'], ['staging', 'spoke'], ['prod', 'spoke']]);
-	expect(fleet.clusters[2]!.href).toBe('/fleet/clusters/prod');
+	expect(fleet.clusters[2]!.href).toBe('/rollouts?cluster=prod');
 	expect(fleet.clusters[2]!.rolloutsHref).toBe('/rollouts?cluster=prod');
 	expect(fleet.envs.every((e) => e.rolloutsHref === `/rollouts?env=${e.tier}`)).toBe(true);
 });

@@ -16,7 +16,7 @@
 	import { href } from '$lib/paths';
 	import type { FilterQuery } from '$lib/components/filter/filter-model';
 	import { createFleet } from './fleet-source.svelte';
-	import { soleValue, agoWords } from './filter-head';
+	import { soleValue, agoWords, rolloutsFilterHref } from './filter-head';
 	let { f, now = Date.now() }: { f: FilterQuery; now?: number } = $props();
 	const name = $derived(soleValue(f, 'cluster'));
 	const src = createFleet();
@@ -32,6 +32,6 @@
 		{#if fx}
 			<span class="fh-item" data-cluster-versions><span class="t-card-rollup text-fg-muted">kuberik</span><span class="t-code-sm {fx.kuberik === fx.kuberikLatest ? 'text-fg' : 'text-fg-muted'}">{fx.kuberik}</span>{#if fx.kuberik !== fx.kuberikLatest}<span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{fx.kuberikLatest}</span>{/if}<span class="t-card-rollup text-fg-muted">Flux</span><span class="t-code-sm text-fg">{fx.flux}</span>{#if fx.fluxSuspended}<WaveMark mark={waveMark([{ state: 'held' }], 'flux')} /><span class="t-card-rollup text-fg">Suspended</span>{/if}<span class="t-card-rollup text-fg-muted">k8s</span><span class="t-code-sm text-fg">{fx.k8s}</span></span>
 		{/if}
-		{#if c.envs.length}<span class="fh-item">{#each c.envs as e (e.tier)}<a class="fh-env" href={href(`/rollouts?env=${e.tier}`)} aria-label="{e.tier}: {e.places} places"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg-muted">{e.places}</span></a>{/each}</span>{/if}
+		{#if c.envs.length}<span class="fh-item">{#each c.envs as e (e.tier)}<a class="fh-env" href={href(rolloutsFilterHref('env', e.tier))} aria-label="{e.tier}: {e.places} places"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg-muted">{e.places}</span></a>{/each}</span>{/if}
 	</div>
 {/if}

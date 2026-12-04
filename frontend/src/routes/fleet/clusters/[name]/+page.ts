@@ -5,9 +5,8 @@
 import { redirect } from '@sveltejs/kit';
 import { base } from '$app/paths';
 import type { PageLoad } from './$types';
+import { rolloutsFilterHref } from '$lib/components/new/fleet/filter-head';
 
 export const load: PageLoad = ({ params, url }) => {
-	const sp = new URLSearchParams(url.search);
-	sp.set('cluster', params.name);
-	redirect(307, `${base}/rollouts?${sp.toString()}`);
+	redirect(307, `${base}${rolloutsFilterHref('cluster', params.name, url.searchParams)}`);
 };

@@ -29,6 +29,8 @@ export type CanvasNode = {
 	alert: 'danger' | 'held' | null;
 	callout: Callout | null;
 	behind: string | null;
+	/** the last sync, only when stale (unreachable or slow) */
+	stale: string | null;
 	live: boolean;
 	href: string;
 	cluster: FleetCluster;
@@ -178,6 +180,7 @@ export function fleetCanvas(fleet: Fleet, width: number, expanded: ReadonlySet<s
 			alert: st.halo,
 			callout: calloutOf(c),
 			behind: behindOf(c),
+			stale: c.reach !== 'ok' ? c.lastSeen : null,
 			live: c.counts.moving > 0 && c.reach !== 'unreachable',
 			href: c.href,
 			cluster: c
@@ -242,10 +245,7 @@ export function fleetCanvas(fleet: Fleet, width: number, expanded: ReadonlySet<s
 		   into the node; healthy clusters hang free under their lane. Live first, problems drawn over them. */
 		const gx = colX(i) - 12;
 		const pathTo = (nd: CanvasNode) => { const sy = nd.y + 19; return `M${gx} ${busY}V${sy - R}Q${gx} ${sy} ${gx + R} ${sy}H${nd.x}`; };
-		for (const nd of lit.filter((x) => !x.alert)) {
-			wires.push({ d: pathTo(nd), tone: 'live' });
-			pulses.push({ path: pathTo(nd), delay: (pulses.length * 0.7) % 4.2 });
-		}
+		/* toned down (Luka 14:20 "too much ... film piece instead of something useful"): only problems are wired; movers show their own dot */
 		for (const nd of lit.filter((x) => x.alert)) wires.push({ d: pathTo(nd), tone: nd.alert! });
 	});
 
@@ -253,7 +253,6 @@ export function fleetCanvas(fleet: Fleet, width: number, expanded: ReadonlySet<s
 	if (hub) {
 		nodes.unshift(mk(hub, hubX, hubY, true));
 		wires.unshift({ d: `M${hubX + hubW / 2} ${hubY + G.hubH}V${busY}`, tone: 'base' }, { d: `M${G.padL - 12} ${busY}H${right}`, tone: 'base' });
-		for (const p of pulses) p.path = `M${hubX + hubW / 2} ${hubY + G.hubH}V${busY}H${p.path.slice(1).split(' ')[0]}` + p.path.slice(p.path.indexOf('V'));
 	}
 	return {
 		width: Math.max(width, right + G.pad),
@@ -266,4 +265,19 @@ export function fleetCanvas(fleet: Fleet, width: number, expanded: ReadonlySet<s
 		pulses: pulses.slice(0, 8),
 		rollup: { clusters: fleet.clusters.length, attention: fleet.clusters.filter(needsAttention).length }
 	};
+}
+
+/** THE NEEDS-A-PERSON LIST under the map (coordinator 2026-12-04): one row per cluster problem a person fixes on the machine, worst first.
+ *  Disconnected (last seen), slow, Flux suspended, controller behind. App failures are not here: they are the rollouts list's job. */
+export type AttentionRow = { name: string; href: string; state: 'failed' | 'held'; cause: string; detail: string | null; mono: boolean };
+export function attentionRows(fleet: Fleet): AttentionRow[] {
+	const rows: (AttentionRow & { rank: number })[] = [];
+	for (const c of fleet.clusters) {
+		if (c.reach === 'unreachable') rows.push({ name: c.name, href: c.href, state: 'failed', cause: 'Disconnected', detail: c.lastSeen, mono: false, rank: 0 });
+		else if (c.reach === 'slow') rows.push({ name: c.name, href: c.href, state: 'held', cause: 'Slow to answer', detail: c.lastSeen, mono: false, rank: 1 });
+		if (c.facts?.fluxSuspended) rows.push({ name: c.name, href: c.href, state: 'held', cause: 'Flux suspended', detail: null, mono: false, rank: 2 });
+		const b = behindOf(c);
+		if (b && c.facts) rows.push({ name: c.name, href: c.href, state: 'held', cause: 'Controller behind', detail: `${b} → ${c.facts.kuberikLatest}`, mono: true, rank: 3 });
+	}
+	return rows.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).map(({ rank: _r, ...r }) => r);
 }

@@ -33,3 +33,17 @@ export function agoWords(iso: string | null, now: number): string | null {
 	const s = Math.max(1, Math.round((now - Date.parse(iso)) / 1000));
 	return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 172800 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`;
 }
+
+/**
+ * THE ONE SPELLING of "this env / this cluster, as the rollouts list". Fleet nodes, lane tags, the strips and the /envs + /fleet/clusters
+ * redirects all build their link here. VIEW is the /rollouts view the filter opens in: '' (the default page, where the strips render today);
+ * becomes 'r6' once the rollouts lane's header slot in RolloutsR6 lands (coordinator 2026-12-04), a one-line switch.
+ */
+export const ROLLOUTS_VIEW: string = '';
+export const rolloutsFilterHref = (key: 'env' | 'cluster', value: string, keep?: URLSearchParams): string => {
+	const sp = new URLSearchParams(keep);
+	sp.delete('opt');
+	if (ROLLOUTS_VIEW) sp.set('opt', ROLLOUTS_VIEW);
+	sp.set(key, value);
+	return `/rollouts?${sp.toString()}`;
+};

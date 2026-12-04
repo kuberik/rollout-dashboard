@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { fleetCanvas, laneOf, nodeState, calloutOf, behindOf, G } from './fleet-canvas';
+import { fleetCanvas, laneOf, nodeState, calloutOf, behindOf, attentionRows, G } from './fleet-canvas';
 import type { Fleet, FleetCluster } from './fleet-model';
 
 const base = { reach: 'ok', lastSeen: null, stale: false, regions: [], apps: 1, counts: { failing: 0, held: 0, moving: 0, waiting: 0, rest: 1 }, named: { failing: [], held: [], moving: [] }, worst: 'ok', deploys7d: [], failures7d: [], facts: null, attention: [], href: '/fleet/clusters/x', rolloutsHref: '' } as const;
@@ -67,4 +67,13 @@ it('narrow: the shortest neighbouring lanes stack instead of squeezing nodes bel
 	expect(x('dev-euw1') < x('ci-euw1') && x('ci-euw1') < x('stage-euw1')).toBe(true);
 	expect(narrow.width).toBe(900);
 	expect(narrow.lanes.map((l) => l.label)).toEqual(['DEV', 'TEST', 'STAGING', 'PROD']);
+});
+it('needs-attention rows: disconnected first, then slow, Flux suspended, controller behind; app failures are not cluster problems', () => {
+	const b = c('edge-aps1', [['prod', 1]], { ...region('ap-south-1') });
+	b.facts!.kuberik = '0.9.2';
+	const f = c('stage-use1', [['staging', 1]], { ...region('us-east-1'), counts: { failing: 2, held: 0, moving: 0, waiting: 0, rest: 0 } });
+	f.facts!.fluxSuspended = true;
+	const u = c('edge-use1', [['prod', 1]], { reach: 'unreachable', lastSeen: '2026-12-04T12:00:00Z' });
+	const rows = attentionRows(fleet([b, f, u]));
+	expect(rows.map((r) => [r.name, r.cause, r.detail])).toEqual([['edge-use1', 'Disconnected', '2026-12-04T12:00:00Z'], ['stage-use1', 'Flux suspended', null], ['edge-aps1', 'Controller behind', '0.9.2 → 0.10.0']]);
 });

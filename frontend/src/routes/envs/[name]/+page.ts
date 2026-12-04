@@ -6,6 +6,7 @@
 import { redirect } from '@sveltejs/kit';
 import { base } from '$app/paths';
 import type { PageLoad } from './$types';
+import { rolloutsFilterHref } from '$lib/components/new/fleet/filter-head';
 
 const tierOfEnvName = (name: string): string => {
 	const n = name.toLowerCase();
@@ -13,8 +14,5 @@ const tierOfEnvName = (name: string): string => {
 };
 
 export const load: PageLoad = ({ params, url }) => {
-	const sp = new URLSearchParams(url.search);
-	sp.delete('opt');
-	sp.set('env', tierOfEnvName(params.name));
-	redirect(307, `${base}/rollouts?${sp.toString().replace(/%2C/gi, ',')}`);
+	redirect(307, `${base}${rolloutsFilterHref('env', tierOfEnvName(params.name), url.searchParams)}`);
 };
