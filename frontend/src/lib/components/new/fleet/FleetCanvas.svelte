@@ -29,6 +29,25 @@
 	const mark = (n: CanvasNode) => waveMark([{ state: n.tone }], n.name);
 </script>
 
+<!-- NEEDS A PERSON, ABOVE the map (coordinator r4: visible without scrolling at 1440): the answer without reading the map. One row per cluster problem fixed on the machine (cluster · cause · detail), worst first. -->
+<Card icon={ExclamationCircleOutline} title="Needs attention" padded={false} smooth={false} class="mb-4">
+	{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-fleet-attention-rollup>{rows.length ? `${rows.length} to fix` : 'None'}</span>{/snippet}
+	{#if rows.length}
+		<ul class="fc-list" data-fleet-attention>
+			{#each rows as r (r.name + r.cause)}
+				<li class="fc-row tap-zone">
+					<WaveMark mark={waveMark([{ state: r.state }], r.cause)} />
+					<a class="tap-link t-ui text-fg" href={toHref(r.href)}>{r.name}</a>
+					<span class="t-card-rollup text-fg">{r.cause}</span>
+					{#if r.detail}<span class="ml-auto shrink-0 tabular-nums text-fg-muted {r.mono ? 't-code-sm' : 't-card-rollup'}">{r.mono ? r.detail : `last seen ${agoWords(r.detail, now)}`}</span>{/if}
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="t-card-rollup px-4 py-3 text-fg-muted">Every cluster is connected and current.</p>
+	{/if}
+</Card>
+
 <Card icon={ServerOutline} title="Clusters" padded={false} smooth={false}>
 	{#snippet rollup()}<span class="t-card-rollup flex items-baseline gap-1 whitespace-nowrap tabular-nums text-fg-muted" data-fleet-rollup><span class="text-fg">{fleet.clusters.length}</span> clusters<span class="text-fg-disabled" aria-hidden="true">·</span><span class="text-fg">{fleet.envs.length}</span> environments</span>{/snippet}
 	<div class="canvas-dots fc-canvas" bind:clientWidth={w} data-layout="canvas" data-fleet-canvas>
@@ -68,24 +87,6 @@
 	</div>
 </Card>
 
-<!-- NEEDS A PERSON: the answer without reading the map. One row per cluster problem fixed on the machine (cluster · cause · detail), worst first. -->
-<Card icon={ExclamationCircleOutline} title="Needs attention" padded={false} smooth={false} class="mt-4">
-	{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-muted" data-fleet-attention-rollup>{rows.length ? `${rows.length} to fix` : 'None'}</span>{/snippet}
-	{#if rows.length}
-		<ul class="fc-list" data-fleet-attention>
-			{#each rows as r (r.name + r.cause)}
-				<li class="fc-row tap-zone">
-					<WaveMark mark={waveMark([{ state: r.state }], r.cause)} />
-					<a class="tap-link t-ui text-fg" href={toHref(r.href)}>{r.name}</a>
-					<span class="t-card-rollup text-fg">{r.cause}</span>
-					{#if r.detail}<span class="ml-auto shrink-0 tabular-nums text-fg-muted {r.mono ? 't-code-sm' : 't-card-rollup'}">{r.mono ? r.detail : `last seen ${agoWords(r.detail, now)}`}</span>{/if}
-				</li>
-			{/each}
-		</ul>
-	{:else}
-		<p class="t-card-rollup px-4 py-3 text-fg-muted">Every cluster is connected and current.</p>
-	{/if}
-</Card>
 
 <style>
 	.fc-canvas { position: relative; overflow-x: auto; border-radius: 0 0 8px 8px; }
@@ -93,6 +94,8 @@
 	.fc-list { list-style: none; margin: 0; padding: 0; }
 	.fc-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle, var(--k-line)); }
 	.fc-row:first-child { border-top: 0; }
+	/* the cause starts on one x down the list (a name column), so the rows scan as a table without a header */
+	.fc-row > a { flex: none; width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.fc-stage { position: relative; }
 	.fc-wires { position: absolute; inset: 0; overflow: visible; }
 	.fc-wires path { fill: none; stroke: var(--k-line-strong); stroke-width: 1.5; }
