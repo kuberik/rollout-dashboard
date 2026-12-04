@@ -200,9 +200,6 @@
 	const hasLine = $derived(parts.length > 0 || (!anat && !!shown.body));
 	const hasShape = $derived(!anat && (!!shown.move || !!shown.shape));
 	const facts = $derived(anat?.facts ?? []);
-	/* phone: one quiet action rides beside a SHORT statement (title + tokens ≤ 46 characters, no version move); a longer one keeps the action row */
-	const factChars = $derived(facts.reduce((n, f) => n + f.values.reduce((m, v) => m + (v.as === 'env' ? (v.label ?? v.tier).length : v.as === 'move' ? 99 : v.as === 'people' ? v.names.join(' ').length : v.text.length) + 1, 0), 0));
-	const soloAct = $derived(v2 && !!anat && !primary && more.length === 0 && (hasActs ? secondary.length === 1 && !actions : !!actions) && !toggle && anat.title.length + factChars <= 46);
 
 	let detailsOpen = $state(false);
 	const panelId = `bn-${Math.random().toString(36).slice(2, 8)}`;
@@ -219,7 +216,7 @@
 	>
 		<div class="bn-collapse-inner">
 			<div class="bn-cq">
-				<section class="bn rounded-md border text-fg {sev.face}" class:bn--acts={hasActions} class:bn--more={more.length > 0} class:is-open={detailsOpen} class:bn--v2={v2} class:bn--solo={soloAct} {role} data-banner data-severity={severity} data-banner-kind={anat?.kind}>
+				<section class="bn rounded-md border text-fg {sev.face}" class:bn--acts={hasActions} class:bn--more={more.length > 0} class:is-open={detailsOpen} class:bn--v2={v2} {role} data-banner data-severity={severity} data-banner-kind={anat?.kind}>
 					<div class="bn-st">
 					<span class="bn-icon relative inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full {disc}" aria-hidden="true" data-banner-mark>
 						{#if shown.pulse}<span class="bn-halo absolute inset-0 rounded-full opacity-30 {disc}"></span>{/if}
@@ -657,14 +654,48 @@
 	.bn--v2 {
 		min-height: 0 !important;
 	}
+	/* THE FILM'S BANNER (film4.js "Rolled back automatically", Luka 2026-12-04 "match the quality and style of film"): a 24 disc centred on the
+	   banner, the headline with Details right after it, the token line under it (chips 19-20 tall), the one action centred at the right; 80 tall
+	   at desktop with a soft shadow. Headline 14/600 (the content cap; coordinator audit 2026-12-04) */
+	.bn--v2 {
+		box-shadow: 0 6px 10px -6px color-mix(in oklab, black 35%, transparent);
+	}
 	.bn--v2 .bn-head {
 		flex-wrap: wrap;
 		align-items: center;
-		column-gap: 16px;
+		column-gap: 12px;
 		row-gap: 4px;
 	}
+	.bn--v2 .bn-head :global([data-banner-title]) {
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 24px;
+	}
 	.bn--v2 .bn-det-ph {
+		order: 1;
 		margin-left: 0;
+	}
+	.bn--v2 .bn-facts {
+		order: 2;
+		flex-basis: 100%;
+	}
+	.bn--v2 .bn-icon {
+		width: 24px;
+		height: 24px;
+		margin-top: 0;
+	}
+	.bn--v2 .bn-icon :global(svg) {
+		width: 14px;
+		height: 14px;
+	}
+	/* the film's version chips are mono 12; names mono 13; the word after a name ("failed") muted */
+	.bn--v2 .bn-fchip.bn-mono {
+		font-size: 12px;
+	}
+	/* a failure: red only on the mark (FILM-BAR §4: the banner's only fill is the warn tint), a neutral surface and line */
+	.bn--v2[data-severity='critical'] {
+		background: var(--k-surface);
+		border-color: var(--k-line-strong, var(--k-line));
 	}
 	/* a name: the film's unboxed cause, neutral ink */
 	.bn-fv--wrap {
@@ -759,50 +790,6 @@
 		.bn--v2 .bn-fact--phone-off {
 			display: none;
 		}
-		/* ONE quiet action (a link, a rule count) rides beside the statement instead of taking a 44px row of its own: a 32px box
-		   with the 44px tap target kept as an invisible hit area (the ⋯ trigger's pattern) */
-		.bn--v2.bn--solo {
-			grid-template-columns: minmax(0, 1fr) auto;
-		}
-		.bn--v2.bn--solo .bn-acts {
-			order: 0;
-			align-self: center;
-			padding: 0 12px 0 0;
-		}
-		.bn--v2.bn--solo .bn-acts > :global(*) {
-			flex: 0 0 auto;
-		}
-		.bn--v2.bn--solo .bn-own {
-			display: flex;
-		}
-		.bn--v2.bn--solo .bn-acts :global(.ar .btn),
-		.bn--v2.bn--solo .bn-own :global(.btn) {
-			position: relative;
-			flex: 0 0 auto;
-			width: auto;
-			height: 32px;
-			min-height: 32px;
-		}
-		.bn--v2.bn--solo .bn-acts :global(.ar .btn::after),
-		.bn--v2.bn--solo .bn-own :global(.btn::after) {
-			content: '';
-			position: absolute;
-			inset: -6px;
-		}
-		.bn--v2.bn--solo .bn-panel {
-			grid-column: 1 / -1;
-		}
-		/* beside a solo action the title row is narrow: Details closes the tokens row instead of taking a row of its own */
-		.bn--v2.bn--solo .bn-facts {
-			flex-basis: auto;
-		}
-		.bn--v2.bn--solo .bn-det-ph {
-			order: 3;
-			margin-left: 0;
-		}
-		.bn--v2.bn--solo [data-banner-title] {
-			flex-basis: 100%;
-		}
 		/* the open Details sits under its statement, above the action row */
 		.bn--v2 .bn-panel {
 			order: 1;
@@ -820,7 +807,7 @@
 	}
 	@container (min-width: 640px) {
 		.bn--v2 .bn-st {
-			padding: 14px 16px;
+			padding: 15px 16px; /* 15 + 24 + 4 + 20 + 15 + 2 border = the film's 80 */
 			align-items: center; /* the film: disc and action on one axis */
 		}
 		.bn--v2 .bn-acts {
