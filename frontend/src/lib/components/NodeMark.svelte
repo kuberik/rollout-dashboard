@@ -15,6 +15,7 @@
 	 * Callers pass the sites in topology order (wave, leader, name), never by state, so a state change repaints and moves nothing.
 	 */
 	import WaveMark from '$lib/components/WaveMark.svelte';
+	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { waveMark, nodeMark, siteDots, kindOf, type MarkKind, type MarkSiteState, type WaveOpt } from '$lib/view-models/wave-mark';
 	import { TONE } from '$lib/view-models/state-tone';
 
@@ -33,7 +34,7 @@
 
 {#if opt === 'wavemark' && nm}
 	<span class="nm" data-node-mark="wavemark">
-		<span class="nm-site" class:nm-here={sites.some((x) => x.here) && nm.kind !== 'recovered'} data-stage-row={stageRow ? `${stageRow}|node` : undefined} data-stage-state={nm.kind}><WaveMark mark={nm.mark} /></span>
+		<span class="nm-site" class:nm-here={sites.some((x) => x.here) && nm.kind !== 'recovered'} data-stage-row={stageRow ? `${stageRow}|node` : undefined} data-stage-state={nm.approval ? 'approval' : nm.kind}>{#if nm.approval}<StatusMark state="approval" yours={nm.yours} label={nm.mark.label} />{:else}<WaveMark mark={nm.mark} />{/if}</span>
 		{#if count && nm.countText}<span class="nm-count t-card-rollup tabular-nums text-fg-subtle" data-node-count>{nm.countText} {nm.noun}</span>{/if}
 	</span>
 {:else if opt === 'wavedots'}

@@ -54,10 +54,15 @@ describe('the count states a true fact', () => {
 		expect(nodeMark(s('held', 'done'))!.noun).toBe('held');
 		expect(nodeMark(s('deploying', 'done'))!.noun).toBe('deploying');
 	});
-	it('approvals fold into held, as the mark does (both draw the pause bars)', () => {
-		const m = nodeMark(s('approval', 'held', 'done'))!;
-		expect(m.kind).toBe('held');
-		expect(m.countText).toBe('2 of 3');
+	it('an approval outranks a rule hold and is counted on its own, as "waiting", drawn with the approval mark', () => {
+		const m = nodeMark(s('held', 'approval', 'done'))!;
+		expect(m.approval).toBe(true);
+		expect(m.countText).toBe('1 of 3');
+		expect(m.noun).toBe('waiting');
+		expect(nodeMark(s('approval', 'approval-yours', 'done'))!.yours).toBe(true);
+		const h = nodeMark(s('held', 'held', 'done'))!;
+		expect(h.approval).toBe(false);
+		expect(h.countText).toBe('2 of 3');
 	});
 	it('k always equals the number of sites whose own mark is the shown mark', () => {
 		const pool: MarkSiteState[] = ['failed', 'deploying', 'checking', 'held', 'done', 'paused', 'stuck', 'rolledBack'];

@@ -158,7 +158,8 @@
 
 {#snippet sitesOf(c: EnvCell, lk: string)}
 	{@const ss = c.sites ?? []}
-	{#if waveOpt && ss.length > 1}
+	<!-- wavemark (AD r2): EVERY sites node draws through NodeMark, one-site ones too, so an approval reads with one glyph across the strip -->
+	{#if waveOpt && (ss.length > 1 || (waveOpt === 'wavemark' && ss.length === 1))}
 		<!-- ?opt=wavemark | wavedots | wavebar: ONE mark object for the node (NodeMark), never a pie per wave -->
 		<span class="env-sites" data-env-sites data-wave-opt={waveOpt}><NodeMark sites={ss} opt={waveOpt} label={c.label} stageRow="{lk}|{c.key}" /></span>
 	{:else}

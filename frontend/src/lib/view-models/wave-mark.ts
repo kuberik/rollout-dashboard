@@ -146,6 +146,10 @@ export type NodeMark = {
 	countSlot: string;
 	/** what the count counts, the shown state as a noun ("failing", "held"): a caller with no state word of its own prints it after the count */
 	noun: string;
+	/** the shown site waits on a person's approval: draw StatusMark's approval mark, not the rule-hold pause bars */
+	approval: boolean;
+	/** that approval is one the viewer can give (the viewer's ring) */
+	yours: boolean;
 };
 
 /** ?opt=wavemark: the node's ONE mark (its most urgent site) and a true count of the sites in that state */
@@ -153,7 +157,11 @@ export function nodeMark(sites: readonly { state: MarkSiteState; recovered?: boo
 	const w = worstSiteIndex(sites);
 	if (w < 0) return null;
 	const kind = kindOf(sites[w].state, sites[w].recovered === true);
-	const count = sites.filter((s) => kindOf(s.state, s.recovered === true) === kind).length;
+	/* AD r2: an approval is a PERSON's decision, not a rule's hold. When it is the most urgent site the node draws the approval mark (StatusMark's
+	   ask glyph, as /envs rows do) and counts approvals only, so the mark, its noun ("waiting") and every other page agree. */
+	const isAsk = (x: MarkSiteState) => x === 'approval' || x === 'approval-yours';
+	const approval = isAsk(sites[w].state);
+	const count = approval ? sites.filter((s) => isAsk(s.state)).length : sites.filter((s) => kindOf(s.state, s.recovered === true) === kind).length;
 	const total = sites.length;
 	const all = waveMark(sites as { state: MarkSiteState; recovered?: boolean }[], prefix);
 	const one = waveMark([sites[w]]);
@@ -164,7 +172,9 @@ export function nodeMark(sites: readonly { state: MarkSiteState; recovered?: boo
 		total,
 		countText: total > 1 && count < total ? `${count} of ${total}` : '',
 		countSlot: total > 1 ? `${total} of ${total}` : '',
-		noun: NOUN[kind]
+		noun: approval ? 'waiting' : NOUN[kind],
+		approval,
+		yours: sites[w].state === 'approval-yours'
 	};
 }
 
