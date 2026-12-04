@@ -341,7 +341,7 @@
 	footnoteBody={v2Rows ? undefined : gates.length === 0 ? undefined : gateBody}
 	footnoteCount={v2Rows ? undefined : gates.length === 0 ? undefined : gates.length}
 	rows={v2Rows}
-	record={v2Rows ? { facts: v2Rows.map((r) => ({ label: r.name, value: r.text })) } : undefined}
+	record={v2Rows ? { notes: v2Rows.map((r) => (r.key === 'rule' ? `Held by the rule ${r.text}` : r.text)) } : undefined /* Luka 18:34: sentences, never label: value */}
 	{icon}
 	{anatomy}
 	{actions}

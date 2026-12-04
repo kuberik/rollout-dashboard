@@ -190,8 +190,7 @@
 		return ws.length > 0 && ws.filter((w) => have.has(w)).length / ws.length >= 0.7;
 	});
 	/* v2: a designed record replaces the legacy rows/body (?details=a|b picks the take) */
-	const record = $derived(anat && shown.record && ((shown.record.checks?.length ?? 0) + (shown.record.facts?.length ?? 0) > 0) ? shown.record : undefined);
-	const recordVariant = $derived.by<'a' | 'b'>(() => { try { return page.url.searchParams.get('details') === 'b' ? 'b' : 'a'; } catch { return 'a'; } });
+	const record = $derived(anat && shown.record && ((shown.record.checks?.length ?? 0) + (shown.record.facts?.length ?? 0) + (shown.record.notes?.length ?? 0) > 0 || !!shown.record.sequence || !!shown.record.excerpt) ? shown.record : undefined);
 	/* a fact the phone's row drops: a long check name (it lives in Details there) or a fact marked phone-off */
 	const phoneOff = (f: BannerFact) => !!f.phoneOff || (f.label === 'Check' && hasDetails && facts.length > 1 && f.values.some((v) => v.as === 'chip' && v.text.length > 24));
 	const hasDetails = $derived(!!record || rows.length > 0 || !!detailsBody || (!!anat && ((!!shown.line && !lineRepeats) || !!shown.body)));
@@ -305,7 +304,7 @@
 					</div>
 					{#if hasDetails}
 						<div class="bn-panel" id={panelId} hidden={!detailsOpen} data-banner-panel>
-							{#if record}<BannerRecord {record} variant={recordVariant} named={facts.flatMap((f) => f.values.map((v) => (v.as === 'chip' || v.as === 'text' ? v.text : '')))} phoneHidden={facts.filter(phoneOff).flatMap((f) => f.values.map((v) => (v.as === 'chip' || v.as === 'text' ? v.text : '')))} />{:else}
+							{#if record}<BannerRecord {record} />{:else}
 							{#if rows.length > 0}
 								<ul class="bn-rows t-body" class:bn-rows--tag={hasTag}>
 									{#each rows as r (r.key)}
@@ -831,7 +830,7 @@
 		.bn--v2 .bn-details::after {
 			content: '';
 			position: absolute;
-			inset: -14px -8px;
+			inset: -16px -8px; /* 16 + 32 = 48 ≥ 44 at any zoom rounding (AD r7 measured 43 at -14) */
 		}
 		/* phone: two rows at most: [title … Details] then the tokens (Details never wraps to a third row behind long tokens) */
 		.bn--v2 .bn-det-ph {
