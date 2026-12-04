@@ -1,8 +1,142 @@
 <svelte:options runes={true} />
+
 <script lang="ts">
-	/** STUB: /rollouts ?opt=r6 (builder replaces this file; spec in .work/rollouts-improve/WHY.md §8) */
+	/**
+	 * /ROLLOUTS ALTERNATIVE r6 "Search + preview" (?opt=r6; WHY.md §7.7), Linear's peek / Vercel's deployment drawer.
+	 * ROLE: find one rollout fast in a compact list and read its film pipeline without leaving the page.
+	 * Who: the on-call and the developer who knows the name (or the env, or "mine") and wants the state and the change at once.
+	 *   QueryBar (the shared searchbar)  ·  saved views: All · Needs you · Mine · Prod · Held, each a count
+	 *   >= 1280  data-layout="aside-fluid" 3fr | 2fr: the finder list Card (rows 40: mark . name . env tag + region . age; ↑/↓ moves, Enter opens,
+	 *            ?sel= keeps the selection on reload) | the Preview Card for the selected rollout, sticky.
+	 *   < 1280   no preview: the list alone, a row tap opens the rollout (preview = navigation).
+	 * NEW BY DESIGN: R6Row (a finder row: no existing row is one line of mark, name, tag, age) and R6Preview (no existing card shows one rollout
+	 * beside a list). Reuses Card, QueryBar (RolloutFilters), StatusMark/FilmMark, Chip env tag, StopTrack, AppGlyph, nav-link, .btn.
+	 * Scale: the list shows 50 then "Show N more" in place; the preview is one object of constant size.
+	 */
+	import { ListOutline } from 'flowbite-svelte-icons';
+	import Card from '$lib/components/Card.svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { now } from '$lib/stores/time';
+	import { NOW } from '../data';
+	import { rolloutsList } from '../rollouts-page';
+	import RolloutFilters from '../rollouts/RolloutFilters.svelte';
+	import { parseFilter, filterParams, EMPTY_QUERY } from '../rollouts-filter';
+	import { queryString, type FilterQuery } from '$lib/components/filter/filter-model';
+	import R6Row from './R6Row.svelte';
+	import R6Preview from './R6Preview.svelte';
+	import { r6Page, selectedKey, moveSel, previewTrack, viewQuery, type ViewId } from './r6-model';
 	import type { PageProps } from '../pages';
+
 	let { state: hs }: PageProps = $props();
-	void hs;
+	const nowMs = $derived((void $now, NOW.getTime()));
+	const P = $derived(rolloutsList(hs));
+
+	/* the filter, the saved view and the selection live in the URL (?q=&state=&env=&ns=&view=&sel=); same echo rule as Rollouts.svelte */
+	let f = $state<FilterQuery>(parseFilter(page.url.searchParams));
+	let written = page.url.search;
+	const view = $derived(page.url.searchParams.get('view'));
+	const sel = $derived(page.url.searchParams.get('sel'));
+	function write(nextF: FilterQuery, nextView: string | null, nextSel: string | null) {
+		f = nextF;
+		const p = filterParams(page.url.searchParams, nextF);
+		if (nextView) p.set('view', nextView); else p.delete('view');
+		if (nextSel) p.set('sel', nextSel); else p.delete('sel');
+		written = queryString(p);
+		void goto(`${page.url.pathname}${written}${page.url.hash}`, { replaceState: true, keepFocus: true, noScroll: true });
+	}
+	$effect(() => {
+		const cur = page.url.search;
+		if (cur === written) return;
+		written = cur;
+		f = parseFilter(page.url.searchParams);
+	});
+
+	let showAll = $state(false);
+	const M = $derived(r6Page(hs, nowMs, f, view, 'state', showAll));
+	const key = $derived(selectedKey(M.rows, sel));
+	const cur = $derived(M.rows.find((r) => r.key === key) ?? null);
+	const track = $derived(cur ? previewTrack(hs, cur) : null);
+	const filtered = $derived(M.matched !== M.D.total);
+
+	/* the split is >= 1280: only there does a click select (below, the link is followed) and ↑/↓ move */
+	let split = $state(false);
+	$effect(() => {
+		const mq = matchMedia('(min-width: 1280px)');
+		const on = () => (split = mq.matches);
+		on();
+		mq.addEventListener('change', on);
+		return () => mq.removeEventListener('change', on);
+	});
+	const select = (k: string | null) => write(f, view, k);
+	function onkey(e: KeyboardEvent) {
+		if (!split || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+		const t = e.target as HTMLElement | null;
+		if (t && (t.closest('input, textarea, select, [contenteditable]') || (t.closest('a, button') && !t.closest('[data-r6-list]')))) return;
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			const k = moveSel(M.rows, key, e.key === 'ArrowDown' ? 1 : -1);
+			if (!k) return;
+			e.preventDefault();
+			select(k);
+			requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-r6-row][data-key="${CSS.escape(k)}"] a`)?.focus({ preventScroll: false }));
+		} else if (e.key === 'Enter' && cur && (t === document.body || t?.closest('[data-r6-list]'))) {
+			e.preventDefault();
+			void goto(cur!.href);
+		}
+	}
+	const pick = (id: ViewId) => { const q = viewQuery(id); write(q.f, q.view, null); showAll = false; };
 </script>
-<div class="w-full px-4 py-6 sm:px-6"><h1 class="sr-only">Rollouts</h1></div>
+
+<svelte:window onkeydown={onkey} />
+
+<div class="w-full px-4 py-6 sm:px-6" data-rollouts-page data-page="rollouts-r6">
+	<h1 class="sr-only">Rollouts</h1>
+	{#if M.D.empty}
+		<div class="empty" data-list-empty><ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" /><p class="t-ui text-fg">No rollouts yet</p><p class="t-meta text-fg-subtle">Rollouts appear here as soon as one is deployed.</p></div>
+	{:else}
+		<div class="mb-4"><RolloutFilters {P} filter={f} onchange={(n) => write(n, view === 'needs' || view === 'mine' ? view : null, null)} /></div>
+		<div class="vw" role="tablist" aria-label="Saved views" data-r6-views>
+			{#each M.views as v (v.id)}
+				<button type="button" role="tab" class="vt" aria-selected={v.active} data-view={v.id} onclick={() => pick(v.id)}>{v.label}<span class="vn">{v.count}</span></button>
+			{/each}
+		</div>
+		<div class="sp" data-layout="aside-fluid" data-layout-reason="Finder list beside the preview of the selected rollout: different content, one object">
+			<section class="min-w-0" data-rollout-list data-r6-list>
+				{#if M.rows.length}
+					<Card icon={ListOutline} title="Rollouts" padded={false}>
+						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${M.matched} of ${M.D.total}` : M.D.total}</span>{/snippet}
+						<ul class="rows" data-row-grid>{#each M.rows as it (it.key)}<R6Row item={it} selected={split && it.key === key} {split} onselect={select} />{/each}</ul>
+						{#if M.more}<div class="more"><button type="button" class="nav-link t-meta" data-r6-more onclick={() => (showAll = true)}>Show {M.more} more</button></div>{/if}
+					</Card>
+				{:else}
+					<div class="empty" data-list-empty data-filter-empty>
+						<ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
+						<p class="t-ui text-fg">No rollouts match</p>
+						<button type="button" class="btn btn-secondary btn-sm mt-3" onclick={() => write(EMPTY_QUERY, null, null)}>Clear filters</button>
+					</div>
+				{/if}
+			</section>
+			{#if cur && track}<aside class="pvw" aria-label="Preview" data-r6-aside><R6Preview item={cur} {track} /></aside>{/if}
+		</div>
+	{/if}
+</div>
+
+<style>
+	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
+	.empty p { margin: 0; }
+	.rows { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+	.more { padding: 8px 16px 12px; border-top: 1px solid var(--k-line-subtle); }
+	.vw { display: flex; align-items: center; gap: 4px; margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+	.vt { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; border: 0; background: transparent; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); white-space: nowrap; cursor: pointer; }
+	.vt:hover { background: var(--k-hover); }
+	.vt[aria-selected='true'] { background: var(--k-hover); color: var(--k-fg); }
+	.vt:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+	.vn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
+	.sp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+	.pvw { display: none; }
+	@media (min-width: 1280px) {
+		.sp { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+		.pvw { display: block; position: sticky; top: 16px; min-width: 0; }
+	}
+	@media (max-width: 639.98px) { .vt { height: 44px; } }
+</style>
