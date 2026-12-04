@@ -229,7 +229,7 @@
 	const deployingN = $derived(places.filter((p) => p.kind === 'running' && p.row?.state === 'deploying').length);
 	const checkRow = $derived(better && checks?.text ? { text: checks.text, state: checkRowOf(checks.text) } : null);
 	/* ?side=a|b: the drawn Summary reads the SAME stages (dots) and the SAME instants (howFacts) the old rows printed */
-	const side = $derived(better && where ? sideOpt : null);
+	const side = $derived(better && where ? (sideOpt ?? 'c') : null); /* Luka 22:36 on side=c: "looks good": the ?opt=better side column; ?side=a|b stay reachable */
 	/* ?side=c reads the same instants (sTiming) without drawing them */
 	/* side=c r2 (AD side-c-r1 SC1, truth): prod is "reached" only when every prod place runs it and none fails; a failure says failed; some apps
 	   or regions there says how many, in words; otherwise not yet / rolled back / won't reach prod */
