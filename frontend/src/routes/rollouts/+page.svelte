@@ -10,6 +10,10 @@
 	import RolloutsR1 from '$lib/components/new/rollouts-alt/RolloutsR1.svelte';
 	import RolloutsR2 from '$lib/components/new/rollouts-alt/RolloutsR2.svelte';
 	import RolloutsR3 from '$lib/components/new/rollouts-alt/RolloutsR3.svelte';
+	/* rollouts-alt-2 (Luka 2026-12-04 12:21, "focus on rollout name / environment ... the searchbar"): ?opt=r4 directory, ?opt=r5 views, ?opt=r6 search + preview */
+	import RolloutsR4 from '$lib/components/new/rollouts-alt/RolloutsR4.svelte';
+	import RolloutsR5 from '$lib/components/new/rollouts-alt/RolloutsR5.svelte';
+	import RolloutsR6 from '$lib/components/new/rollouts-alt/RolloutsR6.svelte';
 	import FleetGate from '$lib/components/new/FleetGate.svelte';
 	const state = $derived(scenarioOf(page.url));
 	const opt = $derived(page.url.searchParams.get('opt'));
@@ -17,4 +21,4 @@
 </script>
 
 <svelte:head><title>{pageTitle('Rollouts')}</title></svelte:head>
-<FleetGate>{#if before}<RolloutsBefore {state} />{:else if opt === 'r1'}<RolloutsR1 {state} />{:else if opt === 'r2'}<RolloutsR2 {state} />{:else if opt === 'r3'}<RolloutsR3 {state} />{:else}<Rollouts {state} />{/if}</FleetGate>
+<FleetGate>{#if before}<RolloutsBefore {state} />{:else if opt === 'r1'}<RolloutsR1 {state} />{:else if opt === 'r2'}<RolloutsR2 {state} />{:else if opt === 'r3'}<RolloutsR3 {state} />{:else if opt === 'r4'}<RolloutsR4 {state} />{:else if opt === 'r5'}<RolloutsR5 {state} />{:else if opt === 'r6'}<RolloutsR6 {state} />{:else}<Rollouts {state} />{/if}</FleetGate>

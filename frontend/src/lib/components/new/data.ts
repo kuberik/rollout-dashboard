@@ -127,6 +127,8 @@ export const legacyPolicyAt = (href: string): string | null => {
 /** an app none of whose rollouts has releases (by rollout name): its changes cannot be promoted */
 export const noReleasesApp = (app: string): NoReleases | undefined => { const rs = raws().filter((r) => r.metadata.name === app); const ns = rs.map((r) => noReleasesOf(r as unknown as Rollout)); return rs.length > 0 && ns.every(Boolean) ? ns[0]! : undefined; };
 const rawOf = (href: string) => { approvalRev(); return hrefParts(href) ? findRolloutByPath(raws(), href) : null; };
+/** rollouts-alt r4-r6 (2026-12-04): the raw Rollout behind a row (its status.history feeds the 7-day deploy sparkline) */
+export const rawAt = (href: string) => rawOf(href);
 
 /** Why Roll back is refused on the rollout behind `href` (a rollout path, a query allowed): another controller owns its wanted version. The ONE reason every Roll back entry point (cards, banners, tiles, the palette) disables with; null when the dashboard may pin. */
 export const rollbackOwnedReason = (href: string | null | undefined): string | null => {
