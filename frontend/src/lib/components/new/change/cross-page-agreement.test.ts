@@ -129,10 +129,45 @@ describe('the change page agrees with the app page', () => {
 		const fj = journeyOf(chg('failed'), 'incident');
 		expect(fj[1].time).toBeTruthy();
 	});
-	it('journey facts: no Production fact where the banner names the state (Failing, Held, Rolled back)', () => {
+	it('journey facts: no Production STATE word where the banner names the state (Failing, Held, Rolled back); r5: only the partial pair may stand', () => {
 		for (const k of ['failed', 'held2', 'stress', 'rolledback']) {
 			const prod = journeyOf(chg(k), 'incident').find((m) => m.key === 'prod')!;
-			expect(prod.fact, k).toBeNull();
+			if (prod.fact !== null) expect(prod.fact, k).toMatch(/^\d+ of \d+$/);
+		}
+	});
+	/* r5 (R4B-1, binding): a prod pill's number is the prod regions that CARRY this change, the app page's own count of the tier
+	   (prod places on a build of the change, a failing one included); never the failing count (failing is the mark). */
+	it('stress: each prod pill counts the regions carrying the change, as /apps counts them (raven 2 of 3, lumen 3 of 3)', () => {
+		const c = chg('stress');
+		const w = whereOf(c, 'incident');
+		const seen: Record<string, string> = {};
+		for (const a of w.apps) {
+			const pill = a.pills.find((p) => p.tier === 'prod')!;
+			const st = stagesOf({ kind: 'app', app: a.app, release: resolveRelease(a.app, 'incident') }, 'incident');
+			const prodPl = st.lanes.flatMap((l) => l.cells.flatMap((x) => x?.places ?? [])).filter((p) => p.tier === 'prod');
+			const carrying = prodPl.filter((p) => p.state === 'deployed' || p.state === 'failed' || p.state === 'checking' || p.state === 'deploying').length;
+			expect(pill.countText, a.app).toBe(`${carrying} of ${prodPl.length}`);
+			seen[a.app.replace(/^fleet-sdk-/, '')] = pill.countText!;
+		}
+		expect(seen['raven-edge']).toBe('2 of 3');
+		expect(seen['lumen-relay']).toBe('3 of 3');
+	});
+	/* r5 (R4A-4, binding): Production shows partial progress whenever some app runs the change in prod, with the first arrival's age */
+	it("multi: Journey's Production says the Where rollup's partial pair (\"2 of 4\") with an age, not a bare not-reached step", () => {
+		const c = chg('multi');
+		const w = whereOf(c, 'incident');
+		const prod = journeyOf(c, 'incident').find((s) => s.key === 'prod')!;
+		expect(w.prodApps.n).toBeGreaterThan(0);
+		expect(w.prodApps.n).toBeLessThan(w.prodApps.of);
+		expect(w.rollup).toBe(`${w.prodApps.n} of ${w.prodApps.of} apps in prod`);
+		expect(prod.fact?.split(' · ')[0]).toBe(`${w.prodApps.n} of ${w.prodApps.of}`);
+		expect(prod.time).toBeTruthy();
+		expect(prod.mark).not.toBe('done');
+	});
+	it('landed and held: a change every prod place runs (or none does) prints no partial pair', () => {
+		for (const k of ['landed', 'held']) {
+			const prod = journeyOf(chg(k), 'incident').find((s) => s.key === 'prod')!;
+			expect(prod.fact ?? '', k).not.toMatch(/^\d+ of \d+/);
 		}
 	});
 });

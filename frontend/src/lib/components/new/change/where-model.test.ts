@@ -147,7 +147,8 @@ describe('journey', () => {
 					for (const p of prodPills) expect(p.state, `${sc} ${c.refLabel}`).toBe('rest');
 				}
 				if (prodPills.some((p) => p.state === 'failed')) expect(prod.mark).toBe('failed');
-				if (prod.fact) expect(prod.fact).not.toMatch(/\d/);
+				/* r5: the fact is the partial pair ("2 of 4", R4A-4) and/or ONE state word */
+				if (prod.fact) expect(prod.fact.replace(/^\d+ of \d+( · )?/, '')).not.toMatch(/\d/);
 			}
 	});
 });

@@ -55,7 +55,7 @@
 	import { whereWords } from './where-words';
 	import { tierRank } from '$lib/view-models/sites-waves';
 	import { changeCommits } from '../data';
-	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, type Place } from './detail-model';
+	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, statOf, type Place } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false }: { change: TChange; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean } = $props();
 	const lean = $derived(leanOpt);
@@ -144,7 +144,18 @@
 	/* r4: the header carries ONE mono id (the build every app runs, else the merge commit's hash), so a hash is never printed twice; the Change card is not drawn on this page */
 	const whyId = $derived(why ? (where?.sharedBuild ?? mergeSha) : null);
 	/* r4: the age the banner above already prints (the failed headline's, or the rollback's); a Where row with the same age does not repeat it */
-	const bannerAge = $derived(!why ? '' : st.kind === 'failed' && lead ? ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) : st.kind === 'waiting' || st.kind === 'held' ? '' : rolledBackRows.length ? rollbackOf(rolledBackRows[0].href ?? '').age : '');
+	/* r5: a hold's banner carries its age like the failed one ("Held by payments-svc in staging · 1h"): the held row's own clock (waitClock of THIS change's build), so the row prints neither word nor age */
+	const heldAge = $derived(!why || !where || (st.kind !== 'waiting' && st.kind !== 'held') ? '' : (where.all.find((a) => a.state === 'held' || a.state === 'approval')?.age ?? ''));
+	const bannerAge = $derived(!why ? '' : st.kind === 'failed' && lead ? ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) : st.kind === 'waiting' || st.kind === 'held' ? heldAge : rolledBackRows.length ? rollbackOf(rolledBackRows[0].href ?? '').age : '');
+	const heldBannerTitle = $derived(`${st.kind === 'held' ? whyHeldTitle : whyTitle}${heldAge ? `\u00a0·\u00a0${heldAge}` : ''}`);
+	/* r5 (R4-W, binding): the headline of the banner the page draws; a Where row whose state word it already says drops the word */
+	const whyBannerTitle = $derived(!why ? '' : st.kind === 'failed' && check ? (failTitle ?? '') : (st.kind === 'waiting' || st.kind === 'held') && lead ? heldBannerTitle : rolledBackRows.length ? (rollbackOf(rolledBackRows[0].href ?? '').auto ? 'Rolled back automatically' : 'Rolled back') : '');
+	/* r5 (R4B-5, binding): the ages the page already prints (the banner's, the shown Where rows'): Journey does not repeat one on First deploy / Production */
+	const shownAges = $derived(!why || !where ? [] : [bannerAge, ...where.apps.map((a) => (a.age !== bannerAge ? a.age : ''))].filter(Boolean));
+	/* r5 (R4A-6, binding): the header's +/- is the PR's own diffstat (GitHub's pulls/{n}), else the lead deploy's range */
+	const whyStat = $derived(!why ? null : (statOf(c, scenario) ?? (head.stat?.add != null ? { add: head.stat.add, del: head.stat.del ?? 0, files: head.stat.files } : null)));
+	/* r5 (R4B-3, binding): the title never breaks inside a hyphenated name (platform-telemetry): a non-breaking hyphen, and text-wrap: pretty */
+	const whyTitleText = $derived(why ? c.title.replace(/(\w)-(?=\w)/g, '$1\u2011') : c.title);
 	const showHold = $derived(holds.some((h) => h.rows.length > 1 || h.rows[0]?.href !== lead?.href));
 	/* the one order of a failed place's actions (view-models/failure-actions.ts): Retry leads for a recovered failure, so it is the phone row's one visible action, not an entry behind "⋯" */
 	const failActs = $derived(failureActs<Act>(!!lead?.row?.failure?.recovered, {
@@ -161,7 +172,7 @@
 {/snippet}
 
 <div class="w-full px-4 py-6 sm:px-6" data-why-page={why ? '' : undefined} data-change-detail data-truth-kind="change-detail" data-truth-state={st.kind} data-truth-ref={c.refLabel} data-truth-author={c.author ?? ''} {...changeTruth(c, scenario)}>
-	<PageHeader title={c.title}>
+	<PageHeader title={whyTitleText}>
 		{#snippet titleAfter()}
 			{#if why}{#if whyChip}<Chip role={whyChip.role as never} label={whyChip.word} class="shrink-0 self-center" />{/if}
 			{:else}
@@ -176,9 +187,9 @@
 			<div class="flex min-w-0 flex-col gap-1" data-meta-block>
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
 					{#if !why}<span class="whitespace-nowrap" data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/if}
-					{#if mine}<span data-people>yours</span>{:else if byWho}<span class="inline-flex min-w-0 items-center gap-2" data-people><Avatar name={byWho} src={avatarSrc(byWho)} size={24} /><span class="min-w-0 truncate">{byWho}{#if mergedBy && !why}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
-					{#if !why && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{:else if why && whyId}<span class="t-code whitespace-nowrap text-fg" data-head-build>{whyId}</span>{/if}
-						{#if why && head.stat?.add != null}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-diff-stat>+{head.stat.add} −{head.stat.del}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
+					{#if mine}<span class={why ? 'text-fg-muted' : ''} data-people>yours</span>{:else if byWho}<span class="inline-flex min-w-0 items-center gap-2 {why ? 'text-fg-muted' : ''}" data-people><Avatar name={byWho} src={avatarSrc(byWho)} size={24} /><span class="min-w-0 truncate">{byWho}{#if mergedBy && !why}<span class="text-fg-subtle max-sm:hidden" data-merged-by>{' '}(merged by {c.author})</span>{/if}</span></span>{/if}
+					{#if !why && head.build && head.build !== ref}<span class="t-code whitespace-nowrap text-fg" data-head-build>{head.build}</span>{:else if why && whyId}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-head-build>{whyId}</span>{/if}
+						{#if why && whyStat}<span class="t-code-sm whitespace-nowrap text-fg-subtle" data-diff-stat>+{whyStat.add} −{whyStat.del}</span>{/if}<!-- changes-r6: the diffstat is the Change card's again (one fact, once) -->
 				</div></div>
 				<span class="flex flex-wrap items-center gap-x-4 lg:hidden" data-header-links>
 					{#if ext}<a href={ext} target="_blank" rel="noopener noreferrer" class="nav-link inline-flex min-h-11 items-center max-sm:-my-1" data-link="pr-phone"><GithubSolid class="mr-1.5 h-4 w-4" aria-hidden="true" />{c.prHref ? 'Open PR' : 'Open commit'}<span aria-hidden="true" class="ml-1">↗</span></a>{/if}
@@ -202,7 +213,7 @@
 				secondary={failApps > 1 ? [] : failActs.secondary.filter((a) => !(dropOpen && a.key === 'open-rollout')).map((a) => (a.key === 'rollback' && back && !a.disabled ? { ...a, title: `Roll back to ${back}` } : a))} />
 		{:else if (st.kind === 'waiting' || st.kind === 'held') && lead}
 			<!-- the tab's held banner: the held hue with the pause disc; ONE button, and it says what it does: it navigates (CF1) -->
-			<StatementBanner severity="held" title={why ? (st.kind === 'held' ? whyHeldTitle : whyTitle) : st.title} message={why ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
+			<StatementBanner severity="held" title={why ? heldBannerTitle : st.title} message={why ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
 				primary={approve ? (approveAct(lead.row ? approvalTarget(lead.row, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(approve), icon: CheckOutline, key: 'approve' }) : undefined}
 				secondary={dropOpen ? [] : [{ label: 'Open rollout', href: lead.href, ...(approve ? { quiet: true } : {}), key: 'open-rollout' }]} />
 		{:else if why && rolledBackRows.length}
@@ -229,8 +240,8 @@
 	<!-- change-page-why r4: Where it runs (the focal card), then Journey: stacked below a 1080px body, side by side 3fr | 2fr from it (the change's commits are the header's id + diffstat; the Holding card is not drawn: the banner names the hold once) -->
 	<div class="cd-body mt-4" data-why>
 		<div class="cd-sections" data-layout="sections">
-			<ChangeWhere {where} {bannerAge} class="cd-where" />
-			<ChangeJourney steps={journey} class="cd-journey" />
+			<ChangeWhere {where} {bannerAge} bannerTitle={whyBannerTitle} class="cd-where" />
+			<ChangeJourney steps={journey} hide={shownAges} class="cd-journey" />
 		</div>
 	</div>
 	{:else}
@@ -265,8 +276,9 @@
 	.cd-split { display: flex; flex-direction: column; gap: 16px; }
 	.cd-sections { display: flex; flex-direction: column; gap: 16px; }
 	/* change-page-why r4: Where | Journey are side by side from a 1080px body (the 1440 viewport; the strip is compact, so a full-width row was mostly gap), 3fr | 2fr, fluid */
-	@container cdbody (min-width: 1080px) { .cd-sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+	/* r5 (R4A-2, binding): Where first and full width below a 1600px body; side by side 3fr | 2fr only from 1600 */
+	@container cdbody (min-width: 1600px) { .cd-sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
 	/* r4: a title fills its line before it wraps (the shared .t-title balances, which leaves space on every line of a phone's two-line title) */
-	:global([data-why-page] h1) { text-wrap: wrap; }
+	:global([data-why-page] h1) { text-wrap: pretty; }
 	@container cdbody (min-width: 1080px) { .cd-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
 </style>

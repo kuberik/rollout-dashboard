@@ -6,8 +6,8 @@
 	 * ROLE: where ONE service's places are for ONE change, by tier: the film's environment strip (`dev ● —— staging ● —— prod ●●●`), the
 	 * track of a "Where it runs" row.
 	 * WHY NOT StopTrack: it draws one change's ONE position (one mark per tier, a state word at the place it reached). A service has several
-	 * PLACES per tier (five prod regions), each with its own state, so a pill holds the tier name, ONE FilmMark (the worst place's) and one count
-	 * ("" for one place, "3" when several share the state, "1 of 3" when mixed). It never prints the state word or its age: the row's state column does.
+	 * PLACES per tier (five prod regions), each with its own state, so a pill holds the tier name, ONE FilmMark (the worst place's) and one count:
+	 * r5 (R4B-1, binding) the places of the tier that CARRY this change ("prod · 3 of 3", "prod · 2 of 3"), never the failing count; failing is the mark. It never prints the state word or its age: the row's state column does.
 	 * r4 COLUMNS: from a 640px container the track is `display: contents` and every pill / connector sits in the list's shared tier column
 	 * (`--col`, set from the union of the shown rows' tiers), so a tier starts at one x on every row; the connector is the film's FIXED 40px column.
 	 * A passed tier of a > 3-app row is a bare 8px dot (FilmMark has no 8px size; this is its done dot at 8, same --k-success-solid); a tier not
@@ -52,14 +52,18 @@
 	.sv { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 8px; min-width: 0; width: 100%; }
 	.sv-stop { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 12px; border-radius: 6px; background: var(--k-subtle); border: 1px solid transparent; white-space: nowrap; color: var(--k-fg); text-decoration: none; flex: none; justify-self: start; }
 	a.sv-stop:hover { border-color: var(--k-line-strong); }
-	.sv-stop::before { content: ''; position: absolute; inset: -8px 0; }
-	.sv-tier { color: var(--k-fg); }
+	/* the phone's 44px slop (hit-32 style: an invisible ::before, the pill stays 28 and its drawing is unchanged) */
+	.sv-stop::before { content: ''; position: absolute; inset: -8px min(0px, calc((100% - 44px) / 2)); }
+	/* r5 (R4A-7): a passed tier is ONE quiet filled look (subtle ground, muted tier word); the stopping tier is the raised one (StopTrack's
+	   `--here`: the surface, a strong edge and the 1px lift), so the emphasis is the same in both themes */
+	.sv-tier { color: var(--k-fg-muted); }
 	.sv-build { color: var(--k-fg-muted); }
 	.sv-n { color: var(--k-fg-muted); font-variant-numeric: tabular-nums; }
 	/* a passed tier of a > 3-app row: a bare 8px dot on the line; its hit area is the 44px slop */
 	.sv-bare { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 28px; flex: none; justify-self: start; }
-	.sv-bare::before { content: ''; position: absolute; inset: -8px -4px; }
-	.sv-stop--stop { background: var(--k-raised); border-color: var(--k-line-strong); }
+	.sv-bare::before { content: ''; position: absolute; inset: -8px -14px; }
+	.sv-stop--stop { background: var(--k-surface); border-color: var(--k-line-strong); box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent); }
+	.sv-stop--stop .sv-tier { color: var(--k-fg); }
 	.sv-stop--next { background: transparent; border-color: var(--k-line); border-style: dashed; padding: 0 12px; }
 	.sv-stop--next .sv-tier { color: var(--k-fg-subtle); }
 	.sv-cell { display: contents; }
