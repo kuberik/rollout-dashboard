@@ -207,6 +207,9 @@
 	/* the four columns of ROW-SPEC-r6 (>= 640); the 0-wide edge tracks + the 16 gap = the card's 16 inset */
 	@media (min-width: 640px) { .rows { grid-template-columns: 0 minmax(9rem, 1.2fr) minmax(8rem, 1fr) 6rem 2.5rem 0; column-gap: 16px; } }
 	/* the spec's tracks (15rem / 12rem) once the list is wide enough for them; the 1024-1279 split gives the list ~470-600 */
+	/* 1024-1279: the preview takes 2fr, so the list (~470 at 1100) drops column C (the wave dots; the preview strip draws the places) and its
+	   tracks shrink to fit: nothing overflows the card or pushes the age out (1100 check, 2026-12-04) */
+	@media (min-width: 1024px) and (max-width: 1279.98px) { .rows { grid-template-columns: 0 minmax(0, 1.3fr) minmax(0, 1fr) 0 2.5rem 0; } }
 	@media (min-width: 1280px) { .rows { grid-template-columns: 0 minmax(15rem, 1.2fr) minmax(12rem, 1fr) 6rem 2.5rem 0; } }
 	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
 	.qbw :global(.qb) { max-width: none; }

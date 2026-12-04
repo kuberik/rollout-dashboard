@@ -74,4 +74,7 @@
 		.ag { grid-column: 5; grid-row: auto; }
 		.mk { margin-left: -4px; }
 	}
+	@media (min-width: 1024px) and (max-width: 1279.98px) {
+		.wh { display: none; }
+	}
 </style>
