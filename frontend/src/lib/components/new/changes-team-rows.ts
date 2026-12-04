@@ -12,7 +12,7 @@ import type { BeadState } from '$lib/view-models/bead';
 
 export const TEAM_ROWS_CAP = 12;
 type In = { state: BeadState; col: string; recovered?: boolean; noReleases?: string; apps: string[]; services?: { app: string; tier: string; state: string; recovered?: boolean }[] };
-export type TeamMark = { tier: string; word: string; mark: WaveMark | null };
+export type TeamMark = { tier: string; word: string; mark: WaveMark | null; /** the site state the env pill's dot draws */ state: MarkSiteState; recovered?: boolean };
 export type TeamRow = { app: string; href: string; worst: number; flying: number; landed: number; marks: TeamMark[]; /** the worst change's state: the row's own status mark */ lead: { state: BeadState; recovered: boolean }; counts: string; stopped: boolean };
 
 const SITE: Record<string, MarkSiteState> = { failed: 'failed', 'approval-yours': 'approval-yours', approval: 'approval', held: 'held', deploying: 'deploying', checking: 'checking', healthy: 'done', landed: 'done' };
@@ -44,9 +44,9 @@ export function teamRows(ps: readonly { state: BeadState; col: string; apps?: st
 			const at = fly.filter((x) => x.col === t);
 			if (at.length) {
 				const worst = at.reduce((a, b) => (beadRank(a.state) <= beadRank(b.state) ? a : b));
-				return { tier: t, word: worst.state, mark: waveMark([{ state: SITE[worst.state] ?? 'done', recovered: worst.recovered }]) };
+				return { tier: t, word: worst.state, state: SITE[worst.state] ?? 'done', recovered: worst.recovered, mark: waveMark([{ state: SITE[worst.state] ?? 'done', recovered: worst.recovered }]) };
 			}
-			return { tier: t, word: rankOf(t) < furthest ? 'passed' : 'not reached', mark: waveMark([{ state: rankOf(t) < furthest ? 'done' : 'notreached' }]) };
+			return { tier: t, word: rankOf(t) < furthest ? 'passed' : 'not reached', state: rankOf(t) < furthest ? 'done' : 'notreached', mark: waveMark([{ state: rankOf(t) < furthest ? 'done' : 'notreached' }]) };
 		});
 		const parts = rollupParts(fly.map((x) => ({ state: x.state, recovered: x.recovered, noReleases: x.noReleases }))).map((x) => x.text);
 		const worst = Math.min(beadRank('none'), ...fly.map((x) => beadRank(x.state)));

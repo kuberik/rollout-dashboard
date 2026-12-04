@@ -68,10 +68,11 @@
 	.ctr-cq { container-type: inline-size; min-width: 0; }
 	.ctr { list-style: none; margin: 0; padding: 4px 0; }
 	/* [16 mark] [20 glyph] [name] [strip, fixed] [counts, fixed right track]: every column at one x down the list */
-	.ctr-row { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) max-content 200px; column-gap: 12px; align-items: center; min-height: 48px; padding: 4px 16px; }
+	.ctr-row { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) 400px 200px; column-gap: 12px; align-items: center; min-height: 48px; padding: 4px 16px; }
 	.ctr-row:hover { background: var(--k-hover); }
 	.ctr-name { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); text-decoration: none; overflow-wrap: anywhere; min-width: 0; }
-	.ctr-strip { display: inline-flex; }
+	/* EnvRow is an inline-size container: the strip needs a definite width (a max-content track collapses it) */
+	.ctr-strip { display: block; min-width: 0; }
 	.ctr-counts { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.ctr-fold { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--k-line); }
 	.ctr-fold :global(.btn:focus-visible) { outline: 2px solid var(--focus-ring-color, var(--k-active)); outline-offset: 2px; }
