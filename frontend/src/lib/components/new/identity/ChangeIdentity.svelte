@@ -18,7 +18,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
-	import { avatarSrc, personName } from '$lib/components/new/data';
+	import { avatarSrc, isViewer, personName } from '$lib/components/new/data';
 	import type { ChangeRef } from './identity';
 	let {
 		title = null,
@@ -51,17 +51,18 @@
 		tail?: Snippet;
 		class?: string;
 	} = $props();
-	const who = $derived(author ? (personName(author) ?? author) : null);
+	/* a person is spelled by name; the viewer is "you" (as History and the change card say it), never a login */
+	const who = $derived(author ? (isViewer(author) ? 'you' : (personName(author) ?? author)) : null);
 </script>
 
 {#snippet meta()}
-	<span class="cid-meta" data-change-meta>
+	<span class="cid-mw"><span class="cid-meta" data-change-meta>
 		{#if lead}{@render lead()}{/if}
 		{#if app}<span class="cid-item cid-app" data-meta-app>{app}</span>{/if}
 		{#if ref}<span class="cid-item" data-meta-ref={ref.kind}>{#if ref.href}<a href={ref.href} target="_blank" rel="noopener noreferrer" class="cid-ref" class:cid-sha={ref.kind === 'sha'} title={ref.kind === 'pr' ? `Pull request ${ref.label} on GitHub` : `Commit ${ref.label} on GitHub`}>{ref.label}</a>{:else}<span class="cid-ref" class:cid-sha={ref.kind === 'sha'}>{ref.label}</span>{/if}</span>{/if}
 		{#if who && author}<span class="cid-item" data-meta-author={author}><span class="cid-who"><Avatar name={who} src={avatarSrc(author)} size={16} /><span class="cid-who-n">{who}</span></span></span>{/if}
 		{#if tail}{@render tail()}{/if}
-	</span>
+	</span></span>
 {/snippet}
 
 <span class="cid cid-l-{layout} {className}" data-change-identity>
@@ -79,12 +80,23 @@
 	.cid-l-inline .cid-title { flex: 0 1 auto; }
 	.cid-strong { font-weight: 600; }
 	.cid-meta { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); white-space: nowrap; }
-	.cid-l-inline .cid-meta { flex: none; }
+	.cid-l-inline .cid-meta, .cid-l-inline .cid-mw { flex: none; }
 	/* the change page's header meta wraps rather than lose the author */
-	.cid-l-meta .cid-meta { flex-wrap: wrap; row-gap: 4px; overflow: visible; white-space: normal; }
+	.cid-mw { display: flex; min-width: 0; }
+	/* the change page's header meta wraps rather than lose the author; on a phone every meta line wraps rather than clip mid-word.
+	   A wrapped line never starts with "·": every item carries its 16px separator in front, the line is pulled 16px left and the
+	   wrapper clips what lands left of its edge (clip-path, so focus rings above/below still show). */
+	.cid-l-meta .cid-mw { clip-path: inset(-8px -8px -8px 0); }
+	.cid-l-meta .cid-meta { flex-wrap: wrap; row-gap: 4px; overflow: visible; white-space: normal; margin-left: -16px; }
+	.cid-l-meta .cid-meta :global(> *)::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--k-fg-disabled); }
+	@media (max-width: 639.98px) {
+		.cid-l-stack .cid-mw { clip-path: inset(-8px -8px -8px 0); }
+		.cid-l-stack .cid-meta { flex-wrap: wrap; row-gap: 2px; overflow: visible; white-space: normal; margin-left: -16px; }
+		.cid-l-stack .cid-meta :global(> *)::before { content: '·'; display: inline-block; width: 16px; margin: 0; text-align: center; color: var(--k-fg-disabled); }
+	}
 	.cid-meta :global(> *) { flex: none; }
 	/* the one separator, a subtle middle dot between items, drawn by CSS so no call site types "·" */
-	.cid-meta :global(> * + *)::before { content: '·'; margin: 0 6px; color: var(--k-fg-disabled); }
+	.cid-meta :global(> * + *)::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--k-fg-disabled); }
 	.cid-item { display: inline-flex; align-items: center; min-width: 0; }
 	.cid-app { color: var(--k-fg-muted); }
 	.cid-ref { position: relative; z-index: 1; color: var(--k-fg-muted); font-variant-numeric: tabular-nums; }
