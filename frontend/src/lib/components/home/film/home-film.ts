@@ -10,6 +10,9 @@
  * (approval / held) has reached its column and the gate sits on the connector AFTER it (the film's Progress draws the held gate between
  * staging and prod, not on a place). Tiers after are `next`.
  */
+import { changesWhy } from '$lib/components/new/changes-why';
+import { isInFlight } from '$lib/components/new/in-flight';
+import { changesLoading } from './loading';
 import { homePage, heldCauseOf, type HomePage, type FleetTrouble, type FleetDeploy } from '$lib/components/new/home-page';
 import { classifyChanges, type PChange } from '$lib/components/new/changes-page';
 import { TIERS } from '$lib/components/new/change-view';
@@ -35,7 +38,7 @@ export type NeedRow = {
 	href: string; rollbackHref: string | null; approve: ApprovalTarget | null; failed: boolean; track: Track;
 };
 export type TrackRow = { key: string; ref: string; title: string; repo: string; app: string; href: string; mark: Mark; recovered: boolean; word: string; age: string; track: Track; where: string };
-export type HomeFilm = { /** Fleet row key -> its build, for the rows whose app is also an ask on a different build (see NeedRow.build) */ fleetBuilds: Record<string, string>; needs: NeedRow[]; tracks: TrackRow[]; fleet: { trouble: FleetTrouble[]; deploys: FleetDeploy[] }; landedToday: HomePage['landedToday']; calm: boolean;
+export type HomeFilm = { /** Fleet row key -> its build, for the rows whose app is also an ask on a different build (see NeedRow.build) */ fleetBuilds: Record<string, string>; needs: NeedRow[]; tracks: TrackRow[]; fleet: { trouble: FleetTrouble[]; deploys: FleetDeploy[] }; landedToday: HomePage['landedToday']; calm: boolean; /** the viewer's GitHub changes are still loading: draw skeletons, no count, no "Nothing" (loading.ts) */ loading: boolean;
 	counts: { needs: number; failing: number; toApprove: number; tracks: number; elsewhereFailing: number; elsewhereHeld: number; elsewhereMoving: number } };
 
 const tierRank = (t: string) => TIERS.indexOf(t as never);
@@ -101,7 +104,9 @@ export function homeFilm(hs: HomeState): HomeFilm {
 	});
 
 	const askKeys = new Set(P.asks.map((a) => a.key));
-	const live = mineP.filter((p) => p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)));
+	/* ONE rule with /changes (new/in-flight.ts, over changes-why's rows): not an ask, not resting at its stop */
+	const flying = new Set(changesWhy(hs).mine.live.filter(isInFlight).map((r) => r.key));
+	const live = mineP.filter((p) => p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)) && flying.has(p.c.key));
 	const tracks: TrackRow[] = live
 		/* what is doing something first (failing, waiting, moving: the product's one severity order), then the newest */
 		.sort((a, b) => beadRank(a.state) - beadRank(b.state) || Date.parse(b.c.mergedAt) - Date.parse(a.c.mergedAt))
@@ -139,7 +144,7 @@ export function homeFilm(hs: HomeState): HomeFilm {
 	}
 	return {
 		fleetBuilds,
-		needs, tracks, fleet: P.fleet, landedToday: P.landedToday, calm: P.calm,
+		needs, tracks, fleet: P.fleet, landedToday: P.landedToday, calm: P.calm, loading: changesLoading(),
 		counts: {
 			needs: needs.length, failing: P.counts.failing, toApprove: P.counts.toApprove, tracks: tracks.length,
 			elsewhereFailing: t.filter((x) => x.mark === 'failed' && !x.recovered).length,
