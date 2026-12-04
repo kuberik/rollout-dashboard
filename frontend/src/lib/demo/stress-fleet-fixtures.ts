@@ -21,6 +21,7 @@
 import { addExtraApps, registeredExtraApps, registerExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { ckAllowedFrom, upstreamPlaces } from './mock-data';
 import { setExtraFixtures, keepFailed } from './extra-fixtures';
+import { anchoredBakeStart } from './anchored-bake';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
 type Obj = Record<string, unknown>;
@@ -84,7 +85,7 @@ function deepHistory(p: (typeof DEEP.places)[number]): Obj[] {
 		const isHead = n === head;
 		const row: Obj = { id: n, version: { tag: r.tag, version: r.version, revision: r.revision, created: ago(createdAgo(n)) }, timestamp: ago(m), deployKind: 'Automatic', triggeredBy: SYSTEM, bakeStatus: isHead ? p.bake : 'Succeeded' };
 		if (!isHead || p.bake === 'Succeeded') Object.assign(row, { bakeStartTime: ago(Math.max(0, m - 2)), bakeEndTime: ago(Math.max(0, m - 8)) });
-		if (isHead && p.bake === 'InProgress') Object.assign(row, { bakeStartTime: ago(2), bakeStatusMessage: 'checking' });
+		if (isHead && p.bake === 'InProgress') Object.assign(row, { bakeStartTime: anchoredBakeStart(p.ns, 5), bakeStatusMessage: 'checking' });
 		if (isHead && p.bake === 'Failed') Object.assign(row, { bakeStartTime: ago(m - 2), bakeEndTime: ago(m - 8), bakeStatusMessage: '2 of 9 resources unhealthy', failedHealthChecks: [{ name: `${DEEP_APP}-kustomization-health-check`, namespace: p.ns, message: '2 of 9 resources unhealthy' }] });
 		rows.push(row);
 	}

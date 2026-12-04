@@ -10,7 +10,7 @@
  */
 import { rollouts, type HomeState } from '$lib/components/new/data';
 import { environmentsPipeline } from '$lib/components/new/env/pipeline';
-import { stagesOf } from '$lib/components/new/stages/stages-model';
+import { stagesOf, type Stages } from '$lib/components/new/stages/stages-model';
 import type { HomeFilm } from '../home-film';
 import { fleetMovingApps } from './fleet-moving';
 
@@ -47,4 +47,24 @@ export function nowMoving(hs: HomeState, F: HomeFilm): NowMoving {
 	const { pick, more } = chooseMoving(apps, rollouts(hs).rows as unknown as Row[], (a) => infoOf(a, hs));
 	const d = F.fleet.deploys.find((x) => !x.failing) ?? F.fleet.deploys[0];
 	return { pick, more, calm: d ? { app: d.app, age: d.age, href: d.href } : null };
+}
+
+/**
+ * Home draws ONLY the env where the release is moving now (the Spotlight above already draws the env strip): the tier of the live place,
+ * else of the first place in flight, else the last tier. Same shape back (columns and lane cells filtered), so Stages is untouched.
+ * `lone` = that env is one place named like the env: the tile says it, so no env tag is drawn over it.
+ */
+export function movingEnvOnly(st: Stages): { stages: Stages; lone: boolean } {
+	const inFlight = (s: string) => s === 'deploying' || s === 'checking' || s === 'paused' || s === 'held' || s === 'approval' || s === 'failed';
+	const at = (f: (p: { live: boolean; state: string }) => boolean) => st.columns.findIndex((_, i) => st.lanes.some((l) => l.cells[i]?.places.some(f)));
+	let ci = at((p) => p.live);
+	if (ci < 0) ci = at((p) => inFlight(p.state));
+	if (ci < 0) ci = st.columns.length - 1;
+	const tier = st.columns[ci]?.tier;
+	const keep = st.columns.map((c, i) => (c.tier === tier ? i : -1)).filter((i) => i >= 0);
+	const columns = keep.map((i) => st.columns[i]);
+	const lanes = st.lanes.map((l) => ({ ...l, cells: keep.map((i) => l.cells[i]) }));
+	const places = lanes.flatMap((l) => l.cells.flatMap((c) => c?.places ?? []));
+	const lone = places.length === 1 && places[0].name === tier;
+	return { stages: { ...st, columns, lanes }, lone };
 }

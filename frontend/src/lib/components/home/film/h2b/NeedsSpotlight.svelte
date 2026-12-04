@@ -23,7 +23,7 @@
 	const rest = $derived(asks.slice(1));
 	const leadWord = $derived(lead ? (lead.failed ? lead.word : stateWord('approval', { compact: true })) : null);
 	/* one state word; a failure in its product phrase, never the raw query */
-	const leadWhy = $derived(lead ? (lead.failed ? lead.failPhrase : lead.why) : null);
+	const leadWhy = $derived(lead ? (lead.failed ? lead.failPhrase : lead.opensAt ? 'Window opens' : lead.why) : null);
 </script>
 
 {#if lead}

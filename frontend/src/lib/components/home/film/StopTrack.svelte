@@ -49,8 +49,10 @@
 	.st-join--gate { width: 28px; height: 1px; }
 	/* a phone draws the hero as a row track: one tier word (the place), the passed stops as bare marks (AD r1: no wrapped strip at 390) */
 	@media (max-width: 639.98px) {
-		.st-stop--wide { padding: 0; height: 16px; background: transparent; border: 0; }
-		.st-stop--wide .st-tier { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+		/* a stop still AHEAD keeps its name (never a nameless ring); only passed stops collapse to bare marks */
+		.st-stop--wide:not(.st-stop--next) { padding: 0; height: 16px; background: transparent; border: 0; }
+		.st--hero .st-stop--wide.st-stop--next { height: 24px; padding: 0 8px; }
+		.st-stop--wide:not(.st-stop--next) .st-tier { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 		/* the place's own chip keeps its room at 390 (its text sat 1px from the border), and the gate's join is long enough that the held badge, the gate mark and the chip do not touch */
 		.st--hero .st-stop:not(.st-stop--wide) { height: 24px; padding: 0 8px 0 8px; }
 		.st--hero .st-join--gate { width: 44px; }

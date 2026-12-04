@@ -20,13 +20,13 @@
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import { schedulesLoading } from '../loading';
 	import Countdown from './Countdown.svelte';
-	import { collectUpNext } from './up-next';
+	import { collectUpNext, upcoming } from './up-next';
 	let { hs, F, cap = 4 }: { hs: HomeState; F: HomeFilm; cap?: number } = $props();
 	/* ONE 1 s tick: a countdown that reaches 0 drops its row, the rollup follows (never "in 0s" or "Now" lingering) */
 	let tick = $state(NOW.getTime());
 	$effect(() => { tick = NOW.getTime(); const id = setInterval(() => { tick = NOW.getTime(); }, 1000); return () => clearInterval(id); });
 	const all = $derived(collectUpNext(hs, F, 1000).rows);
-	const live = $derived(all.filter((e) => e.at - tick > 0));
+	const live = $derived(upcoming(all, tick));
 	const U = $derived({ rows: live.slice(0, cap), more: Math.max(0, live.length - cap) });
 	/** a deploy window's icon: the one the Gates tab draws for a schedule gate (GateRecord gateMark: calendar), neutral ink */
 	const WindowMark = gateMark({ kind: 'schedule', clears: 'clock', pending: false } as never);
@@ -45,10 +45,11 @@
 					<span class="un-glyph">{#if r.kind !== 'window'}<AppGlyph name={r.app} size={20} />{:else}<WindowMark class="h-5 w-5 text-fg-muted" aria-hidden="true" data-window-icon />{/if}</span>
 					<a href={r.href} class="tap-link un-app" title={r.app}>{r.app}</a>
 					<span class="un-env">{#if r.tier}<Chip role="env" theme={envTheme(r.tier)} label={r.tier} wide />{/if}</span>
-					<span class="un-word">{r.word}{#if r.held}{' · '}{r.held} held{/if}</span>
+					<span class="un-word">{r.word}</span>
 					<span class="un-clock"><Countdown at={r.at} dir={r.dir} /></span>
 				</li>
 			{/each}
+			{#if loading && U.rows.length < cap}<li class="un un-ph" aria-hidden="true" data-up-next-loading><span></span><span></span><SkeletonBar width="w-32" height="h-3.5" /></li>{/if}
 		</ul>
 		{#if U.more}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{/if}
 	{:else if loading}
@@ -63,20 +64,26 @@
 	.un-list { display: grid; grid-template-columns: 4px 16px 20px max-content auto minmax(0, 1fr) auto 4px; column-gap: 12px; }
 	.un { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; height: 48px; border-top: 1px solid var(--k-line-subtle); }
 	.un > :global(.fm) { grid-column: 2; }
-	.un-sk { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; }
+	.un-sk { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; }
 	.un:first-child { border-top: 0; }
 	.un:hover { background: var(--k-hover); }
 	.un-app { font-size: 14px; font-weight: 500; color: var(--k-fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.un-env { position: relative; z-index: 1; display: inline-flex; }
 	.un-glyph { display: inline-flex; }
 	.un-word { font-size: 13px; color: var(--k-fg-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.un-clock { text-align: right; }
-	.un-more { display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
+	.un-clock { display: flex; justify-content: flex-end; align-items: center; line-height: 16px; }
+	.un-ph { pointer-events: none; }
+	.un-ph > :nth-child(1) { grid-column: 2; }
+	.un-ph > :nth-child(3) { grid-column: 4 / 7; }
+	.un-more { display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.un-more:hover { color: var(--k-fg); }
 	.un-end { margin: 0; display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	/* a phone: one 48px line, mark, name, env tag, countdown; the event word and the glyph drop (the mark and the tag say it) */
 	@media (max-width: 639.98px) {
+		/* one 48px line: mark, name, event word, countdown; the env chip and the glyph drop (the mark and the word say it) */
 		.un-list { grid-template-columns: 4px 16px minmax(0, 1fr) auto auto 4px; column-gap: 8px; }
-		.un-glyph, .un-word { display: none; }
+		.un-glyph, .un-env { display: none; }
+		.un-word { font-size: 12px; }
+		.un-ph > :nth-child(3) { grid-column: 3 / 6; }
 	}
 </style>

@@ -48,7 +48,9 @@
 		endMs = undefined,
 		selected = null,
 		onBucketClick = undefined,
-		ariaLabel
+		ariaLabel,
+		plotMax = 300,
+		yLabels = true
 	}: {
 		buckets: ActivityBucket[];
 		previous?: DeployBucket[] | null;
@@ -59,13 +61,17 @@
 		selected?: { startMs: number; endMs: number } | null;
 		onBucketClick?: (b: DeployBucket) => void;
 		ariaLabel: string;
+		/** the tallest the plot grows (Home caps it so a second-tier chart never outweighs the Spotlight); /activity keeps 300 */
+		plotMax?: number;
+		/** the gridline value labels; Home drops them (the avg line and the rollup carry the scale); /activity keeps them */
+		yLabels?: boolean;
 	} = $props();
 
 	let width = $state(0);
 	const W = $derived(Math.max(240, width));
-	const PLOT_H = $derived(Math.round(Math.min(300, Math.max(120, W * 0.13))));
+	const PLOT_H = $derived(Math.round(Math.min(plotMax, Math.max(Math.min(120, plotMax), W * 0.13))));
 	const PAD_T = 12;
-	const PAD_L = 30;
+	const PAD_L = $derived(yLabels ? 30 : 4);
 	const PAD_R = 4;
 	const AXIS_H = 24;
 	const plotW = $derived(W - PAD_L - PAD_R);
@@ -109,8 +115,8 @@
 <div class="ac relative" data-layout="canvas" data-activity-chart bind:clientWidth={width}>
 	<svg width={W} height={PAD_T + PLOT_H + AXIS_H} viewBox="0 0 {W} {PAD_T + PLOT_H + AXIS_H}" class="block overflow-visible" role="img" aria-label={ariaLabel}>
 		{#each grid as v (v)}
-			<line class={v === 0 ? 'ac-base' : 'ac-grid'} x1={PAD_L} x2={W - PAD_R} y1={y(v)} y2={y(v)} />
-			{#if v > 0 || grid.length < 3}<text class="ac-axis" x={PAD_L - 6} y={y(v) + 4} text-anchor="end">{v}</text>{/if}
+			{#if yLabels || v === 0}<line class={v === 0 ? 'ac-base' : 'ac-grid'} x1={PAD_L} x2={W - PAD_R} y1={y(v)} y2={y(v)} />{/if}
+			{#if yLabels && (v > 0 || grid.length < 3)}<text class="ac-axis" x={PAD_L - 6} y={y(v) + 4} text-anchor="end">{v}</text>{/if}
 		{/each}
 
 		{#each buckets as b, i (b.startMs)}

@@ -33,7 +33,7 @@
 	import { envTheme } from '../rollout-view';
 	import { filmScale, FILM, siteMarkOf, placeInk, type Stages, type StageState, type StagePlace, type StageColumn, type ReleaseLine, type RailItem } from './stages-model';
 
-	let { stages, release = null, rail = null, class: className = '', title = 'Progress', icon = ChevronDoubleRightOutline, fill = true, height = undefined, picker = true, rollup: rollupOverride = undefined }: { /** ADDITIVE (Home's Now moving; every default keeps the other pages as they were): the card's title and 16px icon; `fill` = the canvas runs to the viewport's bottom (false: its own height, or `height` px at least); `picker` = the release is a menu button (false: plain text); `rollup` replaces the default rollup */ title?: string; icon?: typeof ChevronDoubleRightOutline; fill?: boolean; height?: number; picker?: boolean; rollup?: import('svelte').Snippet; stages: Stages; /** the selected release's line (app scope): only its change page is read, at the foot of the picker */ release?: ReleaseLine | null; /** the releases in flight (app scope, oldest first): the picker's rows */ rail?: RailItem[] | null; class?: string } = $props();
+	let { stages, release = null, rail = null, class: className = '', title = 'Progress', icon = ChevronDoubleRightOutline, fill = true, height = undefined, picker = true, entry = true, envTag = true, compact = false, rollup: rollupOverride = undefined }: { /** ADDITIVE (Home): `entry` = the release's entry stub at the first tile's left edge; `envTag` = the env chip row (false: one same-named place, the tile says it) */ entry?: boolean; envTag?: boolean; /** `compact` = Home's tighter rows and air (rows 76 units, not 100); the Progress tab keeps the film's */ compact?: boolean; /** ADDITIVE (Home's Now moving; every default keeps the other pages as they were): the card's title and 16px icon; `fill` = the canvas runs to the viewport's bottom (false: its own height, or `height` px at least); `picker` = the release is a menu button (false: plain text); `rollup` replaces the default rollup */ title?: string; icon?: typeof ChevronDoubleRightOutline; fill?: boolean; height?: number; picker?: boolean; rollup?: import('svelte').Snippet; stages: Stages; /** the selected release's line (app scope): only its change page is read, at the foot of the picker */ release?: ReleaseLine | null; /** the releases in flight (app scope, oldest first): the picker's rows */ rail?: RailItem[] | null; class?: string } = $props();
 
 	/* THE PICKER: the rollup's release is a button when there is another release to pick */
 	const inRail = $derived(!!rail?.some((it) => it.build === stages.release));
@@ -170,7 +170,7 @@
 	{@const cell = cells[ci]}
 	{#if cell}
 		<div class="stg-tile {hasPrev(cells, ci) ? (horizontal ? 'stg-link' : multiApp ? '' : 'stg-vlink') : ''} {okIn(cells, ci) ? 'stg-ok-in' : ''} {cell.places.some((p) => p.live) ? 'is-live' : ''} {cell.places.every((p) => p.state === 'notreached') ? 'stg-quiet' : ''} min-w-0" style="--g: {px(gapBefore(ci))}" data-stage-tile="{stages.lanes[li].app}|{colKey(ci)}" style:grid-column={horizontal ? track(ci) : undefined} style:grid-row={horizontal ? laneRow(li) : undefined}>
-			{#if horizontal && ci === cells.findIndex(Boolean)}<span class="stg-entry" aria-hidden="true"></span>{/if}
+			{#if entry && horizontal && ci === cells.findIndex(Boolean)}<span class="stg-entry" aria-hidden="true"></span>{/if}
 			{#if horizontal && gateAt(cells, ci)}{@render gate(colKey(ci))}{/if}
 			{#each cell.places as p, pi (p.href)}
 				{@render row(p, pi > 0, false)}
@@ -211,12 +211,12 @@
 			</div>
 		{/if}
 	</span>{/if}{/snippet}
-	<div class="canvas-dots stg-canvas min-w-0" class:stg-h={horizontal} bind:this={canvasEl} bind:clientWidth={w} style:min-height={fillH ? fillH + 'px' : !fill && height ? height + 'px' : undefined} style="--s: {s.toFixed(4)}" data-stages data-stages-form={horizontal ? 'graph' : 'list'}>
+	<div class="canvas-dots stg-canvas min-w-0" class:stg-h={horizontal} class:stg-compact={compact} bind:this={canvasEl} bind:clientWidth={w} style:min-height={fillH ? fillH + 'px' : !fill && height ? height + 'px' : undefined} style="--s: {s.toFixed(4)}" data-stages data-stages-form={horizontal ? 'graph' : 'list'}>
 		{#if horizontal}
 			<!-- tiles top-aligned, never stretched to the lane; the header rows and the tiles are placed on explicit tracks -->
 			<div class="stg-graph grid w-full items-start" style="grid-template-columns: {gridCols};">
 				{#each groups as g (g.tier)}
-					<div class="stg-hrow min-w-0 self-start" style="grid-column: {track(g.first)} / {track(g.last) + 1}; grid-row: 1;">{@render tierHead(g)}</div>
+					{#if envTag}<div class="stg-hrow min-w-0 self-start" style="grid-column: {track(g.first)} / {track(g.last) + 1}; grid-row: 1;">{@render tierHead(g)}</div>{/if}
 					{#if g.multi}{#each stages.columns as _, i (i)}{#if i >= g.first && i <= g.last}<div class="stg-wrow min-w-0 self-start" style="grid-column: {track(i)}; grid-row: 2;">{@render waveHead(i)}</div>{/if}{/each}{/if}
 				{/each}
 				{#each stages.lanes as lane, li (lane.app)}
@@ -230,7 +230,7 @@
 				{#each groups as g (g.tier)}
 					<div class="stg-ltier flex flex-col">
 						{#if !multiApp && gateAt(stages.lanes[0].cells, g.first)}{@render gate(colKey(g.first))}{/if}
-						{@render tierHead(g)}
+						{#if envTag}{@render tierHead(g)}{/if}
 						{#each stages.columns as _, i (i)}{#if i >= g.first && i <= g.last}
 							<div class="stg-lstage" style="--up: {upOf(i === g.first, g.multi)}px">
 								{#if g.multi}<div class="stg-lwave">{@render waveHead(i)}</div>{/if}
@@ -279,6 +279,10 @@
 	.stg-canvas.stg-h { padding: calc(32px * var(--s)) calc(28px * var(--s)); }
 	/* graph group: centred once the columns reach their cap (the film's block is centred on its canvas) */
 	.stg-graph { justify-content: center; }
+	.stg-compact { --rh: 76px; --rc: 38px; }
+	.stg-compact.stg-h { padding: calc(16px * var(--s)) calc(28px * var(--s)); }
+	.stg-compact .stg-hrow { margin-bottom: calc(12px * var(--s)); }
+	.stg-compact .stg-wrow { margin-bottom: calc(10px * var(--s)); }
 	.stg-hrow { margin-bottom: calc(26px * var(--s)); }
 	.stg-wrow { margin-bottom: calc(22px * var(--s)); }
 	.stg-chip { display: inline-flex; zoom: 1.35; }
@@ -292,7 +296,7 @@
 	/* a place the release has not reached: quieter, the ground's fill, a dashed hairline (style only: same box, same rows) */
 	.stg-tile.stg-quiet { background: var(--k-ground); border-style: dashed; border-color: var(--k-line-strong); }
 	.stg-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: 10px; min-height: 44px; padding: 6px 10px 6px 12px; }
-	.stg-h .stg-row { grid-template-columns: calc(22px * var(--s)) minmax(0, 1fr); column-gap: calc(13px * var(--s)); min-height: calc(100px * var(--s)); padding: calc(10px * var(--s)) calc(12px * var(--s)) calc(10px * var(--s)) calc(19px * var(--s)); }
+	.stg-h .stg-row { grid-template-columns: calc(22px * var(--s)) minmax(0, 1fr); column-gap: calc(13px * var(--s)); min-height: calc(var(--rh, 100px) * var(--s)); padding: calc(10px * var(--s)) calc(12px * var(--s)) calc(10px * var(--s)) calc(19px * var(--s)); }
 	.stg-row.stg-here { background: var(--k-hover); }
 	.stg-mark { display: flex; width: 16px; height: 16px; align-items: center; justify-content: center; }
 	.stg-h .stg-mark { width: calc(22px * var(--s)); height: calc(22px * var(--s)); }
@@ -313,7 +317,7 @@
 	/* CONNECTORS: one 1.5px line at the first row's mark centre, from the previous tile across the gap; green out of a tile whose places
 	   are all deployed; the release enters the first tile from the canvas's edge */
 	.stg-tile.stg-link, .stg-tile { overflow: visible; }
-	.stg-link::before, .stg-pass::before, .stg-entry { content: ''; position: absolute; top: calc(50px * var(--s) - 0.75px); height: 1.5px; background: var(--k-line-strong); }
+	.stg-link::before, .stg-pass::before, .stg-entry { content: ''; position: absolute; top: calc(var(--rc, 50px) * var(--s) - 0.75px); height: 1.5px; background: var(--k-line-strong); }
 	.stg-tile.stg-link::before { left: calc(-1 * var(--g) - 1px); width: var(--g); }
 	.stg-tile.stg-ok-in::before { background: var(--k-success-solid); }
 	.stg-ph { position: relative; }
@@ -324,7 +328,7 @@
 	.stg-gate-pulse::after { content: ''; position: absolute; inset: -1px; border-radius: 9999px; border: 1.5px solid var(--k-held-solid); opacity: 0; pointer-events: none; animation: stg-gate-ring 900ms ease-out 1 both; }
 	@keyframes stg-gate-ring { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
 	@media (prefers-reduced-motion: reduce) { .stg-gate-pulse::after { animation: none; } }
-	.stg-h .stg-gate { width: calc(36px * var(--s)); height: calc(36px * var(--s)); top: calc(50px * var(--s)); left: calc(-1 * var(--g) / 2 - 1px); transform: translate(-50%, -50%); }
+	.stg-h .stg-gate { width: calc(36px * var(--s)); height: calc(36px * var(--s)); top: calc(var(--rc, 50px) * var(--s)); left: calc(-1 * var(--g) / 2 - 1px); transform: translate(-50%, -50%); }
 	.stg-h .stg-gate-m { transform: scale(calc(1.6 * var(--s))); display: flex; }
 
 	/* THE STACKED LIST (phone, and any canvas too narrow for the graph at 0.65): the film's phone. Fixed rows: a 20px chip row, a 16px

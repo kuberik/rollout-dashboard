@@ -20,6 +20,7 @@
 import { ckAllowedFrom, upstreamPlaces } from './mock-data';
 import { registeredExtraApps, registerExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures, setExtraOverview, getExtraOverview, keepFailed } from './extra-fixtures';
+import { anchoredBakeStart } from './anchored-bake';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
 type Obj = Record<string, unknown>;
@@ -102,7 +103,7 @@ function historyOf(key: string): Obj[] {
 		const id = i + 1;
 		const base: Obj = { id, version: ver(s.n), timestamp: ago(s.at), deployKind: 'Automatic', triggeredBy: SYSTEM, bakeStatus: s.status };
 		if (s.status === 'Succeeded') Object.assign(base, { bakeStartTime: ago(s.at - 2), bakeEndTime: ago(s.at - 8) });
-		if (s.status === 'InProgress') Object.assign(base, { bakeStartTime: ago(2), bakeStatusMessage: 'checking' });
+		if (s.status === 'InProgress') Object.assign(base, { bakeStartTime: anchoredBakeStart(ns, 5), bakeStatusMessage: 'checking' });
 		if (s.status === 'Deploying') Object.assign(base, { bakeStatus: 'Deploying', bakeStatusMessage: 'Waiting for health checks to become healthy before starting bake.' });
 		if (s.status === 'Failed') {
 			const staging = key === 'staging';

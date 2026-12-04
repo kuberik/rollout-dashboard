@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chooseMoving, nowMoving } from './now-moving';
+import { chooseMoving, nowMoving, movingEnvOnly } from './now-moving';
 import { homeFilm } from '../home-film';
 
 const r = (app: string, regions: number, since: string, mine = false, group = 'moving') => ({ app, group, regions: Array(regions).fill('x'), since, change: { mine } });
@@ -31,5 +31,22 @@ describe('now moving: which rollout', () => {
 		const m = nowMoving(hs as never, homeFilm(hs as never));
 		expect(m.more).toBeGreaterThanOrEqual(0);
 		if (!m.pick) expect(m.calm === null || typeof m.calm.age === 'string').toBe(true);
+	});
+});
+
+describe('now moving: only the env that is moving is drawn', () => {
+	const pl = (tier: string, name: string, state: string, live = false) => ({ tier, name, state, live, app: 'a', href: `/${tier}/${name}` });
+	const col = (tier: string, wave: number | null) => ({ key: `${tier}:${wave}`, tier, wave, label: tier, multi: wave !== null });
+	const st = (cols: ReturnType<typeof col>[], cells: ReturnType<typeof pl>[][]) => ({ columns: cols, lanes: [{ app: 'a', cells: cells.map((p) => ({ places: p })) }], rollup: { text: '', parts: [] } }) as never;
+	it('keeps the tier of the live place; earlier done envs and later ones are dropped', () => {
+		const { stages, lone } = movingEnvOnly(st([col('dev', null), col('prod', 1), col('prod', 2)], [[pl('dev', 'dev', 'deployed')], [pl('prod', 'us-east-1', 'deploying', true), pl('prod', 'us-east-2', 'checking')], [pl('prod', 'eu-west-1', 'notreached')]]));
+		expect(stages.columns.map((c) => c.key)).toEqual(['prod:1', 'prod:2']);
+		expect(stages.lanes[0].cells.flatMap((c) => c?.places ?? []).map((p) => p.tier)).toEqual(['prod', 'prod', 'prod']);
+		expect(lone).toBe(false);
+	});
+	it('no live place: the first place in flight; a lone same-named place drops the env tag', () => {
+		const r = movingEnvOnly(st([col('dev', null), col('staging', null)], [[pl('dev', 'dev', 'deployed')], [pl('staging', 'staging', 'held')]]));
+		expect(r.stages.columns.map((c) => c.tier)).toEqual(['staging']);
+		expect(r.lone).toBe(true);
 	});
 });

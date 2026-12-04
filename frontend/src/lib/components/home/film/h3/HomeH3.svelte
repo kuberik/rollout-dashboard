@@ -6,7 +6,7 @@
 	 * Base kept verbatim: the Spotlight with its env strip and the asks queue (NeedsSpotlight, askUrgency). Around it, one take per `opt`:
 	 *   h3a "Live"          Now moving (the product's Progress canvas for the one live rollout) · Up next | Fleet
 	 *   h3b "Your work"     Journey (your latest change, merged → built → envs, with times) · Your changes | Delivery pulse
-	 *   h3c "Estate pulse"  Today by environment (place tiles, today's volume) · Up next | Delivery pulse
+	 *   h3c "Estate pulse"  Deploys (the product's ActivityChart, 14 days, today by env) · Up next | Fleet
 	 * Every component is the same size at 10 or 1,000 deploys a day (FILM-BAR §5c). Spec: .work/review/film-restyle/home-h3/SPEC.md.
 	 */
 	import NeedsSpotlight from '../h2b/NeedsSpotlight.svelte';
@@ -42,9 +42,10 @@
 		</div>
 	{:else}
 		<EnvPulse />
-		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="what happens next beside the delivery pulse: different content, both fluid">
+		<!-- r3 (AD r2: busy; Home stopped naming failing apps): the Delivery pulse cards repeated the chart's bars, so the Fleet (h2b's) sits beside Up next -->
+		<div class="h3-split" data-layout="aside-fluid" data-layout-reason="what happens next beside the Fleet: different content, both fluid">
 			<div class="h3-main"><UpNext {hs} {F} /></div>
-			<aside class="h3-side" aria-label="Delivery pulse"><DeliveryPulse /></aside>
+			<aside class="h3-side" aria-label="Fleet"><FleetStates {hs} {F} /></aside>
 		</div>
 	{/if}
 </div>

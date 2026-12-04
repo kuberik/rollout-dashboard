@@ -21,6 +21,7 @@
  */
 import { registerExtraApps, registeredExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures, setExtraOverview } from './extra-fixtures';
+import { anchoredBakeStart } from './anchored-bake';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
 type Obj = Record<string, unknown>;
@@ -62,7 +63,7 @@ function restamp(r: Obj): void {
 	const head = (r.status as { history?: Obj[] } | undefined)?.history?.[0];
 	if (!want || !head) return;
 	head.timestamp = ago(want.at);
-	if (want.bake != null) head.bakeStartTime = ago(want.bake);
+	if (want.bake != null) head.bakeStartTime = anchoredBakeStart(m!.namespace!, 5);
 	else delete head.bakeStartTime;
 }
 

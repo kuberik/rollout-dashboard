@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { foldWindows, windowEvents, waveEvents, bakeEvents, bakeEnd, orderUpNext, capUpNext, type UpNextItem } from './up-next';
+import { upcoming, foldWindows, windowEvents, waveEvents, bakeEvents, bakeEnd, orderUpNext, capUpNext, type UpNextItem } from './up-next';
 
 const NOW = Date.parse('2026-12-03T10:00:00Z');
 const sched = (o: Partial<{ action: 'Allow' | 'Deny'; active: boolean; next: string; gates: string[]; ns: string }> = {}) => new Map([['', { rolloutSchedules: { items: [{ metadata: { name: 'biz', namespace: o.ns ?? 'prod-ns', annotations: { 'gate.kuberik.com/pretty-name': 'Business hours' } }, spec: { action: o.action ?? 'Allow' }, status: { active: o.active ?? false, nextTransition: o.next ?? '2026-12-03T12:00:00Z', managedGates: o.gates ?? ['biz-gate'] } }] } }]]);
@@ -85,4 +85,12 @@ describe('order and cap', () => {
 		expect(o.map((x) => x.key)).toEqual(['window300', 'wave500', 'bake900']);
 	});
 	it('caps and counts the rest', () => expect(capUpNext(Array.from({ length: 7 }, (_, i) => it_('bake', i, 'down')), 4)).toMatchObject({ more: 3 }));
+});
+
+describe('upcoming', () => {
+	const e = (at: number): UpNextItem => ({ key: String(at), kind: 'bake', app: 'a', tier: 'dev', href: '', word: '', name: null, at, dir: 'down', mark: 'done', held: null });
+	it('drops events under a minute away (and past ones); the count follows', () => {
+		const r = upcoming([e(NOW + 4_000), e(NOW + 59_999), e(NOW + 60_000), e(NOW - 1), e(NOW + 3_600_000)], NOW);
+		expect(r.map((x) => x.at)).toEqual([NOW + 60_000, NOW + 3_600_000]);
+	});
 });

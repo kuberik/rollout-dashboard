@@ -28,6 +28,7 @@
  */
 import { addExtraApps, curated, OWNER, type AppFixture } from './github-data';
 import { setExtraFixtures, keepFailed } from './extra-fixtures';
+import { anchoredBakeStart } from './anchored-bake';
 import { build, environmentsOf, rolloutsOf, type Fixture } from './release-switch-fixtures';
 
 type Obj = Record<string, unknown>;
@@ -132,7 +133,7 @@ function shape(i: number, f: Fixture, r: Obj, msm: number): Obj {
 			version: { tag: rel(n).tag, version: rel(n).version, revision: rel(n).revision, created: availableReleases[n - 1].created },
 			timestamp: ago(age),
 			bakeStatus: status,
-			...(status === 'Deploying' ? {} : { bakeStartTime: ago(age - 1) }),
+			...(status === 'Deploying' ? {} : { bakeStartTime: status === 'InProgress' ? anchoredBakeStart(place.ns, 3) : ago(age - 1) }),
 			...(status === 'Succeeded' ? { bakeEndTime: ago(Math.max(age - 6, 0.5)) } : {}),
 			...(status === 'Deploying' ? { bakeStatusMessage: 'Waiting for health checks to become healthy before starting bake.' } : {}),
 			...head,

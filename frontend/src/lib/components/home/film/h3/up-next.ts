@@ -91,6 +91,12 @@ export function waveEvents(places: WaveIn[]): UpNextItem[] {
 	return out;
 }
 
+/** an event under a minute away is happening now: it leaves the list (no churning seconds); the caller counts what is left */
+export const IMMINENT_MS = 60_000;
+export function upcoming(items: UpNextItem[], now: number): UpNextItem[] {
+	return items.filter((e) => e.at - now >= IMMINENT_MS);
+}
+
 /** soonest first */
 export function orderUpNext(items: UpNextItem[]): UpNextItem[] {
 	return [...items].sort((a, b) => a.at - b.at);
