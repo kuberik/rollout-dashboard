@@ -4,8 +4,8 @@
 	/**
 	 * ONE MARK PER NODE (?opt=wavemark | wavedots | wavebar, Luka 2026-12-04: "the split disc is weird"). ROLE: the mark of a strip node
 	 * (an environment box, an /apps lane cell) that holds SEVERAL sites, drawn as ONE object instead of a pie per wave. WHY NEW: WaveMark
-	 * draws one wave; nothing drew a node of many sites as one object. BORROWS: WaveMark's own single-state badges (pause bars, undo, "!",
-	 * clock, deploying arc, the solid failed disc), the strip's 16px slot, the t-card-rollup role for counts; the bar takes the 4px tag
+	 * draws one wave; nothing drew a node of many sites as one object. BORROWS: WaveMark's 6px state dot (no glyphs in env pills, Luka
+	 * 2026-12-04 13:27), the strip's 16px slot, the t-card-rollup role for counts; the bar takes the 4px tag
 	 * radius and the state solids, nothing else.
 	 *
 	 *   wavemark  the most urgent site's own mark (severity.ts order); `count` adds "Held 1 of 3" after it (EnvRow puts it after its word instead)

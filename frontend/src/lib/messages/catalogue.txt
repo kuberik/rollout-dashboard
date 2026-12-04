@@ -532,6 +532,7 @@ lib/components/filter/QueryBar.svelte	aria-label	Remove … filter
 lib/components/filter/QueryBar.svelte	code	Search and filter
 lib/components/filter/QueryBar.svelte	code	Search or filter
 lib/components/filter/QueryBar.svelte	code	Tip: type …:… or -…:name
+lib/components/filter/QuickFilters.svelte	code	Quick filters
 lib/components/GateLabel.svelte	text	… from
 lib/components/GateLabel.svelte	aria-label	Open …
 lib/components/GateLines.svelte	title	… serves … …
@@ -1200,6 +1201,98 @@ lib/components/new/Facia.svelte	code	waiting on
 lib/components/new/Facia.svelte	code	waiting on …
 lib/components/new/FailureBanner.svelte	code	Open rollout
 lib/components/new/FailureBanner.svelte	code	Roll back
+lib/components/new/fleet/ClusterFilterHeader.svelte	text	… env …
+lib/components/new/fleet/ClusterFilterHeader.svelte	aria-label	…: … places
+lib/components/new/fleet/ClusterFilterHeader.svelte	text	Flux suspended
+lib/components/new/fleet/ClusterFilterHeader.svelte	text	synced …
+lib/components/new/fleet/EnvFilterHeader.svelte	text	… cluster …
+lib/components/new/fleet/filter-head.ts	code	… deploying
+lib/components/new/fleet/filter-head.ts	code	… failing
+lib/components/new/fleet/filter-head.ts	code	… held
+lib/components/new/fleet/filter-head.ts	code	… waiting
+lib/components/new/fleet/filter-head.ts	code	…d ago
+lib/components/new/fleet/filter-head.ts	code	…h ago
+lib/components/new/fleet/filter-head.ts	code	…m ago
+lib/components/new/fleet/filter-head.ts	code	…s ago
+lib/components/new/fleet/fleet-canvas.ts	code	… apps
+lib/components/new/fleet/fleet-canvas.ts	code	… deploying
+lib/components/new/fleet/fleet-canvas.ts	code	… failed
+lib/components/new/fleet/fleet-canvas.ts	code	… failing
+lib/components/new/fleet/fleet-canvas.ts	code	… held
+lib/components/new/fleet/fleet-canvas.ts	code	… waiting
+lib/components/new/fleet/fleet-canvas.ts	code	Controller behind
+lib/components/new/fleet/fleet-canvas.ts	code	Flux suspended
+lib/components/new/fleet/fleet-canvas.ts	code	Last seen
+lib/components/new/fleet/fleet-canvas.ts	code	M… …H…
+lib/components/new/fleet/fleet-canvas.ts	code	M… …V…
+lib/components/new/fleet/fleet-canvas.ts	code	M… …V…H…
+lib/components/new/fleet/fleet-canvas.ts	code	M… …V…Q… … … …H…
+lib/components/new/fleet/fleet-canvas.ts	code	Show fewer
+lib/components/new/fleet/fleet-canvas.ts	code	Slow to answer
+lib/components/new/fleet/fleet-clusters.ts	code	… failing
+lib/components/new/fleet/fleet-clusters.ts	code	… held
+lib/components/new/fleet/fleet-clusters.ts	code	k8s … · flux … · kuberik …
+lib/components/new/fleet/fleet-health.ts	code	… of …
+lib/components/new/fleet/fleet-health.ts	code	… of … up · … need you
+lib/components/new/fleet/fleet-health.ts	code	All clusters up
+lib/components/new/fleet/fleet-map.ts	code	: 'all current'}
+lib/components/new/fleet/fleet-map.ts	code	… … · ${need ?
+lib/components/new/fleet/fleet-model.ts	code	Flux suspended
+lib/components/new/fleet/fleet-variants.ts	code	… …… behind
+lib/components/new/fleet/fleet-variants.ts	code	… apps failing
+lib/components/new/fleet/fleet-variants.ts	code	… failing
+lib/components/new/fleet/fleet-variants.ts	code	Controller behind
+lib/components/new/fleet/fleet-variants.ts	code	Flux suspended
+lib/components/new/fleet/fleet-variants.ts	code	Slow to answer
+lib/components/new/fleet/FleetBands.svelte	text	… in …
+lib/components/new/fleet/FleetBands.svelte	aria-label	…: its rollouts
+lib/components/new/fleet/FleetBands.svelte	text	No window
+lib/components/new/fleet/FleetCanvas.svelte	text	Every cluster is connected and current.
+lib/components/new/fleet/FleetCanvas.svelte	title	kuberik …; … is out
+lib/components/new/fleet/FleetCanvas.svelte	title	Needs attention
+lib/components/new/fleet/FleetClusterPage.svelte	text	… place …
+lib/components/new/fleet/FleetClusterPage.svelte	aria-label	…, … places
+lib/components/new/fleet/FleetClusterPage.svelte	text	Deploy windows
+lib/components/new/fleet/FleetClusterPage.svelte	text	Last contact
+lib/components/new/fleet/FleetClusterPage.svelte	text	last seen …
+lib/components/new/fleet/FleetClusterPage.svelte	headline	This cluster does not exist
+lib/components/new/fleet/FleetClusters.svelte	text	… % failed
+lib/components/new/fleet/FleetClusters.svelte	text	… places · … apps … …
+lib/components/new/fleet/FleetClusters.svelte	text	Deploys · 7d
+lib/components/new/fleet/FleetClusters.svelte	text	Last contact
+lib/components/new/fleet/FleetHealth.svelte	text	… behind
+lib/components/new/fleet/FleetHealth.svelte	aria-label	… on …
+lib/components/new/fleet/FleetHealth.svelte	text	clusters up
+lib/components/new/fleet/FleetHealth.svelte	title	Needs you
+lib/components/new/fleet/FleetHealth.svelte	aria-label	Open …
+lib/components/new/fleet/FleetHealth.svelte	text	Open cluster ›
+lib/components/new/fleet/FleetList.svelte	text	No cluster matches.
+lib/components/new/fleet/FleetList.svelte	aria-label	Quick filters
+lib/components/new/fleet/FleetList.svelte	text	to fix
+lib/components/new/fleet/FleetMap.svelte	text	… … · last seen … …
+lib/components/new/fleet/FleetMap.svelte	aria-label	… rollouts
+lib/components/new/fleet/FleetMap.svelte	aria-label	Regions of …
+lib/components/new/fleet/FleetPreview.svelte	text	… · … nodes
+lib/components/new/fleet/FleetPreview.svelte	code	…h ago
+lib/components/new/fleet/FleetPreview.svelte	code	…m ago
+lib/components/new/fleet/FleetPreview.svelte	code	…s ago
+lib/components/new/fleet/FleetPreview.svelte	text	+ … more
+lib/components/new/fleet/FleetPreview.svelte	aria-label	Close preview
+lib/components/new/fleet/FleetPreview.svelte	text	Kubernetes · Flux
+lib/components/new/fleet/FleetPreview.svelte	text	No apps
+lib/components/new/fleet/FleetRegions.svelte	code	Asia Pacific
+lib/components/new/fleet/FleetRegions.svelte	text	to fix
+lib/components/new/fleet/FleetUpkeep.svelte	text	… cluster … current: kuberik, Flux and Kubernetes on their newest versions, connected
+lib/components/new/fleet/FleetUpkeep.svelte	label	… command for …
+lib/components/new/fleet/FleetUpkeep.svelte	code	Controller behind
+lib/components/new/fleet/FleetUpkeep.svelte	code	Copy resume
+lib/components/new/fleet/FleetUpkeep.svelte	code	flux resume kustomization --all -n flux-system
+lib/components/new/fleet/FleetUpkeep.svelte	code	Flux suspended
+lib/components/new/fleet/FleetUpkeep.svelte	code	Kubernetes behind
+lib/components/new/fleet/FleetUpkeep.svelte	title	Platform upkeep
+lib/components/new/fleet/FleetUpkeep.svelte	code	Slow to answer
+lib/components/new/fleet/FleetUpkeep.svelte	text	synced …
+lib/components/new/fleet/FleetUpkeep.svelte	text	to fix
 lib/components/new/FleetGate.svelte	code	the fleet
 lib/components/new/Footprint.svelte	code	${stateWord('approval', { yours })} in …
 lib/components/new/held-chain.ts	code	… is itself waiting on …
@@ -1230,6 +1323,96 @@ lib/components/new/rollout-view.ts	code	Next: … waits for approval in ….
 lib/components/new/rollout-view.ts	code	Roll back
 lib/components/new/rollout-view.ts	code	Waiting for approval
 lib/components/new/rollout-view.ts	code	Your approval
+lib/components/new/rollouts-alt/DirRow.svelte	aria-label	…, …{item.place ? ` $…` : ''}, …
+lib/components/new/rollouts-alt/DirSpark.svelte	code	… deploy… in 7 days
+lib/components/new/rollouts-alt/QuickFilters.svelte	aria-label	Quick filters
+lib/components/new/rollouts-alt/r1-model.ts	code	… failing
+lib/components/new/rollouts-alt/r1-model.ts	code	… held
+lib/components/new/rollouts-alt/r1-model.ts	code	… waiting
+lib/components/new/rollouts-alt/r1-model.ts	code	Also failing
+lib/components/new/rollouts-alt/r1-model.ts	code	In flight
+lib/components/new/rollouts-alt/r1-model.ts	code	Landed 24h
+lib/components/new/rollouts-alt/r1-model.ts	code	Needs attention
+lib/components/new/rollouts-alt/R1Row.svelte	title	… more change… in this release
+lib/components/new/rollouts-alt/R2Row.svelte	title	… more change… in this release
+lib/components/new/rollouts-alt/R3Cadence.svelte	aria-label	… deploys in the last … days
+lib/components/new/rollouts-alt/R3Cadence.svelte	title	Deploy cadence
+lib/components/new/rollouts-alt/R3Cadence.svelte	text	last … days
+lib/components/new/rollouts-alt/r5-model.ts	code	… rollout…${failing ?
+lib/components/new/rollouts-alt/R5Tile.svelte	text	… deploy … · 7 days
+lib/components/new/rollouts-alt/R5Tile.svelte	aria-label	…, …{item.place ? ` $…` : ''}, …
+lib/components/new/rollouts-alt/r6-model.ts	code	… of … … regions on the newest build
+lib/components/new/rollouts-alt/r6-model.ts	code	At rest
+lib/components/new/rollouts-alt/r6-model.ts	code	Change by
+lib/components/new/rollouts-alt/r6-model.ts	code	In flight
+lib/components/new/rollouts-alt/r6-model.ts	code	Needs you
+lib/components/new/rollouts-alt/r6-model.ts	code	not affected
+lib/components/new/rollouts-alt/r6-model.ts	code	on an older build
+lib/components/new/rollouts-alt/r6-model.ts	code	on the newest
+lib/components/new/rollouts-alt/R6Preview.svelte	text	Open rollout
+lib/components/new/rollouts-alt/R6Row.svelte	text	… / … on newest
+lib/components/new/rollouts-alt/R6Row.svelte	text	… of … regions on the newest
+lib/components/new/rollouts-alt/R6Sheet.svelte	aria-label	Close preview
+lib/components/new/rollouts-alt/R6Sheet.svelte	aria-label	Rollout preview
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	… changes
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	… live · 24h
+lib/components/new/rollouts-alt/RolloutsR1.svelte	label	…, per hour, last 24 hours
+lib/components/new/rollouts-alt/RolloutsR1.svelte	code	Entered Failing
+lib/components/new/rollouts-alt/RolloutsR1.svelte	code	Held since
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR1.svelte	text	Rollouts appear here as soon as one is deployed.
+lib/components/new/rollouts-alt/RolloutsR1.svelte	code	Started waiting
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	… at rest
+lib/components/new/rollouts-alt/RolloutsR2.svelte	code	… failing
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	… queued
+lib/components/new/rollouts-alt/RolloutsR2.svelte	code	… to approve
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	+ … more
+lib/components/new/rollouts-alt/RolloutsR2.svelte	code	All clear
+lib/components/new/rollouts-alt/RolloutsR2.svelte	title	Needs a person
+lib/components/new/rollouts-alt/RolloutsR2.svelte	title	Next deploy window
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	Nothing held by a window
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	Nothing moving
+lib/components/new/rollouts-alt/RolloutsR2.svelte	text	Nothing needs a person
+lib/components/new/rollouts-alt/RolloutsR3.svelte	code	… app… at rest
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… failing
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… in flight
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more apps at rest
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more failing
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more in flight
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	… more on hold
+lib/components/new/rollouts-alt/RolloutsR3.svelte	code	… on hold
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	All apps
+lib/components/new/rollouts-alt/RolloutsR3.svelte	title	Also failing
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	At rest
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	On hold
+lib/components/new/rollouts-alt/RolloutsR3.svelte	aria-label	Recent deploys and cadence
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	Rollouts appear here once one is deployed.
+lib/components/new/rollouts-alt/RolloutsR3.svelte	text	Show all
+lib/components/new/rollouts-alt/RolloutsR4.svelte	text	Clear filters
+lib/components/new/rollouts-alt/RolloutsR4.svelte	label	Group by
+lib/components/new/rollouts-alt/RolloutsR4.svelte	text	No rollouts match
+lib/components/new/rollouts-alt/RolloutsR4.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR4.svelte	text	Show … more
+lib/components/new/rollouts-alt/RolloutsR4.svelte	label	Sort by
+lib/components/new/rollouts-alt/RolloutsR5.svelte	text	Clear filters
+lib/components/new/rollouts-alt/RolloutsR5.svelte	text	No rollouts match
+lib/components/new/rollouts-alt/RolloutsR5.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR6.svelte	code	(min-width: 1024px)
+lib/components/new/rollouts-alt/RolloutsR6.svelte	code	(min-width: 640px)
+lib/components/new/rollouts-alt/RolloutsR6.svelte	code	a, button
+lib/components/new/rollouts-alt/RolloutsR6.svelte	text	Clear filters
+lib/components/new/rollouts-alt/RolloutsR6.svelte	code	In flight, Waiting, Held, At rest
+lib/components/new/rollouts-alt/RolloutsR6.svelte	code	input, textarea, select, [contenteditable]
+lib/components/new/rollouts-alt/RolloutsR6.svelte	text	No rollouts match
+lib/components/new/rollouts-alt/RolloutsR6.svelte	text	No rollouts yet
+lib/components/new/rollouts-alt/RolloutsR6.svelte	text	Rollouts appear here as soon as one is deployed.
+lib/components/new/rollouts-alt/RolloutsR6.svelte	label	Saved views
+lib/components/new/rollouts-alt/RolloutsR6.svelte	label	Search and filter rollouts
+lib/components/new/rollouts-alt/RolloutsR6.svelte	placeholder	Search rollouts, or filter by state, env, needs:you, by:me
+lib/components/new/rollouts-alt/RolloutsR6.svelte	aria-label	Sort by
+lib/components/new/rollouts-alt/RolloutsR6.svelte	code	State, Recent, Name, Env
 lib/components/new/rollouts-filter.ts	code	At rest
 lib/components/new/rollouts-filter.ts	code	In flight
 lib/components/new/rollouts-page.ts	code	… behind
@@ -1245,7 +1428,7 @@ lib/components/new/rollouts-page.ts	code	On the newest
 lib/components/new/rollouts-page.ts	code	Roll back
 lib/components/new/rollouts-page.ts	code	Rolled back
 lib/components/new/Rollouts.svelte	text	… app …
-lib/components/new/Rollouts.svelte	code	… at rest
+lib/components/new/Rollouts.svelte	code	… app… at rest
 lib/components/new/Rollouts.svelte	code	… failing
 lib/components/new/Rollouts.svelte	code	… held
 lib/components/new/Rollouts.svelte	code	… in flight
@@ -1260,12 +1443,44 @@ lib/components/new/Rollouts.svelte	text	No rollouts yet
 lib/components/new/Rollouts.svelte	text	Nothing in the list fits this search and these filters.
 lib/components/new/Rollouts.svelte	aria-label	Recent deploys
 lib/components/new/Rollouts.svelte	text	Rollouts appear here as soon as one is deployed.
+lib/components/new/rollouts/change-rows.ts	code	… … regions
+lib/components/new/rollouts/change-rows.ts	code	$1 of $2 unhealthy
+lib/components/new/rollouts/change-rows.ts	code	over $1
+lib/components/new/rollouts/change-rows.ts	code	Rolled back
+lib/components/new/rollouts/change-rows.ts	code	Up to … behind
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	… more change… in this release
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	… places
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	…, … in …
+lib/components/new/rollouts/ChangeRowItem.svelte	aria-label	also needs …approval
+lib/components/new/rollouts/ChangeRowItem.svelte	title	Also needs …approval
 lib/components/new/rollouts/HeaderChanges.svelte	text	… changes
+lib/components/new/rollouts/RecentLanded.svelte	aria-label	… … … …, … ago
+lib/components/new/rollouts/RecentLanded.svelte	text	… landed in 24h
+lib/components/new/rollouts/RecentLanded.svelte	text	All activity
+lib/components/new/rollouts/RecentLanded.svelte	text	Nothing landed yet
+lib/components/new/rollouts/RecentLanded.svelte	title	Recent deploys
+lib/components/new/rollouts/RestAppRow.svelte	aria-label	…, at rest in …
 lib/components/new/rollouts/RolloutFilters.svelte	code	In flight, Waiting, Held, At rest
 lib/components/new/rollouts/RolloutFilters.svelte	label	Search and filter rollouts
 lib/components/new/rollouts/RolloutFilters.svelte	placeholder	Search rollouts, or filter by state, environment, namespace
 lib/components/new/rollouts/RolloutsSide.svelte	text	All activity
 lib/components/new/rollouts/RolloutsSide.svelte	title	Recent deploys
+lib/components/new/RolloutsBefore.svelte	text	… app …
+lib/components/new/RolloutsBefore.svelte	code	… at rest
+lib/components/new/RolloutsBefore.svelte	code	… failing
+lib/components/new/RolloutsBefore.svelte	code	… held
+lib/components/new/RolloutsBefore.svelte	code	… in flight
+lib/components/new/RolloutsBefore.svelte	text	… is itself waiting on …
+lib/components/new/RolloutsBefore.svelte	code	… waiting
+lib/components/new/RolloutsBefore.svelte	code	0 rollouts
+lib/components/new/RolloutsBefore.svelte	title	All rollouts
+lib/components/new/RolloutsBefore.svelte	text	At rest
+lib/components/new/RolloutsBefore.svelte	text	Clear filters
+lib/components/new/RolloutsBefore.svelte	text	No rollouts match
+lib/components/new/RolloutsBefore.svelte	text	No rollouts yet
+lib/components/new/RolloutsBefore.svelte	text	Nothing in the list fits this search and these filters.
+lib/components/new/RolloutsBefore.svelte	aria-label	Recent deploys
+lib/components/new/RolloutsBefore.svelte	text	Rollouts appear here as soon as one is deployed.
 lib/components/new/Slipway.svelte	code	… animate-pulse
 lib/components/new/Slipway.svelte	code	…… ago
 lib/components/new/Slipway.svelte	code	…${n.hold && !n.holdC ?
@@ -1318,6 +1533,10 @@ lib/components/new/StrandRow.svelte	text	… changes
 lib/components/new/StrandRow.svelte	code	… in …
 lib/components/new/StrandRow.svelte	label	… steps
 lib/components/new/StrandRow.svelte	text	to prod
+lib/components/new/StrandRowBefore.svelte	text	… changes
+lib/components/new/StrandRowBefore.svelte	code	… in …
+lib/components/new/StrandRowBefore.svelte	label	… steps
+lib/components/new/StrandRowBefore.svelte	text	to prod
 lib/components/new/TraySteps.svelte	code	In progress
 lib/components/new/TraySteps.svelte	code	not started
 lib/components/new/TraySteps.svelte	aria-label	Pipeline steps
@@ -2260,6 +2479,7 @@ lib/view-models/rollout-gates.ts	code	until …
 lib/view-models/rollout-state-chip.ts	code	A canary step waits for a person to continue
 lib/view-models/rollout-state-chip.ts	code	A newer build is held by a rule
 lib/view-models/rollout-state-chip.ts	code	A newer build waits for an approval
+lib/view-models/rollout-state-chip.ts	code	The controller rolled this place back to its last healthy build
 lib/view-models/rollout-state-chip.ts	code	The new version is live; the bake clock is stopped while a health check is not healthy
 lib/view-models/skip-rule.ts	code	… lets
 lib/view-models/skip-rule.ts	code	… lets each rollout's held build through once.

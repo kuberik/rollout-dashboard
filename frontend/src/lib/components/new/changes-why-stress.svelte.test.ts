@@ -18,6 +18,8 @@ import { fixtureSource } from '$lib/components/home/sketch/home-data';
 import { environmentsPipeline } from '$lib/components/new/env/pipeline';
 import { fleetStates } from '$lib/components/home/film/h2b/fleet-summary';
 import { changesWhy } from './changes-why';
+import { rolloutsList } from './rollouts-page';
+import { scenarioOf } from './scenario';
 
 vi.mock('$app/state', () => ({ page: { params: {}, url: new URL('http://localhost/'), route: { id: null }, status: 200, error: null, data: {}, form: null } }));
 
@@ -95,3 +97,20 @@ it('stress: install(false) takes out only the stress repos; the other fixtures k
 	expect(repos.has('catalog-sync')).toBe(true);
 	expect(repos.has('atlas-api')).toBe(false);
 }, 240_000);
+
+/* /rollouts on the stress port never left its skeleton: the stress estate's `basket-api` collided with overview-film's, the page threw svelte's
+   each_key_duplicate on two rows of one place, and the gate stayed on its skeleton for good. Every rollout of the served stress fleet is unique,
+   and every row of the list is keyed uniquely, within a time bound. */
+it('stress: every served rollout is unique and /rollouts builds unique row keys', () => {
+	serve(true);
+	const d = JSON.parse(respond('GET', '/api/rollouts').body ?? '{}');
+	const ids = (d.rollouts.items as { cluster?: string; metadata: { namespace: string; name: string } }[]).map((r) => `${r.cluster ?? ''}/${r.metadata.namespace}/${r.metadata.name}`);
+	expect(ids.length).toBeGreaterThan(1000);
+	expect(new Set(ids).size).toBe(ids.length);
+	const t0 = performance.now();
+	const P = rolloutsList(scenarioOf(new URL('http://localhost/')));
+	const keys = [...P.groups.flatMap((g) => g.rows.map((r) => r.key)), ...(P.attention ?? []).map((a) => a.key)];
+	expect(performance.now() - t0).toBeLessThan(10_000);
+	expect(keys.length).toBeGreaterThan(0);
+	expect(new Set(keys).size).toBe(keys.length);
+});

@@ -39,10 +39,18 @@ export function rolloutPathParts(path: string): { cluster: string; namespace: st
  * an un-annotated one (the hub's own, in a list that does not stamp it), else the first by namespace
  * and name, which is all an old list could say.
  */
+const PATH_IDX = new WeakMap<object, Map<string, Annotated[]>>();
 export function findRolloutByPath<T extends Annotated>(list: readonly T[], path: string): T | null {
 	const w = rolloutPathParts(path);
 	if (!w) return null;
-	const same = list.filter((r) => r.metadata?.namespace === w.namespace && r.metadata?.name === w.name);
+	/* changes-why perf: a path lookup ran once per row over the whole list; the (namespace, name) groups are built once per list array */
+	let idx = PATH_IDX.get(list);
+	if (!idx) {
+		idx = new Map();
+		for (const r of list) { const k = `${r.metadata?.namespace}\u0000${r.metadata?.name}`; const g = idx.get(k); if (g) g.push(r); else idx.set(k, [r]); }
+		PATH_IDX.set(list, idx);
+	}
+	const same = (idx.get(`${w.namespace}\u0000${w.name}`) ?? []) as T[];
 	return same.find((r) => sourceClusterName(r) === w.cluster) ?? same.find((r) => !sourceClusterName(r)) ?? same[0] ?? null;
 }
 
