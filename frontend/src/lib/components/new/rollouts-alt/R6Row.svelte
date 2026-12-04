@@ -21,7 +21,7 @@
 	import { stateWord, reasonOf, markOf, type Where } from './r6-model';
 	import type { DirItem } from './dir-model';
 
-	let { item, selected = false, where = null, onselect }: { item: DirItem; selected?: boolean; where?: Where | null; onselect?: (key: string, e: MouseEvent) => void } = $props();
+	let { item, selected = false, onselect }: { item: DirItem; selected?: boolean; onselect?: (key: string, e: MouseEvent) => void } = $props();
 	function click(e: MouseEvent) {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
 		e.preventDefault();
@@ -33,11 +33,10 @@
 	const mark = $derived(markOf(item));
 </script>
 
-<li class="r" data-r6-row data-key={item.key} data-state={item.state} data-selected={selected ? '' : undefined} data-nowhere={where ? undefined : ''} data-reason={reason ? '' : undefined}>
+<li class="r" data-r6-row data-key={item.key} data-state={item.state} data-selected={selected ? '' : undefined} data-reason={reason ? '' : undefined}>
 	<a href={item.href} class="in" aria-current={selected ? 'true' : undefined} onclick={click} data-r6-link>
 		<span class="id"><span class="nm" data-col="a">{item.name}</span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
 		<span class="sn" data-col="b"><span class="mk"><WaveMark {mark} /></span><span class="wd" data-state-word>{word}</span>{#if reason}<span class="dt">{reason}</span>{/if}</span>
-		<span class="wh" data-col="c" title={where?.title}>{#if where}<WaveMark mark={where.mark} /><span class="kn"><span class="kl">{where.k} of {where.n} regions on the newest</span><span class="ks">{where.k}/{where.n} on newest</span></span>{/if}</span>
 		<span class="ag" data-col="d">{item.age}</span>
 	</a>
 </li>
@@ -60,7 +59,6 @@
 	.mk { display: inline-flex; flex: none; margin: 0 0 0 -4px; }
 	.wd { flex: none; white-space: nowrap; }
 	.dt { flex: 0 1 auto; margin-left: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--k-fg-subtle); }
-	.wh { display: none; }
 	.ag { grid-column: 2; grid-row: 1; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 	@media (min-width: 640px) {
 		.r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
@@ -69,19 +67,15 @@
 		.nm { grid-column: 2; grid-row: auto; }
 		.ev { grid-column: 3; grid-row: auto; }
 		.sn { grid-column: 4; grid-row: auto; }
-		.wh { grid-column: 5; min-width: 0; overflow: hidden; display: flex; align-items: center; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); }
-		.wh :global(.wm) { margin: 0 0 0 -4px; }
-		/* D4: no where mark = the reason runs into column C, so a failing reason is not clipped beside empty space */
-		.r[data-nowhere] .sn { grid-column: 4 / 6; }
-		.r[data-nowhere] .wh { display: none; }
+		/* Luka 22:36: a row is ONE rollout and speaks only of itself; the former where column (the app's other places) is gone, its width goes to the reason */
+		.sn { grid-column: 4 / 6; }
 		.kn { margin-left: 0; font-variant-numeric: tabular-nums; }
 		.ks { display: none; }
 		.ag { grid-column: 6; grid-row: auto; }
 		.mk { margin-left: -4px; }
 	}
 	@media (min-width: 1024px) and (max-width: 1279.98px) {
-		.wh { display: none; }
-		.sn { grid-column: 4 / 6; }
+			.sn { grid-column: 4 / 6; }
 	}
 	/* tight (< 1536): "2/3 regions" */
 	@media (max-width: 1535.98px) { .kl { display: none; } .ks { display: inline; } }
