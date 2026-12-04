@@ -14,7 +14,7 @@
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { weekSummary, summaryEmpty } from './app-model';
 	import type { Rollout } from '../../../../types';
-	let { days, rollouts, recoveredOf = undefined, sinceOf = undefined, film = false }: { /** ?opt=film: the short list of facts, never the 3-up figure grid (FILM-BAR §8: no KPI strips) */ film?: boolean; deploys?: number; days: number; rollouts: Rollout[]; /** the place's live failure age (data.ts failureSinceAt), the one its ledger row prints: Last failure reads the same instant */ sinceOf?: (r: Rollout) => string | null; /** the place's current failure has every check OK again: its count reads neutral, not failing */ recoveredOf?: (r: Rollout) => boolean } = $props();
+	let { days, rollouts, recoveredOf = undefined, sinceOf = undefined, film = false, inset = false }: { /** ?opt=film AD r4 N1: Holding stands above, so the labels start on Holding's text edge (16 card pad + 16 mark + 12 gap = 44px): the side column shares one left edge */ inset?: boolean; /** ?opt=film: the short list of facts, never the 3-up figure grid (FILM-BAR §8: no KPI strips) */ film?: boolean; deploys?: number; days: number; rollouts: Rollout[]; /** the place's live failure age (data.ts failureSinceAt), the one its ledger row prints: Last failure reads the same instant */ sinceOf?: (r: Rollout) => string | null; /** the place's current failure has every check OK again: its count reads neutral, not failing */ recoveredOf?: (r: Rollout) => boolean } = $props();
 
 	const sum = $derived(weekSummary(rollouts.map((r) => ({ history: (r.status?.history ?? []) as never, rolledBack: deployActs(r).map((a) => a?.kind === 'rollback'), recovered: !!recoveredOf?.(r), failureSince: sinceOf?.(r) ?? null })), days, $now.getTime()));
 	const lastFailureAgo = $derived(sum.lastFailureMs === null ? null : `${formatTimeAgoCompact(new Date(sum.lastFailureMs).toISOString(), $now)} ago`);
@@ -28,7 +28,7 @@
 	{#snippet rollup()}{/snippet}
 	<dl class="divide-y divide-line-subtle" data-app-record>
 		{#each [['Deploys', String(sum.deploys)], ['Failed', String(sum.failed)], ['Rolled back', String(sum.rolledBack)]] as [k, v] (k)}
-			<div class="rec-row flex h-12 items-center gap-3 px-4"><dt class="t-ui-sm text-fg-muted">{k}</dt><dd class="t-ui-sm tabular-nums text-fg">{v}</dd></div>
+			<div class="rec-row flex h-12 items-center gap-3 {inset ? 'pl-11 pr-4' : 'px-4'}"><dt class="t-ui-sm text-fg-muted">{k}</dt><dd class="t-ui-sm tabular-nums text-fg">{v}</dd></div>
 		{/each}
 	</dl>
 </Card>

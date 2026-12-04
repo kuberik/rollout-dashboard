@@ -28,6 +28,18 @@ describe('PromotionLane `ledger` (app page film r5)', () => {
 		expect(word.closest('[data-env-tally]')?.getAttribute('data-env-tally')).toBe('done');
 		expect([...prod.querySelectorAll('.env-word')].map((e) => e.textContent?.trim())).toEqual(['Healthy']);
 	});
+	it('the word sits inside its family; the widest word is held by an aria-hidden copy, never a gap before the next family (r5 nit)', () => {
+		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger } as never });
+		const prod = container.querySelector('[data-tier="prod"]')!;
+		const real = prod.querySelector('.env-tally-row:not(.env-tally-ghost)')!;
+		/* the visible row's word is the plain word, no reserved slot between it and the next family */
+		expect(real.querySelector('.env-word-slot')).toBeNull();
+		expect(real.querySelector('.env-word')?.textContent?.trim()).toBe('Healthy');
+		const ghost = prod.querySelector('.env-tally-ghost')!;
+		expect(ghost.getAttribute('aria-hidden')).toBe('true');
+		expect(ghost.querySelectorAll('[data-env-tally]').length).toBe(0); // families are counted once
+		expect([...ghost.querySelectorAll('.env-word-ghost')].map((e) => e.textContent)).toContain('Rolled back');
+	});
 	it('a single place reads the ledger word, no count and no lag', () => {
 		const { container } = render(PromotionLane, { props: { lane: lane(), hrefFor: (n: { env: string }) => '/' + n.env, words: true, sites: true, reserve: true, ledger } as never });
 		const dev = container.querySelector('[data-tier="dev"]')!;

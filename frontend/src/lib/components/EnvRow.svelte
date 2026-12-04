@@ -157,10 +157,24 @@
 {#snippet sitesOf(c: EnvCell, lk: string)}
 	<span class="env-sites" class:env-sites--tally={!!c.tally} data-env-sites>
 		{#if c.tally}
-			{#each c.tally as f, fi (fi)}
-				{@const many = (c.sites?.length ?? 0) > 1}
-				<span class="env-tally" data-env-tally={f.state} data-env-tally-count={f.count}><span class="env-site"><LedgerMark state={f.state} recovered={f.recovered} count={f.count} label={c.label} /></span>{#if many}<span class="env-tally-n t-ui-sm tabular-nums text-fg-muted">{f.count}</span>{/if}{#if fi === 0}{@render wordOf(c)}{/if}</span>
-			{/each}
+			{@const many = (c.sites?.length ?? 0) > 1}
+			<!-- app page ?opt=film r5 nit: the word sits right after its family ("● 4 Healthy ◎ 1", no gap before the next family); the width the
+			     widest word would take is held by an invisible copy of the same row stacked in the same grid cell, so the box keeps one width
+			     whatever its word and the slack sits at the box's end, not between the word and the next mark -->
+			<span class="env-tally-stack">
+				<span class="env-tally-row">
+					{#each c.tally as f, fi (fi)}
+						<span class="env-tally" data-env-tally={f.state} data-env-tally-count={f.count}><span class="env-site"><LedgerMark state={f.state} recovered={f.recovered} count={f.count} label={c.label} /></span>{#if many}<span class="env-tally-n t-ui-sm tabular-nums text-fg-muted">{f.count}</span>{/if}{#if fi === 0 && c.word}{@render wordText(c)}{/if}</span>
+					{/each}
+				</span>
+				{#if c.wordSlot?.length}
+					<span class="env-tally-row env-tally-ghost" aria-hidden="true">
+						{#each c.tally as f, fi (fi)}
+							<span class="env-tally"><span class="env-site"></span>{#if many}<span class="env-tally-n t-ui-sm tabular-nums">{f.count}</span>{/if}{#if fi === 0}<span class="env-word-slot">{#each c.wordSlot as g (g)}<span class="env-word-ghost t-ui-sm">{g}</span>{/each}</span>{/if}</span>
+						{/each}
+					</span>
+				{/if}
+			</span>
 		{:else}
 		{#each wavesOf(c.sites ?? []) as g, gi (gi)}
 			{@const w = g[0].wave}
@@ -432,8 +446,21 @@
 		box-shadow: 0 0 0 1px var(--k-fg-muted);
 	}
 	/* app page ?opt=film: a family's mark and its count sit together (4px), families 8px apart */
-	.env-sites--tally {
+	.env-tally-stack {
+		display: inline-grid;
+		justify-items: start;
+	}
+	.env-tally-row {
+		grid-area: 1 / 1;
+		display: inline-flex;
+		align-items: center;
 		gap: 8px;
+	}
+	.env-tally-ghost {
+		visibility: hidden;
+		height: 0;
+		overflow: hidden;
+		pointer-events: none;
 	}
 	.env-tally {
 		display: inline-flex;
