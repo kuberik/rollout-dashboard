@@ -97,7 +97,7 @@
 	   Wide card (> 880px): one line. Mid (601-880): the change on line 1, place / strand / state on line 2. Phone (<= 600): change, place + strand, state. */
 	.lr { position: relative; padding: 0 16px; min-width: 0; }
 	.lr:hover { background: var(--k-hover); }
-	.lr-in { display: grid; grid-template-columns: 16px minmax(0, 1.4fr) minmax(14rem, 0.8fr) var(--lr-strand, 120px) minmax(0, 1.6fr) 2.5rem; grid-template-areas: 'mk ch id dr sn age' '. cl cl . . .'; column-gap: 16px; align-items: center; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--k-line-subtle); box-sizing: border-box; }
+	.lr-in { display: grid; grid-template-columns: 16px minmax(0, 1.4fr) minmax(calc(14rem + 28px), 0.8fr) var(--lr-strand, 120px) minmax(0, 1.45fr) 2.5rem; grid-template-areas: 'mk ch id dr sn age' '. cl cl . . .'; column-gap: 16px; align-items: center; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--k-line-subtle); box-sizing: border-box; }
 	:global(.lr:first-child) .lr-in { border-top: 0; }
 	.lr-mk { grid-area: mk; display: grid; place-items: center; width: 16px; }
 	.lr-ch { grid-area: ch; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; }
@@ -115,6 +115,13 @@
 	.lr.open .lr-n :global(.lr-chev) { transform: rotate(90deg); }
 	.lr-id { grid-area: id; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 	.lr-nm { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--k-fg-muted); min-width: 0; overflow-wrap: anywhere; }
+	/* identity r1: on the one-line layout the service cell never wraps; the glyph's 28px came out of the fr slack (the column's floor is
+	   14rem + 28), and a name longer than that truncates rather than drop the env tag to a second line */
+	@container (min-width: 881px) {
+		.lr:not(.dn) .lr-id { flex-wrap: nowrap; }
+		.lr:not(.dn) .lr-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+		.lr:not(.dn) .lr-id :global(> *:not(.lr-nm)) { flex: none; }
+	}
 	.lr-pl { color: var(--k-fg-subtle); white-space: nowrap; }
 	.lr-dr { grid-area: dr; display: flex; align-items: center; justify-self: start; min-width: 0; }
 	.lr-sn { grid-area: sn; font-size: 14px; line-height: 20px; color: var(--k-fg-muted); min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -142,7 +149,7 @@
 	.lr-code.first { margin-left: 0; margin-right: 8px; }
 	/* RICH rows (?opt=1, the default) on a BIG screen (card >= 1280px, viewport ~1575+; at the 1440 card the column made titles wrap, AD r5 #4 measured): the author of the change gets its own column before the age */
 	@container (min-width: 1280px) {
-		.lr.rich .lr-in { grid-template-columns: 16px minmax(0, 1.4fr) minmax(14rem, 0.8fr) var(--lr-strand, 120px) minmax(0, 1.6fr) minmax(8rem, 0.5fr) 2.5rem; grid-template-areas: 'mk ch id dr sn who age' '. cl cl . . . .'; }
+		.lr.rich .lr-in { grid-template-columns: 16px minmax(0, 1.4fr) minmax(calc(14rem + 28px), 0.8fr) var(--lr-strand, 120px) minmax(0, 1.45fr) minmax(8rem, 0.5fr) 2.5rem; grid-template-areas: 'mk ch id dr sn who age' '. cl cl . . . .'; }
 		.lr.rich .lr-who { display: flex; }
 		.lr.rich .lr-ref { display: inline; }
 	}

@@ -7,6 +7,7 @@
  *   chips    one per repo with something in flight (count = its in-flight changes); none selected = every repo
  *   landed   landed today, then the at-rest repos whose newest landing is older (one list, newest first)
  */
+import { serviceOf } from './identity/identity';
 import { ago, NOW, noReleasesApp, type HomeState } from './data';
 import { failedWord } from './state-words';
 import { beadRank } from '$lib/view-models/severity';
@@ -23,7 +24,7 @@ const SEV = (s: string): number => beadRank(s);
 export type PlumbRow = {
 	key: string; repo: string; ref: string; title: string; href: string; state: string; col: string; age: string; since: number;
 	/** identity (exp/identity): the service the meta line names (the one app, or the repo for a change that ships several) and the PR/commit URL */
-	app?: string; prNumber?: number | null; refHref?: string | null;
+	app?: string; /** the other services the change ships ("+N") */ more?: number; prNumber?: number | null; refHref?: string | null;
 	/** the service named under the state word (a multi-service change whose worst service is not every service) */
 	worst: string | null; services: Svc[] | null;
 	/** a failed change whose checks are all OK again: the row's mark is the ring */
@@ -36,8 +37,8 @@ export type PlumbLanded = { key: string; repo: string; ref: string; title: strin
 export type PlumbChip = { repo: string; count: number };
 export type Plumb = { stops: PlumbStop[]; total: number; chips: PlumbChip[]; landed: PlumbLanded[] };
 
-/** identity (exp/identity): the one app a change ships (its repo's name when it ships several, or none is known) and its PR/commit link */
-const idOf = (p: PChange) => ({ app: p.c.apps.length === 1 ? p.c.apps[0] : (p.c.repo.split('/').pop() ?? p.c.repo), prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null });
+/** identity (exp/identity, r1): the service whose state the row shows (+N for the others it ships, never the repo) and its PR/commit link */
+const idOf = (p: PChange) => ({ ...serviceOf(p), prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null });
 const appOfRest = (ps: PChange[], repo: string, ref: string): string => { const p = ps.find((x) => x.c.repo === repo && x.ref === ref); return p ? idOf(p).app : (repo.split('/').pop() ?? repo); };
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
 

@@ -115,20 +115,25 @@
 								{#each s.rows as it (it.key)}
 									{@const w = word(it)}
 									{@const sv = it.services}
-									<ChangeRow app={it.app ?? repoName(it.repo)} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={null}
-										word={w[0]} wordClass={w[1]} age={it.age} ageTitle="at this stop" class="plb-row" attrs={{ 'data-state': it.state, 'data-key': it.key }}>
+									{#snippet svcMore()}{#if sv}<button type="button" class="plb-svcs-n" data-services-count aria-label="{sv.length} services" aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>+{sv.length - 1}<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button>{/if}{/snippet}
+									<ChangeRow app={it.app ?? repoName(it.repo)} appMore={sv ? svcMore : undefined} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={null}
+										word={it.noReleases ?? w[0]} wordClass={w[1]} age={it.age} ageTitle="at this stop" class="plb-row" attrs={{ 'data-state': it.state, 'data-key': it.key }}>
 										{#snippet mark()}<StatusMark {...markOf(it.state, it.col, !!it.recovered)} />{/snippet}
-										{#snippet tail()}{#if it.worst}<span class="plb-worst" data-worst>{it.worst}</span>{/if}{#if it.noReleases}<span class="plb-norel" data-no-releases>{it.noReleases.toLowerCase()}</span>{/if}{#if sv}<span><button type="button" class="plb-svcs-n" data-services-count aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>{sv.length} services<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button></span>{/if}{/snippet}
+										<!-- identity r1: "No release source" is the row's state word (bead.ts), not a meta item -->
+										
+										
 									</ChangeRow>
 									{#if sv && opened[it.key]}
 										<li class="plb-svcs-li">
 										<ul class="plb-svcs" id="svcs-{it.key}" data-services={it.key}>
 											{#each servicesByUrgency(sv) as x (x.app)}
+												<!-- identity r1: a service sub-row sits on the parent change-rows grid: glyph + name under the title, its mark, word
+												     and age in the row's own mark, word and time columns -->
 												<li class="plb-svc" data-service={x.app}>
+													<span class="plb-svc-id"><AppGlyph name={x.app} size={20} /><span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}</span></span>
 													<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
-													<AppGlyph name={x.app} size={20} />
-													<span class="plb-svc-name t-ui-sm">{#if x.href}<a href={x.href} class="tap-link text-fg">{x.app}</a>{:else}<span class="text-fg">{x.app}</span>{/if}{#if sage(x.since)}<span class="t-meta tabular-nums text-fg-subtle">{' · '}{sage(x.since)}</span>{/if}</span>
-													<span class="plb-svc-word t-ui-sm {svcInk(x)}">{svcWord(x)}</span>
+													<span class="plb-svc-word {svcInk(x)}">{svcWord(x)}</span>
+													<span class="plb-svc-age">{sage(x.since) ?? ''}</span>
 												</li>
 											{/each}
 										</ul>
@@ -181,7 +186,13 @@
 	.plb-stop.empty .plb-head { min-height: 24px; padding-top: 4px; padding-bottom: 0; }
 	.plb-stop.empty .plb-node { top: 10px; background: var(--k-surface); box-shadow: inset 0 0 0 1.5px var(--k-fg-disabled), 0 0 0 4px var(--k-surface); }
 	.plb-stop + .plb-stop .plb-head { margin-top: 4px; }
-	.plb-svcs-li { grid-column: 1 / -1; list-style: none; }
+	.plb-svcs-li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; list-style: none; }
+	.plb-svcs { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; list-style: none; margin: 0 0 8px; padding: 0; }
+	.plb-svc { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 36px; }
+	.plb-svc-id { grid-column: 3; display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 4px; }
+	.plb-svc .plb-mark { grid-column: 5; display: inline-flex; }
+	.plb-svc-word { grid-column: 6; font-size: 12px; font-weight: 500; white-space: nowrap; }
+	.plb-svc-age { grid-column: 7; justify-self: end; padding-left: 4px; font-size: 12px; color: var(--k-fg-subtle); white-space: nowrap; font-variant-numeric: tabular-nums; }
 	.plb-route :global(.plb-row) { border-top: 0; }
 	.plb-svcs-n { white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; position: relative; z-index: 2; color: var(--k-fg-muted); }
 	.plb-svcs-n:hover { color: var(--k-fg); }
@@ -189,10 +200,7 @@
 	.plb-svcs-n :global(.plb-chev) { transition: transform 120ms ease; }
 	.plb-svcs-n[aria-expanded='true'] :global(.plb-chev) { transform: rotate(180deg); }
 	/* the fold: one line per service, its mark under the title's x (44 + 16 + 12 + 20 + 12), the word on the row's right edge (one x with the rows above) */
-	.plb-svcs { list-style: none; margin: 0 0 8px; padding: 0; }
-	.plb-svc { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 36px; padding: 0 16px 0 104px; }
 	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
-	.plb-svc-word { justify-self: end; white-space: nowrap; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
 	.plb-landed { padding: 4px 0; }
 	@container (max-width: 560px) {
@@ -203,7 +211,7 @@
 		.plb-route.change-rows { grid-template-columns: 28px 20px minmax(0, 1fr) 0 16px 0 max-content 8px; }
 		.plb-route :global(.crow-word) { display: none; }
 		.plb-svcs-n { min-height: 44px; margin: -14px 0; }
-		.plb-svc { padding: 4px 12px 4px 36px; grid-template-columns: 16px 20px minmax(0, 1fr); row-gap: 0; min-height: 44px; }
-		.plb-svc-word { grid-column: 3; grid-row: 2; justify-self: start; }
+		.plb-svc { min-height: 44px; }
+		.plb-svc-word { display: none; }
 	}
 </style>

@@ -8,6 +8,7 @@
  *   - the Team digest: per-stop counts, the stopped changes (capped, worst first), and the full list on demand.
  * FILM-BAR §5c: the digest is the same size at 10 or 1,000 team changes; only the opened fold grows.
  */
+import { serviceOf } from './identity/identity';
 import { STATE_WORD, stateKeyOf } from '$lib/view-models/app-state-word';
 import { beadRank } from '$lib/view-models/severity';
 import { ago, personName, NOW, inbox, type HomeState, type TRow } from './data';
@@ -129,7 +130,7 @@ function rowOf(p: PChange, hs: HomeState, team: boolean, asks: TRow[]): WhyRow {
 	const w = ask ? { ...w0, cause: [`your approval for ${ask.tier}`, alsoOf(ask)].filter(Boolean).join(' · ') } : w0;
 	return {
 		key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, col: p.col, state: q.state, mark: w.mark,
-		app: p.c.apps[0] ?? p.c.repo.split('/').pop() ?? p.c.repo,
+		app: serviceOf(p).app, /* identity r1: the service whose state the row shows, one rule with Home and /changes */
 		recovered: p.state === 'failed' && !!p.c.failure?.recovered, word: w.word, cause: w.cause,
 		worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null, noReleases: null,
 		person: team ? personName(p.c.author ?? p.c.person) : null, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p)),

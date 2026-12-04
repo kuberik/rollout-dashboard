@@ -72,7 +72,8 @@
 						<div class="contents" data-truth-kind="attention" data-truth-app={a.id.name} data-truth-href={a.href} data-truth-group={a.model.state === 'failed' ? 'failed' : 'approval'} {...row ? truthAttrs(row) : {}}>
 							<AttentionCard model={a.model} href={a.href} id={a.id} rollbackHref={a.rollbackHref ?? undefined} retryHref={a.retryHref} openHref={a.openHref} openLabel="Open change"
 								approve={a.yours && row ? approvalTarget(row, hs) : null} approveFallbackHref={a.yours ? a.openHref : undefined}>
-								{#snippet drawing()}<RepoCells cells={a.card.cells} size="M" />{/snippet}
+								<!-- identity r1: the meta line above names the ref; the strip draws where it is, not the ref again -->
+								{#snippet drawing()}<RepoCells cells={a.card.cells.map((c) => ({ ...c, beads: c.beads.map((b) => ({ ...b, refs: [] })) }))} size="M" />{/snippet}
 							</AttentionCard>
 						</div>
 					{/each}

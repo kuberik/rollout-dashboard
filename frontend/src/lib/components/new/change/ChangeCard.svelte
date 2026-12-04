@@ -45,8 +45,8 @@
 		<li class="cc-row relative px-4 py-3" data-commit={k.sha}>
 			<span class="cc-mark flex h-5 items-center justify-center"><ChangeKindMark kind="commit" label="Commit" /></span>
 			<p class="cc-main t-body min-w-0 text-fg [overflow-wrap:anywhere]">{#if k.href}<a href={toHref(k.href)} class="hover:underline before:absolute before:inset-0" data-commit-link>{k.title}</a>{:else}{k.title}{/if}</p>
-			{#if k.sha && (!prTitle || HEX.test(k.sha))}<span class="cc-id t-code-sm flex h-5 items-center whitespace-nowrap text-fg-subtle">{k.sha}</span>{/if}
-			{#if k.author && k.author !== omitAuthor}<p class="cc-sub t-meta flex min-w-0 items-center gap-1.5 text-fg-subtle" data-commit-author><Avatar name={personName(k.author) ?? k.author} src={avatarSrc(k.author)} size={20} /><span class="min-w-0 break-words text-fg-muted">{isViewer(k.author) ? 'you' : (personName(k.author) ?? k.author)}</span>{#if k.add != null}<span class="ml-2 tabular-nums" data-commit-stat><span class="text-fg-muted">+{k.add}</span>{' '}<span class="text-fg">−{k.del}</span></span>{/if}</p>{/if}
+			{#if k.sha && HEX.test(k.sha)}<span class="cc-id t-code-sm flex h-5 items-center whitespace-nowrap text-fg-subtle">{k.sha}</span>{/if}
+			{#if k.author && k.author !== omitAuthor}<p class="cc-sub t-meta flex min-w-0 items-center gap-1.5 text-fg-subtle" data-commit-author><Avatar name={personName(k.author) ?? k.author} src={avatarSrc(k.author)} size={16} /><span class="min-w-0 break-words text-fg-muted">{isViewer(k.author) ? 'you' : (personName(k.author) ?? k.author)}</span>{#if k.add != null}<span class="ml-2 tabular-nums" data-commit-stat><span class="text-fg-muted">+{k.add}</span>{' '}<span class="text-fg">−{k.del}</span></span>{/if}</p>{/if}
 		</li>
 		{/if}
 	{/each}

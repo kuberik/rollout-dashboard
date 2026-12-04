@@ -30,6 +30,7 @@
 		layout = 'stack',
 		strong = false,
 		lead,
+		appMore,
 		tail,
 		class: className = ''
 	}: {
@@ -47,6 +48,8 @@
 		strong?: boolean;
 		/** meta items before the app (the change page's AppIdentity) */
 		lead?: Snippet;
+		/** right after the app, inside its item: "+3" for a change that ships more services than the one named (serviceOf) */
+		appMore?: Snippet;
 		/** meta items after the author ("4 services", "no release source") */
 		tail?: Snippet;
 		class?: string;
@@ -58,7 +61,7 @@
 {#snippet meta()}
 	<span class="cid-mw"><span class="cid-meta" data-change-meta>
 		{#if lead}{@render lead()}{/if}
-		{#if app}<span class="cid-item cid-app" data-meta-app>{app}</span>{/if}
+		{#if app}<span class="cid-item cid-app" data-meta-app>{app}{#if appMore}<span class="cid-more">{@render appMore()}</span>{/if}</span>{/if}
 		{#if ref}<span class="cid-item" data-meta-ref={ref.kind}>{#if ref.href}<a href={ref.href} target="_blank" rel="noopener noreferrer" class="cid-ref" class:cid-sha={ref.kind === 'sha'} title={ref.kind === 'pr' ? `Pull request ${ref.label} on GitHub` : `Commit ${ref.label} on GitHub`}>{ref.label}</a>{:else}<span class="cid-ref" class:cid-sha={ref.kind === 'sha'}>{ref.label}</span>{/if}</span>{/if}
 		{#if who && author}<span class="cid-item" data-meta-author={author}><span class="cid-who"><Avatar name={who} src={avatarSrc(author)} size={16} /><span class="cid-who-n">{who}</span></span></span>{/if}
 		{#if tail}{@render tail()}{/if}
@@ -99,6 +102,7 @@
 	.cid-meta :global(> * + *)::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--k-fg-disabled); }
 	.cid-item { display: inline-flex; align-items: center; min-width: 0; }
 	.cid-app { color: var(--k-fg-muted); }
+	.cid-more { margin-left: 4px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.cid-ref { position: relative; z-index: 1; color: var(--k-fg-muted); font-variant-numeric: tabular-nums; }
 	a.cid-ref:hover { color: var(--k-fg); text-decoration: underline; }
 	.cid-sha { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
