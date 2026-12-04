@@ -358,3 +358,31 @@ export function stateCounts(w: Where, shown: boolean): Map<string, number> {
 	for (const g of w.aggregates) for (const [k, n] of Object.entries(g.states)) m.set(k, (m.get(k) ?? 0) + n);
 	return m;
 }
+
+/* ═══ ?opt=better: the strip's fold (round 2, B1). Only FULLY DEPLOYED apps are ever folded; every held / failing / waiting / checking / deploying / not-reached-yet app is a row at rest ═══ */
+export const BETTER_FOLD_CAP = 8;
+export type BetterFold = { key: 'pending' | 'deployed'; text: string; count: number; apps: string[] };
+export type BetterRows = { rows: WhereApp[]; folds: BetterFold[] };
+/**
+ * The rows of the better strip. <= FULL_APPS apps: every app. Otherwise: every non-deployed app at rest (cap BETTER_FOLD_CAP; the overflow is a SECOND fold
+ * that names its mix, "4 more · 2 checking · 2 waiting"), and the deployed apps ONE fold "N more apps · deployed" (with no non-deployed app, the first
+ * FULL_APPS deployed apps stay as rows). `expanded`: every app, no fold. Never mixes deployed and non-deployed apps in one fold.
+ */
+export function betterRowsOf(all: WhereApp[], expanded = false): BetterRows {
+	if (all.length <= FULL_APPS || expanded) return { rows: all, folds: [] };
+	const pending = all.filter((a) => !doneEverywhere(a));
+	const deployed = all.filter(doneEverywhere);
+	const rows = pending.slice(0, BETTER_FOLD_CAP);
+	const over = pending.slice(BETTER_FOLD_CAP);
+	const folds: BetterFold[] = [];
+	if (over.length) {
+		const mix = new Map<string, number>();
+		for (const a of over) mix.set(a.word.toLowerCase(), (mix.get(a.word.toLowerCase()) ?? 0) + 1);
+		folds.push({ key: 'pending', text: [`${over.length} more`, ...[...mix].map(([w, n]) => `${n} ${w}`)].join(' · '), count: over.length, apps: over.map((a) => a.app) });
+	}
+	const keep = rows.length ? 0 : FULL_APPS;
+	rows.push(...deployed.slice(0, keep));
+	const hid = deployed.slice(keep);
+	if (hid.length) folds.push({ key: 'deployed', text: `${hid.length} more app${hid.length === 1 ? '' : 's'} · deployed`, count: hid.length, apps: hid.map((a) => a.app) });
+	return { rows, folds };
+}

@@ -29,6 +29,7 @@
 	import { envTheme } from '../rollout-view';
 	import { isViewer, clock, span } from '../change-view';
 	import { foldWindow, type Ev } from './detail-model';
+	import { tierRank } from '$lib/view-models/sites-waves';
 
 	let {
 		events,
@@ -36,6 +37,7 @@
 		headBuild = null,
 		ciHref = null,
 		compact = false,
+		headerWho = null,
 		max = 6,
 		moreHref = null,
 		class: className = ''
@@ -49,6 +51,8 @@
 		ciHref?: string | null;
 		/** ?opt=better: ONE 48px line per event (mark · verb · env · app · regions · who · age), no spine, no deltas, no second line; at most `max` rows, the rest ONE fold row to `moreHref` (never an in-place expand) */
 		compact?: boolean;
+		/** ?opt=better: the person the page header already names; a Merged row by them does not say it again (one fact once) */
+		headerWho?: string | null;
 		max?: number;
 		moreHref?: string | null;
 		class?: string;
@@ -76,10 +80,26 @@
 	const recoveredEv = (e: Ev) => !!e.href && newestFail.has(e) && failureRecoveredNow(e.href);
 	const showWho = (e: Ev) => !!e.who && e.who !== 'Automatic';
 	/* compact: a person is named only on Merged and Approved rows (a deploy's actor is the controller's) */
-	const compactWho = (e: Ev) => showWho(e) && (e.kind === 'merged' || /approv/i.test(e.words));
+	const compactWho = (e: Ev) => showWho(e) && (e.kind === 'merged' || /approv/i.test(e.words)) && !(e.kind === 'merged' && !!headerWho && e.who === headerWho);
 	/* compact: a place event draws its env as the chip, so the verb drops the words that say it again ("Held in staging" + STAGING = "Held" + STAGING, as "Deployed" + DEV) */
+	const TIERS = /\b(dev|test|staging|prod)\b/gi;
 	const chipOf = (e: Ev) => (e.tier && e.kind !== 'merged' && e.kind !== 'released' && (!/\sin\s/i.test(e.words) || new RegExp(`\\sin\\s+${e.tier}$`, 'i').test(e.words)) ? e.tier : null);
-	const verbOf = (e: Ev) => (chipOf(e) ? e.words.replace(new RegExp(`\\s+in\\s+${e.tier}$`, 'i'), '') : e.words);
+	/* r2 (4): a hold across several tiers ("Held in prod and staging") draws one env chip per tier, in the strip's order, and the verb drops the words the chips say */
+	const chipsOf = (e: Ev): NonNullable<Ev['tier']>[] => {
+		const one = chipOf(e);
+		if (one) return [one];
+		if (e.kind === 'merged' || e.kind === 'released') return [];
+		const m = /\sin\s+((?:(?:dev|test|staging|prod)(?:,|\s|and)*)+)$/i.exec(e.words);
+		if (!m) return [];
+		const ts = [...new Set([...m[1].matchAll(TIERS)].map((x) => x[1].toLowerCase()))] as NonNullable<Ev['tier']>[];
+		return ts.sort((a, b) => tierRank(a, 0) - tierRank(b, 0));
+	};
+	/* r2 (7): "Wave N" is ONE wording on every row: the verb is the bare word, the wave is its own meta fact */
+	const verbOf = (e: Ev) => {
+		const w = chipsOf(e).length ? e.words.replace(/\s+in\s+.*$/i, '') : e.words;
+		return w.replace(/^Wave \d+\s+/i, '').replace(/^./, (x) => x.toUpperCase());
+	};
+	const waveOf = (e: Ev) => (e.wave != null ? `Wave ${e.wave}` : /^Wave \d+/i.test(e.words) ? /^Wave \d+/i.exec(e.words)![0] : '');
 	const lineEvents = $derived(compact ? events.slice(0, max) : []);
 	const earlier = $derived(compact ? Math.max(0, events.length - max) : 0);
 	const spine = (node: HTMLElement) => (compact ? undefined : ledgerSpine(node));
@@ -92,7 +112,7 @@
 			{@const ln = linkOf(e)}
 			{@const sites = sitesText(e)}
 			<li data-ev={e.kind} data-place={e.place ?? undefined}>
-				<div class="tap-zone flex min-h-12 items-center gap-3 px-4 hover:bg-hover" data-ev-line>
+				<div class="tap-zone flex min-h-12 items-center gap-3 px-4 max-sm:py-2 hover:bg-hover" data-ev-line>
 					<span class="flex h-5 w-4 shrink-0 items-center justify-center">
 						{#if e.kind === 'released'}<ChangeKindMark kind="build" label="Released" />
 						{:else if e.kind === 'merged'}<ChangeKindMark kind={e.words === 'Committed' ? 'commit' : 'merge'} label={e.words} />
@@ -104,10 +124,11 @@
 						{:else}<StatusMark state="failed" recovered={recoveredEv(e)} />{/if}
 					</span>
 					{#if ln}<a href={ln.ext ? ln.href : toHref(ln.href)} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" title={ln.ext ? `Open ${ln.text.toLowerCase()} ↗` : 'Open rollout'} data-ev-verb data-ev-link>{verbOf(e)}</a>{:else}<span class="t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb>{verbOf(e)}</span>{/if}
-					{#if chipOf(e)}{@const tier = chipOf(e)!}<Chip role="env" theme={envTheme(tier)} label={tier} class="shrink-0" />{/if}
-					{#if multiApp && e.app}<span class="t-meta inline-flex min-w-0 shrink items-center gap-1 text-fg-muted" data-ev-app><AppGlyph name={e.app} size={20} class="shrink-0" /><span class="truncate">{e.app}</span></span>{/if}
+					{#each chipsOf(e) as tier (tier)}<Chip role="env" theme={envTheme(tier)} label={tier} class="shrink-0" />{/each}
+					{#if multiApp && e.app}<span class="t-meta inline-flex min-w-0 shrink items-center gap-1 text-fg-muted" data-ev-app><AppGlyph name={e.app} size={20} class="shrink-0" /><span class="min-w-0 [overflow-wrap:anywhere] sm:truncate">{e.app}</span></span>{/if}
+					{#if waveOf(e)}<span class="t-meta shrink-0 whitespace-nowrap text-fg-muted" data-ev-wave>{waveOf(e)}</span>{/if}
 					{#if sites}<span class="t-meta min-w-0 truncate text-fg-muted max-sm:hidden" data-ev-sites>{sites}</span>{/if}
-					{#if compactWho(e)}<span class="t-meta inline-flex min-w-0 items-center gap-1.5 text-fg-muted max-sm:hidden" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="truncate">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
+					{#if compactWho(e)}<span class="t-meta inline-flex min-w-0 items-center gap-2 text-fg-muted max-sm:hidden" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={20} />{/if}<span class="truncate">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
 					<span class="t-meta ml-auto shrink-0 whitespace-nowrap tabular-nums text-fg-subtle" title={clock(e.at)} data-ev-age>{ago(e.at)}</span>
 					<!-- the row's link cue AT REST (review 2026-12-04: a hover-only affordance is invisible on touch): a chevron opens the rollout, the square arrow leaves for GitHub / CI; a row with no link keeps the 12px track so every age ends at one x -->
 					<span class="flex w-3 shrink-0 items-center justify-center text-fg-subtle" aria-hidden="true" data-ev-cue={ln ? (ln.ext ? 'ext' : 'in') : undefined}>{#if ln}{#if ln.ext}<ArrowUpRightFromSquareOutline class="h-3 w-3" />{:else}<ChevronRightOutline class="h-3 w-3" />{/if}{/if}</span>

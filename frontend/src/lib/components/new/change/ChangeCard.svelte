@@ -22,7 +22,7 @@
 	/** a commit row may also carry its own diffstat and the change page it links to (the App page's "In this release" reuses this card) */
 	export type CardCommit = Commit & { add?: number | null; del?: number | null; href?: string | null };
 
-	let { commits, stat = null, checkText = null, checkRow = null, title = 'Change', max = null, more = null, prTitle = null, omitAuthor = null, class: className = '' }: { commits: CardCommit[]; /** the card's title (default "Change") */ title?: string; /** cap the rows; the rest is `more` */ max?: number | null; /** the link that stands for the rows past `max` */ more?: { text: string; href: string } | null; /** change page `?opt=why`: the PR's title; a single commit that carries it draws as the short sha and its diffstat only (the title is the page's, the author the header's) */ prTitle?: string | null; /** change page `?opt=why`: an author the header already names; a commit by them does not repeat the face and name */ omitAuthor?: string | null; /** the range's size: additions / deletions when known, always the file count */ stat?: { add: number | null; del: number | null; files: number } | null; checkText?: string | null; /** ?opt=better: the PR's checks as a row (a mark + a neutral word) instead of text in the rollup */ checkRow?: { text: string; state: 'done' | 'failed' | 'checking' | 'none' } | null; class?: string } = $props();
+	let { commits, stat = null, checkText = null, checkRow = null, reserve = false, title = 'Change', max = null, more = null, prTitle = null, omitAuthor = null, class: className = '' }: { commits: CardCommit[]; /** the card's title (default "Change") */ title?: string; /** cap the rows; the rest is `more` */ max?: number | null; /** the link that stands for the rows past `max` */ more?: { text: string; href: string } | null; /** change page `?opt=why`: the PR's title; a single commit that carries it draws as the short sha and its diffstat only (the title is the page's, the author the header's) */ prTitle?: string | null; /** change page `?opt=why`: an author the header already names; a commit by them does not repeat the face and name */ omitAuthor?: string | null; /** the range's size: additions / deletions when known, always the file count */ stat?: { add: number | null; del: number | null; files: number } | null; checkText?: string | null; /** ?opt=better: the PR's checks as a row (a mark + a neutral word) instead of text in the rollup */ checkRow?: { text: string; state: 'done' | 'failed' | 'checking' | 'none' } | null; /** ?opt=better: hold the card's height while the checks row and diffstat arrive (a bare card is a commit row + a checks row: 2 x 48px), so nothing moves after first paint */ reserve?: boolean; class?: string } = $props();
 	const HEX = /^[0-9a-f]{7,40}$/;
 	const lead = $derived(commits.length ? plural(commits.length, 'commit') : '');
 	const tail = $derived([stat ? plural(stat.files, 'file') : '', checkText ?? ''].filter(Boolean).join(' · '));
@@ -33,13 +33,14 @@
 <!-- Group's chrome (Card, padded false, divided rows), with the diffstat in GitHub's colours (owner 2026-11-12: "the diff +- lines is not colored") -->
 <Card icon={CodeBranchOutline} {title} padded={false} class={className}>
 	{#snippet rollup()}<span class="t-ui-sm tabular-nums text-fg-subtle" data-change-rollup>{#if bare}{[plural(1, 'commit'), tail].filter(Boolean).join(' · ')}{:else}{lead}{#if lead && stat?.add != null}{' · '}{/if}{#if stat?.add != null}<span class="text-fg-muted" data-diff-add>+{stat.add}</span>{' '}<span class="text-fg" data-diff-del>−{stat.del}</span>{/if}{#if tail}{' · '}{tail}{/if}{/if}</span>{/snippet}
-	<ul class="divide-y divide-line-subtle">
+	<ul class="divide-y divide-line-subtle {reserve && bare ? 'min-h-24' : ''}" data-change-list>
 	{#each max ? commits.slice(0, max) : commits as k (k.sha + k.title)}
 		{#if bare}
 		{#if HEX.test(k.sha)}<!-- a build or version is never printed as the commit: with no commit hash the row is dropped and the rollup stays -->
 		<li class="cc-bare relative flex min-h-12 items-center gap-3 px-4" data-commit={k.sha} data-commit-bare>
 			<ChangeKindMark kind="commit" label="Commit" />
 			<span class="t-code-sm text-fg-muted">{k.sha}</span>
+			{#if k.author && k.author !== omitAuthor}<span class="t-meta inline-flex min-w-0 items-center gap-2 text-fg-muted" data-commit-author><Avatar name={k.author} src={avatarSrc(k.author)} size={20} /><span class="truncate">{k.author}</span></span>{/if}
 			{#if stat?.add != null}<span class="t-meta ml-auto tabular-nums" data-diff-stat><span class="text-fg-muted" data-diff-add>+{stat.add}</span>{' '}<span class="text-fg" data-diff-del>−{stat.del}</span></span>{/if}
 		</li>
 		{/if}

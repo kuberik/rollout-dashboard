@@ -108,20 +108,20 @@ describe('?opt=better', () => {
 			unmount();
 		}
 	});
-	it('the strip is one row per app, never two columns', () => {
+	it('the strip is one row per app, never two columns (r2: the default strip EnvRow boxes, one column, folds only deployed apps)', () => {
 		for (const k of ['multi', 'stress', 'held']) {
 			const { container, unmount } = draw(k, 'better');
-			const rows = [...container.querySelectorAll('[data-where-bare] [data-where-app]')];
-			const apps = rows.map((r) => r.getAttribute('data-where-app'));
+			const rows = [...container.querySelectorAll('[data-better-strip] [data-env-state]')];
+			const apps = rows.map((r) => r.getAttribute('data-env-state'));
 			expect(new Set(apps).size, k).toBe(apps.length);
-			expect(container.querySelector('[data-where-bare] ul')!.className).toContain('wl');
-			expect(container.querySelector('[data-where-bare]')!.closest('.card, [data-card]')).toBeNull();
-			expect(container.querySelectorAll('[data-where-bare]').length).toBe(1);
+			expect(container.querySelector('[data-better-strip] .env-grid--rows'), k).not.toBeNull();
+			expect(container.querySelector('[data-better-strip] .env-grid--pairs'), k).toBeNull();
+			expect(container.querySelector('[data-better-strip]')!.closest('.card, [data-card]')).toBeNull();
+			expect(container.querySelectorAll('[data-better-strip]').length).toBe(1);
 			unmount();
 		}
 		const stress = draw('stress', 'better').container;
-		expect(stress.querySelectorAll('[data-where-bare] [data-where-app]').length).toBeLessThanOrEqual(3 + 3);
-		expect(stress.querySelector('[data-where-bare] [data-where-more]')).not.toBeNull();
+		expect(stress.querySelector('[data-better-strip] [data-where-more]')).not.toBeNull();
 	});
 	it('keeps the fluid aside marker and the default and why layouts', () => {
 		expect(draw('held', 'better').container.querySelector('[data-layout="aside-fluid"]')).not.toBeNull();
@@ -170,8 +170,8 @@ describe('truth (2026-12-04): one production tally, the PR\'s own author and dif
 	it('review r2: a tier not reached draws one hollow ring per wave, the same count the Summary prints (held: prod 3 waves)', () => {
 		const r = draw('held', 'better');
 		const st = stagesOf({ kind: 'change', change: chg('held') }, 'incident');
-		const prodPill = r.container.querySelector('[data-where-bare] [data-stop="prod"]')!;
-		expect(prodPill.querySelector('[data-stop-waves]')?.getAttribute('data-stop-waves')).toBe(String(prodTally(st).marks));
+		const prodPill = r.container.querySelector('[data-better-strip] [data-env-box][data-stage-tile$="|prod"]')!;
+		expect(prodPill.querySelectorAll('[data-stage-row]').length).toBe(prodTally(st).marks);
 		expect(r.container.querySelector('[data-summary-prod]')!.textContent).toContain(`${prodTally(st).marks} waves`);
 		r.unmount();
 	});

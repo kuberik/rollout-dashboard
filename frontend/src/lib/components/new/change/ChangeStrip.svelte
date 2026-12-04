@@ -24,8 +24,16 @@
 	import type { SiteState } from '$lib/components/SiteMark.svelte';
 	import type { TChange, HomeState } from '../data';
 	import { stagesOf } from '../stages/stages-model';
+	import { betterRowsOf, type Where } from './where-model';
 
-	let { change: c, scenario = 'incident', class: className = '' }: { change: TChange; scenario?: HomeState; class?: string } = $props();
+	/**
+	 * `better` + `where` (?opt=better, round 2): the SAME EnvRow progression boxes, drawn as ONE column of rows (EnvRow `pairs={false}`): [glyph + app name, several apps]
+	 * . tier boxes on shared tier columns with a fixed 40px join . the row's ONE state word + age (whereOf's, always shown). Role: where each app's change is
+	 * and what it waits for, in the default strip's own grammar (no second pill style). A tier not reached is the same box with hollow marks. The fold
+	 * ("N more apps · deployed") hides only fully deployed apps (where-model `betterRowsOf`).
+	 */
+	let { change: c, scenario = 'incident', better = false, where = null, class: className = '' }: { change: TChange; scenario?: HomeState; better?: boolean; where?: Where | null; class?: string } = $props();
+	let expanded = $state(false);
 
 	const SITE: Record<StageState, SiteState> = { deployed: 'done', checking: 'checking', paused: 'held', deploying: 'deploying', held: 'held', approval: 'approval', failed: 'failed', notreached: 'notreached', notaffected: 'notaffected', replaced: 'notaffected' };
 
@@ -58,14 +66,31 @@
 			})
 		}))
 	);
+	const plan = $derived(better && where ? betterRowsOf(where.all, expanded) : null);
+	const byApp = $derived(new Map(where?.all.map((a) => [a.app, a]) ?? []));
+	const several = $derived((where?.all.length ?? 0) > 1);
+	const bLanes = $derived<EnvLane[]>(
+		plan
+			? [
+					...plan.rows.map((a) => {
+						const l = lanes.find((x) => x.key === a.app);
+						return { key: a.app, label: a.app, app: several ? a.app : undefined, href: `/apps/${a.app}`, state: { word: a.word, age: a.age || undefined }, cells: l?.cells ?? [] } satisfies EnvLane;
+					}),
+					...plan.folds.map((f) => ({ key: 'fold-' + f.key, label: f.text, cells: [], fold: { text: f.text, expanded: false, toggle: () => (expanded = true) } }) satisfies EnvLane),
+					...(expanded && where && where.all.length > 3 ? [{ key: 'fold-less', label: 'Show fewer', cells: [], fold: { text: 'Show fewer', expanded: true, toggle: () => (expanded = false) } } satisfies EnvLane] : [])
+				]
+			: []
+	);
 	const label = $derived(
 		lanes.map((l) => (lanes.length > 1 ? l.label + ': ' : '') + l.cells.filter(Boolean).map((cell) => cell!.label + ' ' + cell!.sites!.map((x) => x.name + ' ' + x.word).join(', ')).join('; ')).join('. ')
 	);
 </script>
 
-<div class="w-full min-w-0 {className}" data-change-strip data-stages role="group" aria-label={label}>
+<div class="w-full min-w-0 {className}" data-change-strip data-stages data-better-strip={plan ? '' : undefined} role="group" aria-label={label}>
 	<div class="cs-strip min-w-0">
-		{#if lanes.length > 1}
+		{#if plan}
+			<EnvRow lanes={bLanes} size="L" pairs={false} join={40} />
+		{:else if lanes.length > 1}
 			<EnvRow {lanes} size="L" />
 		{:else if lanes.length === 1}
 			<EnvRow cells={lanes[0].cells.filter((x): x is EnvCell => !!x)} lane={lanes[0].key} size="L" />
