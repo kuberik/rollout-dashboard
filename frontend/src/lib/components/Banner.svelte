@@ -830,7 +830,7 @@
 		.bn--v2 .bn-details::after {
 			content: '';
 			position: absolute;
-			inset: -14px -8px;
+			inset: -16px -8px; /* 16 + 32 = 48 ≥ 44 at any zoom rounding (AD r7 measured 43 at -14) */
 		}
 		/* phone: two rows at most: [title … Details] then the tokens (Details never wraps to a third row behind long tokens) */
 		.bn--v2 .bn-det-ph {

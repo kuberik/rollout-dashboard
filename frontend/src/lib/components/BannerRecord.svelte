@@ -122,7 +122,8 @@
 		width: 8px;
 		height: 8px;
 		border-radius: 9999px;
-		align-self: center;
+		align-self: flex-start;
+		margin-top: 6px; /* centred on the FIRST line of a name that wraps */
 	}
 	.br-seg {
 		display: inline-flex;
