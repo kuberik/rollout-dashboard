@@ -732,7 +732,6 @@ lib/components/new/app/AppDetail.svelte	aria-label	… context
 lib/components/new/app/AppDetail.svelte	code	(max-width: 639px)
 lib/components/new/app/AppDetail.svelte	text	All environments
 lib/components/new/app/AppDetail.svelte	code	Deploy … to ….
-lib/components/new/app/AppDetail.svelte	title	Deployment failed
 lib/components/new/app/AppDetail.svelte	code	Open rollout
 lib/components/new/app/AppDetail.svelte	code	Retry failed
 lib/components/new/app/AppDetail.svelte	code	Retry started
@@ -750,6 +749,7 @@ lib/components/new/app/PlaceRow.svelte	aria-label	… in …
 lib/components/new/app/PlaceRow.svelte	aria-label	… the deployment pipeline of … in …
 lib/components/new/app/PlaceRow.svelte	text	… Waiting for
 lib/components/new/app/PlaceRow.svelte	title	Held by the pin
+lib/components/new/app/PlaceRow.svelte	title	Waiting for …
 lib/components/new/AppCard.svelte	code	No releases
 lib/components/new/AppCard.svelte	code	Not deployed
 lib/components/new/ApprovalLayer.svelte	code	left:…px;width:…px;${below ?

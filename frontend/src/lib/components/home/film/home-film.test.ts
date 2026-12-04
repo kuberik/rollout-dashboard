@@ -134,7 +134,7 @@ describe('the Spotlight strip tells the truth about the app (exp/home-strip-trut
 			const F = homeFilm(hs as never);
 			for (const n of F.needs) {
 				const rows = R.rows.filter((r) => r.app === n.app);
-				const has = new Set(rows.map((r) => r.tier));
+				const has = new Set<string>(rows.map((r) => r.tier));
 				const ask = homePage(hs as never).asks.find((a) => a.key === n.key)!;
 				const build = n.failed ? ask.row.version : (n.approve?.build ?? buildInQuestionFacts(ask.row)?.build ?? ask.row.version);
 				for (const st of n.track.stops) {
