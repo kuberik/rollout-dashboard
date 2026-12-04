@@ -60,7 +60,7 @@ describe('a build off the release line does not carry the change (the app page c
 		const pill = w.all[0].pills.find((p) => p.tier === 'dev')!;
 		expect(pill.reached).toBe(false);
 		expect(pill.word).toBe('Newer build');
-		expect(pill.marks.map((m) => m.mark)).toEqual(['notreached']);
+		expect(pill.marks).toEqual([]);
 		/* the Journey agrees: the first deploy is the staging deploy, not dev's e936e6f */
 		expect(journeyOf(c, 'incident')[2].fact).toBe('staging');
 		/* every place that carries the change runs one build: the header prints it once */

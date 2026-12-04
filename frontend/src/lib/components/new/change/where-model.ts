@@ -17,7 +17,7 @@ import { availableReleases, releaseCandidates } from '$lib/releases/registry.sve
 import { historyOfChange, rolledBackAt, rolledBackSince, shortBuild, ago, type TChange, type HomeState, type TierKey } from '../data';
 import type { Mark } from '$lib/components/home/film/home-film';
 import { STATE_WORD, worstKey, type StateKey } from '$lib/view-models/app-state-word';
-import { failedWord, approvalWord } from '../state-words';
+import { failedWord, approvalWord, failedParts } from '../state-words';
 import { holdWord } from '../rollout-view';
 import { tierRank } from '$lib/view-models/sites-waves';
 import { findRolloutByPath } from '$lib/rollout-identity';
@@ -81,9 +81,11 @@ export type WherePill = {
 	places: number;
 	/** the age of the state when the tier is not at rest ("1h"), subtle ink beside the word */
 	age: string;
-	/** the tier's place count when it has several ("prod · 5"), so the marks reconcile with the card's count */
+	/** the tier's place count when it has several */
 	count: number | null;
-	/** a multi-app row's passed or not-reached tier: StopTrack's `row` grammar, a bare mark on the line (no pill, no tier word); only the stopping tier keeps its pill */
+	/** r4: the ONE count a pill prints: null for one place, "3" when several places share the state, "1 of 3" when the places are mixed (count of the worst state). The pill holds ONE mark, never one per region. */
+	countText: string | null;
+	/** a multi-app (> FULL_APPS) row's PASSED tier: a bare 8px dot on the line (no pill, no tier word). A tier not reached is always a labelled dashed pill, never bare; only the stopping tier keeps its mark pill */
 	bare: boolean;
 };
 export type WhereApp = {
@@ -95,6 +97,10 @@ export type WhereApp = {
 	mark: WhereMark;
 	recovered: boolean;
 	pills: WherePill[];
+	/** r4: the row's ONE state word (the stopping tier's; "Deployed" when every tier is at rest; "Not reached" when none), drawn in the row's right-hand state column */
+	word: string;
+	/** the age of that state (the stopping tier's), "" at rest; the state column hides it when the banner prints the same age */
+	age: string;
 };
 /** the ONE fold: the apps past the row cap and the apps that run the change everywhere, "N more apps" with the worst mark among them, a 44px button that expands. `states` is what is behind it, per state (the fold's invariant). */
 export type WhereAggregate = { key: string; kind: 'more'; mark: WhereMark; recovered: boolean; count: number; text: string; states: Record<string, number>; apps: string[] };
@@ -123,6 +129,8 @@ const PRIORITY = new Set<StateKey | 'none'>(['failed', 'stuck']);
 export const MAX_PILL_MARKS = 5;
 
 const chipOf = (tier: TierKey, label: string): string => (tier === 'prod' && label && label !== 'production' && label !== 'default' && !label.startsWith('prod-') ? `prod-${label}` : tier === 'prod' ? 'prod' : label || tier);
+
+const recoveredPlace = (p: Place): boolean => !!(p.row ?? p.tabRow)?.failure?.recovered;
 
 /** a place the change failed on and the controller rolled back: its current build no longer carries the change */
 function rolledBackHere(c: TChange, scenario: HomeState, p: Place): boolean {
@@ -164,7 +172,8 @@ const RANK: Record<string, number> = { failed: 0, stuck: 1, rolledBack: 2, held:
 function markOfState(s: StateKey | 'none', rows: WhereRow[]): { mark: WhereMark; recovered: boolean } {
 	const of = rows.filter((r) => r.state === s);
 	/* the green dot only when EVERY place runs the change: a tier not reached makes the app's mark the hollow ring */
-	if (s === 'rest' && rows.some((r) => r.state === 'none')) return { mark: 'notreached', recovered: false };
+	/* a place on a NEWER or custom build is past the change, not behind it: it never makes the app hollow */
+	if (s === 'rest' && rows.some((r) => r.state === 'none' && r.word !== 'Newer build')) return { mark: 'notreached', recovered: false };
 	switch (s) {
 		case 'failed': case 'stuck': return { mark: 'failed', recovered: of.length > 0 && of.every((r) => r.recovered) };
 		case 'rolledBack': return { mark: 'back', recovered: false };
@@ -183,24 +192,16 @@ function pillOf(tier: TierKey, rows: WhereRow[], newest: string | null, several:
 	const reached = state !== 'none';
 	const sorted = [...rows].sort((a, b) => RANK[a.state] - RANK[b.state]);
 	const worst = reached ? sorted[0] : rows[0];
-	let marks: PillMark[];
-	if (!reached) marks = [{ mark: 'notreached', recovered: false, n: null }];
-	else if (rows.length <= MAX_PILL_MARKS) marks = sorted.map((r) => ({ mark: r.mark, recovered: r.recovered, n: null }));
-	else {
-		const g = new Map<string, PillMark & { sev: number }>();
-		for (const r of sorted) {
-			const k = `${r.mark}|${r.recovered}`;
-			const e = g.get(k);
-			if (e) e.n = (e.n ?? 0) + 1; else g.set(k, { mark: r.mark, recovered: r.recovered, n: 1, sev: RANK[r.state] });
-		}
-		marks = [...g.values()].sort((a, b) => (b.n ?? 0) - (a.n ?? 0) || a.sev - b.sev).map(({ sev: _s, ...m }) => m);
-	}
+	/* r4: ONE mark per pill (the worst place's), never one per region; a tier not reached draws none (its dashed pill and its name say it) */
+	const marks: PillMark[] = reached ? [{ mark: worst.mark, recovered: worst.recovered, n: null }] : [];
+	const sameState = reached ? sorted.filter((r) => r.state === worst.state).length : rows.length;
+	const countText = rows.length < 2 || !reached ? null : sameState === rows.length ? String(rows.length) : `${sameState} of ${rows.length}`;
 	const word = !reached ? (rows.every((r) => r.word === 'Newer build') ? 'Newer build' : null) : state === 'rest' ? null : state === 'failed' ? failedWord(worst.recovered) : state === 'approval' ? (worst.yours ? approvalWord(true) : STATE_WORD.approval) : STATE_WORD[state];
-	return { tier, name: tier, reached, marks, state, word, href: worst.href, build: several && reached && worst.build && worst.build !== newest ? worst.build : null, places: rows.length, age: reached && state !== 'rest' ? worst.age : '', count: rows.length > 1 ? rows.length : null, bare: false };
+	return { tier, name: tier, reached, marks, state, word, href: worst.href, build: several && reached && worst.build && worst.build !== newest ? worst.build : null, places: rows.length, age: reached && state !== 'rest' ? worst.age : '', count: rows.length > 1 ? rows.length : null, countText, bare: false };
 }
 
 /** an app whose every place runs the change healthily, in every tier it has */
-const doneEverywhere = (a: WhereApp): boolean => a.state === 'rest' && a.pills.every((p) => p.reached && p.state === 'rest');
+const doneEverywhere = (a: WhereApp): boolean => a.state === 'rest' && a.pills.every((p) => (p.reached && p.state === 'rest') || p.word === 'Newer build');
 
 export function whereOf(c: TChange, scenario: HomeState): Where {
 	const { places, unaffected } = classified(c, scenario);
@@ -224,10 +225,13 @@ export function whereOf(c: TChange, scenario: HomeState): Where {
 		const several = b.builds.size > 1;
 		const pills = [...new Set(b.rows.map((r) => r.tier))].map((t) => pillOf(t, b.rows.filter((r) => r.tier === t), b.newest, several));
 		const { mark, recovered } = markOfState(state, b.rows);
-		return { app: b.app, build: sharedBuild ? null : several ? b.newest : b.build, state, mark, recovered, pills };
+		/* r4: the row's ONE word and its age: the stopping tier's (worst first), else Deployed / Not reached */
+		const stop = [...pills].filter((p) => p.reached && p.state !== 'rest').sort((a, c2) => RANK[a.state] - RANK[c2.state])[0];
+		const word = stop?.word ?? (state === 'rest' ? 'Deployed' : (pills.find((p) => p.word)?.word ?? 'Not reached'));
+		return { app: b.app, build: sharedBuild ? null : several ? b.newest : b.build, state, mark, recovered, pills, word, age: stop?.age ?? '' };
 	});
-	/* more than FULL_APPS apps: a tier at rest, or not reached, is a bare mark on the line; the stopping tier keeps its pill */
-	if (!few) for (const a of apps) for (const p of a.pills) if (!p.reached || p.state === 'rest') { p.bare = true; p.marks = [{ mark: p.reached ? 'done' : 'notreached', recovered: false, n: null }]; }
+	/* more than FULL_APPS apps: a tier at rest is a bare 8px dot on the line; a tier not reached is still a labelled dashed pill; the stopping tier keeps its mark pill */
+	if (!few) for (const a of apps) for (const p of a.pills) if (p.reached && p.state === 'rest') { p.bare = true; p.marks = [{ mark: 'done', recovered: false, n: null }]; p.countText = null; }
 	if (apps.length > 1) apps.sort((a, b) => RANK[a.state] - RANK[b.state] || a.app.localeCompare(b.app));
 	let shown: WhereApp[] = apps;
 	const aggregates: WhereAggregate[] = [];
@@ -250,9 +254,11 @@ export function whereOf(c: TChange, scenario: HomeState): Where {
 	const ks = apps.map((a) => a.state).filter((s): s is StateKey => s !== 'none');
 	const prodApps = apps.filter((a) => a.pills.some((p) => p.tier === 'prod'));
 	const inProd = prodApps.filter((a) => a.pills.filter((p) => p.tier === 'prod').every((p) => p.state === 'rest')).length;
-	const runN = places.filter((p) => p.kind === 'running').length;
-	const rollup = apps.length > 1 && prodApps.length ? `${inProd} of ${prodApps.length} apps in prod` : `${runN} of ${all.length} place${all.length === 1 ? '' : 's'}`;
 	const failedPl = places.filter((p) => p.kind === 'failed' || p.newerFails);
+	/* the app page's own count (stages-model `rollup`): the places that RUN the change in any state, a failing one included (it runs a build of the change), then the failing part */
+	const runN = places.filter((p) => p.kind === 'running' || p.kind === 'failed').length;
+	const failN = failedPl.length, recN = failedPl.filter((p) => recoveredPlace(p)).length;
+	const rollup = apps.length > 1 && prodApps.length ? `${inProd} of ${prodApps.length} apps in prod` : [`${runN} of ${all.length} place${all.length === 1 ? '' : 's'}`, ...failedParts(failN, recN)].join(' · ');
 	const failedRecovered = failedPl.length > 0 && failedPl.every((p) => !!(p.row ?? p.tabRow)?.failure?.recovered);
 	return { apps: shown, all: apps, aggregates, total: apps.length, rollup, key: ks.length ? worstKey(ks) : null, failedRecovered, rolledBack: built.flatMap((b) => b.rows.filter((r) => r.state === 'rolledBack').map((r) => ({ app: b.app, tier: r.tier, label: r.label, href: r.href }))), sharedBuild };
 }
@@ -263,13 +269,14 @@ export type MilestoneMark = 'done' | 'pending' | 'failed' | 'held' | 'approval' 
 export type Milestone = { key: 'merged' | 'built' | 'first' | 'prod'; name: string; mark: MilestoneMark; /** a short fact beside the name: the first deploy's place ("dev"), the production's ONE state word */ fact: string | null; factMono: boolean; /** the age on the right track, from the one clock (`ago()`) */ time: string | null };
 
 type Rel = { version?: string; tag?: string; revision?: string; created?: string };
-function releaseCreated(ps: Place[]): string | null {
+/** `builds` = the builds that carry the change; `ps` = every place whose catalogue may list them (a place on a newer or custom build still lists the release line's builds) */
+function releaseCreated(ps: Place[], builds: Set<string>): string | null {
 	const ts: string[] = [];
 	for (const p of ps) {
 		const r = findRolloutByPath(source().rollouts as never[], p.href) as never;
 		if (!r) continue;
 		for (const x of [...((availableReleases(r) as Rel[] | undefined) ?? []), ...((releaseCandidates(r) as Rel[] | undefined) ?? [])])
-			if (x.created && shortBuild(x.version ?? x.tag ?? x.revision) === p.build) ts.push(x.created);
+			if (x.created && builds.has(shortBuild(x.version ?? x.tag ?? x.revision) ?? '')) ts.push(x.created);
 	}
 	return ts.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
 }
@@ -281,11 +288,11 @@ export function journeyOf(c: TChange, scenario: HomeState): Milestone[] {
 	const rel = events.filter((e) => e.kind === 'released').sort((a, b) => Date.parse(a.at ?? '') - Date.parse(b.at ?? ''))[0] ?? null;
 	const builds = [...new Set([...c.apps.map((a) => firstBuildOf(c, scenario, a)), ...places.filter((p) => p.kind === 'waiting').map((p) => p.build)].filter((b): b is string => !!b))];
 	/* when the build that carries the change was released: the spine's release instant, else the `created` of that build's release in a place's catalogue (a build that only waits has one too); none when no catalogue lists it, never invented */
-	const builtAge = rel?.at ?? releaseCreated(places.filter((p) => p.kind !== 'unaffected' && p.build));
+	const builtAge = rel?.at ?? releaseCreated([...places, ...unaffected], new Set(places.filter((p) => p.kind !== 'unaffected' && p.build).map((p) => p.build!)));
 	/* first deploy: the change's EARLIEST deploy, and how it ended */
 	const h0 = [...historyOfChange(c, scenario)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0] ?? null;
 	const at0 = h0 ? [...places, ...unaffected].find((p) => p.href === h0.href) : null;
-	const fm: MilestoneMark = !h0 ? 'pending' : h0.outcome === 'Succeeded' ? 'done' : h0.outcome === 'Failed' ? 'failed' : h0.outcome === 'Deploying' ? 'deploying' : 'checking';
+	let fm: MilestoneMark = !h0 ? 'pending' : h0.outcome === 'Succeeded' ? 'done' : h0.outcome === 'Failed' ? 'failed' : h0.outcome === 'Deploying' ? 'deploying' : 'checking';
 	/* production: the change's prod places (every app), worst first */
 	const prod = [...places, ...unaffected].filter((p) => p.tier === 'prod');
 	const prodRun = prod.filter((p) => p.kind === 'running' && !p.newerFails);
@@ -298,17 +305,29 @@ export function journeyOf(c: TChange, scenario: HomeState): Milestone[] {
 	let pfact: string | null = null;
 	let prodTime: string | null = null;
 	const prodAt = events.find((e) => e.reachedProd)?.reachedProd ?? prodRun.map((p) => p.since).filter(Boolean).sort()[0] ?? null;
-	if (prodFail.length) { pm = 'failed'; pfact = failedWord(prodFail.every((p) => !!(p.row ?? p.tabRow)?.failure?.recovered)); }
-	else if (prodBack.length) { pm = 'back'; pfact = STATE_WORD.rolledBack; prodTime = rolledBackAge(prodBack[0].href) || null; }
-	else if (prodHeld.length) { pm = 'held'; pfact = STATE_WORD.held; }
-	else if (prodWait.length) { pm = 'approval'; pfact = prodWait.some((p) => !!p.row?.needsYou) ? approvalWord(true) : STATE_WORD.approval; }
+	/* the age is the place row's own (`p.at`: when the failure began, when the wait began); a rollback's is `rolledBackAge`; pending has none. The mark says Failing / Held / Rolled back and the banner names it, so the fact is only ever a wait for a person with no banner (Journey fact rule, r4) */
+	const ageOf = (p: Place | undefined): string | null => (p?.at ? ago(p.at) : null);
+	if (prodFail.length) { pm = 'failed'; prodTime = ageOf(prodFail[0]); }
+	else if (prodBack.length) { pm = 'back'; prodTime = rolledBackAge(prodBack[0].href) || null; }
+	else if (prodHeld.length) { pm = 'held'; prodTime = ageOf(prodHeld[0]); }
+	else if (prodWait.length) { pm = 'approval'; pfact = prodWait.some((p) => !!p.row?.needsYou) ? approvalWord(true) : STATE_WORD.approval; prodTime = ageOf(prodWait[0]); }
 	else if (moving.length) { pm = moving.some((p) => p.row?.state === 'deploying') ? 'deploying' : 'checking'; pfact = pm === 'deploying' ? STATE_WORD.deploying : STATE_WORD.checking; }
 	else if (prodRun.length && prodRun.length === prod.length) { pm = 'done'; prodTime = prodAt ? ago(prodAt) : null; }
 	void all;
+	/* the milestone the change is STUCK AT carries the mark: a change with no deploy yet that is held, waiting or failing somewhere never got its FIRST deploy done, so the mark sits there and Production stays pending */
+	let firstTime: string | null = h0 ? ago(h0.at) : null;
+	if (!h0) {
+		const failedPl = places.filter((p) => p.kind === 'failed' || p.newerFails);
+		const heldPl = heldPlacesOf(places);
+		const waitPl = places.filter((p) => p.kind === 'waiting' && p.group !== 'held');
+		const [m, pool] = failedPl.length ? (['failed', failedPl] as const) : heldPl.length ? (['held', heldPl] as const) : waitPl.length ? (['approval', waitPl] as const) : ([null, []] as const);
+		const early = [...pool].sort((x, y) => Date.parse(x.at ?? '') - Date.parse(y.at ?? ''))[0];
+		if (m && early) { fm = m; firstTime = ageOf(early); pm = 'pending'; pfact = null; prodTime = null; }
+	}
 	return [
 		{ key: 'merged', name: merged, mark: 'done', fact: null, factMono: false, time: ago(c.mergedAt) },
 		{ key: 'built', name: 'Built', mark: rel || builds.length ? 'done' : 'pending', fact: null, factMono: false, time: builtAge ? ago(builtAge) : null },
-		{ key: 'first', name: 'First deploy', mark: fm, fact: at0 ? chipOf(at0.tier, at0.label) : (h0?.place ?? null), factMono: false, time: h0 ? ago(h0.at) : null },
+		{ key: 'first', name: 'First deploy', mark: fm, fact: at0 ? chipOf(at0.tier, at0.label) : (h0?.place ?? null), factMono: false, time: firstTime },
 		{ key: 'prod', name: 'Production', mark: pm, fact: pfact, factMono: false, time: prodTime }
 	];
 }
