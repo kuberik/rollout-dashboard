@@ -89,6 +89,7 @@ import {
 import { mkHwEnvironment } from './mock-promote';
 import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraListKustomizations, extraListKruise, extraOverviewHealthChecks } from './extra-fixtures';
 import { WAVES_STEPS, wavesStoryStep, type WavesStep } from './waves-story';
+import { fleetClustersOn, fleetClustersBody } from './fleet-clusters-mock';
 
 /** the detail response, in the served shape and stamped with its source cluster like the list items */
 const sliceDetailRollout2 = <B>(body: B): B => sliceDetailRollout(body, stampSourceCluster as never);
@@ -485,6 +486,13 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 	{
 		const githubResult = respondGithub(method, reqPath, new URLSearchParams(url.split('?')[1] ?? ''));
 		if (githubResult) return githubResult;
+	}
+
+	// GET /api/fleet/clusters: PROPOSED, mock only, opt-in `MOCK_FIXTURES=fleet` (fleet-clusters-mock.ts); 404 otherwise
+	if (reqPath === '/api/fleet/clusters') {
+		return fleetClustersOn()
+			? json(fleetClustersBody(new Date(demoClockSnapshot().now).getTime()))
+			: json({ message: 'not found' }, 404);
 	}
 
 	// GET /api/rollouts — the fleet/dependency arrays are read through
