@@ -62,7 +62,7 @@ describe('better r2 (cards)', () => {
 		expect(lines.length).toBeGreaterThan(0);
 		for (const l of lines) {
 			expect(l.className).toContain('tap-zone');
-			expect(l.className).toContain('min-h-12');
+			expect(l.className).toContain('min-h-[48px]'); /* min-h-12 computes 32px in this theme's spacing; the row pins 48 */
 			expect(l.querySelectorAll('.tap-link').length).toBeLessThanOrEqual(1);
 		}
 		for (const a of container.querySelectorAll('[data-ev-app] > span:last-child')) expect(a.className).not.toMatch(/(^|\s)truncate/);

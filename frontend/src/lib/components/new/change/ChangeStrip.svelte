@@ -28,7 +28,7 @@
 
 	/**
 	 * `better` + `where` (?opt=better, round 2): the SAME EnvRow progression boxes, drawn as ONE column of rows (EnvRow `pairs={false}`): [glyph + app name, several apps]
-	 * . tier boxes on shared tier columns with a fixed 40px join . the row's ONE state word + age (whereOf's, always shown). Role: where each app's change is
+	 * . tier boxes on shared tier columns with a fixed 40px join . the row's ONE state word + age (whereOf's; the column exists exactly when the app names do, i.e. more than one app: a single app's state is the title chip and the banner, said once). Role: where each app's change is
 	 * and what it waits for, in the default strip's own grammar (no second pill style). A tier not reached is the same box with hollow marks. The fold
 	 * ("N more apps · deployed") hides only fully deployed apps (where-model `betterRowsOf`).
 	 */
@@ -74,7 +74,7 @@
 			? [
 					...plan.rows.map((a) => {
 						const l = lanes.find((x) => x.key === a.app);
-						return { key: a.app, label: a.app, app: several ? a.app : undefined, href: `/apps/${a.app}`, state: { word: a.word, age: a.age || undefined }, cells: l?.cells ?? [] } satisfies EnvLane;
+						return { key: a.app, label: a.app, app: several ? a.app : undefined, href: `/apps/${a.app}`, state: several ? { word: a.word, age: a.age || undefined } : undefined, cells: l?.cells ?? [] } satisfies EnvLane;
 					}),
 					...plan.folds.map((f) => ({ key: 'fold-' + f.key, label: f.text, cells: [], fold: { text: f.text, expanded: false, toggle: () => (expanded = true) } }) satisfies EnvLane),
 					...(expanded && where && where.all.length > 3 ? [{ key: 'fold-less', label: 'Show fewer', cells: [], fold: { text: 'Show fewer', expanded: true, toggle: () => (expanded = false) } } satisfies EnvLane] : [])

@@ -112,7 +112,7 @@
 			{@const ln = linkOf(e)}
 			{@const sites = sitesText(e)}
 			<li data-ev={e.kind} data-place={e.place ?? undefined}>
-				<div class="tap-zone flex min-h-12 items-center gap-3 px-4 max-sm:py-2 hover:bg-hover" data-ev-line>
+				<div class="tap-zone flex min-h-[48px] items-center gap-3 px-4 max-sm:py-2 hover:bg-hover" data-ev-line>
 					<span class="flex h-5 w-4 shrink-0 items-center justify-center">
 						{#if e.kind === 'released'}<ChangeKindMark kind="build" label="Released" />
 						{:else if e.kind === 'merged'}<ChangeKindMark kind={e.words === 'Committed' ? 'commit' : 'merge'} label={e.words} />
@@ -135,7 +135,7 @@
 				</div>
 			</li>
 		{/each}
-		{#if earlier > 0 && moreHref}<li><a href={toHref(moreHref)} class="nav-link t-ui-sm flex min-h-12 items-center px-4" data-history-more>{earlier} earlier {earlier === 1 ? 'event' : 'events'}<ChevronRightOutline class="ml-1 h-3 w-3" aria-hidden="true" /></a></li>{/if}
+		{#if earlier > 0 && moreHref}<li><a href={toHref(moreHref)} class="nav-link t-ui-sm flex min-h-[48px] items-center px-4" data-history-more>{earlier} earlier {earlier === 1 ? 'event' : 'events'}<ChevronRightOutline class="ml-1 h-3 w-3" aria-hidden="true" /></a></li>{/if}
 	</ul>
 	{:else}
 	<ul class="cdh divide-y divide-line-subtle" data-change-history use:spine>

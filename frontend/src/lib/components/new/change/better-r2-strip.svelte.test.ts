@@ -44,7 +44,7 @@ describe('?opt=better round 2: the strip is the default EnvRow boxes, one column
 			unmount();
 		}
 	}, 30000);
-	it('one column (no pairs), a 40px join, the state word on every row', () => {
+	it('one column (no pairs), a 40px join, the state word on every row of a multi-app strip (a single app has no state column: the title chip and banner say it once)', () => {
 		for (const k of ['held', 'multi', 'failed', 'landed', 'stress']) {
 			const { container, unmount } = draw(k, 'better');
 			const s = container.querySelector('[data-better-strip]')!;
@@ -53,7 +53,7 @@ describe('?opt=better round 2: the strip is the default EnvRow boxes, one column
 			const w = whereOf(chg(k), 'incident');
 			const shown = betterRowsOf(w.all).rows;
 			const words = [...s.querySelectorAll('[data-env-state]')];
-			expect(words.length, k).toBe(shown.length);
+			expect(words.length, k).toBe(shown.length > 1 || w.all.length > 1 ? shown.length : 0);
 			for (const el of words) expect(el.querySelector('[data-env-state-word]')!.textContent!.trim(), k).toBeTruthy();
 			unmount();
 		}

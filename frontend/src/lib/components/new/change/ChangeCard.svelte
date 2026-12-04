@@ -37,7 +37,7 @@
 	{#each max ? commits.slice(0, max) : commits as k (k.sha + k.title)}
 		{#if bare}
 		{#if HEX.test(k.sha)}<!-- a build or version is never printed as the commit: with no commit hash the row is dropped and the rollup stays -->
-		<li class="cc-bare relative flex min-h-12 items-center gap-3 px-4" data-commit={k.sha} data-commit-bare>
+		<li class="cc-bare relative flex min-h-[48px] items-center gap-3 px-4" data-commit={k.sha} data-commit-bare>
 			<ChangeKindMark kind="commit" label="Commit" />
 			<span class="t-code-sm text-fg-muted">{k.sha}</span>
 			{#if k.author && k.author !== omitAuthor}<span class="t-meta inline-flex min-w-0 items-center gap-2 text-fg-muted" data-commit-author><Avatar name={k.author} src={avatarSrc(k.author)} size={20} /><span class="truncate">{k.author}</span></span>{/if}
@@ -54,7 +54,7 @@
 		{/if}
 	{/each}
 	{#if checkRow}
-		<li class="flex min-h-12 items-center gap-3 px-4" data-check-row data-check-state={checkRow.state}>
+		<li class="flex min-h-[48px] items-center gap-3 px-4" data-check-row data-check-state={checkRow.state}>
 			<span class="flex h-5 w-4 shrink-0 items-center justify-center">{#if checkRow.state === 'done'}<BakeStatusIcon bakeStatus="Succeeded" size="small" />{:else if checkRow.state === 'failed'}<StatusMark state="failed" />{:else if checkRow.state === 'checking'}<StatusMark state="checking" />{/if}</span>
 			<span class="t-ui-sm text-fg-muted">{checkRow.text.charAt(0).toUpperCase() + checkRow.text.slice(1)}</span>
 		</li>
