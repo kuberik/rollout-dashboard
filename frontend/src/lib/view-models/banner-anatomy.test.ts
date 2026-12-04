@@ -200,12 +200,15 @@ describe('banner v2 round 2 (AD r1 fixes)', () => {
 		const a = bannerAnatomy({ kind: 'check-failing', check: 'HighErrorRate', note: 'not rolled back', version: '4.46.0', age: '5m' });
 		expect(factsText(a.facts)).toBe('HighErrorRate · not rolled back · 5m');
 	});
-	it('an approval hold with a window behind it still says when the window opens, then +1', () => {
+	it('an approval hold with a window behind it shows only the lead kind\'s tokens and +1 (AD r2 D8: the window clock is in Details)', () => {
 		const a = bannerAnatomy({ kind: 'held-approval', also: ['window'], opens: 'in 2d 21h' });
-		expect(factsText(a.facts)).toBe('window in 2d 21h · +1');
+		expect(factsText(a.facts)).toBe('+1');
 	});
 	it('an aggregate hold names what frees the most', () => {
-		expect(factsText(bannerAnatomy({ kind: 'held-dependency', count: 30, cause: 'ledger-core', frees: 7, env: 'prod' }).facts)).toBe('30 rollouts · ledger-core frees 7 · prod');
+		expect(factsText(bannerAnatomy({ kind: 'held-dependency', count: 30, cause: 'ledger-core', frees: 7, env: 'prod' }).facts)).toBe('ledger-core frees 7 · prod'); /* AD r2 D8: three tokens; the count leaves */
+	});
+	it('a measured figure states its unit once (AD r2 D8)', () => {
+		expect(factsText(bannerAnatomy({ kind: 'check-failing', check: 'q', measured: '1840 messages / 500 messages' }).facts)).toBe('q · 1840 / 500 messages');
 	});
 	it('the failure glyph is not the passed shield; refused has its own shape', () => {
 		expect(bannerAnatomy({ kind: 'check-failing' }).glyph).toBe('health');
