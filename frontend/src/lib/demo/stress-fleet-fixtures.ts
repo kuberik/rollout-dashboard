@@ -135,6 +135,21 @@ const DEEP_TITLES = Array.from({ length: DEEP_LAST - 1 }, (_, k) => `${DEEP_VERB
 GH[DEEP_APP] = curated(OWNER, DEEP_APP, DEEP.releases.map((r) => r.tag), DEEP_TITLES, undefined, `Initial ${DEEP_APP} release`);
 for (const r of DEEP.releases) MERGE[r.tag] = createdAgo(Number(r.tag.slice(3))) + 20;
 
+/**
+ * STAGGER (exp/fleet, coordinator 2026-12-04: "vary the sparkline shapes"): the 200 services share one timing template, so every per-cluster
+ * 24h line had the same shape. Each service's SETTLED history rows (Succeeded / Failed) move back by a stable per-service offset (0..222 min,
+ * inside the day); in-flight heads (InProgress / Deploying) keep their anchored instants, so live states, counts and versions do not change.
+ */
+function staggered(r: Obj, i: number): Obj {
+	const off = ((i * 37) % 7) * 37 * 60_000;
+	if (!off) return r;
+	const st = r.status as { history?: Obj[] } | undefined;
+	if (!st?.history) return r;
+	const shift = (v: unknown) => (typeof v === 'string' ? new Date(Date.parse(v) - off).toISOString() : v);
+	const history = st.history.map((h) => (h.bakeStatus === 'InProgress' || h.bakeStatus === 'Deploying' ? h : { ...h, timestamp: shift(h.timestamp), ...(h.bakeStartTime ? { bakeStartTime: shift(h.bakeStartTime) } : {}), ...(h.bakeEndTime ? { bakeEndTime: shift(h.bakeEndTime) } : {}) }));
+	return { ...r, status: { ...st, history } };
+}
+
 /** OPT-IN, called from dev-mock-api.ts before the state is built. `install(false)` takes the estate out. */
 export function install(on = true): void {
 	if (!on) {
@@ -148,7 +163,7 @@ export function install(on = true): void {
 	keepFailed(FAILED_NS, DEEP_APP, true);
 	setExtraFixtures('stress-fleet', {
 		environments: () => [...FIXTURES.flatMap(environmentsOf), ...environmentsOf(DEEP)],
-		rollouts: () => [...FIXTURES.flatMap((f) => rolloutsOf(f) as Obj[]), ...deepRollouts()],
+		rollouts: () => [...FIXTURES.flatMap((f, i) => (rolloutsOf(f) as Obj[]).map((r) => staggered(r, i))), ...deepRollouts()],
 		restamp: deepRestamp
 	});
 	/* ADD to the registered apps (R4-P1, changes-list-why r5): replacing them dropped auto-rollback's failing changes on the stress port */

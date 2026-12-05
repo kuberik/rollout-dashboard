@@ -100,6 +100,7 @@
 	let {
 		icon,
 		title,
+		titleSlot,
 		titleTooltip = undefined,
 		titleHref = undefined,
 		id = undefined,
@@ -127,6 +128,8 @@
 		 */
 		icon?: Component;
 		title: string;
+		/** Optional markup in place of the title text (an env Chip). `title` stays the accessible name. */
+		titleSlot?: Snippet;
 		/**
 		 * ⭐ REVISIONS-2026-09-06, ITEM 10 — A `title` ATTRIBUTE FOR WHEN THE
 		 * CALLER FOLDS ITS OWN HEADING TO A COUNT. `/revisions`' hero folds
@@ -300,7 +303,9 @@
 				class="t-card-title min-w-0 break-words text-fg"
 				title={titleTooltip}
 			>
-				{#if titleHref}
+				{#if titleSlot}
+					<span class="sr-only">{title}</span><span aria-hidden="true" class="inline-flex items-center">{@render titleSlot()}</span>
+				{:else if titleHref}
 					<a
 						href={titleHref}
 						class="tap-link hover:underline"

@@ -27,6 +27,7 @@
 	 */
 	import AlertPanel from './AlertPanel.svelte';
 	import ActRow, { type Act } from './ActRow.svelte';
+	import { page } from '$app/state';
 	import Chip from './Chip.svelte';
 	import FailedCheckLine from './FailedCheckLine.svelte';
 	import { splitOpensClause } from '$lib/view-models/window-words';
@@ -69,8 +70,8 @@
 		toggle,
 		age,
 		body,
-		primary,
-		secondary = [],
+		primary: primaryIn,
+		secondary: secondaryIn = [],
 		openHref,
 		phoneMax = 2,
 		note,
@@ -80,6 +81,7 @@
 		footnoteLabel,
 		footnoteBody,
 		shape,
+		anatomy,
 		class: className = 'mb-0'
 	}: {
 		severity: Severity;
@@ -145,17 +147,36 @@
 		footnoteBody?: Snippet;
 		/** drawn facts (a region chip) inline on the sentence's row */
 		shape?: Snippet;
+		/** banner v2 (`?banner=v2`): the kind's anatomy (generic title, glyph, facts), passed to the shell */
+		anatomy?: import('$lib/view-models/banner-anatomy').BannerAnatomy;
 		class?: string;
 	} = $props();
 
 	const tone = $derived(
 		severity === 'failed' ? 'error' : severity === 'approval' || severity === 'held' ? 'pinned' : 'info'
 	);
+	/* v2 (coordinator ruling, AD r2 D9): blue only for Roll back; a Retry primary becomes the first secondary and Roll back takes the primary */
+	const v2Early = $derived.by(() => { try { return !!anatomy && page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
+	const demote = $derived(v2Early && primaryIn?.key === 'retry');
+	const rbAt = $derived(demote ? (secondaryIn ?? []).findIndex((a) => a.key === 'rollback') : -1);
+	const primary = $derived(demote ? (rbAt >= 0 ? secondaryIn[rbAt] : undefined) : primaryIn);
+	const secondary = $derived(demote ? [{ ...primaryIn!, after: false }, ...secondaryIn.filter((_, i) => i !== rbAt)] : secondaryIn);
 	const acts = $derived<Act[]>(severity === 'failed' && !primary && !secondary.length && openHref ? [{ label: 'Open rollout', href: openHref, after: true, key: 'open-rollout' }] : secondary);
 	/* at most two visible buttons (the banner rule): the primary and one more; the rest go in "⋯" at every width */
 	/* DOM order = visual order (Tab meets the primary last, as the eye does): no `after` reordering inside a banner */
-	const visibleActs = $derived(acts.slice(0, primary ? 1 : 2).map((a) => (a.after && !a.quiet ? { ...a, after: false } : a)));
-	const moreActs = $derived(acts.slice(primary ? 1 : 2));
+	/* banner v2 (film density): ONE visible action, the rest in "⋯" */
+	const v2 = $derived.by(() => {
+		try {
+			return !!anatomy && page.url.searchParams.get('banner') === 'v2';
+		} catch {
+			return false;
+		}
+	});
+	const shown0 = $derived(v2 ? (primary ? 0 : 1) : primary ? 1 : 2);
+	/* v2 (coordinator ruling 2026-12-04): a ⋯ that would hold ONE item is that item, inline */
+	const shown = $derived(v2 && acts.length - shown0 === 1 ? shown0 + 1 : shown0);
+	const visibleActs = $derived(acts.slice(0, shown).map((a) => (a.after && !a.quiet ? { ...a, after: false } : a)));
+	const moreActs = $derived(acts.slice(shown));
 	const hasActions = $derived(!!primary || acts.length > 0);
 	/* the failure cards' rule (attention.ts): a measured figure leads, and the check line then says the name + the budget instead of repeating the figure in its message */
 	const figure = $derived(severity === 'failed' && (check || observations?.length) ? (() => { const l = failingLead(check ?? null, observations); return l.kind === 'check' ? null : l; })() : null);
@@ -228,6 +249,7 @@
 	{shape}
 	{footnoteLabel}
 	{footnoteBody}
+	{anatomy}
 	class={className}
 	actionBar={true}
 	messageBody={hasBody ? bodySnip : undefined}

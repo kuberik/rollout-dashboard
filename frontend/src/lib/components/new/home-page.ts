@@ -136,7 +136,7 @@ export const asksRollupOf = (failing: number, recovered: number, toApprove: numb
 
 /** a live failure, then the approvals, then a recovered one (its checks are OK again); the sort is stable */
 const askRank = (r: TRow) => attentionRank(r.group === 'failed' ? 'failed' : 'approval', !!r.failure?.recovered);
-/** THE ONE LIST OF ASKS (r2 D3): Home's Needs you and /changes' Attention both read this (the inbox rows, failures first); neither derives its own. */
+/** THE ONE LIST OF ASKS (ported from changes r2): Home's Needs you and /rollouts' Waiting both read the inbox rows, failures first; neither derives its own. */
 export function asksOf(hs: HomeState, starred?: ReadonlySet<string>): AskItem[] {
 	return inbox(hs, starred).items.map((i) => i.row).sort((a, b) => askRank(a) - askRank(b)).map((r) => askOf(r, hs));
 }
@@ -152,13 +152,13 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 
 	const { mineP } = classifyChanges(hs);
 	/* "Your changes": what is in flight and not already carried by an ask above; a repo whose every change is an ask is not repeated */
-	const live = mineP.filter((p) => p.authored && p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)));
-	const landedAll = mineP.filter((p) => p.authored && p.state === 'landed');
+	const live = mineP.filter((p) => p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)));
+	const landedAll = mineP.filter((p) => p.state === 'landed');
 	const groups = groupByRepo(live).map((g): RepoGroup => ({ ...g, landed: landedAll.filter((l) => l.c.repo === g.repo) }));
 	const repos = groups.map((g) => { const n = g.changes[g.changes.length - 1]; return { repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed])), latest: n ? { ref: n.ref, title: n.c.title, age: ago(n.c.mergedAt) } : null }; });
 
-	/* ONE window with /changes' "Landed" (changes-why.ts `landedToday`): the last 24 hours, not the UTC calendar day (which said "0" 30 minutes after midnight over rows that landed 30 minutes earlier) */
-	const landedTodayP = landedAll.filter((p) => { const t = Date.parse(p.ride.since ?? p.c.since ?? p.c.mergedAt ?? ''); return Number.isFinite(t) && NOW.getTime() - t < 24 * 3600000; });
+	const today = NOW.toISOString().slice(0, 10);
+	const landedTodayP = landedAll.filter((p) => (p.ride.since ?? p.c.since ?? '').slice(0, 10) === today);
 	const landedToday = landedTodayP.length
 		? { count: landedTodayP.length, title: landedTodayP.map((p) => `${p.ride.app} ${p.ref} ${p.c.title}`).join('\n'), href: '/changes' }
 		: null;
@@ -237,9 +237,6 @@ export { plural as _plural, TIERS as _TIERS };
  * The Home nav item's badge: how many asks Home's Attention shows (the same `inbox` rows `homePage` draws as cards), read from the LIVE
  * source only. Null until a page has installed the live FleetSource (FleetGate), so the badge never counts the built-in fixture.
  */
-export function homeAsksLive(): boolean {
-	return !!liveSource();
-}
 export function homeAskCount(): number | null {
 	if (!liveSource()) return null;
 	return inbox('incident').items.length;

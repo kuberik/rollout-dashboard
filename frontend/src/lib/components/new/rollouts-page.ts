@@ -11,7 +11,7 @@
 import { attentionRank } from '$lib/view-models/failure-actions';
 import { newestFirst } from '$lib/instant';
 import {
-	heldCauses, rollouts, rollbackOwnedReason, stepsOf, pinOnlyPlaces, pinRow, placeCause, placesOf, placeBehind, regionStates, noReleasesAt, ago, buildOf, buildIdentity, deployedBuild, buildInQuestionFacts, holdSince, pinSinceOfHref, waitClock, gateName, isViewer, personOf, avatarSrc,
+	inbox, heldCauses, rollouts, rollbackOwnedReason, stepsOf, pinOnlyPlaces, pinRow, placeCause, placesOf, placeBehind, regionStates, noReleasesAt, ago, buildOf, buildIdentity, deployedBuild, buildInQuestionFacts, holdSince, pinSinceOfHref, waitClock, gateName, isViewer, personOf, avatarSrc,
 	type TRow, type HomeState
 } from './data';
 import { markOf, markRecoveredOf, tabEnv, rowAction, actionHref, runwayRow, byFailRank, retryActionHref, type MarkState } from './rollout-view';
@@ -259,12 +259,17 @@ function rolloutsListRaw(hs: HomeState, o: { settled?: boolean } = {}): Rollouts
 	const failing = P.attention.filter((a) => a.row.group === 'failed').map((a) => failingRow(a.row, hs));
 	const yours = P.attention.filter((a) => a.row.group !== 'failed').map((a) => strandRow(a.row, hs));
 	const by = new Map(P.groups.map((g) => [g.key, g.rows] as const));
-	const waiting = [...yours, ...(by.get('waiting') ?? [])];
+	/* ONE RULE FOR ASKS (shared with Home's Needs you, `inbox`): a held place that also needs the viewer's approval is an ask, so it sits in Waiting with the
+	   others; its lead keeps the hold as the cause ("Held by Business hours · also needs your approval"), the state word still comes from the model, not from here. */
+	const askKeys = new Set(inbox(hs).items.map((i) => i.row.key));
+	const heldAsks = (by.get('held') ?? []).filter((r) => askKeys.has(r.row.key) && !!r.row.alsoApproval).map((r) => ({ ...r, rest: '', detail: '' }));
+	const heldAskKeys = new Set(heldAsks.map((r) => r.key));
+	const waiting = [...yours, ...heldAsks, ...(by.get('waiting') ?? [])];
 	/* a held row names what holds it; the release condition is the gate's detail (Gates tab), not repeated row after row here (AD ship r1: 5 of 7 rows said it) */
-	const held = (by.get('held') ?? []).map((r) => ({ ...r, rest: '', detail: '' }));
+	const held = (by.get('held') ?? []).filter((r) => !heldAskKeys.has(r.key)).map((r) => ({ ...r, rest: '', detail: '' }));
 	const groups = ([['failing', failing], ['moving', by.get('moving') ?? []], ['waiting', waiting], ['held', held]] as [GroupKey, StrandRow[]][])
 		.filter(([, g]) => g.length).map(([key, g]) => ({ key, word: GROUP_WORD[key], rows: g }));
-	return { ...P, attention: [], groups, counts: { ...P.counts, waiting: waiting.length, failing: failing.length } };
+	return { ...P, attention: [], groups, counts: { ...P.counts, waiting: waiting.length, held: held.length, failing: failing.length } };
 }
 /** a failing rollout as a list row: "Failing" (or "Failed" once every check is OK again) · the check · its message, and its one quiet action */
 export function failingRow(r: TRow, hs: HomeState): StrandRow {

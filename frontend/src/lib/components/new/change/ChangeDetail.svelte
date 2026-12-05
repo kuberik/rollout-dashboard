@@ -46,7 +46,7 @@
 	import ChangeCard from './ChangeCard.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import ChangeHistory from './ChangeHistory.svelte';
-	import { heldCauses, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, personName, type TChange, type HomeState } from '../data';
+	import { heldCauses, waitClock, changeTruth, approvalTarget, ago, avatarSrc, rollbackOwnedReason, noReleasesApp, personName, type TChange, type HomeState } from '../data';
 	import { actionHref, retryActionHref, rowAction, holdWord } from '../rollout-view';
 	import { isViewer, plural } from '../change-view';
 	import { failedWord } from '../state-words';
@@ -55,6 +55,11 @@
 	import ChangeJourney from './ChangeJourney.svelte';
 	import { whereOf, journeyOf, rollbackOf } from './where-model';
 	import Banner from '$lib/components/Banner.svelte';
+	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
+	import { measuredOf } from '$lib/view-models/health-failures';
+	import { failingNowAt, failureReason } from '$lib/components/new/data';
+	import { page } from '$app/state';
+	import { heldAnatomy, holdOfCause, whereOfRows, withApps } from '../app/banner-kind';
 	import { whereWords } from './where-words';
 	import { tierRank } from '$lib/view-models/sites-waves';
 	import { changeCommits } from '../data';
@@ -75,10 +80,10 @@
 	const slugParts = $derived((c.changeHref ?? '').split('/').filter(Boolean));
 	const ref = $derived(c.prNumber != null ? `#${c.prNumber}` : (c.refLabel ?? ''));
 	const ext = $derived(c.prHref ?? c.commitHref);
-	/* the change page is the one place the repo always shows: owner/repo from the change's own address (github.com/<owner>/<repo>/…) */
-	const idRepo = $derived(slugParts[1] === 'github.com' && slugParts[2] && slugParts[3] ? `${slugParts[2]}/${slugParts[3]}` : c.repo);
 	/* identity (exp/identity): the meta line's ref and app, worked out by the one rule every list uses */
 	const idApp = $derived(c.apps.length === 1 ? c.apps[0] : repoName(c.repo));
+	/* the change page is the one place the repo always shows: owner/repo from the change's own address (github.com/<owner>/<repo>/…) */
+	const idRepo = $derived(slugParts[1] === 'github.com' && slugParts[2] && slugParts[3] ? `${slugParts[2]}/${slugParts[3]}` : c.repo);
 	const headRef = $derived(changeRef({ prNumber: c.prNumber, prHref: c.prHref, commitHref: c.commitHref, ref: c.refLabel, repo: idRepo }));
 	const mine = $derived(isViewer(c.author));
 	const multiApp = $derived(c.apps.length > 1);
@@ -103,8 +108,7 @@
 	const leadOpen = $derived(st.kind === 'failed' || st.kind === 'waiting' || st.kind === 'held');
 	const reserve = $derived(rows.some((r, i) => (i > 0 || !leadOpen) && !!r.p.row && !!rowAction(r.p.row)));
 	/* CE5: people with roles. The commit in focus names its author; the change's author merged it. A build's "Release commit" is no person's PR. */
-	/* identity r1: a direct commit has one person, the change's author (no "merged by": nothing was merged) */
-	const commitBy = $derived(c.prNumber != null && cm.commits[0] && !/^Release commit for build/.test(cm.commits[0].title) ? cm.commits[0].author : null);
+	const commitBy = $derived(cm.commits[0] && !/^Release commit for build/.test(cm.commits[0].title) ? cm.commits[0].author : null);
 	const mergedBy = $derived(!mine && !!commitBy && !!c.author && commitBy !== c.author);
 	const people = $derived(mine ? 'yours' : commitBy && c.author && commitBy !== c.author ? `by ${commitBy} · merged by ${c.author}` : c.author ? `by ${c.author}` : '');
 	const byWho = $derived(mine ? null : commitBy && c.author && commitBy !== c.author ? commitBy : (c.author ?? null));
@@ -126,6 +130,44 @@
 	const journey = $derived(why ? journeyOf(c, scenario) : null);
 	/* ?opt=why: the banner says the chip's word (failedWord from the ONE recovered flag), the place and the failing prod place's own age: "Failing in prod · 17m" / "Failing in 3 apps · 8m" */
 	const whyFailTitle = $derived(why && st.kind === 'failed' && lead ? `${failedWord(!!where?.failedRecovered)} in ${failApps > 1 ? `${failApps} apps` : whereWords(places.filter((p) => p.kind === 'failed').map((p) => ({ tier: p.tier, label: p.label })))}\u00a0·\u00a0${ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since)}` : null);
+	/* banner v2 (?banner=v2): kind + facts of the three statements; the page lists several apps, so the App fact names them (one chip each) */
+	const regionsOf = (ps: { tier: string; label: string }[]) => ps.map((p) => ({ tier: p.tier, regions: p.tier === 'prod' ? [p.label] : [] }));
+	const appsOf = (ps: { app: string }[]) => (multiApp || ps.some((p) => p.app !== ps[0]?.app) ? [...new Set(ps.map((p) => p.app))] : []);
+	const failAnatomy = $derived.by(() => {
+		if (st.kind !== 'failed' || !lead) return undefined;
+		const f = places.filter((p) => p.kind === 'failed');
+		const w = whereOfRows(regionsOf(f));
+		const a = bannerAnatomy({ kind: lead.row?.failure?.recovered || !(lead.row && failingNowAt(lead.row.href)) ? 'check-failed' : 'check-failing', app: appsOf(f)[0] ?? null, env: w.tiers[0] ?? null, place: w.place, check: check?.name ?? null, measured: lead.row?.failure?.recovered ? null : measuredOf(fb?.observations?.[0]), result: lead.row?.failure?.recovered ? null : (check?.message ?? null), version: lead.build, age: ago(lead.at ?? lead.row?.failure?.since ?? lead.row?.since) });
+		return withApps(a, appsOf(f), w.tiers);
+	});
+	/* banner v2 (AD r3 B1): the most severe kind on the page leads. A place whose CURRENT deploy (a newer build) fails makes the header
+	   chip read Failing, so the v2 banner states that failure, not the approval wait behind it; no action for another build's failure but Open rollout */
+	const v2Page = $derived.by(() => { try { return page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
+	/* the failing pill the header chip reads (where-model counts a newer build's failure on a place that carried the change) */
+	const newerFail = $derived.by(() => {
+		if (!v2Page || st.kind === 'failed' || where?.key !== 'failed') return null;
+		for (const a of where.all) for (const p of a.pills) if (p.state === 'failed' && p.href) return { href: p.href, tier: p.tier as string, label: p.word ?? p.tier };
+		return null;
+	});
+	const newerFailAnat = $derived.by(() => {
+		if (!newerFail) return undefined;
+		const fr0 = failureReason({ group: 'failed', href: newerFail.href });
+		return bannerAnatomy({ kind: fr0?.recovered || !failingNowAt(newerFail.href) ? 'check-failed' : 'check-failing', env: newerFail.tier, check: fr0?.check ?? null, age: fr0?.since ? ago(fr0.since) : null });
+	});
+	const heldAnat = $derived.by(() => {
+		if (st.kind !== 'waiting' && st.kind !== 'held') return undefined;
+		const w = places.filter((p) => p.kind === 'waiting');
+		const wh = whereOfRows(regionsOf(w));
+		const hs = holds.map((h) => holdOfCause(h, (r) => ago(waitClock(r, scenario))));
+		if (st.kind === 'waiting' || causes.some((h) => h.cause === 'Waiting for approval' && h.rows.some((r) => w.some((p) => p.href === r.href)))) hs.unshift({ kind: 'approval', tiers: wh.tiers, place: wh.place, age: lead?.row ? ago(waitClock(lead.row, scenario)) : null });
+		return hs.length ? heldAnatomy(hs, { apps: appsOf(w) }) : undefined;
+	});
+	const rbAnatomy = $derived.by(() => {
+		if (!rolledBackRows.length) return undefined;
+		const rb = rollbackOf(rolledBackRows[0].href ?? '');
+		const w = whereOfRows(regionsOf(rolledBackRows));
+		return withApps(bannerAnatomy({ kind: 'rolled-back', app: appsOf(rolledBackRows)[0] ?? null, env: w.tiers[0] ?? null, place: w.place, from: rb.from, to: rb.to }), appsOf(rolledBackRows), w.tiers);
+	});
 	const failTitle = $derived(whyFailTitle ?? (st.kind === 'failed' && lead?.row ? `Deployment failed in ${failApps > 1 ? `${failApps} apps` : st.title.replace(/^Failing in /, '').replace(/-/g, '\u2011')}\u00a0·\u00a0${ago(lead.at ?? lead.row.failure?.since ?? lead.row.since)}` : st.title));
 	const WHY_ROLE: Partial<Record<StateKey, 'failing' | 'held' | 'deploying' | 'checking'>> = { failed: 'failing', stuck: 'failing', approval: 'held', held: 'held', paused: 'held', rolledBack: 'held', deploying: 'deploying', checking: 'checking' };
 	const whyChip = $derived.by(() => {
@@ -203,7 +245,7 @@
 				     (links to GitHub) · author, then the people roles and when. No build beside the title: it lives on the rollout and app pages. -->
 				<ChangeIdentity layout="meta" ref={headRef} author={mine ? null : byWho} class="cd-id">
 					{#snippet lead()}<span data-meta-app><AppIdentity name={idApp} repo={idRepo} showRepo="always" tone="muted" /></span>{/snippet}
-					{#snippet tail()}{#if mine}<span data-people>yours</span>{/if}<span data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/snippet}
+					{#snippet tail()}{#if mine}<span data-people>yours</span>{/if}{#if mergedBy}<span class="max-sm:hidden" data-merged-by>merged by {personName(c.author) ?? c.author}</span>{/if}<span data-meta>{c.prNumber != null ? 'Merged' : 'Committed'} {ago(c.mergedAt)} ago</span>{/snippet}
 				</ChangeIdentity>
 				{:else}
 				<div class="dot-list min-w-0"><div class="dot-list-row flex items-center gap-y-1 max-sm:flex-nowrap sm:flex-wrap">
@@ -228,21 +270,23 @@
 	</PageHeader>
 
 	<div class="mt-6 max-sm:mt-4 empty:hidden" data-statement>
-		{#if st.kind === 'failed' && check}
+		{#if newerFail && newerFailAnat}
+			<StatementBanner anatomy={newerFailAnat} severity="failed" title={newerFail.label} secondary={[{ label: 'Open rollout', href: newerFail.href, key: 'open-rollout' }]} />
+		{:else if st.kind === 'failed' && check}
 			<!-- changedetail-9 CE8: the tab's set and order for a failed deploy: [Retry] [Roll back] + the quiet "Open rollout ›"; r34 S1a: the shared StatementBanner owns the shell and the phone action row -->
-			<StatementBanner severity="failed" title={failTitle} {check} observations={fb?.observations} message={fb?.message} footnoteLabel={fb?.ev ? 'Details' : undefined} footnoteBody={fb?.ev ? failDetails : undefined} recovered={!!lead?.row?.failure?.recovered}
+			<StatementBanner anatomy={failAnatomy} severity="failed" title={failTitle} {check} observations={fb?.observations} message={fb?.message} footnoteLabel={fb?.ev ? 'Details' : undefined} footnoteBody={fb?.ev ? failDetails : undefined} recovered={!!lead?.row?.failure?.recovered}
 				primary={failApps > 1 ? undefined : failActs.primary?.key === 'rollback' && back ? (failActs.primary.disabled ? failActs.primary : { ...failActs.primary, title: `Roll back to ${back}` }) : failActs.primary}
 				secondary={failApps > 1 ? [] : failActs.secondary.filter((a) => !(dropOpen && a.key === 'open-rollout')).map((a) => (a.key === 'rollback' && back && !a.disabled ? { ...a, title: `Roll back to ${back}` } : a))} />
 		{:else if (st.kind === 'waiting' || st.kind === 'held') && lead}
 			<!-- the tab's held banner: the held hue with the pause disc; ONE button, and it says what it does: it navigates (CF1) -->
-			<StatementBanner severity="held" title={why ? heldBannerTitle : st.title} message={why ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
+			<StatementBanner anatomy={heldAnat} severity="held" title={why ? heldBannerTitle : st.title} message={why ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
 				primary={approve ? (approveAct(lead.row ? approvalTarget(lead.row, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(approve), icon: CheckOutline, key: 'approve' }) : undefined}
 				secondary={dropOpen ? [] : [{ label: 'Open rollout', href: lead.href, ...(approve ? { quiet: true } : {}), key: 'open-rollout' }]} />
 		{:else if why && rolledBackRows.length}
 			<!-- change-page-why: the change failed and the controller rolled it back: the rollback banner's headline, the place in whereWords, one way to the rollout -->
 			{@const rb = rollbackOf(rolledBackRows[0].href ?? '')}
 			{#snippet rbAge()}{#if rb.age}<span class="t-meta tabular-nums" data-rollback-age>{rb.age}</span>{/if}{/snippet}
-			<Banner severity="warning" icon={UndoOutline} title={rb.auto ? 'Rolled back automatically' : `Rolled back in ${whereWords(rolledBackRows.map((r) => ({ tier: r.tier, label: r.label })))}`} extra={rbAge}
+			<Banner anatomy={rbAnatomy} severity="warning" icon={UndoOutline} title={rb.auto ? 'Rolled back automatically' : `Rolled back in ${whereWords(rolledBackRows.map((r) => ({ tier: r.tier, label: r.label })))}`} extra={rbAge}
 				move={rb.from && rb.to ? { from: rb.from, to: rb.to } : undefined} line={rb.line ?? undefined}
 				secondary={dropOpen ? undefined : { label: 'Open rollout', href: rolledBackRows[0].href ?? undefined, key: 'open-rollout' }} />
 		{:else if st.kind === 'landed' || st.kind === 'healthy'}
