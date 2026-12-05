@@ -991,7 +991,8 @@ export function niceTicks(max: number): number[] {
 	if (max <= 2) return [0, 1, 2];
 	const raw = max / 2;
 	const mag = 10 ** Math.floor(Math.log10(raw));
-	const steps = mag < 10 ? [1, 2, 3, 4, 5, 10] : [1, 1.5, 2, 2.5, 3, 4, 5, 10].map((m) => m * mag);
+	/* AD stats r2 B-b3: the top sits at most ~35% above the busiest window (111 -> 0 / 60 / 120, not 200) */
+	const steps = mag < 10 ? [1, 2, 3, 4, 5, 6, 8, 10] : [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((m) => m * mag);
 	const step = steps.find((x) => x >= raw && Number.isInteger(x)) ?? Math.ceil(raw);
 	return [0, step, step * 2];
 }

@@ -40,6 +40,7 @@ describe('weekWindows / niceTicks (stats=bars2|spark2)', () => {
 		expect(niceTicks(6)).toEqual([0, 3, 6]);
 		expect(niceTicks(7)).toEqual([0, 4, 8]);
 		expect(niceTicks(43)).toEqual([0, 25, 50]);
+		expect(niceTicks(111)).toEqual([0, 60, 120]);
 		expect(niceTicks(0)).toEqual([0, 1]);
 	});
 });

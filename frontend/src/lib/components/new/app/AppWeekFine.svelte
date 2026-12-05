@@ -29,19 +29,28 @@
 	const W = $derived(Math.max(200, width));
 	const PW = $derived(W - AX);
 	const n = $derived(windows.length);
-	const slot = $derived(PW / n);
-	const cx = (i: number) => AX + slot * i + slot / 2;
+	const perDay = $derived(Math.max(1, Math.round(n / 7)));
+	/* AD stats r2 nit: a 4px gap between days so each day's group reads as one */
+	const DG = 4;
+	const slot = $derived((PW - DG * (Math.ceil(n / perDay) - 1)) / n);
+	const cx = (i: number) => AX + slot * i + DG * Math.floor(i / perDay) + slot / 2;
 	const max = $derived(Math.max(0, ...windows.map((w) => w.deploys)));
 	const ticks = $derived(niceTicks(max));
 	const top = $derived(ticks[ticks.length - 1]);
 	const y = (v: number) => TOP + (PH - TOP) * (1 - v / top);
 	const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleString('en-GB', { ...o, timeZone: displayTimeZone() });
 	const lines = $derived(windows.map((w) => windowLine(w, fmt(w.startMs, { weekday: 'short' }), fmt(w.startMs, { hour: '2-digit', minute: '2-digit', hour12: false }), fmt(w.endMs, { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/^00:00$/, '24:00'))));
-	const perDay = $derived(Math.max(1, Math.round(n / 7)));
 	const days = $derived(Array.from({ length: Math.ceil(n / perDay) }, (_, d) => ({ i: d * perDay, label: fmt(windows[d * perDay].startMs, { weekday: 'short' }) })));
 	const sentence = $derived(weekSentence(week));
 	const longest = $derived(lines.reduce((a, b) => (b.length > a.length ? b : a), sentence));
-	let hi = $state<number | null>(null);
+	/* AD stats r2 B-b4: what is shown = the mouse's window, else the keyboard's, else the one a tap pinned; a second tap or a tap outside
+	   the chart unpins, so the week sentence always comes back */
+	let hov = $state<number | null>(null);
+	let kb = $state<number | null>(null);
+	let pinned = $state<number | null>(null);
+	const hi = $derived(hov ?? kb ?? pinned);
+	let chartEl = $state<HTMLElement | null>(null);
+	const outside = (e: PointerEvent) => { if (pinned !== null && chartEl && !chartEl.contains(e.target as Node)) pinned = null; };
 
 	/* bars2 */
 	const barW = $derived(Math.max(3, Math.min(12, slot * 0.6)));
@@ -52,11 +61,13 @@
 	const facts = (s: string) => s.split(' · ');
 </script>
 
+<svelte:document onpointerdown={outside} />
+
 <Card icon={ChartLineUpOutline} title="Last 7 days" padded={false}>
 	{#snippet rollup()}{/snippet}
 	<div class="wf" data-app-week={variant}>
 		{#if week.deploys > 0}
-			<div class="wf-chart" bind:clientWidth={width}>
+			<div class="wf-chart" bind:clientWidth={width} bind:this={chartEl}>
 				<svg width={W} height={PH + 20} viewBox="0 0 {W} {PH + 20}" class="block" aria-hidden="true">
 					<!-- the y-axis: hairlines at the ticks only, labels right-aligned in the gutter -->
 					{#each ticks as t (t)}
@@ -70,31 +81,37 @@
 								{@const x = cx(i) - barW / 2}
 								<path class="wf-bar" class:wf-bar-hi={hi === i} d={barPath(x, PH - h, barW, h, Math.min(2, barW / 2))} />
 								{#if w.failed}<path d={barPath(x, PH - h, barW, Math.min(h, Math.max(3, (h * w.failed) / w.deploys)), Math.min(2, barW / 2))} fill={TONE.failed.solid} data-week-failed={i} />{/if}
-								{#if w.rolledBack}<rect x={x} y={PH - h - 5} width={barW} height="2" rx="1" fill={TONE.held.solid} data-week-rolledback={i} />{/if}
+								<!-- AD stats r2 B-b1: a rollback is a 6px amber dot 4px above its bar (reads at 1x in both themes) -->
+								{#if w.rolledBack}<circle cx={cx(i)} cy={PH - h - 7} r="3" fill={TONE.held.solid} data-week-rolledback={i} />{/if}
 							{/if}
 						{/each}
 					{:else}
 						<path d={areaPath} class="wf-area" />
 						<path d={linePath} class="wf-line" />
 						{#each past as x (x.i)}
-							{@const py = y(x.w.deploys)}
-							{#if x.w.failed && x.w.rolledBack}<circle cx={cx(x.i)} cy={py} r="5.5" fill="none" stroke={TONE.held.solid} stroke-width="1.5" data-week-rolledback={x.i} />{/if}
-							{#if x.w.failed}<circle cx={cx(x.i)} cy={py} r="3.5" fill={TONE.failed.solid} data-week-failed={x.i} />
-							{:else if x.w.rolledBack}<circle cx={cx(x.i)} cy={py} r="3.5" fill={TONE.held.solid} data-week-rolledback={x.i} />
-							{:else if hi === x.i}<circle cx={cx(x.i)} cy={py} r="3" class="wf-pt" />{/if}
+							<!-- AD stats r2 B-s2: failures and rollbacks sit on the base line under their window (a rug), never on the count's height,
+							     so a red point cannot read as "6 failed" -->
+							{#if x.w.failed}<circle cx={cx(x.i) - (x.w.rolledBack ? 4 : 0)} cy={PH} r="3" fill={TONE.failed.solid} data-week-failed={x.i} />{/if}
+							{#if x.w.rolledBack}<circle cx={cx(x.i) + (x.w.failed ? 4 : 0)} cy={PH} r="3" fill={TONE.held.solid} data-week-rolledback={x.i} />{/if}
+							{#if hi === x.i}<circle cx={cx(x.i)} cy={y(x.w.deploys)} r="3" class="wf-pt" />{/if}
 						{/each}
 					{/if}
 					{#if hi !== null}<line x1={cx(hi)} x2={cx(hi)} y1={TOP} y2={PH} class="wf-cursor" />{/if}
 					<!-- day names under each day's group of windows -->
 					{#each days as d (d.i)}
-						<text x={AX + slot * d.i + (slot * perDay) / 2} y={PH + 15} text-anchor="middle" class="wf-day" class:wf-day-on={hi !== null && hi >= d.i && hi < d.i + perDay}>{d.label}</text>
+						<text x={(cx(d.i) + cx(Math.min(n - 1, d.i + perDay - 1))) / 2} y={PH + 15} text-anchor="middle" class="wf-day" class:wf-day-on={hi !== null && hi >= d.i && hi < d.i + perDay}>{d.label}</text>
 					{/each}
 				</svg>
 				<!-- one hit column per window: hover, keyboard focus or a tap shows its line in the caption cell -->
-				<div class="wf-hits" style="left: {AX}px; height: {PH}px">
+				<div class="wf-hits" style="height: {PH}px">
 					{#each windows as w, i (w.startMs)}
-						<button type="button" class="wf-hit" aria-label={lines[i]} aria-pressed={hi === i} disabled={w.future} data-week-slot={i}
-							onmouseenter={() => (hi = w.future ? null : i)} onmouseleave={() => (hi = null)} onfocus={() => (hi = i)} onblur={() => (hi = null)} onclick={() => (hi = i)}></button>
+						<!-- AD stats r2 B-b2: a window that has not happened yet has no hit target and no line -->
+						{#if !w.future}
+							<button type="button" class="wf-hit" style="left: {cx(i) - slot / 2}px; width: {slot}px" aria-label={lines[i]} aria-pressed={pinned === i} data-week-slot={i}
+								onpointerenter={(e) => { if (e.pointerType === 'mouse') hov = i; }} onpointerleave={() => (hov = null)}
+								onfocus={(e) => { if ((e.currentTarget as HTMLElement).matches(':focus-visible')) kb = i; }} onblur={() => (kb = null)}
+								onclick={() => (pinned = pinned === i ? null : i)}></button>
+						{/if}
 					{/each}
 				</div>
 			</div>
@@ -112,9 +129,9 @@
 <style>
 	.wf { display: grid; gap: 12px; padding: 16px; }
 	.wf-chart { position: relative; min-width: 0; }
-	.wf-hits { position: absolute; top: 0; right: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-	.wf-hit { display: block; padding: 0; border: 0; background: transparent; cursor: default; border-radius: 2px; }
-	.wf-hit:focus-visible { outline: 2px solid var(--k-line-strong); outline-offset: -1px; }
+	.wf-hits { position: absolute; top: 0; left: 0; right: 0; }
+	.wf-hit { position: absolute; top: 0; bottom: 0; display: block; padding: 0; border: 0; background: transparent; cursor: default; border-radius: 2px; }
+	.wf-hit:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--k-line-strong); }
 	.wf-grid { stroke: var(--k-line-subtle); stroke-width: 1; shape-rendering: crispEdges; }
 	.wf-base { stroke: var(--k-line); }
 	.wf-tick { font-size: 11px; fill: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
