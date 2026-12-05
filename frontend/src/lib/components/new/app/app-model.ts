@@ -1012,9 +1012,9 @@ export function niceTicks(max: number): number[] {
 	const step = steps.find((x) => x >= raw && Number.isInteger(x)) ?? Math.ceil(raw);
 	return [0, step, step * 2];
 }
-/** one window's line: "Thu 12:00–18:00 · 3 deploys · 1 failed" */
+/** one window's line: "Thu 4 Dec, 12:00–18:00 · 3 deploys · 1 failed" */
 export function windowLine(w: WeekWindow, day: string, from: string, to: string): string {
-	const parts = [`${day} ${from}–${to}`, w.deploys ? `${w.deploys} deploy${w.deploys === 1 ? '' : 's'}` : 'no deploys'];
+	const parts = [`${day}, ${from}–${to}`, w.deploys ? `${w.deploys} deploy${w.deploys === 1 ? '' : 's'}` : 'no deploys'];
 	if (w.failed) parts.push(`${w.failed} failed`);
 	if (w.rolledBack) parts.push(`${w.rolledBack} rolled back`);
 	return parts.join(' · ');
