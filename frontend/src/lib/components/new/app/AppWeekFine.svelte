@@ -6,7 +6,7 @@
 	 * probably finer grained and i want y axis and overall to look better"). Behind `?opt=film&stats=bars2|spark2`.
 	 * ROLE: how busy the app's week was and where it went wrong, in 6-hour windows (28 slots), above the one sentence.
 	 *   bars2:  one neutral bar per window; a red cap for the window's failed share, an amber tick above it for a rollback.
-	 *   spark2: one neutral line through the windows with a soft neutral area under it; red points for failures, amber for rollbacks.
+	 *   spark2 (SWITCHED OFF 2026-12-05: Luka picked bars2; nothing passes it, kept for comparison): one neutral line through the windows with a soft neutral area under it; red points for failures, amber for rollbacks.
 	 * Both: a light y-axis (0, a round middle, a round top: 11px muted labels, a faint hairline at those ticks only, nothing else), the
 	 * day's short name under each day's group of four windows, ~128px of plot, hover / focus / tap a window to swap the sentence for that
 	 * window's line ("Thu 12:00–18:00 · 3 deploys · 1 failed") in the same grid cell, so nothing moves. Content <= 14px, neutral ink, hue
@@ -39,7 +39,10 @@
 	const top = $derived(ticks[ticks.length - 1]);
 	const y = (v: number) => TOP + (PH - TOP) * (1 - v / top);
 	const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleString('en-GB', { ...o, timeZone: displayTimeZone() });
-	const lines = $derived(windows.map((w) => windowLine(w, fmt(w.startMs, { weekday: 'short' }), fmt(w.startMs, { hour: '2-digit', minute: '2-digit', hour12: false }), fmt(w.endMs, { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/^00:00$/, '24:00'))));
+	/* Luka 2026-12-05 21:08 ("a bit weird how time is displayed on hover"): the window reads like a sentence: "Thu 4 Dec, 06:00–12:00",
+	   24-hour clock in the display zone (Local / UTC setting), the last window ending at "midnight", no zone suffix */
+	const hm = (ms: number) => fmt(ms, { hour: '2-digit', minute: '2-digit', hour12: false });
+	const lines = $derived(windows.map((w) => windowLine(w, `${fmt(w.startMs, { weekday: 'short' })} ${fmt(w.startMs, { day: 'numeric', month: 'short' })}`, hm(w.startMs), hm(w.endMs) === '00:00' ? 'midnight' : hm(w.endMs))));
 	const days = $derived(Array.from({ length: Math.ceil(n / perDay) }, (_, d) => ({ i: d * perDay, label: fmt(windows[d * perDay].startMs, { weekday: 'short' }) })));
 	const sentence = $derived(weekSentence(week));
 	const longest = $derived(lines.reduce((a, b) => (b.length > a.length ? b : a), sentence));

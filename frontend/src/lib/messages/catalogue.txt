@@ -804,8 +804,7 @@ lib/components/new/app/AppGates.svelte	text	… Held by
 lib/components/new/app/AppGates.svelte	text	… Held by … … … …
 lib/components/new/app/AppGates.svelte	text	… holding
 lib/components/new/app/AppGates.svelte	text	How to approve
-lib/components/new/app/AppPulse.svelte	title	Last … days
-lib/components/new/app/AppWeek.svelte	title	Last 7 days
+lib/components/new/app/AppWeekFine.svelte	code	${fmt(w.startMs, { weekday: 'short' })} ${fmt(w.startMs, { day: 'numeric', month: 'short' })}
 lib/components/new/app/AppWeekFine.svelte	title	Last 7 days
 lib/components/new/app/banner-kind.ts	code	… regions
 lib/components/new/app/banner-kind.ts	code	Depends on
