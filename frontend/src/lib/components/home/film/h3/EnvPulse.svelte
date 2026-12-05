@@ -41,6 +41,6 @@
 
 <style>
 	.ep { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-	.ep-sk { height: 176px; background: var(--k-line-subtle); border-radius: 4px; opacity: 0.5; }
+	.ep-sk { height: 156px; /* = the drawn chart (card 237 - header 47 - padding 32): nothing moves when it lands (r5) */ background: var(--k-line-subtle); border-radius: 4px; opacity: 0.5; }
 	.ep-empty { display: flex; align-items: center; justify-content: center; margin: 0; min-height: 176px; }
 </style>

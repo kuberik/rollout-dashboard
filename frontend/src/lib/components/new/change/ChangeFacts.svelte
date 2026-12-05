@@ -123,7 +123,7 @@
 		<!-- builds: the way to the app's builds -->
 		{#if builds && appHref && appName}
 		<li class="cf-r tap-zone" data-summary-builds>
-			<span class="cf-m"><AppGlyph name={appName} size={16} /></span>
+			<span class="cf-m"><AppGlyph name={appName} size={20} /></span>
 			<span class="cf-t"><a class="tap-link cf-s" href={toHref(appHref)} data-link="side-builds">{buildWords}</a><span class="cf-meta">{' · '}builds of {appName}</span></span>
 			<span class="cf-go" aria-hidden="true">›</span>
 		</li>
@@ -138,7 +138,7 @@
 	/* the film's side-card row: 48 tall, a 16px lead mark at x 16, the text from x 44, the drawing or the way out right */
 	.cf-r { position: relative; display: flex; min-height: 48px; align-items: center; gap: 12px; padding: 8px 16px; }
 	.cf-r + .cf-r { border-top: 1px solid var(--k-line-subtle); }
-	.cf-m { display: flex; width: 16px; flex: none; align-items: center; justify-content: center; }
+	.cf-m { display: flex; width: 20px; /* the 20 app glyph (16 is retired: two letters do not fit); a 16 mark centres in it */ flex: none; align-items: center; justify-content: center; }
 	.cf-t { min-width: 0; flex: 1; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
 	.cf-s { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); }
 	.cf-meta { font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }

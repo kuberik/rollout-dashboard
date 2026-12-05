@@ -9,13 +9,20 @@
 	 */
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { UndoOutline } from 'flowbite-svelte-icons';
+	import WaveMark from '$lib/components/WaveMark.svelte';
+	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 	import type { Mark } from './home-film';
 	/** `back` (change page, `?opt=why`): a rolled-back place. LINEAGE: the rollback banner's own undo icon (Banner.svelte, severity warning) in a 16px disc in the held/amber tint and solid ink (StatusMark's held ring); never grey. `paused` is StatusMark's. */
-	let { mark, recovered = false, label }: { mark: Mark | 'back' | 'paused'; recovered?: boolean; label?: string } = $props();
+	/** `dot` (Luka 2026-12-04 13:27, binding: no icon glyphs in env pills): an env stop draws the strip's own 6px dot (the shared WaveMark,
+	    exp/wavemark ed61be654) instead of the 16px glyph mark; rows keep the glyph mark. */
+	let { mark, recovered = false, label, dot = false }: { mark: Mark | 'back' | 'paused'; recovered?: boolean; label?: string; dot?: boolean } = $props();
+	const site = $derived<MarkSiteState>(mark === 'back' ? 'rolledBack' : mark);
+	const wm = $derived(waveMark([{ state: site, recovered }]));
 </script>
 
 <span class="fm" data-film-mark={mark} aria-label={label} role={label ? 'img' : undefined}>
-	{#if mark === 'done'}<span class="fm-dot"></span>
+	{#if dot}<WaveMark mark={wm} />
+	{:else if mark === 'done'}<span class="fm-dot"></span>
 	{:else if mark === 'notreached'}<span class="fm-ring"></span>
 	{:else if mark === 'back'}<span class="fm-back"><UndoOutline class="h-3 w-3" aria-hidden="true" /></span>
 	{:else if mark === 'approval-yours'}<StatusMark state="approval" yours />
