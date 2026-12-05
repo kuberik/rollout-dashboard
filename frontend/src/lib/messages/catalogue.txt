@@ -1053,7 +1053,8 @@ lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
 lib/components/new/ChangesPlumb.svelte	text	No change in flight matches this filter.
 lib/components/new/ChangesPlumb.svelte	code	Not deployed yet
-lib/components/new/ChangesPlumb.svelte	text	Nothing has landed … yet.
+lib/components/new/ChangesPlumb.svelte	text	Nothing landed … in the last 24h
+lib/components/new/ChangesPlumb.svelte	text	Older landed changes ›
 lib/components/new/ChangesPlumb.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumb.svelte	placeholder	Search or filter changes
 lib/components/new/ChangesPlumbBefore.svelte	text	… … at rest

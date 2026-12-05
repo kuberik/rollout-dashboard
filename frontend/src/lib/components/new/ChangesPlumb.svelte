@@ -27,7 +27,7 @@
 	import { stateWord } from './state-words';
 	import { STATE_WORD } from '$lib/view-models/app-state-word';
 	import { ago, type HomeState } from './data';
-	import { earlierLanded, earlierBound } from './changes-landed';
+	import { earlierLanded } from './changes-landed';
 	import { plumbOf, serviceWord, servicesByUrgency, countsWords, type PlumbRow } from './changes-plumb';
 	import type { Svc } from './change/service-spread';
 
@@ -64,14 +64,11 @@
 	/* r2 D2: at-rest rows (model: P.rest) leave their stops (P.liveStops) and close the card under an "At rest" divider */
 	/* N6: "N today" when every landed row is from the last 24 hours (Home's window); older at-rest repos follow, their age says when */
 	const landedRollup = $derived(`${P.landedToday} today`);
-	/* r2b: Landed = today's rows, then an "Earlier" divider and the viewer's older landed changes, as many as fit In flight's height (row counts, 56px rows),
-	   at most 12. Stacked (under 1080px of body) there is no neighbour to match: at most 3. */
+	/* Landed is the last 24 hours, one list on the shared change-rows grid. Older landed changes are one quiet link, never a second group
+	   (the "Earlier" group rendered outside the grid and its rows collapsed; coordinator ruling 2026-12-05). */
 	let bodyW = $state(0);
-	const side = $derived(bodyW >= 1080);
 	const today = $derived(P.landed.slice(0, P.landedToday));
-	const earlierAll = $derived(earlierLanded(hs, keepChange(f)));
-	const earlier = $derived(earlierAll.slice(0, earlierBound({ todayRows: today.length, stopRows: P.liveStops.map((s) => s.rows.length), restRows: P.rest.length, restOpen, available: earlierAll.length, fixed: side ? undefined : 3 })));
-
+	const olderCount = $derived(earlierLanded(hs, keepChange(f)).length);
 	/* changes-r6 (Luka 2026-12-03 "missing stuff"): the per-service list is back as a fold under its row (closed by default, the row stays two
 	   lines); "N services" is the toggle. ?open=<key or "repo #ref"> opens one on load (main's deep link). */
 	let opened = $state<Record<string, boolean>>({});
@@ -208,19 +205,14 @@
 		<section class="plb-side" id="landed" data-group="Landed">
 			<Card icon={CheckOutline} title="Landed" padded={false} class="plb-landed-card">
 				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{landedRollup}</span>{/snippet}
-				{#if today.length || earlier.length}
-					<ul class="plb-landed change-rows">
+				{#if today.length}
+					<ul class="plb-landed change-rows" data-landed-list>
 						{#each today as l (l.key)}{@render lrow(l)}{/each}
 					</ul>
-					{#if earlier.length}
-						<div class="plb-restdiv plb-earlier" data-earlier-divider class:first={!today.length}><span class="t-label text-fg-subtle">Earlier</span><span class="t-meta tabular-nums text-fg-subtle">{earlier.length}</span></div>
-						<ul class="plb-landed plb-earlier-list" data-earlier>
-							{#each earlier as l (l.key)}{@render lrow(l)}{/each}
-						</ul>
-					{/if}
 				{:else}
-					<p class="t-meta px-4 py-4 text-fg-subtle">Nothing has landed{filtered ? ' in this selection' : ''} yet.</p>
+					<p class="plb-landed-end t-meta" data-landed-end>Nothing landed{filtered ? ' in this selection' : ''} in the last 24h</p>
 				{/if}
+				{#if olderCount}<a href="/changes?opt=all" class="plb-landed-more t-meta" data-landed-older>Older landed changes ›</a>{/if}
 			</Card>
 		</section>
 	</div></div>
@@ -275,10 +267,11 @@
 	.plb-rest { --plb-pl: 16px; padding-bottom: 4px; }
 	.plb-svc-name { min-width: 0; overflow-wrap: anywhere; }
 	/* the spread is a button (hover is not required: it is a visible control at rest on every width) */
-	.plb-landed { padding: 4px 0; }
-	.plb-restdiv.plb-earlier { padding-left: 16px; padding-right: 16px; }
-	.plb-earlier.first { margin-top: 0; border-top: 0; }
-	.plb-earlier-list { padding-top: 0; }
+	.plb-landed { padding: 0; }
+	.plb-landed-end { display: flex; align-items: center; min-height: 48px; margin: 0; padding: 0 16px; color: var(--k-fg-subtle); }
+	.plb-landed-more { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
+	.plb-landed-more:first-child { border-top: 0; }
+	.plb-landed-more:hover { color: var(--k-fg); }
 	@container (max-width: 560px) {
 		.plb-route::before { left: 19.5px; }
 		.plb-node { left: 16px; }
