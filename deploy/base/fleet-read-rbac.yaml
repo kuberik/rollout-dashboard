@@ -1,0 +1,33 @@
+# Read access GET /api/fleet/clusters needs beyond the Rollout/Flux kinds the
+# dashboard already reads: node count, region and provider (nodes), and the
+# kuberik / Flux controller versions (Deployments are served from the informer
+# cache, which lists them cluster-wide). Discovery (/version) is open to every
+# authenticated identity. Without these, the endpoint still answers: the facts
+# it cannot read are omitted and named in `unavailable`.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: rollout-dashboard-fleet-read
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources: ["kustomizations"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: rollout-dashboard-fleet-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: rollout-dashboard-fleet-read
+subjects:
+  - kind: ServiceAccount
+    name: rollout-dashboard
+    namespace: kuberik-system

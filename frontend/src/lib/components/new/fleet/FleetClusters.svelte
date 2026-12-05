@@ -51,7 +51,7 @@
 								</dd>
 							</div>
 						{/if}
-						<div><dt>Nodes</dt><dd>{c.facts.nodes}</dd></div>
+						{#if c.facts.nodes != null}<div><dt>Nodes</dt><dd>{c.facts.nodes}</dd></div>{/if}
 					{/if}
 					{#if ago(c)}<div><dt>Last contact</dt><dd>{ago(c)} ago</dd></div>{/if}
 				</dl>

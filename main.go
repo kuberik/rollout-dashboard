@@ -639,6 +639,14 @@ func setupRouter() *gin.Engine {
 		// HealthChecks, fleet-wide (main_health_checks.go).
 		api.GET("/health-checks", handleFleetHealthChecks)
 
+		// GET /api/stats/delivery — deploy / failure / rollback / time-to-healthy
+		// figures per env, per day and per 6h slot (main_stats_delivery.go).
+		api.GET("/stats/delivery", handleDeliveryStats)
+
+		// GET /api/fleet/clusters — per-cluster facts: k8s, Flux, kuberik
+		// controller, nodes, region (main_fleet_clusters.go).
+		api.GET("/fleet/clusters", handleFleetClusters)
+
 		api.GET("/rollouts/:namespace/:name", func(c *gin.Context) {
 			k8sClient, ok := getK8sReadClient(c)
 			if !ok {

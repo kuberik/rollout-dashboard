@@ -13,7 +13,8 @@
 	import { ChartOutline } from 'flowbite-svelte-icons';
 	import MiniBars from './MiniBars.svelte';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
-	import { pulseCells, pulseFacts } from './pulse';
+	import { pulseCells, pulseFacts, sinceNote } from './pulse';
+	import { displayTimeZone } from '$lib/timezone.svelte';
 	import type { DeliveryStats } from '$lib/api/delivery-stats';
 	import { fetchDeliveryStats } from '$lib/api/delivery-stats';
 
@@ -23,13 +24,13 @@
 	let loaded = $state<DeliveryStats | null | undefined>(undefined);
 	onMount(async () => { if (stats === undefined) loaded = await fetchDeliveryStats(days); });
 	const S = $derived(stats !== undefined ? stats : loaded);
-	const cells = $derived(S ? pulseCells(S) : []);
+	const cells = $derived(S ? pulseCells(S, displayTimeZone()) : []);
 	const facts = $derived(S ? pulseFacts(S) : []);
 	const KEYS = ['failure', 'lead', 'recover'] as const;
 </script>
 
 <Card icon={ChartOutline} title="Delivery pulse" padded={false} id="delivery-pulse">
-	{#snippet rollup()}{#if line}<span class="t-meta tabular-nums text-fg-subtle">Last {days} days</span>{/if}{/snippet}
+	{#snippet rollup()}{#if line}<span class="t-meta tabular-nums text-fg-subtle">{(S && sinceNote(S, displayTimeZone())?.replace(/^s/, 'S')) || `Last ${days} days`}</span>{/if}{/snippet}
 	{#if line}
 		<!-- one fact per 44 line: a 7-day spark, the figure (14/600) and its words (13 muted), left-aligned like the Fleet's counts: no label column -->
 		<ul class="dl m-0 list-none p-0" data-delivery-pulse data-pulse-line data-state={S === undefined ? 'loading' : S ? 'ready' : 'empty'}>
