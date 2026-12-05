@@ -720,12 +720,15 @@ lib/components/new/app/app-model.ts	code	: 'in sequence'}
 lib/components/new/app/app-model.ts	code	… · ${failed.length === 1 ? failed[0] :
 lib/components/new/app/app-model.ts	code	… behind
 lib/components/new/app/app-model.ts	code	… build… behind
+lib/components/new/app/app-model.ts	code	… deploy…
 lib/components/new/app/app-model.ts	code	… deploying
+lib/components/new/app/app-model.ts	code	… failed
 lib/components/new/app/app-model.ts	code	… held
 lib/components/new/app/app-model.ts	code	… here
 lib/components/new/app/app-model.ts	code	… in …
 lib/components/new/app/app-model.ts	code	… newer
 lib/components/new/app/app-model.ts	code	… prod regions
+lib/components/new/app/app-model.ts	code	… rolled back
 lib/components/new/app/app-model.ts	code	… to deploy
 lib/components/new/app/app-model.ts	code	… waiting here.
 lib/components/new/app/app-model.ts	code	… was skipped · … runs …
@@ -737,6 +740,9 @@ lib/components/new/app/app-model.ts	code	Custom build
 lib/components/new/app/app-model.ts	code	follows …
 lib/components/new/app/app-model.ts	code	health checks
 lib/components/new/app/app-model.ts	code	Health checks
+lib/components/new/app/app-model.ts	code	healthy in …
+lib/components/new/app/app-model.ts	code	healthy in … (median)
+lib/components/new/app/app-model.ts	code	healthy time not measured yet
 lib/components/new/app/app-model.ts	code	Held by
 lib/components/new/app/app-model.ts	code	Held by the pin
 lib/components/new/app/app-model.ts	code	its leader
@@ -744,6 +750,9 @@ lib/components/new/app/app-model.ts	code	next …
 lib/components/new/app/app-model.ts	code	next … · ${up ?
 lib/components/new/app/app-model.ts	code	next … · held: waiting on …
 lib/components/new/app/app-model.ts	code	next … · ready to deploy
+lib/components/new/app/app-model.ts	code	no deploys
+lib/components/new/app/app-model.ts	code	No deploys in 7 days
+lib/components/new/app/app-model.ts	code	none failed
 lib/components/new/app/app-model.ts	code	Nothing to deploy
 lib/components/new/app/app-model.ts	code	On the newest build
 lib/components/new/app/app-model.ts	code	Pinned to …
@@ -786,6 +795,8 @@ lib/components/new/app/AppGates.svelte	text	… Held by … … … …
 lib/components/new/app/AppGates.svelte	text	… holding
 lib/components/new/app/AppGates.svelte	text	How to approve
 lib/components/new/app/AppPulse.svelte	title	Last … days
+lib/components/new/app/AppWeek.svelte	title	Last 7 days
+lib/components/new/app/AppWeekFine.svelte	title	Last 7 days
 lib/components/new/app/banner-kind.ts	code	… regions
 lib/components/new/app/banner-kind.ts	code	Depends on
 lib/components/new/app/banner-kind.ts	code	Waiting for approval
