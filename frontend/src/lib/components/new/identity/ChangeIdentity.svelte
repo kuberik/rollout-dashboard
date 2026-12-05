@@ -19,6 +19,7 @@
 	import type { Snippet } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { avatarSrc, isViewer, personName } from '$lib/components/new/data';
+	import { pretty } from '$lib/components/home/depot/depot-data';
 	import type { ChangeRef } from './identity';
 	let {
 		title = null,
@@ -27,6 +28,7 @@
 		app = null,
 		ref = null,
 		author = null,
+		viewerAsYou = true,
 		layout = 'stack',
 		strong = false,
 		lead,
@@ -43,6 +45,8 @@
 		ref?: ChangeRef | null;
 		/** the author's GitHub login; null where the author is the viewer or unknown */
 		author?: string | null;
+		/** false in a list that mixes authors (/changes ?opt=all, Luka 2026-12-04 14:31): the viewer is spelled like anyone, as GitHub lists your own PRs */
+		viewerAsYou?: boolean;
 		layout?: 'stack' | 'inline' | 'meta';
 		/** 14/600 title (a spotlight's one change); rows are 14/500 */
 		strong?: boolean;
@@ -55,7 +59,8 @@
 		class?: string;
 	} = $props();
 	/* a person is spelled by name; the viewer is "you" (as History and the change card say it), never a login */
-	const who = $derived(author ? (isViewer(author) ? 'you' : (personName(author) ?? author)) : null);
+	/* outside a "you" list the viewer is spelled like anyone, by display name (AD opts r2 #2: "danielreed" beside "Tom Becker") */
+	const who = $derived(author ? (isViewer(author) ? (viewerAsYou ? 'you' : (pretty(author) ?? author)) : (personName(author) ?? author)) : null);
 </script>
 
 {#snippet meta()}
@@ -63,7 +68,7 @@
 		{#if lead}{@render lead()}{/if}
 		{#if app}<span class="cid-item cid-app" data-meta-app>{app}{#if appMore}<span class="cid-more">{@render appMore()}</span>{/if}</span>{/if}
 		{#if ref}<span class="cid-item" data-meta-ref={ref.kind}>{#if ref.href}<a href={ref.href} target="_blank" rel="noopener noreferrer" class="cid-ref" class:cid-sha={ref.kind === 'sha'} title={ref.kind === 'pr' ? `Pull request ${ref.label} on GitHub` : `Commit ${ref.label} on GitHub`}>{ref.label}</a>{:else}<span class="cid-ref" class:cid-sha={ref.kind === 'sha'}>{ref.label}</span>{/if}</span>{/if}
-		{#if who && author}<span class="cid-item" data-meta-author={author}><span class="cid-who"><Avatar name={who} src={avatarSrc(author)} size={16} /><span class="cid-who-n">{who}</span></span></span>{/if}
+		{#if who && author}<span class="cid-item" data-meta-author={author}><span class="cid-who" title={who}><Avatar name={who} src={avatarSrc(author)} size={16} /><span class="cid-who-n">{who}</span></span></span>{/if}
 		{#if tail}{@render tail()}{/if}
 	</span></span>
 {/snippet}

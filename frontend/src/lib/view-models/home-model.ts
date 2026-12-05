@@ -268,6 +268,8 @@ export type AppEnv = {
 	pinned: boolean;
 	/** A rule gate is the primary hold here, and an approval ALSO refuses the build (`RolloutCard.heldAlso`): the approval ask stays, naming the other hold. `persistent`: it will not clear by itself (a failing check, a dependency, an unattributed rule); a window or promotion order clears on its own. */
 	alsoApproval?: { other: string; persistent: boolean; kind: 'window' | 'order' | 'hold' } | null;
+	/** Who may give this place's approval, when its approval gate lists them (`status.gates[].approvers`: logins or group names); null = the gate lists nobody, so anyone with access may (the viewer predicate: `viewerMayApprove`). */
+	approvers?: string[] | null;
 	/** the place reads its approval or rule hold while its OWN build is still baking (`placeVerdict`): the row keeps the bake's pipeline nodes */
 	stillChecking?: boolean;
 	/** the place is baking with its clock stopped by a not-Healthy check, OR a canary step waits for a person (`EnvPipeline.stepPaused`): it reads "Paused", not "Checking" / "Deploying" (a flag beside `state`: it is still in flight) */
@@ -844,6 +846,7 @@ function buildAppEnvs(
 		heldSince: ageKindFor(appEnvState(node.card)) === 'held' ? eventAge(node.card, 'held') : null,
 		pinned: pinHoldsBuilds(node.card),
 		alsoApproval: alsoApprovalOf(node.card),
+		approvers: approversOf(node.card),
 		placeVerdict: cardVerdict(node.card),
 		bakePaused: nodeState(node.card) === 'paused' || buildEnvPipelineStepPaused(node.card, kustomizations, kruiseRollouts),
 		stillChecking: !!cardVerdict(node.card) && cardVerdict(node.card)!.state !== 'running' && (node.card.bakeStatus === 'Deploying' || node.card.bakeStatus === 'InProgress' || node.card.stuck != null),
@@ -851,6 +854,21 @@ function buildAppEnvs(
 		pipeline: buildEnvPipeline(node.card, kustomizations, kruiseRollouts),
 		href: cardHref(node.card)
 	}));
+}
+
+/** The approvers an approval gate on this card's rollout lists (`approvers`), or null when no approval gate lists any. */
+function approversOf(c: RolloutCard): string[] | null {
+	const gates = ((c.rollout as { status?: { gates?: { kind?: string; allowedVersions?: unknown; approvers?: string[] | null }[] } } | undefined)?.status?.gates ?? []);
+	const lists = gates.filter((g) => (g.kind === 'approval' || Array.isArray(g.allowedVersions)) && Array.isArray(g.approvers) && g.approvers.length).flatMap((g) => g.approvers!);
+	return lists.length ? [...new Set(lists)] : null;
+}
+
+/** The viewer predicate behind every "yours" approval: no approver list = anyone signed in may; else the viewer's login must be in it (a group name never matches a person). */
+export function viewerMayApprove(approvers: readonly string[] | null | undefined, me: string): boolean {
+	if (!me) return false;
+	if (!approvers || !approvers.length) return true;
+	const norm = (x: string) => x.toLowerCase().replace(/^(oidc|user|github):/, '');
+	return approvers.some((a) => norm(a) === norm(me));
 }
 
 /** The other hold an approval ask names, read off the card's `heldAlso` (set only when the place verdict has an Approve target, `place-verdict.ts`): a window or promotion order clears by itself, any other refuser does not and is named; null when the card has no such ask. */
@@ -1252,6 +1270,53 @@ function heldHere(
 	return { since: since != null ? new Date(since).toISOString() : null, ...(pv && pv.state !== 'running' ? { verdict: pv.state } : {}) };
 }
 
+
+/**
+ * PERF (2026-12-04, changes-improve r2): FleetGate rebuilds the source as hc / schedules / GitHub answer, and each rebuild used to redo the whole card
+ * stack (cardContext, buildRolloutCards, lanes, facts: ~1.4 s on the stress fleet) although rollouts / environments / dependencies had not changed.
+ * One slot per stage, keyed by the IDENTITY of its inputs (the same arrays while the fleet query's data is the same) and the minute; a miss recomputes
+ * exactly as before, so the output is identical. The stages are pure, so the cached objects are shared read-only between builds.
+ */
+let fleetMemo: { k: unknown[]; v: { cardCtx: ReturnType<typeof cardContext>; cards: RolloutCard[]; lanes: Lane[]; laneByApp: Map<string, Lane>; facts: FleetFacts } } | null = null;
+let signalsMemo: { k: unknown[]; v: Signal[] } | null = null;
+function signalsStage(cards: readonly RolloutCard[], lanes: readonly Lane[], changes: readonly Change[], now: Date, hc: HomeModelInput["healthChecks"]): Signal[] {
+	const k = [cards, lanes, changes, now.getTime(), hc ?? null];
+	if (signalsMemo && sameKey(signalsMemo.k, k)) return signalsMemo.v;
+	const v = buildSignals(cards, lanes, changes, now, hc);
+	signalsMemo = { k, v };
+	return v;
+}
+let rowsMemo: { k: unknown[]; v: ChangeRowVM[] } | null = null;
+/** drop the stage memos (tests that count work per build) */
+export function clearHomeModelMemo(): void { fleetMemo = signalsMemo = rowsMemo = null; }
+const sameKey = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+function fleetStage(
+	input: HomeModelInput, rollouts: Rollout[], environments: Environment[], deps: HomeModelInput['rolloutDependencies'] | null, now: Date, pulseRange: PulseRange
+) {
+	const k = [rollouts, environments, deps, input.schedulesByCluster ?? null, now.getTime(), pulseRange];
+	if (fleetMemo && sameKey(fleetMemo.k, k)) return fleetMemo.v;
+	const cardCtx = cardContext({
+		rollouts,
+		environments: { items: environments },
+		rolloutDependencies: deps,
+		schedulesByCluster: input.schedulesByCluster,
+		schedulesExpected: input.schedulesByCluster != null
+	});
+	const cards = withHealthWitness(buildRolloutCards(rollouts, environments, now, cardCtx.gateContext, cardCtx.contractHoldsFor));
+	const lanes = buildLanes(cards);
+	const laneByApp = new Map(lanes.map((l) => [l.app, l] as const));
+	const facts = fleetFacts(cards, rollouts, now.getTime(), pulseRange);
+	const v = { cardCtx, cards, lanes, laneByApp, facts };
+	fleetMemo = { k, v };
+	return v;
+}
+function rowsStage(changes: readonly Change[], rollouts: Rollout[], environments: Environment[], deps: HomeModelInput['rolloutDependencies'] | null, now: Date): ChangeRowVM[] {
+	const k = [changes, rollouts, environments, deps, now.getTime()];
+	if (rowsMemo && sameKey(rowsMemo.k, k)) return rowsMemo.v;
+	const v = buildChangeRows(changes, rollouts, environments, deps, now);
+	rowsMemo = { k, v };
+	return v;
+}
 export function buildHomeModel(input: HomeModelInput): HomeModel {
 	const { changes, rollouts, environments, rolloutDependencies, me, now } = input;
 	const kustomizations = input.kustomizations ?? [];
@@ -1272,27 +1337,10 @@ export function buildHomeModel(input: HomeModelInput): HomeModel {
 	// not asked to build it here (no schedules fetch in this pure model), so
 	// `schedulesExpected: false` so a schedule-only check gate reads its own
 	// honest "nothing more to say" instead of a perpetual "pending".
-	const cardCtx = cardContext({
-		rollouts,
-		environments: { items: environments },
-		rolloutDependencies: rolloutDependencies ?? null,
-		schedulesByCluster: input.schedulesByCluster,
-		schedulesExpected: input.schedulesByCluster != null
-	});
-	const cards = withHealthWitness(
-		buildRolloutCards(rollouts, environments, now, cardCtx.gateContext, cardCtx.contractHoldsFor)
-	);
-	const lanes = buildLanes(cards);
-	const laneByApp = new Map(lanes.map((l) => [l.app, l] as const));
-	const facts = fleetFacts(cards, rollouts, now.getTime(), pulseRange);
+	const fleet = fleetStage(input, rollouts, environments, rolloutDependencies ?? null, now, pulseRange);
+	const { cardCtx, cards, lanes, laneByApp, facts } = fleet;
 
-	const allRows = buildChangeRows(
-		changes,
-		rollouts,
-		environments,
-		rolloutDependencies ?? null,
-		now
-	);
+	const allRows = rowsStage(changes, rollouts, environments, rolloutDependencies ?? null, now);
 	const meLower = me.toLowerCase();
 	const myRows = allRows.filter((r) => r.author.toLowerCase() === meLower);
 
@@ -1350,7 +1398,7 @@ export function buildHomeModel(input: HomeModelInput): HomeModel {
 			facts,
 			holdNamer(cardCtx.gateContext, cardCtx.contractHoldsFor, now)
 		),
-		signals: buildSignals(cards, lanes, changes, now, input.healthChecks),
+		signals: signalsStage(cards, lanes, changes, now, input.healthChecks),
 		apps
 	};
 }

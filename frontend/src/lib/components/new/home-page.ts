@@ -152,8 +152,8 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 
 	const { mineP } = classifyChanges(hs);
 	/* "Your changes": what is in flight and not already carried by an ask above; a repo whose every change is an ask is not repeated */
-	const live = mineP.filter((p) => p.authored && p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)));
-	const landedAll = mineP.filter((p) => p.authored && p.state === 'landed');
+	const live = mineP.filter((p) => p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)));
+	const landedAll = mineP.filter((p) => p.state === 'landed');
 	const groups = groupByRepo(live).map((g): RepoGroup => ({ ...g, landed: landedAll.filter((l) => l.c.repo === g.repo) }));
 	const repos = groups.map((g) => { const n = g.changes[g.changes.length - 1]; return { repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed])), latest: n ? { ref: n.ref, title: n.c.title, age: ago(n.c.mergedAt) } : null }; });
 

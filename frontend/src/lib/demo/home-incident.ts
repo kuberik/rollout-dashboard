@@ -36,6 +36,7 @@ import type { MockResult } from './respond';
 import { applySlicesMode, sliceDetailRollout } from './mock-slices';
 import { withEdgeCases } from './home-edge';
 import { approvalPolicyMeta, mockGateKind } from './gate-kind';
+import { CALM_APPROVAL_APP, CALM_APPROVERS } from '../view-models/calm-approvers';
 import { respondGithub as respondGithubRange, avatarFor as avatarForLogin, prDiffStat } from './github-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -175,6 +176,7 @@ export function homeScenarioFixture(f: HomeFixture, scenario: HomeScenario): Hom
 		if (scenario === 'home-quiet' && ((st.gates ?? []) as { name: string }[]).some((g) => /approval/.test(g.name)))
 			next = { ...next, releaseCandidates: [] };
 		next = withoutRefusedCandidates(r, next);
+		next = withCalmApprovers(r, next);
 		const calmPromotion = PROMOTION_HELD.some((x) => x.ns === r.metadata.namespace && x.name === r.metadata.name);
 		if (calmPromotion) return { ...r, metadata: { ...r.metadata, annotations: { ...r.metadata.annotations, [CALM_PROMOTION]: 'true' } }, status: next };
 		return next === st ? r : { ...r, status: next };
@@ -205,6 +207,13 @@ function withoutRefusedCandidates(r: K8sObject, st: Record<string, any>): Record
 				: g
 		)
 	};
+}
+/** CALM keeps one approval that someone ELSE gives: payments-core's gate lists a group the demo viewer (danielreed) is not in, so the place reads Waiting, never "yours" (ruling A, 2026-12-04). */
+function withCalmApprovers(r: K8sObject, st: Record<string, any>): Record<string, any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+	if (r.metadata.name !== CALM_APPROVAL_APP) return st;
+	const gates = (st.gates ?? []) as { kind?: string }[];
+	if (!gates.some((g) => g.kind === 'approval')) return st;
+	return { ...st, gates: gates.map((g) => (g.kind === 'approval' ? { ...g, approvers: CALM_APPROVERS } : g)) };
 }
 function satisfiedDependency(d: K8sObject): K8sObject {
 	const st = (d.status ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
