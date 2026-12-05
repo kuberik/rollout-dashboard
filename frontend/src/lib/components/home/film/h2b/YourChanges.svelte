@@ -12,11 +12,12 @@
 	import ChangeLine from './ChangeLine.svelte';
 	import { tracksRollup } from '../rollups';
 	import type { HomeFilm } from '../home-film';
-	let { F, limit = 5, calmPrefix = false, fill = false }: { F: HomeFilm; limit?: number; calmPrefix?: boolean; /** stretch to the row's height (h2b: the two columns end level) */ fill?: boolean } = $props();
+	let { F, limit = 5, calmPrefix = false, fill = false, landedApart = false }: { F: HomeFilm; limit?: number; calmPrefix?: boolean; /** stretch to the row's height (h2b: the two columns end level) */ fill?: boolean;
+		/** h3c with its Landed card: what landed is that card's fact, so the rollup does not also say "N landed today" (each fact once) */ landedApart?: boolean } = $props();
 </script>
 
 <Card icon={CodeBranchOutline} title="Your changes" padded={false} id="your-changes" class={fill ? "h-full" : ""} bodyClass={fill ? "flex flex-col" : ""}>
-	{#snippet rollup()}{#if F.loading}<span class="flex h-4 items-center" data-yc-loading-rollup><SkeletonBar width="w-24" height="h-3" /></span>{:else}<span class="t-meta tabular-nums text-fg-subtle">{#if calmPrefix}Nothing needs you{' · '}{/if}{tracksRollup(F)}{#if F.landedToday}{' · '}<a href={F.landedToday.href} class="relative z-[1] hover:text-fg hover:underline" title={F.landedToday.title} data-landed-today>{F.landedToday.count} landed today ›</a>{/if}</span>{/if}{/snippet}
+	{#snippet rollup()}{#if F.loading}<span class="flex h-4 items-center" data-yc-loading-rollup><SkeletonBar width="w-24" height="h-3" /></span>{:else}<span class="t-meta tabular-nums text-fg-subtle">{#if calmPrefix}Nothing needs you{' · '}{/if}{tracksRollup(F)}{#if F.landedToday && !landedApart}{' · '}<a href={F.landedToday.href} class="relative z-[1] hover:text-fg hover:underline" title={F.landedToday.title} data-landed-today>{F.landedToday.count} landed today ›</a>{/if}</span>{/if}{/snippet}
 	{#if F.loading}
 		<!-- loading (r5): four rows in ChangeRow's final shape (glyph, title over meta; 57 tall, 77 on a phone where titles wrap), no count, no calm
 		     sentence; the card keeps its size when the data lands -->

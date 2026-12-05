@@ -103,7 +103,20 @@
 	.cid-l-meta .cid-meta :global(> *)::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--k-fg-disabled); }
 	@media (max-width: 639.98px) {
 		.cid-l-stack .cid-mw { clip-path: inset(-8px -8px -8px 0); }
-		.cid-l-stack .cid-meta { flex-wrap: wrap; row-gap: 2px; overflow: visible; white-space: normal; margin-left: -16px; }
+		/* ONE meta line on a phone too (FILM-BAR §9; AD landed r1: the author fell to a third line): the service truncates first, then the
+		   author's name; the #PR never (cid-pair) */
+		.cid-l-stack .cid-meta { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; margin-left: -16px; }
+		/* the person never shrinks (AD landed r2: the avatar was cut 4.5px); only the service gives way */
+		.cid-l-stack .cid-meta > :global([data-meta-author]) { flex: none; }
+		/* no separator dot ever shrinks */
+		.cid-l-stack .cid-meta :global(*)::before { flex: none; }
+		.cid-l-stack .cid-meta :global(.cid-who) { min-width: 0; }
+		/* a narrow meta (a list row's ~160px on a phone) cannot hold service, #PR and a name: there the person is their avatar (initial; the
+		   name in its title). A wide one (the Spotlight's) keeps the name. */
+		.cid-l-stack .cid-mw { container-type: inline-size; }
+		@container (max-width: 239.98px) {
+			.cid-meta :global(.cid-who-n) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+		}
 		.cid-l-stack .cid-meta :global(> *)::before { content: '·'; display: inline-block; width: 16px; margin: 0; text-align: center; color: var(--k-fg-disabled); }
 	}
 	.cid-meta :global(> *) { flex: none; }

@@ -3,7 +3,8 @@
 <script lang="ts">
 	/**
 	 * LANDED (?next=landed). Role: "what shipped in the last day?", the satisfying end of the loop Your changes starts. ONE list of identity
-	 * ChangeRows (glyph | title over app · #PR · author | done mark | age), the change-rows grid every change list uses; no env tag (every row
+	 * ChangeRows (glyph | title over app · #PR · author | PROD | done mark | age), the change-rows grid every change list uses, on Your changes'
+	 * tracks (AD landed r1: the tag column keeps the mark and title edge at Your changes' x; every row
 	 * reached prod, the card title says so). At most 5 rows, then a plain link to /changes (Landed 24h); never a count fold. Model: landed.ts.
 	 */
 	import { CheckOutline } from 'flowbite-svelte-icons';
@@ -27,13 +28,13 @@
 		<ul class="change-rows" data-landed-list>
 			{#each L.rows as r (r.key)}
 				{#snippet more()}+{r.more}{/snippet}
-				<ChangeRow app={r.app} appMore={r.more ? more : undefined} title={r.title} href={r.href} ref={r.ref} author={r.author} age={bareAge(r.age)} attrs={{ 'data-landed-row': r.key }}>
+				<ChangeRow app={r.app} appMore={r.more ? more : undefined} title={r.title} href={r.href} ref={r.ref} author={r.author} tier="prod" age={bareAge(r.age)} attrs={{ 'data-landed-row': r.key }}>
 					{#snippet mark()}<FilmMark mark="done" label="In prod" />{/snippet}
 				</ChangeRow>
 			{/each}
 		</ul>
 		<!-- no "+N more" count fold (Luka): a plain link to the full list, /changes with its "Landed 24h" quick filter on -->
-		{#if L.more}<a href="/changes?opt=all&landed=today" class="ld-more t-meta" data-landed-more>All landed in the last 24h ›</a>{/if}
+		{#if L.more}<a href="/changes?opt=all&landed=today" class="ld-more t-meta" data-landed-more>All landed in the last 24 hours ›</a>{/if}
 	{:else}
 		<p class="ld-end t-meta" data-landed-end><FilmMark mark="notreached" /><span>Nothing reached prod in 24 hours</span></p>
 	{/if}
