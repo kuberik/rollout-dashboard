@@ -34,9 +34,7 @@
 	import R6Sheet from './R6Sheet.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import { waveMark } from '$lib/view-models/wave-mark';
-	import { apps } from '../data';
-	import { laneOf } from '../Footprint.svelte';
-	import { r6Base, r6Filter, selectedKey, listItems, offsetsOf, virtualRange, type ListItem, moveSel, viewQuery, parseR6, r6Params, r6Text, placesOf, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId } from './r6-model';
+	import { r6Base, r6Filter, selectedKey, listItems, offsetsOf, virtualRange, type ListItem, moveSel, viewQuery, parseR6, r6Params, r6Text, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId } from './r6-model';
 	import type { PageProps } from '../pages';
 
 	let { state: hs, header }: PageProps & { header?: Snippet } = $props();
@@ -115,16 +113,6 @@
 	const cur = $derived((pvKey && rowOf.get(pvKey)) || (key ? rowOf.get(key) : null) || null);
 	const filtered = $derived(M.matched !== M.D.total);
 
-	/* column C: the app's lane (the preview's own), built lazily for the rows on screen only, once per app */
-	const A = $derived(apps(hs));
-	const laneCache = $derived(new Map<string, ReturnType<typeof laneOf>['lane'] | null>());
-	function whereOf(it: { name: string; tier: string }) {
-		if (!laneCache.has(it.name)) {
-			const a = A.items.find((x) => x.app === it.name);
-			laneCache.set(it.name, a ? laneOf(a, A.R.c.m as never, A.R.c.events as never).lane : null);
-		}
-		return placesOf(laneCache.get(it.name) ?? null, it.tier);
-	}
 
 	/* the split is >= 1024; below it a row tap opens the sheet. ↑/↓ move only in the split */
 	let split = $state(false);
@@ -275,7 +263,7 @@
 						{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${M.rows.length.toLocaleString('en-US')} of ${M.D.total.toLocaleString('en-US')}` : M.D.total.toLocaleString('en-US')}</span>{/snippet}
 						<ul class="rows" data-row-grid bind:this={listEl}>
 							{#if topPad}<li class="sp-h" style="height:{topPad}px" aria-hidden="true"></li>{/if}
-							{#each slice as x (itemKey(x))}{#if x.kind === 'group'}<li class="gh" data-r6-group={x.group}><WaveMark mark={waveMark([{ state: GROUP.get(x.group)!.mark }])} /><span class="gw">{GROUP.get(x.group)!.label}</span><span class="gn">{M.groupCounts[x.group].toLocaleString('en-US')}</span></li>{:else}<R6Row item={x.item} selected={split && x.item.key === key} where={whereOf(x.item)} onselect={tap} />{/if}{/each}
+							{#each slice as x (itemKey(x))}{#if x.kind === 'group'}<li class="gh" data-r6-group={x.group}><WaveMark mark={waveMark([{ state: GROUP.get(x.group)!.mark }])} /><span class="gw">{GROUP.get(x.group)!.label}</span><span class="gn">{M.groupCounts[x.group].toLocaleString('en-US')}</span></li>{:else}<R6Row item={x.item} selected={split && x.item.key === key} onselect={tap} />{/if}{/each}
 							{#if botPad}<li class="sp-h" style="height:{botPad}px" aria-hidden="true"></li>{/if}
 						</ul>
 					</Card>
@@ -298,14 +286,14 @@
 	.empty p { margin: 0; }
 	.rows { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
 	/* the four columns of ROW-SPEC-r6 (>= 640); the 0-wide edge tracks + the 16 gap = the card's 16 inset */
-	@media (min-width: 640px) { .rows { grid-template-columns: 0 minmax(7rem, 1.2fr) 9rem minmax(7rem, 1fr) 6.5rem 2.5rem 0; column-gap: 16px; } }
+	@media (min-width: 640px) { .rows { grid-template-columns: 0 minmax(7rem, 1.2fr) 9rem minmax(7rem, 1.4fr) 0 2.5rem 0; column-gap: 16px; } }
 	/* the spec's tracks (15rem / 12rem) once the list is wide enough for them; the 1024-1279 split gives the list ~470-600 */
 	/* 1024-1279: the preview takes 2fr, so the list (~470 at 1100) drops column C (the wave dots; the preview strip draws the places) and its
 	   tracks shrink to fit: nothing overflows the card or pushes the age out (1100 check, 2026-12-04) */
-	@media (min-width: 1024px) and (max-width: 1279.98px) { .rows { grid-template-columns: 0 minmax(0, 1.2fr) 8rem minmax(0, 1fr) 0 2.5rem 0; } }
-	@media (min-width: 1280px) { .rows { grid-template-columns: 0 minmax(10rem, 1.2fr) 10rem minmax(9rem, 1fr) 7rem 2.5rem 0; } }
+	@media (min-width: 1024px) and (max-width: 1279.98px) { .rows { grid-template-columns: 0 minmax(0, 1.2fr) 8rem minmax(0, 1.2fr) 0 2.5rem 0; } }
+	@media (min-width: 1280px) { .rows { grid-template-columns: 0 minmax(10rem, 1.2fr) 10rem minmax(9rem, 1.6fr) 0 2.5rem 0; } }
 	/* D2: the long form "2 of 3 regions deployed" (>= 1536) needs a wider where column than the short "2/3 deployed" */
-	@media (min-width: 1536px) { .rows { grid-template-columns: 0 minmax(10rem, 1.2fr) 10rem minmax(9rem, 1fr) 11rem 2.5rem 0; } }
+	@media (min-width: 1536px) { .rows { grid-template-columns: 0 minmax(10rem, 1.2fr) 10rem minmax(9rem, 1.6fr) 0 2.5rem 0; } }
 	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
 	.qbw :global(.qb) { max-width: none; }
 	.sp-h { grid-column: 1 / -1; padding: 0; }

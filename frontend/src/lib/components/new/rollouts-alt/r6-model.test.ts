@@ -60,7 +60,7 @@ it('Held counts exactly the rows drawn with the held mark (a held ask files unde
 	}
 });
 
-import { r6Base, r6Filter, r6Matches, wordsOf, placesOf, stateWord, reasonOf, causeOf } from './r6-model';
+import { r6Base, r6Filter, r6Matches, wordsOf, placesOf, stateWord, reasonOf, causeOf, headOf } from './r6-model';
 it('free text is word-AND over name, env and region', () => {
 	const B = r6Base('incident', now);
 	const withPlace = B.all.find((i) => i.place && i.tier === 'prod') ?? B.all.find((i) => i.place)!;
@@ -106,11 +106,12 @@ it('preselect: the top needs-you row, else the first', () => {
 	expect(selectedKey(rows, null, asks)).toBe(rows[2]!.key);
 	expect(selectedKey(rows, null, new Set())).toBe(rows[0]!.key);
 });
-it('state word is one word; reason only for failing / waiting', () => {
+it('state word is one word; reason for failing / waiting / held / paused only', () => {
 	for (const i of r6Page('incident', now, EMPTY_QUERY).rows) {
 		if (i.state === 'held') expect(stateWord(i)).toBe('Held');
 		expect(stateWord(i)).not.toContain(' · ');
-		if (i.state !== 'failing' && i.state !== 'waiting') expect(reasonOf(i)).toBe('');
+		if (!['failing', 'waiting', 'held'].includes(i.state)) expect(reasonOf(i)).toBe('');
+		if (i.state === 'held') expect(reasonOf(i)).not.toMatch(/^Held/);
 	}
 });
 it('places: ONE dot (the counted state), k of N regions on the newest, a title naming every state', () => {
@@ -197,5 +198,8 @@ it('waiting rows say Waiting with the approval as the reason; the cause line dro
 	const w = { ...base, word: 'Waiting for approval', detail: '' };
 	expect(stateWord(w)).toBe('Waiting');
 	expect(reasonOf(w)).toBe('for approval');
+	expect(reasonOf({ ...base, state: 'held', word: 'Held by Business hours', detail: '' })).toBe('Business hours');
+	expect(headOf({ ...base, state: 'held', word: 'Held by Business hours', detail: '' })).toBe('Held by Business hours');
+	expect(reasonOf({ ...base, state: 'progress', word: 'Paused at staging', detail: '' })).toBe('staging');
 	expect(causeOf({ ...base, state: 'failing', detail: 'Held by Business hours' })).toBe('Business hours');
 });
