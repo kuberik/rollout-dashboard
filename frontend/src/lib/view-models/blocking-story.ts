@@ -1469,7 +1469,9 @@ function countWord(n: number): string {
 }
 
 /** `a, b and c` — an English list, because `a, b, c` reads as a table cell. */
-export function joinClauses(parts: string[]): string {
+export function joinClauses(parts0: string[]): string {
+	/* two gates of one kind say the same clause ("someone approves it, someone approves it and …"): say it once */
+	const parts = [...new Set(parts0)];
 	if (parts.length === 0) return '';
 	if (parts.length === 1) return parts[0];
 	return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;

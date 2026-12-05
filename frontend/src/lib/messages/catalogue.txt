@@ -1789,12 +1789,20 @@ lib/components/RolloutNeighbourhood.svelte	title	You can't approve this build he
 lib/components/RolloutTabHeader.svelte	title	Open app …
 lib/components/RolloutTabHeader.svelte	text	Roll back
 lib/components/RolloutTabHeader.svelte	code	Roll back to …
+lib/components/ScheduleStatus.svelte	code	… and …
 lib/components/ScheduleStatus.svelte	text	… Automatic deploys resume in
+lib/components/ScheduleStatus.svelte	code	a check
+lib/components/ScheduleStatus.svelte	code	a rule
+lib/components/ScheduleStatus.svelte	code	an approval
+lib/components/ScheduleStatus.svelte	code	an earlier environment
+lib/components/ScheduleStatus.svelte	code	another deploy
 lib/components/ScheduleStatus.svelte	title	Automatic deploys pause soon
 lib/components/ScheduleStatus.svelte	text	Automatic deploys resume in
 lib/components/ScheduleStatus.svelte	code	Failed to load schedules
 lib/components/ScheduleStatus.svelte	text	Held by … rule … …
 lib/components/ScheduleStatus.svelte	code	Reopens in … — ….
+lib/components/ScheduleStatus.svelte	code	Waits for … and the deploy window, which reopens in ….
+lib/components/ScheduleStatus.svelte	code	Waits for … and the deploy window.
 lib/components/SkipRuleModal.svelte	text	… failed.
 lib/components/SkipRuleModal.svelte	text	… of … selected
 lib/components/SkipRuleModal.svelte	text	… of … skipped.

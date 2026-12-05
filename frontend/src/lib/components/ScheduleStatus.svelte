@@ -269,7 +269,19 @@
 			return false;
 		}
 	});
-	const v2Mixed = $derived(v2On && !!story?.blocked && (story.gates?.length ?? 0) > blockingSchedules.length);
+	/* the window is one of several rules holding this rollout: the banner speaks for all of them ("Three things…"), so a "1 rule"
+	   button that lists only the window would contradict the page's "Held by 3 rules" (nip.io truth check 2026-12-05) */
+	const mixedHold = $derived(!!story?.blocked && (story.gates?.length ?? 0) > blockingSchedules.length);
+	const v2Mixed = $derived(v2On && mixedHold);
+	const KIND_NOUN: Record<string, string> = { approval: 'an approval', dependency: 'another deploy', check: 'a check', promotion: 'an earlier environment', unknown: 'a rule' };
+	/* the one short sentence for a mixed hold (≤12 words): what else it waits for, and when the window reopens */
+	const mixedLine = $derived.by(() => {
+		if (!mixedHold || !story) return null;
+		const others = [...new Set((story.gates ?? []).filter((g) => g.kind !== 'schedule').map((g) => KIND_NOUN[g.kind] ?? 'a rule'))];
+		if (!others.length) return null;
+		const what = others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} and ${others[others.length - 1]}`;
+		return nextChange ? `Waits for ${what} and the deploy window, which reopens in ${formatTimeUntil(nextChange)}.` : `Waits for ${what} and the deploy window.`;
+	});
 	const v2Opens = $derived(story?.clearsAt || nextChange ? formatOpens((story?.clearsAt ?? nextChange)!, $clockNow) : null);
 	/* when the story is blocked this banner speaks for the whole story (a window AND an approval: "Two things…"), so its kind is the story's lead kind with a +1 */
 	const v2Anatomy = $derived(
@@ -644,7 +656,8 @@
 		severity="pinned"
 		title={story?.blocked ? story.headline : 'Automatic deploys are paused'}
 		message={story?.blocked
-			? v2On && v2Anatomy?.kind === 'held-window' ? shapedConsequence(story).replace(/\b([Rr])eopens in [^—]+? — /, '$1eopens at ') /* AD r2 D7: the countdown is the facts row's */ : shapedConsequence(story)
+			? !v2On && mixedLine ? mixedLine
+			: v2On && v2Anatomy?.kind === 'held-window' ? shapedConsequence(story).replace(/\b([Rr])eopens in [^—]+? — /, '$1eopens at ') /* AD r2 D7: the countdown is the facts row's */ : shapedConsequence(story)
 			: nextChange
 				? v2On ? `Opens ${formatAbsoluteReopen(nextChange)}.` /* v2: the countdown is the facts row's; Details adds only the clock time */ : `Reopens in ${formatTimeUntil(nextChange)} — ${formatAbsoluteReopen(nextChange)}.`
 				: 'Nothing promotes itself while this schedule is closed.'}
@@ -655,7 +668,7 @@
 	>
 		{#snippet actions()}
 			<!-- v2: a mixed hold ("+1") would contradict a "1 rule" button that lists only the window; Details names both holds -->
-			{#if !v2Mixed}
+			{#if !mixedHold}
 			<button type="button" id="schedule-details" class="btn btn-secondary btn-sm">
 				<!-- (2026-09-03, vocabulary pass) Was `N schedule(s)` — the
 				     generic obstacle noun is `rule` everywhere; see the
