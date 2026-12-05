@@ -29,7 +29,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 const state = vi.hoisted(() => ({
 	page: {
 		params: {} as Record<string, string>,
-		url: new URL('http://localhost/'),
+		url: new URL('http://localhost/?banner=v1'),
 		route: { id: null as string | null },
 		status: 200,
 		error: null,
@@ -112,7 +112,7 @@ if (!HTMLDialogElement.prototype.showModal) {
 afterEach(() => {
 	vi.unstubAllGlobals();
 	state.page.params = {};
-	state.page.url = new URL('http://localhost/');
+	state.page.url = new URL('http://localhost/?banner=v1');
 });
 
 /**
