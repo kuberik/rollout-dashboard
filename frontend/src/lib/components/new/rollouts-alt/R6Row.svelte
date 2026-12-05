@@ -6,19 +6,17 @@
 	 *   A name       14/500, ellipsis (its own column: the env tag after it sits at ONE x down the list, Luka 18:20)
 	 *   B env        the env tag, then the region as muted text (ellipsis)
 	 *   C state      one dot (this place) + ONE word; the reason only for failing / waiting
-	 *   D where      ONE dot (the tier's worst place, never a split pie) + "k of N regions" when the tier has more than one place
 	 *   E time       age, right
-	 * The five columns are a subgrid of the list (RolloutsR6 .rows), so each sits at ONE x down the list. Fixed heights (44 / 56 phone: the list is virtual). Phone (< 640): line one = name . tag .
-	 * region ... age, line two = dot + word (+ reason); C is hidden; 56px.
-	 * Why not RolloutGrid's row / ChangeRowItem: those carry the change and a track (48+ px, 6 facts); a finder row is only "which one is it, is it OK,
-	 * where else is it", the rest lives in the preview. References: film-overview Builds rows (dot . tag + region . word at one x) and the film
+	 * The columns are a subgrid of the list (RolloutsR6 .rows), so each sits at ONE x down the list. Fixed heights (44 / 56 phone: the list is virtual). Phone (< 640): line one = name . tag .
+	 * region ... age, line two = dot + word (+ reason); 56px.
+	 * Why not RolloutGrid's row / ChangeRowItem: those carry the change and a track (48+ px, 6 facts); a finder row is only "which one is it, is it OK", the rest lives in the preview. References: film-overview Builds rows (dot . tag + region . word at one x) and the film
 	 * rollback banner's Health-check rows (mark . name 14/500 . meta 13 muted . word right). The row is ONE real link; RolloutsR6 intercepts the
 	 * click to select (>= 1024) or open the sheet (below); a modified click follows the link.
 	 */
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import { envTheme } from '../rollout-view';
-	import { stateWord, reasonOf, markOf, type Where } from './r6-model';
+	import { stateWord, reasonOf, markOf } from './r6-model';
 	import type { DirItem } from './dir-model';
 
 	let { item, selected = false, onselect }: { item: DirItem; selected?: boolean; onselect?: (key: string, e: MouseEvent) => void } = $props();
@@ -69,17 +67,7 @@
 		.sn { grid-column: 4; grid-row: auto; }
 		/* Luka 22:36: a row is ONE rollout and speaks only of itself; the former where column (the app's other places) is gone, its width goes to the reason */
 		.sn { grid-column: 4 / 6; }
-		.kn { margin-left: 0; font-variant-numeric: tabular-nums; }
-		.ks { display: none; }
 		.ag { grid-column: 6; grid-row: auto; }
 		.mk { margin-left: -4px; }
 	}
-	@media (min-width: 1024px) and (max-width: 1279.98px) {
-			.sn { grid-column: 4 / 6; }
-	}
-	/* tight (< 1536): "2/3 regions" */
-	@media (max-width: 1535.98px) { .kl { display: none; } .ks { display: inline; } }
-	/* N3 (AD r8): from 640 to 1535 a row with a failing reason gives the where column to the reason (the reason outranks the count; the preview
-	   strip still draws the places) */
-	@media (min-width: 640px) and (max-width: 1535.98px) { .r[data-reason] .sn { grid-column: 4 / 6; } .r[data-reason] .wh { display: none; } }
 </style>

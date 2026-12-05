@@ -34,9 +34,7 @@
 	import R6Sheet from './R6Sheet.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import { waveMark } from '$lib/view-models/wave-mark';
-	import { apps } from '../data';
-	import { laneOf } from '../Footprint.svelte';
-	import { r6Base, r6Filter, selectedKey, listItems, offsetsOf, virtualRange, type ListItem, moveSel, viewQuery, parseR6, r6Params, r6Text, placesOf, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId } from './r6-model';
+	import { r6Base, r6Filter, selectedKey, listItems, offsetsOf, virtualRange, type ListItem, moveSel, viewQuery, parseR6, r6Params, r6Text, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId } from './r6-model';
 	import type { PageProps } from '../pages';
 
 	let { state: hs, header }: PageProps & { header?: Snippet } = $props();
@@ -115,16 +113,6 @@
 	const cur = $derived((pvKey && rowOf.get(pvKey)) || (key ? rowOf.get(key) : null) || null);
 	const filtered = $derived(M.matched !== M.D.total);
 
-	/* column C: the app's lane (the preview's own), built lazily for the rows on screen only, once per app */
-	const A = $derived(apps(hs));
-	const laneCache = $derived(new Map<string, ReturnType<typeof laneOf>['lane'] | null>());
-	function whereOf(it: { name: string; tier: string }) {
-		if (!laneCache.has(it.name)) {
-			const a = A.items.find((x) => x.app === it.name);
-			laneCache.set(it.name, a ? laneOf(a, A.R.c.m as never, A.R.c.events as never).lane : null);
-		}
-		return placesOf(laneCache.get(it.name) ?? null, it.tier);
-	}
 
 	/* the split is >= 1024; below it a row tap opens the sheet. ↑/↓ move only in the split */
 	let split = $state(false);

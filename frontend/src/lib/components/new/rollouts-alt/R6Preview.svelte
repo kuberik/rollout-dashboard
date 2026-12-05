@@ -5,8 +5,7 @@
 	 * R6 PREVIEW (rollouts-alt r6, v2 after Luka 13:21 "preview could be better ... you're copying linear"). Role: ONE rollout at a glance,
 	 * drawn as the film's rollout overview at card scale, not a property list. Built only from the film's own pieces:
 	 *   title row   AppIdentity (identity convention) . env tag + region                                     mark + state word (12/500)
-	 *   hero        the app's film env strip (PromotionLane `film`: every env of the app as a pill with its marks, THIS place raised,
-	 *               its sites as marks in wave order = the live wave / site progress)
+	 *   facts       THIS rollout only: its state (dot + word, when no statement), its version (mono), its wave ("Wave 2 of 3") - no sibling strip (Luka 22:36)
 	 *   statement   when it is not at rest: the banner's grammar at card scale, a 14/600 headline + ONE chips line (the cause), the one
 	 *               action at the right (Roll back / Retry). Held is the film banner's muted amber; failing stays neutral, red only on the mark.
 	 *   change      the change it carries, ChangeIdentity inline (title . #PR . author), the version mono at the right
@@ -20,17 +19,17 @@
 	import Chip from '$lib/components/Chip.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import FilmMark from '$lib/components/home/film/FilmMark.svelte';
-	import PromotionLane from '$lib/components/PromotionLane.svelte';
+	import WaveMark from '$lib/components/WaveMark.svelte';
 	import AppIdentity from '../identity/AppIdentity.svelte';
 	import ChangeIdentity from '../identity/ChangeIdentity.svelte';
 	import { changeRef } from '../identity/identity';
 	import { laneOf } from '../Footprint.svelte';
-	import { apps, rawAt, failureRecovered, approvalTarget, type HomeState } from '../data';
+	import { apps, rawAt, approvalTarget, type HomeState } from '../data';
 	import { envTheme } from '../rollout-view';
 	import { getDisplayVersion, formatTimeAgoCompact } from '$lib/utils';
 	import { now } from '$lib/stores/time';
 	import type { DirItem } from './dir-model';
-	import { stateWord, causeOf } from './r6-model';
+	import { stateWord, causeOf, markOf } from './r6-model';
 	import type { Rollout } from '../../../../types';
 
 	let { item, hs }: { item: DirItem; hs: HomeState } = $props();
@@ -38,15 +37,17 @@
 	/* M1: ONE word per object = the list row's word (stateWord), never wordText's full clause */
 	const word = $derived(stateWord(item));
 
-	/* the hero: the app page's own strip, the film look, this rollout's box raised */
+	/* this place's wave position: the app lane's node whose href is THIS rollout's; "Wave n of m" only when its tier rolls out in waves */
 	const A = $derived(apps(hs));
 	const appItem = $derived(A.items.find((a) => a.app === item.name) ?? null);
 	const lane = $derived(appItem ? laneOf(appItem, A.R.c.m as never, A.R.c.events as never).lane : null);
-	const hrefFor = (n: { card: unknown }) => (n.card as { href?: string }).href ?? '';
-	/* N1: the lane's `current` matches a node by its card ns + name; a regional place's card.ns is its own label, so take both from the node
-	   whose href is THIS rollout's (the tier holding the selected region is then the raised pill, as for a one-place tier) */
-	const here = $derived(lane ? Object.values(lane.byTier).flat().find((n) => !!n && hrefFor(n) === item.href) ?? null : null);
-	const current = $derived(here ? { ns: here.card.ns, name: here.card.name } : { ns: item.tier, name: item.name });
+	const hrefOf = (n: { card: unknown }) => (n.card as { href?: string }).href ?? '';
+	const wave = $derived.by((): { n: number; m: number } | null => {
+		const ns = (lane?.byTier[item.tier as keyof typeof lane.byTier] ?? []) as { card: { wave?: number | null; href?: string } }[];
+		const here = ns.find((n) => hrefOf(n) === item.href);
+		const waves = new Set(ns.map((n) => n.card.wave ?? 1));
+		return here && waves.size > 1 ? { n: here.card.wave ?? 1, m: waves.size } : null;
+	});
 
 	/* the last three deploys of THIS rollout, newest first (status.history) */
 	type Dep = { key: string; version: string; mark: 'done' | 'failed' | 'deploying' | 'checking'; word: string; age: string };
@@ -78,36 +79,25 @@
 	const head = $derived(item.state === 'failing' && item.detail ? item.detail : word);
 	const line = $derived(head === word ? causeOf(item) : '');
 
-	/* D1 (no split disc): EnvRow draws a mixed wave as a two-colour pie (WaveMark, shared, not edited here). In THIS strip every wave is ONE
-	   single-colour 6px dot: a mixed wave takes its most urgent kind's colour (CSS below, on WaveMark's data-kinds) and its <title> (added here
-	   from the mark's own label, "Wave 1: 1 deployed, 1 checking") names the split. */
-	let heroEl = $state<HTMLElement | null>(null);
-	$effect(() => {
-		const el = heroEl;
-		if (!el) return;
-		const fix = () => el.querySelectorAll<SVGElement>('svg.wm[data-kinds*=" "]').forEach((m) => {
-			if (m.querySelector(':scope > title')) return;
-			const t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-			t.textContent = m.getAttribute('aria-label') ?? '';
-			m.prepend(t);
-		});
-		fix();
-		const mo = new MutationObserver(fix);
-		mo.observe(el, { childList: true, subtree: true });
-		return () => mo.disconnect();
-	});
 </script>
 
 <Card icon={EyeOutline} title="Preview" padded={false}>
 	{#snippet rollup()}<a class="nav-link t-ui-sm op" href={item.href} data-r6-open>Open rollout<ChevronRightOutline class="h-3 w-3" aria-hidden="true" /></a>{/snippet}
 	<div class="pv" data-r6-preview data-key={item.key}>
 		<div class="ti">
-			<AppIdentity name={item.name} />
+			<AppIdentity name={item.name} href="/apps/{item.name}" />
 			<Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />
 			{#if item.place}<span class="pl">{item.place}</span>{/if}
 		</div>
-		{#if lane}
-			<div class="hero" data-r6-strip bind:this={heroEl}><PromotionLane {lane} film sites youAreHere {current} {hrefFor} recovered={(n) => failureRecovered(hrefFor(n))} /></div>
+		<!-- THIS rollout only (Luka 22:36 "i don't understand why single rollout even shows status of other rollouts"): its state, its
+		     version, its wave. No sibling strip, no count of other places; the app name links to the app for those. -->
+		<!-- one fact once: the build rows below already print this rollout's version and state, so the line carries them only when there are none -->
+		{#if wave || (!builds.length && (item.version || !statement))}
+			<p class="fx" data-r6-facts>
+				{#if !builds.length && !statement}<span class="fi"><WaveMark mark={markOf(item)} /><span class="fw">{stateWord(item)}</span></span>{/if}
+				{#if !builds.length && item.version}<span class="fi fv">{item.version}</span>{/if}
+				{#if wave}<span class="fi" data-r6-wave>Wave {wave.n} of {wave.m}</span>{/if}
+			</p>
 		{/if}
 		{#if statement}
 			<!-- the banner's grammar at card scale: headline + one chips line, the one action at the right -->
@@ -143,31 +133,16 @@
 </Card>
 
 <style>
+	.fx { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; font-size: 12px; line-height: 16px; color: var(--k-fg-muted); }
+	.fi { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+	.fi :global(.wm) { margin-left: -4px; }
+	.fw { font-weight: 500; color: var(--k-fg); }
+	.fv { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); }
 	.pv { display: flex; flex-direction: column; gap: 16px; padding: 16px; min-width: 0; }
 	.ti { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 	.ti :global(.aid-name) { font-weight: 600; }
 	.pl { font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
 	.mk { display: inline-grid; flex: none; }
-	.hero { min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
-	/* the film strip keeps its hairline joins at card scale: EnvRow drops them under a 560 container (a phone row that may wrap); here the
-	   pills carry no words, so the row stays one line at the preview's ~420 and the joins are the strip's ORDER, as in the film */
-	.hero :global(.env-cell.env-cell--flow + .env-cell--flow::before) { display: block; }
-	/* M1: the selected place's pill drops its word (the list row's word is the statement's headline; the mark stays) */
-	.hero :global(.env-box--current .env-word) { display: none; }
-	/* N2: in the ~450px aside the strip is ONE line: the other pills carry their dot only (the state is the dot; the selected place's word is the row's) */
-	.hero :global(.env-word-slot), .hero :global(.env-word) { display: none; }
-	/* M3: the current place raised as in the film rollback frame (EnvRow's film rule is scoped to .env-box--current; restated here so a
-	   pill that does not take that class path still gets it): surface, 1px strong neutral edge, 1px shadow */
-	.hero :global(.env-box--current) { background-color: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 1px 2px color-mix(in oklab, var(--k-fg) 8%, transparent); }
-	/* D1: a mixed wave (data-kinds has two or more kinds) is one dot, never a pie: hide the slices, paint a 6px disc (the colour of the most urgent
-	   kind; later rules win, so the order below is least to most urgent) */
-	.hero :global(svg.wm[data-kinds*=' ']) { --d: var(--k-success-solid); background: radial-gradient(circle at 50% 50%, var(--d) 0 3px, transparent 3.5px); }
-	.hero :global(svg.wm[data-kinds*=' '] > :not(title)) { display: none; }
-	.hero :global(svg.wm[data-kinds~='deploying'][data-kinds*=' ']) { --d: var(--k-active-solid); }
-	.hero :global(svg.wm[data-kinds~='checking'][data-kinds*=' ']) { --d: var(--k-progress-solid); }
-	.hero :global(svg.wm[data-kinds~='rolledBack'][data-kinds*=' ']), .hero :global(svg.wm[data-kinds~='paused'][data-kinds*=' ']), .hero :global(svg.wm[data-kinds~='held'][data-kinds*=' ']) { --d: var(--k-held-solid); }
-	.hero :global(svg.wm[data-kinds~='stuck'][data-kinds*=' ']) { --d: var(--k-warning-solid); }
-	.hero :global(svg.wm[data-kinds~='failed'][data-kinds*=' ']) { --d: var(--k-danger-solid); }
 	.op { gap: 4px; }
 	/* the statement: the film banner at card scale (radius 8, 12 inset); held = the banner's muted amber, failing neutral (red only on the marks) */
 	.sm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--k-line); background: var(--k-surface-2, var(--k-hover)); }
