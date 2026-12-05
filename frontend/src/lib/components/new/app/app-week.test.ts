@@ -24,3 +24,22 @@ describe('weekDays / weekSentence', () => {
 		expect(weekSentence({ deploys: 4, failed: 0, rolledBack: 0, medianHealthyMs: null })).toBe('4 deploys · none failed · healthy time not measured yet');
 	});
 });
+
+import { niceTicks, weekWindows } from './app-model';
+describe('weekWindows / niceTicks (stats=bars2|spark2)', () => {
+	it('28 six-hour windows whose sums equal the week; future windows are marked, not zero', () => {
+		const ts = at(0, 9), ts2 = at(3, 20);
+		const w = weekWindows([{ history: [{ timestamp: ts, bakeStatus: 'Failed' }, { timestamp: ts2, bakeStatus: 'Succeeded' }], rolledBack: [false, true] }], NOW, 6);
+		expect(w).toHaveLength(28);
+		expect(w.reduce((a, x) => a + x.deploys, 0)).toBe(2);
+		expect(w[25]).toMatchObject({ deploys: 1, failed: 1 });
+		expect(w[15]).toMatchObject({ deploys: 1, rolledBack: 1 });
+		expect(w[27].future).toBe(true);
+	});
+	it('ticks are 0, a round middle and a round top at or above the busiest window', () => {
+		expect(niceTicks(6)).toEqual([0, 3, 6]);
+		expect(niceTicks(7)).toEqual([0, 4, 8]);
+		expect(niceTicks(43)).toEqual([0, 25, 50]);
+		expect(niceTicks(0)).toEqual([0, 1]);
+	});
+});

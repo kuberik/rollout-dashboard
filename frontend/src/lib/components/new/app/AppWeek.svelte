@@ -25,7 +25,7 @@
 	import { displayTimeZone } from '$lib/timezone.svelte';
 	import { dayLine, weekSentence, type WeekDay } from './app-model';
 
-	let { variant, week }: { variant: 'bars' | 'strip' | 'spark'; week: { days: WeekDay[]; deploys: number; failed: number; rolledBack: number; medianHealthyMs: number | null } } = $props();
+	let { variant, week }: { variant: 'bars' | 'spark'; week: { days: WeekDay[]; deploys: number; failed: number; rolledBack: number; medianHealthyMs: number | null } } = $props();
 
 	const H = 48;
 	let width = $state(0);
@@ -42,17 +42,6 @@
 	const barW = $derived(Math.max(4, Math.min(16, slot * 0.45)));
 	const hs = $derived(barHeights(week.days.map((d) => d.deploys), H - 4));
 
-	/* (b) strip: shares of the week (a non-zero share is at least 4px so a single failure stays visible) */
-	const segs = $derived.by(() => {
-		const t = week.deploys || 1;
-		const rb = week.rolledBack, f = week.failed, ok = Math.max(0, week.deploys - f - rb);
-		return [
-			{ k: 'ok', n: ok, w: ok / t },
-			{ k: 'failed', n: f, w: f / t },
-			{ k: 'rolledBack', n: rb, w: rb / t }
-		].filter((s) => s.n > 0);
-	});
-	const segTitle = $derived(segs.map((s) => `${s.n} ${s.k === 'ok' ? 'healthy' : s.k === 'failed' ? 'failed' : 'rolled back'}`).join(' · '));
 
 	/* time to healthy per day, on its own scale (strip's sparkline, spark's dashed trend) */
 	const tth = $derived(week.days.map((d) => d.medianHealthyMs));
@@ -125,24 +114,6 @@
 						{@render hits(H)}
 					</div>
 					{@render initials()}
-				{:else if variant === 'strip'}
-					{#if tthAny}
-						<div class="wk-plot wk-plot-tth" style="height: {SH}px">
-							<svg width={W} height={SH} viewBox="0 0 {W} {SH}" class="block" aria-hidden="true">
-								<path d={linePath(tth, SH)} class="wk-line" />
-								{#each tth as v, i (i)}{#if v !== null}<circle cx={cx(i)} cy={pointY(tth, i, SH)} r={hi === i ? 3 : 2} class="wk-pt" />{/if}{/each}
-							</svg>
-							{@render hits(SH)}
-						</div>
-						{@render initials()}
-					{/if}
-					<!-- AD stats r1 B-b1: the strip is the week's SHARES, not a timeline, so it sits apart from the day axis, under its own word -->
-					<div class="wk-share">
-						<span class="t-meta text-fg-subtle">Outcome</span>
-						<div class="wk-strip" role="img" aria-label={segTitle} title={segTitle} data-week-strip>
-							{#each segs as s (s.k)}<span class="wk-seg wk-seg-{s.k}" style="flex-grow: {s.w}{s.k === 'failed' ? `; background: ${TONE.failed.solid}` : s.k === 'rolledBack' ? `; background: ${TONE.held.solid}` : ''}" data-week-seg={s.k}></span>{/each}
-						</div>
-					</div>
 				{:else}
 					<div class="wk-plot" style="height: {H}px">
 						<svg width={W} height={H} viewBox="0 0 {W} {H}" class="block" aria-hidden="true">
@@ -189,12 +160,6 @@
 	.wk-bar { fill: color-mix(in oklab, var(--k-fg-subtle) 55%, var(--k-surface)); }
 	.wk-bar-now { fill: color-mix(in oklab, var(--k-fg-subtle) 80%, var(--k-surface)); }
 	.wk-bar-hi { fill: var(--k-fg-muted); }
-	.wk-strip { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
-	/* AD stats r1 B-b3: true shares (flex-basis 0); a 2px floor only keeps a sliver drawable */
-	.wk-seg { flex-basis: 0; min-width: 2px; }
-	.wk-share { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; column-gap: 12px; margin-top: 10px; }
-	.wk-seg-ok { background: color-mix(in oklab, var(--k-fg-subtle) 55%, var(--k-surface)); }
-	.wk-plot-tth { margin-top: 6px; }
 	.wk-line { fill: none; stroke: var(--k-fg-subtle); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 	.wk-trend { fill: none; stroke: var(--k-fg-disabled); stroke-width: 1; stroke-dasharray: 3 3; }
 	.wk-pt { fill: var(--k-fg-muted); }

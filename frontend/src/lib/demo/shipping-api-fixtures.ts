@@ -67,7 +67,8 @@ const tag = (n: number) => SHIPPING.releases[n - 20].tag;
 
 type Spec = { n: number; at: number; status: string; extra?: Obj };
 const ok = (n: number, at: number): Spec => ({ n, at, status: 'Succeeded' });
-/** the older builds each place ran, minutes-ago of the deploy (3.20 .. 3.24) */
+/** the older builds each place ran, minutes-ago of the deploy (3.20 .. 3.24); 2026-12-05: staging and the prod waves follow dev by a
+ *  different lag per build (hours, not a fixed 40 minutes), so the week's 6-hour windows vary as a real pipeline's do */
 const older = (a: number[]): Spec[] => a.map((at, i) => ok(20 + i, at));
 
 const FAIL_CHECK = (ns: string) => ({
@@ -82,17 +83,17 @@ const FAIL_CHECK = (ns: string) => ({
 function plan(key: string): Spec[] {
 	switch (key) {
 		case 'dev':
-			return [...older([8990, 7590, 6090, 4590, 3290]), ok(25, 1990), ok(26, 590), ok(27, 65), { n: 28, at: 7, status: 'InProgress' }];
+			return [...older([8990, 7585, 6080, 4570, 3270]), ok(25, 1990), ok(26, 590), ok(27, 65), { n: 28, at: 7, status: 'InProgress' }];
 		case 'staging':
-			return [...older([8950, 7550, 6050, 4550, 3250]), ok(25, 1950), ok(26, 540), { n: 27, at: 22, status: 'Failed' }];
+			return [...older([8890, 7180, 5930, 4380, 3105]), ok(25, 1950), ok(26, 540), { n: 27, at: 22, status: 'Failed' }];
 		case 'prod-us-east-1':
-			return [...older([8700, 7300, 5800, 4300, 3000]), { n: 25, at: 1230, status: 'Failed' }, { n: 24, at: 1221, status: 'Succeeded', extra: { rollback: true } }, ok(26, 180)];
+			return [...older([8520, 6820, 5560, 3920, 2780]), { n: 25, at: 1230, status: 'Failed' }, { n: 24, at: 1221, status: 'Succeeded', extra: { rollback: true } }, ok(26, 180)];
 		case 'prod-eu-west-1':
-			return [...older([8670, 7270, 5770, 4270, 2970]), WAVE2_DONE ? ok(26, 20) : { n: 26, at: 4, status: 'Deploying' }];
+			return [...older([8505, 6700, 5540, 3700, 2760]), WAVE2_DONE ? ok(26, 20) : { n: 26, at: 4, status: 'Deploying' }];
 		case 'prod-us-east-2':
-			return [...older([8665, 7265, 5765, 4265, 2965]), ok(26, 25)];
+			return [...older([8498, 6690, 5535, 3690, 2700]), ok(26, 25)];
 		default:
-			return [...older([8610, 7210, 5710, 4210, 2910])];
+			return [...older([8340, 6400, 5300, 3500, 2560])];
 	}
 }
 
@@ -102,7 +103,9 @@ function historyOf(key: string): Obj[] {
 	const rows = specs.map((s, i): Obj => {
 		const id = i + 1;
 		const base: Obj = { id, version: ver(s.n), timestamp: ago(s.at), deployKind: 'Automatic', triggeredBy: SYSTEM, bakeStatus: s.status };
-		if (s.status === 'Succeeded') Object.assign(base, { bakeStartTime: ago(s.at - 2), bakeEndTime: ago(s.at - 8) });
+		/* 2026-12-05 (Luka: realistic demo data): time to healthy varies by build and place (3-22m), not a flat 8m */
+		const dur = Math.min(s.at - 2, 3 + ((s.n * 7 + KEYS.indexOf(key) * 5) % 20));
+		if (s.status === 'Succeeded') Object.assign(base, { bakeStartTime: ago(s.at - 2), bakeEndTime: ago(s.at - dur) });
 		if (s.status === 'InProgress') Object.assign(base, { bakeStartTime: anchoredBakeStart(ns), bakeStatusMessage: 'checking' });
 		if (s.status === 'Deploying') Object.assign(base, { bakeStatus: 'Deploying', bakeStatusMessage: 'Waiting for health checks to become healthy before starting bake.' });
 		if (s.status === 'Failed') {

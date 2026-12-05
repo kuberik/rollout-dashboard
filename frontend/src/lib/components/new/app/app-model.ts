@@ -970,7 +970,7 @@ export function weekWindows(rollouts: WeekRollout[], nowMs: number, hours = 6, n
 	const first = startOfDayMs(new Date(startOfDayMs(new Date(nowMs)) - (n - 1) * 86_400_000 + 43_200_000));
 	const step = hours * 3_600_000;
 	const count = Math.round((n * 24) / hours);
-	const out: WeekWindow[] = Array.from({ length: count }, (_, k) => ({ startMs: first + k * step, endMs: first + (k + 1) * step, deploys: 0, failed: 0, rolledBack: 0, future: first + k * step > nowMs }));
+	const out: WeekWindow[] = Array.from({ length: count }, (_, k) => ({ startMs: first + k * step, endMs: first + (k + 1) * step, deploys: 0, failed: 0, rolledBack: 0, future: first + k * step >= nowMs }));
 	for (const r of rollouts) {
 		r.history.forEach((h, i) => {
 			const t = h.timestamp ? new Date(h.timestamp).getTime() : NaN;
@@ -991,7 +991,8 @@ export function niceTicks(max: number): number[] {
 	if (max <= 2) return [0, 1, 2];
 	const raw = max / 2;
 	const mag = 10 ** Math.floor(Math.log10(raw));
-	const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw && Number.isInteger(s)) ?? Math.ceil(raw);
+	const steps = mag < 10 ? [1, 2, 3, 4, 5, 10] : [1, 1.5, 2, 2.5, 3, 4, 5, 10].map((m) => m * mag);
+	const step = steps.find((x) => x >= raw && Number.isInteger(x)) ?? Math.ceil(raw);
 	return [0, step, step * 2];
 }
 /** one window's line: "Thu 12:00–18:00 · 3 deploys · 1 failed" */
