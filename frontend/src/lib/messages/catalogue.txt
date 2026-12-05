@@ -855,28 +855,72 @@ lib/components/new/change-view.ts	code	Waits for
 lib/components/new/change/ChangeDetail.svelte	code	: st.title.replace(/^Failing in /, '').replace(/-/g, '‑')} · …
 lib/components/new/change/ChangeDetail.svelte	text	… … ago
 lib/components/new/change/ChangeDetail.svelte	text	… (merged by … )
-lib/components/new/change/ChangeDetail.svelte	text	… of …
+lib/components/new/change/ChangeDetail.svelte	code	… checking
+lib/components/new/change/ChangeDetail.svelte	code	… deploying
+lib/components/new/change/ChangeDetail.svelte	code	… failing
+lib/components/new/change/ChangeDetail.svelte	code	… held
+lib/components/new/change/ChangeDetail.svelte	code	… of …
+lib/components/new/change/ChangeDetail.svelte	text	… of … … … … held … … … … failing … … … … checking … … … … deploying …
+lib/components/new/change/ChangeDetail.svelte	code	… of … apps
+lib/components/new/change/ChangeDetail.svelte	code	… rules
+lib/components/new/change/ChangeDetail.svelte	text	… to first deploy
+lib/components/new/change/ChangeDetail.svelte	text	… to prod
 lib/components/new/change/ChangeDetail.svelte	code	…${heldAge ?
 lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
+lib/components/new/change/ChangeDetail.svelte	text	Failed deploys
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
-lib/components/new/change/ChangeDetail.svelte	text	merged by …
+lib/components/new/change/ChangeDetail.svelte	code	in … of … apps so far
+lib/components/new/change/ChangeDetail.svelte	code	in … of … so far
+lib/components/new/change/ChangeDetail.svelte	text	not deployed yet
+lib/components/new/change/ChangeDetail.svelte	code	not yet
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
+lib/components/new/change/ChangeDetail.svelte	text	Prod regions deployed
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
+lib/components/new/change/ChangeDetail.svelte	code	rolled back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back automatically
 lib/components/new/change/ChangeDetail.svelte	code	Waiting for approval
 lib/components/new/change/ChangeDetail.svelte	aria-label	What holds this change and what happened to it
+lib/components/new/change/ChangeDetail.svelte	code	won't reach prod
+lib/components/new/change/ChangeFacts.svelte	text	… … into … … …
+lib/components/new/change/ChangeFacts.svelte	code	… builds carry it
+lib/components/new/change/ChangeFacts.svelte	text	… builds of …
+lib/components/new/change/ChangeFacts.svelte	aria-label	… lines added, … removed
+lib/components/new/change/ChangeFacts.svelte	code	… of … failing
+lib/components/new/change/ChangeFacts.svelte	code	… running
+lib/components/new/change/ChangeFacts.svelte	code	1 build carries it
+lib/components/new/change/ChangeFacts.svelte	code	1 check passing
+lib/components/new/change/ChangeFacts.svelte	code	All … checks passing
+lib/components/new/change/ChangeFacts.svelte	code	Both checks passing
+lib/components/new/change/ChangeFacts.svelte	text	first deploy&nbsp;
+lib/components/new/change/ChangeFacts.svelte	code	No checks reported
+lib/components/new/change/ChangeFacts.svelte	text	not yet
+lib/components/new/change/ChangeFacts.svelte	text	opened it … ago … , merged … later … … by … …
+lib/components/new/change/ChangeHistory.svelte	text	… earlier …
 lib/components/new/change/ChangeHistory.svelte	verdict	… events
 lib/components/new/change/ChangeHistory.svelte	code	CI run
 lib/components/new/change/ChangeHistory.svelte	code	Pull request
 lib/components/new/change/ChangeHistory.svelte	label	Rolled back
 lib/components/new/change/ChangeHistory.svelte	text	Show … more
 lib/components/new/change/ChangeHistory.svelte	text	Show fewer
+lib/components/new/change/ChangeHistory.svelte	code	Wave …
 lib/components/new/change/ChangeJourney.svelte	verdict	… of … steps
-lib/components/new/change/ChangeWhere.svelte	code	16px 32px fit-content(26ch)…… fit-content(200px) minmax(0, 1fr) 16px
+lib/components/new/change/ChangeSide.svelte	text	… … waves
+lib/components/new/change/ChangeSide.svelte	title	…{s.app ? ` · $…` : ''}
+lib/components/new/change/ChangeSide.svelte	text	Builds carrying it
+lib/components/new/change/ChangeSide.svelte	text	Failed deploys
+lib/components/new/change/ChangeSide.svelte	code	First deploy
+lib/components/new/change/ChangeSide.svelte	text	Lead time
+lib/components/new/change/ChangeSide.svelte	text	Prod …
+lib/components/new/change/ChangeSide.svelte	text	Prod regions …
+lib/components/new/change/ChangeStrip.svelte	code	Newer build
+lib/components/new/change/ChangeStrip.svelte	code	Not reached
+lib/components/new/change/ChangeStrip.svelte	code	Rolled back
+lib/components/new/change/ChangeStrip.svelte	code	Show fewer
+lib/components/new/change/ChangeWhere.svelte	code	… ……… fit-content(200px) minmax(0, 1fr) …
 lib/components/new/change/ChangeWhere.svelte	code	40px auto
 lib/components/new/change/ChangeWhere.svelte	text	Show fewer
 lib/components/new/change/ChangeWhere.svelte	title	Where it runs
@@ -923,10 +967,11 @@ lib/components/new/change/detail-model.ts	code	Waiting for approval
 lib/components/new/change/detail-model.ts	code	Wave … …
 lib/components/new/change/detail-model.ts	code	Wave … deployed
 lib/components/new/change/ServiceTrack.svelte	text	… deployed
-lib/components/new/change/ServiceTrack.svelte	aria-label	… in …{p.word ? `: $…` : p.reached ? '' : ': not reached'}{p.countText ? `, $…` : ''}
 lib/components/new/change/ServiceTrack.svelte	title	…: deployed
 lib/components/new/change/where-model.ts	code	… apps
+lib/components/new/change/where-model.ts	code	… more
 lib/components/new/change/where-model.ts	code	… more app…
+lib/components/new/change/where-model.ts	code	… more app… · deployed
 lib/components/new/change/where-model.ts	code	… of …
 lib/components/new/change/where-model.ts	code	… of … place…
 lib/components/new/change/where-model.ts	code	First deploy
@@ -951,10 +996,13 @@ lib/components/new/changes-why.ts	code	deploy window
 lib/components/new/changes-why.ts	code	Not deployed
 lib/components/new/changes-why.ts	code	promotion order
 lib/components/new/changes-why.ts	code	your approval for …
+lib/components/new/Changes.svelte	code	… at rest
+lib/components/new/Changes.svelte	code	… in flight
 lib/components/new/Changes.svelte	text	No changes of yours yet
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
-lib/components/new/ChangesPlumb.svelte	text	… services
+lib/components/new/ChangesPlumb.svelte	text	… at rest
+lib/components/new/ChangesPlumb.svelte	aria-label	… services
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
 lib/components/new/ChangesPlumb.svelte	text	No change in flight matches this filter.

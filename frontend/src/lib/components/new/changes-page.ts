@@ -47,6 +47,9 @@ export type PChange = {
 	col: string;
 	ref: string;
 	mine: boolean;
+	/** identity r3 (Luka ruling 2026-12-04): the viewer WROTE this change. "Your changes" (Home, /changes) lists only these; `mine` is wider
+	 *  (it also holds a team change that waits on the viewer's approval, which Attention / Needs you carry with its author) */
+	authored: boolean;
 	/** a change that ships as several services: each at its own stage; `col`/`state` above are the headline (least advanced / worst service) and `worst` names that service */
 	services?: Svc[];
 	worst?: string;
@@ -136,12 +139,18 @@ function classifyChangesRaw(hs: HomeState): { mineP: PChange[]; teamP: PChange[]
 	const classify = (items: TChange[], lead: string | null, mine: boolean): PChange[] =>
 		rides(items, R.rows, lead, truth).flatMap((ride) => ride.items.map((c) => {
 			const state = beadState(ride);
-			const p: PChange = { c, ride, state, col: colOf(c, ride, state), ref: refOf(c), mine };
+			const p: PChange = { c, ride, state, col: colOf(c, ride, state), ref: refOf(c), mine, authored: mine && (c.who ? isViewer(c.who) : !c.youApprove) };
 			const services = ride.state === 'landed' ? null : servicesOf(c, hs);
 			if (services) { const sp = spreadOf(services); Object.assign(p, { services, col: sp.col, state: sp.state as BeadState, worst: sp.service }); }
 			return p;
 		}));
 	return { mineP: classify(mineAll, leadKey, true), teamP: classify(teamAll, null, false), leadKey };
+}
+
+/** identity r3 (Luka ruling 2026-12-04): THE "Your changes" membership: the viewer's live classification narrowed to the changes the viewer
+ *  wrote. Home, /changes (plumb + why) and the journey read this, never their own filter; a change someone else wrote is never in it. */
+export function yourChangesP(hs: HomeState): PChange[] {
+	return classifyChanges(hs).mineP.filter((p) => p.authored);
 }
 
 /** Attention order: failing now first, then the approvals, then recovered failures, the OLDEST ask first inside a tier (compared as instants; a change with no clock goes last). */
@@ -212,7 +221,8 @@ function changesPageRaw(hs: HomeState): ChangesPage {
 		};
 	});
 
-	const mineG = groupByRepo(mineP), teamG = groupByRepo(teamP);
+	const yourP = mineP.filter((p) => p.authored);
+	const mineG = groupByRepo(yourP), teamG = groupByRepo(teamP);
 	const mineFly = mineG.filter((g) => g.flying), restG = mineG.filter((g) => !g.flying);
 	const teamFly = teamG.filter((g) => g.flying);
 	const people = new Set(teamP.filter((p) => p.state !== 'landed').map((p) => p.c.who)).size;
@@ -225,7 +235,7 @@ function changesPageRaw(hs: HomeState): ChangesPage {
 		banner, attention,
 		attentionRollup: attentionRollupParts(failing, recoveredN, toApprove),
 		mine: mineFly.map((g) => ({ repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed])) })),
-		mineRollup: sectionRollup(mineP, plural(mineG.length, 'repo')),
+		mineRollup: sectionRollup(yourP, plural(mineG.length, 'repo')),
 		rest,
 		team: teamFly.map((g) => ({ repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed]), { team: true }) })),
 		teamRollup: sectionRollup(teamP, plural(people, 'person', 'people')),

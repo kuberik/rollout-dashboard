@@ -66,7 +66,7 @@ export function journeyOf(i: JourneyIn): Journey {
 
 /** the live gather */
 export function collectJourney(hs: HomeState): Journey | null {
-	const mine = classifyChanges(hs).mineP.filter((p) => Number.isFinite(Date.parse(p.c.mergedAt)));
+	const mine = classifyChanges(hs).mineP.filter((p) => p.authored && Number.isFinite(Date.parse(p.c.mergedAt)));
 	if (!mine.length) return null;
 	const p = mine.reduce((a, b) => (Date.parse(b.c.mergedAt) > Date.parse(a.c.mergedAt) ? b : a));
 	const app = p.c.apps[0] ?? p.c.repo.split('/').pop() ?? p.c.repo;

@@ -31,6 +31,7 @@
 		description = null,
 		tone = 'neutral',
 		level = 2,
+		titleRole = 'heading',
 		id = undefined,
 		dataTour = undefined,
 		icon = undefined,
@@ -43,6 +44,8 @@
 		description?: string | null;
 		tone?: Tone;
 		level?: 2 | 3;
+		/** 'card': the film's 14/600 card-title role (identity r1 AD ruling: no section heading above the card title on /activity); default 16/600 */
+		titleRole?: 'heading' | 'card';
 		id?: string;
 		dataTour?: string;
 		/** r39 (kit `section()`): a 16px leading icon in place of the dot — the dialect on the page SURFACE (icon · 16/600 title …… rollup). */
@@ -66,7 +69,7 @@
 	{:else}
 		<span class="section-dot {DOT[tone]} {rolled ? 'mt-[13px]' : ''}" aria-hidden="true"></span>
 	{/if}
-	<svelte:element this={level === 3 ? 'h3' : 'h2'} {id} data-tour={dataTour} class="t-heading text-fg {rolled ? 'mt-1 whitespace-nowrap' : ''}">
+	<svelte:element this={level === 3 ? 'h3' : 'h2'} {id} data-tour={dataTour} class="{titleRole === 'card' ? 't-card-title' : 't-heading'} text-fg {rolled ? 'mt-1 whitespace-nowrap' : ''}">
 		{title}
 	</svelte:element>
 	{#if count !== null && count !== undefined}

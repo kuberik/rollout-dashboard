@@ -102,6 +102,26 @@ function assemble(apps: string[], items: Item[], columns: StageColumn[], scenari
 	return { columns, lanes, rollup };
 }
 
+/**
+ * THE production tally (change-page-rich truth fix, 2026-12-04): "Production regions deployed n of N" and the strip's prod marks read ONE model.
+ * Root cause of "0 of 5" beside three prod marks: the strip (EnvRow) draws ONE mark per WAVE, the Summary counted PLACES, so five regions in
+ * three waves showed 3 marks and "of 5" with nothing saying why. `marks` is what the strip draws (one per lane per prod wave holding a counted
+ * place or not), so a page that prints the place count can say the wave count beside it when they differ. Counted: every prod place the change
+ * can reach (not "not affected", not "replaced"); `n` = those that finished a deploy of it.
+ */
+export function prodTally(s: Stages): { n: number; of: number; marks: number } {
+	let n = 0, of = 0, marks = 0;
+	for (const l of s.lanes)
+		l.cells.forEach((cell, i) => {
+			if (s.columns[i]?.tier !== 'prod') return;
+			if (cell?.places.length) marks++; /* the strip draws the wave whatever its places' states */
+			const ps = (cell?.places ?? []).filter((p) => p.state !== 'notaffected' && p.state !== 'replaced');
+			of += ps.length;
+			n += ps.filter((p) => p.state === 'deployed').length;
+		});
+	return { n, of, marks };
+}
+
 export function stagesOf(scope: StagesScope, scenario: HomeState): Stages {
 	return inScope(() => stagesOfRaw(scope, scenario));
 }

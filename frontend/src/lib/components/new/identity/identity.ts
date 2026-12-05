@@ -51,3 +51,15 @@ export function prFromCommitTitle(title: string | null | undefined): number | nu
 }
 /** the commit title without its "(#108)" suffix (the ref is printed once, in the meta line) */
 export const bareCommitTitle = (title: string): string => title.replace(/\s*\(#\d+\)\s*$/, '');
+
+/**
+ * The service a change row names (review r1, exp/identity): the service whose state the row shows, never the repo. A change that ships
+ * several services is headlined by its worst / least advanced one (`worst`, service-spread.ts); the others are "+N". One rule for
+ * Home's Your changes and /changes' In flight, so #30 is "telemetry-worker +3" on both.
+ */
+export function serviceOf(p: { c: { apps: readonly string[]; repo: string }; worst?: string | null; services?: readonly unknown[] | null; ride?: { app?: string | null } | null }): { app: string; more: number } {
+	const apps = p.c.apps;
+	const app = p.worst || (apps.length === 1 ? apps[0] : null) || p.ride?.app || apps[0] || repoName(p.c.repo);
+	const n = p.services?.length ?? apps.length;
+	return { app, more: Math.max(0, n - 1) };
+}

@@ -1132,10 +1132,15 @@ function identities(): Map<string, BuildIdentity> {
 	return m;
 }
 /** The one title/author/PR for a build, from the mock's /api/github/changes (what the PR pages print), the fixture where the mock has nothing. `build` is a SHA (any length) or, with `href`, a tag/version of that rollout. null when neither knows it. */
-export function buildIdentity(build: string | null | undefined, href?: string): BuildIdentity | null {
+/** the short commit sha a build was cut from (its release's revision), or null (identity r1: a build with no PR is spelled by its sha) */
+export function buildSha(build: string | null | undefined, href?: string): string | null {
 	if (!build) return null;
 	let sha = /^[0-9a-f]{7,40}$/.test(build) ? shortRevision(build) : null;
 	if (!sha && href) { const r = (relsOf(rawOf(href)) ?? []).find((x) => x.tag === build || x.version === build); sha = shortRevisionOrNull(r?.revision) ?? null; }
+	return sha;
+}
+export function buildIdentity(build: string | null | undefined, href?: string): BuildIdentity | null {
+	const sha = buildSha(build, href);
 	return sha ? identities().get(sha) ?? null : null;
 }
 

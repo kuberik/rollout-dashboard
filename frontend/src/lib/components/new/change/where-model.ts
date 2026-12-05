@@ -124,6 +124,8 @@ export type Where = {
 	sharedBuild: string | null;
 	/** r5: the apps that run the change in every prod place they have, of the apps that have a prod tier (the rollup's "2 of 4 apps in prod"; Journey's Production reads the same pair) */
 	prodApps: { n: number; of: number };
+	/** ?opt=better: the Summary's counts, from the SAME rows the strip draws (never a second model): places that run the change of every place, those held or waiting, those failing; production places that finished a deploy of every production place (the pills' own "k of n") */
+	counts: { run: number; of: number; held: number; failing: number; prod: { n: number; of: number } };
 };
 
 export const FULL_APPS = 3;
@@ -265,7 +267,10 @@ export function whereOf(c: TChange, scenario: HomeState): Where {
 	/* r5 (M2, one count once): with several apps the prod pair ("2 of 4") is Journey's Production fact; the card's rollup states a different fact, how many apps the change ships as */
 	const rollup = apps.length > 1 ? `${apps.length} apps` : [`${runN} of ${all.length} place${all.length === 1 ? '' : 's'}`, ...failedParts(failN, recN)].join(' · ');
 	const failedRecovered = failedPl.length > 0 && failedPl.every((p) => !!(p.row ?? p.tabRow)?.failure?.recovered);
-	return { apps: shown, all: apps, aggregates, total: apps.length, rollup, key: ks.length ? worstKey(ks) : null, failedRecovered, rolledBack: built.flatMap((b) => b.rows.filter((r) => r.state === 'rolledBack').map((r) => ({ app: b.app, tier: r.tier, label: r.label, href: r.href }))), sharedBuild, prodApps: { n: inProd, of: prodApps.length } };
+	const heldN = built.flatMap((b) => b.rows).filter((r) => r.state === 'held' || r.state === 'approval').length;
+	const prodRows = built.flatMap((b) => b.rows.filter((r) => r.tier === 'prod'));
+	const counts = { run: runN, of: all.length, held: heldN, failing: failN, prod: { n: prodRows.filter((r) => r.state === 'rest').length, of: prodRows.length } };
+	return { counts, apps: shown, all: apps, aggregates, total: apps.length, rollup, key: ks.length ? worstKey(ks) : null, failedRecovered, rolledBack: built.flatMap((b) => b.rows.filter((r) => r.state === 'rolledBack').map((r) => ({ app: b.app, tier: r.tier, label: r.label, href: r.href }))), sharedBuild, prodApps: { n: inProd, of: prodApps.length } };
 }
 
 /* ═══ Journey: four fixed milestones (merged, built, first deploy, production), the same size for 3 deploys or 300 ═══ */
@@ -352,4 +357,32 @@ export function stateCounts(w: Where, shown: boolean): Map<string, number> {
 	for (const a of w.apps) m.set(a.state, (m.get(a.state) ?? 0) + 1);
 	for (const g of w.aggregates) for (const [k, n] of Object.entries(g.states)) m.set(k, (m.get(k) ?? 0) + n);
 	return m;
+}
+
+/* ═══ ?opt=better: the strip's fold (round 2, B1). Only FULLY DEPLOYED apps are ever folded; every held / failing / waiting / checking / deploying / not-reached-yet app is a row at rest ═══ */
+export const BETTER_FOLD_CAP = 8;
+export type BetterFold = { key: 'pending' | 'deployed'; text: string; count: number; apps: string[] };
+export type BetterRows = { rows: WhereApp[]; folds: BetterFold[] };
+/**
+ * The rows of the better strip. <= FULL_APPS apps: every app. Otherwise: every non-deployed app at rest (cap BETTER_FOLD_CAP; the overflow is a SECOND fold
+ * that names its mix, "4 more · 2 checking · 2 waiting"), and the deployed apps ONE fold "N more apps · deployed" (with no non-deployed app, the first
+ * FULL_APPS deployed apps stay as rows). `expanded`: every app, no fold. Never mixes deployed and non-deployed apps in one fold.
+ */
+export function betterRowsOf(all: WhereApp[], expanded = false): BetterRows {
+	if (all.length <= FULL_APPS || expanded) return { rows: all, folds: [] };
+	const pending = all.filter((a) => !doneEverywhere(a));
+	const deployed = all.filter(doneEverywhere);
+	const rows = pending.slice(0, BETTER_FOLD_CAP);
+	const over = pending.slice(BETTER_FOLD_CAP);
+	const folds: BetterFold[] = [];
+	if (over.length) {
+		const mix = new Map<string, number>();
+		for (const a of over) mix.set(a.word.toLowerCase(), (mix.get(a.word.toLowerCase()) ?? 0) + 1);
+		folds.push({ key: 'pending', text: [`${over.length} more`, ...[...mix].map(([w, n]) => `${n} ${w}`)].join(' · '), count: over.length, apps: over.map((a) => a.app) });
+	}
+	const keep = rows.length ? 0 : FULL_APPS;
+	rows.push(...deployed.slice(0, keep));
+	const hid = deployed.slice(keep);
+	if (hid.length) folds.push({ key: 'deployed', text: `${hid.length} more app${hid.length === 1 ? '' : 's'} · deployed`, count: hid.length, apps: hid.map((a) => a.app) });
+	return { rows, folds };
 }

@@ -25,6 +25,7 @@
 	import ChangesWhy from './ChangesWhy.svelte';
 	import { approvalTarget, truthAttrs } from './data';
 	import { changesPage } from './changes-page';
+	import { yourChanges } from './your-changes';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { PageProps } from './pages';
@@ -45,6 +46,9 @@
 	});
 
 	const P = $derived(changesPage(hs));
+	/* identity r3: Your changes counts as Home does (one model, new/your-changes.ts): what is in flight, then what rests at its stop */
+	const Y = $derived(yourChanges(hs));
+	const yourRollup = $derived([`${Y.inFlight.size} in flight`, ...(Y.rest.size ? [`${Y.rest.size} at rest`] : [])]);
 	/* changes-list-why (2026-12-03): the page rebuilt from its "why visit" note (CHANGES-WHY.md) behind ?opt=why. It folds Attention into
 	   the rows (each stopped change names its cause) and Team into one digest card; the default stays as is until Luka OKs it.
 	   Removal behind the opt: the Attention cards and the Team repo-card grid (needs Luka's OK). */
@@ -72,7 +76,8 @@
 						<div class="contents" data-truth-kind="attention" data-truth-app={a.id.name} data-truth-href={a.href} data-truth-group={a.model.state === 'failed' ? 'failed' : 'approval'} {...row ? truthAttrs(row) : {}}>
 							<AttentionCard model={a.model} href={a.href} id={a.id} rollbackHref={a.rollbackHref ?? undefined} retryHref={a.retryHref} openHref={a.openHref} openLabel="Open change"
 								approve={a.yours && row ? approvalTarget(row, hs) : null} approveFallbackHref={a.yours ? a.openHref : undefined}>
-								{#snippet drawing()}<RepoCells cells={a.card.cells} size="M" />{/snippet}
+								<!-- identity r1: the meta line above names the ref; the strip draws where it is, not the ref again -->
+								{#snippet drawing()}<RepoCells cells={a.card.cells.map((c) => ({ ...c, beads: c.beads.map((b) => ({ ...b, refs: [] })) }))} size="M" />{/snippet}
 							</AttentionCard>
 						</div>
 					{/each}
@@ -81,7 +86,7 @@
 		{/if}
 
 		<section id="your-changes" data-section="mine">
-			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
+			{#if !why}<SectionHeader title="Your changes" icon={CodeBranchOutline} rollup={yourRollup} />{/if}
 			{#if why}
 				<ChangesWhy state={hs} />
 			{:else if P.mine.length || P.rest.length}
