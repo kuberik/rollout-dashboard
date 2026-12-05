@@ -175,7 +175,9 @@ export function reasonOf(i: DirItem): string {
 	const w = wordText(i.word).split(' · ')[0]!;
 	if (i.state === 'held') return /^Held\s+(?:by|until|for)\s+(.+)/i.exec(w)?.[1] ?? '';
 	if (i.state === 'waiting') return i.detail.replace(/^Held\s+(?:by|until|for)\s+/i, '') || (/^Waiting\s+(.+)/.exec(w)?.[1] ?? '');
-	return /^Paused\s+(?:at|in|on|for|by)?\s*(.+)/i.exec(w)?.[1] ?? '';
+	/* a paused place: the word's own tail, else the row's detail ("Stage 3"), the same reason in the row and the preview (AD r10 D4) */
+	if (/^Paused\b/i.test(w)) return /^Paused\s+(?:at|in|on|for|by)?\s*(.+)/i.exec(w)?.[1] ?? i.detail;
+	return '';
 }
 /** the preview statement's one short headline: a failing place leads with its cause, a hold with its rule ("Held by Business hours"), the rest with the word */
 export function headOf(i: DirItem): string {

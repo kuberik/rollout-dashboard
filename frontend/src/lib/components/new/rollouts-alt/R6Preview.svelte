@@ -61,7 +61,9 @@
 		});
 	});
 	/* the change a held / waiting row carries is the build WAITING here, not the one running: it gets its own row (AD r2 B2) */
-	const waits = $derived(item.state === 'held' || item.state === 'waiting');
+	/* AD r10 D4: a PAUSED place speaks as a stop too (the row says Paused): its gate card says Paused + its reason, its version row is the ring */
+	const paused = $derived(stateWord(item).startsWith('Paused'));
+	const waits = $derived(item.state === 'held' || item.state === 'waiting' || paused);
 	/* D2 ONE build-row shape for every state: [mark] version (mono) . change title (ONE line, ellipsis) . word . age.
 	 *   waiting / held: first row = the version that is WAITING (the gate's first candidate build), a neutral hollow mark (it is not deployed, so never the
 	 *   green "healthy" dot) and no word: the statement card above is the only place the state glyph and word appear.
@@ -72,17 +74,19 @@
 	const chgTitle = $derived(item.change?.title ?? '');
 	const builds = $derived.by((): Build[] => {
 		const out: Build[] = [];
-		if (waits) {
+		/* a PAUSED place has no build waiting: the paused deploy IS its newest history entry (below), drawn as the stop (ring, no word) with its change */
+		if (waits && !paused) {
 			const cb = candidateBuilds({ app: item.name, href: item.href })[0];
 			const version = cb?.build ?? '';
 			if (version || chgTitle) out.push({ key: 'waiting', kind: 'waiting', mark: 'wait', version, title: chgTitle || cb?.title || '', word: '', age: cb?.created ? formatTimeAgoCompact(cb.created, $now) : '' });
 		}
-		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: i === 0 && item.state === 'failing' ? 'wait' : d.mark, version: d.version, title: !waits && i === 0 && d.version === item.version ? chgTitle : '', word: i === 0 && item.state === 'failing' ? '' : d.word, age: d.age }));
+		const stopped = item.state === 'failing' || paused;
+		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: i === 0 && stopped ? 'wait' : d.mark, version: d.version, title: (!waits || paused) && i === 0 && d.version === item.version ? chgTitle : '', word: i === 0 && stopped ? '' : d.word, age: d.age }));
 		return out;
 	});
 	const approve = $derived(item.state === 'waiting' && item.src.kind === 'active' && (item.src.row.row as { needsYou?: boolean }).needsYou ? approveAct(approvalTarget(item.src.row.row as never, hs)) : undefined);
-	const tone = $derived(item.state === 'held' || item.state === 'waiting' ? 'held' : item.state === 'failing' ? 'bad' : 'calm');
-	const statement = $derived(item.state !== 'rest' && item.state !== 'progress');
+	const tone = $derived(item.state === 'held' || item.state === 'waiting' || paused ? 'held' : item.state === 'failing' ? 'bad' : 'calm');
+	const statement = $derived((item.state !== 'rest' && item.state !== 'progress') || paused);
 	/* one fact once: the strip's raised box already says "Failing", so a failing statement leads with its cause; a hold leads with its rule */
 	const head = $derived(headOf(item));
 	const line = $derived(head === word ? causeOf(item) : '');
