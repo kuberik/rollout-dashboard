@@ -83,7 +83,10 @@ describe('the recovered tone: the failed disc with its fill taken out', () => {
 describe('one table, no local maps', () => {
 	// a map that spells the state inks out again; none is left outside state-tone.ts
 	/* files still allowed to keep their own map: none (pass 4 moved the last eight onto HUE_INK / HUE_SOLID / TONE) */
-	const PENDING = new Set<string>(); // empty by design: every leftover moved onto the table; a new exception needs a reason here
+	const PENDING = new Set<string>([
+		// R6Preview: CSS-only override that repaints a mixed wave mark as one dot in its most urgent hue; CSS cannot read TONE, and the hue order mirrors TONE
+		'components/new/rollouts-alt/R6Preview.svelte'
+	]); // a new exception needs a reason here
 
 	/* the hues now share two neutral inks, so a hand-written map is the four WORD hues spelled with their old colour utilities */
 	const INKS = ['text-danger', 'text-held', 'text-success', 'text-progress', 'text-active'];

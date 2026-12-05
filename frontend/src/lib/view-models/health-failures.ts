@@ -254,6 +254,17 @@ export function shortCause(row: ObsRow, recovered = false): string {
 	return row.name;
 }
 
+/** banner v2's "Measured" fact: an observation's figure against its limit without the name ("4.2% / 1%", "1/3 ready", "7 restarts"); null for a State word or a figure that cannot be drawn */
+export function measuredOf(o: HealthObservation | null | undefined): string | null {
+	if (!o) return null;
+	const f = figureOf(o);
+	if (!f) return null;
+	const unit = o.unit ?? '';
+	if (o.kind === 'Threshold') return `${f.value} / ${withUnit(num(o.limit!), unit)}`;
+	if (o.kind === 'Ratio') return `${num(o.value!)}/${num(o.total!)}${unit ? ` ${unit}` : ''}`;
+	return f.note ? `${f.value} ${f.note}` : f.value;
+}
+
 /** the same without the name (the strips' only room): "812 ms / 500 ms", "1/3 ready", else '' */
 export function shortFact(row: ObsRow): string {
 	const s = shortCause(row);

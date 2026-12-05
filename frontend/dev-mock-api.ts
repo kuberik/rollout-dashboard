@@ -86,6 +86,11 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/deploy-refused-fixtures')).install();
 		resetDemoState();
 	}
+	/** `MOCK_FIXTURES=banner-kinds` adds statements-api (held by a dependency), receipt-web (pinned) and notify-worker (DeploymentBlocked) for the rollout page's banner kinds (banner-kinds-fixtures.ts). Mock only; stacks with deploy-refused. */
+	if (fixtureFlags.includes('banner-kinds')) {
+		(await import('./src/lib/demo/banner-kinds-fixtures')).install();
+		resetDemoState();
+	}
 	/** `MOCK_SCENARIO=auto-rollback` (or `MOCK_FIXTURES=auto-rollback`) adds cart-service, catalog-sync and payments-gateway: an automatic rollback, a failed bake that is not rolled back, a force-deployed failure (auto-rollback-fixtures.ts). */
 	if (process.env.MOCK_SCENARIO === 'auto-rollback' || fixtureFlags.includes('auto-rollback')) {
 		(await import('./src/lib/demo/auto-rollback-fixtures')).install(true);
@@ -147,6 +152,10 @@ export async function mockApiPlugin(): Promise<Plugin> {
 	if (fixtureFlags.includes('helm')) {
 		(await import('./src/lib/demo/helm-fixtures')).install();
 		resetDemoState();
+	}
+	/** `MOCK_FIXTURES=fleet` serves the PROPOSED `GET /api/fleet/clusters` (k8s/Flux/controller versions, nodes, region per cluster; fleet-clusters-mock.ts). Mock only. */
+	if (fixtureFlags.includes('fleet')) {
+		(await import('./src/lib/demo/fleet-clusters-mock')).install(true, fixtureFlags.includes('stress-fleet'));
 	}
 	const homeFixture = loadHomeFixture();
 	/**

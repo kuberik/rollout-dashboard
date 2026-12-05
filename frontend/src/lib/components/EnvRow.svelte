@@ -99,6 +99,11 @@
 		hang?: { lead?: string; text: string };
 		/** change-strip r1: the tier's sites (a progression box). Set it on every cell of a row, or on none. */
 		sites?: EnvSite[];
+		/** app page `?opt=film` (Luka 2026-12-04: "one mark per place family with a count, never 3 dots standing for 5 or 9 places"): a sites box
+		 *  draws its places as ONE mark per state family (the same states the ledger draws for those places) with the family's count, instead of
+		 *  one mark per wave. The count shows only when the box holds more than one place. Unset everywhere else.
+		 *  Every family draws ONE small 6px WaveMark dot (Luka 2026-12-04 13:27: no glyph badges in env pills; supersedes the LedgerMark glyphs of AD r4). */
+		tally?: { state: SiteState; recovered?: boolean; count: number }[];
 	};
 
 	let {
@@ -170,8 +175,31 @@
 
 {#snippet sitesOf(c: EnvCell, lk: string)}
 	{@const ss = c.sites ?? []}
-	<!-- wavemark (AD r2): EVERY sites node draws through NodeMark, one-site ones too, so an approval reads with one glyph across the strip -->
-	{#if waveOpt && (ss.length > 1 || (waveOpt === 'wavemark' && ss.length === 1))}
+	{#if c.tally}
+	<!-- Luka 2026-12-04 13:27 (binding, exp/wavemark merge): no glyph badges in env pills; each family is the 6px WaveMark dot -->
+	<span class="env-sites" class:env-sites--tally={!!c.tally} data-env-sites>
+		{#if c.tally}
+			{@const many = (c.sites?.length ?? 0) > 1}
+			<!-- app page ?opt=film r5 nit: the word sits right after its family ("● 4 Healthy ◎ 1", no gap before the next family); the width the
+			     widest word would take is held by an invisible copy of the same row stacked in the same grid cell, so the box keeps one width
+			     whatever its word and the slack sits at the box's end, not between the word and the next mark -->
+			<span class="env-tally-stack">
+				<span class="env-tally-row">
+					{#each c.tally as f, fi (fi)}
+						<span class="env-tally" data-env-tally={f.state} data-env-tally-count={f.count}><span class="env-site"><WaveMark mark={waveMark([{ state: f.state, recovered: f.recovered }], c.label)} /></span>{#if many}<span class="env-tally-n t-ui-sm tabular-nums text-fg-muted">{f.count}</span>{/if}{#if fi === 0 && c.word}{@render wordText(c)}{/if}</span>
+					{/each}
+				</span>
+				{#if c.wordSlot?.length}
+					<span class="env-tally-row env-tally-ghost" aria-hidden="true">
+						{#each c.tally as f, fi (fi)}
+							<span class="env-tally"><span class="env-site"></span>{#if many}<span class="env-tally-n t-ui-sm tabular-nums">{f.count}</span>{/if}{#if fi === 0}<span class="env-word-slot">{#each c.wordSlot as g (g)}<span class="env-word-ghost t-ui-sm">{g}</span>{/each}</span>{/if}</span>
+						{/each}
+					</span>
+				{/if}
+			</span>
+		{/if}
+	</span>
+	{:else if waveOpt && (ss.length > 1 || (waveOpt === 'wavemark' && ss.length === 1))}
 		<!-- ?opt=wavemark | wavedots | wavebar: ONE mark object for the node (NodeMark), never a pie per wave -->
 		<span class="env-sites" data-env-sites data-wave-opt={waveOpt}><NodeMark sites={ss} opt={waveOpt} label={c.label} stageRow="{lk}|{c.key}" /></span>
 	{:else}
@@ -212,7 +240,8 @@
 		>
 			<span class="env-name t-ui-sm {c.hot || c.current ? 'text-fg' : 'text-fg-muted'}">{c.label}</span>
 			{@render sitesOf(c, lk)}
-			{#if waveOpt === 'wavemark' && many}
+			{#if c.tally}
+			{:else if waveOpt === 'wavemark' && many}
 				{@const nm = nodeMark(ss)!}
 				{@const noun = c.word ?? ''}
 				<!-- ?opt=wavemark (AD r1, r3): sites that differ read "Failing 1 of 6": the state word in the strip's own case, then the quiet count, so the
@@ -229,7 +258,7 @@
 			{/if}
 			{#if c.fact}<span class="env-fact {c.factKind === 'detail' ? 'env-detail' : 'env-lag'} t-meta tabular-nums text-fg-subtle">{c.fact}</span>{/if}
 		</svelte:element>
-		{#if many}<EnvSitePicker sites={ss} title={c.label} sub={pickerSub(ss)} anchor={anchors[pk]} id="sp-{pk}" bind:open={() => openKey === pk, (v) => (openKey = v ? pk : openKey === pk ? null : openKey)} />{/if}
+		{#if many}<EnvSitePicker ledgerMarks={!!c.tally} sites={ss} title={c.label} sub={pickerSub(ss)} anchor={anchors[pk]} id="sp-{pk}" bind:open={() => openKey === pk, (v) => (openKey = v ? pk : openKey === pk ? null : openKey)} />{/if}
 	{:else}
 		<svelte:element
 			this={c.href ? 'a' : 'div'}
@@ -477,6 +506,33 @@
 	.env-site--here {
 		box-shadow: 0 0 0 1px var(--k-fg-muted);
 	}
+	/* app page ?opt=film: a family's mark and its count sit together (4px), families 8px apart */
+	.env-tally-stack {
+		display: inline-grid;
+		justify-items: start;
+	}
+	.env-tally-row {
+		grid-area: 1 / 1;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.env-tally-ghost {
+		visibility: hidden;
+		height: 0;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.env-tally {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	/* the box's word stands with the family it names (the biggest): "● 4 Healthy  ● 1", never "● 4 ● 1 Healthy" */
+	.env-tally > :global(.env-word),
+	.env-tally > .env-word-slot {
+		margin-left: 2px;
+	}
 	/* "here" round a mark that is itself a ring (recovered): any second ring reads as a target or a radio button, so the mark stands alone and the current box's own border (.env-box--current) carries "here" */
 	.env-site--here.env-site--here-ring {
 		box-shadow: none;
@@ -668,8 +724,9 @@
 		.env-box--sites.env-box--link::after {
 			content: '';
 			position: absolute;
-			/* measured from the padding box: -9 = 8px past the 1px border, a 44px reach */
-			inset: -9px -1px;
+			/* measured from the padding box: -10 = 9px past the 1px border; app page r5 measured -9 as a 43px reach by real taps
+			   (elementFromPoint 1px steps), so -10 gives 45px */
+			inset: -10px -1px;
 		}
 	}
 </style>

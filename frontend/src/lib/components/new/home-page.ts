@@ -136,11 +136,15 @@ export const asksRollupOf = (failing: number, recovered: number, toApprove: numb
 
 /** a live failure, then the approvals, then a recovered one (its checks are OK again); the sort is stable */
 const askRank = (r: TRow) => attentionRank(r.group === 'failed' ? 'failed' : 'approval', !!r.failure?.recovered);
+/** THE ONE LIST OF ASKS (ported from changes r2): Home's Needs you and /rollouts' Waiting both read the inbox rows, failures first; neither derives its own. */
+export function asksOf(hs: HomeState, starred?: ReadonlySet<string>): AskItem[] {
+	return inbox(hs, starred).items.map((i) => i.row).sort((a, b) => askRank(a) - askRank(b)).map((r) => askOf(r, hs));
+}
 function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	const R = rollouts(hs, starred);
 	/* failures first (prod before the rest: the roster's urgency order already does it), then approvals; the sort is stable */
-	const rows = inbox(hs, starred).items.map((i) => i.row).sort((a, b) => askRank(a) - askRank(b));
-	const asks = rows.map((r) => askOf(r, hs));
+	const asks = asksOf(hs, starred);
+	const rows = asks.map((a) => a.row);
 	const failing = asks.filter((a) => a.failed).length;
 	const recovered = asks.filter((a) => a.failed && !!a.row.failure?.recovered).length;
 	const toApprove = asks.length - failing;
