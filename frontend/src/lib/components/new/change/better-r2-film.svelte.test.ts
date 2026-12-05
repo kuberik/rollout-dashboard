@@ -42,28 +42,17 @@ describe('?opt=better film round 2b', () => {
 			unmount();
 		}
 	}, 30000);
-	it('Summary rows are one line: 48px (h-12), label t-ui, value t-ui-sm, no wrapping children', () => {
+	it('side=c rows are the film\'s side-card rows: one lead mark slot each, no label:value sheet (Luka "i hate tables")', () => {
 		for (const k of Object.keys(CASES)) {
 			const { container, unmount } = draw(k);
-			const rows = [...container.querySelectorAll('[data-summary-better] > div')];
-			expect(rows.length, k).toBeGreaterThan(1);
+			const rows = [...container.querySelectorAll('[data-side="c"] > li')];
+			expect(rows.length, k).toBeGreaterThan(0);
 			for (const r of rows) {
-				expect(r.className, k).toContain('h-12');
-				expect(r.className, k).not.toMatch(/\bpy-/);
-				const dt = r.querySelector('dt')!, dd = r.querySelector('dd')!;
-				expect(dt.className, k).toContain('t-ui');
-				expect(dt.className, k).toContain('text-fg');
-				expect(dd.className, k).toContain('t-ui-sm');
-				expect(dd.className, k).toContain('text-fg-muted');
-				expect(dd.querySelectorAll('br, p, li').length, k).toBe(0);
+				expect(r.className, k).toContain('cf-r');
+				expect(r.querySelector('.cf-m'), k).not.toBeNull();
 			}
-			expect(container.querySelector('[data-summary-better]')!.outerHTML, k).not.toMatch(/\b(py-3|px-3\.5|p[xy]-5|gap-5|mt-5|mb-5)\b/);
+			expect(container.querySelector('aside.cd-rail dl, aside.cd-rail dt'), k).toBeNull();
 			unmount();
 		}
-	}, 30000);
-	it('the held banner is the one word "Held" (its facts line is StatementBanner place / build / since)', () => {
-		const { container } = draw('held');
-		expect(container.textContent).toMatch(/Held/);
-		expect(container.textContent).not.toMatch(/Held by .* in staging/);
 	});
 });

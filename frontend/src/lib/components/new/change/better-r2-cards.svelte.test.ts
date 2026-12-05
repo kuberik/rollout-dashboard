@@ -34,13 +34,13 @@ const draw = (k: string, mode: 'default' | 'why' | 'better') => render(ChangeDet
 
 const words = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
 describe('better r2 (cards)', () => {
-	it('1: every case has a Change card with a rollup and a commit row carrying a hex short sha', () => {
+	it('1 (side=c, Luka 2026-12-04 22:36): every case draws ONE Pull request / Commit card whose rollup counts the commits', () => {
 		for (const k of ['held', 'held2', 'multi', 'failed', 'landed', 'rolledback']) {
 			const { container, unmount } = draw(k, 'better');
-			expect(words(container.querySelector('[data-change-rollup]')!), k).toMatch(/1 commit/);
-			const rows = [...container.querySelectorAll('.cd-change [data-commit]')];
-			expect(rows.length, k).toBeGreaterThan(0);
-			expect(rows[0].getAttribute('data-commit'), k).toMatch(/^[0-9a-f]{7,40}$/);
+			const side = container.querySelector('[data-side="c"]');
+			expect(side, k).not.toBeNull();
+			expect(words(side!.closest('.cf-card') ?? container.querySelector('aside.cd-rail')!), k).toMatch(/1 commit/);
+			expect(container.querySelector('aside.cd-rail dl'), k).toBeNull();
 			unmount();
 		}
 	});
@@ -71,16 +71,17 @@ describe('better r2 (cards)', () => {
 		const { container } = draw('stress', 'better');
 		for (const v of container.querySelectorAll('[data-history-compact] [data-ev-verb]')) expect(words(v)).not.toMatch(/^Wave/);
 	});
-	it('8: multi Summary says what is checking; ONE label for the prod row everywhere', () => {
-		const m = draw('multi', 'better');
-		expect(words(m.container.querySelector('[data-summary-places] dd')!)).toMatch(/checking/);
-		m.unmount();
+	it('8 (side=c): where it runs is the main column\'s alone: the side column prints no place or prod-region count, and a partial prod says how many apps in words', () => {
 		for (const k of ['held', 'multi', 'stress']) {
 			const r = draw(k, 'better');
-			const dt = r.container.querySelector('[data-summary-prod] dt');
-			if (dt) expect(words(dt), k).toBe('Prod regions deployed');
+			const rail = r.container.querySelector('aside.cd-rail')!;
+			expect(rail.querySelector('[data-summary-places], [data-summary-prod] dt'), k).toBeNull();
+			expect(words(rail), k).not.toMatch(/Prod regions|Places running/);
 			r.unmount();
 		}
+		const m = draw('multi', 'better');
+		expect(words(m.container.querySelector('[data-side-timing]')!)).toMatch(/in \d+ of \d+ apps so far/);
+		m.unmount();
 	});
 	it('10: one avatar per login: the same size on every surface', () => {
 		const { container } = draw('held2', 'better');
@@ -101,9 +102,12 @@ describe('better r2 (cards)', () => {
 		expect(a.textContent!.trim()).toMatch(/^#\d+$/);
 		expect(a.className).not.toMatch(/t-code/);
 	});
-	it('12: the Change card reserves its height (two 48px rows) while checks arrive; the default page does not', () => {
-		expect(draw('held', 'better').container.querySelector('[data-change-list]')!.className).toContain('min-h-24');
+	it('12: the default page keeps its Change card; ?opt=better draws the side=c card in its place', () => {
+		const b = draw('held', 'better').container;
+		expect(b.querySelector('.cd-change')).toBeNull();
+		expect(b.querySelector('[data-side="c"]')).not.toBeNull();
 		const d = draw('held', 'default').container;
 		expect(d.querySelector('[data-change-list]')!.className).not.toContain('min-h-24');
+		expect(d.querySelector('[data-side="c"]')).toBeNull();
 	});
 });

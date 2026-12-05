@@ -89,27 +89,23 @@ describe('?opt=better', () => {
 		const c = chg('held');
 		const want = statOf(c, 'incident');
 		const { container } = draw('held', 'better');
-		const roll = container.querySelector('[data-change-rollup]')!.textContent!.replace(/\s+/g, ' ');
-		/* statOf is the PR's own diffstat (null until GitHub answers, as in this test): the card never shows a different one */
-		if (!want) expect(roll).not.toMatch(/[+]\d/);
-		if (want) { expect(roll).toContain(`+${want.add} −${want.del}`); expect(roll).toContain(`${want.files} file`); }
-		const card = container.querySelector('[data-commit-bare]');
-		if (card && want) expect(card.textContent).toContain(`+${want.add}`);
+		/* side=c: statOf is the PR's own diffstat (null until GitHub answers, as in this test): the side never shows a different one */
+		const roll = (container.querySelector('aside.cd-rail')!.textContent ?? '').replace(/\s+/g, ' ');
+		if (!want) expect(roll).not.toMatch(/[+]\d+ −\d/);
+		if (want) expect(roll).toContain(`+${want.add} −${want.del}`);
+		const size = container.querySelector('[data-side="c"] [data-diff-stat]');
+		if (size && want) expect(size.textContent).toContain(`+${want.add}`);
 	});
-	it('Summary counts agree with the strip: same place counts, same production total', () => {
+	it('the strip\'s counts are one model (whereOf); ?opt=better\'s side column (side=c) never restates them', () => {
 		for (const k of ['held', 'held2', 'failed', 'landed', 'multi', 'stress']) {
 			const c = chg(k);
 			const w = whereOf(c, 'incident');
 			const prodPills = w.all.flatMap((a) => a.pills).filter((p) => p.tier === 'prod');
 			const prodOf = prodPills.reduce((n, p) => n + p.places, 0);
 			expect(w.counts.prod.of, k).toBe(prodOf);
-			const { container, unmount } = draw(k, 'better');
-			const prod = container.querySelector('[data-summary-prod] dd')?.textContent?.trim();
-			if (prodOf > 1) expect(prod, k).toMatch(new RegExp(`^${w.counts.prod.n} of ${prodOf}( · \\d+ waves)?$`));
-			const places = container.querySelector('[data-summary-places] dd')!.textContent!;
-			expect(places, k).toContain(`${w.counts.run} of ${w.counts.of}`);
-			/* a single-app change: the strip's rollup is the same pair */
 			if (w.all.length === 1) expect(w.rollup).toContain(`${w.counts.run} of ${w.counts.of}`);
+			const { container, unmount } = draw(k, 'better');
+			expect(container.querySelector('aside.cd-rail [data-summary-places], aside.cd-rail [data-summary-prod]'), k).toBeNull();
 			unmount();
 		}
 	});
@@ -144,7 +140,7 @@ describe('truth (2026-12-04): one production tally, the PR\'s own author and dif
 		}
 		const held = prodTally(stagesOf({ kind: 'change', change: chg('held') }, 'incident'));
 		expect(held).toEqual({ n: 0, of: 5, marks: 3 });
-		for (const mode of ['default', 'better'] as const) {
+		for (const mode of ['default'] as const) {
 			const r = draw('held', mode);
 			expect(r.container.querySelector('[data-summary-prod] dd')!.textContent!.trim(), mode).toBe('0 of 5 · 3 waves');
 			if (mode === 'default') expect(r.container.querySelectorAll('[data-stage-row^="checkout-api|prod|wave"]').length).toBe(held.marks);
@@ -177,7 +173,6 @@ describe('truth (2026-12-04): one production tally, the PR\'s own author and dif
 		const st = stagesOf({ kind: 'change', change: chg('held') }, 'incident');
 		const prodPill = r.container.querySelector('[data-better-strip] [data-env-box][data-stage-tile$="|prod"]')!;
 		expect(prodPill.querySelectorAll('[data-stage-row]').length).toBe(prodTally(st).marks);
-		expect(r.container.querySelector('[data-summary-prod]')!.textContent).toContain(`${prodTally(st).marks} waves`);
 		r.unmount();
 	});
 	it('review r2: the rolled-back change tells its rollback in History, with its place, newest first', () => {
@@ -197,10 +192,10 @@ describe('truth (2026-12-04): one production tally, the PR\'s own author and dif
 		expect(held.textContent!.match(/staging/gi)?.length).toBe(1);
 		r.unmount();
 	});
-	it('review r2: the tier is "prod" in the Summary (never "production")', () => {
+	it('review r2: the tier is "prod" in the side column (never "production")', () => {
 		for (const k of ['held', 'multi', 'rolledback']) {
 			const r = draw(k, 'better');
-			expect(r.container.querySelector('[data-summary-better]')!.textContent).not.toMatch(/production/i);
+			expect(r.container.querySelector('aside.cd-rail')!.textContent).not.toMatch(/production/i);
 			r.unmount();
 		}
 	});
