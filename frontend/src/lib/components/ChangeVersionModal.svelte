@@ -2541,11 +2541,16 @@
 	tabindex={-1}
 	aria-busy={deploying}
 	classes={{
-		body: selectedVersion ? 'max-sm:max-h-dvh' : 'max-sm:h-full',
+		// ONE scroller, never the shell (2026-12-05, Luka: "double scrollbar"). flowbite's body slot
+		// is `overflow-y-auto`; under the dialog's max-height it became a SECOND scroller around the
+		// pane's own one, and the footer floated mid-dialog. The slot is a plain non-scrolling flex
+		// column filling the dialog; the one scroller is the step's content region between its fixed
+		// header and footer.
+		body: `flex min-h-0 flex-1 flex-col space-y-0 overflow-hidden p-0 md:p-0 ${selectedVersion ? 'max-sm:max-h-dvh' : 'max-sm:h-full'}`,
 		close:
 			'end-4 top-[23px] -translate-y-1/2 rounded-sm max-sm:h-11 max-sm:w-11 max-sm:p-0 max-sm:flex max-sm:items-center max-sm:justify-center'
 	}}
-	class="max-w-[640px] max-sm:m-0 max-sm:w-screen max-sm:max-w-none sm:mt-[12vh] sm:mb-auto [&>div]:p-0 {selectedVersion
+	class="max-w-[640px] max-sm:m-0 max-sm:w-screen max-sm:max-w-none sm:mt-[12vh] sm:mb-auto sm:max-h-[calc(100dvh-12vh-1.5rem)] overflow-hidden [&>div]:p-0 {selectedVersion
 		? 'max-sm:mt-auto max-sm:mb-0 max-sm:h-fit max-sm:max-h-dvh max-sm:rounded-b-none'
 		: 'max-sm:h-dvh max-sm:max-h-none max-sm:rounded-none'}"
 	aria-labelledby="cvm-title"
@@ -2553,7 +2558,7 @@
 	<!-- Below `sm` the dialog has two shapes. Picking a build (long list) is the full-screen sheet above. A chosen build (the confirm,
 	     which is the whole of a rollback) is content-sized and sits on the bottom edge like the Approve confirm: the box ends where its
 	     footer ends, so a short confirm no longer carries a blank band between its last line and its buttons. -->
-	<div class="flex max-h-[85dvh] flex-col {selectedVersion ? 'max-sm:max-h-dvh' : 'max-sm:h-full max-sm:max-h-none'}">
+	<div class="flex min-h-0 flex-1 flex-col {selectedVersion ? 'max-sm:max-h-dvh' : 'max-sm:h-full max-sm:max-h-none'}">
 		<!-- Header.
 
 		     ⛔ ONE CLOSE AFFORDANCE, NOT TWO. (cosmetic, coordinator operator
@@ -2720,9 +2725,7 @@
 		     step)" and "No left-hand version list beside a rollback" both
 		     rule that out: one column, always, at every breakpoint. -->
 		<div
-			class="grid min-h-0 flex-1 overflow-hidden {selectedVersion
-				? 'grid-rows-[minmax(0,1fr)]'
-				: ''}"
+			class="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden"
 		>
 			<!-- LEFT: version picker. The whole dialog until a version is
 			     picked; hidden entirely (every breakpoint) once one is —
