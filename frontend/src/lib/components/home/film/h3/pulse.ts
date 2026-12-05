@@ -25,11 +25,13 @@ export const failureRateSeries = (s: DeliveryStats): Series => ({ values: s.days
 /** merge-to-prod is served only when GitHub data is available for the caller: with no day carrying it, its figure is hidden, not shown as a dash */
 export const hasLead = (s: DeliveryStats): boolean => s.days.some((d) => typeof d.leadMinutes === 'number');
 
-/** "since Dec 5" when the covered window is shorter than 7 days (a rollout keeps only its newest history entries), else null. `tz`: the display zone. */
+/** "since 5 Dec" when the figures cover less than was asked (a rollout keeps only its newest history entries, so `from` is later than
+ *  the first day) AND less than 7 days; else null. A full window starts on the first day, so `from` equals its start. `tz`: the display zone. */
 export function sinceNote(s: DeliveryStats, tz?: string): string | null {
 	if (!s.from || !s.to) return null;
-	const from = Date.parse(s.from), to = Date.parse(s.to);
+	const from = Date.parse(s.from), to = Date.parse(s.to), first = s.days[0]?.startMs;
 	if (!Number.isFinite(from) || !Number.isFinite(to) || to - from >= 7 * 86_400_000) return null;
+	if (typeof first === 'number' && from <= first) return null;
 	return `since ${new Date(from).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: tz })}`;
 }
 

@@ -63,7 +63,10 @@ describe('real route: omitted lead time, partial window', () => {
 		expect(hasLead(S)).toBe(true);
 	});
 	it('a window shorter than 7 days reads "since <date>", a full one says nothing', () => {
-		const short = { ...S, from: '2026-12-03T08:00:00Z', to: '2026-12-05T10:00:00Z' };
+		const first = Date.parse('2026-12-03T00:00:00Z');
+		const short = { ...S, days: S.days.map((d) => ({ ...d, startMs: first })), from: '2026-12-03T08:00:00Z', to: '2026-12-05T10:00:00Z' };
+		/* a full 7-day request: from is the first day's start, the span is 6.4 days, and that is NOT partial */
+		expect(sinceNote({ ...short, from: '2026-12-03T00:00:00Z' }, 'UTC')).toBeNull();
 		expect(sinceNote(short, 'UTC')).toBe('since 3 Dec');
 		expect(pulseCells(short, 'UTC').every((x) => x.window === 'since 3 Dec')).toBe(true);
 		expect(sinceNote({ ...S, from: '2026-11-28T00:00:00Z', to: '2026-12-05T10:00:00Z' }, 'UTC')).toBeNull();

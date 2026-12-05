@@ -8,8 +8,10 @@ import { apiPath } from './urls';
  */
 export type DeliveryEnvDay = { deploys: number; failed: number };
 export type DeliveryDay = {
-	/** 'YYYY-MM-DD' */
+	/** 'YYYY-MM-DD' (UTC day on the real route) */
 	date: string;
+	/** the day's start, epoch ms (real route) */
+	startMs?: number;
 	deploys: number;
 	failed: number;
 	rolledBack: number;
