@@ -24,8 +24,8 @@ export function landedRecent(hs: HomeState, cap = 5): { rows: LandedRow[]; more:
 		.map((p): LandedRow => ({
 			key: p.c.key, title: p.c.title, ...serviceOf(p),
 			ref: changeRef({ prNumber: p.c.prNumber ?? null, prHref: p.c.prHref ?? null, commitHref: p.c.commitHref ?? null, ref: p.ref, repo: p.c.repo }),
-			/* identity: no author on the viewer's own change (Your changes rule); a team change names its author */
-			author: p.authored ? null : (p.c.author ?? p.c.who ?? null),
+			/* a mixed list (yours and the team's): every row names its author, the viewer as "you" (ChangeIdentity), never a blank slot */
+			author: p.c.author ?? p.c.who ?? null,
 			href: p.c.changeHref ?? p.c.href, at: Date.parse(sinceOf(p)), age: ago(sinceOf(p))
 		}))
 		.sort((a, b) => b.at - a.at);

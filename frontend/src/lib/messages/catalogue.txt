@@ -612,7 +612,7 @@ lib/components/home/film/h3/journey.ts	code	+…d …h
 lib/components/home/film/h3/journey.ts	code	+…h …m
 lib/components/home/film/h3/journey.ts	code	${new Date(at).toLocaleDateString('en-GB', { ...o, weekday: 'short' })} …
 lib/components/home/film/h3/NextLanded.svelte	text	… Last 24 hours …
-lib/components/home/film/h3/NextLanded.svelte	text	All landed in the last 24h ›
+lib/components/home/film/h3/NextLanded.svelte	text	All landed in the last 24 hours ›
 lib/components/home/film/h3/NextLanded.svelte	label	In prod
 lib/components/home/film/h3/NextLanded.svelte	text	Nothing reached prod in 24 hours
 lib/components/home/film/h3/NowMoving.svelte	text	… · deployed … ago
