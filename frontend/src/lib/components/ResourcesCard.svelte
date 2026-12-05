@@ -12,6 +12,9 @@
 		ExclamationCircleSolid,
 		ClockSolid,
 		CubeSolid,
+		CheckCircleOutline,
+		ExclamationCircleOutline,
+		ClockOutline,
 		ChevronDownOutline,
 		ChevronRightOutline,
 		ArrowUpRightFromSquareOutline
@@ -246,18 +249,12 @@
 	const fluxDisagrees = $derived(notReadyResources.length === 0 && (unreadyKustomizations.length > 0 || unreadyHelm.length > 0));
 	const HeaderIcon = $derived(
 		failedCount > 0
-			? ExclamationCircleSolid
+			? ExclamationCircleOutline
 			: notReadyResources.length > 0 || fluxDisagrees
-				? ClockSolid
-				: CheckCircleSolid
+				? ClockOutline
+				: CheckCircleOutline
 	);
-	const headerIconClass = $derived(
-		failedCount > 0
-			? 'text-fg'
-			: notReadyResources.length > 0 || fluxDisagrees
-				? 'text-fg-muted'
-				: 'text-fg-muted'
-	);
+	// Header glyphs are outline, 16px, one ink (the Card default), like every other card header; the verdict carries the state.
 
 	// getPodStatusColor/getPodStatusLabel moved into DeploymentChildren.svelte
 	// with the rest of the expanded-children rendering they served.
@@ -468,7 +465,7 @@
 {/snippet}
 
 {#if show}
-	<Card icon={HeaderIcon} iconClass={headerIconClass} title="Resources" padded={false}>
+	<Card icon={HeaderIcon} title="Resources" padded={false}>
 		{#snippet rollup()}
 			{#if failedCount > 0}
 				{@const reconcilingCount = notReadyResources.filter((r) => r.status === 'Reconciling').length}

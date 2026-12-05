@@ -1,7 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-	import { ExclamationCircleSolid, InfoCircleSolid, CalendarWeekSolid } from 'flowbite-svelte-icons';
+	import { ExclamationCircleSolid, InfoCircleSolid, CalendarWeekOutline } from 'flowbite-svelte-icons';
 	import { formatAgoCompact, formatTimeAgoCompact } from '$lib/utils';
 	import { now } from '$lib/stores/time';
 	import Card from './Card.svelte';
@@ -64,7 +64,7 @@
 	no `min-h` and measured 45px. Small, single-slot body: the cleanest of
 	the four to migrate outright rather than patch a floor onto.
 -->
-<Card icon={CalendarWeekSolid} title="Recent events" padded={false}>
+<Card icon={CalendarWeekOutline} title="Recent events" padded={false}>
 	<!--
 		⛔ AN EMPTY ROLLUP SLOT WAS A BLANK WHERE ITS THREE SIBLINGS PRINT AN
 		ANSWER. (F11, 2026-09-03) `Health Checks` says `1/1 healthy`,

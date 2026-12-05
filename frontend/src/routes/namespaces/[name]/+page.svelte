@@ -40,7 +40,7 @@
 	} from '$lib/utils';
 	import { getRolloutEnvironmentTheme, getEnvironmentThemeStyle } from '$lib/environment-theme';
 	import { now } from '$lib/stores/time';
-	import { ArrowLeftOutline, LayersSolid, RocketSolid, ChevronRightOutline } from 'flowbite-svelte-icons';
+	import { ArrowLeftOutline, LayersSolid, RocketOutline, ChevronRightOutline } from 'flowbite-svelte-icons';
 	import RestGlyph from '$lib/components/RestGlyph.svelte';
 	import StuckBadge from '$lib/components/StuckBadge.svelte';
 	import Chip from '$lib/components/Chip.svelte';
@@ -196,7 +196,7 @@
 					{/snippet}
 				</PageHeader>
 
-				<Card icon={RocketSolid} title="Rollouts" padded={false} class="min-w-0">
+				<Card icon={RocketOutline} title="Rollouts" padded={false} class="min-w-0">
 					{#snippet rollup()}
 						<span class="flex items-baseline gap-4">
 							<span class="t-ui-sm whitespace-nowrap {verdict.ink}">{verdict.text}</span>
