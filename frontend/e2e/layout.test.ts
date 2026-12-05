@@ -267,31 +267,24 @@ const rollout = (tab: string): Spec => ({
 
 const SPECS: Spec[] = [
 	fixed('home', '/'),
+	fixed('home before', '/?opt=before'),
 	/* exp/home-h3: the three takes with new visual components around the h2b base (Spotlight + queue); default stays h2b */
 	fixed('home h3a', '/?opt=h3a'),
 	fixed('home h3b', '/?opt=h3b'),
 	fixed('home h3c', '/?opt=h3c'),
 	fixed('rollouts', '/rollouts'),
+	fixed('rollouts before', '/rollouts?opt=before'),
 	fixed('apps', '/apps'),
 	/* round 8: ?opt=f3b, the refinement awaiting Luka's OK; its lists are ONE column each (data-layout=list), In progress is a grid of cells */
 	fixed('apps f3b', '/apps?opt=f3b'),
 	/* ?opt=f3c: f3b with the env lanes named once per card (a mark per lane on every row) */
 	fixed('apps f3c', '/apps?opt=f3c'),
 	fixed('environments', '/environments', 'ship-envs-v2'),
-	/* exp/envs-film: the film-bar options and main's baseline stay covered while they live behind ?opt */
-	fixed('environments opt film', '/environments?opt=film'),
-	fixed('environments opt film2', '/environments?opt=film2'),
-	fixed('environments opt film3', '/environments?opt=film3'),
-	/* exp/envs-r8: e1 the stage canvas, e2 the stage gauges (the four stages are a drawing: data-layout=canvas; the list is one column) */
-	fixed('environments opt e1', '/environments?opt=e1'),
-	fixed('environments opt e2', '/environments?opt=e2'),
-	fixed('environments opt why', '/environments?opt=why'),
+	fixed('fleet', '/fleet'),
 	fixed('env page opt why', '/envs/prod?opt=why'),
-	/* KNOWN FAILURE, on purpose: ?opt=main is main's own page (2c18ef275) restored as the baseline with truth fixes only; its tile grid
-	   fails the side-column rule at 1440 on main too, and the brief forbids layout changes to it */
-	{ ...fixed('environments opt main', '/environments?opt=main'), known: "main's own layout (the baseline, kept unchanged)" },
 	fixed('activity', '/activity'),
 	fixed('changes', '/changes'),
+	fixed('changes before', '/changes?opt=before'),
 	/* changes-list-why: ?opt=why, the page built from its why note (Landed stays the marked fluid side column; Team is a digest card) */
 	fixed('changes opt why', '/changes?opt=why'),
 	fixed('dependencies', '/dependencies'),
@@ -299,7 +292,7 @@ const SPECS: Spec[] = [
 	linked('app progress', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '/progress'),
 	/* app-page-film: ?opt=film, the film-grade app page awaiting Luka's OK (shipping-api is the film-app fixture's rich example; the split keeps its marked fluid aside) */
 	fixed('app page opt film', '/apps/shipping-api?opt=film'),
-	linked('env page', '/environments', 'a[href^="/envs/"]', undefined, '', 'ship-envs-v2'),
+	fixed('app page before', '/apps/shipping-api?opt=before'),
 	linked('change page', '/changes', 'a[href^="/changes/"]', /^\/changes\/?$/),
 	/* change-page-why: ?opt=why, Where it runs at full width, Where | Journey as fluid sections (data-layout=sections) from a 1600 body, awaiting Luka's OK. Found by title: rows pinned to PR numbers
 	   (#103 / #28 / #81) opened OTHER changes after the fixture apps were renumbered, which drew the default 3fr | 2fr split (677/452 at 1440) on integration */
@@ -308,6 +301,7 @@ const SPECS: Spec[] = [
 	titled('change page opt why held2', 'payout-api', 'Add a sign-off step for payouts over the daily limit', '?opt=why'),
 	/* change-page-rich: ?opt=better, the default page improved: strip unboxed, History 3fr | side 2fr (data-layout=aside-fluid), awaiting Luka's OK */
 	titled('change page opt better', 'checkout-api', 'Fix tax calculation for EU regions', '?opt=better'),
+	titled('change page before', 'checkout-api', 'Fix tax calculation for EU regions', '?opt=before'),
 	titled('change page opt better multi', 'platform-telemetry', 'Bump the shared platform-telemetry client to v3', '?opt=better'),
 	titled('change page opt better held2', 'payout-api', 'Add a sign-off step for payouts over the daily limit', '?opt=better'),
 	titled('change page opt better rolledback', 'cart-service', 'Fix stale totals after a coupon is removed', '?opt=better'),

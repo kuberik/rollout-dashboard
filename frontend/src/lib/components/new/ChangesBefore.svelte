@@ -59,7 +59,7 @@
 	   merged  = one list for everyone, the viewer's own changes pinned first and marked with the avatar; no Your changes section.
 	   Old ids stay as aliases (team-list/scope -> all, team-rows/apps -> by-app, team-people/people -> all: the people strip was dropped). */
 	const OPT_ALIAS: Record<string, 'all' | 'by-app' | 'merged'> = { all: 'all', 'by-app': 'by-app', merged: 'merged', 'team-list': 'all', scope: 'all', 'team-people': 'all', people: 'all', 'team-rows': 'by-app', apps: 'by-app' };
-	const teamOpt = $derived(OPT_ALIAS[page.url.searchParams.get('opt') ?? ''] ?? null);
+	const teamOpt = $derived(OPT_ALIAS[page.url.searchParams.get('opt') ?? ''] ?? (page.url.searchParams.get('opt') === 'before-base' ? null : 'all'));
 	/* Luka 18:29: every Attention card shows (no "N more to look at" fold); they wrap into further rows of the same grid.
 	   The rollup counts the CARDS it heads, which are changes: "N changes waiting" (Home's "N approvals" counts asks, a different unit) */
 	const attRollup = $derived(((f, a) => [...(f ? [{ text: `${f} failing`, ink: 'danger' as const }] : []), ...(a ? [`${a} ${a === 1 ? 'change' : 'changes'} waiting`] : [])])(P.attention.filter((a) => a.model.state === 'failed').length, P.attention.filter((a) => a.model.state !== 'failed').length));

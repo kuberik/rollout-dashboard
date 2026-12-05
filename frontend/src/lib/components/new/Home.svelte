@@ -19,7 +19,8 @@
 	let { state: hs }: PageProps = $props();
 	const F = $derived(homeFilm(hs));
 	/* exp/home-h3: three takes with new visual components around this base, behind ?opt=h3a|h3b|h3c (default stays h2b) */
-	const opt = $derived(((o) => (o === 'h3a' || o === 'h3b' || o === 'h3c' ? o : null))(page.url.searchParams.get('opt')));
+	/* Luka 2026-12-05: h3c (Landed beside Your changes) is the default; ?opt=before draws the previous Home (h2b) */
+	const opt = $derived(((o) => (o === 'before' ? null : o === 'h3a' || o === 'h3b' ? o : 'h3c'))(page.url.searchParams.get('opt')));
 </script>
 
 <div class="w-full px-4 py-6 max-sm:pt-4 sm:px-6" data-page="home" data-truth-page="home">
@@ -29,7 +30,7 @@
 		{#if F.needs.length}<NeedsSpotlight {F} />{/if}
 		<div class="hx-split" data-layout="aside-fluid" data-layout-reason="your work beside the Fleet: different content, both fluid (Luka kept it 2026-12-03)">
 			<div class="hx-main" data-home-main><YourChanges {F} calmPrefix={!F.needs.length} fill /></div>
-			<aside class="hx-side" aria-label="Fleet" data-home-side><FleetStates {hs} {F} /></aside>
+			<aside class="hx-side" aria-label="Rollouts" data-home-side><FleetStates {hs} {F} /></aside>
 		</div>
 	</div>
 	{/if}

@@ -17,8 +17,10 @@
 	import FleetGate from '$lib/components/new/FleetGate.svelte';
 	const state = $derived(scenarioOf(page.url));
 	const opt = $derived(page.url.searchParams.get('opt'));
-	const before = $derived(opt === 'before');
+	/* Luka 2026-12-05: r6 (search + preview) is the default; ?opt=before is the previous default; ?opt=before0 the older verbatim page */
+	const before = $derived(opt === 'before0');
+	const prev = $derived(opt === 'before');
 </script>
 
 <svelte:head><title>{pageTitle('Rollouts')}</title></svelte:head>
-<FleetGate>{#if before}<RolloutsBefore {state} />{:else if opt === 'r1'}<RolloutsR1 {state} />{:else if opt === 'r2'}<RolloutsR2 {state} />{:else if opt === 'r3'}<RolloutsR3 {state} />{:else if opt === 'r4'}<RolloutsR4 {state} />{:else if opt === 'r5'}<RolloutsR5 {state} />{:else if opt === 'r6'}<RolloutsR6 {state} />{:else}<Rollouts {state} />{/if}</FleetGate>
+<FleetGate>{#if before}<RolloutsBefore {state} />{:else if prev}<Rollouts {state} />{:else if opt === 'r1'}<RolloutsR1 {state} />{:else if opt === 'r2'}<RolloutsR2 {state} />{:else if opt === 'r3'}<RolloutsR3 {state} />{:else if opt === 'r4'}<RolloutsR4 {state} />{:else if opt === 'r5'}<RolloutsR5 {state} />{:else if opt === 'r6'}<RolloutsR6 {state} />{:else}<RolloutsR6 {state} />{/if}</FleetGate>
