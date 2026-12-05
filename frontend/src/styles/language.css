@@ -1373,7 +1373,9 @@ dialog[role='dialog'][aria-modal='true'] {
    its subgrid, so glyph | title + meta | ENV tag | mark | word | time sit at one x down the list (8px between the cells; ChangeRow adds 4
    before the title and the time). lib/components/new/identity/ChangeRow.svelte. */
 /* the first and last tracks are the row's 16px inset (8 + the 8 gap): a subgrid row's own padding would eat into its edge tracks */
-.change-rows { display: grid; grid-template-columns: 8px 20px minmax(0, 1fr) max-content 16px max-content max-content 8px; column-gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* the age track is a fixed 32 minimum (AD landed r2: sized to each list's widest age, "15m" vs "8h", it moved the tag and mark 12px
+   between two lists side by side) */
+.change-rows { display: grid; grid-template-columns: 8px 20px minmax(0, 1fr) max-content 16px max-content minmax(32px, max-content) 8px; column-gap: 8px; margin: 0; padding: 0; list-style: none; }
 
 /* ?marks=film (wavemark lane, AD round 3, coordinator ruling 2026-12-04): OPT-IN film-matched marks for Luka to compare, the default is unchanged.
    The film (film-replica .mk-bad / .mk-dep) draws failed as the danger tint + the danger line + a "!" in danger ink, never the solid disc,

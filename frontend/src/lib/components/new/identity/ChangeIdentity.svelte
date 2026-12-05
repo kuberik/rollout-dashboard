@@ -106,7 +106,8 @@
 		/* ONE meta line on a phone too (FILM-BAR §9; AD landed r1: the author fell to a third line): the service truncates first, then the
 		   author's name; the #PR never (cid-pair) */
 		.cid-l-stack .cid-meta { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; margin-left: -16px; }
-		.cid-l-stack .cid-meta > :global([data-meta-author]) { flex: 0 1 auto; min-width: 0; }
+		/* the person never shrinks (AD landed r2: the avatar was cut 4.5px); only the service gives way */
+		.cid-l-stack .cid-meta > :global([data-meta-author]) { flex: none; }
 		/* no separator dot ever shrinks */
 		.cid-l-stack .cid-meta :global(*)::before { flex: none; }
 		.cid-l-stack .cid-meta :global(.cid-who) { min-width: 0; }
