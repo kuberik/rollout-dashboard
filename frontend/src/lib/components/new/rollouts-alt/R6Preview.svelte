@@ -5,10 +5,10 @@
 	 * R6 PREVIEW (rollouts-alt r6, v2 after Luka 13:21 "preview could be better ... you're copying linear"). Role: ONE rollout at a glance,
 	 * drawn as the film's rollout overview at card scale, not a property list. Built only from the film's own pieces:
 	 *   title row   AppIdentity (identity convention) . env tag + region                                     mark + state word (12/500)
-	 *   facts       THIS rollout only: its state (dot + word, when no statement), its version (mono), its wave ("Wave 2 of 3") - no sibling strip (Luka 22:36)
+	 *   facts       THIS rollout only: its state (dot + word, when no statement), its version (mono), its wave ("Wave 2 of 3", muted on the header line after the region) - no sibling strip (Luka 22:36)
 	 *   statement   when it is not at rest: the banner's grammar at card scale, a 14/600 headline + ONE chips line (the cause), the one
 	 *               action at the right (Roll back / Retry). Held is the film banner's muted amber; failing stays neutral, red only on the mark.
-	 *   change      the change it carries, ChangeIdentity inline (title . #PR . author), the version mono at the right
+	 *   builds      see D2 below: one row shape per build, title on ONE line
 	 *   deploys     the last 3 deploys as the film's 32px place rows (mark . version mono . word . age): constant size at 10 or 1,000
 	 *   footer      Open rollout ›
 	 * Why new: no card shows ONE rollout beside a list. Lineage: "film overview at card scale" (r6 v2), a name not used before in this lane.
@@ -21,15 +21,14 @@
 	import FilmMark from '$lib/components/home/film/FilmMark.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import AppIdentity from '../identity/AppIdentity.svelte';
-	import ChangeIdentity from '../identity/ChangeIdentity.svelte';
-	import { changeRef } from '../identity/identity';
 	import { laneOf } from '../Footprint.svelte';
-	import { apps, rawAt, approvalTarget, type HomeState } from '../data';
+	import { apps, rawAt, approvalTarget, candidateBuilds, type HomeState } from '../data';
 	import { envTheme } from '../rollout-view';
 	import { getDisplayVersion, formatTimeAgoCompact } from '$lib/utils';
 	import { now } from '$lib/stores/time';
 	import type { DirItem } from './dir-model';
-	import { stateWord, causeOf, markOf } from './r6-model';
+	import { stateWord, causeOf, markOf, headOf } from './r6-model';
+	import { waveMark } from '$lib/view-models/wave-mark';
 	import type { Rollout } from '../../../../types';
 
 	let { item, hs }: { item: DirItem; hs: HomeState } = $props();
@@ -63,20 +62,29 @@
 	});
 	/* the change a held / waiting row carries is the build WAITING here, not the one running: it gets its own row (AD r2 B2) */
 	const waits = $derived(item.state === 'held' || item.state === 'waiting');
-	type Build = { key: string; kind: 'waiting' | 'deploy'; mark: Dep['mark'] | 'held' | 'approval'; version: string; change: { title: string; ref: ReturnType<typeof changeRef>; person: string | null } | null; word: string; age: string };
-	const chg = $derived(item.change ? { title: item.change.title, ref: item.change.ref ? changeRef({ ref: item.change.ref }) : null, person: item.change.person } : null);
+	/* D2 ONE build-row shape for every state: [mark] version (mono) . change title (ONE line, ellipsis) . word . age.
+	 *   waiting / held: first row = the version that is WAITING (the gate's first candidate build), a neutral hollow mark (it is not deployed, so never the
+	 *   green "healthy" dot) and no word: the statement card above is the only place the state glyph and word appear.
+	 *   then the last deploys, each keeping its own honest word ("Healthy" for the build that is running, "Deploying", "Checking"); the failing build's
+	 *   mark and word are the statement's, so its row shows the neutral ring and no word. The title shows only where the change is known (the waiting build, the newest deploy). */
+	type Build = { key: string; kind: 'waiting' | 'deploy'; mark: Dep['mark'] | 'wait'; version: string; title: string; word: string; age: string };
+	const WAIT = waveMark([{ state: 'notreached' }]);
+	const chgTitle = $derived(item.change?.title ?? '');
 	const builds = $derived.by((): Build[] => {
 		const out: Build[] = [];
-		if (waits && chg) out.push({ key: 'waiting', kind: 'waiting', mark: item.mark === 'approval' ? 'approval' : 'held', version: '', change: chg, word: '', age: '' });
-		/* M1: the selected place's running build adds no second word while the place is failing / waiting / held (its row word is the one) */
-		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: d.mark, version: d.version, change: !waits && i === 0 && d.version === item.version ? chg : null, word: i === 0 && (waits || item.state === 'failing') ? '' : d.word, age: d.age }));
+		if (waits) {
+			const cb = candidateBuilds({ app: item.name, href: item.href })[0];
+			const version = cb?.build ?? '';
+			if (version || chgTitle) out.push({ key: 'waiting', kind: 'waiting', mark: 'wait', version, title: chgTitle || cb?.title || '', word: '', age: cb?.created ? formatTimeAgoCompact(cb.created, $now) : '' });
+		}
+		deps.forEach((d, i) => out.push({ key: d.key, kind: 'deploy', mark: i === 0 && item.state === 'failing' ? 'wait' : d.mark, version: d.version, title: !waits && i === 0 && d.version === item.version ? chgTitle : '', word: i === 0 && item.state === 'failing' ? '' : d.word, age: d.age }));
 		return out;
 	});
 	const approve = $derived(item.state === 'waiting' && item.src.kind === 'active' && (item.src.row.row as { needsYou?: boolean }).needsYou ? approveAct(approvalTarget(item.src.row.row as never, hs)) : undefined);
 	const tone = $derived(item.state === 'held' || item.state === 'waiting' ? 'held' : item.state === 'failing' ? 'bad' : 'calm');
 	const statement = $derived(item.state !== 'rest' && item.state !== 'progress');
 	/* one fact once: the strip's raised box already says "Failing", so a failing statement leads with its cause; a hold leads with its rule */
-	const head = $derived(item.state === 'failing' && item.detail ? item.detail : word);
+	const head = $derived(headOf(item));
 	const line = $derived(head === word ? causeOf(item) : '');
 
 </script>
@@ -88,15 +96,15 @@
 			<AppIdentity name={item.name} href="/apps/{item.name}" />
 			<Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />
 			{#if item.place}<span class="pl">{item.place}</span>{/if}
+			{#if wave}<span class="wv" data-r6-wave>Wave {wave.n} of {wave.m}</span>{/if}
 		</div>
 		<!-- THIS rollout only (Luka 22:36 "i don't understand why single rollout even shows status of other rollouts"): its state, its
 		     version, its wave. No sibling strip, no count of other places; the app name links to the app for those. -->
 		<!-- one fact once: the build rows below already print this rollout's version and state, so the line carries them only when there are none -->
-		{#if wave || (!builds.length && (item.version || !statement))}
+		{#if !builds.length && (item.version || !statement)}
 			<p class="fx" data-r6-facts>
 				{#if !builds.length && !statement}<span class="fi"><WaveMark mark={markOf(item)} /><span class="fw">{stateWord(item)}</span></span>{/if}
 				{#if !builds.length && item.version}<span class="fi fv">{item.version}</span>{/if}
-				{#if wave}<span class="fi" data-r6-wave>Wave {wave.n} of {wave.m}</span>{/if}
 			</p>
 		{/if}
 		{#if statement}
@@ -121,11 +129,11 @@
 		<ul class="deps" data-r6-builds aria-label="Builds">
 			{#each builds as d (d.key)}
 				<li class="dep" data-build-kind={d.kind}>
-					<span class="mk">{#if d.mark === 'done'}<FilmMark mark="done" />{:else}<StatusMark state={d.mark} />{/if}</span>
-					{#if d.version}<span class="dv">{d.version}</span>{/if}
-					<span class="dc" style="grid-column: {d.version ? 3 : 2} / {d.word ? 4 : d.age ? 5 : -1}">{#if d.change}<ChangeIdentity title={d.change.title} ref={d.change.ref} author={d.change.person} layout="stack" />{/if}</span>
-					{#if d.word}<span class="dw">{d.word}</span>{/if}
-					{#if d.age}<span class="da">{d.age}</span>{/if}
+					<span class="mk">{#if d.mark === 'wait'}<WaveMark mark={WAIT} />{:else if d.mark === 'done'}<FilmMark mark="done" />{:else}<StatusMark state={d.mark} />{/if}</span>
+					<span class="dv">{d.version}</span>
+					<span class="dc">{d.title}</span>
+					<span class="dw">{d.word}</span>
+					<span class="da">{d.age}</span>
 				</li>
 			{/each}
 		</ul>
@@ -141,6 +149,7 @@
 	.pv { display: flex; flex-direction: column; gap: 16px; padding: 16px; min-width: 0; }
 	.ti { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 	.ti :global(.aid-name) { font-weight: 600; }
+	.wv { font-size: 12px; line-height: 20px; color: var(--k-fg-muted); white-space: nowrap; }
 	.pl { font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
 	.mk { display: inline-grid; flex: none; }
 	.op { gap: 4px; }
@@ -153,12 +162,8 @@
 	.sl { margin: 0; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sm .btn { flex: none; gap: 8px; margin-left: auto; }
 	.deps { list-style: none; margin: 0; padding: 4px 16px 8px; border-top: 1px solid var(--k-line-subtle); display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) max-content max-content; column-gap: 12px; }
-	.dc { min-width: 0; overflow: hidden; }
-	.dw { grid-column: 4; }
-	.da { grid-column: 5; }
-	.dc :global(.cid) { min-width: 0; }
-	/* M2: the change title shows whole, wrapping to 2 lines (no ellipsis), the meta line under it */
-	.dc :global(.cid-title) { white-space: normal; overflow: visible; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+	/* N1: the change title is ONE line with an ellipsis */
+	.dc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; color: var(--k-fg-muted); }
 	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 6px 0; }
 	.dv { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); white-space: nowrap; }
 	.dw { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }

@@ -168,12 +168,20 @@ export function stateWord(i: DirItem): string {
 	const w = wordText(i.word).split(' · ')[0]!;
 	return /^Waiting\b/.test(w) ? 'Waiting' : w; /* "Waiting for approval" is the word Waiting, the approval its reason */
 }
-/** B (state): the reason follows the word ONLY for failing or waiting rows */
+/** B (state): the reason follows the word on failing, waiting, held and paused rows: failing = its cause, waiting = "for approval" (the preview's words),
+ *  held = the hold's rule ("Business hours", from "Held by Business hours"), paused = its stage ("Paused at staging" -> "staging"); '' when the model has none */
 export function reasonOf(i: DirItem): string {
 	if (i.state === 'failing') return i.detail;
-	if (i.state !== 'waiting') return '';
 	const w = wordText(i.word).split(' · ')[0]!;
-	return i.detail || (/^Waiting\s+(.+)/.exec(w)?.[1] ?? '');
+	if (i.state === 'held') return /^Held\s+(?:by|until|for)\s+(.+)/i.exec(w)?.[1] ?? '';
+	if (i.state === 'waiting') return i.detail.replace(/^Held\s+(?:by|until|for)\s+/i, '') || (/^Waiting\s+(.+)/.exec(w)?.[1] ?? '');
+	return /^Paused\s+(?:at|in|on|for|by)?\s*(.+)/i.exec(w)?.[1] ?? '';
+}
+/** the preview statement's one short headline: a failing place leads with its cause, a hold with its rule ("Held by Business hours"), the rest with the word */
+export function headOf(i: DirItem): string {
+	if (i.state === 'failing' && i.detail) return i.detail;
+	if (i.state === 'held') { const w = wordText(i.word).split(' · ')[0]!; return /^Held\s+(?:by|until|for)\s+\S/i.test(w) ? w : 'Held'; }
+	return stateWord(i);
 }
 /** the preview's cause line: the rule without the word Held ("Business hours"), never a second state word */
 export const causeOf = (i: DirItem): string => reasonOf(i).replace(/^Held (by|until|for)\s+/i, '');

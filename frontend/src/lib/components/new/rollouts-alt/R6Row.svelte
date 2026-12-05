@@ -5,7 +5,7 @@
 	 * R6 ROW (rollouts-alt r6, Linear's finder row; spec ROW-SPEC-r6). Role: ONE rollout in the compact finder list, 44px, one line, selectable.
 	 *   A name       14/500, ellipsis (its own column: the env tag after it sits at ONE x down the list, Luka 18:20)
 	 *   B env        the env tag, then the region as muted text (ellipsis)
-	 *   C state      one dot (this place) + ONE word; the reason only for failing / waiting
+	 *   C state      one dot (this place) + ONE word; the reason (failing cause, "for approval", the hold's rule) when the model has one
 	 *   E time       age, right
 	 * The columns are a subgrid of the list (RolloutsR6 .rows), so each sits at ONE x down the list. Fixed heights (44 / 56 phone: the list is virtual). Phone (< 640): line one = name . tag .
 	 * region ... age, line two = dot + word (+ reason); 56px.
@@ -26,8 +26,8 @@
 		onselect?.(item.key, e);
 	}
 	const word = $derived(stateWord(item));
-	/* m1: a waiting (approval) row's reason repeats the preview's statement, so only failing keeps one */
-	const reason = $derived(item.state === 'waiting' ? '' : reasonOf(item));
+	/* D1: the reason column carries the reason the preview states (failing: cause; waiting: "for approval"; held: the rule; paused: its stage) */
+	const reason = $derived(reasonOf(item));
 	const mark = $derived(markOf(item));
 </script>
 
