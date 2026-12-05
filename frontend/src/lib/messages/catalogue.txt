@@ -602,7 +602,6 @@ lib/components/home/film/h3/Countdown.svelte	code	in …d …h
 lib/components/home/film/h3/Countdown.svelte	code	in …h …m
 lib/components/home/film/h3/Countdown.svelte	code	in …m …s
 lib/components/home/film/h3/DeliveryPulse.svelte	title	Delivery pulse
-lib/components/home/film/h3/DeliveryPulse.svelte	text	Last … days
 lib/components/home/film/h3/DeliveryPulse.svelte	text	No history yet
 lib/components/home/film/h3/EnvPulse.svelte	text	No history yet
 lib/components/home/film/h3/HomeH3.svelte	aria-label	Delivery pulse
@@ -625,6 +624,7 @@ lib/components/home/film/h3/pulse.ts	code	deploys a day
 lib/components/home/film/h3/pulse.ts	code	from merge to prod
 lib/components/home/film/h3/pulse.ts	code	Median time to prod
 lib/components/home/film/h3/pulse.ts	code	of deploys failed
+lib/components/home/film/h3/pulse.ts	code	since ${new Date(from).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: tz })}
 lib/components/home/film/h3/pulse.ts	code	Time to recover
 lib/components/home/film/h3/up-next.ts	code	Bake ends
 lib/components/home/film/h3/up-next.ts	code	Deploy window
@@ -1416,7 +1416,6 @@ lib/components/new/fleet/FleetMap.svelte	aria-label	… rollouts
 lib/components/new/fleet/FleetMap.svelte	aria-label	Regions of …
 lib/components/new/fleet/FleetMapList.svelte	aria-label	Fleet topology
 lib/components/new/fleet/FleetMapList.svelte	aria-label	Show … clusters
-lib/components/new/fleet/FleetPreview.svelte	text	… · … nodes
 lib/components/new/fleet/FleetPreview.svelte	code	…h ago
 lib/components/new/fleet/FleetPreview.svelte	code	…m ago
 lib/components/new/fleet/FleetPreview.svelte	code	…s ago
