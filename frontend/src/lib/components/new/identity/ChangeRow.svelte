@@ -27,6 +27,7 @@
 		href,
 		ref = null,
 		author = null,
+		viewerAsYou = true,
 		appInMeta = true,
 		tier = null,
 		tierLabel = null,
@@ -35,6 +36,7 @@
 		wordClass = '',
 		age = null,
 		ageTitle = null,
+		appMore,
 		tail,
 		attrs = {},
 		class: className = ''
@@ -46,6 +48,8 @@
 		ref?: ChangeRef | null;
 		/** null in "Your changes" (the viewer) */
 		author?: string | null;
+		/** false in a list that mixes authors (/changes ?opt=all, Luka 2026-12-04 14:31): the viewer is spelled like anyone, as GitHub lists your own PRs */
+		viewerAsYou?: boolean;
 		appInMeta?: boolean;
 		/** the env the state is about; null where the list's group head already names it */
 		tier?: string | null;
@@ -59,6 +63,8 @@
 		wordClass?: string;
 		age?: string | null;
 		ageTitle?: string | null;
+		/** "+N" after the app (a change that ships several services; identity.ts serviceOf) */
+		appMore?: Snippet;
 		tail?: Snippet;
 		attrs?: Record<string, string | number | boolean | undefined>;
 		class?: string;
@@ -67,7 +73,7 @@
 
 <li class="crow tap-zone {className}" data-change-row {...attrs}>
 	<span class="crow-glyph"><AppGlyph name={app} size={20} /></span>
-	<ChangeIdentity {title} {href} tapLink app={appInMeta ? app : null} {ref} {author} {tail} class="crow-id" />
+	<ChangeIdentity {title} {href} tapLink app={appInMeta ? app : null} {appMore} {ref} {author} {viewerAsYou} {tail} class="crow-id" />
 	<span class="crow-tag">{#if tier || tierLabel}<Chip role="env" theme={tier ? envTheme(tier) : undefined} label={tierLabel ?? tier ?? ''} wide />{/if}</span>
 	<span class="crow-mark">{#if mark}{@render mark()}{/if}</span>
 	<span class="crow-word {wordClass || 'text-fg-muted'}">{#if word}{word}{/if}</span>

@@ -588,7 +588,6 @@ lib/components/home/film/h2b/ask-words.ts	code	… recovered
 lib/components/home/film/h2b/ask-words.ts	code	All clear
 lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
 lib/components/home/film/h2b/FleetStates.svelte	text	… apps
-lib/components/home/film/h2b/NeedsSpotlight.svelte	text	+ … more ›
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
 lib/components/home/film/h2b/NeedsSpotlight.svelte	code	Window opens
@@ -604,6 +603,7 @@ lib/components/home/film/h3/Countdown.svelte	code	in …d …h
 lib/components/home/film/h3/Countdown.svelte	code	in …h …m
 lib/components/home/film/h3/Countdown.svelte	code	in …m …s
 lib/components/home/film/h3/DeliveryPulse.svelte	title	Delivery pulse
+lib/components/home/film/h3/DeliveryPulse.svelte	text	Last … days
 lib/components/home/film/h3/DeliveryPulse.svelte	text	No history yet
 lib/components/home/film/h3/EnvPulse.svelte	text	No history yet
 lib/components/home/film/h3/HomeH3.svelte	aria-label	Delivery pulse
@@ -611,21 +611,31 @@ lib/components/home/film/h3/HomeH3.svelte	aria-label	Fleet and what happens next
 lib/components/home/film/h3/journey.ts	code	+…d …h
 lib/components/home/film/h3/journey.ts	code	+…h …m
 lib/components/home/film/h3/journey.ts	code	${new Date(at).toLocaleDateString('en-GB', { ...o, weekday: 'short' })} …
+lib/components/home/film/h3/NextLanded.svelte	text	… Last 24 hours …
+lib/components/home/film/h3/NextLanded.svelte	text	All landed in the last 24h ›
+lib/components/home/film/h3/NextLanded.svelte	label	In prod
+lib/components/home/film/h3/NextLanded.svelte	text	Nothing reached prod in 24 hours
 lib/components/home/film/h3/NowMoving.svelte	text	… · deployed … ago
 lib/components/home/film/h3/NowMoving.svelte	text	Nothing moving
 lib/components/home/film/h3/NowMoving.svelte	title	Now moving
+lib/components/home/film/h3/pulse.ts	code	… …, last … days
 lib/components/home/film/h3/pulse.ts	code	… days
 lib/components/home/film/h3/pulse.ts	code	…-day median
 lib/components/home/film/h3/pulse.ts	code	Change failure rate
+lib/components/home/film/h3/pulse.ts	code	deploys a day
+lib/components/home/film/h3/pulse.ts	code	from merge to prod
 lib/components/home/film/h3/pulse.ts	code	Median time to prod
+lib/components/home/film/h3/pulse.ts	code	of deploys failed
 lib/components/home/film/h3/pulse.ts	code	Time to recover
 lib/components/home/film/h3/up-next.ts	code	Bake ends
 lib/components/home/film/h3/up-next.ts	code	Deploy window
 lib/components/home/film/h3/up-next.ts	code	Next wave
 lib/components/home/film/h3/up-next.ts	code	Window opens
+lib/components/home/film/h3/UpNext.svelte	text	… … … waiting
+lib/components/home/film/h3/UpNext.svelte	text	… Opens … … … …
+lib/components/home/film/h3/UpNext.svelte	text	· opens
 lib/components/home/film/h3/UpNext.svelte	text	+ … more ›
-lib/components/home/film/h3/UpNext.svelte	text	Nothing scheduled
-lib/components/home/film/h3/UpNext.svelte	title	Up next
+lib/components/home/film/h3/UpNext.svelte	text	All deploy windows on Fleet ›
 lib/components/home/film/rollups.ts	code	… in flight
 lib/components/home/film/rollups.ts	code	… to approve
 lib/components/home/film/rollups.ts	code	All clear
@@ -866,28 +876,73 @@ lib/components/new/change-view.ts	code	Waits for
 lib/components/new/change/ChangeDetail.svelte	code	: st.title.replace(/^Failing in /, '').replace(/-/g, '‑')} · …
 lib/components/new/change/ChangeDetail.svelte	text	… … ago
 lib/components/new/change/ChangeDetail.svelte	text	… (merged by … )
-lib/components/new/change/ChangeDetail.svelte	text	… of …
+lib/components/new/change/ChangeDetail.svelte	code	… checking
+lib/components/new/change/ChangeDetail.svelte	code	… deploying
+lib/components/new/change/ChangeDetail.svelte	code	… failing
+lib/components/new/change/ChangeDetail.svelte	code	… held
+lib/components/new/change/ChangeDetail.svelte	code	… of …
+lib/components/new/change/ChangeDetail.svelte	text	… of … … … … held … … … … failing … … … … checking … … … … deploying …
+lib/components/new/change/ChangeDetail.svelte	code	… of … apps
+lib/components/new/change/ChangeDetail.svelte	code	… rules
+lib/components/new/change/ChangeDetail.svelte	text	… to first deploy
+lib/components/new/change/ChangeDetail.svelte	text	… to prod
 lib/components/new/change/ChangeDetail.svelte	code	…${heldAge ?
 lib/components/new/change/ChangeDetail.svelte	text	Builds carrying it
 lib/components/new/change/ChangeDetail.svelte	code	by … · merged by …
 lib/components/new/change/ChangeDetail.svelte	text	CI checks
+lib/components/new/change/ChangeDetail.svelte	text	Failed deploys
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
+lib/components/new/change/ChangeDetail.svelte	code	in … of … apps so far
+lib/components/new/change/ChangeDetail.svelte	code	in … of … so far
 lib/components/new/change/ChangeDetail.svelte	text	merged by …
+lib/components/new/change/ChangeDetail.svelte	text	not deployed yet
+lib/components/new/change/ChangeDetail.svelte	code	not yet
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
 lib/components/new/change/ChangeDetail.svelte	text	Places running it
+lib/components/new/change/ChangeDetail.svelte	text	Prod regions deployed
 lib/components/new/change/ChangeDetail.svelte	code	Roll back
+lib/components/new/change/ChangeDetail.svelte	code	rolled back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back
 lib/components/new/change/ChangeDetail.svelte	code	Rolled back automatically
 lib/components/new/change/ChangeDetail.svelte	code	Waiting for approval
 lib/components/new/change/ChangeDetail.svelte	aria-label	What holds this change and what happened to it
+lib/components/new/change/ChangeDetail.svelte	code	won't reach prod
+lib/components/new/change/ChangeFacts.svelte	text	… … into … … …
+lib/components/new/change/ChangeFacts.svelte	code	… builds carry it
+lib/components/new/change/ChangeFacts.svelte	text	… builds of …
+lib/components/new/change/ChangeFacts.svelte	aria-label	… lines added, … removed
+lib/components/new/change/ChangeFacts.svelte	code	… of … failing
+lib/components/new/change/ChangeFacts.svelte	code	… running
+lib/components/new/change/ChangeFacts.svelte	code	1 build carries it
+lib/components/new/change/ChangeFacts.svelte	code	1 check passing
+lib/components/new/change/ChangeFacts.svelte	code	All … checks passing
+lib/components/new/change/ChangeFacts.svelte	code	Both checks passing
+lib/components/new/change/ChangeFacts.svelte	text	first deploy&nbsp;
+lib/components/new/change/ChangeFacts.svelte	code	No checks reported
+lib/components/new/change/ChangeFacts.svelte	text	not yet
+lib/components/new/change/ChangeFacts.svelte	text	opened it … ago … , merged … later … … by … …
+lib/components/new/change/ChangeHistory.svelte	text	… earlier …
 lib/components/new/change/ChangeHistory.svelte	verdict	… events
 lib/components/new/change/ChangeHistory.svelte	code	CI run
 lib/components/new/change/ChangeHistory.svelte	code	Pull request
 lib/components/new/change/ChangeHistory.svelte	label	Rolled back
 lib/components/new/change/ChangeHistory.svelte	text	Show … more
 lib/components/new/change/ChangeHistory.svelte	text	Show fewer
+lib/components/new/change/ChangeHistory.svelte	code	Wave …
 lib/components/new/change/ChangeJourney.svelte	verdict	… of … steps
-lib/components/new/change/ChangeWhere.svelte	code	16px 32px fit-content(26ch)…… fit-content(200px) minmax(0, 1fr) 16px
+lib/components/new/change/ChangeSide.svelte	text	… … waves
+lib/components/new/change/ChangeSide.svelte	title	…{s.app ? ` · $…` : ''}
+lib/components/new/change/ChangeSide.svelte	text	Builds carrying it
+lib/components/new/change/ChangeSide.svelte	text	Failed deploys
+lib/components/new/change/ChangeSide.svelte	code	First deploy
+lib/components/new/change/ChangeSide.svelte	text	Lead time
+lib/components/new/change/ChangeSide.svelte	text	Prod …
+lib/components/new/change/ChangeSide.svelte	text	Prod regions …
+lib/components/new/change/ChangeStrip.svelte	code	Newer build
+lib/components/new/change/ChangeStrip.svelte	code	Not reached
+lib/components/new/change/ChangeStrip.svelte	code	Rolled back
+lib/components/new/change/ChangeStrip.svelte	code	Show fewer
+lib/components/new/change/ChangeWhere.svelte	code	… ……… fit-content(200px) minmax(0, 1fr) …
 lib/components/new/change/ChangeWhere.svelte	code	40px auto
 lib/components/new/change/ChangeWhere.svelte	text	Show fewer
 lib/components/new/change/ChangeWhere.svelte	title	Where it runs
@@ -934,10 +989,11 @@ lib/components/new/change/detail-model.ts	code	Waiting for approval
 lib/components/new/change/detail-model.ts	code	Wave … …
 lib/components/new/change/detail-model.ts	code	Wave … deployed
 lib/components/new/change/ServiceTrack.svelte	text	… deployed
-lib/components/new/change/ServiceTrack.svelte	aria-label	… in …{p.word ? `: $…` : p.reached ? '' : ': not reached'}{p.countText ? `, $…` : ''}
 lib/components/new/change/ServiceTrack.svelte	title	…: deployed
 lib/components/new/change/where-model.ts	code	… apps
+lib/components/new/change/where-model.ts	code	… more
 lib/components/new/change/where-model.ts	code	… more app…
+lib/components/new/change/where-model.ts	code	… more app… · deployed
 lib/components/new/change/where-model.ts	code	… of …
 lib/components/new/change/where-model.ts	code	… of … place…
 lib/components/new/change/where-model.ts	code	First deploy
@@ -947,14 +1003,28 @@ lib/components/new/change/where-words.ts	code	… … places
 lib/components/new/change/where-words.ts	code	… places
 lib/components/new/change/where-words.ts	code	… prod regions
 lib/components/new/change/where-words.ts	code	and $1
+lib/components/new/changes-attention.ts	code	… … regions
+lib/components/new/changes-attention.ts	code	… failed
+lib/components/new/changes-attention.ts	code	… failing
+lib/components/new/changes-attention.ts	code	… to approve
+lib/components/new/changes-filter.ts	code	Last 24h
 lib/components/new/changes-page.ts	code	… to approve
 lib/components/new/changes-page.ts	code	landed …
+lib/components/new/changes-plumb.ts	code	… at rest
 lib/components/new/changes-plumb.ts	code	… in …
+lib/components/new/changes-plumb.ts	code	… in flight
+lib/components/new/changes-plumb.ts	code	… to approve
 lib/components/new/changes-plumb.ts	code	Checking in …
 lib/components/new/changes-plumb.ts	code	Deploying to …
 lib/components/new/changes-plumb.ts	code	Held before …
 lib/components/new/changes-plumb.ts	code	Needs your approval for …
+lib/components/new/changes-plumb.ts	code	Not deployed yet
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
+lib/components/new/changes-scope.ts	code	… failing
+lib/components/new/changes-scope.ts	code	In prod
+lib/components/new/changes-scope.ts	code	Landed 24h
+lib/components/new/changes-team-rows.ts	code	… landed
+lib/components/new/changes-team-rows.ts	code	not reached
 lib/components/new/changes-why.ts	code	… in flight
 lib/components/new/changes-why.ts	code	… to approve
 lib/components/new/changes-why.ts	code	…${n ?
@@ -962,10 +1032,24 @@ lib/components/new/changes-why.ts	code	deploy window
 lib/components/new/changes-why.ts	code	Not deployed
 lib/components/new/changes-why.ts	code	promotion order
 lib/components/new/changes-why.ts	code	your approval for …
+lib/components/new/Changes.svelte	code	… at rest
+lib/components/new/Changes.svelte	code	… in flight
+lib/components/new/Changes.svelte	text	… more repos
+lib/components/new/Changes.svelte	text	All apps
 lib/components/new/Changes.svelte	text	No changes of yours yet
+lib/components/new/Changes.svelte	text	Show less
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
-lib/components/new/ChangesPlumb.svelte	text	… services
+lib/components/new/ChangesAttention.svelte	text	Roll back
+lib/components/new/ChangesBefore.svelte	code	… … waiting
+lib/components/new/ChangesBefore.svelte	code	… failing
+lib/components/new/ChangesBefore.svelte	text	No changes of yours yet
+lib/components/new/ChangesBefore.svelte	title	Your changes
+lib/components/new/ChangesBefore.svelte	text	Your changes show up here once released, until they reach prod.
+lib/components/new/ChangesPlumb.svelte	text	… at rest
+lib/components/new/ChangesPlumb.svelte	aria-label	… services
+lib/components/new/ChangesPlumb.svelte	code	… today
+lib/components/new/ChangesPlumb.svelte	text	At rest
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
 lib/components/new/ChangesPlumb.svelte	text	No change in flight matches this filter.
@@ -973,6 +1057,30 @@ lib/components/new/ChangesPlumb.svelte	code	Not deployed yet
 lib/components/new/ChangesPlumb.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesPlumb.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumb.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesPlumbBefore.svelte	text	… … at rest
+lib/components/new/ChangesPlumbBefore.svelte	text	… Hide at rest
+lib/components/new/ChangesPlumbBefore.svelte	text	… services
+lib/components/new/ChangesPlumbBefore.svelte	text	Clear filters
+lib/components/new/ChangesPlumbBefore.svelte	title	In flight
+lib/components/new/ChangesPlumbBefore.svelte	text	No change in flight matches this filter.
+lib/components/new/ChangesPlumbBefore.svelte	code	Not deployed yet
+lib/components/new/ChangesPlumbBefore.svelte	text	Nothing has landed … yet.
+lib/components/new/ChangesPlumbBefore.svelte	label	Search and filter changes
+lib/components/new/ChangesPlumbBefore.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesTeamList.svelte	text	… … at rest
+lib/components/new/ChangesTeamList.svelte	text	… … more at …
+lib/components/new/ChangesTeamList.svelte	text	… … more landed
+lib/components/new/ChangesTeamList.svelte	text	… Hide at rest
+lib/components/new/ChangesTeamList.svelte	text	… services
+lib/components/new/ChangesTeamList.svelte	text	… Show less
+lib/components/new/ChangesTeamList.svelte	text	Clear filters
+lib/components/new/ChangesTeamList.svelte	title	In flight
+lib/components/new/ChangesTeamList.svelte	text	No changes match this filter.
+lib/components/new/ChangesTeamList.svelte	label	Search and filter changes
+lib/components/new/ChangesTeamList.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesTeamRows.svelte	text	… more … …
+lib/components/new/ChangesTeamRows.svelte	text	All apps
+lib/components/new/ChangesTeamRows.svelte	text	Show less …
 lib/components/new/ChangesWhy.svelte	text	… at rest
 lib/components/new/ChangesWhy.svelte	code	… at this stop
 lib/components/new/ChangesWhy.svelte	text	… more in flight
@@ -1182,6 +1290,7 @@ lib/components/new/envs-model.ts	code	Waiting for approval
 lib/components/new/envs-model.ts	code	Waiting on
 lib/components/new/envs-model.ts	code	Waiting on a dependency
 lib/components/new/envs-model.ts	code	Waiting on check
+lib/components/new/EnvTagStrip.svelte	code	not reached
 lib/components/new/Facia.svelte	code	… is … build… behind the newest
 lib/components/new/Facia.svelte	code	… of … prod regions
 lib/components/new/Facia.svelte	code	… of … regions
@@ -1385,8 +1494,7 @@ lib/components/new/rollouts-alt/r6-model.ts	code	Needs you
 lib/components/new/rollouts-alt/r6-model.ts	code	not affected
 lib/components/new/rollouts-alt/r6-model.ts	code	on the newest
 lib/components/new/rollouts-alt/R6Preview.svelte	text	Open rollout
-lib/components/new/rollouts-alt/R6Row.svelte	text	… / … on newest
-lib/components/new/rollouts-alt/R6Row.svelte	text	… of … regions on the newest
+lib/components/new/rollouts-alt/R6Preview.svelte	text	Wave … of …
 lib/components/new/rollouts-alt/R6Sheet.svelte	aria-label	Close preview
 lib/components/new/rollouts-alt/R6Sheet.svelte	aria-label	Rollout preview
 lib/components/new/rollouts-alt/RolloutsR1.svelte	text	… changes
@@ -1617,6 +1725,7 @@ lib/components/RecoveryModeWarningModal.svelte	text	to cancel
 lib/components/ReleaseSourceNotice.svelte	text	… … … … . … … … Set
 lib/components/ReleaseSourceNotice.svelte	title	No release source
 lib/components/ReleaseSourceNotice.svelte	text	on the ReleaseSource to read from that ImagePolicy ( … ). … …
+lib/components/RepoCard.svelte	text	… landed
 lib/components/RepoCard.svelte	title	deploys …
 lib/components/ResourcesCard.svelte	title	… — Deployment
 lib/components/ResourcesCard.svelte	text	… … … ready resource …

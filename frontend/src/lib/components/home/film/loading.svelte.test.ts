@@ -17,7 +17,7 @@ it('Your changes: loading prints no count and no "Nothing"/"None", and draws ske
 	expect(container.textContent).toContain('Your changes');
 	expect(container.textContent).not.toMatch(WORDS);
 	expect(container.textContent).not.toMatch(/needs you/i);
-	expect(container.querySelectorAll('[data-yc-loading] li').length).toBe(3);
+	expect(container.querySelectorAll('[data-yc-loading] li').length).toBe(4); // r5: four rows in ChangeRow's final shape
 });
 
 it('Your changes: loaded and empty says so', () => {

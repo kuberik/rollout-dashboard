@@ -31,6 +31,8 @@
 		description = null,
 		tone = 'neutral',
 		level = 2,
+		film = false,
+		titleRole = 'heading',
 		id = undefined,
 		dataTour = undefined,
 		icon = undefined,
@@ -43,6 +45,10 @@
 		description?: string | null;
 		tone?: Tone;
 		level?: 2 | 3;
+		/** the film's no-large-text rule (Luka 2026-12-04): on a page with no visible title the section title takes the 14/600 card-title role, not the 16/600 heading. */
+		film?: boolean;
+		/** 'card': the film's 14/600 card-title role (identity r1 AD ruling: no section heading above the card title on /activity); default 16/600 */
+		titleRole?: 'heading' | 'card';
 		id?: string;
 		dataTour?: string;
 		/** r39 (kit `section()`): a 16px leading icon in place of the dot — the dialect on the page SURFACE (icon · 16/600 title …… rollup). */
@@ -66,7 +72,7 @@
 	{:else}
 		<span class="section-dot {DOT[tone]} {rolled ? 'mt-[13px]' : ''}" aria-hidden="true"></span>
 	{/if}
-	<svelte:element this={level === 3 ? 'h3' : 'h2'} {id} data-tour={dataTour} class="t-heading text-fg {rolled ? 'mt-1 whitespace-nowrap' : ''}">
+	<svelte:element this={level === 3 ? 'h3' : 'h2'} {id} data-tour={dataTour} class="{film || titleRole === 'card' ? 't-card-title' : 't-heading'} text-fg {rolled ? 'mt-1 whitespace-nowrap' : ''}">
 		{title}
 	</svelte:element>
 	{#if count !== null && count !== undefined}
@@ -83,7 +89,9 @@
 					{@const last = i === rollup.length - 1}
 					{@const text = typeof part === 'string' ? part : part.text}
 					{@const ink = typeof part === 'string' ? undefined : part.ink}
-					<span class="whitespace-nowrap {!last && foldsOnPhone(part) ? 'hidden sm:block' : ''} {ink ? `font-medium ${hueInk(ink)}` : ''}">{text}</span>
+					{@const fold = (!last || (film && typeof part !== 'string' && part.fold === true)) && foldsOnPhone(part)}
+					<!-- film: an adverse part keeps its weight but no hue (FILM-BAR §5a, no coloured text); an explicit fold may drop the last part too -->
+					<span class="whitespace-nowrap {fold ? 'hidden sm:block' : ''} {ink ? `font-medium ${film ? 'text-fg' : hueInk(ink)}` : ''}">{text}</span>
 				{/each}
 			</div>
 		</div>

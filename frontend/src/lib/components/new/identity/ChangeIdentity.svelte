@@ -18,7 +18,8 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
-	import { avatarSrc, personName } from '$lib/components/new/data';
+	import { avatarSrc, isViewer, personName } from '$lib/components/new/data';
+	import { pretty } from '$lib/components/home/depot/depot-data';
 	import type { ChangeRef } from './identity';
 	let {
 		title = null,
@@ -27,9 +28,11 @@
 		app = null,
 		ref = null,
 		author = null,
+		viewerAsYou = true,
 		layout = 'stack',
 		strong = false,
 		lead,
+		appMore,
 		tail,
 		class: className = ''
 	}: {
@@ -42,26 +45,36 @@
 		ref?: ChangeRef | null;
 		/** the author's GitHub login; null where the author is the viewer or unknown */
 		author?: string | null;
+		/** false in a list that mixes authors (/changes ?opt=all, Luka 2026-12-04 14:31): the viewer is spelled like anyone, as GitHub lists your own PRs */
+		viewerAsYou?: boolean;
 		layout?: 'stack' | 'inline' | 'meta';
 		/** 14/600 title (a spotlight's one change); rows are 14/500 */
 		strong?: boolean;
 		/** meta items before the app (the change page's AppIdentity) */
 		lead?: Snippet;
+		/** right after the app, inside its item: "+3" for a change that ships more services than the one named (serviceOf) */
+		appMore?: Snippet;
 		/** meta items after the author ("4 services", "no release source") */
 		tail?: Snippet;
 		class?: string;
 	} = $props();
-	const who = $derived(author ? (personName(author) ?? author) : null);
+	/* a person is spelled by name; the viewer is "you" (as History and the change card say it), never a login */
+	/* outside a "you" list the viewer is spelled like anyone, by display name (AD opts r2 #2: "danielreed" beside "Tom Becker") */
+	const who = $derived(author ? (isViewer(author) ? (viewerAsYou ? 'you' : (pretty(author) ?? author)) : (personName(author) ?? author)) : null);
 </script>
 
 {#snippet meta()}
-	<span class="cid-meta" data-change-meta>
+	<span class="cid-mw"><span class="cid-meta" data-change-meta>
 		{#if lead}{@render lead()}{/if}
-		{#if app}<span class="cid-item cid-app" data-meta-app>{app}</span>{/if}
+		<!-- the service and its #PR are one unit (coordinator 2026-12-04, "#32" alone on a phone's third line): they never part, and when room
+		     runs out the service name truncates, never the #PR or the +N -->
+		{#if app || ref}<span class="cid-pair">
+		{#if app}<span class="cid-item cid-app" data-meta-app><span class="cid-app-n">{app}</span>{#if appMore}<span class="cid-more">{@render appMore()}</span>{/if}</span>{/if}
 		{#if ref}<span class="cid-item" data-meta-ref={ref.kind}>{#if ref.href}<a href={ref.href} target="_blank" rel="noopener noreferrer" class="cid-ref" class:cid-sha={ref.kind === 'sha'} title={ref.kind === 'pr' ? `Pull request ${ref.label} on GitHub` : `Commit ${ref.label} on GitHub`}>{ref.label}</a>{:else}<span class="cid-ref" class:cid-sha={ref.kind === 'sha'}>{ref.label}</span>{/if}</span>{/if}
-		{#if who && author}<span class="cid-item" data-meta-author={author}><span class="cid-who"><Avatar name={who} src={avatarSrc(author)} size={16} /><span class="cid-who-n">{who}</span></span></span>{/if}
+		</span>{/if}
+		{#if who && author}<span class="cid-item" data-meta-author={author}><span class="cid-who" title={who}><Avatar name={who} src={avatarSrc(author)} size={16} /><span class="cid-who-n">{who}</span></span></span>{/if}
 		{#if tail}{@render tail()}{/if}
-	</span>
+	</span></span>
 {/snippet}
 
 <span class="cid cid-l-{layout} {className}" data-change-identity>
@@ -78,15 +91,33 @@
 	.cid-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); }
 	.cid-l-inline .cid-title { flex: 0 1 auto; }
 	.cid-strong { font-weight: 600; }
-	.cid-meta { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); white-space: nowrap; }
-	.cid-l-inline .cid-meta { flex: none; }
+	.cid-meta { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; min-width: 0; font-size: 13px; line-height: 18px; color: var(--k-fg-muted); white-space: nowrap; }
+	.cid-l-inline .cid-meta, .cid-l-inline .cid-mw { flex: none; }
 	/* the change page's header meta wraps rather than lose the author */
-	.cid-l-meta .cid-meta { flex-wrap: wrap; row-gap: 4px; overflow: visible; white-space: normal; }
+	.cid-mw { display: flex; min-width: 0; }
+	/* the change page's header meta wraps rather than lose the author; on a phone every meta line wraps rather than clip mid-word.
+	   A wrapped line never starts with "·": every item carries its 16px separator in front, the line is pulled 16px left and the
+	   wrapper clips what lands left of its edge (clip-path, so focus rings above/below still show). */
+	.cid-l-meta .cid-mw { clip-path: inset(-8px -8px -8px 0); }
+	.cid-l-meta .cid-meta { flex-wrap: wrap; row-gap: 4px; overflow: visible; white-space: normal; margin-left: -16px; }
+	.cid-l-meta .cid-meta :global(> *)::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--k-fg-disabled); }
+	@media (max-width: 639.98px) {
+		.cid-l-stack .cid-mw { clip-path: inset(-8px -8px -8px 0); }
+		.cid-l-stack .cid-meta { flex-wrap: wrap; row-gap: 2px; overflow: visible; white-space: normal; margin-left: -16px; }
+		.cid-l-stack .cid-meta :global(> *)::before { content: '·'; display: inline-block; width: 16px; margin: 0; text-align: center; color: var(--k-fg-disabled); }
+	}
 	.cid-meta :global(> *) { flex: none; }
 	/* the one separator, a subtle middle dot between items, drawn by CSS so no call site types "·" */
-	.cid-meta :global(> * + *)::before { content: '·'; margin: 0 6px; color: var(--k-fg-disabled); }
+	.cid-meta :global(> * + *)::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--k-fg-disabled); }
 	.cid-item { display: inline-flex; align-items: center; min-width: 0; }
 	.cid-app { color: var(--k-fg-muted); }
+	/* service + ref: one nowrap unit that may shrink; only the service name gives way (ellipsis) */
+	.cid-meta > .cid-pair { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; }
+	.cid-pair > :global(* + *)::before { content: '·'; display: inline-block; width: 16px; text-align: center; color: var(--k-fg-disabled); }
+	.cid-pair > .cid-app { flex: 0 1 auto; }
+	.cid-pair > :global([data-meta-ref]) { flex: none; }
+	.cid-app-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.cid-more { margin-left: 4px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; }
 	.cid-ref { position: relative; z-index: 1; color: var(--k-fg-muted); font-variant-numeric: tabular-nums; }
 	a.cid-ref:hover { color: var(--k-fg); text-decoration: underline; }
 	.cid-sha { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }

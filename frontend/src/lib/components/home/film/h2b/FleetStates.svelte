@@ -18,7 +18,7 @@
 	import FleetLookRows from './FleetLookRows.svelte';
 	import type { HomeState } from '$lib/components/new/data';
 	import type { HomeFilm } from '../home-film';
-	let { hs, F }: { hs: HomeState; F: HomeFilm } = $props();
+	let { hs, F, bar = true }: { hs: HomeState; F: HomeFilm; /** h3c (film audit 2026-12-04): false = no 4-colour segmented bar (a foreign shape repeating the counts above it) and no mark on Healthy (healthy spends no hue), so the four groups hold one line at 1440 on 200 apps; `/` keeps both until Luka OKs */ bar?: boolean } = $props();
 	const S = $derived(fleetStates(environmentsPipeline(hs)));
 	const look = $derived(lookRows(F.fleet.trouble));
 	/* "4 Failing" over three rows: the rest is one tap away (stress 18 -> "+15 more") */
@@ -33,17 +33,17 @@
 
 <Card icon={GridOutline} title="Fleet" padded={false} class="h-full" bodyClass="flex flex-col">
 	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-fleet-rollup>{S.total} apps</span>{/snippet}
-	<div class="fx" data-fleet-states>
+	<div class="fx" class:fx--bare={!bar} data-fleet-states>
 		<!-- data-layout="canvas": four counts of one summary side by side (a stat row), not one list split into columns -->
 		<ul class="fx-cells m-0 list-none p-0" data-layout="canvas">
 			{#each cells as c (c.k)}
 				<li><a class="fx-c" href={c.href} data-fleet-count={c.k} class:fx-zero={!c.n}>
-					<span class="fx-top">{#if c.k === 'failing'}<StatusMark state="failed" />{:else if c.k === 'held'}<StatusMark state="held" />{:else if c.k === 'moving'}<StatusMark state="deploying" />{:else}<FilmMark mark="done" />{/if}<span class="fx-n tabular-nums">{c.n}</span></span>
+					<span class="fx-top">{#if c.k === 'failing'}<StatusMark state="failed" />{:else if c.k === 'held'}<StatusMark state="held" />{:else if c.k === 'moving'}<StatusMark state="deploying" />{:else if bar}<FilmMark mark="done" />{/if}<span class="fx-n tabular-nums">{c.n}</span></span>
 					<span class="fx-w">{c.word}</span>
 				</a></li>
 			{/each}
 		</ul>
-		{#if S.total}
+		{#if bar && S.total}
 			<span class="fx-bar" role="img" aria-label={cells.map((c) => `${c.n} ${c.word.toLowerCase()}`).join(', ')}>
 				{#each cells.filter((c) => c.n) as c (c.k)}<span style:flex-grow={c.n} style:background={c.color}></span>{/each}
 			</span>
@@ -54,8 +54,15 @@
 
 <style>
 	.fx { display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 20px; }
+	/* h3c (no bar): the count band is one 48 row, the film's row rhythm (AD h3c r4: 72 tall once the bar was cut) */
+	.fx--bare { padding: 6px 16px; }
 	/* groups sized to their content (a count and its word never part), whole groups wrap when they cannot fit; never stretched to quarters */
-	.fx-cells { display: flex; flex-wrap: wrap; gap: 0 24px; }
+	.fx-cells { display: flex; flex-wrap: wrap; gap: 0 12px; }
+	/* a phone card (~326 wide) cannot hold the four groups on one line (demo 347, stress 383): a designed 2x2 at two fixed x instead of a
+	   ragged wrap ("12 Healthy" alone on line 2) */
+	@media (max-width: 639.98px) {
+		.fx-cells { display: grid; grid-template-columns: repeat(2, max-content); gap: 0 24px; }
+	}
 	.fx-c { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 8px; min-height: 44px; padding: 8px; margin: -4px -8px; border-radius: 8px; }
 	.fx-c:hover { background: var(--k-hover); }
 	.fx-c:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }

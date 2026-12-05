@@ -7,19 +7,27 @@
 import { parseQuery, queryParams, matches, type FacetDef, type FilterQuery } from '../filter/filter-model';
 import type { Plumb, PlumbKeep } from './changes-plumb';
 
-export type ChangeEntry = { repo: string; ref: string; title: string };
-export const changeText = (e: ChangeEntry): string[] => [e.title, e.repo, e.ref];
+export type ChangeEntry = { repo: string; ref: string; title: string; /** ct-list (additive): 'me' for the viewer's own change, else the author's display name; absent on lists that carry no authors */ author?: string;
+	/** quick filters (additive): one state word, the env it is at, and for a landed change whether it landed today */ state?: string; env?: string; landed?: string };
+export const changeText = (e: ChangeEntry): string[] => [e.title, e.repo, e.ref, ...(e.author && e.author !== 'me' ? [e.author] : [])];
 export const changeDefs: FacetDef<ChangeEntry>[] = [{ key: 'repo', label: 'Repo', of: (e) => e.repo }];
+/** the one list of everyone's changes (ChangesTeamList): Repo + Author (`author:me` = the viewer's own) */
+export const changeDefsAuthor: FacetDef<ChangeEntry>[] = [...changeDefs, { key: 'author', label: 'Author', of: (e) => e.author ?? '', word: (v) => (v === 'me' ? 'Me' : v) },
+	{ key: 'state', label: 'State', of: (e) => e.state ?? '', values: ['failing', 'waiting', 'held', 'moving', 'queued', 'deployed', 'failed', 'landed'], word: (v) => v[0].toUpperCase() + v.slice(1) },
+	{ key: 'env', label: 'Env', of: (e) => e.env ?? '', values: ['released', 'dev', 'test', 'staging', 'prod'] },
+	{ key: 'landed', label: 'Landed', of: (e) => e.landed ?? '', values: ['today', 'earlier'], word: (v) => (v === 'today' ? 'Last 24h' : 'Earlier'), single: true }];
 
 /** every in-flight change of the (unfiltered) plumb: the rows the option counts are drawn from */
-export const changeEntries = (P: Pick<Plumb, 'stops'>): ChangeEntry[] => P.stops.flatMap((s) => s.rows.map((r) => ({ repo: r.repo, ref: r.ref, title: r.title })));
+export const changeEntries = (P: Pick<Plumb, 'stops'>): ChangeEntry[] => P.stops.flatMap((s) => s.rows.map((r) => ({ repo: r.repo, ref: r.ref, title: r.title, ...((r as { author?: string }).author ? { author: (r as { author?: string }).author } : {}) })));
 
 /** repeated `repo=` / `repo!=` params collapse into one comma list, then the shared parser reads it */
-export function parseChangeFilter(params: URLSearchParams): FilterQuery {
+export function parseChangeFilter(params: URLSearchParams, defs: FacetDef<ChangeEntry>[] = changeDefs): FilterQuery {
 	const p = new URLSearchParams(params);
 	for (const k of ['repo', 'repo!']) { const all = params.getAll(k); if (all.length > 1) p.set(k, all.join(',')); }
-	return parseQuery(p, changeDefs);
+	return parseQuery(p, defs);
 }
-export const changeParams = (params: URLSearchParams, f: FilterQuery): URLSearchParams => queryParams(params, f, changeDefs);
+export const changeParams = (params: URLSearchParams, f: FilterQuery, defs: FacetDef<ChangeEntry>[] = changeDefs): URLSearchParams => queryParams(params, f, defs);
 /** the predicate plumbOf narrows with */
 export const keepChange = (f: FilterQuery): PlumbKeep => (c) => matches(c, f, changeDefs, changeText);
+/** the same, over rows that carry an author (the all-changes list) */
+export const keepChangeAuthor = (f: FilterQuery) => (c: ChangeEntry): boolean => matches(c, f, changeDefsAuthor, changeText);

@@ -54,6 +54,10 @@
 	const connected = $derived(!!ghStatus.data?.connected);
 	const changesQuery = createQuery(() => changesQueryOptions({ days: 30, enabled: connected }));
 	/* ages tick once a minute (the compact age has minute resolution) */
+	/* one empty list, so a rebuild before the changes land keeps the identity the home model's row memo keys on */
+	const NO_CHANGES: never[] = [];
+	/* derived once per answer, so the model's signals memo sees the same array across source rebuilds */
+	const hcRows = $derived(hcQuery.data ? rolloutHealthChecks(hcQuery.data) : null);
 	let clock = $state(new Date());
 	onMount(() => { const t = setInterval(() => (clock = new Date()), 60_000); return () => clearInterval(t); });
 
@@ -80,10 +84,10 @@
 			rolloutDependencies: d.rolloutDependencies ?? null,
 			kustomizations,
 			kruiseRollouts,
-			changes: changesQuery.data?.changes ?? [],
+			changes: changesQuery.data?.changes ?? NO_CHANGES,
 			changesState,
 			schedulesState: schedulesQuery.isPending ? ('loading' as const) : ('ok' as const),
-			healthChecks: hcQuery.data ? rolloutHealthChecks(hcQuery.data) : null,
+			healthChecks: hcRows,
 			schedules: schedulesQuery.data ?? null,
 			github: { configured: ghStatus.data?.configured ?? null, connected, login: ghStatus.data?.login, avatarUrl: ghStatus.data?.avatarUrl },
 			me: connected ? (ghStatus.data?.login ?? '').toLowerCase() : '',

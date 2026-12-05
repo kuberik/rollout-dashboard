@@ -109,7 +109,7 @@
 								<a {href} class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:custom={s.custom} aria-label="{label}, open its change" bind:this={anchors[s.key]} data-build-link>
 									<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
 									<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
-									{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
+									{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 									<ChevronRightOutline class="s-cv h-4 w-4" aria-hidden="true" />
 								</a>
 							{:else}
@@ -117,7 +117,7 @@
 								<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:custom={s.custom} aria-haspopup="dialog" aria-expanded={popKey === s.key} aria-controls="build-pop-{s.key}" aria-label={label} bind:this={anchors[s.key]} onclick={() => (popKey = popKey === s.key ? null : s.key)}>
 									<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
 									<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
-									{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
+									{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 									<ChevronDownOutline class="s-cv h-4 w-4" aria-hidden="true" />
 								</button>
 								<BuildPopover open={popKey === s.key} onclose={() => { if (popKey === s.key) popKey = null; }} anchor={anchors[s.key]} id="build-pop-{s.key}" build={s.build} title={s.title} pr={s.pr} author={s.author} age={s.ageLabel} lag={noReleases ? '' : stopWord(s)} commits={popKey === s.key ? commitsOf(s) : []} prRef={popKey === s.key ? prRefOf(s) : null} deploy={s.deployTo[0] ? { place: s.deployTo[0].place, run: () => onDeploy(s.deployTo[0], s.build) } : null} changeHref={changeHrefs.get(s.key) ?? null} titleOnRow={!!s.title && !settled && (s.places.length > 0 || isNew)} />
@@ -126,12 +126,11 @@
 							<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:ok={settled && !film} class:custom={s.custom} aria-expanded={open} aria-label="{s.build}{noReleases ? '' : `, ${stopWord(s)}`}{s.title ? `, ${s.title}` : ''}" onclick={() => (openStops = flipIn(openStops, s.key))}>
 								<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
 								<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
-								{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
+								{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 								<ChevronDownOutline class="s-cv h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" />
 							</button>
 							{#if open}
 								<div class="disc">
-									{#if s.title}<span class="t-body text-fg">{s.title}</span>{/if}
 									<span class="t-meta inline-flex flex-wrap items-center gap-x-2 text-fg-subtle tabular-nums" data-stop-facts>{s.ageLabel}{#if !noReleases && !s.custom && s.index}{' · '}{stopWord(s).toLowerCase()}{/if}</span>
 									{#if !s.title && !s.author}<span class="t-meta text-fg-subtle">No details recorded for this build</span>{/if}<!-- the #PR and the author are the row's meta line (each fact once) -->
 									{#each s.deployTo.slice(0, 1) as p (p.href)}<button type="button" class="btn btn-secondary btn-xs gap-2 max-sm:min-h-11 max-sm:px-3.5 max-sm:text-sm" aria-label="Deploy {s.build} to {p.place}" onclick={() => onDeploy(p, s.build)}><PlaySolid class="h-3.5 w-3.5" aria-hidden="true" />Deploy</button>{/each}

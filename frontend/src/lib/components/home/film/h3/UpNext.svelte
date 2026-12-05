@@ -21,11 +21,12 @@
 	import { schedulesLoading } from '../loading';
 	import Countdown from './Countdown.svelte';
 	import { collectUpNext, upcoming } from './up-next';
-	let { hs, F, cap = 4, drawn = null }: { hs: HomeState; F: HomeFilm; cap?: number; /** h3a r4: the app Now moving draws; its next wave is on the canvas tiles, so that row is not repeated here */ drawn?: string | null } = $props();
+	let { hs, F, cap = 4, drawn = null, only = null }: { hs: HomeState; F: HomeFilm; cap?: number; /** h3a r4: the app Now moving draws; its next wave is on the canvas tiles, so that row is not repeated here */ drawn?: string | null;
+		/** ?next=windows: deploy windows only ("Deploy windows"), each row the window, its env, what waits behind it and when it opens */ only?: 'window' | null } = $props();
 	/* ONE 1 s tick: a countdown that reaches 0 drops its row, the rollup follows (never "in 0s" or "Now" lingering) */
 	let tick = $state(NOW.getTime());
 	$effect(() => { tick = NOW.getTime(); const id = setInterval(() => { tick = NOW.getTime(); }, 1000); return () => clearInterval(id); });
-	const all = $derived(collectUpNext(hs, F, 1000).rows.filter((r) => !(drawn && r.kind === 'wave' && r.app === drawn)));
+	const all = $derived(collectUpNext(hs, F, 1000, only).rows.filter((r) => !(drawn && r.kind === 'wave' && r.app === drawn)));
 	const live = $derived(upcoming(all, tick));
 	const U = $derived({ rows: live.slice(0, cap), more: Math.max(0, live.length - cap) });
 	/** a deploy window's icon: the one the Gates tab draws for a schedule gate (GateRecord gateMark: calendar), neutral ink */
@@ -36,8 +37,8 @@
 	const total = $derived(U.rows.length + U.more);
 </script>
 
-<Card icon={ClockOutline} title="Up next" padded={false} id="up-next">
-	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if loading}<SkeletonBar width="w-20" height="h-3" inline />{:else}{U.more ? `${total} coming` : ''}{/if}</span>{/snippet}
+<Card icon={ClockOutline} title={only === 'window' ? 'Deploy windows' : 'Up next'} padded={false} id="up-next">
+	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if loading}<SkeletonBar width="w-20" height="h-3" inline />{:else}{U.more ? (only === 'window' ? `${total} windows` : `${total} coming`) : ''}{/if}</span>{/snippet}
 	{#if U.rows.length}
 		<div class="un-box"><ul class="un-list m-0 list-none p-0" data-up-next>
 			{#each U.rows as r (r.key)}
@@ -46,17 +47,17 @@
 					<span class="un-glyph">{#if r.kind !== 'window'}<AppGlyph name={r.app} size={20} />{:else}<WindowMark class="h-5 w-5 text-fg-muted" aria-hidden="true" data-window-icon />{/if}</span>
 					<a href={r.href} class="tap-link un-app" title={r.app}>{r.app}</a>
 					<span class="un-env">{#if r.tier}<Chip role="env" theme={envTheme(r.tier)} label={r.tier} wide />{/if}</span>
-					<span class="un-word">{r.word}</span>
+					<span class="un-word" title={only === 'window' && r.held ? `${r.held} ${r.held === 1 ? 'build' : 'builds'} held behind this window` : undefined}>{#if only === 'window'}{#if r.held}{r.held} waiting<span class="un-opens"> · opens</span>{:else}Opens{/if}{:else}{r.word}{/if}</span>
 					<span class="un-clock"><Countdown at={r.at} dir={r.dir} /></span>
 				</li>
 			{/each}
-			{#if loading && U.rows.length < cap}<li class="un un-ph" aria-hidden="true" data-up-next-loading><span></span><span></span><SkeletonBar width="w-32" height="h-3.5" /></li>{/if}
+			<!-- r5: no extra placeholder row under rows that are already drawn: it only ever shrank the card after first paint -->
 		</ul></div>
-		{#if U.more}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{/if}
+		{#if U.more}{#if only === 'window'}<a href="/fleet" class="un-more t-meta" data-up-next-more>All deploy windows on Fleet ›</a>{:else}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{/if}{/if}
 	{:else if loading}
 		<ul class="m-0 list-none p-0" aria-hidden="true" data-up-next-loading><li class="un-sk"><SkeletonBar width="w-4" height="h-4" /><SkeletonBar width="w-48" height="h-3.5" /></li></ul>
 	{:else}
-		<p class="un-end t-meta" data-up-next-end>Nothing scheduled</p>
+		<p class="un-end t-meta" data-up-next-end>{only === 'window' ? 'No window holds anything' : 'Nothing scheduled'}</p>
 	{/if}
 </Card>
 
@@ -77,19 +78,22 @@
 	.un-ph { pointer-events: none; }
 	.un-ph > :nth-child(1) { grid-column: 2; }
 	.un-ph > :nth-child(3) { grid-column: 4 / 7; }
-	.un-more { display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
+	.un-more { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
 	.un-more:hover { color: var(--k-fg); }
 	.un-end { margin: 0; display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 48px; border-top: 1px solid var(--k-line-subtle); color: var(--k-fg-subtle); }
-	/* a narrow CARD (the side column at 1280/1440, a phone), not a narrow viewport: one 48px line, so the env chip drops (the mark and the word say it).
-	   Wide cards keep every cell. */
+	/* the side column at 1280/1440 (~430-450): gaps close to 8 and the name truncates first, so the env tag keeps its column at every
+	   desktop width (AD h3c r4: the row lost WHERE at the widths people use). */
 	@container (max-width: 519.98px) {
-		.un-list { grid-template-columns: 4px 16px 20px minmax(0, 1fr) auto auto 4px; column-gap: 12px; }
-		.un-env { display: none; }
+		/* edge tracks 8 + the 8 gap keep the 16 card gutter */
+		.un-list { grid-template-columns: 8px 16px 20px minmax(0, 1fr) max-content auto auto 8px; column-gap: 8px; }
 		.un-word { font-size: 12px; }
-		.un-ph > :nth-child(3) { grid-column: 4 / 7; }
 	}
-	/* narrower still the gaps close to 8; the glyph stays (identity, exp/identity: a service is its glyph + name on every surface) */
-	@container (max-width: 359.98px) {
-		.un-list { column-gap: 8px; }
+	/* a phone card: one 48px line, the env chip drops (the mark and the word say it); the glyph stays (identity: glyph + name everywhere) */
+	@container (max-width: 379.98px) {
+		.un-list { grid-template-columns: 8px 16px 20px minmax(0, 1fr) auto auto 8px; }
+		.un-env { display: none; }
+		/* a phone card: "3 waiting" + the countdown say it; the window keeps its name */
+		.un-opens { display: none; }
+		.un-ph > :nth-child(3) { grid-column: 4 / 7; }
 	}
 </style>

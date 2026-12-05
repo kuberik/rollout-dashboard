@@ -20,7 +20,7 @@
 	import FilmMark from '$lib/components/home/film/FilmMark.svelte';
 	import type { WherePill } from './where-model';
 	/** `tiers`: the list's shared tier columns, in order; `col0`: the grid column of the first one (each tier takes col0 + 2k, the 40px join sits between) */
-	let { pills, app, tiers, col0 }: { pills: WherePill[]; app: string; tiers: string[]; col0: number } = $props();
+	let { pills, app, tiers, col0, waves = null }: { pills: WherePill[]; app: string; tiers: string[]; col0: number; /** ?opt=better: waves per tier; a tier NOT reached draws one hollow ring per wave (the default strip's "prod ◌◌◌"), so the strip agrees with the Summary's "0 of 5 · 3 waves" */ waves?: Record<string, number> | null } = $props();
 	const colOf = (tier: string): number => col0 + 2 * Math.max(0, tiers.indexOf(tier));
 	const idxOf = (tier: string): number => tiers.indexOf(tier);
 </script>
@@ -34,10 +34,10 @@
 				<FilmMark mark="done" /><span class="sr-only">{p.name} deployed</span>
 			</svelte:element>
 		{:else}
-		<svelte:element this={p.href ? 'a' : 'span'} href={p.href ?? undefined} class="sv-stop sv-stop--{!p.reached ? 'next' : p.state === 'rest' ? 'rest' : 'stop'}" data-stop={p.tier} data-stop-state={p.state} data-stop-word={p.word ?? ''} aria-label="{app} in {p.name}{p.word ? `: ${p.word}` : p.reached ? '' : ': not reached'}{p.countText ? `, ${p.countText}` : ''}">
+		<svelte:element this={p.href ? 'a' : 'span'} href={p.href ?? undefined} class="sv-stop sv-stop--{!p.reached ? 'next' : p.state === 'rest' ? 'rest' : 'stop'}" data-stop={p.tier} data-stop-state={p.state} data-stop-word={p.word ?? ''} aria-label="{app} in {p.name}{p.word ? `: ${p.word}` : p.reached ? '' : ': not reached'}{p.countText ? `, ${p.countText}` : ''}{!p.reached && (waves?.[p.tier] ?? 0) > 1 ? `, ${waves?.[p.tier]} waves` : ''}">
 			<span class="sv-tier t-ui-sm">{p.name}</span>
 			{#if p.build}<span class="sv-build t-code-sm" data-stop-build>{p.build}</span>{/if}
-			{#each p.marks as m, mi (mi)}<FilmMark mark={m.mark} recovered={m.recovered} />{/each}
+			{#each p.marks as m, mi (mi)}<FilmMark mark={m.mark} recovered={m.recovered} />{/each}{#if !p.reached && p.word !== 'Newer build' && waves?.[p.tier]}<span class="sv-waves" data-stop-waves={waves[p.tier]}>{#each Array(waves[p.tier]) as _, wi (wi)}<FilmMark mark="notreached" />{/each}</span>{/if}
 			{#if p.countText}<span class="sv-n t-ui-sm" data-stop-count>{p.countText}</span>{/if}
 		</svelte:element>
 		{/if}
@@ -68,6 +68,9 @@
 	.sv-stop--next { background: transparent; border-color: var(--k-line-strong); border-style: dashed; padding: 0 12px; }
 	.sv-stop--next .sv-tier { color: var(--k-fg-subtle); }
 	.sv-cell { display: contents; }
+	/* ?opt=better: a tier not reached keeps its dashed pill and draws its waves' hollow rings (the default strip's prod ◌◌◌) */
+	.sv-waves { display: inline-flex; align-items: center; gap: 4px; }
+	.sv-stop--next:has(.sv-waves) { padding-right: 8px; }
 	.sv-tail, .sv-join { display: none; height: 1px; background: var(--k-line); }
 	.sv-line--done { background: var(--k-line-strong); }
 	/* from 640: the shared tier columns of the list (ChangeWhere's grid); this track dissolves into them */

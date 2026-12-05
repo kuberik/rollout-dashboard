@@ -16,7 +16,7 @@ vi.mock('../dependency-graph', async (importOriginal) => {
 const { buildRolloutGraph } = await import('../dependency-graph');
 const { buildChangeRows } = await import('../changes');
 const { buildPrPipeline, prPipelineGraph } = await import('../pr-pipeline');
-const { buildHomeModel } = await import('../home-model');
+const { buildHomeModel, clearHomeModelMemo } = await import('../home-model');
 const spy = vi.mocked(buildRolloutGraph);
 
 describe('change-row graph build count', () => {
@@ -74,9 +74,11 @@ describe('change-row graph build count', () => {
 
 	it('a Home build makes the same number of graph builds whatever the change count', () => {
 		spy.mockClear();
+		clearHomeModelMemo();
 		buildHomeModel(input);
 		const one = spy.mock.calls.length;
 		spy.mockClear();
+		clearHomeModelMemo();
 		buildHomeModel({ ...input, changes: [...input.changes, ...input.changes] });
 		expect(spy.mock.calls.length).toBe(one);
 	});

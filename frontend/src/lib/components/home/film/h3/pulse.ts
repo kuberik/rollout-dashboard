@@ -70,3 +70,16 @@ export function pulseCells(s: DeliveryStats): PulseCell[] {
 	];
 	return cells.map((c) => ({ ...c, aria: `${c.label}, ${c.window}: ${c.value}` }));
 }
+
+/** ?next=pulse (h3c's side slot): three FACTS, each a figure then its words ("204 deploys a day"), never a label:value table (Luka: no tables).
+ *  The window ("last N days") is the card's rollup, said once. */
+export type PulseFact = { key: 'deploys' | 'failure' | 'lead'; value: string; word: string; series: Series; aria: string };
+export function pulseFacts(s: DeliveryStats): PulseFact[] {
+	const n = s.days.length;
+	const facts: Omit<PulseFact, 'aria'>[] = [
+		{ key: 'deploys', value: fmtPerDay(perDay(s)), word: 'deploys a day', series: deploysSeries(s) },
+		{ key: 'failure', value: fmtPercent(failureRate(s)), word: 'of deploys failed', series: failureRateSeries(s) },
+		{ key: 'lead', value: fmtMinutes(median(s.days.map((d) => d.leadMinutes))), word: 'from merge to prod', series: leadSeries(s) }
+	];
+	return facts.map((f) => ({ ...f, aria: `${f.value} ${f.word}, last ${n} days` }));
+}

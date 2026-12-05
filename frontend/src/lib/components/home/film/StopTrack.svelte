@@ -20,14 +20,14 @@
 </script>
 
 <span class="st st--{size}" data-stop-track>
-	{#if track.gateAfter === -1 && track.gateMark}<span class="st-gate st-gate--lead"><FilmMark mark={track.gateMark} label="Waiting before {track.stops[0]?.tier}" /></span>{/if}
+	{#if track.gateAfter === -1 && track.gateMark}<span class="st-gate st-gate--lead"><FilmMark dot mark={track.gateMark} label="Waiting before {track.stops[0]?.tier}" /></span>{/if}
 	{#each track.stops as s, i (s.tier)}
-		{#if i > 0}<span class="st-join" class:st-join--gate={gateAt(i - 1)} class:st-join--done={s.kind !== 'next' || gateAt(i - 1)}>{#if gateAt(i - 1) && track.gateMark}<span class="st-gate"><FilmMark mark={track.gateMark} label="Waiting before {s.tier}" /></span>{/if}</span>{/if}
+		{#if i > 0}<span class="st-join" class:st-join--gate={gateAt(i - 1)} class:st-join--done={s.kind !== 'next' || gateAt(i - 1)}>{#if gateAt(i - 1) && track.gateMark}<span class="st-gate"><FilmMark dot mark={track.gateMark} label="Waiting before {s.tier}" /></span>{/if}</span>{/if}
 		{@const own = s.kind === 'here' || (track.gateAfter === i - 1 && !!track.gateMark)}
 		{@const named = size === 'hero' || own}
 		<span class="st-stop st-stop--{s.kind}" class:st-stop--bare={!named} class:st-stop--wide={named && !own} data-stop={s.tier} data-stop-kind={s.kind} title={named ? undefined : s.tier}>
 			{#if named}<span class="st-tier">{s.tier}</span>{:else}<span class="sr-only">{s.tier}</span>{/if}
-			<span class="st-m" class:st-m--ahead={s.mark === 'notreached'}><FilmMark mark={s.mark} recovered={s.kind === 'here' && recovered} /></span>
+			<span class="st-m" class:st-m--ahead={s.mark === 'notreached'}><FilmMark dot mark={s.mark} recovered={s.kind === 'here' && recovered} /></span>
 			{#if word && (s.kind === 'here' || (track.gateAfter === i - 1 && track.gateMark))}<span class="st-word">{word}</span>{/if}
 		</span>
 	{/each}
@@ -50,9 +50,7 @@
 	/* a phone draws the hero as a row track: one tier word (the place), the passed stops as bare marks (AD r1: no wrapped strip at 390) */
 	.st-m { display: inline-flex; }
 	@media (max-width: 639.98px) {
-		/* the dashed pill already says "not reached": a bare hollow ring after it dangles (390: "staging Waiting  prod ○") */
-		.st--hero .st-stop--next .st-m--ahead { display: none; }
-		.st--hero .st-stop--next:has(.st-m--ahead) { padding: 0 10px; }
+		/* r5: the ahead pill keeps its small dot at every width (the same pill as desktop; the 6px dot no longer dangles) */
 		/* a stop still AHEAD keeps its name (never a nameless ring); only passed stops collapse to bare marks */
 		.st-stop--wide:not(.st-stop--next) { padding: 0; height: 16px; background: transparent; border: 0; }
 		.st--hero .st-stop--wide.st-stop--next { height: 24px; padding: 0 8px; }

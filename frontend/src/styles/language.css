@@ -1327,6 +1327,8 @@ dialog[role='dialog'][aria-modal='true'] {
 
 /* change-stages r3: token-only tail (the component styles live in Stages.svelte / ChangeDetail.svelte) */
 
+/* changes improve r2: every fold on /changes ("N services", "N more for <app>", "N more repos", "Show less") takes the 2px offset focus ring, clear of the text beside it. Unlayered. */
+.fold-ring:focus-visible { outline: 2px solid var(--k-active); outline-offset: 2px; }
 /* Fleet v2 (exp/fleet, round 1): token-only; the component is FleetClusters.svelte */
 .fl-stack { display: flex; flex-direction: column; gap: 16px; width: 100%; }
 .fl-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0 32px; padding: 0 16px; }
@@ -1372,6 +1374,7 @@ dialog[role='dialog'][aria-modal='true'] {
    before the title and the time). lib/components/new/identity/ChangeRow.svelte. */
 /* the first and last tracks are the row's 16px inset (8 + the 8 gap): a subgrid row's own padding would eat into its edge tracks */
 .change-rows { display: grid; grid-template-columns: 8px 20px minmax(0, 1fr) max-content 16px max-content max-content 8px; column-gap: 8px; margin: 0; padding: 0; list-style: none; }
+
 /* ?marks=film (wavemark lane, AD round 3, coordinator ruling 2026-12-04): OPT-IN film-matched marks for Luka to compare, the default is unchanged.
    The film (film-replica .mk-bad / .mk-dep) draws failed as the danger tint + the danger line + a "!" in danger ink, never the solid disc,
    and deploying's disc with the dim active line. MarksFlag.svelte sets html[data-marks="film"]. Unlayered, so it wins over the utilities. */

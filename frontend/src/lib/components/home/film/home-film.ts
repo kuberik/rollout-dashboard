@@ -10,8 +10,8 @@
  * (approval / held) has reached its column and the gate sits on the connector AFTER it (the film's Progress draws the held gate between
  * staging and prod, not on a place). Tiers after are `next`.
  */
-import { changesWhy } from '$lib/components/new/changes-why';
-import { isInFlight } from '$lib/components/new/in-flight';
+import { serviceOf } from '$lib/components/new/identity/identity';
+import { yourChanges } from '$lib/components/new/your-changes';
 import { changesLoading } from './loading';
 import { opensAtForHref } from './window-clock';
 import { homePage, heldCauseOf, type HomePage, type FleetTrouble, type FleetDeploy } from '$lib/components/new/home-page';
@@ -42,7 +42,7 @@ export type NeedRow = {
 	opensAt: number | null;
 	href: string; rollbackHref: string | null; approve: ApprovalTarget | null; failed: boolean; track: Track;
 };
-export type TrackRow = { key: string; ref: string; title: string; repo: string; app: string; href: string; /** identity (exp/identity): the PR number and the PR or commit URL the meta line links */ prNumber: number | null; refHref: string | null; mark: Mark; recovered: boolean; word: string; age: string; track: Track; where: string };
+export type TrackRow = { key: string; ref: string; title: string; repo: string; app: string; /** the other services the change ships (identity serviceOf: "+N") */ more: number; href: string; /** identity (exp/identity): the PR number and the PR or commit URL the meta line links */ prNumber: number | null; refHref: string | null; mark: Mark; recovered: boolean; word: string; age: string; track: Track; where: string };
 export type HomeFilm = { /** Fleet row key -> its build, for the rows whose app is also an ask on a different build (see NeedRow.build) */ fleetBuilds: Record<string, string>; needs: NeedRow[]; tracks: TrackRow[]; fleet: { trouble: FleetTrouble[]; deploys: FleetDeploy[] }; landedToday: HomePage['landedToday']; calm: boolean; /** the viewer's GitHub changes are still loading: draw skeletons, no count, no "Nothing" (loading.ts) */ loading: boolean;
 	counts: { needs: number; failing: number; toApprove: number; tracks: number; elsewhereFailing: number; elsewhereHeld: number; elsewhereMoving: number } };
 
@@ -87,12 +87,11 @@ export function homeFilm(hs: HomeState): HomeFilm {
 	for (const p of [...mineP, ...teamP]) if (p.ride.row && !byRow.has(p.ride.row.key)) byRow.set(p.ride.row.key, p);
 
 	const Roll = rollouts(hs);
-	/* An approval releases the change(s) behind its gate, and /changes lists THOSE changes (Attention). Home names the first of them, in
-	   /changes' own order, so one ask is the same ref, title and person on both pages (stress: "#46 Paul Stevens", not the build's #70). */
-	const askedBy = (key: string): PChange | null => mineP.find((p) => p.state === 'approval-yours' && p.ride.row?.key === key) ?? null;
+	/* An approval releases the change(s) behind its gate, and /changes lists THOSE changes (Attention). Home names the one the ask itself names (r2 D3: Attention's head is the same change), so one ask is the same ref, title and person on both pages (stress: "#46 Paul Stevens", not the build's #70). */
+	const askedBy = (key: string, ref: string | null | undefined): PChange | null => { const riders = [...mineP, ...teamP].filter((p) => p.state !== 'landed' && p.ride.row?.key === key); return riders.find((p) => !ref || p.ref === ref) ?? riders[0] ?? null; };
 	const needs: NeedRow[] = P.asks.map((a) => {
 		const p = byRow.get(a.key);
-		const by = a.failed ? null : askedBy(a.key);
+		const by = a.failed ? null : askedBy(a.key, a.id.ref);
 		/* the app's OWN environments (the rollouts it has), never a tier it lacks: a strip draws only what exists */
 		const own = ordered(Roll.rows.filter((r) => r.app === a.app).map((r) => r.tier));
 		const tiers = own.length ? own : p?.c.tiers?.length ? p.c.tiers : TIERS.slice(0, tierRank(a.row.tier) + 1);
@@ -102,10 +101,10 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			key: a.key, app: a.app, tier: a.row.tier, place: a.model.place, failed: a.failed, recovered,
 			mark: a.failed ? 'failed' : 'approval-yours',
 			word: a.failed ? failedWord(recovered) : approvalWord(true),
-			ref: by ? by.ref : (a.id.ref ?? null), title: by ? by.c.title : (a.id.title ?? null),
+			ref: a.id.ref ?? by?.ref ?? null, title: by ? by.c.title : (a.id.title ?? null),
 			cause: a.failed ? (a.model.fact?.name ?? null) : null,
-			person: by ? (isViewer(by.c.who) ? 'you' : personName(by.c.who)) : a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
-			author: by ? (isViewer(by.c.who) ? null : (by.c.author ?? by.c.who ?? null)) : a.id.you ? null : (a.id.person ?? null), repo: by ? by.c.repo : (p?.c.repo ?? null),
+			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
+			author: a.id.you ? null : (a.id.person ?? null), repo: by ? by.c.repo : (p?.c.repo ?? null),
 			refHref: by ? (by.c.prHref ?? by.c.commitHref ?? null) : p && p.ref === a.id.ref ? (p.c.prHref ?? p.c.commitHref ?? null) : null,
 			failPhrase: a.failed ? (a.row.failure?.line ?? a.row.failure?.phrase ?? a.row.failure?.check ?? null) : null,
 			age: a.model.forAge, /* an approval's clock is the wait clock its "for 1h" is printed from (home-page.ts askOf), so askUrgency can order the longest wait first */
@@ -117,15 +116,16 @@ export function homeFilm(hs: HomeState): HomeFilm {
 
 	const askKeys = new Set(P.asks.map((a) => a.key));
 	/* ONE rule with /changes (new/in-flight.ts, over changes-why's rows): not an ask, not resting at its stop */
-	const flying = new Set(changesWhy(hs).mine.live.filter(isInFlight).map((r) => r.key));
-	const live = mineP.filter((p) => p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)) && flying.has(p.c.key));
+	const flying = yourChanges(hs).inFlight; /* identity r3: the one Your changes model (new/your-changes.ts), shared with /changes */
+	/* identity r3: Your changes = what the viewer wrote (changes-page.ts yourChangesP's rule) */
+	const live = mineP.filter((p) => p.authored && p.state !== 'landed' && !(p.ride.row && askKeys.has(p.ride.row.key)) && flying.has(p.c.key));
 	const tracks: TrackRow[] = live
 		/* what is doing something first (failing, waiting, moving: the product's one severity order), then the newest */
 		.sort((a, b) => beadRank(a.state) - beadRank(b.state) || Date.parse(b.c.mergedAt) - Date.parse(a.c.mergedAt))
 		.map((p) => {
 			const recovered = p.state === 'failed' && !!p.c.failure?.recovered;
 			return {
-				key: p.c.key, ref: p.ref, title: p.c.title, repo: p.c.repo, app: p.c.apps[0] ?? p.c.repo.split('/').pop() ?? p.c.repo, prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null,
+				key: p.c.key, ref: p.ref, title: p.c.title, repo: p.c.repo, ...serviceOf(p), prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null,
 				href: p.c.changeHref ?? p.c.href, mark: markOf(p.state, recovered), recovered, word: wordOf(p, hs, recovered), age: ago(p.c.mergedAt) ?? '',
 				track: trackOf(p.c.tiers ?? [], p.col, p.state), where: p.c.where ?? ''
 			};

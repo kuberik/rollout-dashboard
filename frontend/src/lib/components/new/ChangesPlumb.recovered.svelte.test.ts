@@ -7,13 +7,15 @@ vi.mock('$app/state', () => ({ page: { url: new URL('http://x/changes') } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 const plumb = vi.hoisted(() => ({ value: null as unknown as Plumb }));
 vi.mock('./changes-plumb', async (orig) => ({ ...(await orig<typeof import('./changes-plumb')>()), plumbOf: () => plumb.value }));
+/* identity r3: ChangesPlumb reads the one Your-changes model (yourPlumb), which narrows plumbOf to the fixture's own keys: hand it the plumb as is */
+vi.mock('./your-changes', async (orig) => ({ ...(await orig<typeof import('./your-changes')>()), yourPlumb: () => ({ ...plumb.value, rest: [] }) }));
 
 /** The Changes plumb: a failed change whose checks recovered is the ring on its row; a failed service of a multi-service change is the ring on its own mark; failing now is the solid disc. */
 describe('ChangesPlumb: the failed marks', () => {
 	const svc = (app: string, recovered: boolean) => ({ app, tier: 'prod', state: 'failed' as const, next: null, since: 1, href: `/${app}`, done: false, recovered });
-	const row = (key: string, extra: Partial<PlumbRow>): PlumbRow => ({ key, repo: 'acme/widget', ref: '#1', title: key, href: `/c/${key}`, state: 'failed', col: 'prod', age: '3m', since: 1, worst: null, services: null, ...extra });
+	const row = (key: string, extra: Partial<PlumbRow>): PlumbRow => ({ key, repo: 'acme/widget', ref: '#1', title: key, href: `/c/${key}`, state: 'failed', col: 'prod', age: '3m', since: 1, worst: null, services: null, rest: false, ask: false, ...extra });
 	const draw = (rows: PlumbRow[]) => {
-		plumb.value = { stops: [{ col: 'prod', rows }], total: rows.length, chips: [], landed: [] };
+		plumb.value = { stops: [{ col: 'prod', rows }], total: rows.length, chips: [], landed: [], counts: { inFlight: 1, toApprove: 0, atRest: 0 }, landedToday: 0, rest: [], liveStops: [{ col: 'prod', rows: rows }] };
 		return render(ChangesPlumb, { props: { state: 'incident' } }).container;
 	};
 	const chip = (c: HTMLElement, sel: string) => c.querySelector(`${sel} span.rounded-full.ring-inset`)!.className;
@@ -37,11 +39,12 @@ describe('ChangesPlumb: the failed marks', () => {
 	   the change page lists them. A healthy change is the done dot and "Deployed", never the checking clock. */
 	/* changes-r6 (Luka 2026-12-03 "missing stuff"): the list is back as a fold, closed by default; "N services" is its toggle */
 	it('services: the row counts them and names the worst; the list is a closed fold that the count opens', async () => {
-		const c = draw([row('multi', { services: [svc('indexer', true), svc('worker', false)], worst: 'worker' })]);
+		const c = draw([row('multi', { services: [svc('indexer', true), svc('worker', false)], worst: 'worker', app: 'worker', more: 1 })]);
 		const t = c.querySelector<HTMLButtonElement>('button[data-services-count]')!;
-		expect(t.textContent).toContain('2 services');
+		expect(t.textContent).toContain('+1');
+		expect(t.getAttribute('aria-label')).toBe('2 services');
 		expect(t.getAttribute('aria-expanded')).toBe('false');
-		expect(c.querySelector('[data-key="multi"] [data-worst]')!.textContent).toContain('worker');
+		expect(c.querySelector('[data-key="multi"] [data-meta-app]')!.textContent).toContain('worker');
 		expect(c.querySelector('.plb-svc')).toBeNull();
 		t.click();
 		await new Promise((r) => setTimeout(r, 0));
@@ -60,7 +63,7 @@ describe('ChangesPlumb: the failed marks', () => {
 	});
 	it('a change whose apps have no release source says so on its line', () => {
 		const c = draw([row('nr', { state: 'healthy', col: 'dev', noReleases: 'No release source' })]);
-		expect(c.querySelector('[data-key="nr"] [data-no-releases]')!.textContent).toContain('no release source');
+		expect(c.querySelector('[data-key="nr"] .crow-word')!.textContent).toBe('No release source');
 	});
 	it('healthy: Deployed with the done dot, not a checking clock', () => {
 		const c = draw([row('ok', { state: 'healthy', col: 'dev' })]);

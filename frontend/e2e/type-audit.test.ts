@@ -74,6 +74,16 @@ const linked = (name: string, from: string, sel: string, not?: RegExp, suffix = 
 		return h ? h.replace(/\/$/, '') + suffix : null;
 	}
 });
+/** a change page found by repo + title (PR numbers shift when a fixture app joins the mock feed) */
+const titled = (name: string, repo: string, title: string, query: string, owner?: string): Spec => ({
+	name,
+	owner,
+	url: async (page) => {
+		const r = await page.request.get('/api/github/changes?days=365');
+		const c = ((await r.json()) as { changes: { htmlUrl: string; title?: string }[] }).changes.find((x) => x.htmlUrl.includes(`/exampleco/${repo}/`) && x.title === title);
+		return c ? `/changes/${c.htmlUrl.replace(/^https:\/\//, '').replace('/commit/', '/')}${query}` : null;
+	}
+});
 const rollout = (tab: string): Spec => ({
 	name: `rollout ${tab || 'overview'}`,
 	url: async (page) => {
@@ -111,8 +121,12 @@ const SPECS: Spec[] = [
 	linked('env page', '/environments', 'a[href^="/envs/"]', undefined, '', 'envs lane'),
 	fixed('env page opt why', '/envs/prod?opt=why', 'envs lane'),
 	linked('change page', '/changes', 'a[href^="/changes/"]', /^\/changes\/?$/, '', 'change lane'),
-	fixed('change page opt why', '/changes/github.com/exampleco/checkout-api/pull/103?opt=why', 'change lane'),
-	fixed('change page opt lean', '/changes/github.com/exampleco/checkout-api/pull/103?opt=lean', 'change lane'),
+	titled('change page opt why', 'checkout-api', 'Fix tax calculation for EU regions', '?opt=why', 'change lane'),
+	titled('change page opt lean', 'checkout-api', 'Fix tax calculation for EU regions', '?opt=lean', 'change lane'),
+	titled('change page opt better', 'checkout-api', 'Fix tax calculation for EU regions', '?opt=better', 'change lane'),
+	titled('change page opt better multi', 'platform-telemetry', 'Bump the shared platform-telemetry client to v3', '?opt=better', 'change lane'),
+	titled('change page opt better failed', 'search-indexer', 'Boost in-stock items in results', '?opt=better', 'change lane'),
+	titled('change page opt better rolledback', 'cart-service', 'Fix stale totals after a coupon is removed', '?opt=better', 'change lane'),
 	{
 		name: 'namespace page',
 		url: async (page) => {

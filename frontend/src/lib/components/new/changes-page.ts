@@ -21,6 +21,7 @@ import { rides, waitsOnMe, rideAction, ownTier, TIERS, type Ride } from './chang
 import { dedupeCommitOfPr } from './change-cards';
 import { rideTruth } from './change-truth';
 import { inScope, scoped } from './derivation-scope';
+import { sharedByState } from './shared-derived.svelte';
 import { rowAction, actionHref } from './rollout-view';
 import { attentionModel, type AttentionModel } from '$lib/view-models/attention';
 import { repoCardModel, rollupParts, type RepoCardModel, type RepoChange, type RollupPart } from '$lib/view-models/repo-card';
@@ -29,6 +30,7 @@ import { attentionRollupOf } from './state-words';
 import { failedBannerTitle } from '$lib/view-models/banner';
 import { failingNowOf, bannerMeta, type BannerMeta, type ChangeLine } from './rollouts-page';
 import { servicesOf, spreadOf, type Svc } from './change/service-spread';
+import { asksOf, type AskItem } from './home-page';
 
 const NONTIER = (w: string | null | undefined) => !!w && !/^(production|prod|staging|dev|test)$/.test(w);
 
@@ -47,12 +49,15 @@ export type PChange = {
 	col: string;
 	ref: string;
 	mine: boolean;
+	/** identity r3 (Luka ruling 2026-12-04): the viewer WROTE this change. "Your changes" (Home, /changes) lists only these; `mine` is wider
+	 *  (it also holds a team change that waits on the viewer's approval, which Attention / Needs you carry with its author) */
+	authored: boolean;
 	/** a change that ships as several services: each at its own stage; `col`/`state` above are the headline (least advanced / worst service) and `worst` names that service */
 	services?: Svc[];
 	worst?: string;
 };
 
-export type AttentionItem = { key: string; p: PChange; model: AttentionModel; href: string; openHref: string; rollbackHref: string | null; /** the rollout the failure is on (where Retry lives), not the change page */ retryHref?: string; yours: boolean; id: { name: string; ref: string; person?: string; you: boolean; repo?: string }; card: RepoCardModel };
+export type AttentionItem = { key: string; /** r2 D3: the ask this item belongs to (the rollout row's key, Home's Needs-you key); several changes of one ride fold under one ask */ ask: string; p: PChange; model: AttentionModel; href: string; openHref: string; rollbackHref: string | null; /** the rollout the failure is on (where Retry lives), not the change page */ retryHref?: string; yours: boolean; id: { name: string; ref: string; person?: string; you: boolean; repo?: string }; card: RepoCardModel };
 export type RepoGroup = { repo: string; changes: PChange[]; landed: PChange[]; flying: number; worst: number; href: string };
 export type RestRepo = { key: string; repo: string; href: string; ref: string; title: string; age: string };
 export type Banner = { p: PChange; title: string; check: { name: string; message: string } | null; line: string | null; change: ChangeLine; openHref: string; rollbackHref: string | null; recovered?: boolean; meta: BannerMeta };
@@ -104,14 +109,22 @@ export function cardOf(g: RepoGroup, tiers: readonly string[], o: { team?: boole
 export const tiersOf = (ps: PChange[]) => TIERS.filter((t) => ps.some((p) => p.c.tiers.includes(t)));
 /** section rollup: failing takes ink, everything else is subtle (rail-d), then the scope word */
 function sectionRollup(ps: PChange[], scope: string): Rollup {
-	return [...rollupParts(ps.map((p) => ({ state: p.state, recovered: p.state === 'failed' && !!p.c.failure?.recovered }))).map((x) => (x.ink === 'danger' ? { text: x.text, ink: 'danger' as const } : x.text)), scope];
+	const parts = rollupParts(ps.map((p) => ({ state: p.state, recovered: p.state === 'failed' && !!p.c.failure?.recovered }))).map((x) => (x.ink === 'danger' ? { text: x.text, ink: 'danger' as const } : x.text));
+	/* r2 D6: a count that is not apps names its unit: "31 changes moving" (the app pages say "11 in flight" over APPS). The unit rides the last count once, beside the scope. */
+	const last = parts.length - 1;
+	const withUnit = (t: string) => t.replace(/^(\d+) (?=(failing|failed|waiting|moving)$)/, (_m, n) => `${n} ${n === '1' ? 'change' : 'changes'} `);
+	if (last >= 0) { const x = parts[last]; parts[last] = typeof x === 'string' ? withUnit(x) : { ...x, text: withUnit(x.text) }; }
+	/* the scope count ("11 repos") folds away on a phone so the rollup stays one line beside the title */
+	return [...parts, { text: scope, fold: true }];
 }
 const plural = (n: number, w: string, many = w + 's') => `${n} ${n === 1 ? w : many}`;
 
 /** every live change classified once, as the Changes page and Home both read it: the viewer's (mine) and the team's, with the lead failing change's key */
 export function classifyChanges(hs: HomeState): { mineP: PChange[]; teamP: PChange[]; leadKey: string | null } {
-	return inScope(() => scoped(`classify|${hs}`, () => classifyChangesRaw(hs)));
+	/* inside a $derived / effect every consumer reads ONE shared derived (shared-derived.svelte.ts); anywhere else it is computed here */
+	return classifyShared(hs);
 }
+const classifyShared = sharedByState((hs: HomeState) => inScope(() => scoped(`classify|${hs}`, () => classifyChangesRaw(hs))));
 function classifyChangesRaw(hs: HomeState): { mineP: PChange[]; teamP: PChange[]; leadKey: string | null } {
 	const C = changes(hs, { rolledBackLands: true });
 	const R = rollouts(hs);
@@ -136,12 +149,18 @@ function classifyChangesRaw(hs: HomeState): { mineP: PChange[]; teamP: PChange[]
 	const classify = (items: TChange[], lead: string | null, mine: boolean): PChange[] =>
 		rides(items, R.rows, lead, truth).flatMap((ride) => ride.items.map((c) => {
 			const state = beadState(ride);
-			const p: PChange = { c, ride, state, col: colOf(c, ride, state), ref: refOf(c), mine };
+			const p: PChange = { c, ride, state, col: colOf(c, ride, state), ref: refOf(c), mine, authored: mine && (c.who ? isViewer(c.who) : !c.youApprove) };
 			const services = ride.state === 'landed' ? null : servicesOf(c, hs);
 			if (services) { const sp = spreadOf(services); Object.assign(p, { services, col: sp.col, state: sp.state as BeadState, worst: sp.service }); }
 			return p;
 		}));
 	return { mineP: classify(mineAll, leadKey, true), teamP: classify(teamAll, null, false), leadKey };
+}
+
+/** identity r3 (Luka ruling 2026-12-04): THE "Your changes" membership: the viewer's live classification narrowed to the changes the viewer
+ *  wrote. Home, /changes (plumb + why) and the journey read this, never their own filter; a change someone else wrote is never in it. */
+export function yourChangesP(hs: HomeState): PChange[] {
+	return classifyChanges(hs).mineP.filter((p) => p.authored);
 }
 
 /** Attention order: failing now first, then the approvals, then recovered failures, the OLDEST ask first inside a tier (compared as instants; a change with no clock goes last). */
@@ -165,8 +184,9 @@ export function attentionRollupParts(failing: number, recovered: number, toAppro
 	return attentionRollupOf(failing, recovered, toApprove ? { text: `${toApprove} to approve`, ink: 'held' as const } : null);
 }
 export function changesPage(hs: HomeState): ChangesPage {
-	return inScope(() => changesPageRaw(hs));
+	return pageShared(hs);
 }
+const pageShared = sharedByState((hs: HomeState) => inScope(() => changesPageRaw(hs)));
 function changesPageRaw(hs: HomeState): ChangesPage {
 	const { mineP, teamP, leadKey } = classifyChanges(hs);
 
@@ -185,47 +205,47 @@ function changesPageRaw(hs: HomeState): ChangesPage {
 		? { p: lead, title: failedBannerTitle(lead.ride.app, gateOf(lead.c) || lead.c.at || '', placeOf(lead.c), failingNowOf(lead.ride.row)), check: lead.c.failure?.check ? { name: lead.c.failure.check, message: lead.c.failure.message ?? '' } : null, line: lead.c.failure?.line ?? null, change: changeLine(lead), meta: bannerMeta(lead.ride.row), openHref: lead.ride.href, rollbackHref: rollbackOf(lead), recovered: !!lead.ride.row?.failure?.recovered }
 		: null;
 
-	/* Attention: your changes that need you (failing, or an approval you can give), minus the banner's; failing first, then oldest ask first */
-	const askSince = (p: PChange): string | null => attentionSince(p, () => { const r = rowOf(p); return r ? waitClock(r, hs) : null; });
-	const attP = attentionOrder(mineP.filter((p) => (p.state === 'failed' || p.state === 'approval-yours') && p !== lead), askSince);
-	const attention: AttentionItem[] = attP.map((p) => {
-		const failed = p.state === 'failed';
-		const you = isViewer(p.c.who);
-		const person = personName(p.c.who);
-		const model = attentionModel({
-			state: failed ? 'failed' : 'approval', age: ago(failed ? p.c.failure?.since ?? askSince(p) : askSince(p)), ageAt: failed ? (p.c.failure?.since ?? p.ride.since ?? p.c.since ?? null) : null, tier: failed ? p.c.at ?? '' : gateOf(p.c), place: failed ? placeOf(p.c) : '',
-			check: failed ? { name: p.c.failure?.check ?? null, message: p.c.failure?.message ?? p.c.failure?.line ?? '' } : null,
-			observations: failed ? p.c.failure?.observations ?? null : null,
-			cls: failed ? p.c.failure?.cls : undefined,
-			note: failed ? p.c.failure?.note ?? null : null,
-			recovered: failed ? !!p.c.failure?.recovered : false,
-			recoveredAt: failed ? p.c.failure?.recoveredAt ?? null : null,
-			regions: !failed && gateOf(p.c) === 'prod' ? regionStates(p.ride.app, hs) : null,
-			gateSentence: failed || (p.c.scope ?? '').includes(' of ') ? null : (p.c.scope ?? '').replace(/^Wait(?:s|ing) for your approval · /, '').replace(/^prod-/, '') || null,
-			title: p.c.title
+	/* Attention (r2 D3): built from THE SAME asks Home's Needs you lists (home-page.ts `asksOf`), minus the banner's own. One ask = one rollout row;
+	   the changes that ride that row fold under it ("N more for <app>"), whoever wrote them. An ask no change rides still shows (a stub carries the row). */
+	const asksAll = asksOf(hs);
+	const bannerRow = lead?.ride.row?.key ?? null;
+	const asks = asksAll.filter((a) => a.key !== bannerRow);
+	const ridersOf = (a: AskItem) => [...mineP, ...teamP].filter((p) => p.state !== 'landed' && p.ride.row?.key === a.key);
+	const stubOf = (a: AskItem): PChange => ({
+		c: { key: a.key, repo: a.app, title: a.id.title ?? a.app, apps: [a.app], tiers: [a.row.tier], who: null, mine: false, href: a.href, changeHref: a.href, failure: null } as unknown as TChange,
+		ride: { key: a.key, state: a.failed ? 'failed' : 'approval', app: a.app, href: a.href, items: [], since: a.row.since ?? null, row: a.row, reach: null } as unknown as Ride,
+		state: a.failed ? 'failed' : 'approval-yours', col: a.row.tier, ref: a.id.ref ?? '', mine: false, authored: false
+	});
+	const attention: AttentionItem[] = asks.flatMap((a) => {
+		const riders = ridersOf(a);
+		const head = riders.find((p) => !a.id.ref || p.ref === a.id.ref) ?? riders[0] ?? null;
+		const p = head ?? stubOf(a);
+		const one = (x: PChange): RepoGroup => ({ repo: x.c.repo, changes: [x], landed: [], flying: 1, worst: 0, href: '' });
+		const mk = (x: PChange, model: AttentionModel, id: AttentionItem['id'], key: string): AttentionItem => ({
+			key, ask: a.key, p: x, model, href: x.c.changeHref ?? a.href, openHref: x.c.changeHref ?? a.href, rollbackHref: a.rollbackHref, retryHref: a.href, yours: !a.failed, id,
+			card: cardOf(one(x), TIERS.filter((t) => x.c.tiers.includes(t)))
 		});
-		const one: RepoGroup = { repo: p.c.repo, changes: [p], landed: [], flying: 1, worst: 0, href: '' };
-		return {
-			key: p.c.key, p, model, href: p.c.changeHref ?? p.ride.href, openHref: p.c.changeHref ?? p.ride.href, rollbackHref: failed ? rollbackOf(p) : null, retryHref: p.ride.href, yours: !failed,
-			id: { name: p.ride.app, ref: p.ref, person: you ? undefined : person ?? undefined, you, repo: p.c.repo },
-			card: cardOf(one, TIERS.filter((t) => p.c.tiers.includes(t)))
-		};
+		const first = mk(p, a.model, { name: a.app, ref: a.id.ref ?? p.ref, person: a.id.you ? undefined : a.id.person, you: !!a.id.you, repo: p.c.repo }, head ? head.c.key : a.key);
+		const extra = riders.filter((x) => x !== head).map((x) => mk(x, { ...a.model, title: x.c.title }, { name: a.app, ref: x.ref, person: isViewer(x.c.who) ? undefined : personName(x.c.who) ?? undefined, you: isViewer(x.c.who), repo: x.c.repo }, x.c.key));
+		return [first, ...extra];
 	});
 
-	const mineG = groupByRepo(mineP), teamG = groupByRepo(teamP);
+	const yourP = mineP.filter((p) => p.authored);
+	const mineG = groupByRepo(yourP), teamG = groupByRepo(teamP);
 	const mineFly = mineG.filter((g) => g.flying), restG = mineG.filter((g) => !g.flying);
 	const teamFly = teamG.filter((g) => g.flying);
 	const people = new Set(teamP.filter((p) => p.state !== 'landed').map((p) => p.c.who)).size;
 	const rest: RestRepo[] = restG.map((g) => { const n = g.landed[g.landed.length - 1]; return { key: g.repo, repo: g.repo, href: n.c.changeHref ?? n.c.href, ref: n.ref, title: n.c.title, age: `landed ${ago(n.ride.since ?? n.c.since ?? n.c.mergedAt)}` }; });
-	const failing = attP.filter((p) => p.state === 'failed').length;
-	const recoveredN = attP.filter((p) => p.state === 'failed' && p.c.failure?.recovered).length;
-	const toApprove = attP.length - failing;
+	/* the counts are the asks' (Home's rollup is the same numbers): one per ask row, never one per change */
+	const failing = asks.filter((a) => a.failed).length;
+	const recoveredN = asks.filter((a) => a.failed && !!a.row.failure?.recovered).length;
+	const toApprove = asks.length - failing;
 
 	return {
 		banner, attention,
 		attentionRollup: attentionRollupParts(failing, recoveredN, toApprove),
 		mine: mineFly.map((g) => ({ repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed])) })),
-		mineRollup: sectionRollup(mineP, plural(mineG.length, 'repo')),
+		mineRollup: sectionRollup(yourP, plural(mineG.length, 'repo')),
 		rest,
 		team: teamFly.map((g) => ({ repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed]), { team: true }) })),
 		teamRollup: sectionRollup(teamP, plural(people, 'person', 'people')),

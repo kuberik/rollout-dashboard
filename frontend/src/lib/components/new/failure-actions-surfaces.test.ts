@@ -49,8 +49,10 @@ describe('every surface routes its failure actions through the one order', () =>
 		expect(s).not.toMatch(/btn-primary" data-action="retry"/);
 	});
 	it('every AttentionCard caller hands it the rollout Retry goes to', () => {
-		/* /rollouts has no AttentionCard since the ship lane (2026-11-30); its failing rows' Retry is pinned in rollouts-list.test.ts */
-		for (const f of ['components/new/Changes.svelte']) expect(src(f), f).toMatch(/retryHref=\{a\.(href|retryHref)\}/);
+		/* /rollouts has no AttentionCard since the ship lane (2026-11-30); its failing rows' Retry is pinned in rollouts-list.test.ts.
+		   /changes (changes-improve 2026-12-04) draws Attention as rows (ChangesAttention): a recovered failure leads with Retry to the rollout. */
+		for (const f of ['components/new/ChangesBefore.svelte']) expect(src(f), f).toMatch(/retryHref=\{a\.(href|retryHref)\}/);
+		expect(src('components/new/ChangesAttention.svelte')).toMatch(/a\.model\.recovered && a\.retryHref[\s\S]*href=\{a\.retryHref\}[^>]*data-action="retry"/);
 	});
 	it('the History and Gates tab header prints Roll back, then Retry, as the Overview banner does', () => {
 		const s = src('components/RolloutTabHeader.svelte');

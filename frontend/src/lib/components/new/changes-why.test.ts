@@ -3,6 +3,9 @@ import { changesWhy, wordOf, whyRollup, checkShort, heldCause, alsoOf, TEAM_STOP
 import { homeFilm } from '$lib/components/home/film/home-film';
 import { plumbOf, STOPS } from './changes-plumb';
 import { classifyChanges } from './changes-page';
+import { asksOf } from './home-page';
+import { isViewer } from './data';
+const othersAsk = (hs: 'incident' | 'calm') => { const k = new Set(asksOf(hs).map((a) => a.key)); return (p: { c: { who?: string | null }; ride: { row: { key: string } | null } }) => !isViewer(p.c.who) && !!p.ride.row && k.has(p.ride.row.key); };
 import { STATE_WORD } from '$lib/view-models/app-state-word';
 
 /* '' = a change resting at its stop: the done dot and the stop tag say it */
@@ -13,7 +16,9 @@ for (const hs of ['incident', 'calm'] as const) {
 		const W = changesWhy(hs);
 		const P = plumbOf(hs);
 		expect(W.mine.stops.map((s) => s.col)).toEqual([...STOPS]);
-		const own = <T extends { person: string | null }>(rows: T[]) => rows.filter((r) => !r.person);
+		/* r2 D8: the line leaves out an ask another person's change carries (Attention has it); the ?opt=why page still lists it */
+		const gone = new Set(classifyChanges(hs).mineP.filter((p) => othersAsk(hs)(p)).map((p) => p.c.key));
+		const own = <T extends { person: string | null; key: string }>(rows: T[]) => rows.filter((r) => !r.person && !gone.has(r.key));
 		expect(own(W.mine.stops.flatMap((s) => s.rows)).length).toBe(P.total);
 		for (const s of P.stops) expect(own(W.mine.stops.find((x) => x.col === s.col)!.rows).map((r) => r.key).sort()).toEqual(s.rows.map((r) => r.key).sort());
 		/* the same landings as the default page, newest first (r5: each with its own clock) */
@@ -29,7 +34,9 @@ for (const hs of ['incident', 'calm'] as const) {
 	});
 	it(`${hs}: the team digest counts every team change once, and lists at most the cap`, () => {
 		const W = changesWhy(hs);
-		const flying = classifyChanges(hs).teamP.filter((p) => p.state !== 'landed');
+		const C = classifyChanges(hs);
+		/* identity r3: a change the viewer did not write is a team row, even when it waits on the viewer */
+		const flying = [...C.teamP, ...C.mineP.filter((p) => !p.authored)].filter((p) => p.state !== 'landed');
 		const moved = W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person).length;
 		expect(W.team.all.length + moved).toBe(flying.length);
 		/* r5 (AD r4 D5): "in flight" and "at rest" never overlap; with the asks they are every team change */
@@ -66,11 +73,10 @@ it('a failing row names its check without the repo prefix the row already prints
 	expect(checkShort('HighErrorRate', 'checkout-api')).toBe('HighErrorRate');
 	expect(checkShort(null, 'x')).toBe(null);
 });
-it('a team change Home asks YOU to approve sits in Your changes, worded Waiting · your approval', () => {
+it('identity r3: a change someone else wrote that waits on YOU is a team row (Needs you / Attention carry it), never in Your changes', () => {
 	for (const hs of ['incident', 'calm'] as const) {
 		const W = changesWhy(hs);
-		expect(W.team.stopped.some((r) => r.state === 'approval-yours')).toBe(false);
-		for (const r of W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person)) expect(r.cause).toMatch(/^your approval/);
+		expect(W.mine.stops.flatMap((s) => s.rows).filter((r) => r.person)).toEqual([]);
 	}
 });
 it('a hold names its cause as "by X", several rules as the first +N', () => {
@@ -91,7 +97,8 @@ it('r5: Home\'s tracks are /changes\' in flight plus at rest; the asks are count
 		const H = homeFilm(hs);
 		expect(W.mine.counts.flying + W.mine.counts.rest).toBe(H.tracks.length);
 		expect(W.mine.counts.rest).toBe(W.mine.rest.length);
-		expect(W.mine.counts.toApprove).toBe(H.counts.toApprove);
+		/* the asks Home counts are other people's changes too (identity r3): Your changes counts only its own */
+		expect(W.mine.counts.toApprove).toBeLessThanOrEqual(H.counts.toApprove);
 	}
 });
 it('r4: the stop line counts every listed change once: the live rows plus the resting fold', () => {
@@ -123,3 +130,4 @@ it('r6 (AD r5 D2/D3): the stop line counts what the rollup counts, and a change 
 		}
 	}
 });
+

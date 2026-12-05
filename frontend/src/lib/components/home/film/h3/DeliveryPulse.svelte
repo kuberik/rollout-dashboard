@@ -12,19 +12,40 @@
 	import Card from '$lib/components/Card.svelte';
 	import { ChartOutline } from 'flowbite-svelte-icons';
 	import MiniBars from './MiniBars.svelte';
-	import { pulseCells } from './pulse';
+	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
+	import { pulseCells, pulseFacts } from './pulse';
 	import type { DeliveryStats } from '$lib/api/delivery-stats';
 	import { fetchDeliveryStats } from '$lib/api/delivery-stats';
 
-	let { stats = undefined }: { stats?: DeliveryStats | null } = $props();
+	/* `days` + `line` (?next=pulse on h3c, Luka 18:27): the last 7 days as three facts, one 44 line each (7-day spark, figure, words), the
+	   window said once in the rollup. The deploys fact is the 7-day AVERAGE a day (the Deploys card beside it says today and draws 14 days). */
+	let { stats = undefined, days = 14, line = false }: { stats?: DeliveryStats | null; days?: number; line?: boolean } = $props();
 	let loaded = $state<DeliveryStats | null | undefined>(undefined);
-	onMount(async () => { if (stats === undefined) loaded = await fetchDeliveryStats(14); });
+	onMount(async () => { if (stats === undefined) loaded = await fetchDeliveryStats(days); });
 	const S = $derived(stats !== undefined ? stats : loaded);
 	const cells = $derived(S ? pulseCells(S) : []);
+	const facts = $derived(S ? pulseFacts(S) : []);
 	const KEYS = ['failure', 'lead', 'recover'] as const;
 </script>
 
 <Card icon={ChartOutline} title="Delivery pulse" padded={false} id="delivery-pulse">
+	{#snippet rollup()}{#if line}<span class="t-meta tabular-nums text-fg-subtle">Last {days} days</span>{/if}{/snippet}
+	{#if line}
+		<!-- one fact per 44 line: a 7-day spark, the figure (14/600) and its words (13 muted), left-aligned like the Fleet's counts: no label column -->
+		<ul class="dl m-0 list-none p-0" data-delivery-pulse data-pulse-line data-state={S === undefined ? 'loading' : S ? 'ready' : 'empty'}>
+			{#if S}
+				{#each facts as f (f.key)}
+					<li class="dl-row" data-pulse-fact={f.key} title={f.aria}>
+						<span class="dl-bars"><MiniBars values={f.series.values} height={16} label={f.aria} /></span>
+						<span class="dl-n tabular-nums">{f.value}</span><span class="dl-w">{f.word}</span>
+					</li>
+				{/each}
+			{:else}
+				{#each [0, 1, 2] as i (i)}<li class="dl-row" aria-hidden="true"><span class="dl-bars"></span><SkeletonBar width="w-40" height="h-3" /></li>{/each}
+			{/if}
+		</ul>
+		{#if S === null}<p class="dp-empty t-ui-sm text-fg-muted" data-pulse-empty>No history yet</p>{/if}
+	{:else}
 	<div class="dp" data-delivery-pulse data-state={S === undefined ? 'loading' : S ? 'ready' : 'empty'}>
 		{#if S}
 			{#each cells as c (c.key)}
@@ -49,9 +70,17 @@
 			{#if S === null}<p class="dp-empty t-ui-sm text-fg-muted" data-pulse-empty>No history yet</p>{/if}
 		{/if}
 	</div>
+	{/if}
 </Card>
 
 <style>
+	.dl { position: relative; }
+	.dl-row { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-top: 1px solid var(--k-line-subtle); white-space: nowrap; }
+	.dl-row:first-child { border-top: 0; }
+	.dl-bars { flex: none; display: flex; align-items: center; width: 40px; height: 16px; margin-right: 4px; }
+	.dl-bars > :global(*) { flex: 1 1 auto; min-width: 0; }
+	.dl-n { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--k-fg); }
+	.dl-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
 	.dp { container-type: inline-size; position: relative; display: flex; flex-direction: column; padding: 4px 16px; }
 	.dp-cell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 16px; min-width: 0; padding: 6px 0; }
 	.dp-cell + .dp-cell { border-top: 1px solid var(--k-line-subtle); }
