@@ -116,7 +116,7 @@ export const PRESETS: readonly Preset[] = [
 	{ id: 'failing', label: 'Failing', key: 'state', value: 'failing' },
 	{ id: 'waiting', label: 'Waiting', key: 'state', value: 'waiting' },
 	{ id: 'prod', label: 'In prod', key: 'env', value: 'prod' },
-	{ id: 'today', label: 'Landed today', key: 'landed', value: 'today' }
+	{ id: 'today', label: 'Landed 24h', key: 'landed', value: 'today' }
 ];
 type Q = { q: string; clauses: { key: string; op: 'is' | 'not'; values: string[] }[] };
 export const presetActive = (f: Q, p: Preset): boolean => f.clauses.some((c) => c.key === p.key && c.op === 'is' && c.values.includes(p.value));
@@ -127,7 +127,7 @@ export function togglePreset<T extends Q>(f: T, p: Preset): T {
 	if (presetActive(f, p)) { const values = cur!.values.filter((v) => v !== p.value); return { ...f, clauses: values.length ? [...rest, { ...cur!, values }] : rest }; }
 	return { ...f, clauses: [...rest, { key: p.key, op: 'is', values: [p.value] }] };
 }
-/** each preset's count over the unfiltered list (in-flight rows, and Landed for "Landed today") */
+/** each preset's count over the unfiltered list (in-flight rows, and Landed for "Landed 24h") */
 export function presetCounts(entries: readonly ChangeEntry[]): Record<string, number> {
 	const out: Record<string, number> = {};
 	for (const p of PRESETS) out[p.id] = entries.filter((e) => (e as Record<string, unknown>)[p.key] === p.value).length;

@@ -4,7 +4,7 @@
 	/**
 	 * LANDED (?next=landed). Role: "what shipped in the last day?", the satisfying end of the loop Your changes starts. ONE list of identity
 	 * ChangeRows (glyph | title over app · #PR · author | done mark | age), the change-rows grid every change list uses; no env tag (every row
-	 * reached prod, the card title says so). At most 5 rows, then a plain link to /changes (Landed today); never a count fold. Model: landed.ts.
+	 * reached prod, the card title says so). At most 5 rows, then a plain link to /changes (Landed 24h); never a count fold. Model: landed.ts.
 	 */
 	import { CheckOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
@@ -32,7 +32,7 @@
 				</ChangeRow>
 			{/each}
 		</ul>
-		<!-- no "+N more" count fold (Luka): a plain link to the full list, /changes with its "Landed today" quick filter on -->
+		<!-- no "+N more" count fold (Luka): a plain link to the full list, /changes with its "Landed 24h" quick filter on -->
 		{#if L.more}<a href="/changes?opt=all&landed=today" class="ld-more t-meta" data-landed-more>All landed in the last 24h ›</a>{/if}
 	{:else}
 		<p class="ld-end t-meta" data-landed-end><FilmMark mark="notreached" /><span>Nothing reached prod in 24 hours</span></p>

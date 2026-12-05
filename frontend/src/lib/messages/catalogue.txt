@@ -1007,6 +1007,7 @@ lib/components/new/changes-attention.ts	code	… … regions
 lib/components/new/changes-attention.ts	code	… failed
 lib/components/new/changes-attention.ts	code	… failing
 lib/components/new/changes-attention.ts	code	… to approve
+lib/components/new/changes-filter.ts	code	Last 24h
 lib/components/new/changes-page.ts	code	… to approve
 lib/components/new/changes-page.ts	code	landed …
 lib/components/new/changes-plumb.ts	code	… at rest
@@ -1021,7 +1022,7 @@ lib/components/new/changes-plumb.ts	code	Not deployed yet
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
 lib/components/new/changes-scope.ts	code	… failing
 lib/components/new/changes-scope.ts	code	In prod
-lib/components/new/changes-scope.ts	code	Landed today
+lib/components/new/changes-scope.ts	code	Landed 24h
 lib/components/new/changes-team-rows.ts	code	… landed
 lib/components/new/changes-team-rows.ts	code	not reached
 lib/components/new/changes-why.ts	code	… in flight

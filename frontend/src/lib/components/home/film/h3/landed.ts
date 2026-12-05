@@ -5,7 +5,8 @@
  * clock), over the last 24 hours rather than the calendar day, so the card is not empty every morning. Same size at 10 or 1,000 deploys: capped rows plus "+N".
  */
 import { classifyChanges, type PChange } from '$lib/components/new/changes-page';
-import { NOW, ago, type HomeState } from '$lib/components/new/data';
+import { allChanges } from '$lib/components/new/changes-scope';
+import { ago, type HomeState } from '$lib/components/new/data';
 import { serviceOf, changeRef, type ChangeRef } from '$lib/components/new/identity/identity';
 
 export type LandedRow = { key: string; title: string; app: string; more: number; ref: ChangeRef | null; author: string | null; href: string; at: number; age: string };
@@ -14,10 +15,11 @@ const sinceOf = (p: PChange): string => p.ride.since ?? p.c.since ?? '';
 
 export function landedRecent(hs: HomeState, cap = 5): { rows: LandedRow[]; more: number; total: number } {
 	const { mineP, teamP } = classifyChanges(hs);
-	const from = NOW.getTime() - 24 * 3600_000;
+	/* membership = /changes' "Landed 24h" list, so the card and the list it links to always count the same changes */
+	const landedKeys = new Set(allChanges(hs).landed.map((l) => l.key));
 	const seen = new Set<string>();
 	const all = [...mineP, ...teamP]
-		.filter((p) => p.state === 'landed' && Date.parse(sinceOf(p)) >= from)
+		.filter((p) => p.state === 'landed' && landedKeys.has(p.c.key))
 		.filter((p) => (seen.has(p.c.key) ? false : (seen.add(p.c.key), true)))
 		.map((p): LandedRow => ({
 			key: p.c.key, title: p.c.title, ...serviceOf(p),
