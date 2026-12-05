@@ -84,7 +84,7 @@ it('words match the literal spec cases on a synthetic item', () => {
 it('sel beyond the cap raises the limit to include it', () => {
 	const B = r6Base('incident', now);
 	if (B.all.length <= CAP + 3) return; // fixture too small to need a cap
-	const far = B.all[CAP + 1]!;
+	const far = r6Filter(B, EMPTY_QUERY, 10000).rows[CAP + 1]!; // a row past the cap in the list's own order
 	const R = r6Filter(B, EMPTY_QUERY, CAP, far.key);
 	expect(R.rows.some((r) => r.key === far.key)).toBe(true);
 	expect(r6Filter(B, EMPTY_QUERY, CAP, null).rows.some((r) => r.key === far.key)).toBe(false);
@@ -150,8 +150,8 @@ it('?cluster= round-trips and the bar always has the cluster facet', () => {
 });
 
 import { GROUPS, groupOf, sortOf, withSort, coreOf } from './r6-model';
-import { byRecent } from './dir-model';
-it('default order: groups in order, inside a group the most recent first, ties by name', () => {
+import { byRecent, byName, byTier } from './dir-model';
+it('default order: groups in order, inside a group by name, then dev -> test -> staging -> prod, then region', () => {
 	for (const hs of ['incident', 'calm'] as const) {
 		const B = r6Base(hs, now);
 		const P = r6Filter(B, EMPTY_QUERY, 10000);
@@ -159,7 +159,7 @@ it('default order: groups in order, inside a group the most recent first, ties b
 		const order = GROUPS.map((g) => g.id);
 		const gs = P.rows.map((r) => groupOf(r, B.asks));
 		expect(gs.map((g) => order.indexOf(g))).toEqual([...gs.map((g) => order.indexOf(g))].sort((a, b) => a - b));
-		for (let i = 1; i < P.rows.length; i++) if (gs[i] === gs[i - 1]) expect(byRecent(P.rows[i - 1]!, P.rows[i]!)).toBeLessThanOrEqual(0);
+		for (let i = 1; i < P.rows.length; i++) if (gs[i] === gs[i - 1]) expect(byName(P.rows[i - 1]!, P.rows[i]!)).toBeLessThan(0);
 		expect(Object.values(P.groupCounts).reduce((a, b) => a + b, 0)).toBe(P.matched);
 	}
 });
@@ -183,14 +183,14 @@ it('sort is a token that orders and never filters; it round-trips via the URL', 
 	expect(envs.map((r) => rank.indexOf(r.tier)).filter((x) => x >= 0)).toEqual(envs.map((r) => rank.indexOf(r.tier)).filter((x) => x >= 0).sort((a, b) => a - b));
 	expect(coreOf(withSort({ q: 'x', clauses: viewQuery('held').clauses }, 'name')).clauses).toEqual(viewQuery('held').clauses);
 });
-it('search keeps the groups and each group is newest first', () => {
+it('search keeps the groups and the in-group order (name, pipeline, region)', () => {
 	const B = r6Base('incident', now);
 	const R = r6Filter(B, { q: 'a', clauses: [] }, 10000);
 	expect(R.grouped).toBe(true);
 	const order = GROUPS.map((g) => g.id);
 	const gs = R.rows.map((r) => order.indexOf(groupOf(r, B.asks)));
 	expect(gs).toEqual([...gs].sort((a, b) => a - b));
-	for (let i = 1; i < R.rows.length; i++) if (gs[i] === gs[i - 1]) expect(byRecent(R.rows[i - 1]!, R.rows[i]!)).toBeLessThanOrEqual(0);
+	for (let i = 1; i < R.rows.length; i++) if (gs[i] === gs[i - 1]) expect(byName(R.rows[i - 1]!, R.rows[i]!)).toBeLessThan(0);
 });
 it('waiting rows say Waiting with the approval as the reason; the cause line drops Held', () => {
 	const B = r6Base('incident', now);
@@ -202,4 +202,36 @@ it('waiting rows say Waiting with the approval as the reason; the cause line dro
 	expect(headOf({ ...base, state: 'held', word: 'Held by Business hours', detail: '' })).toBe('Held by Business hours');
 	expect(reasonOf({ ...base, state: 'progress', word: 'Paused at staging', detail: '' })).toBe('staging');
 	expect(causeOf({ ...base, state: 'failing', detail: 'Held by Business hours' })).toBe('Business hours');
+});
+
+/* Luka 2026-12-05 21:08: "within state it's still random ordering where it should probably be by name, and then by environment (dev -> test -> staging -> prod)" */
+const synth = (name: string, tier: string, place = '', age = '1h', key = `${name}@${tier}${place ? '-' + place : ''}`) => ({ key, href: '/rollouts/' + key, name, tier, place, cluster: '', ns: '', state: 'held', mark: 'held', recovered: false, word: 'Held', detail: '', version: '', age, yours: false, change: null, spark: [], act: null, src: { kind: 'rest' } }) as never;
+it('byName: name A-Z, then dev -> test -> staging -> prod -> other tiers, then region; a total, stable order', () => {
+	const items = [synth('b-api', 'prod', 'us-east-1'), synth('a-api', 'prod'), synth('b-api', 'dev'), synth('b-api', 'prod', 'eu-west-1'), synth('b-api', 'qa'), synth('b-api', 'staging'), synth('b-api', 'test'), synth('a-api', 'dev')];
+	const want = ['a-api@dev', 'a-api@prod', 'b-api@dev', 'b-api@test', 'b-api@staging', 'b-api@prod-eu-west-1', 'b-api@prod-us-east-1', 'b-api@qa'];
+	expect([...items].sort(byName).map((i: { key: string }) => i.key)).toEqual(want);
+	expect([...items].reverse().sort(byName).map((i: { key: string }) => i.key)).toEqual(want);
+});
+it('sort:state uses the name order inside a group, whatever the ages; recent breaks age ties by name; env = pipeline then name', () => {
+	const B0 = r6Base('incident', now);
+	const many = [synth('zeta', 'dev', '', '1m'), synth('alpha', 'prod', 'b', '9h'), synth('alpha', 'prod', 'a', '2m'), synth('alpha', 'dev', '', '5h'), synth('mid', 'staging', '', '1m')];
+	const group = new Map(many.map((i) => [i, 'held' as const]));
+	const sorted = (cmp: (a: never, b: never) => number) => [...many].sort(cmp);
+	const B = { ...B0, all: many, group, order: { state: sorted(byName), recent: sorted(byRecent), name: sorted(byName), env: sorted((a, b) => byTier(a, b) || byName(a, b)) } };
+	const keys = (s: string) => r6Filter(B as never, withSort(EMPTY_QUERY, s as never), 10000).rows.map((r) => r.key);
+	expect(keys('state')).toEqual(['alpha@dev', 'alpha@prod-a', 'alpha@prod-b', 'mid@staging', 'zeta@dev']);
+	expect(keys('recent')).toEqual(['mid@staging', 'zeta@dev', 'alpha@prod-a', 'alpha@dev', 'alpha@prod-b']);
+	expect(keys('env')).toEqual(['alpha@dev', 'zeta@dev', 'mid@staging', 'alpha@prod-a', 'alpha@prod-b']);
+	expect(keys('name')).toEqual(keys('state'));
+});
+it('the real fleet: inside every state group the rows are name, then pipeline, then region', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const B = r6Base(hs, now);
+		const rows = r6Filter(B, EMPTY_QUERY, 10000).rows;
+		for (let i = 1; i < rows.length; i++) {
+			const [a, b] = [rows[i - 1]!, rows[i]!];
+			if (groupOf(a, B.asks) !== groupOf(b, B.asks)) continue;
+			expect(a.name.localeCompare(b.name) < 0 || (a.name === b.name && byTier(a, b) <= 0), `${a.key} before ${b.key}`).toBe(true);
+		}
+	}
 });
