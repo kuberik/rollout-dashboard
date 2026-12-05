@@ -120,11 +120,12 @@
 			</div>
 		{/if}
 		<!-- the sentence and the hovered window's line share ONE grid cell (an invisible copy of the longest line holds its height), so
-		     hovering swaps the words and nothing moves; a line breaks between facts, never inside one -->
+		     hovering swaps the words and nothing moves; a line breaks between facts, never inside one, and each "·" travels
+		     with the fact after it (no loose dot at a line end) -->
 		<div class="wf-say t-body">
-			<p class="wf-hide" aria-hidden="true">{#each facts(longest) as f, fi (fi)}{#if fi}{' · '}{/if}<span class="wf-fact">{f}</span>{/each}</p>
-			<p class="text-fg-muted" class:wf-hide={hi !== null} data-week-sentence>{#each facts(sentence) as f, fi (fi)}{#if fi}{' · '}{/if}<span class="wf-fact">{f}</span>{/each}</p>
-			<p class="text-fg" class:wf-hide={hi === null} aria-live="polite" data-week-tip>{#if hi !== null}{#each facts(lines[hi]) as f, fi (fi)}{#if fi}{' · '}{/if}<span class="wf-fact">{f}</span>{/each}{/if}</p>
+			<p class="wf-hide" aria-hidden="true">{#each facts(longest) as f, fi (fi)}{#if fi}{' '}{/if}<span class="wf-fact">{fi ? '· ' : ''}{f}</span>{/each}</p>
+			<p class="text-fg-muted" class:wf-hide={hi !== null} data-week-sentence>{#each facts(sentence) as f, fi (fi)}{#if fi}{' '}{/if}<span class="wf-fact">{fi ? '· ' : ''}{f}</span>{/each}</p>
+			<p class="text-fg" class:wf-hide={hi === null} aria-live="polite" data-week-tip>{#if hi !== null}{#each facts(lines[hi]) as f, fi (fi)}{#if fi}{' '}{/if}<span class="wf-fact">{fi ? '· ' : ''}{f}</span>{/each}{/if}</p>
 		</div>
 	</div>
 </Card>
