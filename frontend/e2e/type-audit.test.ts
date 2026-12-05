@@ -110,7 +110,7 @@ const SPECS: Spec[] = [
 	fixed('dependencies', '/dependencies'),
 	fixed('needs-you', '/needs-you'),
 	fixed('me', '/me'),
-	linked('app page', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '', 'app lane', true),
+	linked('app page', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '', 'app lane'),
 	linked('app progress', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '/progress', 'app lane', true),
 	fixed('app page opt film', '/apps/shipping-api?opt=film', 'app lane', true),
 	fixed('app page before', '/apps/shipping-api?opt=before', 'app lane', true),
