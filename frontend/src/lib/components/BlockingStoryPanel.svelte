@@ -1,6 +1,7 @@
 <svelte:options runes={true} />
 
 <script module lang="ts">
+	import { bannerV2 } from '$lib/banner-version';
 	/**
 	 * ⭐ THE GLYPH IS THE STORY'S, AND IT IS EXPORTED SO EVERY SURFACE PICKS IT
 	 * THE SAME WAY.
@@ -205,7 +206,7 @@
 
 	/* banner v2 (AD r3 M1/M2): Details = the refused banner's label/value rows: the rule id once (mono), then ONE next step; nothing the facts row says */
 	const v2Rows = $derived.by(() => {
-		try { if (page.url.searchParams.get('banner') !== 'v2') return undefined; } catch { return undefined; }
+		try { if (!bannerV2(page.url)) return undefined; } catch { return undefined; }
 		/* the rule in words (the gate's own label), never its generated id (AD r5: no raw mono dumps) */
 		const ids = (story.gates ?? []).filter((g) => g.kind !== 'dependency' /* the facts row draws the provider and range */).map((g) => (g.label && g.label !== g.id ? g.label : g.id));
 		const res = (story.resolution ?? '').trim();

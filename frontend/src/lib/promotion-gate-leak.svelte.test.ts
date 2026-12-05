@@ -17,7 +17,7 @@ import StatementBanner from '$lib/components/StatementBanner.svelte';
 import CauseText from '$lib/components/CauseText.svelte';
 import { gateLabel, labelPart, type Cause } from '$lib/view-models/gate-label';
 
-vi.mock('$app/state', () => ({ page: { params: {}, url: new URL('http://localhost/'), route: { id: null }, status: 200, error: null, data: {}, form: null } }));
+vi.mock('$app/state', () => ({ page: { params: {}, url: new URL('http://localhost/?banner=v1'), route: { id: null }, status: 200, error: null, data: {}, form: null } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn(), pushState: vi.fn(), replaceState: vi.fn(), beforeNavigate: vi.fn(), afterNavigate: vi.fn() }));
 
 /**

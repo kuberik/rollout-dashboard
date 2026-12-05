@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { bannerV2 } from '$lib/banner-version';
 	import { Popover } from 'flowbite-svelte';
 	import {
 		CalendarWeekSolid,
@@ -264,7 +265,7 @@
 
 	const v2On = $derived.by(() => {
 		try {
-			return page.url.searchParams.get('banner') === 'v2';
+			return bannerV2(page.url);
 		} catch {
 			return false;
 		}

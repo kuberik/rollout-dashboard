@@ -11,7 +11,7 @@ import { render, waitFor } from '@testing-library/svelte';
 const state = vi.hoisted(() => ({
 	page: {
 		params: {} as Record<string, string>,
-		url: new URL('http://localhost/dependencies'),
+		url: new URL('http://localhost/dependencies?banner=v1'),
 		route: { id: '/dependencies' as string | null },
 		status: 200,
 		error: null,
@@ -71,7 +71,7 @@ async function renderAt(url: string) {
 describe('/dependencies banner: Unblocks the most', () => {
 	test('banner blocker and freed count equal the old rail (buildLanes blockers[0], frees.length)', async () => {
 		expect(top).toBeDefined();
-		const { m, link } = await renderAt('http://localhost/dependencies');
+		const { m, link } = await renderAt('http://localhost/dependencies?banner=v1');
 		expect(m).not.toBeNull();
 		expect(m![1]).toBe(top.node.name);
 		expect(m![2]).toBe(top.cell.col);
@@ -82,7 +82,7 @@ describe('/dependencies banner: Unblocks the most', () => {
 
 	test('a search that narrows the map keeps the same blocker and count', async () => {
 		const other = g.nodes.find((n) => n.name !== top.node.name && !top.frees.some((f) => f.name === n.name))!;
-		const { m } = await renderAt(`http://localhost/dependencies?q=${encodeURIComponent(other.name)}`);
+		const { m } = await renderAt(`http://localhost/dependencies?banner=v1&q=${encodeURIComponent(other.name)}`);
 		expect(m?.[1]).toBe(top.node.name);
 		expect(Number(m?.[3])).toBe(top.frees.length);
 	}, 30000);

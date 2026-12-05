@@ -1,6 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts" module>
+	import { bannerV2 } from '$lib/banner-version';
 	import type { DetailRow } from '$lib/view-models/detail-rows';
 	export type { DetailRow };
 	export type BannerSeverity = 'critical' | 'warning' | 'held' | 'info' | 'success';
@@ -145,7 +146,7 @@
 	/* BANNER v2 (Luka 2026-12-04): a generic title that names the kind, a kind glyph, the specifics in a facts row */
 	const v2 = $derived.by(() => {
 		try {
-			return page.url.searchParams.get('banner') === 'v2';
+			return bannerV2(page.url);
 		} catch {
 			return false;
 		}

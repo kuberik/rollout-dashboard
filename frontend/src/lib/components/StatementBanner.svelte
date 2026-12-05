@@ -1,6 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+	import { bannerV2 } from '$lib/banner-version';
 	/**
 	 * THE ONE STATEMENT BANNER. Role: the page's single blocking/attention statement —
 	 * a deployment failed, an approval is waiting, a place is held, checks are running.
@@ -156,7 +157,7 @@
 		severity === 'failed' ? 'error' : severity === 'approval' || severity === 'held' ? 'pinned' : 'info'
 	);
 	/* v2 (coordinator ruling, AD r2 D9): blue only for Roll back; a Retry primary becomes the first secondary and Roll back takes the primary */
-	const v2Early = $derived.by(() => { try { return !!anatomy && page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
+	const v2Early = $derived.by(() => { try { return !!anatomy && bannerV2(page.url); } catch { return false; } });
 	const demote = $derived(v2Early && primaryIn?.key === 'retry');
 	const rbAt = $derived(demote ? (secondaryIn ?? []).findIndex((a) => a.key === 'rollback') : -1);
 	const primary = $derived(demote ? (rbAt >= 0 ? secondaryIn[rbAt] : undefined) : primaryIn);
@@ -167,7 +168,7 @@
 	/* banner v2 (film density): ONE visible action, the rest in "⋯" */
 	const v2 = $derived.by(() => {
 		try {
-			return !!anatomy && page.url.searchParams.get('banner') === 'v2';
+			return !!anatomy && bannerV2(page.url);
 		} catch {
 			return false;
 		}

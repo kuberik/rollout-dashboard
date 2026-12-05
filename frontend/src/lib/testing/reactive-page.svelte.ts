@@ -7,7 +7,7 @@
  */
 export const reactivePage = $state({
 	params: {} as Record<string, string>,
-	url: new URL('http://localhost/'),
+	url: new URL('http://localhost/?banner=v1'),
 	route: { id: null as string | null },
 	status: 200,
 	error: null as unknown,

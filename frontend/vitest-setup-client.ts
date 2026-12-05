@@ -61,3 +61,11 @@ unmount(mount(() => {}, { target: document.createElement('div') }));
 (Array as unknown as { __svelte_cleanup?: () => void }).__svelte_cleanup?.();
 
 // add more mocks here if you need them
+
+// Banners are v2 by default (Luka 2026-12-05). Component tests that do not mock `$app/state` themselves keep asserting the v1 banners
+// (the ?banner=v1 comparison); a file that mocks the page (and wants v2) says so in its own url.
+vi.mock('$app/state', () => ({
+	page: { params: {}, url: new URL('http://localhost/?banner=v1'), route: { id: null }, status: 200, error: null, data: {}, form: null },
+	navigating: { from: null, to: null, type: null, willUnload: null, delta: null, complete: null },
+	updated: { current: false, check: async () => false }
+}));

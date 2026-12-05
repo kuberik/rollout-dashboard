@@ -62,7 +62,7 @@ describe('rollout detail: the newer-builds count waits for the fleet list', () =
 		};
 		vi.stubGlobal('fetch', vi.fn(f));
 		reactivePage.params = { cluster: 'prod', namespace: 'app-prod-eu-west-1', name: 'app' };
-		reactivePage.url = new URL('http://localhost/rollouts/prod/app-prod-eu-west-1/app');
+		reactivePage.url = new URL('http://localhost/rollouts/prod/app-prod-eu-west-1/app?banner=v1');
 		const { container } = render(WithQueryClient, { props: { component: RolloutDetail as any } });
 		const text = () => container.textContent ?? '';
 		await waitFor(() => expect(text()).toMatch(/pinned to/), { timeout: 12000 });

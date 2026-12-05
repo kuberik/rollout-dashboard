@@ -1,6 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+	import { bannerV2 } from '$lib/banner-version';
 	/**
 	 * `/dependencies` — WHAT IS BLOCKING WHAT, as ONE graph.
 	 *
@@ -553,11 +554,11 @@ import { heldHereGates } from '$lib/view-models/held';
 					anatomy={bannerAnatomy({ kind: 'held-dependency', count: heldN, cause: topBlocker.node.name, frees: topBlocker.frees.length === heldN ? undefined : topBlocker.frees.length, env: topBlocker.cell.col === NO_ENV ? null : colWord(topBlocker.cell.col), age: lanes.oldestSince ? ageOf(lanes.oldestSince, now) : null })}
 					severity="pinned"
 					title={`${heldN} rollout${heldN === 1 ? ' is' : 's are'} held by another deploy`}
-					message={page.url.searchParams.get('banner') === 'v2' ? undefined /* AD r2 D7: the facts row says it (ledger-core frees 7) */ : `Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}${topBlocker.frees.length === heldN ? '' : `, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}`}.`}
+					message={bannerV2(page.url) ? undefined /* AD r2 D7: the facts row says it (ledger-core frees 7) */ : `Unblocks the most: ${topBlocker.node.name} in ${colWord(topBlocker.cell.col)}${topBlocker.frees.length === heldN ? '' : `, freeing ${topBlocker.frees.length} rollout${topBlocker.frees.length === 1 ? '' : 's'}`}.`}
 					footnote={lanes.oldestSince ? `Oldest hold ${ageOf(lanes.oldestSince, now)}, newest ${ageOf(lanes.newestSince, now)} ago. ${lanes.heldLinks} of ${lanes.totalLinks} links held.` : undefined}
 				>
 					{#snippet actions()}
-						<a class={page.url.searchParams.get('banner') === 'v2' ? 'btn btn-secondary btn-sm gap-1.5' : 'nav-link'} data-action="open-top" href={href(`/rollouts/${topBlocker.node.cluster}/${topBlocker.node.namespace}/${topBlocker.node.name}`)}>{#if page.url.searchParams.get('banner') === 'v2'}Open rollout<span aria-hidden="true" class="shrink-0">›</span>{:else}Open {topBlocker.node.name} ›{/if}</a>
+						<a class={bannerV2(page.url) ? 'btn btn-secondary btn-sm gap-1.5' : 'nav-link'} data-action="open-top" href={href(`/rollouts/${topBlocker.node.cluster}/${topBlocker.node.namespace}/${topBlocker.node.name}`)}>{#if bannerV2(page.url)}Open rollout<span aria-hidden="true" class="shrink-0">›</span>{:else}Open {topBlocker.node.name} ›{/if}</a>
 					{/snippet}
 				</AlertPanel>
 			</div>

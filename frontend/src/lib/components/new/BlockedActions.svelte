@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { bannerV2 } from '$lib/banner-version';
 	/**
 	 * Role: the action row of the rollout Overview's blocked banner: the Gates link and the viewer's Approve slot (batch4 b4-49).
 	 * No existing component fits: it is the one place a button slot is RESERVED while the ask loads and COLLAPSES when the
@@ -16,7 +17,7 @@
 	import { page } from '$app/state';
 	let { state: slotState, ask, gatesHref }: { state: 'approve' | 'reserved' | 'none'; ask: ApprovalTarget | null | unknown; gatesHref: string } = $props();
 	/* banner v2 (AD r2 D6): an action is a verb */
-	const v2 = $derived.by(() => { try { return page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
+	const v2 = $derived.by(() => { try { return bannerV2(page.url); } catch { return false; } });
 </script>
 
 <a href={gatesHref} class="btn btn-secondary btn-sm gap-1.5" data-gates-link>

@@ -15,7 +15,7 @@ import { render, waitFor } from '@testing-library/svelte';
 const state = vi.hoisted(() => ({
 	page: {
 		params: {} as Record<string, string>,
-		url: new URL('http://localhost/dependencies'),
+		url: new URL('http://localhost/dependencies?banner=v1'),
 		route: { id: '/dependencies' as string | null },
 		status: 200,
 		error: null,

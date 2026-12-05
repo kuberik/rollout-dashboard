@@ -1,6 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+	import { bannerV2 } from '$lib/banner-version';
 	import { failureText, retryOutcome, RETRY_FAILED } from '$lib/view-models/failure-text';
 	import { toastHideTimer } from '$lib/view-models/toast-timer';
 	import { untrack } from 'svelte';
@@ -3562,7 +3563,7 @@
 					title="Held"
 					anatomy={bannerAnatomy({ kind: 'check-failing', ...v2Where, check: ((h) => h?.metadata?.annotations?.['kuberik.com/display-name'] || h?.metadata?.name || null)(healthChecks.find((h) => h.status?.status === 'Unhealthy')) /* the human name, as Details draws it */, measured: measuredOf(healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status?.observations?.find((o) => o.healthy === false)), age: ((t) => (t ? formatTimeAgoCompact(t, $now) : null))((healthChecks.find((h) => h.status?.status === 'Unhealthy')?.status as { lastChangeTime?: string } | undefined)?.lastChangeTime ?? deploymentBlockedCondition?.lastTransitionTime) /* AD r2 D2: Since = when the check began failing, the time Details states */ })}
 					record={{ checks: recordChecksOfLive(healthChecks.filter((h) => h.status?.status === 'Unhealthy'), (iso) => formatTimeAgoCompact(iso, $now)), link: { label: 'Open logs', href: rolloutPath(cluster, namespace, name, 'logs') } }}
-					message={page.url.searchParams.get('banner') === 'v2' ? undefined /* AD r2 D2/D7: the condition's sentence restates the check and a frozen age; the facts row carries both */ : deploymentBlockedCondition?.message || 'Health checks are unhealthy.'}
+					message={bannerV2(page.url) ? undefined /* AD r2 D2/D7: the condition's sentence restates the check and a frozen age; the facts row carries both */ : deploymentBlockedCondition?.message || 'Health checks are unhealthy.'}
 					footnote="A deploy you start by hand still applies immediately."
 					pulse
 				/>

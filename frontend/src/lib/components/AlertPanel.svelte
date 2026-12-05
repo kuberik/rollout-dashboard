@@ -1,6 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+	import { bannerV2 } from '$lib/banner-version';
 	import CauseText from './CauseText.svelte';
 	import { titleParts } from '$lib/view-models/banner';
 	import type { Cause } from '$lib/view-models/gate-label';
@@ -78,7 +79,7 @@
 
 	const TONE: Record<Severity, BannerSeverity> = { error: 'critical', warning: 'warning', pinned: 'held', info: 'info' };
 	const tone = $derived(TONE[p.severity ?? 'info']);
-	const v2 = $derived.by(() => { try { return page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
+	const v2 = $derived.by(() => { try { return bannerV2(page.url); } catch { return false; } });
 	/* the shell draws its own default glyph; a circled flowbite glyph would be a disc inside a disc */
 	const icon = $derived(p.icon === ExclamationCircleSolid || p.icon === InfoCircleSolid ? undefined : p.icon);
 	/* a plain sentence is the shell's own `line` (Details follows it on the line); anything richer is a body block */

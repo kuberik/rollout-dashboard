@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { bannerV2 } from '$lib/banner-version';
 	/**
 	 * r34 v2 CD r2 — THE CHANGE DETAIL PAGE (/changes/<slug>), built from the objects the Changes list and the rollout tabs draw.
 	 *
@@ -151,7 +152,7 @@
 	});
 	/* banner v2 (AD r3 B1): the most severe kind on the page leads. A place whose CURRENT deploy (a newer build) fails makes the header
 	   chip read Failing, so the v2 banner states that failure, not the approval wait behind it; no action for another build's failure but Open rollout */
-	const v2Page = $derived.by(() => { try { return page.url.searchParams.get('banner') === 'v2'; } catch { return false; } });
+	const v2Page = $derived.by(() => { try { return bannerV2(page.url); } catch { return false; } });
 	/* the failing pill the header chip reads (where-model counts a newer build's failure on a place that carried the change) */
 	const newerFail = $derived.by(() => {
 		if (!v2Page || st.kind === 'failed' || where?.key !== 'failed') return null;
