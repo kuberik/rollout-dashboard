@@ -79,7 +79,10 @@ function restItem(r: RestRow, nowMs: number): DirItem {
 const entryOf = (i: DirItem): Entry => ({ state: i.state, ns: i.ns, tier: i.tier, cluster: i.cluster, name: i.name, version: i.version });
 
 export const byState = (a: DirItem, b: DirItem) => STATE_RANK[a.state] - STATE_RANK[b.state] || ageSecs(a.age) - ageSecs(b.age) || a.name.localeCompare(b.name) || tierRank(a.tier) - tierRank(b.tier);
-export const byName = (a: DirItem, b: DirItem) => a.name.localeCompare(b.name) || tierRank(a.tier) - tierRank(b.tier) || a.place.localeCompare(b.place);
+/** the pipeline order of two tiers: dev, test, staging, prod, then any other tier by its name (Luka 2026-12-05 "dev -> test -> staging -> prod") */
+export const byTier = (a: DirItem, b: DirItem) => tierRank(a.tier) - tierRank(b.tier) || a.tier.localeCompare(b.tier);
+/** name A-Z, then the pipeline order, then the region, then the key: a total order, so every sort is stable whatever the input order */
+export const byName = (a: DirItem, b: DirItem) => a.name.localeCompare(b.name) || byTier(a, b) || a.place.localeCompare(b.place) || a.key.localeCompare(b.key);
 export const byRecent = (a: DirItem, b: DirItem) => ageSecs(a.age) - ageSecs(b.age) || byName(a, b);
 export type SortKey = 'state' | 'name' | 'recent';
 export const SORTS: Record<SortKey, (a: DirItem, b: DirItem) => number> = { state: byState, name: byName, recent: byRecent };

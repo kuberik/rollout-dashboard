@@ -15,7 +15,7 @@ import { asksOf } from '../home-page';
 import { rollouts, type HomeState } from '../data';
 import { trackOf, type Track } from '$lib/components/home/film/home-film';
 import { TIERS } from '$lib/view-models/sites-waves';
-import { dirPage, wordText, byName, byRecent, tierRank, type DirItem, type DirPage } from './dir-model';
+import { dirPage, wordText, byName, byRecent, byTier, tierRank, type DirItem, type DirPage } from './dir-model';
 import { waveMark, type WaveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 import { rolloutDefs, type Entry } from '../rollouts-filter';
 import { EMPTY_QUERY, matches, parseQuery, queryParams, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
@@ -107,16 +107,16 @@ export function r6Base(hs: HomeState, nowMs: number): R6Base {
 	const counts = Object.fromEntries((Object.keys(VIEW_Q) as ViewId[]).map((v) => [v, v === 'all' ? all.length : all.filter((i) => r6Matches(i, VIEW_Q[v], defs)).length])) as Record<ViewId, number>;
 	const group = new Map<DirItem, GroupId>(all.map((i) => [i, groupOf(i, asks)]));
 	const gRank = new Map(GROUPS.map((g, i) => [g.id, i]));
-	/* sort:state = the state groups, newest first inside a group, ties by name; recent = newest first; name; env = tier order dev -> prod, then name */
-	const byState = (a: DirItem, b: DirItem) => gRank.get(group.get(a)!)! - gRank.get(group.get(b)!)! || byRecent(a, b);
-	const byEnv = (a: DirItem, b: DirItem) => tierRank(a.tier) - tierRank(b.tier) || byName(a, b);
+	/* sort:state = the state groups, by NAME inside a group, then dev -> test -> staging -> prod, then region (Luka 2026-12-05 21:08: "within state it's still random ordering"); recent = newest first; name; env = tier order dev -> prod, then name */
+	const byState = (a: DirItem, b: DirItem) => gRank.get(group.get(a)!)! - gRank.get(group.get(b)!)! || byName(a, b);
+	const byEnv = (a: DirItem, b: DirItem) => byTier(a, b) || byName(a, b);
 	const order = { state: [...all].sort(byState), recent: [...all].sort(byRecent), name: [...all].sort(byName), env: [...all].sort(byEnv) } as Record<SortId, DirItem[]>;
 	return { D, all, defs, counts, asks, order, group };
 }
 /** the query half: what the bar keeps, in the chosen sort's pre-built order, the first `limit` shown ("Show 50 more" raises it by CAP) */
 export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | null = null): R6Page {
 	/* ORDER (Luka 14:38; AD r5 B1; coordinator ruling): a search NEVER changes the order. sort:state (default) = the state groups (Attention, In
-	   flight, Waiting, Held, At rest), inside a group the most recent activity first, ties by name; sort:name ranks an exact / prefix match first;
+	   flight, Waiting, Held, At rest), inside a group by name, then the pipeline order (dev -> prod), then region; sort:name ranks an exact / prefix match first;
 	   sort:recent / env = one flat list, no groups. */
 	const sort = sortOf(f);
 	const base = B.order[sort] ?? B.order.state;
