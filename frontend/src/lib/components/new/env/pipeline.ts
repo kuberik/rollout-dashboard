@@ -86,9 +86,10 @@ function placeKey(p: PlaceHold, all: PlaceHold[]): { key: StateKey; waveCause: s
 
 /** one app's line from its places in one column (an environment, a wave, or one region); `all` = every place of the app (the wave chain) */
 export function appLine(app: string, places: PlaceHold[], causes: Causes, all: PlaceHold[] = places): AppLine {
-	const keyed = places.map((p) => ({ p, ...placeKey(p, all) }));
+	/* a place the Rollouts list calls Held (a rule refuses it: heldCauses) while its own state still reads checking/deploying is held here too, or Home counts it "moving" beside its own held row */
+	const keyed = places.map((p) => { const k = placeKey(p, all); return { p, ...k, ruled: (k.key === 'checking' || k.key === 'deploying') && causes.has(`${app}|${p.tier}|${p.label}`) }; }).map((x) => (x.ruled ? { ...x, key: 'held' as StateKey } : x));
 	/* app-state-word's own precedence over these places (a wave-held place enters as `held`) */
-	const key = appKeyOf(keyed.map((x) => ({ state: x.waveCause ? 'held' : x.p.state, bakePaused: x.p.bakePaused, rolledBack: x.p.rolledBack })));
+	const key = appKeyOf(keyed.map((x) => ({ state: x.waveCause || x.ruled ? 'held' : x.p.state, bakePaused: x.p.bakePaused, rolledBack: x.p.rolledBack })));
 	const lead = [...keyed].sort((a, b) => RANK.indexOf(a.key) - RANK.indexOf(b.key))[0]?.p;
 	const recovered = key === 'failed' && keyed.filter((x) => x.key === 'failed').every((x) => failureRecoveredNow(x.p.href));
 	const word = key === 'rest' ? 'Deployed' : key === 'failed' ? failedWord(recovered) : STATE_WORD[key];
