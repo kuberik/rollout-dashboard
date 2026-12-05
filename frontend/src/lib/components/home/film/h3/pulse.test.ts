@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pulseCells, envToday, fmtMinutes, fmtPercent, fmtPerDay, median, failureRateSeries, leadSeries, deploysToday, barHeights, dayBuckets } from './pulse';
+import { pulseFacts, hasLead, sinceNote, pulseCells, envToday, fmtMinutes, fmtPercent, fmtPerDay, median, failureRateSeries, leadSeries, deploysToday, barHeights, dayBuckets } from './pulse';
 import type { DeliveryStats } from '$lib/api/delivery-stats';
 
 const day = (deploys: number, failed: number, lead: number | null, rec: number | null, dev = deploys): DeliveryStats['days'][0] => ({
@@ -51,5 +51,22 @@ describe('pulse', () => {
 		expect(envToday(T).reduce((n, e) => n + e.deploys, 0)).toBe(deploysToday(T));
 		expect(dayBuckets(T)).toHaveLength(2);
 		expect(dayBuckets(T)[0].endMs).toBeGreaterThan(dayBuckets(T)[0].startMs);
+	});
+});
+
+describe('real route: omitted lead time, partial window', () => {
+	const noLead: DeliveryStats = { ...S, days: S.days.map(({ leadMinutes: _l, ...d }) => d) };
+	it('lead time absent on every day: its cell and fact are hidden, not dashed', () => {
+		expect(hasLead(noLead)).toBe(false);
+		expect(pulseCells(noLead).map((x) => x.key)).toEqual(['failure', 'recover']);
+		expect(pulseFacts(noLead).map((x) => x.key)).toEqual(['deploys', 'failure']);
+		expect(hasLead(S)).toBe(true);
+	});
+	it('a window shorter than 7 days reads "since <date>", a full one says nothing', () => {
+		const short = { ...S, from: '2026-12-03T08:00:00Z', to: '2026-12-05T10:00:00Z' };
+		expect(sinceNote(short, 'UTC')).toBe('since 3 Dec');
+		expect(pulseCells(short, 'UTC').every((x) => x.window === 'since 3 Dec')).toBe(true);
+		expect(sinceNote({ ...S, from: '2026-11-28T00:00:00Z', to: '2026-12-05T10:00:00Z' }, 'UTC')).toBeNull();
+		expect(sinceNote(S, 'UTC')).toBeNull();
 	});
 });

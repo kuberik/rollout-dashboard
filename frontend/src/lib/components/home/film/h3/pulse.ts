@@ -22,7 +22,18 @@ export function dayBuckets(s: DeliveryStats): ActivityBucket[] {
 export const deploysSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => d.deploys), failed: s.days.map((d) => Math.min(d.failed, d.deploys)) });
 /** failed / deploys per day as a 0..1 fraction; a day with no deploys is null (draws nothing). */
 export const failureRateSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => (d.deploys > 0 ? d.failed / d.deploys : null)) });
-export const leadSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => d.leadMinutes) });
+/** merge-to-prod is served only when GitHub data is available for the caller: with no day carrying it, its figure is hidden, not shown as a dash */
+export const hasLead = (s: DeliveryStats): boolean => s.days.some((d) => typeof d.leadMinutes === 'number');
+
+/** "since Dec 5" when the covered window is shorter than 7 days (a rollout keeps only its newest history entries), else null. `tz`: the display zone. */
+export function sinceNote(s: DeliveryStats, tz?: string): string | null {
+	if (!s.from || !s.to) return null;
+	const from = Date.parse(s.from), to = Date.parse(s.to);
+	if (!Number.isFinite(from) || !Number.isFinite(to) || to - from >= 7 * 86_400_000) return null;
+	return `since ${new Date(from).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: tz })}`;
+}
+
+export const leadSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => d.leadMinutes ?? null) });
 export const recoverSeries = (s: DeliveryStats): Series => ({ values: s.days.map((d) => d.recoverMinutes) });
 
 export function envSeries(s: DeliveryStats, env: string): Series {
@@ -61,14 +72,15 @@ export function fmtMinutes(m: number | null): string {
 }
 
 export type PulseCell = { key: 'failure' | 'lead' | 'recover'; label: string; value: string; /** the window the value covers, shown subtle beside it */ window: string; series: Series; aria: string };
-export function pulseCells(s: DeliveryStats): PulseCell[] {
+export function pulseCells(s: DeliveryStats, tz?: string): PulseCell[] {
 	const n = s.days.length;
+	const since = sinceNote(s, tz);
 	const cells: Omit<PulseCell, 'aria'>[] = [
-		{ key: 'failure', label: 'Change failure rate', value: fmtPercent(failureRate(s)), window: `${n} days`, series: failureRateSeries(s) },
-		{ key: 'lead', label: 'Median time to prod', value: fmtMinutes(median(s.days.map((d) => d.leadMinutes))), window: `${n}-day median`, series: leadSeries(s) },
-		{ key: 'recover', label: 'Time to recover', value: fmtMinutes(median(s.days.map((d) => d.recoverMinutes))), window: `${n}-day median`, series: recoverSeries(s) }
+		{ key: 'failure', label: 'Change failure rate', value: fmtPercent(failureRate(s)), window: since ?? `${n} days`, series: failureRateSeries(s) },
+		{ key: 'lead', label: 'Median time to prod', value: fmtMinutes(median(s.days.map((d) => d.leadMinutes))), window: since ?? `${n}-day median`, series: leadSeries(s) },
+		{ key: 'recover', label: 'Time to recover', value: fmtMinutes(median(s.days.map((d) => d.recoverMinutes))), window: since ?? `${n}-day median`, series: recoverSeries(s) }
 	];
-	return cells.map((c) => ({ ...c, aria: `${c.label}, ${c.window}: ${c.value}` }));
+	return cells.filter((c) => c.key !== 'lead' || hasLead(s)).map((c) => ({ ...c, aria: `${c.label}, ${c.window}: ${c.value}` }));
 }
 
 /** ?next=pulse (h3c's side slot): three FACTS, each a figure then its words ("204 deploys a day"), never a label:value table (Luka: no tables).
@@ -81,5 +93,5 @@ export function pulseFacts(s: DeliveryStats): PulseFact[] {
 		{ key: 'failure', value: fmtPercent(failureRate(s)), word: 'of deploys failed', series: failureRateSeries(s) },
 		{ key: 'lead', value: fmtMinutes(median(s.days.map((d) => d.leadMinutes))), word: 'from merge to prod', series: leadSeries(s) }
 	];
-	return facts.map((f) => ({ ...f, aria: `${f.value} ${f.word}, last ${n} days` }));
+	return facts.filter((f) => f.key !== 'lead' || hasLead(s)).map((f) => ({ ...f, aria: `${f.value} ${f.word}, last ${n} days` }));
 }

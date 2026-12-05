@@ -15,10 +15,30 @@ import { fleetModel, type Fleet, type FleetFacts } from './fleet-model';
 export const fleetClustersQueryKey = ['fleet-clusters'] as const;
 export type FleetFactsBody = { clusters: ({ name: string } & FleetFacts)[] };
 
-/** `GET /api/fleet/clusters` (PROPOSED, mock only); a 404 is the honest "not served", never an error */
+/** what the real route may leave out: a cluster states only what it could read (RBAC, no Flux), see `unavailable` */
+type RawFacts = { name: string } & Partial<Omit<FleetFacts, 'fluxSuspended'>> & { fluxSuspended?: boolean; unavailable?: string[] };
+/** a missing version shows as an en dash, a missing latest means "not behind", a missing region / provider / contact is empty */
+export function normalizeFacts(f: RawFacts): { name: string } & FleetFacts {
+	const kuberik = f.kuberik ?? '–';
+	return {
+		name: f.name,
+		k8s: f.k8s ?? '–',
+		flux: f.flux ?? '–',
+		fluxSuspended: f.fluxSuspended ?? false,
+		kuberik,
+		kuberikLatest: f.kuberikLatest ?? kuberik,
+		nodes: f.nodes ?? null,
+		region: f.region ?? '',
+		provider: f.provider ?? '',
+		lastContact: f.lastContact ?? ''
+	};
+}
+
+/** `GET /api/fleet/clusters` (the real hub route, and the mock under MOCK_FIXTURES=fleet); a 404 is the honest "not served", never an error */
 export async function fetchFleetFacts(): Promise<FleetFactsBody | null> {
 	try {
-		return await apiJson<FleetFactsBody>('/api/fleet/clusters');
+		const body = await apiJson<{ clusters: RawFacts[] }>('/api/fleet/clusters');
+		return { clusters: (body.clusters ?? []).map(normalizeFacts) };
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) return null;
 		throw e;

@@ -22,7 +22,7 @@ import type { Environment, Rollout } from '../../../../types';
 export type Reach = 'ok' | 'slow' | 'unreachable';
 export type Worst = 'failing' | 'held' | 'moving' | 'waiting' | 'ok';
 export type FleetCounts = { failing: number; held: number; moving: number; waiting: number; rest: number };
-export type FleetFacts = { k8s: string; flux: string; fluxSuspended: boolean; kuberik: string; kuberikLatest: string; nodes: number; region: string; provider: string; lastContact: string };
+export type FleetFacts = { k8s: string; flux: string; fluxSuspended: boolean; kuberik: string; kuberikLatest: string; nodes: number | null; region: string; provider: string; lastContact: string };
 export type FleetAttention = { kind: 'unreachable' | 'slow' | 'flux-suspended' | 'controller-behind'; word: string };
 
 export type FleetCluster = {
@@ -161,7 +161,7 @@ export function fleetModel(inp: FleetInput): Fleet {
 			name: c.name,
 			role: i === 0 ? 'hub' : 'spoke',
 			reach,
-			lastSeen: err?.stale ? (err.lastSeen ?? null) : (facts?.lastContact ?? null),
+			lastSeen: err?.stale ? (err.lastSeen ?? null) : (facts?.lastContact || null),
 			stale: !!err?.stale,
 			envs: [...tiers].map(([tier, places]) => ({ tier, places })).sort((a, b) => byTier(a.tier, b.tier)),
 			regions: regionsOf(es),

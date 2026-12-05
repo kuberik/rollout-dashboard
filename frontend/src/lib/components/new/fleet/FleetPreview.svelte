@@ -61,7 +61,7 @@
 			{#if f}
 				<div class="fp-row"><dt class="t-meta text-fg-muted">kuberik</dt><dd class="flex items-center gap-1"><span class="t-code-sm {f.kuberik === f.kuberikLatest ? 'text-fg' : 'text-fg-muted'}">{f.kuberik}</span>{#if f.kuberik !== f.kuberikLatest}<span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{f.kuberikLatest}</span>{/if}</dd></div>
 				<div class="fp-row"><dt class="t-meta text-fg-muted">Kubernetes · Flux</dt><dd class="flex items-center gap-2"><span class="t-code-sm text-fg">{f.k8s}</span><span class="text-fg-disabled" aria-hidden="true">·</span><span class="t-code-sm text-fg">{f.flux}</span>{#if f.fluxSuspended}<WaveMark mark={waveMark([{ state: 'held' }], 'flux')} /><span class="t-card-rollup text-fg">Suspended</span>{/if}</dd></div>
-				<div class="fp-row"><dt class="t-meta text-fg-muted">Region</dt><dd class="flex items-center gap-2"><span class="t-code-sm text-fg">{f.region}</span><span class="t-card-rollup text-fg-muted">{f.provider} · {f.nodes} nodes</span></dd></div>
+				<div class="fp-row"><dt class="t-meta text-fg-muted">Region</dt><dd class="flex items-center gap-2"><span class="t-code-sm text-fg">{f.region}</span><span class="t-card-rollup text-fg-muted">{[f.provider, f.nodes != null ? `${f.nodes} nodes` : ''].filter(Boolean).join(' · ')}</span></dd></div>
 			{/if}
 		</dl>
 		<div class="fp-foot"><a class="nav-link t-ui-sm" href={toHref(cluster.rolloutsHref)}>Rollouts<ChevronRightOutline class="h-3.5 w-3.5" aria-hidden="true" /></a></div>

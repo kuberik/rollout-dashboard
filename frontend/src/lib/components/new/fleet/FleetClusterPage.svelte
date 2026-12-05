@@ -71,7 +71,7 @@
 								{#if f.kuberik !== f.kuberikLatest}<span class="fd-ver">{f.kuberik}</span><ArrowRightOutline class="h-3 w-3 text-fg-subtle" aria-hidden="true" /><span class="fd-ver fd-ver-to">{f.kuberikLatest}</span>{:else}<span class="fd-ver">{f.kuberik}</span>{/if}
 							</dd></div>
 							{#if c.reach === 'ok' && since}<div class="fd-row"><dt>Last contact</dt><dd>{since} ago</dd></div>{/if}
-							<div class="fd-row"><dt>Nodes</dt><dd>{f.nodes}</dd></div>
+							{#if f.nodes != null}<div class="fd-row"><dt>Nodes</dt><dd>{f.nodes}</dd></div>{/if}
 						{/if}
 						{#if c.regions.length}
 							<div class="fd-row fd-wrap"><dt>Regions</dt><dd class="fd-regions">
