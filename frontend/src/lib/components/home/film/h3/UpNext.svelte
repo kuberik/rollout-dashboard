@@ -23,7 +23,6 @@
 	import { collectUpNext, upcoming } from './up-next';
 	let { hs, F, cap = 4, drawn = null, only = null }: { hs: HomeState; F: HomeFilm; cap?: number; /** h3a r4: the app Now moving draws; its next wave is on the canvas tiles, so that row is not repeated here */ drawn?: string | null;
 		/** ?next=windows: deploy windows only ("Deploy windows"), each row the window, its env, what waits behind it and when it opens */ only?: 'window' | null } = $props();
-	const winWord = (r: { held: number | null; places?: number }) => (r.held ? `${r.held} waiting · opens` : 'Opens');
 	/* ONE 1 s tick: a countdown that reaches 0 drops its row, the rollup follows (never "in 0s" or "Now" lingering) */
 	let tick = $state(NOW.getTime());
 	$effect(() => { tick = NOW.getTime(); const id = setInterval(() => { tick = NOW.getTime(); }, 1000); return () => clearInterval(id); });
@@ -48,7 +47,7 @@
 					<span class="un-glyph">{#if r.kind !== 'window'}<AppGlyph name={r.app} size={20} />{:else}<WindowMark class="h-5 w-5 text-fg-muted" aria-hidden="true" data-window-icon />{/if}</span>
 					<a href={r.href} class="tap-link un-app" title={r.app}>{r.app}</a>
 					<span class="un-env">{#if r.tier}<Chip role="env" theme={envTheme(r.tier)} label={r.tier} wide />{/if}</span>
-					<span class="un-word" title={only === 'window' && r.held ? `${r.held} ${r.held === 1 ? 'build' : 'builds'} held behind this window` : undefined}>{only === 'window' ? winWord(r) : r.word}</span>
+					<span class="un-word" title={only === 'window' && r.held ? `${r.held} ${r.held === 1 ? 'build' : 'builds'} held behind this window` : undefined}>{#if only === 'window'}{#if r.held}{r.held} waiting<span class="un-opens"> · opens</span>{:else}Opens{/if}{:else}{r.word}{/if}</span>
 					<span class="un-clock"><Countdown at={r.at} dir={r.dir} /></span>
 				</li>
 			{/each}
@@ -93,6 +92,8 @@
 	@container (max-width: 379.98px) {
 		.un-list { grid-template-columns: 8px 16px 20px minmax(0, 1fr) auto auto 8px; }
 		.un-env { display: none; }
+		/* a phone card: "3 waiting" + the countdown say it; the window keeps its name */
+		.un-opens { display: none; }
 		.un-ph > :nth-child(3) { grid-column: 4 / 7; }
 	}
 </style>
