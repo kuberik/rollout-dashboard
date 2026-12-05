@@ -59,25 +59,22 @@
 		{ key: 'control', label: 'Home', href: href('/') },
 		{ key: 'rollouts', label: 'Rollouts', href: href('/rollouts') },
 		{ key: 'apps', label: 'Apps', href: href('/apps') },
-		{ key: 'environments', label: 'Environments', href: href('/environments') },
+		{ key: 'fleet', label: 'Fleet', href: href('/fleet') },
 		{ key: 'activity', label: 'Activity', href: href('/activity') },
 		{ key: 'changes', label: 'Changes', href: href('/changes') },
 		// Reached from a rollout's Dependencies tab ("Whole network ›"), not from
 		// the sidebar — so the crumb is the only thing on the page that names it.
-		{ key: 'dependencies', label: 'Dependencies', href: href('/dependencies') },
-		// exp/fleet: reached by URL only (no sidebar entry until the owner picks it)
-		{ key: 'fleet', label: 'Fleet', href: href('/fleet') }
+		{ key: 'dependencies', label: 'Dependencies', href: href('/dependencies') }
 	];
 	const currentSection = $derived.by<Section>(() => {
 		const p = appPath(page.url.pathname);
 		if (p.startsWith('/apps')) return SECTIONS[2];
-		if (p.startsWith('/environments') || p.startsWith('/envs/')) return SECTIONS[3];
+		if (p.startsWith('/fleet') || p.startsWith('/environments') || p.startsWith('/envs/')) return SECTIONS[3];
 		if (p.startsWith('/activity')) return SECTIONS[4];
 		if (p.startsWith('/changes') || p.startsWith('/revisions') || p.startsWith('/versions'))
 			return SECTIONS[5];
 		if (p.startsWith('/dependencies')) return SECTIONS[6];
-		if (p.startsWith('/fleet')) return SECTIONS[7];
-		if (p.startsWith('/rollouts') || p.startsWith('/namespaces/')) return SECTIONS[1];
+				if (p.startsWith('/rollouts') || p.startsWith('/namespaces/')) return SECTIONS[1];
 		return SECTIONS[0];
 	});
 

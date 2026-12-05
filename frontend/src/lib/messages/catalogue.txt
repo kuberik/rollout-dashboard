@@ -97,16 +97,15 @@ lib/CommandPalette.svelte	code	build …
 lib/CommandPalette.svelte	code	Change version…
 lib/CommandPalette.svelte	code	Changes and where they landed
 lib/CommandPalette.svelte	aria-label	Clear scope
+lib/CommandPalette.svelte	code	Clusters and environments
 lib/CommandPalette.svelte	aria-label	Command palette
 lib/CommandPalette.svelte	code	Copied …
 lib/CommandPalette.svelte	code	Copied … to the clipboard
 lib/CommandPalette.svelte	code	Copy build sha
 lib/CommandPalette.svelte	code	Could not copy …. The browser blocked clipboard access — select the text and copy it manually.
-lib/CommandPalette.svelte	code	Cross-env matrix
 lib/CommandPalette.svelte	code	Every environment of … is on the newest version it has
+lib/CommandPalette.svelte	code	Everything at a glance
 lib/CommandPalette.svelte	code	failed failing failure
-lib/CommandPalette.svelte	text	Fleet overview
-lib/CommandPalette.svelte	code	Fleet overview — everything at a glance
 lib/CommandPalette.svelte	code	Full inventory list
 lib/CommandPalette.svelte	code	My pull requests across the repos this cluster deploys
 lib/CommandPalette.svelte	code	Open logs
@@ -607,7 +606,7 @@ lib/components/home/film/h3/DeliveryPulse.svelte	text	Last … days
 lib/components/home/film/h3/DeliveryPulse.svelte	text	No history yet
 lib/components/home/film/h3/EnvPulse.svelte	text	No history yet
 lib/components/home/film/h3/HomeH3.svelte	aria-label	Delivery pulse
-lib/components/home/film/h3/HomeH3.svelte	aria-label	Fleet and what happens next
+lib/components/home/film/h3/HomeH3.svelte	aria-label	Rollouts and what happens next
 lib/components/home/film/h3/journey.ts	code	+…d …h
 lib/components/home/film/h3/journey.ts	code	+…h …m
 lib/components/home/film/h3/journey.ts	code	${new Date(at).toLocaleDateString('en-GB', { ...o, weekday: 'short' })} …

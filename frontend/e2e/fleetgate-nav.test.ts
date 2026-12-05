@@ -21,7 +21,7 @@ for (const vp of [{ name: '1440', width: 1440, height: 900 }, { name: '390', wid
 		page.on('pageerror', (e) => errors.push(e.message));
 		await page.goto('/rollouts');
 		await settled(page, 'first load');
-		for (const href of ['/apps', '/rollouts', '/environments', '/changes', '/', '/apps']) {
+		for (const href of ['/apps', '/rollouts', '/fleet', '/changes', '/', '/apps']) {
 			await go(page, `a[href="${href}"]`, `to ${href}`);
 		}
 		// an app, then its tabs
@@ -40,7 +40,7 @@ for (const vp of [{ name: '1440', width: 1440, height: 900 }, { name: '390', wid
 			const l = page.locator(`a[href="${t}"]`).locator('visible=true').first();
 			if (await l.count()) { await l.click(); await settled(page, `rollout tab ${t}`); }
 		}
-		await go(page, 'a[href="/environments"]', 'rollout -> environments');
+		await go(page, 'a[href="/fleet"]', 'rollout -> fleet');
 		expect(errors).toEqual([]);
 	});
 }

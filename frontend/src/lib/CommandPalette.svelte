@@ -707,10 +707,10 @@
 		// is reached from a rollout's Dependencies tab, not from the sidebar, and
 		// `Sidebar.svelte` has no entry for it either.
 		const actions: { title: string; href: string; subtitle?: string }[] = [
-			{ title: 'Home', subtitle: 'Fleet overview — everything at a glance', href: href('/') },
+			{ title: 'Home', subtitle: 'Everything at a glance', href: href('/') },
 			{ title: 'Rollouts', subtitle: 'Full inventory list', href: href('/rollouts') },
 			{ title: 'Apps', subtitle: 'Apps across environments', href: href('/apps') },
-			{ title: 'Environments', subtitle: 'Cross-env matrix', href: href('/environments') },
+			{ title: 'Fleet', subtitle: 'Clusters and environments', href: href('/fleet') },
 			{ title: 'Changes', subtitle: 'Changes and where they landed', href: href('/changes') },
 			{ title: 'Activity', subtitle: 'Recent deployments', href: href('/activity') },
 			// ⭐ APPROACH B, ITEM C — `/me` IS DELIBERATELY NOT IN THE SIDEBAR
@@ -2509,7 +2509,7 @@
 							<p class="px-3 pb-1 pt-1 t-meta text-fg-subtle">
 								and {attention.length - attentionShown.length} more — type to find one, or open
 								<a href={href('/')} class="underline hover:text-fg"
-									>Fleet overview</a
+									>Home</a
 								>
 							</p>
 						{/if}

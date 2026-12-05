@@ -31,7 +31,7 @@
 	]);
 </script>
 
-<Card icon={GridOutline} title="Fleet" padded={false} class="h-full" bodyClass="flex flex-col">
+<Card icon={GridOutline} title="Rollouts" titleHref="/rollouts" padded={false} class="h-full" bodyClass="flex flex-col">
 	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-fleet-rollup>{S.total} apps</span>{/snippet}
 	<div class="fx" class:fx--bare={!bar} data-fleet-states>
 		<!-- data-layout="canvas": four counts of one summary side by side (a stat row), not one list split into columns -->

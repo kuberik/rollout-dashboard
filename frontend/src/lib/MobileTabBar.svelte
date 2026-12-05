@@ -7,7 +7,7 @@
 		HomeOutline,
 		GridOutline,
 		RocketOutline,
-		LayersOutline,
+		ServerOutline,
 		CodePullRequestOutline
 	} from 'flowbite-svelte-icons';
 
@@ -29,7 +29,7 @@
 		{ key: 'control', href: '/', label: 'Home', icon: HomeOutline },
 		{ key: 'rollouts', href: '/rollouts', label: 'Rollouts', icon: GridOutline },
 		{ key: 'apps', href: '/apps', label: 'Apps', icon: RocketOutline },
-		{ key: 'envs', href: '/environments', label: 'Envs', icon: LayersOutline },
+		{ key: 'envs', href: '/fleet', label: 'Fleet', icon: ServerOutline },
 		// Five items: six clipped `Activity` at 390 (AD round 1). Activity stays
 		// one tap away from Home's Recent activity card.
 		{ key: 'changes', href: '/changes', label: 'Changes', icon: CodePullRequestOutline }
@@ -38,7 +38,7 @@
 		const path = appPath(page.url.pathname);
 		if (navHref === '/') return path === '/';
 		if (navHref === '/rollouts') return path === '/rollouts' || path.startsWith('/rollouts/') || path.startsWith('/namespaces/');
-		if (navHref === '/environments') return path === '/environments' || path.startsWith('/envs/');
+		if (navHref === '/fleet') return path.startsWith('/fleet') || path === '/environments' || path.startsWith('/envs/');
 		return path === navHref || path.startsWith(navHref + '/');
 	}
 

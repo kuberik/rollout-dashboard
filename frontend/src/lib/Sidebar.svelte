@@ -33,7 +33,7 @@
 		HomeOutline,
 		GridOutline,
 		RocketOutline,
-		LayersOutline,
+		ServerOutline,
 		ClockOutline,
 		CodePullRequestOutline,
 		SearchOutline,
@@ -60,7 +60,7 @@
 		{ key: 'control', href: '/', label: 'Home', icon: HomeOutline },
 		{ key: 'rollouts', href: '/rollouts', label: 'Rollouts', icon: GridOutline },
 		{ key: 'changes', href: '/changes', label: 'Changes', icon: CodePullRequestOutline },
-		{ key: 'envs', href: '/environments', label: 'Environments', icon: LayersOutline },
+		{ key: 'envs', href: '/fleet', label: 'Fleet', icon: ServerOutline },
 		{ key: 'apps', href: '/apps', label: 'Apps', icon: RocketOutline },
 		{ key: 'activity', href: '/activity', label: 'Activity', icon: ClockOutline }
 	] as const;
@@ -107,7 +107,7 @@
 		if (navHref === '/') return path === '/';
 		if (navHref === '/rollouts')
 			return path === '/rollouts' || path.startsWith('/rollouts/') || path.startsWith('/namespaces/');
-		if (navHref === '/environments') return path === '/environments' || path.startsWith('/envs/');
+		if (navHref === '/fleet') return path.startsWith('/fleet') || path === '/environments' || path.startsWith('/envs/');
 		return path === navHref || path.startsWith(navHref + '/');
 	}
 
