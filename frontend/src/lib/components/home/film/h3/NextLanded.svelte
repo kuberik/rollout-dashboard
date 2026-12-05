@@ -4,7 +4,7 @@
 	/**
 	 * LANDED (?next=landed). Role: "what shipped in the last day?", the satisfying end of the loop Your changes starts. ONE list of identity
 	 * ChangeRows (glyph | title over app · #PR · author | done mark | age), the change-rows grid every change list uses; no env tag (every row
-	 * reached prod, the card title says so). At most 5 rows, then "+N more" to /changes. Model: landed.ts.
+	 * reached prod, the card title says so). At most 5 rows, then a plain link to /changes (Landed today); never a count fold. Model: landed.ts.
 	 */
 	import { CheckOutline } from 'flowbite-svelte-icons';
 	import Card from '$lib/components/Card.svelte';
@@ -20,7 +20,7 @@
 </script>
 
 <Card icon={CheckOutline} title="Landed" padded={false} id="landed-today">
-	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if F.loading}<SkeletonBar width="w-16" height="h-3" inline />{:else}{L.more ? `${L.total} in the last 24h` : 'Last 24 hours'}{/if}</span>{/snippet}
+	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if F.loading}<SkeletonBar width="w-16" height="h-3" inline />{:else}Last 24 hours{/if}</span>{/snippet}
 	{#if F.loading}
 		<ul class="m-0 list-none p-0" aria-hidden="true" data-landed-loading>{#each [0, 1] as i (i)}<li class="ld-sk"><SkeletonBar width="w-5" height="h-5" /><span class="ld-sk-t"><SkeletonBar width="w-48" height="h-3.5" /><SkeletonBar width="w-32" height="h-3" /></span></li>{/each}</ul>
 	{:else if L.rows.length}
@@ -32,7 +32,8 @@
 				</ChangeRow>
 			{/each}
 		</ul>
-		{#if L.more}<a href="/changes" class="ld-more t-meta" data-landed-more>+{L.more} more</a>{/if}
+		<!-- no "+N more" count fold (Luka): a plain link to the full list, /changes with its "Landed today" quick filter on -->
+		{#if L.more}<a href="/changes?opt=all&landed=today" class="ld-more t-meta" data-landed-more>All landed in the last 24h ›</a>{/if}
 	{:else}
 		<p class="ld-end t-meta" data-landed-end><FilmMark mark="notreached" /><span>Nothing reached prod in 24 hours</span></p>
 	{/if}

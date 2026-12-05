@@ -55,7 +55,7 @@
 		     main = deploys chart, Your changes; side = Fleet, Up next. Phone order: Spotlight, deploys chart, Fleet, Your changes, Up next -->
 		<div class="h3-split h3-cols" data-layout="aside-fluid" data-layout-reason="the deploys chart and your changes beside the Fleet and what happens next: different content, both fluid">
 			<div class="h3-main"><div class="o1"><EnvPulse /></div><div class="o3"><YourChanges {F} calmPrefix={!F.needs.length} /></div></div>
-			<aside class="h3-side" aria-label="Fleet and what happens next"><div class="o2"><FleetStates {hs} {F} bar={false} /></div><div class="o4" data-home-next={next ?? 'upnext'}>{#if next === 'landed'}<NextLanded {hs} {F} />{:else if next === 'pulse'}<DeliveryPulse days={7} line />{:else if next === 'windows'}<UpNext {hs} {F} only="window" />{:else}<UpNext {hs} {F} />{/if}</div></aside>
+			<aside class="h3-side" aria-label="Fleet and what happens next"><div class="o2"><FleetStates {hs} {F} bar={false} /></div><div class="o4" data-home-next={next ?? 'upnext'}>{#if next === 'landed'}<NextLanded {hs} {F} />{:else if next === 'pulse'}<DeliveryPulse days={7} line />{:else if next === 'windows'}<UpNext {hs} {F} only="window" cap={8} />{:else}<UpNext {hs} {F} />{/if}</div></aside>
 		</div>
 	{/if}
 </div>

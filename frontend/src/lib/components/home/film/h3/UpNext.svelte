@@ -54,7 +54,7 @@
 			{/each}
 			<!-- r5: no extra placeholder row under rows that are already drawn: it only ever shrank the card after first paint -->
 		</ul></div>
-		{#if U.more}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{/if}
+		{#if U.more}{#if only === 'window'}<a href="/fleet" class="un-more t-meta" data-up-next-more>All deploy windows on Fleet ›</a>{:else}<a href="/rollouts" class="un-more t-meta" data-up-next-more>+{U.more} more ›</a>{/if}{/if}
 	{:else if loading}
 		<ul class="m-0 list-none p-0" aria-hidden="true" data-up-next-loading><li class="un-sk"><SkeletonBar width="w-4" height="h-4" /><SkeletonBar width="w-48" height="h-3.5" /></li></ul>
 	{:else}
