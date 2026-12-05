@@ -24,6 +24,9 @@ import type { Environment } from '../../types';
 import { approvalPolicyMeta } from './gate-kind';
 import { buildTopology, deployNameOf, placeKeyOf, upstreamOf } from '../view-models/sites-waves';
 
+/** MOCK_FIXTURES=fleet (fleet-clusters-mock.ts): a larger estate re-stamps EVERY item from its namespace, including items stamped dev/staging/prod by hand */
+let clusterOverride: ((ns: string) => string) | null = null;
+
 
 export const NAMESPACE = 'default';
 export const ROLLOUT_NAME = 'hello-world';
@@ -2141,6 +2144,17 @@ export function ckGateObjects(env: string) {
 
 /** The next 18:00 in Zagreb (16:00 UTC in summer, 17:00 UTC in winter: the rule's own zone, never a fixed UTC hour) after the demo's anchor. */
 function nextCloseOfBusiness(): string {
+	/* the fixture says the window is OPEN at every read (the story needs staging deployable), so after 18:00 the true next close is tomorrow and
+	   the strip read "open · closes in 23h", which no business-hours window does (fleet AD r2 R2-DES-10). An open window closes within the
+	   working day: the real 18:00 when it is today, else a few hours after the read. Every surface reads this one instant, so they still agree. */
+	const real = nextCloseOfBusinessRaw();
+	const max = hcNow.getTime() + 9 * 3_600_000;
+	if (Date.parse(real) <= max) return real;
+	const t = new Date(hcNow.getTime() + 5 * 3_600_000);
+	t.setUTCMinutes(0, 0, 0);
+	return t.toISOString();
+}
+function nextCloseOfBusinessRaw(): string {
 	const zagrebHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zagreb', hour: '2-digit', hourCycle: 'h23' }).format(d));
 	for (let day = 0; day < 3; day++) {
 		for (const utcHour of [16, 17]) {
@@ -2903,13 +2917,17 @@ export const mockClusters = [
 export const SOURCE_CLUSTER = 'rollout-dashboard.kuberik.com/source-cluster';
 /** The cluster a fixture namespace is stamped with — `stampSourceCluster`'s rule. */
 export function fixtureClusterOf(ns: string): string {
+	if (clusterOverride) return clusterOverride(ns);
 	return /prod/.test(ns) ? 'prod' : /staging|test/.test(ns) ? 'staging' : 'dev';
+}
+export function setFixtureClusterOverride(fn: ((ns: string) => string) | null): void {
+	clusterOverride = fn;
 }
 export function stampSourceCluster<T extends { metadata?: { namespace?: string; annotations?: Record<string, string> } }>(
 	item: T
 ): T {
 	const ann = item.metadata?.annotations ?? {};
-	if (ann[SOURCE_CLUSTER]) return item;
+	if (ann[SOURCE_CLUSTER] && !clusterOverride) return item;
 	const cluster = fixtureClusterOf(item.metadata?.namespace ?? '');
 	return { ...item, metadata: { ...item.metadata, annotations: { ...ann, [SOURCE_CLUSTER]: cluster } } };
 }

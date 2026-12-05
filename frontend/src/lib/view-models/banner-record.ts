@@ -49,8 +49,27 @@ export interface RecordFact {
 	env?: boolean;
 }
 
+/** a rollback drawn as what happened: [from] deployed → check failed → rolled back (automatically) to [to] · when */
+export interface RecordSequence {
+	from: string;
+	to: string;
+	/** the check that failed (human name) */
+	check?: string | null;
+	auto: boolean;
+	/** "12m" */
+	at?: string | null;
+}
+
 export interface BannerRecord {
+	/** failing checks drawn as rich lines (mark, name, since, the measurement as a threshold bar); worst first, at most 3 */
 	checks?: RecordCheck[];
+	/** a rollback drawn as one sequence line */
+	sequence?: RecordSequence | null;
+	/** the provider's own words, verbatim, in a quiet excerpt card */
+	excerpt?: string | null;
+	/** short sentences (never label: value) */
+	notes?: string[];
+	/** label/value facts: only the held and refused records keep them (coordinator 2026-12-04: Held is the reference, unchanged) */
 	facts?: RecordFact[];
 	link?: { label: string; href: string } | null;
 }
@@ -88,5 +107,14 @@ export function recordChecksOfVerdicts(rows: VerdictRow[], nameOf?: (ref: string
 	return rows.map((r) => {
 		const state: RecordState = r.rollsBack ? 'failing' : 'warning';
 		return { key: r.key, name: nameOf?.(r.ref) || shortRef(r.ref), state, word: r.rollsBack ? 'Failed' : 'Warning', message: r.message ?? r.why };
+	});
+}
+
+/** live HealthChecks that fail now → record rows (the rollout page's health hold): human name, the failing observation's figure, since */
+export function recordChecksOfLive(hcs: { metadata?: { name?: string; annotations?: Record<string, string> }; status?: { observations?: HealthObservation[]; lastChangeTime?: string; message?: string } }[], ago: (iso: string) => string): RecordCheck[] {
+	return hcs.map((h, i) => {
+		const obs = h.status?.observations?.find((o) => o.healthy === false) ?? null;
+		const figure = figureOfObs(obs);
+		return { key: h.metadata?.name ?? String(i), name: h.metadata?.annotations?.['kuberik.com/display-name'] || h.metadata?.name || 'health check', state: 'failing' as const, word: 'Failing', figure, message: figure ? null : (obs?.message ?? h.status?.message ?? null), since: h.status?.lastChangeTime ? ago(h.status.lastChangeTime) : null };
 	});
 }

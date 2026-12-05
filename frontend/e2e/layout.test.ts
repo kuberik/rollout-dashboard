@@ -232,6 +232,15 @@ test('fixture (fail): one list split into columns', async ({ page }) => {
 
 type Spec = { name: string; owner?: string; /** a deliberate, documented failure (test.fail): the test fails if it starts passing */ known?: string; url: (page: Page) => Promise<string | null> };
 const fixed = (name: string, url: string, owner?: string): Spec => ({ name, owner, url: async () => url });
+/** a change page found by repo + title (PR numbers shift when a fixture app joins the mock feed; cross-page-agreement.test.ts finds its cases the same way) */
+const titled = (name: string, repo: string, title: string, query: string): Spec => ({
+	name,
+	url: async (page) => {
+		const r = await page.request.get('/api/github/changes?days=365');
+		const c = ((await r.json()) as { changes: { htmlUrl: string; title?: string }[] }).changes.find((x) => x.htmlUrl.includes(`/exampleco/${repo}/`) && x.title === title);
+		return c ? `/changes/${c.htmlUrl.replace(/^https:\/\//, '').replace('/commit/', '/')}${query}` : null;
+	}
+});
 const linked = (name: string, from: string, sel: string, not?: RegExp, suffix = '', owner?: string): Spec => ({
 	name,
 	owner,
@@ -292,10 +301,16 @@ const SPECS: Spec[] = [
 	fixed('app page opt film', '/apps/shipping-api?opt=film'),
 	linked('env page', '/environments', 'a[href^="/envs/"]', undefined, '', 'ship-envs-v2'),
 	linked('change page', '/changes', 'a[href^="/changes/"]', /^\/changes\/?$/),
-	/* change-page-why: ?opt=why, Where it runs at full width, Journey and Change as two equal fluid sections (data-layout=sections), awaiting Luka's OK */
-	fixed('change page opt why', '/changes/github.com/exampleco/checkout-api/pull/103?opt=why'),
-	fixed('change page opt why multi', '/changes/github.com/exampleco/platform-telemetry/pull/28?opt=why'),
-	fixed('change page opt why held2', '/changes/github.com/exampleco/payout-api/pull/81?opt=why'),
+	/* change-page-why: ?opt=why, Where it runs at full width, Where | Journey as fluid sections (data-layout=sections) from a 1600 body, awaiting Luka's OK. Found by title: rows pinned to PR numbers
+	   (#103 / #28 / #81) opened OTHER changes after the fixture apps were renumbered, which drew the default 3fr | 2fr split (677/452 at 1440) on integration */
+	titled('change page opt why', 'checkout-api', 'Fix tax calculation for EU regions', '?opt=why'),
+	titled('change page opt why multi', 'platform-telemetry', 'Bump the shared platform-telemetry client to v3', '?opt=why'),
+	titled('change page opt why held2', 'payout-api', 'Add a sign-off step for payouts over the daily limit', '?opt=why'),
+	/* change-page-rich: ?opt=better, the default page improved: strip unboxed, History 3fr | side 2fr (data-layout=aside-fluid), awaiting Luka's OK */
+	titled('change page opt better', 'checkout-api', 'Fix tax calculation for EU regions', '?opt=better'),
+	titled('change page opt better multi', 'platform-telemetry', 'Bump the shared platform-telemetry client to v3', '?opt=better'),
+	titled('change page opt better held2', 'payout-api', 'Add a sign-off step for payouts over the daily limit', '?opt=better'),
+	titled('change page opt better rolledback', 'cart-service', 'Fix stale totals after a coupon is removed', '?opt=better'),
 	namespace,
 	rollout(''),
 	rollout('/gates'),

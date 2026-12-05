@@ -153,6 +153,10 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/helm-fixtures')).install();
 		resetDemoState();
 	}
+	/** `MOCK_FIXTURES=fleet` serves the PROPOSED `GET /api/fleet/clusters` (k8s/Flux/controller versions, nodes, region per cluster; fleet-clusters-mock.ts). Mock only. */
+	if (fixtureFlags.includes('fleet')) {
+		(await import('./src/lib/demo/fleet-clusters-mock')).install(true, fixtureFlags.includes('stress-fleet'));
+	}
 	const homeFixture = loadHomeFixture();
 	/**
 	 * ⭐ SCENARIO PER REQUEST (r39). `MOCK_SCENARIO=home-incident|home-calm|home-quiet` is the default; the `kuberik_scenario` cookie (set by

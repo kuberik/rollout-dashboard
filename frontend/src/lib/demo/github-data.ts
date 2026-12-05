@@ -1232,7 +1232,9 @@ function buildRange(
 		// the same `synthSha` the filler commits above already use — never
 		// collidable with a real ladder tag.
 		const stepSha = i === hiIdx || app.unreleased?.includes(toSha) ? toSha : synthSha(`${seed}-step`);
-		commits.push(makeCommit(app.owner, app.repo, app.headline(i), stepSha, thisDateMs));
+		/* the step's own commit is the PR / commit record's (landmarkChanges): the SAME author, so a range never names a different person than the PR (change-page-rich truth fix: #108 read sam-oliver in the range, paul-stevens on the PR) */
+		const stepAuthor = authorForSha(toSha, seed + 'a2');
+		commits.push({ ...makeCommit(app.owner, app.repo, app.headline(i), stepSha, thisDateMs), author: stepAuthor, authorUrl: `https://github.com/${stepAuthor}`, avatarUrl: avatarFor(stepAuthor) });
 		const stat = transitionStat(seed);
 		additions += stat.add;
 		deletions += stat.del;
@@ -1577,7 +1579,8 @@ function respondPull(owner: string, repo: string, number: number): GithubMockRes
 		openedAt: new Date(match.mergedAtMs - openLagMs).toISOString(),
 		headSha: commitShaFor(match.headSha),
 		changedFiles: match.changedFiles,
-		...prDiffStat(`${owner}/${repo}#${number}`, match.changedFiles),
+		/* seeded by the merge commit, not the PR number: numbers shift when a fixture app joins the feed, a PR's diff does not (change-page-rich truth fix) */
+		...prDiffStat(`${owner}/${repo}@${match.mergeCommitSha}`, match.changedFiles),
 		checks: {
 			state: checksState,
 			total: 1 + (hashStr(`${repo}${number}checks`) % 4),

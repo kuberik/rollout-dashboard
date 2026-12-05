@@ -12,17 +12,30 @@
 	import { now } from '$lib/stores/time';
 	import { deployActs } from '$lib/history-marks';
 	import { formatTimeAgoCompact } from '$lib/utils';
-	import { weekSummary, summaryEmpty } from './app-model';
+	import { weekSummary, summaryEmpty, weekDays, weekWindows } from './app-model';
+	import AppWeekFine from './AppWeekFine.svelte';
+	import AppWeek from './AppWeek.svelte';
+	import { page } from '$app/state';
 	import type { Rollout } from '../../../../types';
 	let { days, rollouts, recoveredOf = undefined, sinceOf = undefined, film = false }: { /** ?opt=film: the short list of facts, never the 3-up figure grid (FILM-BAR §8: no KPI strips) */ film?: boolean; deploys?: number; days: number; rollouts: Rollout[]; /** the place's live failure age (data.ts failureSinceAt), the one its ledger row prints: Last failure reads the same instant */ sinceOf?: (r: Rollout) => string | null; /** the place's current failure has every check OK again: its count reads neutral, not failing */ recoveredOf?: (r: Rollout) => boolean } = $props();
 
 	const sum = $derived(weekSummary(rollouts.map((r) => ({ history: (r.status?.history ?? []) as never, rolledBack: deployActs(r).map((a) => a?.kind === 'rollback'), recovered: !!recoveredOf?.(r), failureSince: sinceOf?.(r) ?? null })), days, $now.getTime()));
 	/* r5b AD B2 (too minimal): the default page's Median to healthy, kept as one more row (the History tab's own spelling, HistorySummaryCard spanLabel) */
 	const spanLabel = (ms: number) => { const m = Math.round(ms / 60_000); if (m < 60) return `${m}m`; const h = Math.floor(m / 60); return m % 60 === 0 ? `${h}h` : `${h}h ${m % 60}m`; };
+	/* ?opt=film&stats=bars|strip|spark (Luka 2026-12-04 18:36: a visual, not a label/value table): three variants for Luka to pick */
+	const statsOpt = $derived.by(() => { try { const v = page.url.searchParams.get('stats'); return v === 'bars' || v === 'spark' || v === 'bars2' || v === 'spark2' ? v : null; } catch { return null; } });
+	const weekInput = $derived(rollouts.map((r) => ({ history: (r.status?.history ?? []) as never, rolledBack: deployActs(r).map((a) => a?.kind === 'rollback') })));
+	const week = $derived(weekDays(weekInput, $now.getTime()));
+	/* bars2 / spark2 (Luka 22:36, finer + a y-axis): 6-hour windows; their sums equal `week`'s totals */
+	const windows = $derived(statsOpt === 'bars2' || statsOpt === 'spark2' ? weekWindows(weekInput, $now.getTime(), 6) : []);
 	const lastFailureAgo = $derived(sum.lastFailureMs === null ? null : `${formatTimeAgoCompact(new Date(sum.lastFailureMs).toISOString(), $now)} ago`);
 </script>
 
-{#if film}
+{#if film && (statsOpt === 'bars2' || statsOpt === 'spark2')}
+<AppWeekFine variant={statsOpt} {windows} {week} />
+{:else if film && (statsOpt === 'bars' || statsOpt === 'spark')}
+<AppWeek variant={statsOpt} {week} />
+{:else if film}
 <!-- app-page-film (AD r4, text budget): three counts; "Last failure" left (a live failure is the banner's, the History tab dates the rest).
      (AD r1): the app's record as counts in the card's own 40px one-line rows, ALWAYS shown (a calm week reads 0 and None, so the
      side column keeps the same cards whatever the data); counts, never a per-deploy list (FILM-BAR §5c), neutral ink (§5a), no figure grid (§8) -->

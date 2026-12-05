@@ -1846,15 +1846,28 @@ export function holdCausePredicate(story: Parameters<typeof holdCausePhrase>[0],
 export function prPipelineGraph(
 	rollouts: Rollout[],
 	environments: Environment[],
-	rolloutDependencies: { items?: RolloutDependency[] } | null | undefined
+	rolloutDependencies: { items?: RolloutDependency[] } | null | undefined,
+	shared?: PrPipelineShared
 ): RolloutGraph {
 	return buildRolloutGraph({
 		rollouts,
 		environments,
 		dependencies: rolloutDependencies?.items ?? [],
 		envOrder: [],
-		gates: buildGateContext({ environments: { items: environments }, rolloutDependencies, rollouts })
+		gates: shared?.gateCtx ?? buildGateContext({ environments: { items: environments }, rolloutDependencies, rollouts })
 	});
+}
+/** the per-snapshot inputs `buildPrPipeline` would otherwise rebuild for every change (read-only there) */
+export type PrPipelineShared = { gateCtx: ReturnType<typeof buildGateContext>; groups: ReturnType<typeof groupRolloutsByApp> };
+export function prPipelineShared(
+	rollouts: Rollout[],
+	environments: Environment[],
+	rolloutDependencies: { items?: RolloutDependency[] } | null | undefined
+): PrPipelineShared {
+	return {
+		gateCtx: buildGateContext({ environments: { items: environments }, rolloutDependencies, rollouts }),
+		groups: groupRolloutsByApp(rollouts, environments)
+	};
 }
 
 export function buildPrPipeline(
@@ -1864,14 +1877,16 @@ export function buildPrPipeline(
 	rolloutDependencies: { items?: RolloutDependency[] } | null | undefined,
 	now: Date = new Date(),
 	/** `graph`: `prPipelineGraph()` over these same inputs, built once by a caller with many changes. */
-	opts: { graph?: RolloutGraph } = {}
+	opts: { graph?: RolloutGraph; /** `prPipelineShared()` over the same inputs: the gate context and app groups, built once for many changes (changes-why perf) */ shared?: PrPipelineShared } = {}
 ): PrPipelineVM {
 	const set = buildContainedSet(meta);
-	const gateCtx = buildGateContext({
-		environments: { items: environments },
-		rolloutDependencies,
-		rollouts
-	});
+	const gateCtx =
+		opts.shared?.gateCtx ??
+		buildGateContext({
+			environments: { items: environments },
+			rolloutDependencies,
+			rollouts
+		});
 	// ⭐ THE HOLD-ONE-RULE (design/rollout 69941ab, squad-rollout) — "held"
 	// now means a GATE or a CONTRACT holds the build. `promotionHoldBreakdown`
 	// only knows about a contract hold when it is handed one
@@ -1900,7 +1915,7 @@ export function buildPrPipeline(
 	// `status.source` is — so `https://github.com/o/r.git` and `o/r` agree.
 	const expectedRepoKey = repoKeyFromSource(`github.com/${meta.owner}/${meta.repo}`, '');
 
-	const groups = groupRolloutsByApp(rollouts, environments);
+	const groups = opts.shared?.groups ?? groupRolloutsByApp(rollouts, environments);
 	let services: PrService[] = [];
 	// ⭐ ROUND 3 (2026-09-10 ruling A, "NO RELEASE MEANS NOT AFFECTED"). Every
 	// app whose `status.source` matches this PR's own repository, but which

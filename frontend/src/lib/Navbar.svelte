@@ -1,11 +1,9 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-	import { shortRevision } from '$lib/version-utils';
 	import { isApplePlatform } from '$lib/shortcut-hint';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { parseChangeSlug } from '$lib/pr-ref';
 	import { MoonOutline, SunOutline, SearchOutline } from 'flowbite-svelte-icons';
 	import LogoDark from '$lib/assets/logo-rotate-dark.svg?raw';
 	import LogoLight from '$lib/assets/logo-rotate-light.svg?raw';
@@ -51,14 +49,6 @@
 	const appDetailMatch = $derived(appPath(page.url.pathname).match(/^\/apps\/([^/]+)/));
 	const envDetailMatch = $derived(appPath(page.url.pathname).match(/^\/envs\/([^/]+)/));
 	const nsDetailMatch = $derived(appPath(page.url.pathname).match(/^\/namespaces\/([^/]+)/));
-	// /changes/<host>/<owner>/<repo>/(pull/<n> | <sha>): the crumb names the change by its short ref ("#14", "a1b2c3d").
-	const changeRef = $derived.by(() => {
-		const m = appPath(page.url.pathname).match(/^\/changes\/(.+)$/);
-		if (!m) return null;
-		const parsed = parseChangeSlug(m[1].split('/').filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch { return s; } }));
-		if (!parsed) return null;
-		return parsed.ref.kind === 'pull' ? `#${parsed.ref.number}` : shortRevision(parsed.ref.sha);
-	});
 
 	// Section breadcrumb: every page belongs to a section. Render as a
 	// plain static link (no dropdown) — sidebar is the section switcher.
@@ -74,7 +64,9 @@
 		{ key: 'changes', label: 'Changes', href: href('/changes') },
 		// Reached from a rollout's Dependencies tab ("Whole network ›"), not from
 		// the sidebar — so the crumb is the only thing on the page that names it.
-		{ key: 'dependencies', label: 'Dependencies', href: href('/dependencies') }
+		{ key: 'dependencies', label: 'Dependencies', href: href('/dependencies') },
+		// exp/fleet: reached by URL only (no sidebar entry until the owner picks it)
+		{ key: 'fleet', label: 'Fleet', href: href('/fleet') }
 	];
 	const currentSection = $derived.by<Section>(() => {
 		const p = appPath(page.url.pathname);
@@ -84,6 +76,7 @@
 		if (p.startsWith('/changes') || p.startsWith('/revisions') || p.startsWith('/versions'))
 			return SECTIONS[5];
 		if (p.startsWith('/dependencies')) return SECTIONS[6];
+		if (p.startsWith('/fleet')) return SECTIONS[7];
 		if (p.startsWith('/rollouts') || p.startsWith('/namespaces/')) return SECTIONS[1];
 		return SECTIONS[0];
 	});
@@ -98,7 +91,7 @@
 		if (appDetailMatch) return { kind: 'item' as const, item: decodeURIComponent(appDetailMatch[1]), mono: false };
 		if (envDetailMatch) return { kind: 'item' as const, item: decodeURIComponent(envDetailMatch[1]), mono: false };
 		if (nsDetailMatch) return { kind: 'item' as const, item: decodeURIComponent(nsDetailMatch[1]), mono: false };
-		if (changeRef) return { kind: 'item' as const, item: changeRef, mono: true };
+		/* change pages (2026-12-04): the crumb stops at "Changes": the page's title row carries the number with its repo, linked to the PR (owner rule), so "#108" is said once */
 		return null;
 	});
 

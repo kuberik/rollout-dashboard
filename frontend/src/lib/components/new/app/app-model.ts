@@ -910,3 +910,99 @@ export function causeLine(parts: string[]): string | null {
 			.join(' · ') || null
 	);
 }
+
+/* ── app page ?opt=film &stats= (Luka 2026-12-04 18:36: "some graph / visual instead of this thing"; no label/value table) ───────────────
+   The week as 7 calendar days (today last, the display zone's days), one bucket per day. The caption's totals are the SUM of these buckets,
+   so the chart and its sentence can never disagree. Counting rules are weekSummary's: a deploy is a history entry in the window; failed =
+   bakeStatus Failed; rolled back = deployActs' rollback (capped to the day's non-failed deploys, as dayBuckets caps it); healthy-in = a
+   Succeeded entry's bakeEnd - start. */
+export type WeekDay = { startMs: number; deploys: number; failed: number; rolledBack: number; medianHealthyMs: number | null };
+const median = (xs: number[]): number | null => {
+	if (!xs.length) return null;
+	const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
+	return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+export function weekDays(rollouts: WeekRollout[], nowMs: number, n = 7): { days: WeekDay[]; deploys: number; failed: number; rolledBack: number; medianHealthyMs: number | null } {
+	const today = startOfDayMs(new Date(nowMs));
+	const starts = Array.from({ length: n }, (_, i) => startOfDayMs(new Date(today - (n - 1 - i) * 86_400_000 + 43_200_000)));
+	const raw = starts.map(() => ({ deploys: 0, failed: 0, rolledBack: 0, healthy: [] as number[] }));
+	const all: number[] = [];
+	for (const r of rollouts) {
+		r.history.forEach((h, i) => {
+			const t = h.timestamp ? new Date(h.timestamp).getTime() : NaN;
+			if (!(t >= starts[0] && t <= nowMs)) return;
+			const k = starts.indexOf(startOfDayMs(new Date(t)));
+			if (k < 0) return;
+			const d = raw[k];
+			d.deploys++;
+			if (h.bakeStatus === 'Failed') d.failed++;
+			else if (r.rolledBack[i]) d.rolledBack++;
+			if (h.bakeStatus === 'Succeeded' && h.bakeEndTime) {
+				const e = new Date(h.bakeEndTime).getTime();
+				if (e > t) { d.healthy.push(e - t); all.push(e - t); }
+			}
+		});
+	}
+	const days = raw.map((d, i) => ({ startMs: starts[i], deploys: d.deploys, failed: d.failed, rolledBack: d.rolledBack, medianHealthyMs: median(d.healthy) }));
+	return { days, deploys: days.reduce((a, d) => a + d.deploys, 0), failed: days.reduce((a, d) => a + d.failed, 0), rolledBack: days.reduce((a, d) => a + d.rolledBack, 0), medianHealthyMs: median(all) };
+}
+/** "4m", "1h 5m": the History tab's span spelling (HistorySummaryCard spanLabel) */
+export const spanWord = (ms: number): string => { const m = Math.max(1, Math.round(ms / 60_000)); if (m < 60) return `${m}m`; const h = Math.floor(m / 60); return m % 60 === 0 ? `${h}h` : `${h}h ${m % 60}m`; };
+/** the card's one sentence: "39 deploys · none failed · healthy in 8m (median)"; words, never a dash, when nothing was measured */
+export function weekSentence(w: { deploys: number; failed: number; rolledBack: number; medianHealthyMs: number | null }): string {
+	if (!w.deploys) return 'No deploys in 7 days';
+	const parts = [`${w.deploys} deploy${w.deploys === 1 ? '' : 's'}`, w.failed ? `${w.failed} failed` : 'none failed'];
+	if (w.rolledBack) parts.push(`${w.rolledBack} rolled back`);
+	parts.push(w.medianHealthyMs === null ? 'healthy time not measured yet' : `healthy in ${spanWord(w.medianHealthyMs)} (median)`);
+	return parts.join(' · ');
+}
+/** one day's hover line: "Tue · 6 deploys · 1 failed" */
+export function dayLine(d: WeekDay, wd: string): string {
+	const parts = [wd, d.deploys ? `${d.deploys} deploy${d.deploys === 1 ? '' : 's'}` : 'no deploys'];
+	if (d.failed) parts.push(`${d.failed} failed`);
+	if (d.rolledBack) parts.push(`${d.rolledBack} rolled back`);
+	if (d.medianHealthyMs !== null) parts.push(`healthy in ${spanWord(d.medianHealthyMs)}`);
+	return parts.join(' · ');
+}
+
+/* ?opt=film&stats=spark2|bars2 (Luka 2026-12-04 22:36: "probably finer grained and i want y axis"): the same week in `hours`-long windows
+   (6h -> 28), each counted by weekDays' rules. Windows start at the display zone's midnight 6 days ago; a window that has not begun yet is
+   `future` (drawn as nothing, never as a zero). The window sums equal weekDays' totals. */
+export type WeekWindow = { startMs: number; endMs: number; deploys: number; failed: number; rolledBack: number; future: boolean };
+export function weekWindows(rollouts: WeekRollout[], nowMs: number, hours = 6, n = 7): WeekWindow[] {
+	const first = startOfDayMs(new Date(startOfDayMs(new Date(nowMs)) - (n - 1) * 86_400_000 + 43_200_000));
+	const step = hours * 3_600_000;
+	const count = Math.round((n * 24) / hours);
+	const out: WeekWindow[] = Array.from({ length: count }, (_, k) => ({ startMs: first + k * step, endMs: first + (k + 1) * step, deploys: 0, failed: 0, rolledBack: 0, future: first + k * step >= nowMs }));
+	for (const r of rollouts) {
+		r.history.forEach((h, i) => {
+			const t = h.timestamp ? new Date(h.timestamp).getTime() : NaN;
+			if (!(t >= first && t <= nowMs)) return;
+			const k = Math.floor((t - first) / step);
+			const w = out[k];
+			if (!w) return;
+			w.deploys++;
+			if (h.bakeStatus === 'Failed') w.failed++;
+			else if (r.rolledBack[i]) w.rolledBack++;
+		});
+	}
+	return out;
+}
+/** a y-axis that reads: 0, a round middle, a round top at or above the busiest window ("0 · 5 · 10") */
+export function niceTicks(max: number): number[] {
+	if (max <= 0) return [0, 1];
+	if (max <= 2) return [0, 1, 2];
+	const raw = max / 2;
+	const mag = 10 ** Math.floor(Math.log10(raw));
+	/* AD stats r2 B-b3: the top sits at most ~35% above the busiest window (111 -> 0 / 60 / 120, not 200) */
+	const steps = mag < 10 ? [1, 2, 3, 4, 5, 6, 8, 10] : [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((m) => m * mag);
+	const step = steps.find((x) => x >= raw && Number.isInteger(x)) ?? Math.ceil(raw);
+	return [0, step, step * 2];
+}
+/** one window's line: "Thu 12:00–18:00 · 3 deploys · 1 failed" */
+export function windowLine(w: WeekWindow, day: string, from: string, to: string): string {
+	const parts = [`${day} ${from}–${to}`, w.deploys ? `${w.deploys} deploy${w.deploys === 1 ? '' : 's'}` : 'no deploys'];
+	if (w.failed) parts.push(`${w.failed} failed`);
+	if (w.rolledBack) parts.push(`${w.rolledBack} rolled back`);
+	return parts.join(' · ');
+}

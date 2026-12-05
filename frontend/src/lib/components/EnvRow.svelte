@@ -28,6 +28,7 @@
 	import NodeMark from '$lib/components/NodeMark.svelte';
 	import { page } from '$app/state';
 	import EnvSitePicker from '$lib/components/EnvSitePicker.svelte';
+	import { ServerOutline } from 'flowbite-svelte-icons';
 	import type { Bead } from '$lib/view-models/bead';
 
 	/**
@@ -58,7 +59,11 @@
 		/** the rollout this page is about (rollout overview): a ring round its mark, "This rollout" in the picker */
 		here?: boolean;
 	};
-	export type EnvLane = { key: string; label: string; app?: string; cells: (EnvCell | null)[] };
+	/**
+	 * ?opt=better (change page strip, round 2): a lane may also carry `href` (the label links there), `state` (the row's ONE state word + age, drawn in a
+	 * column right after the last tier) and `fold` (the lane is a fold row: an icon, a text and a button that expands in place, no cells). Used only with `pairs={false}`.
+	 */
+	export type EnvLane = { key: string; label: string; app?: string; href?: string; state?: { word: string; age?: string }; fold?: { text: string; expanded: boolean; toggle: () => void; mix?: string }; cells: (EnvCell | null)[] };
 
 	export type EnvCell = {
 		key: string;
@@ -104,6 +109,8 @@
 	let {
 		cells = [],
 		lanes = undefined,
+		pairs = true,
+		join = undefined,
 		lane = 'row',
 		size = 'L',
 		variant = undefined,
@@ -112,6 +119,10 @@
 		cells?: EnvCell[];
 		/** several apps (a change shipping 4 apps): one row per app on a shared grid, so a tier's boxes line up in one column */
 		lanes?: EnvLane[];
+		/** `false` (?opt=better): ONE column of rows, never two lanes per row (the >= 900px pairs mode is off), with the lane's name, state word and folds (EnvLane `href` / `state` / `fold`); below 640px a row is two lines (name + state, then its boxes) on the same shared tier columns */
+		pairs?: boolean;
+		/** with `pairs={false}`: the FIXED width in px of the hairline join between consecutive tier boxes (a tier starts at one x on every row) */
+		join?: number;
 		/** the row's key for data-stage-* hooks (single row) */
 		lane?: string;
 		size?: 'L' | 'M';
@@ -277,17 +288,35 @@
 	{#if lanes}
 		<!-- AD strip r1 (4): two lanes per row once two lane widths fit (container query), columns still aligned; each item carries its
 		     two-up grid position as custom properties, one-up is plain auto-placement -->
-		<div class="env-row env-row--{size.toLowerCase()} env-grid" class:env-grid--pairs={lanes.length > 1} style="--env-cols: {cols}">
+		<div class="env-row env-row--{size.toLowerCase()} env-grid" class:env-grid--pairs={pairs && lanes.length > 1} class:env-grid--rows={!pairs} style="--env-cols: {cols}{!pairs && join != null ? `; --env-join: ${join}px` : ''}" data-env-join={!pairs && join != null ? join : undefined}>
 			{#each lanes as l, li (l.key)}
-				{@const base = (li % 2) * (cols + 2)}
-				{@const row = Math.floor(li / 2) + 1}
+				{@const base = pairs ? (li % 2) * (cols + 2) : 0}
+				{@const row = pairs ? Math.floor(li / 2) + 1 : li + 1}
+				{#if !pairs}
+					<div class="env-lane-head" class:env-lane-head--fold={!!l.fold} style="--r2: {row}">
+						{#if l.fold}
+							<button type="button" class="env-fold t-ui text-fg" onclick={l.fold.toggle} aria-expanded={l.fold.expanded} data-where-more data-where-fold={l.key}>
+								<span class="env-fold-icon" aria-hidden="true"><ServerOutline class="h-4 w-4" /></span>
+								<span class="env-fold-text">{l.fold.text}</span>
+							</button>
+						{:else}
+							{#if l.app}
+								<a href={l.href} class="env-lane-label env-lane-label--link" title={l.label} data-env-lane={l.key} data-where-name><AppGlyph name={l.app} size={20} /><span class="env-lane-name t-ui text-fg">{l.label}</span></a>
+							{:else}
+								<span class="env-lane-label" data-env-lane={l.key}></span>
+							{/if}
+							{#if l.state}<span class="env-lane-state" data-env-state={l.key}><span class="t-ui-sm text-fg-muted" data-env-state-word>{l.state.word}</span>{#if l.state.age}<span class="t-meta tabular-nums text-fg-subtle ml-1" data-env-state-age>{l.state.age}</span>{/if}</span>{/if}
+						{/if}
+					</div>
+				{:else}
 				<div class="env-lane-label" title={l.label} data-env-lane={l.key} style="--c2: {base + 1}; --r2: {row}">
 					{#if l.app}<AppGlyph name={l.app} size={20} />{/if}
 					<span class="env-lane-name t-ui-sm text-fg-muted">{l.label}</span>
 				</div>
+				{/if}
 				{#each l.cells as c, i (i)}
 					{#if c}
-						<div class="env-cell env-cell--lane" class:env-cell--join={i > 0 && !!l.cells[i - 1]} data-tier={c.key} data-stage-col="{l.key}|{c.key}" style="--c2: {base + 2 + i}; --r2: {row}">{@render boxOf(c, l.key)}</div>
+						<div class="env-cell env-cell--lane" class:env-cell--join={i > 0 && !!l.cells[i - 1]} class:env-cell--after={i > 0} data-tier={c.key} data-stage-col="{l.key}|{c.key}" style="--c2: {base + 2 + i}; --r2: {row}; --pc: {(i % 2) + 1}; --pr: {Math.floor(i / 2)}">{@render boxOf(c, l.key)}</div>
 					{:else}
 						<div class="env-cell env-cell--empty" aria-hidden="true" style="--c2: {base + 2 + i}; --r2: {row}"></div>
 					{/if}
@@ -531,10 +560,11 @@
 		.env-count-phone { display: inline-flex; }
 		.env-box--sites .env-count-phone .env-word { display: inline; }
 	}
-	/* AD r3 (360 phone, "Rolled back 10 of 12" wrapped prod onto a second line): below 340px the box keeps its mark and word and drops the count;
-	   the picker and the box title still say "10 of 12". The ORDER stays on one line, as the 380px rule above wants. */
+	/* AD r3 (360 phone, "Rolled back 10 of 12" wrapped prod onto a second line). Round 3 review: dropping the count there made "prod · Rolled back"
+	   overstate the tier (10 of 12), so the count stays and the strip takes one more density step below 340px instead: 4px pads and gaps. */
 	@container (max-width: 339.98px) {
-		.env-count-phone [data-env-count] { display: none; }
+		.env-row { --env-gap: 4px; column-gap: 4px; }
+		.env-row--l { --env-pad: 4px; }
 	}
 	/* "here" is drawn by NodeMark's own ring; the film strip carries it on the raised box instead */
 	.env-row--film :global(.nm-here) {
@@ -612,6 +642,56 @@
 			grid-row: var(--r2);
 		}
 	}
+	/* ?opt=better: ONE column of rows on shared tier columns. Columns: name | tiers | state word. The join is a FIXED width (--env-join) carried by every tier box
+	   after the first (margin-left), drawn as a hairline only where the previous tier exists, so a tier starts at one x on every row. */
+	.env-grid--rows {
+		grid-template-columns: auto repeat(var(--env-cols), max-content) fit-content(200px);
+		column-gap: 0;
+		row-gap: 12px;
+	}
+	.env-grid--rows .env-lane-head { display: contents; }
+	.env-grid--rows .env-lane-label { grid-column: 1; grid-row: var(--r2); max-width: none; padding-right: 12px; white-space: nowrap; }
+	/* a single app has no name: its empty label column adds no inset, so the first pill starts at the title's x (round-2 gate: it sat 12px in) */
+	.env-grid--rows .env-lane-label:empty { padding-right: 0; }
+	.env-grid--rows .env-lane-label--link { position: relative; text-decoration: none; }
+	.env-grid--rows .env-lane-label--link:hover .env-lane-name { text-decoration: underline; }
+	.env-grid--rows .env-lane-label--link::before { content: ''; position: absolute; inset: -8px 0; }
+	.env-grid--rows .env-lane-state { grid-column: calc(var(--env-cols) + 2); grid-row: var(--r2); height: var(--env-h); display: inline-flex; align-items: center; gap: 0; padding-left: 16px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+	.env-grid--rows .env-cell--lane { grid-column: var(--c2); grid-row: var(--r2); }
+	.env-grid--rows .env-cell--empty { grid-column: var(--c2); grid-row: var(--r2); }
+	.env-grid--rows .env-cell--after { margin-left: var(--env-join, 40px); }
+	.env-grid--rows .env-cell--join::before { width: var(--env-join, 40px); }
+	.env-grid--rows .env-fold { grid-column: 1 / -1; grid-row: var(--r2); display: inline-flex; align-items: center; gap: 12px; height: var(--env-h); min-width: 0; text-align: left; }
+	.env-grid--rows .env-lane-head--fold { display: contents; }
+	.env-grid--rows .env-fold-icon { display: inline-flex; width: 20px; justify-content: center; color: var(--k-fg-muted); }
+	.env-grid--rows .env-fold:hover .env-fold-text { text-decoration: underline; }
+	.env-grid--rows .env-fold { position: relative; justify-self: start; }
+	.env-grid--rows .env-fold::before { content: ''; position: absolute; inset: -8px -8px; }
+	@container (max-width: 639.98px) {
+		/* a phone: line 1 = name (wraps, never cut) + state word right; line 2 = the boxes, on the SAME shared tier columns for every row, no joins */
+		.env-grid--rows { grid-template-columns: repeat(var(--env-cols), max-content); column-gap: 8px; row-gap: 4px; }
+		.env-grid--rows .env-lane-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; grid-column: 1 / -1; grid-row: calc(var(--r2) * 2 - 1); margin-top: 12px; min-width: 0; }
+		.env-grid--rows .env-lane-head:first-child { margin-top: 0; }
+		.env-grid--rows .env-lane-head--fold { display: block; grid-row: calc(var(--r2) * 2 - 1) / span 2; }
+		.env-grid--rows .env-lane-head--fold .env-fold { grid-column: auto; min-height: 44px; }
+		.env-grid--rows .env-lane-label { flex: 1 1 auto; min-width: 0; white-space: normal; padding-right: 0; display: flex; align-items: flex-start; min-height: 20px; }
+		.env-grid--rows .env-lane-name { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+		.env-grid--rows .env-lane-label:empty { display: none; }
+		.env-grid--rows .env-lane-state { flex: none; padding-left: 0; height: auto; grid-column: auto; }
+		.env-grid--rows .env-cell--lane, .env-grid--rows .env-cell--empty { grid-column: calc(var(--c2) - 1); grid-row: calc(var(--r2) * 2); }
+		.env-grid--rows .env-cell--join::before { display: none; }
+		.env-grid--rows .env-cell--after { margin-left: 0; }
+	}
+	/* ?opt=better, a narrow phone strip (film round 2b): the word is inside every pill, so three tiers no longer fit one 358px line. A lane's
+	   pills wrap to a SECOND line on two SHARED columns (tier i sits in column i%2+1, line floor(i/2)): every row of the strip still puts a tier at
+	   one x, and a fit-in-one-line strip (a wider phone, a tablet) is untouched. A lane is three grid rows: name, line 1, line 2 (an empty one is 0px). */
+	@container (max-width: 519.98px) {
+		.env-grid.env-grid--rows { grid-template-columns: repeat(2, max-content); row-gap: 0; }
+		.env-grid--rows .env-lane-head { grid-row: calc(var(--r2) * 3 - 2); margin-bottom: 4px; }
+		.env-grid--rows .env-lane-head:has(.env-lane-label:empty) { margin-bottom: 0; }
+		.env-grid--rows .env-lane-head--fold { grid-row: calc(var(--r2) * 3 - 2) / span 3; margin-bottom: 0; }
+		.env-grid--rows .env-cell--lane, .env-grid--rows .env-cell--empty { grid-column: var(--pc); grid-row: calc(var(--r2) * 3 - 1 + var(--pr)); margin-top: calc(var(--pr) * 4px); }
+	}
 	.env-lane-label {
 		display: flex;
 		min-width: 0;
@@ -636,6 +716,10 @@
 		.env-box--sites .env-word,
 		.env-box--sites .env-word-slot { display: none; }
 	}
+	/* ?opt=better (film round 2b): the word is INSIDE every pill, always, on a phone too (the hide rules above are for the tiles and cards; this strip is the film's) */
+	.env-row.env-grid--rows .env-box--sites .env-word-slot { display: inline-grid; }
+	.env-row.env-grid--rows .env-box--sites .env-word-ghost + .env-word,
+	.env-row.env-grid--rows .env-box--sites .env-word { display: inline; }
 	@media (max-width: 639.98px) {
 		.env-box--sites.env-box--link::after {
 			content: '';

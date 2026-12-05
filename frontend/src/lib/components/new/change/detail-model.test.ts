@@ -110,7 +110,9 @@ describe('change detail model (one model with the Changes list)', () => {
 		expect(o.steps.map((x) => `${x.name}:${x.state}`)).toEqual(['Started:todo', 'Check:todo']); // the tab's two steps; the approval is a rule, not a node
 		expect(o.rule).toEqual({ text: 'Waiting for approval', href: `${lead.href}/gates` });
 		expect(o.relation).toMatchObject({ word: `${lead.label} runs`, build: '9b7e410' });
-		expect(o.commit).toEqual({ title: 'Fix partial refund rounding', author: 'paul-stevens' });
+		/* the range's own commit is the PR's: its author is the PR's (change-page-rich truth fix 2026-12-04; was the range's own pick, paul-stevens) */
+		expect(o.commit).toEqual({ title: 'Fix partial refund rounding', author: c.author });
+		expect(c.author).toBe('mark-collins');
 		expect(commitsOf(c, 'incident', lead).commits[0]).toMatchObject({ sha: 'c0d3e88' });
 		/* fixed values from the fixture (truth v2 M1: the hold clock, the build's age and the row's since are three different instants), not recomputed through ago(waitClock(...)) */
 		expect(waitClock(lead.row!, 'incident')).toBe('2026-10-24T14:56:26.893Z');
@@ -261,7 +263,7 @@ describe('change detail model (one model with the Changes list)', () => {
 		expect([r.additions, r.deletions, r.files]).toEqual([37, 24, 1]);
 		const cm = commitsOf(c, 'incident', places[0]);
 		expect(cm.commits).toHaveLength(1);
-		expect(cm.commits[0]).toMatchObject({ sha: 'c0d3e88', author: 'paul-stevens' });
+		expect(cm.commits[0]).toMatchObject({ sha: 'c0d3e88', author: c.author });
 		expect(headFacts(c, places[0], 'incident').stat).toEqual({ add: 37, del: 24, files: 1 });
 	});
 	it('CF9 #90: the waiting statement carries no phone line (no build id on the 390 banner)', () => {

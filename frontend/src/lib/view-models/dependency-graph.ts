@@ -1054,6 +1054,9 @@ function contractHoldsIndex(graph: {
  * its own doc for why `buildRolloutGraph` no longer calls this adapter from
  * inside its per-node loop.
  */
+/* changes-why perf: the hold index and the (namespace, name) node lookup are per GRAPH, but this ran once per rollout, and each call rebuilt both
+   (O(nodes + edges) x rollouts: 1.0 s self time on the stress fleet). Built once per graph object; the graph is never mutated after it is built. */
+const holdsMemo = new WeakMap<object, { index: Map<string, Map<string, ContractHold[]>>; byKey: Map<string, GraphNode[]> }>();
 export function contractHoldsForRollout(
 	graph: RolloutGraph,
 	rollout: Rollout,
@@ -1061,7 +1064,18 @@ export function contractHoldsForRollout(
 	cluster?: string
 ): Map<string, ContractHold[]> {
 	const name = rollout.metadata?.name;
-	const candidates = graph.nodes.filter((n) => n.namespace === namespace && n.name === name);
+	let memo = holdsMemo.get(graph);
+	if (!memo) {
+		const byKey = new Map<string, GraphNode[]>();
+		for (const n of graph.nodes) {
+			const k = `${n.namespace}\u0000${n.name}`;
+			const l = byKey.get(k);
+			if (l) l.push(n);
+			else byKey.set(k, [n]);
+		}
+		holdsMemo.set(graph, (memo = { index: contractHoldsIndex(graph), byKey }));
+	}
+	const candidates = memo.byKey.get(`${namespace}\u0000${name}`) ?? [];
 	const node =
 		candidates.length < 2
 			? candidates[0] ?? null
@@ -1069,7 +1083,7 @@ export function contractHoldsForRollout(
 				candidates[0]);
 	if (!node) return new Map();
 
-	return contractHoldsIndex(graph).get(node.id) ?? new Map();
+	return memo.index.get(node.id) ?? new Map();
 }
 
 // =========================================================================
