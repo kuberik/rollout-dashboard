@@ -64,7 +64,8 @@ for (const estate of ['demo', 'stress', 'stress-fleet'] as Estate[])
 		expect(approvals.length).toBeGreaterThan(0);
 		const rowKey = (a: (typeof P.attention)[number]) => a.p.ride.row?.key;
 		for (const n of approvals) {
-			const first = P.attention.find((a) => rowKey(a) === n.key);
+			/* /changes folds several changes of one ride under one ask (r2 D3): the ask's own item is the one that carries Home's ref */
+			const first = P.attention.find((a) => rowKey(a) === n.key && a.id.ref === n.ref) ?? P.attention.find((a) => rowKey(a) === n.key);
 			expect(first, `${n.key} is on /changes Attention`).toBeTruthy();
 			expect(n.ref).toBe(first!.id.ref);
 			expect(n.title).toBe(first!.p.c.title);
@@ -78,7 +79,7 @@ for (const estate of ['demo', 'stress', 'stress-fleet'] as Estate[])
 		expect(asksRollup(F.needs)).toContain(`${approvals.length} approval`);
 	}, 240_000);
 
-for (const estate of ['demo', 'stress'] as Estate[])
+for (const estate of ['demo', 'stress', 'stress-fleet'] as Estate[])
 	it(`${estate}: while the changes load, Home prints no count and no "Nothing"/"None" sentence`, () => {
 		serve(estate, 'loading');
 		const F = homeFilm('incident');

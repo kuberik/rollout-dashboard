@@ -13,9 +13,9 @@ vi.mock('./your-changes', async (orig) => ({ ...(await orig<typeof import('./you
 /** The Changes plumb: a failed change whose checks recovered is the ring on its row; a failed service of a multi-service change is the ring on its own mark; failing now is the solid disc. */
 describe('ChangesPlumb: the failed marks', () => {
 	const svc = (app: string, recovered: boolean) => ({ app, tier: 'prod', state: 'failed' as const, next: null, since: 1, href: `/${app}`, done: false, recovered });
-	const row = (key: string, extra: Partial<PlumbRow>): PlumbRow => ({ key, repo: 'acme/widget', ref: '#1', title: key, href: `/c/${key}`, state: 'failed', col: 'prod', age: '3m', since: 1, worst: null, services: null, ...extra });
+	const row = (key: string, extra: Partial<PlumbRow>): PlumbRow => ({ key, repo: 'acme/widget', ref: '#1', title: key, href: `/c/${key}`, state: 'failed', col: 'prod', age: '3m', since: 1, worst: null, services: null, rest: false, ask: false, ...extra });
 	const draw = (rows: PlumbRow[]) => {
-		plumb.value = { stops: [{ col: 'prod', rows }], total: rows.length, chips: [], landed: [] };
+		plumb.value = { stops: [{ col: 'prod', rows }], total: rows.length, chips: [], landed: [], counts: { inFlight: 1, toApprove: 0, atRest: 0 }, landedToday: 0, rest: [], liveStops: [{ col: 'prod', rows: rows }] };
 		return render(ChangesPlumb, { props: { state: 'incident' } }).container;
 	};
 	const chip = (c: HTMLElement, sel: string) => c.querySelector(`${sel} span.rounded-full.ring-inset`)!.className;

@@ -1,12 +1,15 @@
 import { it, expect } from 'vitest';
 import { plumbOf, reposFromQuery, toggleRepo, STOPS } from './changes-plumb';
 import { classifyChanges } from './changes-page';
+import { asksOf } from './home-page';
+import { isViewer } from './data';
+/* r2 D8: an ask somebody else's change carries is in Attention only, never a row of the line */
+const othersAsk = (hs: 'incident' | 'calm') => { const k = new Set(asksOf(hs).map((a) => a.key)); return (p: { c: { who?: string | null }; ride: { row: { key: string } | null } }) => !isViewer(p.c.who) && !!p.ride.row && k.has(p.ride.row.key); };
 
 for (const hs of ['incident', 'calm'] as const) {
 	it(`${hs}: every in-flight change of mine sits in exactly one stop, at its product col`, () => {
 		const pl = plumbOf(hs);
-		/* identity r3: the line holds only what the viewer WROTE (a team change waiting on the viewer stays with its author) */
-		const flying = classifyChanges(hs).mineP.filter((p) => p.authored && p.state !== 'landed');
+		const flying = classifyChanges(hs).mineP.filter((p) => p.state !== 'landed' && !othersAsk(hs)(p));
 		expect(pl.total).toBe(flying.length);
 		expect(pl.stops.map((s) => s.col)).toEqual([...STOPS]);
 		for (const s of pl.stops) for (const r of s.rows) expect(flying.find((p) => p.c.key === r.key)!.col).toBe(s.col);

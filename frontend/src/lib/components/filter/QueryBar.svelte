@@ -514,6 +514,14 @@
 	.qb-clear { position: absolute; right: 3px; top: 3px; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 4px; color: var(--k-fg-subtle); }
 	.qb-clear:hover { background: var(--k-hover); color: var(--k-fg); }
 	@media (max-width: 639px) { .qb-kbd { display: none; } .qb-box:has(.qb-kbd) { padding-right: 6px; } }
+	/* phone: the bar is a 44px tap target (coordinator ruling 2026-12-04, /changes AD r2): box 44, input 36, glyph and clear centred */
+	@media (max-width: 639px) {
+		.qb-box { min-height: 44px; padding-top: 3px; padding-bottom: 3px; }
+		.qb-in { height: 36px; line-height: 36px; }
+		.qb-box :global(.qb-glyph) { top: 13px; }
+		.qb-clear { top: 3px; width: 36px; height: 36px; }
+		.qb-box:has(.qb-clear) { padding-right: 42px; }
+	}
 
 	/* THE PANEL — the product's overlay chrome (RulePopover / EnvSitePicker: radius 8, 1px line, bg-overlay, --k-shadow-overlay), 280 wide,
 	   position fixed. Rows 32 (44 below sm) inset 4 with radius 4 (8 − 4: concentric); the highlight is the gray selected wash, never blue. */

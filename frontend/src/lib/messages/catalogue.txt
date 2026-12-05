@@ -883,6 +883,7 @@ lib/components/new/change/ChangeDetail.svelte	text	Failed deploys
 lib/components/new/change/ChangeDetail.svelte	code	Held by … rules: …
 lib/components/new/change/ChangeDetail.svelte	code	in … of … apps so far
 lib/components/new/change/ChangeDetail.svelte	code	in … of … so far
+lib/components/new/change/ChangeDetail.svelte	text	merged by …
 lib/components/new/change/ChangeDetail.svelte	text	not deployed yet
 lib/components/new/change/ChangeDetail.svelte	code	not yet
 lib/components/new/change/ChangeDetail.svelte	code	Open rollout
@@ -991,14 +992,27 @@ lib/components/new/change/where-words.ts	code	… … places
 lib/components/new/change/where-words.ts	code	… places
 lib/components/new/change/where-words.ts	code	… prod regions
 lib/components/new/change/where-words.ts	code	and $1
+lib/components/new/changes-attention.ts	code	… … regions
+lib/components/new/changes-attention.ts	code	… failed
+lib/components/new/changes-attention.ts	code	… failing
+lib/components/new/changes-attention.ts	code	… to approve
 lib/components/new/changes-page.ts	code	… to approve
 lib/components/new/changes-page.ts	code	landed …
+lib/components/new/changes-plumb.ts	code	… at rest
 lib/components/new/changes-plumb.ts	code	… in …
+lib/components/new/changes-plumb.ts	code	… in flight
+lib/components/new/changes-plumb.ts	code	… to approve
 lib/components/new/changes-plumb.ts	code	Checking in …
 lib/components/new/changes-plumb.ts	code	Deploying to …
 lib/components/new/changes-plumb.ts	code	Held before …
 lib/components/new/changes-plumb.ts	code	Needs your approval for …
+lib/components/new/changes-plumb.ts	code	Not deployed yet
 lib/components/new/changes-plumb.ts	code	Waiting for approval for …
+lib/components/new/changes-scope.ts	code	… failing
+lib/components/new/changes-scope.ts	code	In prod
+lib/components/new/changes-scope.ts	code	Landed today
+lib/components/new/changes-team-rows.ts	code	… landed
+lib/components/new/changes-team-rows.ts	code	not reached
 lib/components/new/changes-why.ts	code	… in flight
 lib/components/new/changes-why.ts	code	… to approve
 lib/components/new/changes-why.ts	code	…${n ?
@@ -1008,11 +1022,22 @@ lib/components/new/changes-why.ts	code	promotion order
 lib/components/new/changes-why.ts	code	your approval for …
 lib/components/new/Changes.svelte	code	… at rest
 lib/components/new/Changes.svelte	code	… in flight
+lib/components/new/Changes.svelte	text	… more repos
+lib/components/new/Changes.svelte	text	All apps
 lib/components/new/Changes.svelte	text	No changes of yours yet
+lib/components/new/Changes.svelte	text	Show less
 lib/components/new/Changes.svelte	title	Your changes
 lib/components/new/Changes.svelte	text	Your changes show up here once released, until they reach prod.
+lib/components/new/ChangesAttention.svelte	text	Roll back
+lib/components/new/ChangesBefore.svelte	code	… … waiting
+lib/components/new/ChangesBefore.svelte	code	… failing
+lib/components/new/ChangesBefore.svelte	text	No changes of yours yet
+lib/components/new/ChangesBefore.svelte	title	Your changes
+lib/components/new/ChangesBefore.svelte	text	Your changes show up here once released, until they reach prod.
 lib/components/new/ChangesPlumb.svelte	text	… at rest
 lib/components/new/ChangesPlumb.svelte	aria-label	… services
+lib/components/new/ChangesPlumb.svelte	code	… today
+lib/components/new/ChangesPlumb.svelte	text	At rest
 lib/components/new/ChangesPlumb.svelte	text	Clear filters
 lib/components/new/ChangesPlumb.svelte	title	In flight
 lib/components/new/ChangesPlumb.svelte	text	No change in flight matches this filter.
@@ -1020,6 +1045,30 @@ lib/components/new/ChangesPlumb.svelte	code	Not deployed yet
 lib/components/new/ChangesPlumb.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesPlumb.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumb.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesPlumbBefore.svelte	text	… … at rest
+lib/components/new/ChangesPlumbBefore.svelte	text	… Hide at rest
+lib/components/new/ChangesPlumbBefore.svelte	text	… services
+lib/components/new/ChangesPlumbBefore.svelte	text	Clear filters
+lib/components/new/ChangesPlumbBefore.svelte	title	In flight
+lib/components/new/ChangesPlumbBefore.svelte	text	No change in flight matches this filter.
+lib/components/new/ChangesPlumbBefore.svelte	code	Not deployed yet
+lib/components/new/ChangesPlumbBefore.svelte	text	Nothing has landed … yet.
+lib/components/new/ChangesPlumbBefore.svelte	label	Search and filter changes
+lib/components/new/ChangesPlumbBefore.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesTeamList.svelte	text	… … at rest
+lib/components/new/ChangesTeamList.svelte	text	… … more at …
+lib/components/new/ChangesTeamList.svelte	text	… … more landed
+lib/components/new/ChangesTeamList.svelte	text	… Hide at rest
+lib/components/new/ChangesTeamList.svelte	text	… services
+lib/components/new/ChangesTeamList.svelte	text	… Show less
+lib/components/new/ChangesTeamList.svelte	text	Clear filters
+lib/components/new/ChangesTeamList.svelte	title	In flight
+lib/components/new/ChangesTeamList.svelte	text	No changes match this filter.
+lib/components/new/ChangesTeamList.svelte	label	Search and filter changes
+lib/components/new/ChangesTeamList.svelte	placeholder	Search or filter changes
+lib/components/new/ChangesTeamRows.svelte	text	… more … …
+lib/components/new/ChangesTeamRows.svelte	text	All apps
+lib/components/new/ChangesTeamRows.svelte	text	Show less …
 lib/components/new/ChangesWhy.svelte	text	… at rest
 lib/components/new/ChangesWhy.svelte	code	… at this stop
 lib/components/new/ChangesWhy.svelte	text	… more in flight
@@ -1229,6 +1278,7 @@ lib/components/new/envs-model.ts	code	Waiting for approval
 lib/components/new/envs-model.ts	code	Waiting on
 lib/components/new/envs-model.ts	code	Waiting on a dependency
 lib/components/new/envs-model.ts	code	Waiting on check
+lib/components/new/EnvTagStrip.svelte	code	not reached
 lib/components/new/Facia.svelte	code	… is … build… behind the newest
 lib/components/new/Facia.svelte	code	… of … prod regions
 lib/components/new/Facia.svelte	code	… of … regions
@@ -1663,6 +1713,7 @@ lib/components/RecoveryModeWarningModal.svelte	text	to cancel
 lib/components/ReleaseSourceNotice.svelte	text	… … … … . … … … Set
 lib/components/ReleaseSourceNotice.svelte	title	No release source
 lib/components/ReleaseSourceNotice.svelte	text	on the ReleaseSource to read from that ImagePolicy ( … ). … …
+lib/components/RepoCard.svelte	text	… landed
 lib/components/RepoCard.svelte	title	deploys …
 lib/components/ResourcesCard.svelte	title	… — Deployment
 lib/components/ResourcesCard.svelte	text	… … … ready resource …

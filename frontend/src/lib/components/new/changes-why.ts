@@ -11,7 +11,7 @@
 import { serviceOf } from './identity/identity';
 import { STATE_WORD, stateKeyOf } from '$lib/view-models/app-state-word';
 import { beadRank } from '$lib/view-models/severity';
-import { ago, personName, NOW, inbox, type HomeState, type TRow } from './data';
+import { ago, personName, NOW, inbox, heldCarriesChange, type HomeState, type TRow } from './data';
 import { failedWord } from './state-words';
 import { inScope } from './derivation-scope';
 import { classifyChanges, type PChange } from './changes-page';
@@ -105,11 +105,11 @@ export function wordOf(p: Pick<PChange, 'state' | 'col'> & { c: Pick<PChange['c'
 }
 
 /** the approval Home's Needs you asks the viewer for on this change's app (data.ts `inbox`, the one source), when the change is stopped behind it:
- *  the change waits at one place (held) while the ask sits on the next (prod), so the match is by app, not by the row the change rides */
+ *  the change waits at one place (held) while the ask sits on the next (prod), so the match is by app AND build (the held build is this change's or carries it), not by the row the change rides */
 function askOf(p: PChange, asks: TRow[]): TRow | null {
 	if (p.state !== 'held' && p.state !== 'approval' && p.state !== 'approval-yours') return null;
 	/* every inbox row that is not a failure is an approval the viewer can give (Home draws Approve on it), whatever its group (a window may also hold it) */
-	return asks.find((a) => (p.c.apps.includes(a.app) || p.c.repo === a.app) && a.group !== 'failed') ?? null;
+	return asks.find((a) => (p.c.apps.includes(a.app) || p.c.repo === a.app) && a.group !== 'failed' && heldCarriesChange(a.href, a.app, p.c)) ?? null; /* by BUILD (r2e B): an ask for an older held build is not this change's approval */
 }
 
 /** the other hold an approval ask names (sketch-home `alsoApprovalAsk`, the one wording): the window, promotion order, or the rule by name */

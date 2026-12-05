@@ -11,7 +11,7 @@
  * 19:21 (unchanged).
  */
 import { shortRevision } from '$lib/version-utils';
-import { buildHomeModel, type HomeModel } from '$lib/view-models/home-model';
+import { buildHomeModel, clearHomeModelMemo, type HomeModel } from '$lib/view-models/home-model';
 import { homeInput, FIXTURE_NOW, FIXTURE_ME } from '$lib/view-models/home/fixture';
 import { calmModel, quietModel } from './sketch-home';
 import { approvalRev } from '$lib/components/new/approval-rev.svelte';
@@ -79,7 +79,7 @@ export const isLive = (): boolean => liveSource() !== null;
 
 const built = new WeakMap<FleetSource, HomeModel>();
 /** an approval changed the fixture in place: the next homeModel() rebuilds from it (r34 r3-approve) */
-export function resetHomeModel(): void { built.delete(source()); }
+export function resetHomeModel(): void { built.delete(source()); clearHomeModelMemo(); }
 export function homeModel(state: HomeState): HomeModel {
 	approvalRev(); /* reactive: pages re-derive when an approval is applied or undone */
 	const s = source();
