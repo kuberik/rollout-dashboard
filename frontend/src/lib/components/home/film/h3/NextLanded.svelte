@@ -2,7 +2,7 @@
 
 <script lang="ts">
 	/**
-	 * LANDED TODAY (?next=landed). Role: "what shipped today?", the satisfying end of the loop Your changes starts. ONE list of identity
+	 * LANDED (?next=landed). Role: "what shipped in the last day?", the satisfying end of the loop Your changes starts. ONE list of identity
 	 * ChangeRows (glyph | title over app · #PR · author | done mark | age), the change-rows grid every change list uses; no env tag (every row
 	 * reached prod, the card title says so). At most 5 rows, then "+N more" to /changes. Model: landed.ts.
 	 */
@@ -14,13 +14,13 @@
 	import { bareAge } from '../h2b/ask-words';
 	import type { HomeState } from '$lib/components/new/data';
 	import type { HomeFilm } from '../home-film';
-	import { landedToday } from './landed';
+	import { landedRecent } from './landed';
 	let { hs, F, cap = 5 }: { hs: HomeState; F: HomeFilm; cap?: number } = $props();
-	const L = $derived(landedToday(hs, cap));
+	const L = $derived(landedRecent(hs, cap));
 </script>
 
-<Card icon={CheckOutline} title="Landed today" padded={false} id="landed-today">
-	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if F.loading}<SkeletonBar width="w-16" height="h-3" inline />{:else if L.more}{L.total} in prod{/if}</span>{/snippet}
+<Card icon={CheckOutline} title="Landed" padded={false} id="landed-today">
+	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle">{#if F.loading}<SkeletonBar width="w-16" height="h-3" inline />{:else}{L.more ? `${L.total} in the last 24h` : 'Last 24 hours'}{/if}</span>{/snippet}
 	{#if F.loading}
 		<ul class="m-0 list-none p-0" aria-hidden="true" data-landed-loading>{#each [0, 1] as i (i)}<li class="ld-sk"><SkeletonBar width="w-5" height="h-5" /><span class="ld-sk-t"><SkeletonBar width="w-48" height="h-3.5" /><SkeletonBar width="w-32" height="h-3" /></span></li>{/each}</ul>
 	{:else if L.rows.length}
@@ -34,7 +34,7 @@
 		</ul>
 		{#if L.more}<a href="/changes" class="ld-more t-meta" data-landed-more>+{L.more} more</a>{/if}
 	{:else}
-		<p class="ld-end t-meta" data-landed-end><FilmMark mark="notreached" /><span>Nothing reached prod yet today</span></p>
+		<p class="ld-end t-meta" data-landed-end><FilmMark mark="notreached" /><span>Nothing reached prod in 24 hours</span></p>
 	{/if}
 </Card>
 

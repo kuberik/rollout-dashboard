@@ -1,8 +1,8 @@
 /**
- * LANDED TODAY (?next=landed, Luka 2026-12-04 18:27 "up next: not sure what it does ... could we put anything else?"). "What shipped today?":
+ * LANDED, LAST 24 HOURS (?next=landed, Luka 2026-12-04 18:27 "up next: not sure what it does ... could we put anything else?"). "What shipped today?":
  * the changes, yours and the team's, that reached their last env (prod) on the calendar day, newest first. Read from the one classification
  * /changes and Home use (changes-page.ts classifyChanges, state 'landed'); "today" is home-page.ts landedToday's rule (the ride's or change's
- * clock on NOW's date). Same size at 10 or 1,000 deploys: capped rows plus "+N".
+ * clock), over the last 24 hours rather than the calendar day, so the card is not empty every morning. Same size at 10 or 1,000 deploys: capped rows plus "+N".
  */
 import { classifyChanges, type PChange } from '$lib/components/new/changes-page';
 import { NOW, ago, type HomeState } from '$lib/components/new/data';
@@ -12,12 +12,12 @@ export type LandedRow = { key: string; title: string; app: string; more: number;
 
 const sinceOf = (p: PChange): string => p.ride.since ?? p.c.since ?? '';
 
-export function landedToday(hs: HomeState, cap = 5): { rows: LandedRow[]; more: number; total: number } {
+export function landedRecent(hs: HomeState, cap = 5): { rows: LandedRow[]; more: number; total: number } {
 	const { mineP, teamP } = classifyChanges(hs);
-	const today = NOW.toISOString().slice(0, 10);
+	const from = NOW.getTime() - 24 * 3600_000;
 	const seen = new Set<string>();
 	const all = [...mineP, ...teamP]
-		.filter((p) => p.state === 'landed' && sinceOf(p).slice(0, 10) === today)
+		.filter((p) => p.state === 'landed' && Date.parse(sinceOf(p)) >= from)
 		.filter((p) => (seen.has(p.c.key) ? false : (seen.add(p.c.key), true)))
 		.map((p): LandedRow => ({
 			key: p.c.key, title: p.c.title, ...serviceOf(p),
