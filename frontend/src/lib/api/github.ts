@@ -1,6 +1,7 @@
 import { ApiError, apiJson } from './errors';
 import { githubAskHeld, githubKnownDisconnected, githubStatusSettled, githubStatusStarted, recordGithubStatus } from './github-gate.svelte';
 import { apiPath } from './urls';
+import { persistedIdentity } from './github-persist';
 
 export type CommitInfo = {
 	sha: string;
@@ -216,6 +217,7 @@ export async function fetchGithubStatus(): Promise<GithubStatus> {
 		connected: false
 	}) as GithubStatus);
 	recordGithubStatus(st);
+	persistedIdentity(st);
 	return st;
 }
 

@@ -10,9 +10,12 @@ import { respondGithub } from '$lib/demo/github-data';
 import { respondHomeIncident, type HomeFixture } from '$lib/demo/home-incident';
 import fixture from '$lib/view-models/home/fixtures/incident-input.json';
 import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import { isImmutableGithubKey, readPersisted, writePersisted } from '$lib/api/github-persist';
 
 const cache = new Map<string, unknown>();
 const asked = new Set<string>();
+/** remembered answers that must be asked again once the gate opens */
+const stale = new Set<string>();
 let tick = $state(0);
 /**
  * ONE tick per BURST of answers, not one per answer. `tick` is read by every derivation that asked (the Changes page's whole classification, the
@@ -37,16 +40,33 @@ export function githubJson<T = unknown>(path: string, params: Record<string, str
 		try { const b = respondGithub('GET', path.replace(/^\/api\/clusters\/[^/]+(?=\/)/, '/api'), q)?.body; return b ? (JSON.parse(b) as T) : null; } catch { return null; }
 	}
 	void tick;
-	if (cache.has(key)) return cache.get(key) as T | null; /* an answer already read survives a held gate */
-	if (githubAskHeld()) return null; /* the one gate stops NEW asks: not connected (or not yet known) */
+	if (!cache.has(key)) {
+		/* an answer from an earlier visit paints at once; a mutable one older than REVALIDATE_AFTER_MS is asked again behind it */
+		const kept = readPersisted(key);
+		if (kept !== undefined) {
+			cache.set(key, kept.v);
+			if (!isImmutableGithubKey(key) && Date.now() - kept.t >= REVALIDATE_AFTER_MS) stale.add(key);
+		}
+	}
+	if (cache.has(key) && !stale.has(key)) return cache.get(key) as T | null; /* an answer already read survives a held gate */
+	if (githubAskHeld()) return (cache.get(key) as T | undefined) ?? null; /* the one gate stops NEW asks: not connected (or not yet known) */
 	if (!asked.has(key)) {
 		asked.add(key);
-		fetch(key).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { cache.set(key, j); scheduleTick(); });
+		stale.delete(key);
+		fetch(key).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+			/* a failed revalidation keeps the remembered answer rather than blanking it */
+			if (j === null && cache.get(key) != null) return;
+			cache.set(key, j);
+			writePersisted(key, j);
+			scheduleTick();
+		});
 	}
-	return null;
+	return (cache.get(key) as T | undefined) ?? null;
 }
+/** a remembered mutable answer (a PR record, a branch range) younger than this is used as is; older, it is asked again in the background */
+export const REVALIDATE_AFTER_MS = 5 * 60_000;
 /** forget what was read (a refetch of the fleet may have new builds) */
-export function forgetGithubReads(): void { cache.clear(); asked.clear(); tick++; }
+export function forgetGithubReads(): void { cache.clear(); asked.clear(); stale.clear(); tick++; }
 
 /** the commits route for a rollout: cluster-aware (`/api/clusters/<c>/rollouts/..`), same builder as every other fetch */
 export const rangeUrl = (ns: string, name: string, cluster?: string | null): string => apiPath(cluster, `/rollouts/${ns}/${name}/commits`);

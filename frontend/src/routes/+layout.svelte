@@ -13,6 +13,7 @@
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 	import { queryRetry, queryRetryDelay, pollWhenHealthy, staleTimeWhenHealthy } from '$lib/api/errors';
 	import { startEventStream } from '$lib/api/events';
+	import { installGithubPersistence } from '$lib/api/github-persist';
 	import { installReleaseCatalogueFeed } from '$lib/releases/feed';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { onDestroy, onMount, tick } from 'svelte';
@@ -345,6 +346,8 @@
 	// Starts the one SSE change-stream client for this tab and wires it to
 	// invalidate the query keys above — see $lib/api/events' own doc comment
 	// for the reconnect/hidden-tab/backpressure story. No-ops under SSR.
+	// GitHub answers from the last visit paint at once (localStorage), before any page asks; see $lib/api/github-persist.
+	installGithubPersistence(queryClient);
 	startEventStream(queryClient);
 	// The approve action writes each place's own cached rollout as well as the fleet fixture (components/new/approvals.svelte.ts).
 	installApprovalCache(queryClient);
