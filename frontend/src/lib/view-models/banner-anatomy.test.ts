@@ -5,7 +5,7 @@ import { BANNER_KINDS, MAX_FACTS, alsoWords, bannerAnatomy, gateChip, factsText,
 /* one realistic input per kind: every specific the call sites pass */
 const APP = 'payments-svc';
 const SAMPLE: Record<BannerKind, BannerInput> = {
-	'held-gates': { kind: 'held-gates', gates: [{ name: 'Approval', state: 'needs 1' }, { name: 'Deploy window', state: 'opens Mon 09:00' }] },
+	'held-gates': { kind: 'held-gates', gates: [{ kind: 'approval', name: 'Approval', state: 'Needs 1 approval' }, { kind: 'window', name: 'Deploy window', state: 'Opens Mon 09:00' }] },
 	'deploy-failed': { kind: 'deploy-failed', env: 'staging', version: '4.46.0', age: '12m' },
 	refused: { kind: 'refused', env: 'prod', version: '4.46.0', age: '3m' },
 	'check-failing': { kind: 'check-failing', env: 'prod', place: 'eu-west-1', check: 'HighErrorRate', version: '4.46.0', age: '4m' },
@@ -210,11 +210,11 @@ describe('banner v2 round 2 (AD r1 fixes)', () => {
 		expect(a.title).toBe('Held by 2 gates');
 		expect(a.glyph).toBe('pause');
 		expect(a.facts.flatMap((f) => f.values).filter((v) => v.as === 'gate')).toHaveLength(2);
-		expect(factsText(a.facts)).toBe('Approval · needs 1 Deploy window · opens Mon 09:00');
+		expect(factsText(a.facts)).toBe('Approval · Needs 1 approval Deploy window · Opens Mon 09:00');
 		expect(JSON.stringify(a)).not.toMatch(/Also/);
 	});
 	it('more than three gates: three chips, the rest spelled out as "N more gates", never a bare +N', () => {
-		const g = (n: string) => ({ name: n, state: 'not passing' });
+		const g = (n: string) => ({ kind: 'check' as const, name: n, state: 'Not passing' });
 		const a = bannerAnatomy({ kind: 'held-gates', gates: [g('a'), g('b'), g('c'), g('d'), g('e')] });
 		expect(a.title).toBe('Held by 5 gates');
 		expect(a.facts.flatMap((f) => f.values).filter((v) => v.as === 'gate')).toHaveLength(3);

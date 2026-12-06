@@ -51,7 +51,7 @@ export type FactValue =
 	| { as: 'move'; from: string; to: string }
 	| { as: 'people'; names: string[] }
 	/** one gate of a multi-gate hold: its name and its state in words ("Approval" / "needs 1"), drawn as one boxed chip */
-	| { as: 'gate'; name: string; state: string }
+	| { as: 'gate'; kind: GateKind; name: string; state: string }
 	| { as: 'text'; text: string; mono?: boolean };
 
 export interface BannerFact {
@@ -73,7 +73,10 @@ export interface BannerAnatomy {
 }
 
 /** one gate of a multi-gate hold */
+export type GateKind = 'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown';
 export interface GateChip {
+	/** the gate's kind: the banner draws its GateRecord mark before the name */
+	kind: GateKind;
 	name: string;
 	state: string;
 }
@@ -222,11 +225,13 @@ export function alsoWords(also: NonNullable<BannerInput['also']>): string {
 
 /** what one gate of a multi-gate hold needs to say its state: only the fields of its own kind are read */
 export interface GateFacts {
-	kind: 'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown';
+	kind: GateKind;
 	/** the gate's own name (a window's published name, a check's name, a dependency's provider) */
 	name?: string | null;
 	/** window: when it opens, already formatted in the display zone ("Mon 09:00 UTC") */
 	opens?: string | null;
+	/** window: the countdown to it ("in 1d 3h"), when it is still ahead */
+	opensIn?: string | null;
 	/** dependency: the range it needs */
 	need?: string | null;
 	/** promotion: the environment it waits on */
@@ -240,14 +245,18 @@ export interface GateFacts {
 /** one gate → name and state in words, never a clause: "Approval · needs 1", "Deploy window · opens Mon 09:00" */
 export function gateChip(g: GateFacts): GateChip {
 	const n = g.name?.trim() || null;
-	switch (g.kind) {
-		case 'approval': return { name: 'Approval', state: typeof g.approvals === 'number' && g.approvals > 0 ? `needs ${g.approvals}` : 'pending' };
-		case 'window': return { name: n ?? 'Deploy window', state: g.opens ? `opens ${g.opens}` : 'closed' };
-		case 'dependency': return { name: n ?? 'Dependency', state: g.need ? `needs ${g.need}` : 'not ready' };
-		case 'promotion': return { name: 'Promotion', state: g.source ? `after ${g.source}` : 'waiting' };
-		case 'check': return { name: n ?? 'Check', state: 'not passing' };
-		case 'pin': return { name: 'Pin', state: g.version ?? 'set' };
-		default: return { name: 'Gate', state: 'unknown' };
+	const kind = g.kind;
+	switch (kind) {
+		case 'approval': return { kind, name: 'Approval', state: typeof g.approvals === 'number' && g.approvals > 0 ? `Needs ${g.approvals} approval${g.approvals === 1 ? '' : 's'}` : 'Pending' };
+		case 'window': {
+			const left = g.opensIn ? ' · in ' + g.opensIn : '';
+			return { kind, name: n ?? 'Deploy window', state: g.opens ? `Opens ${g.opens}${left}` : 'Closed' };
+		}
+		case 'dependency': return { kind, name: n ?? 'Dependency', state: g.need ? `Needs ${g.need}` : 'Not ready' };
+		case 'promotion': return { kind, name: 'Promotion', state: g.source ? `After ${g.source}` : 'Waiting' };
+		case 'check': return { kind, name: n ?? 'Check', state: 'Not passing' };
+		case 'pin': return { kind, name: 'Pin', state: g.version ?? 'Set' };
+		default: return { kind: 'unknown', name: 'Gate', state: 'Unknown' };
 	}
 }
 
@@ -339,7 +348,7 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			break;
 		case 'held-gates': {
 			const g = i.gates ?? [];
-			push(facts, g.length ? { label: 'Gates', values: g.slice(0, MAX_GATE_CHIPS).map((x) => ({ as: 'gate', name: x.name, state: x.state }) as FactValue) } : null);
+			push(facts, g.length ? { label: 'Gates', values: g.slice(0, MAX_GATE_CHIPS).map((x) => ({ as: 'gate', kind: x.kind, name: x.name, state: x.state }) as FactValue) } : null);
 			break;
 		}
 		case 'held-unknown':

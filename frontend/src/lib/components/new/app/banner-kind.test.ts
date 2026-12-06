@@ -49,7 +49,7 @@ describe('held banner kinds (banner v2)', () => {
 		expect(a.kind).toBe('held-gates');
 		expect(a.title).toBe('Held by 2 gates');
 		expect(a.facts.flatMap((f) => f.values).filter((v) => v.as === 'gate')).toHaveLength(2);
-		expect(factsText(a.facts)).toBe('Approval · needs 1 Business hours · opens Mon 09:00');
+		expect(factsText(a.facts)).toBe('Approval · Needs 1 approval Business hours · Opens Mon 09:00');
 		expect(JSON.stringify(a)).not.toMatch(/Also/);
 		expect(openGatesAct('/rollouts/prod/ns/app?cluster=x')).toEqual({ label: 'Open gates', href: '/rollouts/prod/ns/app/gates?cluster=x', key: 'open-gates' });
 	});

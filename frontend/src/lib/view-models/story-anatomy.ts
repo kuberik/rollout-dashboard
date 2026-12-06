@@ -8,6 +8,7 @@
 import type { BlockingStory, ClassifiedGate } from './blocking-story';
 import { bannerAnatomy, gateChip, heldKind, type BannerAnatomy, type BannerInput, type GateChip } from './banner-anatomy';
 import { formatOpensDay } from '$lib/display-time';
+import { formatTimeUntil } from '$lib/api/schedules';
 
 export interface StoryAnatomyCtx {
 	app?: string | null;
@@ -44,7 +45,7 @@ export function storyGateChips(gates: ClassifiedGate[], ctx: StoryAnatomyCtx = {
 			chips.push(gateChip({ kind: 'approval', approvals: ctx.approvals ?? gates.filter((x) => x.kind === 'approval').length }));
 			continue;
 		}
-		chips.push(gateChip({ kind: KIND[g.kind], name: g.kind === 'schedule' ? g.displayName : g.kind === 'check' ? (g.displayName ?? g.subject ?? g.label) : g.kind === 'dependency' ? g.subject : null, opens: g.clearsAt ? formatOpensDay(g.clearsAt) : null, need: g.need, source: g.promotionSource ?? g.subject }));
+		chips.push(gateChip({ kind: KIND[g.kind], name: g.kind === 'schedule' ? g.displayName : g.kind === 'check' ? (g.displayName ?? g.subject ?? g.label) : g.kind === 'dependency' ? g.subject : null, opens: g.clearsAt ? formatOpensDay(g.clearsAt) : null, opensIn: g.clearsAt ? formatTimeUntil(g.clearsAt) : null, need: g.need, source: g.promotionSource ?? g.subject }));
 	}
 	return chips;
 }

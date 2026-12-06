@@ -56,7 +56,15 @@
 	import Chip from './Chip.svelte';
 	import BannerRecord from './BannerRecord.svelte';
 	import { getRolloutEnvironmentTheme } from '$lib/environment-theme';
-	import type { BannerAnatomy, BannerFact, BannerGlyph } from '$lib/view-models/banner-anatomy';
+	import type { BannerAnatomy, BannerFact, BannerGlyph, GateKind } from '$lib/view-models/banner-anatomy';
+	import { gateMark } from './GateRecord.svelte';
+
+	/** a gate row's mark: GateRecord's own kind → glyph table (person = approval, calendar = window, share-nodes = dependency, shield = check, » = promotion) */
+	function gateIcon(kind: GateKind) {
+		const k = kind === 'window' ? 'schedule' : kind === 'approval' ? 'approval' : kind === 'dependency' ? 'dependency' : kind === 'promotion' ? 'promotion' : 'check';
+		const clears = kind === 'window' ? 'clock' : kind === 'approval' ? 'person' : kind === 'unknown' ? 'unknown' : 'check';
+		return gateMark({ kind: k, clears, pending: false } as Parameters<typeof gateMark>[0]);
+	}
 
 	interface Props {
 		/** the banner's condition: false collapses it out (300 ms) instead of unmounting in one frame */
@@ -256,14 +264,14 @@
 								{#each facts as f (f.label)}
 									<div class="bn-fact" class:bn-fact--phone-off={phoneOff(f)} title={f.more ? f.label : undefined}>
 										<dt class="sr-only">{f.label}</dt>
-										<dd class="bn-fv" class:bn-fv--wrap={f.values.some((v) => v.as === 'people') || f.values.filter((v) => v.as === 'env').length > 1 || f.values.some((v) => v.as === 'gate')}>
+										<dd class="bn-fv" class:bn-fv--gates={f.values.some((v) => v.as === 'gate')} class:bn-fv--wrap={f.values.some((v) => v.as === 'people') || f.values.filter((v) => v.as === 'env').length > 1 || f.values.some((v) => v.as === 'gate')}>
 											{#each f.values as v, vi (vi)}
 												{#if v.as === 'env'}<Chip role="env" theme={envThemeOf(v.tier)} label={v.label ?? v.tier} wide />
 												{:else if f.more && v.as === 'chip'}<span class="bn-fchip bn-fval bn-more text-fg-muted">{v.text}</span>
 												{:else if v.as === 'chip' && v.mono && !v.plain}<span class="bn-fchip bn-fval bn-mono text-fg">{v.text}</span>
 												{:else if v.as === 'chip'}<span class="bn-fval bn-name text-fg" class:bn-mono={v.mono}>{v.text}</span>
 												{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old bn-fval bn-mono" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip bn-fval bn-mono text-fg">{v.to}</span>
-												{:else if v.as === 'gate'}<span class="bn-fchip bn-fval bn-gate" data-banner-gate><span class="text-fg">{v.name}</span><span class="text-fg-muted" aria-hidden="true">·</span><span class="text-fg-muted">{v.state}</span></span>
+												{:else if v.as === 'gate'}{#if vi === 0}<ul class="bn-gates" data-banner-gates>{#each f.values as g, gi (gi)}{#if g.as === 'gate'}{@const Mark = gateIcon(g.kind)}<li class="bn-grow" data-banner-gate><Mark class="bn-gmark" aria-hidden="true" /><span class="bn-gname text-fg">{g.name}</span><span class="bn-gstate text-fg-muted">{g.state}</span></li>{/if}{/each}</ul>{/if}
 												{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fval bn-name text-fg">{n}</span>{/each}
 												{:else if v.text === '→'}<ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="then" />
 												{:else}<span class="bn-fval tabular-nums {v.mono ? 'text-fg' : 'text-fg-muted'}" class:bn-mono={v.mono}>{v.text}</span>{/if}
@@ -754,16 +762,66 @@
 	.bn-fv--wrap {
 		flex-wrap: wrap;
 	}
-	/* one gate = one chip that never breaks inside itself; on a phone the chips stack, one per line (a chip beside a chip wrapped its own words) */
-	.bn-gate {
+	/* THE GATE LIST (Luka 2026-12-06: boxed chips "ugly", a dotted run "no icons? new row for each?"). One row per gate, no box, border or fill:
+	   [kind mark 14] [name, ink] [state, muted]. Every row is a subgrid of one parent, so the state column starts at one x in all rows.
+	   Role: a list of causes under "Held by N gates"; the Gates tab's rows are the reference for mark + name, the facts row for the 13/18 rhythm. */
+	.bn-fv--gates {
+		display: block;
+	}
+	.bn-gates {
+		display: grid;
+		grid-template-columns: 14px max-content minmax(0, 1fr);
+		column-gap: 8px;
+		row-gap: 2px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.bn-grow {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		align-items: baseline;
+		font: 500 13px/18px var(--font-sans);
+		min-width: 0;
+	}
+	.bn-grow :global(.bn-gmark) {
+		width: 14px;
+		height: 14px;
+		align-self: center;
+		color: var(--k-fg-subtle);
+	}
+	.bn-gname {
 		white-space: nowrap;
-		gap: 5px;
-		flex: none;
+	}
+	.bn-gstate {
+		font-weight: 400;
+		min-width: 0;
+		overflow-wrap: normal;
+		word-break: normal;
 	}
 	@container (max-width: 639px) {
-		.bn-fv:has(.bn-gate) {
-			flex-direction: column;
-			align-items: flex-start;
+		/* phone: the state wraps under the name, at the name's x */
+		.bn-gates {
+			grid-template-columns: 14px minmax(0, 1fr);
+			row-gap: 4px;
+		}
+		.bn-grow {
+			grid-template-columns: subgrid;
+			row-gap: 0;
+		}
+		.bn-grow :global(.bn-gmark) {
+			grid-column: 1;
+			grid-row: 1;
+		}
+		.bn-gname {
+			grid-column: 2;
+			grid-row: 1;
+			white-space: normal;
+		}
+		.bn-gstate {
+			grid-column: 2;
+			grid-row: 2;
 		}
 	}
 	.bn-name {
