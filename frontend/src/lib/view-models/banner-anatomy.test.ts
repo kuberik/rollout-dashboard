@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { measuredOf } from './health-failures';
-import { BANNER_KINDS, MAX_FACTS, bannerAnatomy, factsText, heldKind, type BannerInput, type BannerKind } from './banner-anatomy';
+import { BANNER_KINDS, MAX_FACTS, alsoWords, bannerAnatomy, factsText, heldKind, type BannerInput, type BannerKind } from './banner-anatomy';
 
 /* one realistic input per kind: every specific the call sites pass */
 const APP = 'payments-svc';
@@ -106,12 +106,12 @@ describe('bannerAnatomy', () => {
 		expect(bannerAnatomy({ kind: 'held-window' }).tone).toBe('held');
 	});
 
-	it('a mixed hold leads with the kind a person can lift and adds a +N chip for the rest', () => {
+	it('a mixed hold leads with the kind a person can lift and names the rest in words', () => {
 		expect(heldKind(['dependency', 'approval', 'window'])).toEqual({ kind: 'held-approval', also: ['window', 'dependency'] });
 		expect(heldKind(['dependency'])).toEqual({ kind: 'held-dependency', also: [] });
 		expect(heldKind(['unknown'])).toEqual({ kind: 'held-unknown', also: [] });
 		const a = bannerAnatomy({ kind: 'held-approval', env: 'prod', also: ['window'] });
-		expect(factsText(a.facts)).toBe('prod · +1');
+		expect(factsText(a.facts)).toBe('prod · Also deploy window');
 		expect(a.facts[a.facts.length - 1]).toMatchObject({ more: true, label: 'Also Deploy window' });
 	});
 });
@@ -200,9 +200,35 @@ describe('banner v2 round 2 (AD r1 fixes)', () => {
 		const a = bannerAnatomy({ kind: 'check-failing', check: 'HighErrorRate', note: 'not rolled back', version: '4.46.0', age: '5m' });
 		expect(factsText(a.facts)).toBe('HighErrorRate · not rolled back · 5m');
 	});
-	it('an approval hold with a window behind it shows only the lead kind\'s tokens and +1 (AD r2 D8: the window clock is in Details)', () => {
-		const a = bannerAnatomy({ kind: 'held-approval', also: ['window'], opens: 'in 2d 21h' });
-		expect(factsText(a.facts)).toBe('+1');
+	it('an approval hold with a window behind it shows only the lead kind\'s tokens and the other in words (AD r2 D8: the window clock is in Details)', () => {
+		const a = bannerAnatomy({ kind: 'held-approval', also: ['window'], opens: 'in 2d 21h', approvals: 1 });
+		expect(factsText(a.facts)).toBe('needs 1 approval · Also deploy window');
+	});
+	it('a held approval with nothing left after context is dropped is built from what is known: build, approvals in words, age', () => {
+		const a = bannerAnatomy({ kind: 'held-approval', waiting: '04545ec', approvals: 2, age: '3h ago' });
+		expect(factsText(a.facts)).toBe('04545ec · needs 2 approvals · 3h');
+		expect(factsText(bannerAnatomy({ kind: 'held-approval', approvals: 1 }).facts)).toBe('needs 1 approval');
+		expect(factsText(bannerAnatomy({ kind: 'held-approval', waiting: '04545ec', people: ['ana'], approvals: 1 }).facts)).toBe('04545ec · ana');
+	});
+	it('overflow is spelled out in the right noun', () => {
+		const a = bannerAnatomy({ kind: 'held-approval', people: ['ana', 'wyatt', 'sam', 'emma'] });
+		expect(factsText(a.facts)).toBe('ana, wyatt 2 more approvers');
+		expect(factsText(bannerAnatomy({ kind: 'held-approval', people: ['ana', 'wyatt', 'sam'] }).facts)).toBe('ana, wyatt 1 more approver');
+		expect(alsoWords(['window'])).toBe('Also deploy window');
+		expect(alsoWords(['window', 'dependency'])).toBe('Also deploy window + dependency');
+		expect(alsoWords(['window', 'dependency', 'check'])).toBe('3 more rules');
+	});
+	it('never a bare +N, whatever the kind and however little the caller knows', () => {
+		const bare = (a: ReturnType<typeof bannerAnatomy>) => a.facts.flatMap((f) => f.values).filter((v) => v.as === 'chip' && /^\+\d+$/.test(v.text));
+		for (const kind of BANNER_KINDS) {
+			for (const also of [[], ['window'], ['window', 'dependency'], ['window', 'dependency', 'check', 'pin']] as const) {
+				const a = bannerAnatomy({ kind, also: [...also] });
+				expect(bare(a), `${kind} + ${also.length}`).toEqual([]);
+				expect(a.facts.length).toBeLessThanOrEqual(MAX_FACTS);
+				/* an overflow chip never stands alone: it says what the others are */
+				for (const f of a.facts.filter((x) => x.more)) expect(f.values[0]).toMatchObject({ as: 'chip' });
+			}
+		}
 	});
 	it('an aggregate hold names what frees the most', () => {
 		expect(factsText(bannerAnatomy({ kind: 'held-dependency', count: 30, cause: 'ledger-core', frees: 7, env: 'prod' }).facts)).toBe('ledger-core frees 7 · prod'); /* AD r2 D8: three tokens; the count leaves */

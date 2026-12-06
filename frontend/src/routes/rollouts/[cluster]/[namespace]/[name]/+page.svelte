@@ -15,6 +15,7 @@
 	import { heldChipLead, heldChipPhrase } from '$lib/view-models/held-chip';
 	import { approvalsQueryOptions } from '$lib/api/approvals';
 	import { approvedFactOf } from '$lib/view-models/history-approval';
+	import { displayIdentity } from '$lib/view-models/approval-identity';
 	import { kruiseStatusIsPreviousDeploy, freshestKruise, stepPausedOf, kruiseRolloutsForRollout } from '$lib/pipeline';
 	import { pauseLane } from '$lib/components/new/apps-lane';
 	import { sourceDashboardURL } from '$lib/source-dashboard';
@@ -744,6 +745,10 @@
 	const readyShown = $derived.by(() => (readyBanner ? (readyLast = readyBanner) : readyLast));
 	/* banner v2 (`?banner=v2`): no Where fact on this page: the header's env badge and tabs already name the app, env and site */
 	const v2Where = {} as { env?: string | null; place?: string | null };
+	/** who the approval gates list as approvers (`status.gates[].approvers`: logins or groups), for the held-approval banner's facts; empty = the gate names nobody */
+	/** distinct approval RULES among the gates (by rule name: an ApprovalPolicy and the gate named after it are one approval, not two) */
+	const approvalRuleCount = $derived(new Set(((rollout?.status?.gates ?? []) as { kind?: string; name: string; rule?: { name?: string } }[]).filter((g) => g.kind === 'approval').map((g) => g.rule?.name ?? g.name)).size || undefined);
+	const approverNames = $derived([...new Set(((rollout?.status?.gates ?? []) as { kind?: string; approvers?: string[] | null }[]).filter((g) => g.kind === 'approval').flatMap((g) => g.approvers ?? []).map(displayIdentity))]);
 	const v2Ready = $derived(readyShown?.kind === 'refused' ? bannerAnatomy({ kind: 'refused', ...v2Where, cause: readyShown.conflict?.by ?? null, subject: readyShown.conflict?.path ?? null, age: readyShown.since ? formatTimeAgoCompact(readyShown.since, $now) : null }) : undefined);
 	/* ONE ACTION ONCE PER PAGE (design language 15): while the pin banner offers Clear pin, the header does not */
 	const bannerOffersClearPin = $derived(!!blockStory.pinnedTo && !rolledBack && canModify);
@@ -1310,6 +1315,8 @@
 		}[]
 	);
 	const newestCandidate = $derived(newerBuilds[0] ?? null);
+	/** what a held banner knows beyond the page context: the build that waits, who may approve, how many approvals (both held banners of this page read it) */
+	const v2HeldCtx = $derived({ ...v2Where, waiting: newestCandidate ? getDisplayVersion(newestCandidate) : null, people: approverNames, approvals: approvalRuleCount });
 	/* the header's "N newer builds": the ONE behind rule (behind.ts), the same subtraction History's current-row chip makes (batch4 #3d): a build that failed here or upstream in the wave chain is not counted. The deploy-anyway "Newer builds" card below lists what a person CAN deploy and keeps its own list. */
 	/* the ONE newer-builds list (pin-hold.ts): the header's "N newer" is its length and the Gates tab's pin card is the same list. Before the fleet answers the header shows no chip (the number never changes after load); the card rollup shows the list it can see. */
 	const fleetAnswered = $derived(fleetSettled(listQuery));
@@ -3355,7 +3362,7 @@
 				<ScheduleStatus
 					{rollout}
 					{cluster}
-					ctx={v2Where}
+					ctx={v2HeldCtx}
 					story={blockStory}
 					onSchedules={(s) => (scheduleObjects = s)}
 					onMeta={(t) => (scheduleMetaText = t)}
@@ -3461,7 +3468,7 @@
 						title={view.headline}
 						open={(hereCard?.held ?? blockStory.blocked) && blockStory.clock.length === 0}
 						actions={blockedActions}
-						ctx={v2Where}
+						ctx={v2HeldCtx}
 						secondaryFact={rollbackFoldedIntoGateBanner && rolledBack
 							? rollbackWent(rolledBack, autoDeploy)
 							: undefined}

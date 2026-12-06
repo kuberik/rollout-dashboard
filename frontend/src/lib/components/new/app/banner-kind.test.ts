@@ -26,10 +26,10 @@ describe('held banner kinds (banner v2)', () => {
 		expect(a.kind).toBe('pinned');
 		expect(factsText(a.facts)).toBe('4.45.0 · staging');
 	});
-	it('a dependency + a pin stays truthful: dependency leads, the pin is a +1 chip', () => {
+	it('a dependency + a pin stays truthful: dependency leads, the pin is named in words', () => {
 		const a = heldAnatomy([holdOfCause({ cause: 'Waiting on payments-svc', reason: 'dependency', rows: [row('staging')] }), holdOfPin('Pinned to 4.45.0 in prod')]);
 		expect(a.kind).toBe('held-dependency');
-		expect(factsText(a.facts)).toBe('payments-svc · staging · +1');
+		expect(factsText(a.facts)).toBe('payments-svc · staging · Also pinned');
 		expect(a.facts[a.facts.length - 1]).toMatchObject({ more: true, label: 'Also Pin' });
 	});
 	it('several apps become one chip each in the App fact', () => {

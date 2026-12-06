@@ -1999,6 +1999,8 @@ lib/view-models/auto-rollback.ts	code	this build
 lib/view-models/auto-rollback.ts	code	Warning check failed
 lib/view-models/auto-rollback.ts	code	Warning checks failed
 lib/view-models/auto-rollback.ts	code	Would roll back
+lib/view-models/banner-anatomy.ts	code	… more approver…
+lib/view-models/banner-anatomy.ts	code	… more rules
 lib/view-models/banner-anatomy.ts	code	… rollout…
 lib/view-models/banner-anatomy.ts	code	Also …
 lib/view-models/banner-anatomy.ts	code	Also written by
@@ -2016,6 +2018,7 @@ lib/view-models/banner-anatomy.ts	code	Healthy again
 lib/view-models/banner-anatomy.ts	code	Held by a check
 lib/view-models/banner-anatomy.ts	code	Held by a dependency
 lib/view-models/banner-anatomy.ts	code	Held for an unknown reason
+lib/view-models/banner-anatomy.ts	code	needs … approval…
 lib/view-models/banner-anatomy.ts	code	Rolled back
 lib/view-models/banner-anatomy.ts	code	Rolled back automatically
 lib/view-models/banner-anatomy.ts	code	Rolling back

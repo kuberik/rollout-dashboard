@@ -55,7 +55,7 @@ export interface BannerFact {
 	/** the muted label, one or two words ("Depends on", "Where", "For") */
 	label: string;
 	values: FactValue[];
-	/** the "+1" of a mixed hold: drawn as a quiet count chip whose label names the other kinds */
+	/** the other holds of a mixed hold: drawn as a quiet chip in words ("Also deploy window", "3 more rules"), never a bare "+N" */
 	more?: boolean;
 	/** drawn at desktop only: below 640 the token would wrap onto a row of its own (AD r2 D8, refused "1h") */
 	phoneOff?: boolean;
@@ -88,6 +88,10 @@ export interface BannerInput {
 	opens?: string | null;
 	/** people who can approve / who acted */
 	people?: string[];
+	/** how many approvals a held-approval banner waits for ("needs 1 approval"), when nothing names who may give them */
+	approvals?: number;
+	/** the build that waits (newest candidate, display form), for a hold on a page that does not otherwise name it */
+	waiting?: string | null;
 	/** the failing check */
 	check?: string | null;
 	/** a short state token beside the check ("not rolled back"); the why is the Details line */
@@ -197,6 +201,18 @@ const KIND_WORD: Record<NonNullable<BannerInput['also']>[number], string> = {
 	pin: 'Pin'
 };
 
+/** the other holds of a mixed hold, in words and never a bare count: one or two are named ("Also deploy window"), more are counted by their noun ("3 more rules") */
+export function alsoWords(also: NonNullable<BannerInput['also']>): string {
+	return also.length <= 2 ? `Also ${also.map((k) => (k === 'pin' ? 'pinned' : KIND_WORD[k].toLowerCase())).join(' + ')}` : `${also.length} more rules`;
+}
+
+/** approvers drawn as names: the first two, the rest spelled out as "N more approvers" (never a bare "+N") */
+const MAX_NAMES = 2;
+function approverValues(people: string[]): FactValue[] {
+	const rest = people.length - MAX_NAMES;
+	return rest > 0 ? [{ as: 'people', names: people.slice(0, MAX_NAMES) }, { as: 'text', text: `${rest} more approver${rest === 1 ? '' : 's'}` }] : [{ as: 'people', names: people }];
+}
+
 const has = (s?: string | null): s is string => typeof s === 'string' && s.trim().length > 0;
 
 function where(i: BannerInput): BannerFact | null {
@@ -233,7 +249,7 @@ export const MAX_FACTS = 3;
  * THE MAP: every banner kind → { title, glyph, tone, facts }. The title is constant per kind; the facts are VALUES ONLY (no field labels: the
  * label stays for screen readers), at most three, in the order that answers "what is stopping it": the film's
  * `[4.46.0] → [4.45.0]  HighErrorRate` line, not a labelled ladder. A caller leaves out what its page already shows (Where on the app and
- * rollout pages, a version the header prints). A mixed hold leads with one kind and ends on a `+1` chip; the rest is behind Details.
+ * rollout pages, a version the header prints). A mixed hold leads with one kind and ends on a quiet chip that names the others in words (`alsoWords`); never a bare "+N".
  */
 export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	const facts: BannerFact[] = [];
@@ -254,7 +270,9 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			push(facts, W());
 			break;
 		case 'held-approval':
-			push(facts, people.length ? { label: 'Needs', values: [{ as: 'people', names: people }] } : null);
+			/* the build that waits, then who may approve; with nobody named, how many approvals it needs, in words */
+			push(facts, fact('Build', chip(i.waiting, true)));
+			push(facts, people.length ? { label: 'Needs', values: approverValues(people) } : typeof i.approvals === 'number' && i.approvals > 0 ? fact('Needs', text(`needs ${i.approvals} approval${i.approvals === 1 ? '' : 's'}`)) : null);
 			push(facts, W());
 			push(facts, age('For'));
 			break;
@@ -343,11 +361,11 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	/* (a mixed hold's window countdown was drawn here; AD r2 D8: a visible token belongs to the lead kind, the +1 hold's clock opens under Details) */
 	/* no word twice: a plain-text fact that repeats a title word ("1 test failed" under "Health check failed") goes; names never count */
 	const tw = new Set(words(TITLE[i.kind]));
-	const kept = facts.filter((f) => f.values.some((v) => v.as !== 'text') || !words(f.values.map(valueText).join(' ')).some((w) => tw.has(w)));
+	const kept = facts.filter((f) => f.label === 'Needs' || f.values.some((v) => v.as !== 'text') || !words(f.values.map(valueText).join(' ')).some((w) => tw.has(w)));
 	const also = [...new Set(i.also ?? [])];
 	const shown = kept.slice(0, also.length ? MAX_FACTS - 1 : MAX_FACTS);
 	/* a mixed hold: one kind leads; the others are a quiet "+1" (their kinds are the label, for screen readers and the tooltip) */
-	if (also.length) shown.push({ label: `Also ${also.map((k) => KIND_WORD[k]).join(', ')}`, values: [{ as: 'chip', text: `+${also.length}` }], more: true });
+	if (also.length) shown.push({ label: `Also ${also.map((k) => KIND_WORD[k]).join(', ')}`, values: [{ as: 'chip', text: alsoWords(also) }], more: true });
 	return { kind: i.kind, title: TITLE[i.kind], glyph: GLYPH[i.kind], tone: TONE[i.kind], facts: shown };
 }
 

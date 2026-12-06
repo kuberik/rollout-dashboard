@@ -11,6 +11,15 @@ describe('storyAnatomy', () => {
 		expect(a?.title).toBe('Pinned');
 		expect(factsText(a!.facts)).toBe('2.3.0 · prod');
 	});
+	it('a pin whose context leaves no fact still names the pinned build', () => {
+		const a = storyAnatomy(story({ pinnedTo: 'v2', pinnedToDisplay: '2.3.0' }), { version: '2.3.0' });
+		expect(factsText(a!.facts)).toBe('2.3.0');
+	});
+	it('a held approval with no context is built from the build, the approval count and who may approve', () => {
+		const g = gate({ kind: 'approval', subject: null });
+		const a = storyAnatomy(story({ gates: [g] }), { waiting: '04545ec' });
+		expect(factsText(a!.facts)).toBe('04545ec · needs 1 approval');
+	});
 	it('a dependency hold names the subject and the range it needs', () => {
 		const a = storyAnatomy(story({ gates: [gate({ subject: 'payments-svc', need: '~2.9.0' })] }), { age: '6h' });
 		expect(a?.title).toBe('Held by a dependency');

@@ -15,6 +15,10 @@ export interface StoryAnatomyCtx {
 	age?: string | null;
 	version?: string | null;
 	people?: string[];
+	/** the newest build waiting (display form): the held-approval banner names it when the page does not */
+	waiting?: string | null;
+	/** how many approvals the hold needs, when the caller can count distinct rules (an ApprovalPolicy and the gate it owns are one) */
+	approvals?: number;
 	/** the window's reopening, formatted ("14:00 CEST"); omit when the story has no clock */
 	opens?: string | null;
 }
@@ -33,7 +37,9 @@ export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDi
 	/* the pinned version is not repeated when the page header already prints it (ctx.version = the running version) */
 	if (story.pinnedTo) {
 		const v = story.pinnedToDisplay ?? story.pinnedTo;
-		return bannerAnatomy({ ...base, kind: 'pinned', version: v === ctx.version ? null : v, people: ctx.people, age: ctx.age });
+		const pin = bannerAnatomy({ ...base, kind: 'pinned', version: v === ctx.version ? null : v, people: ctx.people, age: ctx.age });
+		/* the page header prints the running build, but a banner with no fact left says nothing: name the pinned build then */
+		return pin.facts.length ? pin : bannerAnatomy({ ...base, kind: 'pinned', version: v, people: ctx.people, age: ctx.age });
 	}
 	const gates = story.gates ?? [];
 	/* a gate whose schedule join has not landed yet (`pending`) is not yet a check or a window: no kind until it is (never a flash of "Held by a check") */
@@ -46,6 +52,9 @@ export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDi
 		also,
 		age: ctx.age,
 		people: ctx.people,
+		waiting: kind === 'held-approval' ? ctx.waiting : undefined,
+		/* the caller counts distinct rules from the raw gates (a policy and its own gate are one approval); else one per approval gate */
+		approvals: kind === 'held-approval' ? (ctx.approvals ?? gates.filter((g) => g.kind === 'approval').length) : undefined,
 		cause: kind === 'held-dependency' ? lead?.subject : kind === 'held-promotion' ? (lead?.promotionSource ?? lead?.subject) : undefined,
 		needs: kind === 'held-dependency' ? lead?.need : undefined,
 		check: kind === 'held-check' ? (lead?.displayName ?? lead?.subject ?? lead?.label) : undefined,
