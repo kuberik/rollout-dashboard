@@ -70,18 +70,16 @@ export function openCross(base: LayeredLayout, f0: Folded, open: ReadonlySet<str
 	let carry = 0;
 	for (const e of ests) {
 		const mine = opened.filter((c) => estateOf.get(c.id) === e.est).map((c) => ({ c, tier: base.nodes.get(c.id)!.tier, y: cross.get(c.id)!, delta: (c.members.length - 1) * o.pitch }));
-		let bottom = e.bottom;
 		for (const i of e.mine) {
 			let y = i.y + carry;
 			for (const k of mine) if (i.tier === k.tier && i.y > k.y) y += k.delta;
 			out.set(i.id, y);
-			bottom = Math.max(bottom, y - carry + i.h);
 		}
 		for (const k of mine) k.c.members.forEach((m, n) => out.set(m, k.y + carry + n * o.pitch));
 		// the estate grew by what its tallest layer gained (the rest of the estate stands still)
 		const grew = Math.max(0, ...e.mine.map((i) => (out.get(i.id)! - carry) + i.h), ...mine.flatMap((k) => k.c.members.map((_, n) => k.y + n * o.pitch + o.h))) - e.bottom;
-		carry += Math.max(0, grew);
-		void bottom;
+		// on the dotted grid, so the estates below keep their cards on the dots
+		carry += Math.ceil(Math.max(0, grew) / base.grid - 1e-9) * base.grid;
 	}
 	return out;
 }
