@@ -2,7 +2,7 @@
 	/**
 	 * ONE CLUSTER CARD (Fleet ?opt=cards family; Luka 18:22 "rich cluster cards look great"). ROLE: a cluster as a Card whose body DRAWS its
 	 * facts: the envs it hosts as a mini pipeline (env tags joined by the film's 1.5px connector, place counts) and its region, the apps that run
-	 * there as an AppGlyph row with "+N" and the failing / held / moving counts, the last 24h of deploys as a 1.5px line (a red tick on an hour
+	 * there as an AppGlyph row (all of them, wrapping) and the failing / held / moving counts, the last 24h of deploys as a 1.5px line (a red tick on an hour
 	 * with a failure), and a footer: connection + last sync, Flux only when suspended, kuberik from -> to only when behind. A problem (deploys
 	 * stop) gets the film's soft halo. The header opens /rollouts cluster:<name> (Card titleHref). Shared by cards and every cards-env variant.
 	 * `peak` is the busiest hour on the page, so every card's line is drawn on one scale.
@@ -18,9 +18,8 @@
 	import { agoWords } from './filter-head';
 	import { rowDot, type ClusterRow } from './fleet-variants';
 
-	let { r, peak, section = null, now = Date.now() }: { r: ClusterRow; peak: number; /** the env section the card sits in: its own env is not repeated */ section?: string | null; now?: number } = $props();
-	/* one statement per fact (fleet r1 R1-DES-2/3): the pipeline only when it says more than the section; counts labelled, minus the header's */
-	const pipe = $derived(!section || r.c.envs.length > 1 || r.c.envs[0]?.tier !== section);
+	let { r, peak, now = Date.now() }: { r: ClusterRow; peak: number; now?: number } = $props();
+	/* every card draws its env strip (the envs it runs, with place counts), also when it is the section's own env alone; counts are labelled, minus the header's */
 	const others = $derived.by(() => {
 		const k = r.c.counts;
 		const all = [
@@ -31,7 +30,6 @@
 		return all.filter((o) => r.word !== `${o.n} ${o.word}`);
 	});
 	const footer = $derived(r.c.reach !== 'ok' || (!!r.c.facts?.fluxSuspended && r.word !== 'Flux suspended') || !!r.behind);
-	const GLYPHS = 6;
 	const W = 240, H = 24;
 	const sp = $derived.by(() => {
 	const hs = r.c.hours24;
@@ -47,11 +45,11 @@
 	<Card icon={ServerOutline} title={r.name} titleHref={toHref(r.href)} padded={false} smooth={false} class="fcard {r.rank === 0 ? `fcard-halo fcard-halo-${rowDot(r) === 'failed' ? 'danger' : 'held'}` : ''}">
 		{#snippet rollup()}<span class="fv-cell t-card-rollup"><WaveMark mark={waveMark([{ state: rowDot(r) }], r.name)} /><span class="text-fg">{r.word}</span></span>{/snippet}
 		<div class="fcard-body" data-fleet-card={r.name}>
-			<!-- WHERE: the region; the envs it hosts as a mini pipeline only when they add something (more than the section's own env) -->
+			<!-- WHERE: the envs it hosts as a mini pipeline with place counts (always), and its region -->
 			<div class="fcard-line">
 				<span class="fcard-pipe">
-					{#if pipe}{#each c.envs as e, i (e.tier)}{#if i}<span class="fcard-conn" aria-hidden="true"></span>{/if}<span class="fv-cell"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg-muted">{e.places}</span></span>{/each}{/if}
-					<span class="t-card-rollup text-fg-subtle {pipe ? 'fcard-region' : ''}">{r.region}</span>
+					{#each c.envs as e, i (e.tier)}{#if i}<span class="fcard-conn" aria-hidden="true"></span>{/if}<span class="fv-cell"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /><span class="t-card-rollup tabular-nums text-fg-muted">{e.places}</span></span>{/each}
+					{#if r.region}<span class="t-card-rollup text-fg-subtle fcard-region">{r.region}</span>{/if}
 				</span>
 				<span class="t-card-rollup tabular-nums text-fg-muted">{c.apps} app{c.apps === 1 ? '' : 's'}</span>
 			</div>
@@ -59,8 +57,7 @@
 			{#if c.appList.length}
 				<div class="fcard-line">
 					<span class="fcard-stack" aria-label="{c.appList.length} apps">
-						{#each c.appList.slice(0, GLYPHS) as a (a.name)}<span class="fcard-g" title="{a.name}"><AppGlyph name={a.name} size={20} /></span>{/each}
-						{#if c.appList.length > GLYPHS}<span class="t-card-rollup tabular-nums text-fg-muted fcard-more">+{c.appList.length - GLYPHS}</span>{/if}
+						{#each c.appList as a (a.name)}<span class="fcard-g" title="{a.name}"><AppGlyph name={a.name} size={20} /></span>{/each}
 					</span>
 				</div>
 			{/if}
@@ -94,11 +91,9 @@
 	.fcard-line { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; min-width: 0; --sw: 100; }
 	.fcard-pipe { display: inline-flex; align-items: center; gap: 0; min-width: 0; flex-wrap: wrap; row-gap: 4px; }
 	.fcard-conn { width: 12px; height: 1.5px; background: var(--k-line-strong); margin: 0 4px; }
-	/* the glyph row: 20px AppGlyphs 4px apart (an overlap clipped the monograms), worst state first, then "+N" */
-	.fcard-stack { display: inline-flex; align-items: center; min-width: 0; }
-	.fcard-g { display: inline-flex; margin-left: 4px; }
-	.fcard-g:first-child { margin-left: 0; }
-	.fcard-more { margin-left: 8px; }
+	/* the glyph row: 20px AppGlyphs 4px apart (an overlap clipped the monograms), worst state first, all of them, wrapping (no "+N" fold) */
+	.fcard-stack { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+	.fcard-g { display: inline-flex; }
 	.fcard-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 	.fcard-region { margin-left: 12px; }
 	.fcard-spark { flex: 1; height: 24px; min-width: 0; overflow: visible; }

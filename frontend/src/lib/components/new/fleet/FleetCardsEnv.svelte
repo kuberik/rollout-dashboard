@@ -2,7 +2,7 @@
 	/**
 	 * CLUSTER CARDS GROUPED BY ENVIRONMENT (Luka 18:22: "rich cluster cards look great. groupping by env would be great ... i want to see a plain
 	 * groupping too"). ROLE: the cards page arranged as the promotion path: one section per env in
-	 * promotion order (DEV, TEST, STAGING, PROD; PROD sub-grouped EU / US / APAC), problem cards first in each, healthy cards past 6 folded into
+	 * promotion order (DEV, TEST, STAGING, PROD; an env whose clusters span 2+ regions is sub-grouped by region), problem cards first in each, healthy cards past 6 folded into
 	 * "+N healthy" per section (constant size at 51 clusters). A cluster sits in the env it runs most places of (fleet-canvas laneOf).
 	 * MODES (coordinator set, each its own ?opt=):
 	 * No hub section and no hub/spoke words (Luka 18:38); a disconnected hub shows as a banner.
@@ -88,26 +88,14 @@
 		for (const t of TIERS) {
 			const rs = rows.filter((r) => r.tier === t).sort(byTrouble);
 			if (!rs.length) continue;
-			const subs = t === 'prod' ? REGION_GROUPS.map((g) => ({ label: g, rows: rs.filter((r) => r.group === g) })).filter((s) => s.rows.length) : [{ label: null, rows: rs }];
+			/* a region sub-heading only where an env's clusters span 2+ regions; one region adds nothing */
+			const regions = new Set(rs.map((r) => r.group));
+			const subs = regions.size > 1 ? REGION_GROUPS.map((g) => ({ label: g, rows: rs.filter((r) => r.group === g) })).filter((s) => s.rows.length) : [{ label: null, rows: rs }];
 			out.push({ key: t, tier: t, subs, total: rs.length, problems: rs.filter((r) => r.rank <= 1).length });
 		}
 		return out;
 	});
-	/* SMALL SECTIONS SHARE A ROW: a section of 1-2 cards (no region split) spans only its own cards in one card grid, so DEV / TEST / STAGING
-	   sit side by side instead of each taking a full-width row of mostly ground (and the problem cards stay above the fold) */
-	/* a section's visible slots: the cards it shows plus its fold tile (a folded DEV of 4 is 1 card + "+3", i.e. 2 slots) */
-	const slots = (s: Section) => { const f = fold(`${s.key}-`, s.subs[0]!.rows); return f.shown.length + (f.rest.length ? 1 : 0); };
-	const small = (s: Section) => mode !== 'lanes' && s.subs.length === 1 && !s.subs[0]!.label && !open.has(`${s.key}-`) && slots(s) <= 2;
-	const blocks = $derived.by(() => {
-		const out: { key: string; row: Section[] | null; sec: Section | null }[] = [];
-		for (const sec of sections) {
-			const last = out[out.length - 1];
-			if (small(sec) && last?.row) last.row.push(sec);
-			else if (small(sec)) out.push({ key: `row-${sec.key}`, row: [sec], sec: null });
-			else out.push({ key: sec.key, row: null, sec });
-		}
-		return out;
-	});
+	/* every section is a full-width block, so every header rule runs the same full width (no side-by-side small sections) */
 	/* FOLD per sub-group: every card that needs a look stays; healthy ones past KEEP fold */
 	/* problems before the fold (fleet r1 R1-DES-1): only clusters that need a person always stay; a group with none shows 1 and folds the
 	   rest, so healthy / in-flight DEV cards never push STAGING's and PROD's fires off the first screen */
@@ -137,9 +125,9 @@
 	const attentionTotal = $derived(all.reduce((a, r) => a + r.problems.length, 0));
 </script>
 
-{#snippet sectionView(s: Section, inRow: boolean)}
+{#snippet sectionView(s: Section)}
 	{@const env = s.tier ? envOf(s.tier) : null}
-		<section class="fce-sec" data-fleet-section={s.key} style:grid-column={inRow ? `span ${slots(s)}` : undefined}>
+		<section class="fce-sec" data-fleet-section={s.key}>
 			<svelte:element this={rich && s.tier ? 'a' : 'header'} href={rich && s.tier ? toHref(rolloutsFilterHref('env', s.tier)) : undefined} class="fce-head {rich && s.tier ? 'fce-headlink' : ''}">
 				{#if s.tier}
 					<Chip role="env" theme={envTheme(s.tier)} label={s.tier.toUpperCase()} />
@@ -166,8 +154,8 @@
 				{@const k = `${s.key}-${sub.label ?? ''}`}
 				{@const f = fold(k, sub.rows)}
 				{#if sub.label}<div class="fce-sub t-card-rollup text-fg-muted">{sub.label}<span class="tabular-nums">{sub.rows.length}</span></div>{/if}
-				<div class={mode === 'lanes' ? 'fce-lane' : inRow ? 'fce-inrow' : 'fce-grid'} data-layout={mode === 'lanes' ? 'canvas' : 'grid'}>
-					{#each f.shown as r (r.name)}<FleetClusterCard {r} {peak} section={s.tier} {now} />{/each}
+				<div class={mode === 'lanes' ? 'fce-lane' : 'fce-grid'} data-layout={mode === 'lanes' ? 'canvas' : 'grid'}>
+					{#each f.shown as r (r.name)}<FleetClusterCard {r} {peak} {now} />{/each}
 					{#if f.rest.length}
 						<button type="button" class="fce-fold t-card-rollup text-fg-muted" onclick={() => toggle(k)} title={f.rest.map((r) => r.name).join(', ')}><WaveMark mark={waveMark([{ state: f.rest.every((r) => r.rank === 3) ? 'done' : 'deploying' }], 'fold')} />+{f.rest.length} {f.rest.every((r) => r.rank === 3) ? 'at rest' : 'more'}</button>
 					{:else if open.has(k) && sub.rows.length > 1}
@@ -201,9 +189,8 @@
 		</section>
 	{/if}
 
-	{#each blocks as b (b.key)}
-		{#if b.row}<div class="fce-row" data-layout="grid">{#each b.row as s (s.key)}{@render sectionView(s, true)}{/each}</div>
-		{:else if b.sec}{@render sectionView(b.sec, false)}{/if}
+	{#each sections as s (s.key)}
+		{@render sectionView(s)}
 	{:else}
 		<p class="t-card-rollup text-fg-muted">No cluster matches.</p>
 	{/each}
@@ -224,11 +211,6 @@
 	.fce-sub { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 	.fce-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: stretch; }
 	/* lanes: one row of cards per section, scrolling sideways inside the lane only (the page never scrolls sideways) */
-	/* a row of small sections: the same card track as the grid; each section spans its own cards, its header across them */
-	.fce-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
-	.fce-inrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
-	/* a phone (one card track): a section's span would add implicit columns and scroll sideways; each section takes the full track */
-	@media (max-width: 720px) { .fce-row > :global(.fce-sec) { grid-column: auto !important; } .fce-inrow { grid-template-columns: minmax(0, 1fr); } }
 	.fce-lane { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(320px, 360px); gap: 16px; overflow-x: auto; padding-bottom: 4px; align-items: start; scrollbar-width: thin; }
 	.fce-fold { display: flex; align-items: center; justify-content: center; gap: 6px; align-self: start; height: 64px; border: 1px dashed var(--k-line-strong); border-radius: 8px; background: transparent; cursor: pointer; }
 	.fce-fold:hover { color: var(--k-fg); }
