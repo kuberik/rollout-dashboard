@@ -69,7 +69,7 @@
 	const big = $derived(model.nodes.length >= FOLD_MIN);
 	const folded = $derived(foldModel(model, { focal, expanded, min: big ? FOLD_MIN : Infinity, group: 'estate', layers: 'depth' }));
 	/**
-	 * phones (under 640px) draw top-down: dependents on top, dependencies below, one card width in fixed columns. r3 (landing thread
+	 * phones (under 640px) draw top-down: dependencies (providers) on top, dependents below, one card width in fixed columns. r3 (landing thread
 	 * 2026-11-29): the film's phone Grow layout (film5.js depMap PH_POS): a dense 3-column grid, rows 175 apart, rows packed full
 	 * (packRows), no card alone on a row, drawn 1:1 so the 11px type stays 11px. Two columns only when a name would not fit a third.
 	 */
@@ -313,8 +313,7 @@
 		glideTo({ k, x: size.w / 2 - (b.x + b.w / 2) * k, y: size.h / 2 - (b.y + b.h / 2) * k });
 	}
 
-	// ---- the gate chips: one per contract wire, at the dependency's door (AD r2: a block of pills at the consumer's gate could not say
-	// which wire each labels). A held one names the range its held build asks (`^1.12.0`) and its wire runs amber.
+	// ---- the gate chips: one per contract wire, at the consumer's end of it (the consumer's contract; flipped 2026-12-06 with the map: providers left). A held one names the range its held build asks (`^1.12.0`) and its wire runs amber.
 	// A SATISFIED contract whose consumer's deployed release declares a range (`requires[contract]`) gets the same pill in the success
 	// hue with a check: the range it asked and got (film 42.7 s: `^6.0.0` once payments-svc ships 6.0.0). Held pills stack first.
 	type Chip = { id: string; x: number; y: number; w: number; h: number; text: string; consumer: string; providers: string[]; ok: boolean };
@@ -334,11 +333,13 @@
 			}
 			out.push(c);
 		};
-		// one pill per wire, at the DEPENDENCY's door, where that one wire arrives (the film: ^1.12.0 just before shipping-svc, ^6.0.0 just
-		// before payments-svc). Held pills place first, so a satisfied one gives way to a held one, never the reverse.
+		// one pill per wire, at the CONSUMER's end of it (providers are drawn left/top, consumers right/below, so the wire runs provider ->
+		// consumer and the contract the consumer asks reads as it arrives: `ledger-core ──[^6.0.0]── payments-svc`). Each wire leaves its
+		// consumer through the gate, which is where its contract is checked. Held pills place first, so a satisfied one gives way to a
+		// held one, never the reverse.
 		const pills = [...folded.model.edges.filter((e) => e.held), ...folded.model.edges.filter((e) => !e.held && e.range)];
 		for (const e of pills) {
-			const q = layout.nodes.get(e.provider);
+			const q = layout.nodes.get(e.consumer);
 			if (!q) continue;
 			const ok = !e.held;
 			const text = ok ? e.range! : (e.need ?? e.contract ?? 'held');

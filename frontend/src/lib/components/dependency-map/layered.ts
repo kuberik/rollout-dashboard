@@ -2,7 +2,8 @@
  * DEPENDENCY MAP LAYOUT (ported from the film restyle r3, opt1/layered.ts, 2026-11-29): a layered (Sugiyama) drawing modelled on the landing film's Grow chapter
  * (film5.js depMap()). Pure: no DOM, no Svelte, so the map, the ?play=deps scene and the tests share one placement.
  *
- *   1. tiers      consumers left, providers right (the film's "dependents on the left, what they depend on to the right"). A provider
+ *   1. tiers      (computed consumers-first, mirrored at the end: Luka 2026-12-06 wants providers LEFT, consumers right, like everything else
+ *                 on the page.) Consumers left, providers right while the engine runs. A provider
  *                 sits one tier right of its furthest consumer; a service nothing consumes is pulled right to sit just left of its
  *                 nearest provider, so a front door does not float at the far left.
  *   2. order      long wires get one invisible waypoint per tier they cross; then barycentre sweeps (down and up, 24 passes) plus
@@ -48,7 +49,7 @@ export type LayeredOpts = {
 	/** fixed layers (fold.ts passes the whole estate's, so a service keeps its layer when its neighbours fold); default tiersOf() */
 	tiers?: ReadonlyMap<string, number>;
 	/**
-	 * 'lr' (default): consumers left, providers right. 'tb' (phones): consumers on top, providers below, every card one width
+	 * 'lr' (default): providers left, consumers right. 'tb' (phones): providers on top, consumers below, every card one width
 	 * (`cardW`), tiers `tierGap` apart; a tier with more than `perRow` cards wraps onto the next row (its own tier, so the wires
 	 * that pass it get waypoints like any long wire).
 	 */
@@ -87,25 +88,27 @@ export const GRID = 24;
 const snapUp = (v: number, g: number) => Math.ceil(v / g - 1e-9) * g;
 const snap = (v: number, g: number) => Math.round(v / g) * g;
 
-/** tiers: consumers left (0), providers right */
 /**
  * PHONE ROWS (film Grow, phone depMap PH_POS; exp/overview-film-deps r3). The film's phone packs the estate into a dense grid of
- * `per` columns shaped to the tall window: dependents on top, every dependency on a lower row, rows full. Tiers by depth leave
+ * `per` columns shaped to the tall window: every dependency (provider) on a row above its dependents, rows full from the top (row 0 = the foundations; the short row, if any, is the last). Tiers by depth leave
  * half-empty rows (a tier of 4 on 3 columns is 2 + 2) and a lone card where a tier holds one. This is a width-bounded layering
- * (Coffman-Graham's greedy, by height): row by row, the services whose consumers all sit on rows above are ready; the ones with the
- * longest chain below them go first (they set the drawing's height), then the ones whose consumer sits on the row just above (short
+ * (Coffman-Graham's greedy, by height): row by row from the foundations, the services whose providers all sit on rows above are ready; the ones with the
+ * longest chain of dependents below them go first (they set the drawing's height), then the ones whose consumer sits on the row just above (short
  * wires), then the estate's own order (the foot of a held wire before its equals). The whole estate shares the rows, so a separate small estate fills a gap instead of standing
  * alone. Then no card is left alone on a row: a lone card takes a ready neighbour from the row above (one that consumes nothing on
  * the lone card's row and is consumed by nothing between them), or moves up beside that row when the rule allows.
  */
 export function packRows(ids: readonly string[], edges: readonly (Omit<E, 'id'> & { held?: boolean })[], per: number, unitOf: (id: string) => number = () => 1): Map<string, number> {
 	const known = new Set(ids);
-	const es = edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
+	const real = edges.filter((e) => known.has(e.provider) && known.has(e.consumer) && e.provider !== e.consumer);
+	// rows run providers first (row 0 = the foundations, dense rows on top, the short row last): the walk below is written consumers
+	// first, so it runs on the reversed wires and "provider"/"consumer" inside this function name the REVERSED roles
+	const es = real.map((e) => ({ ...e, provider: e.consumer, consumer: e.provider }));
 	const provs = new Map<string, string[]>(ids.map((id) => [id, []]));
 	const cons = new Map<string, string[]>(ids.map((id) => [id, []]));
 	for (const e of es) (provs.get(e.consumer)!.push(e.provider), cons.get(e.provider)!.push(e.consumer));
 	// the provider at a held wire's foot comes as early as its height allows: the held wire is the page's story, kept short and in view
-	const heldFoot = new Set(es.filter((e) => e.held).map((e) => e.provider));
+	const heldFoot = new Set(real.filter((e) => e.held).map((e) => e.provider));
 	// height: the longest chain of providers below a service (a cycle is broken where the walk meets it)
 	const hgt = new Map<string, number>();
 	const busy = new Set<string>();
@@ -258,7 +261,43 @@ type M = { nodes: readonly { id: string }[]; edges: readonly E[] };
  * its tiers in the same columns; top-down it sits below. The estate with the focal (else the biggest) comes first. A wire never runs
  * between them, so they never cross each other and never interleave in one column.
  */
+/**
+ * THE DRAWING READS LEFT TO RIGHT (phones: top to bottom), PROVIDERS FIRST (Luka 2026-12-06): foundations on the left (top), the services
+ * that depend on them to their right (below). `o.tiers` is in that order (0 = a service that depends on nothing). The layout engine
+ * below (tiers, ordering, rows, wires) is written consumers-first, so it runs on the reversed layers and the result is mirrored across
+ * the layer axis: every card, wire, gate point and layer. A wire still runs consumer gate -> provider port; mirrored, the gate sits on the
+ * consumer's near edge (left, top on a phone) and the port on the provider's far edge (right, bottom on a phone).
+ */
 export function layeredLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
+	let tiers = o.tiers;
+	if (tiers && tiers.size) {
+		const top = Math.max(...tiers.values());
+		tiers = new Map([...tiers].map(([id, v]) => [id, top - v]));
+	}
+	const l = consumersFirst(m, { ...o, tiers });
+	return mirror(l, o.orient === 'tb' ? 'y' : 'x', o.elbow ?? 10);
+}
+
+function mirror(l: LayeredLayout, axis: 'x' | 'y', elbow: number): LayeredLayout {
+	if (!l.nodes.size) return l;
+	const b = l.bounds;
+	const T = l.tiers.length;
+	const f = (p: Pt): Pt => (axis === 'x' ? { x: 2 * b.x + b.w - p.x, y: p.y } : { x: p.x, y: 2 * b.y + b.h - p.y });
+	const nodes = new Map<string, LPlaced>();
+	for (const [id, q] of l.nodes) {
+		const o = f({ x: axis === 'x' ? q.x + q.w : q.x, y: axis === 'y' ? q.y + q.h : q.y });
+		nodes.set(id, { ...q, x: o.x, y: o.y, tier: T - 1 - q.tier });
+	}
+	const routes = new Map<string, Route>();
+	for (const [id, r] of l.routes) {
+		const pts = r.pts.map(f);
+		routes.set(id, { ...r, pts, d: roundedPath(pts, elbow), line: r.line.map(f) });
+	}
+	const gates = new Map<string, Pt>([...l.gates].map(([id, p]) => [id, f(p)]));
+	return { ...l, nodes, routes, gates, tiers: [...l.tiers].reverse() };
+}
+
+function consumersFirst(m: M, o: LayeredOpts = {}): LayeredLayout {
 	const ids = m.nodes.map((n) => n.id);
 	const comp = new Map<string, number>();
 	const adj = new Map<string, string[]>(ids.map((id) => [id, []]));
