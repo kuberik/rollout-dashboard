@@ -18,11 +18,14 @@ const IMMUTABLE_MAX_AGE_MS = 30 * 24 * 3600_000;
 /** a mutable answer this old is not worth painting: the page would show a week-old feed and then jump */
 const MUTABLE_MAX_AGE_MS = 7 * 24 * 3600_000;
 const WRITE_DEBOUNCE_MS = 500;
+/** a 404 is asked again after a day (a commit can be pushed later); until then every visit knows there is nothing to show */
+export const NOT_FOUND_MAX_AGE_MS = 24 * 3600_000;
 
 /** the query families that are GitHub answers; nothing else is persisted */
 export const PERSISTED_QUERY_PREFIXES = ['rollout-commits', 'github-changes', 'github-commit', 'github-commit-pulls', 'github-pull'] as const;
 
-type Entry = { t: number; v: unknown };
+/** `nf`: the server answered 404 (no such commit/PR, not a GitHub source): remembered as "not available" for NOT_FOUND_MAX_AGE_MS */
+type Entry = { t: number; v: unknown; nf?: true };
 type Stored = { login: string | null; entries: Record<string, Entry> };
 
 const SHA = /^[0-9a-f]{40}$/i;
@@ -63,7 +66,7 @@ function load(): Stored {
 		const parsed = JSON.parse(raw) as Stored;
 		const now = Date.now();
 		for (const [k, e] of Object.entries(parsed.entries ?? {})) {
-			const max = isImmutableGithubKey(k) ? IMMUTABLE_MAX_AGE_MS : MUTABLE_MAX_AGE_MS;
+			const max = e?.nf ? NOT_FOUND_MAX_AGE_MS : isImmutableGithubKey(k) ? IMMUTABLE_MAX_AGE_MS : MUTABLE_MAX_AGE_MS;
 			if (e && typeof e.t === 'number' && now - e.t < max) store.entries[k] = e;
 		}
 		store.login = parsed.login ?? null;
@@ -117,6 +120,12 @@ export function writePersisted(key: string, v: unknown, t = Date.now()): void {
 	scheduleWrite();
 }
 
+/** the server said 404 for this key: remember "nothing to show" so the next visit does not ask again */
+export function writeNotFound(key: string, t = Date.now()): void {
+	load().entries[key] = { t, v: null, nf: true };
+	scheduleWrite();
+}
+
 /** drop everything (disconnect, a different GitHub user) */
 export function clearPersisted(): void {
 	const s = load();
@@ -158,12 +167,23 @@ export function installGithubPersistence(client: QueryClient): () => void {
 		} catch { /* skip a bad key */ }
 	}
 	return client.getQueryCache().subscribe((ev) => {
-		if (ev.type !== 'updated' || ev.action.type !== 'success') return;
+		if (ev.type !== 'updated') return;
 		const q = ev.query;
 		if (!isPersistedQuery(q.queryKey)) return;
+		/* a 404 is a fact (no such commit/PR): remembered so the next visit's queryFn answers it without the network (rememberedNotFound) */
+		if (ev.action.type === 'error') {
+			if ((ev.action.error as { status?: number } | null)?.status === 404) writeNotFound(queryStoreKey(q.queryKey));
+			return;
+		}
+		if (ev.action.type !== 'success') return;
 		/* setQueryData from the hydration above fires `success` too: it carries the stored updatedAt, so this rewrite is a no-op */
 		writePersisted(queryStoreKey(q.queryKey), q.state.data, q.state.dataUpdatedAt);
 	});
+}
+
+/** this GitHub query answered 404 within the last day: its queryFn throws its own not-found error instead of asking again */
+export function rememberedNotFound(key: QueryKey): boolean {
+	return !!readPersisted(queryStoreKey(key))?.nf;
 }
 
 /** test seam */
