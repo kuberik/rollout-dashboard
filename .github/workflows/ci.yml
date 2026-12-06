@@ -50,7 +50,10 @@ jobs:
       # vitest startup, so no separate compile step is needed.
       - name: Run frontend tests
         working-directory: frontend
-        run: pnpm exec vitest run
+        # dot reporter: the default one sends a task update per test over the worker RPC and,
+        # on a full run of ~700 files, the main thread falls behind and a worker hits
+        # vitest's 60s RPC limit ("Timeout calling onTaskUpdate") after every test passed.
+        run: pnpm exec vitest run --reporter=dot
 
       # svelte-check needs the compiled paraglide module, otherwise every
       # `$lib/paraglide` import reports as a phantom error.
