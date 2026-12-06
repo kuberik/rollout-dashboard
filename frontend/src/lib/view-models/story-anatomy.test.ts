@@ -45,7 +45,7 @@ describe('storyAnatomy', () => {
 		expect(a?.title).toBe('Held by 2 gates');
 		const chips = a!.facts.flatMap((f) => f.values).filter((v) => v.as === 'gate');
 		expect(chips).toHaveLength(2);
-		expect(factsText(a!.facts)).toMatch(/^Approval · needs 1 Business Hours Only · opens (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d\d:\d\d$/);
+		expect(factsText(a!.facts)).toMatch(/^Approval · needs 1 Business Hours Only · opens (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d\d:\d\d [A-Z][A-Za-z+0-9:]+$/);
 		expect(JSON.stringify(a)).not.toMatch(/Also/);
 		expect(isMultiGate(st, { approvals: 1 })).toBe(true);
 	});

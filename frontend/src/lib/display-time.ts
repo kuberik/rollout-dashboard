@@ -148,8 +148,8 @@ export function formatWhen(
 }
 
 /**
- * When a window opens, for a chip: `09:00` when that is today, `Mon 09:00` for another day, in the reader's display zone (24-hour, no
- * zone name: the display zone is the page's one zone). Empty for an unparseable value.
+ * When a window opens, for a chip: `09:00 CET` when that is today, `Mon 09:00 CET` for another day, in the reader's display zone
+ * (24-hour, zone named like every printed instant: Luka 2026-12-06 read a New York window as local time). Empty for an unparseable value.
  */
 export function formatOpensDay(value: string | number | Date, now: Date = new Date()): string {
 	const d = new Date(value);
@@ -159,5 +159,8 @@ export function formatOpensDay(value: string | number | Date, now: Date = new Da
 	const time = fmt({ hour: '2-digit', minute: '2-digit' });
 	const a = zonedYMD(d);
 	const b = zonedYMD(now);
-	return a.year === b.year && a.month === b.month && a.day === b.day ? time : `${fmt({ weekday: 'short' })} ${time}`;
+	/* the zone is named, as every printed instant is (a New York window read in Zurich must not look like local 14:00) */
+	const zone = displayTimeZoneName(d);
+	const at = zone ? `${time} ${zone}` : time;
+	return a.year === b.year && a.month === b.month && a.day === b.day ? at : `${fmt({ weekday: 'short' })} ${at}`;
 }
