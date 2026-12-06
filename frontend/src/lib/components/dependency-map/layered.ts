@@ -37,6 +37,11 @@ export type LayeredLayout = {
 	grid: number;
 	/** waypoint ids of the wires that pass a layer (internal, for the tb refinement) */
 	ways?: string[];
+	/**
+	 * every card's top on the cross axis (y left to right, x top-down) and every waypoint's place on it, in the drawing's own
+	 * coordinates. A later layout hands it back as `pinCross` to keep those places (stable.ts).
+	 */
+	cross?: Map<string, number>;
 };
 export type LayeredOpts = {
 	nodeH?: number;
@@ -46,6 +51,14 @@ export type LayeredOpts = {
 	colGap?: number;
 	rowGap?: number;
 	elbow?: number;
+	/**
+	 * Hold the drawing still while a fold opens (stable.ts): the cross-axis top of EVERY card (y left to right, x top-down), in the
+	 * drawing's coordinates. The order inside a layer follows the pins, a pinned waypoint (a wire that passes a layer, by its id) keeps
+	 * its place, and the engine only draws the wires. Ignored unless it covers every card.
+	 */
+	pinCross?: ReadonlyMap<string, number>;
+	/** left to right: the least width of each layer's column (by layer, providers first), so a column keeps its width however its cards are folded */
+	minColW?: readonly number[];
 	/** fixed layers (fold.ts passes the whole estate's, so a service keeps its layer when its neighbours fold); default tiersOf() */
 	tiers?: ReadonlyMap<string, number>;
 	/**
@@ -274,7 +287,9 @@ export function layeredLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		const top = Math.max(...tiers.values());
 		tiers = new Map([...tiers].map(([id, v]) => [id, top - v]));
 	}
-	const l = consumersFirst(m, { ...o, tiers });
+	// the layout works consumers first: the layers (and the column minimums with them) run the other way round
+	const minColW = o.minColW && tiers && tiers.size ? [...o.minColW].reverse() : undefined;
+	const l = consumersFirst(m, { ...o, tiers, minColW });
 	return mirror(l, o.orient === 'tb' ? 'y' : 'x', o.elbow ?? 10);
 }
 
@@ -322,9 +337,10 @@ function consumersFirst(m: M, o: LayeredOpts = {}): LayeredLayout {
 		const T = Math.max(...ids.map((id) => allTiers.get(id)!)) + 1;
 		const w = Array.from({ length: T }, () => 0);
 		for (const id of ids) w[allTiers.get(id)!] = Math.max(w[allTiers.get(id)!], o.widthOf?.(id) ?? 240);
+		o.minColW?.forEach((v, t) => t < T && (w[t] = Math.max(w[t], v)));
 		return w.map((v) => Math.ceil(v / G - 1e-9) * G);
 	})();
-	const out: LayeredLayout = { nodes: new Map(), bounds: { x: 0, y: 0, w: 0, h: 0 }, tiers: [], routes: new Map(), gates: new Map(), focal: o.focal ?? null, grid: G };
+	const out: LayeredLayout = { nodes: new Map(), bounds: { x: 0, y: 0, w: 0, h: 0 }, tiers: [], routes: new Map(), gates: new Map(), focal: o.focal ?? null, grid: G, cross: new Map() };
 	let at = 0;
 	const gap = 4 * G;
 	const placed: { l: LayeredLayout; dy: number; dx: number }[] = [];
@@ -340,7 +356,9 @@ function consumersFirst(m: M, o: LayeredOpts = {}): LayeredLayout {
 		}
 		const l = oneLayout(sub, so);
 		if (!l.nodes.size) continue;
-		placed.push({ l, dx: tb ? -l.bounds.x : 0, dy: at - l.bounds.y });
+		// pinned (stable.ts): the pins ARE the drawing's coordinates, so an estate stays where it is
+		const held = !!o.pinCross && sub.nodes.every((n) => o.pinCross!.has(n.id));
+		placed.push({ l, dx: tb ? -l.bounds.x : 0, dy: held ? 0 : at - l.bounds.y });
 		at += l.bounds.h + gap;
 	}
 	// r3-deps-centre (lr): every estate is centred on the widest one, snapped to the dotted ground. Stacked flush in shared columns, a
@@ -358,6 +376,7 @@ function consumersFirst(m: M, o: LayeredOpts = {}): LayeredLayout {
 			out.routes.set(id, { ...r, pts, d: roundedPath(pts, o.elbow ?? 10), line: r.line.map(mv) });
 		}
 		for (const [id, p] of l.gates) out.gates.set(id, mv(p));
+		for (const [id, v] of l.cross ?? []) out.cross!.set(id, v + (tb ? dx : dy));
 		l.tiers.forEach((t, i) => (out.tiers[i] = [...(out.tiers[i] ?? []), ...t]));
 	}
 	const ps = [...out.nodes.values()];
@@ -697,8 +716,27 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 	}
 	index();
 
+	// ---- 3b. pins: a fold opened in place (stable.ts) ------------------------------------------------------------------------------
+	// Every card has a given place on the cross axis. The order inside each layer follows those places; a waypoint of a wire that was
+	// already drawn keeps its place too, any other waypoint sits on the straight line between the two ends of its wire.
+	const pin = o.pinCross && ids.every((id) => o.pinCross!.has(id)) ? o.pinCross : undefined;
+	const pinned = new Set<string>();
+	if (pin) {
+		const ctr = new Map<string, number>();
+		for (const id of ids) ctr.set(id, pin.get(id)! + xH(id) / 2);
+		for (const c of chain.values())
+			for (let i = 1; i + 1 < c.length; i++) {
+				const w = c[i];
+				if (!o.slots && pin.has(w)) (ctr.set(w, pin.get(w)!), pinned.add(w));
+				else ctr.set(w, ctr.get(c[0])! + ((ctr.get(c[c.length - 1])! - ctr.get(c[0])!) * i) / (c.length - 1));
+			}
+		layers = layers.map((l) => l.map((v, i) => [v, i] as const).sort((a, b) => ctr.get(a[0])! - ctr.get(b[0])! || a[1] - b[1]).map(([v]) => v));
+		index();
+		for (const [v, y] of ctr) cy.set(v, y);
+	}
+
 	// ---- 4. grid ------------------------------------------------------------------------------------------------------------------
-	const colW: number[] = layers.map((l, t) => o.colWidths?.[t] ?? snapUp(Math.max(0, ...l.filter((v) => !isWay.has(v)).map(wOf)), G));
+	const colW: number[] = layers.map((l, t) => o.colWidths?.[t] ?? snapUp(Math.max(0, o.minColW?.[t] ?? 0, ...l.filter((v) => !isWay.has(v)).map(wOf)), G));
 	const colX: number[] = [];
 	let x = 0;
 	for (let t = 0; t < T; t++) {
@@ -706,10 +744,34 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		x += (colW[t] || G) + colGap;
 	}
 	const top = new Map<string, number>();
-	const fShift = focal ? snap(cy.get(focal)! - H / 2, G) - (cy.get(focal)! - H / 2) : 0;
+	const fShift = focal && !pin ? snap(cy.get(focal)! - H / 2, G) - (cy.get(focal)! - H / 2) : 0;
 	for (const l of layers) {
 		let prev = -Infinity;
 		let prevV: string | null = null;
+		if (pin && !o.slots) {
+			// the cards and the waypoints that were drawn stay put; the other waypoints sit where their wire passes, between them
+			const fixed = (v: string) => !isWay.has(v) || pinned.has(v);
+			for (const v of l) if (fixed(v)) top.set(v, isWay.has(v) ? cy.get(v)! : pin.get(v)!);
+			for (let i = 0; i < l.length; ) {
+				if (fixed(l[i])) {
+					i++;
+					continue;
+				}
+				let j = i;
+				while (j < l.length && !fixed(l[j])) j++;
+				const before = i ? l[i - 1] : null;
+				const after = j < l.length ? l[j] : null;
+				const lo = before ? top.get(before)! + hOf(before) + gapOf(before, l[i]) : -Infinity;
+				const hi = after ? top.get(after)! - gapOf(l[j - 1], after) : Infinity;
+				const run = l.slice(i, j);
+				const span = (run.length - 1) * (G / 2);
+				const centre = run.reduce((a, v) => a + cy.get(v)!, 0) / run.length;
+				const start = Math.max(lo, Math.min(hi - span, snap(centre - span / 2, G / 2)));
+				run.forEach((v, k) => top.set(v, hi - lo >= span ? start + k * (G / 2) : (lo + hi) / 2));
+				i = j;
+			}
+			continue;
+		}
 		for (const v of l) {
 			const want = cy.get(v)! - hOf(v) / 2 + fShift;
 			const min = prevV === null ? -Infinity : prev + hOf(prevV) + gapOf(prevV, v);
@@ -762,16 +824,18 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 				const want = cards.map(target);
 				let best: number[] = [];
 				let cost = Infinity;
-				for (const c of combos(cards.map(spanOf))) {
+				for (const c of pin ? [] : combos(cards.map(spanOf))) {
 					const centre = c.length ? c.reduce((a, s, i) => a + sTop(s) + xH(cards[i]) / 2, 0) / c.length : span / 2;
 					const k = c.reduce((a, s, i) => a + (sTop(s) + xH(cards[i]) / 2 - want[i]) ** 2, 0) + Math.abs(centre - span / 2);
 					if (k < cost - 1e-6) ((cost = k), (best = c));
 				}
-				cards.forEach((v, i) => (top.set(v, sTop(best[i])), mid.set(v, sTop(best[i]) + xH(v) / 2)));
+				// pinned: the cards stand where they stood (their tops, not columns)
+				const at = pin ? cards.map((v) => pin.get(v)!) : best.map(sTop);
+				cards.forEach((v, i) => (top.set(v, at[i]), mid.set(v, at[i] + xH(v) / 2)));
 				// waypoints: in the gap between the cards they sit between in the order (outer gaps run along the edge columns)
 				const inG = new Map<number, string[]>();
-				const gapA = (k: number) => (k > 0 ? sTop(best[k - 1]) + xH(cards[k - 1]) : 0);
-				const gapB = (k: number) => (k < cards.length ? sTop(best[k]) : span);
+				const gapA = (k: number) => (k > 0 ? at[k - 1] + xH(cards[k - 1]) : 0);
+				const gapB = (k: number) => (k < cards.length ? at[k] : span);
 				{
 					let ci = -1;
 					for (const v of l) {
@@ -811,10 +875,13 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		}
 	}
 	// normalise so the drawing starts at (0, 0) on the grid
-	const y0 = slots ? 0 : Math.min(...ids.map((v) => top.get(v)!), ...[...isWay].map((v) => top.get(v)!));
+	const y0 = slots || pin ? 0 : Math.min(...ids.map((v) => top.get(v)!), ...[...isWay].map((v) => top.get(v)!));
 	const shiftY = -Math.floor(y0 / G) * G;
 	const nodes = new Map<string, LPlaced>();
 	for (const id of ids) nodes.set(id, { id, x: colX[tier.get(id)!], y: top.get(id)! + shiftY, w: wOf(id), h: xH(id), tier: tier.get(id)! });
+	const cross = new Map<string, number>();
+	for (const id of ids) cross.set(id, top.get(id)! + shiftY);
+	for (const w of isWay) cross.set(w, top.get(w)! + shiftY);
 	const midOf = (v: string) => (isWay.has(v) ? top.get(v)! + shiftY : nodes.get(v)!.y + nodes.get(v)!.h / 2);
 
 	// ---- 5. wires -----------------------------------------------------------------------------------------------------------------
@@ -955,7 +1022,7 @@ function lrLayout(m: M, o: LayeredOpts = {}): LayeredLayout {
 		? { x: bx0, y: 0, w: Math.max(...xs.map((p) => p.x + p.w)) - bx0, h: slots.n * (H + slots.gutter) + slots.gutter / 2 }
 		: { x: bx0, y: by0, w: Math.max(...xs.map((p) => p.x + p.w)) - bx0, h: Math.max(...xs.map((p) => p.y + p.h)) - by0 };
 	const tiers = layers.map((l) => l.filter((v) => !isWay.has(v)));
-	return { nodes, bounds, tiers, routes, gates, focal, grid: G, ways: [...isWay] };
+	return { nodes, bounds, tiers, routes, gates, focal, grid: G, ways: [...isWay], cross };
 }
 
 /** drop collinear middle points */
