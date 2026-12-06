@@ -65,8 +65,9 @@ function components(ids: readonly string[], edges: readonly DepsEdge[]): Map<str
 }
 
 /**
- * Layers by DEPTH: a service's layer counts back from the deepest provider chain, so every service that depends on nothing sits in
- * the last layer (the estate's foundations), the ones that depend only on those one layer left, and so on. Clusters then group
+ * Layers by DEPTH, providers first (the map reads left to right, top to bottom on a phone): every service that depends on nothing is
+ * layer 0 (the estate's foundations), the ones that depend only on those are layer 1, and so on; a consumer sits one layer past its
+ * deepest provider. Clusters then group
  * services of one kind of depth ("+6 services" of foundations), which is what a person folding the calm part of the estate expects.
  */
 export function depthTiers(m: Pick<DepsModel, 'nodes' | 'edges'>): Map<string, number> {
@@ -84,13 +85,17 @@ export function depthTiers(m: Pick<DepsModel, 'nodes' | 'edges'>): Map<string, n
 		return v;
 	};
 	m.nodes.forEach((n) => depth(n.id));
-	const max = Math.max(0, ...d.values());
-	return new Map([...d].map(([id, v]) => [id, max - v]));
+	return d;
 }
 
 export function foldModel(m: DepsModel, o: { focal?: string | null; expanded?: Iterable<string>; min?: number; group?: 'tier' | 'estate' | 'branch'; layers?: 'depth' | 'sugiyama' } = {}): Folded {
 	const ids = m.nodes.map((n) => n.id);
-	const full = o.layers === 'depth' ? depthTiers(m) : tiersOf(ids, m.edges);
+	// layer 0 = the foundations (what depends on nothing); tiersOf counts from the consumers, so it is reversed to match
+	const full = o.layers === 'depth' ? depthTiers(m) : (() => {
+		const t = tiersOf(ids, m.edges);
+		const top = Math.max(0, ...t.values());
+		return new Map([...t].map(([id, v]) => [id, top - v]));
+	})();
 	const pinned = pinnedOf(m, o.focal ?? null);
 	const open = new Set(o.expanded ?? []);
 	const clusters = new Map<string, Cluster>();

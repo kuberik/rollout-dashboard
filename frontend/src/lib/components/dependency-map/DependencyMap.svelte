@@ -21,6 +21,7 @@
 	import Cluster from './DependencyMapCluster.svelte';
 	import { layeredLayout, packRows } from './layered';
 	import { foldModel, isCluster, FOLD_MIN } from './fold';
+	import { openCross, openRows, tapService } from './stable';
 	import { boundsOf, fitView, zoomAt, type Bounds, type Camera } from './camera';
 	import { GRID, NODE_H, NODE_H_PHONE, ROW_PITCH_PHONE, MIN_K, MAX_K, cardWidth, cardWidthPhone, chipWidth, CHIP_H, CHIP_H_PHONE } from './geo';
 	import { DEPS_WORDS, topBlocker, type DepsModel } from './model';
@@ -67,9 +68,11 @@
 	let expanded = $state<string[]>([]);
 	const focal = $derived(refocus && byId.has(refocus) ? refocus : anchor);
 	const big = $derived(model.nodes.length >= FOLD_MIN);
-	const folded = $derived(foldModel(model, { focal, expanded, min: big ? FOLD_MIN : Infinity, group: 'estate', layers: 'depth' }));
+	/** the map with every group folded: what the drawing is when nothing is open, and what an open group is derived from (stable.ts) */
+	const folded0 = $derived(foldModel(model, { focal, expanded: [], min: big ? FOLD_MIN : Infinity, group: 'estate', layers: 'depth' }));
+	const folded = $derived(expanded.length ? foldModel(model, { focal, expanded, min: big ? FOLD_MIN : Infinity, group: 'estate', layers: 'depth' }) : folded0);
 	/**
-	 * phones (under 640px) draw top-down: dependents on top, dependencies below, one card width in fixed columns. r3 (landing thread
+	 * phones (under 640px) draw top-down: dependencies (providers) on top, dependents below, one card width in fixed columns. r3 (landing thread
 	 * 2026-11-29): the film's phone Grow layout (film5.js depMap PH_POS): a dense 3-column grid, rows 175 apart, rows packed full
 	 * (packRows), no card alone on a row, drawn 1:1 so the 11px type stays 11px. Two columns only when a name would not fit a third.
 	 */
@@ -78,30 +81,44 @@
 	const PH_GUTTER = 8;
 	const phoneCardW = (n: number) => Math.floor((size.w - 2 * PH_PAD - (n + 0.5) * PH_GUTTER) / n);
 	const verChars = $derived(Math.max(6, ...model.nodes.map((n) => (n.version ?? '').length)));
-	const nameOf = (id: string) => (isCluster(id) ? `+${folded.clusters.get(id)?.members.length ?? 0} services` : (byId.get(id)?.name ?? id));
+	const nameOf = (id: string) => (isCluster(id) ? `+${folded0.clusters.get(id)?.members.length ?? 0} services` : (byId.get(id)?.name ?? id));
 	/**
 	 * three columns; a card whose full name needs more than one takes two (R3-AD1-4: one long name must not halve the grid). Where most
 	 * names need two (a narrow phone, ~360), two columns, and a card the count leaves alone on the last row takes the row's full width.
 	 */
 	const wide3 = (id: string) => cardWidthPhone(nameOf(id), verChars) > phoneCardW(3);
-	const cols = $derived(folded.model.nodes.filter((n) => wide3(n.id)).length <= folded.model.nodes.length * 0.3 ? 3 : 2);
+	// the grid is the folded map's, whether or not groups are open (opening one must not re-cut the columns)
+	const cols = $derived(folded0.model.nodes.filter((n) => wide3(n.id)).length <= folded0.model.nodes.length * 0.3 ? 3 : 2);
 	const unit = (id: string) => (cols === 3 && wide3(id) ? 2 : 1);
-	const rowsPhone = $derived(phone ? packRows(folded.model.nodes.map((n) => n.id), folded.model.edges, cols, unit) : null);
-	const spanOf = (id: string): 1 | 2 => {
+	const rowsBase = $derived(phone ? packRows(folded0.model.nodes.map((n) => n.id), folded0.model.edges, cols, unit) : null);
+	/** a card's columns on a phone row: a long name takes two, a card the count leaves alone on a row takes the row */
+	const spanIn = (rows: ReadonlyMap<string, number> | null) => (id: string): 1 | 2 => {
 		if (unit(id) === 2) return 2;
-		if (cols !== 2 || !rowsPhone) return 1;
-		const r = rowsPhone.get(id);
-		return [...rowsPhone.values()].filter((v) => v === r).length === 1 ? 2 : 1;
+		if (cols !== 2 || !rows) return 1;
+		const r = rows.get(id);
+		return [...rows.values()].filter((v) => v === r).length === 1 ? 2 : 1;
 	};
 	const widthOf = (id: string) => (phone ? cardWidthPhone(nameOf(id), verChars) : cardWidth(nameOf(id), verChars, DEPS_WORDS));
 	const nodeH = $derived(phone ? NODE_H_PHONE : NODE_H);
-	const layout = $derived(
-		layeredLayout(folded.model, {
+	/** the least width of each column: the widest service of its layer, folded or not, so opening a group never re-cuts the columns */
+	const minColW = $derived.by((): number[] | undefined => {
+		if (phone || !big) return undefined;
+		const out: number[] = [];
+		for (const n of [...model.nodes, ...folded0.model.nodes]) {
+			const t = folded0.tiers.get(folded0.into.get(n.id) ?? n.id);
+			if (t !== undefined) out[t] = Math.max(out[t] ?? 0, widthOf(n.id));
+		}
+		return out.map((v) => v ?? 0);
+	});
+	const draw = (f: typeof folded, tiers: ReadonlyMap<string, number> | undefined, pinCross?: ReadonlyMap<string, number>) =>
+		layeredLayout(f.model, {
 			nodeH,
 			widthOf,
 			focal,
-			tiers: rowsPhone ?? (big ? folded.tiers : undefined),
-			spanOf: phone ? spanOf : undefined,
+			tiers,
+			pinCross,
+			minColW,
+			spanOf: phone ? spanIn(tiers ?? null) : undefined,
 			whole: phone,
 			// a tier's slot is the card snapped up to the 24px grid (56 -> 72), so the gap after it makes the 175 pitch
 			tierGap: phone ? ROW_PITCH_PHONE - Math.ceil(NODE_H_PHONE / GRID) * GRID : undefined,
@@ -110,14 +127,36 @@
 			rowGap: phone ? GRID : 2 * GRID,
 			colGap: 7 * GRID,
 			restarts: 6,
-			// a whole number of 48px steps, so a card centred between two columns still lands on the 24px dots
 			// desktop: a whole number of 48px steps, so a card centred between two columns still lands on the 24px dots; phone: the
 			// columns fill the screen (one gutter between them)
-			cardW: phone ? phoneCardW(cols) : Math.ceil(Math.max(...folded.model.nodes.map((n) => widthOf(n.id)), 0) / (2 * GRID)) * 2 * GRID,
+			cardW: phone ? phoneCardW(cols) : Math.ceil(Math.max(...f.model.nodes.map((n) => widthOf(n.id)), 0) / (2 * GRID)) * 2 * GRID,
 			perRow: phone ? cols : undefined,
 			gutter: phone ? PH_GUTTER : 2 * GRID
-		})
-	);
+		});
+	/** the folded map, drawn from nothing */
+	const baseLayout = $derived(draw(folded0, rowsBase ?? (big ? folded0.tiers : undefined)));
+	/** phones: rows and columns of the map with the open groups' members in place (null while nothing is open) */
+	const phoneOpen = $derived.by(() => {
+		if (!phone || !rowsBase || !expanded.length) return null;
+		const g = { cols, cardW: phoneCardW(cols), gutter: PH_GUTTER };
+		const cross = baseLayout.cross;
+		if (!cross) return null;
+		return openRows({ rows: rowsBase, cross, span: (id) => ((baseLayout.nodes.get(id)?.w ?? 0) > g.cardW + 1 ? 2 : 1) }, folded0, new Set(expanded), g, unit);
+	});
+	/**
+	 * Opening a group draws nothing afresh (stable.ts): the folded map stays where it is, the members take the group card's place in its
+	 * layer and what stood below it in that layer moves down. Closing it is the folded map again.
+	 */
+	const layout = $derived.by(() => {
+		if (!expanded.length) return baseLayout;
+		const open = new Set(expanded);
+		if (phone) {
+			if (!phoneOpen) return draw(folded, rowsBase ?? undefined);
+			return draw(folded, phoneOpen.rows, phoneOpen.cross);
+		}
+		const pitch = Math.ceil((nodeH + 2 * GRID) / GRID) * GRID;
+		return draw(folded, big ? folded.tiers : undefined, baseLayout.cross ? openCross(baseLayout, folded0, open, { h: nodeH, pitch }) : undefined);
+	});
 
 	// ---- camera -------------------------------------------------------------------------------------------------------------------
 	let userHold = $state(false);
@@ -292,29 +331,47 @@
 		}
 		sel = id;
 		userHold = true;
-		if (id !== focal || expanded.length) {
+		// groups open: the tap only focuses (wires lit, the rest dimmed). Nothing re-lays out or closes, the zoom stays, and the view
+		// pans (or the page scrolls) only when the service is off screen.
+		if (expanded.length) return void panTo(id);
+		if (id !== focal) {
 			morphTo(() => {
-				refocus = id;
-				expanded = [];
+				const n = tapService({ refocus, expanded }, id);
+				refocus = n.refocus;
+				expanded = [...n.expanded];
 			});
 		}
 		if (phone) return void scrollToCard(id);
 		const f = fitView(boundsOf(layout.nodes, hood(id)), size, { padding: 64, minZoom: MIN_K, maxZoom: MAX_K });
 		glideTo(f);
 	}
+	/** bring a service into view without changing the zoom: a gentle pan (desktop) or scroll (phone), and only if it is off screen */
+	function panTo(id: string) {
+		const q = layout.nodes.get(id);
+		if (!q) return;
+		if (phone) {
+			const vp = host?.querySelector('[data-deps-canvas]');
+			if (!vp) return;
+			const top = vp.getBoundingClientRect().top + camera.y + q.y * camera.k;
+			if (top < 64 || top + q.h * camera.k > window.innerHeight - 64) void scrollToCard(id);
+			return;
+		}
+		const k = camera.k;
+		const l = camera.x + q.x * k;
+		const t = camera.y + q.y * k;
+		const pad = 48;
+		if (l >= pad && t >= 64 && l + q.w * k <= size.w - pad && t + q.h * k <= size.h - pad) return;
+		glideTo({ k, x: size.w / 2 - (q.x + q.w / 2) * k, y: size.h / 2 - (q.y + q.h / 2) * k });
+	}
 	function openCluster(id: string) {
 		const c = folded.clusters.get(id);
 		if (!c) return;
 		userHold = true;
+		// opens in place: the camera and the page scroll stay where they are (the members appear where the card was)
 		morphTo(() => (expanded = [...expanded, ...c.members]));
-		if (phone) return void scrollToCard(c.members[0]);
-		const b = boundsOf(layout.nodes, c.members);
-		const k = Math.max(MIN_K, Math.min(camera.k, fitView(b, size, { padding: 64, minZoom: MIN_K, maxZoom: MAX_K }).k));
-		glideTo({ k, x: size.w / 2 - (b.x + b.w / 2) * k, y: size.h / 2 - (b.y + b.h / 2) * k });
 	}
 
-	// ---- the gate chips: one per contract wire, at the dependency's door (AD r2: a block of pills at the consumer's gate could not say
-	// which wire each labels). A held one names the range its held build asks (`^1.12.0`) and its wire runs amber.
+	// ---- the gate chips: one per contract wire, at the consumer's end of it (the consumer's contract; flipped 2026-12-06 with the map: providers left). A held one names the range its held build asks (`^1.12.0`) and its wire runs amber.
 	// A SATISFIED contract whose consumer's deployed release declares a range (`requires[contract]`) gets the same pill in the success
 	// hue with a check: the range it asked and got (film 42.7 s: `^6.0.0` once payments-svc ships 6.0.0). Held pills stack first.
 	type Chip = { id: string; x: number; y: number; w: number; h: number; text: string; consumer: string; providers: string[]; ok: boolean };
@@ -334,11 +391,13 @@
 			}
 			out.push(c);
 		};
-		// one pill per wire, at the DEPENDENCY's door, where that one wire arrives (the film: ^1.12.0 just before shipping-svc, ^6.0.0 just
-		// before payments-svc). Held pills place first, so a satisfied one gives way to a held one, never the reverse.
+		// one pill per wire, at the CONSUMER's end of it (providers are drawn left/top, consumers right/below, so the wire runs provider ->
+		// consumer and the contract the consumer asks reads as it arrives: `ledger-core ──[^6.0.0]── payments-svc`). Each wire leaves its
+		// consumer through the gate, which is where its contract is checked. Held pills place first, so a satisfied one gives way to a
+		// held one, never the reverse.
 		const pills = [...folded.model.edges.filter((e) => e.held), ...folded.model.edges.filter((e) => !e.held && e.range)];
 		for (const e of pills) {
-			const q = layout.nodes.get(e.provider);
+			const q = layout.nodes.get(e.consumer);
 			if (!q) continue;
 			const ok = !e.held;
 			const text = ok ? e.range! : (e.need ?? e.contract ?? 'held');
