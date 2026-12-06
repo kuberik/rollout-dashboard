@@ -15,6 +15,7 @@
  */
 import { apiPath } from './urls';
 import { ApiError } from './errors';
+import { rememberedNotFound } from './github-persist';
 
 export type CommitPullState = 'open' | 'merged' | 'closed';
 
@@ -101,7 +102,10 @@ export function commitPullsQueryOptions(args: {
 	const { owner, repo, sha, cluster, enabled = true } = args;
 	return {
 		queryKey: commitPullsQueryKey(owner, repo, sha, cluster),
-		queryFn: () => fetchCommitPulls(owner, repo, sha, cluster),
+		queryFn: () =>
+			rememberedNotFound(commitPullsQueryKey(owner, repo, sha, cluster))
+				? Promise.reject(new FetchCommitPullsError('not_found', `No pull request for ${sha}`, 404))
+				: fetchCommitPulls(owner, repo, sha, cluster),
 		enabled: enabled && !!owner && !!repo && !!sha,
 		staleTime: 5 * 60_000,
 		gcTime: 60 * 60_000,

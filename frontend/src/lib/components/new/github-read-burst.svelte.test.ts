@@ -36,3 +36,15 @@ describe('githubJson answers arrive in a burst', () => {
 		stop();
 	});
 });
+
+describe('githubJson remembers a 404', () => {
+	it('stores "not found" so the next visit does not ask again; a 5xx is not remembered', async () => {
+		const { readPersisted } = await import('$lib/api/github-persist');
+		installLiveSource({ rollouts: [] } as never);
+		vi.stubGlobal('fetch', vi.fn(async (u: string) => new Response('{}', { status: u.includes('gone') ? 404 : 503 })));
+		expect(githubJson('/api/nf/gone')).toBeNull();
+		expect(githubJson('/api/nf/down')).toBeNull();
+		await vi.waitFor(() => expect(readPersisted('/api/nf/gone')).toMatchObject({ v: null, nf: true }));
+		expect(readPersisted('/api/nf/down')).toBeUndefined();
+	});
+});

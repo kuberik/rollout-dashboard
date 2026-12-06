@@ -7,7 +7,9 @@ import {
 	isImmutableGithubKey,
 	persistedIdentity,
 	readPersisted,
+	rememberedNotFound,
 	resetGithubPersistForTests,
+	writeNotFound,
 	writePersisted
 } from './github-persist';
 
@@ -60,6 +62,15 @@ describe('the store', () => {
 		);
 		expect(readPersisted('/api/github/pulls/o/r/3')).toBeUndefined();
 		expect(readPersisted(`/api/github/repos/o/r/commits/${A}`)?.v).toEqual({ subject: 'kept' });
+	});
+
+	it('remembers a 404 for a day, then forgets it', () => {
+		writeNotFound('/api/github/repos/o/r/commits/' + A, Date.now() - 3600_000);
+		writeNotFound('/api/github/repos/o/r/commits/' + B, Date.now() - 25 * 3600_000);
+		flushGithubPersistForTests();
+		resetGithubPersistForTests();
+		expect(readPersisted('/api/github/repos/o/r/commits/' + A)).toMatchObject({ v: null, nf: true });
+		expect(readPersisted('/api/github/repos/o/r/commits/' + B)).toBeUndefined();
 	});
 
 	it('a corrupt blob is an empty cache, not an error', () => {
@@ -118,5 +129,19 @@ describe('installGithubPersistence', () => {
 		expect(readPersisted('q:' + JSON.stringify(['rollouts']))).toBeUndefined();
 		stop();
 		clearPersisted();
+	});
+});
+
+describe('a 404 from a GitHub query', () => {
+	it('is remembered so the next visit does not ask; other errors are not', async () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const stop = installGithubPersistence(client);
+		const gone = ['github-commit', 'o', 'r', A, 'dev'];
+		const down = ['github-commit', 'o', 'r', B, 'dev'];
+		await client.fetchQuery({ queryKey: gone, queryFn: () => Promise.reject(Object.assign(new Error('nf'), { status: 404 })) }).catch(() => {});
+		await client.fetchQuery({ queryKey: down, queryFn: () => Promise.reject(Object.assign(new Error('x'), { status: 502 })) }).catch(() => {});
+		expect(rememberedNotFound(gone)).toBe(true);
+		expect(rememberedNotFound(down)).toBe(false);
+		stop();
 	});
 });

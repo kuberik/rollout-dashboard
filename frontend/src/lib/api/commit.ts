@@ -20,6 +20,7 @@ import { apiPath } from './urls';
 import { githubAskHeld, githubKnownDisconnected, githubStatusSettled } from './github-gate.svelte';
 import { ApiError } from './errors';
 import { fetchGithubStatus } from './github';
+import { rememberedNotFound } from './github-persist';
 import type { ClusterError } from './rollouts';
 
 export type Commit = {
@@ -139,6 +140,7 @@ export function commitQueryOptions(args: {
 		queryFn: async () => {
 			if (!githubStatusSettled()) await fetchGithubStatus();
 			if (githubKnownDisconnected()) throw new FetchCommitError('not_connected', 'GitHub is not connected', 401);
+			if (rememberedNotFound(commitQueryKey(owner, repo, sha, cluster))) throw new FetchCommitError('not_found', `Commit ${sha} is not in ${owner}/${repo}`, 404);
 			return fetchCommit(owner, repo, sha, cluster);
 		},
 		enabled: enabled && !!owner && !!repo && !!sha && !githubAskHeld(),

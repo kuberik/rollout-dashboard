@@ -10,7 +10,7 @@ import { respondGithub } from '$lib/demo/github-data';
 import { respondHomeIncident, type HomeFixture } from '$lib/demo/home-incident';
 import fixture from '$lib/view-models/home/fixtures/incident-input.json';
 import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
-import { isImmutableGithubKey, readPersisted, writePersisted } from '$lib/api/github-persist';
+import { isImmutableGithubKey, NOT_FOUND_MAX_AGE_MS, readPersisted, writeNotFound, writePersisted } from '$lib/api/github-persist';
 
 const cache = new Map<string, unknown>();
 const asked = new Set<string>();
@@ -42,9 +42,11 @@ function scheduleTick(): void {
 export const GITHUB_CONCURRENCY = 3;
 let inFlight = 0;
 const waiting: (() => void)[] = [];
+/** the answer, or `NOT_FOUND` for a 404 (a fact worth remembering), or null for anything else (unreachable, rate limited: ask again next time) */
+const NOT_FOUND = Symbol('not found');
 function queuedFetch(key: string): Promise<unknown> {
 	return new Promise<void>((go) => { if (inFlight < GITHUB_CONCURRENCY) { inFlight++; go(); } else waiting.push(() => { inFlight++; go(); }); })
-		.then(() => fetch(key).then((r) => (r.ok ? r.json() : null)).catch(() => null))
+		.then(() => fetch(key).then((r) => (r.ok ? r.json() : r.status === 404 ? NOT_FOUND : null)).catch(() => null))
 		.finally(() => { inFlight--; waiting.pop()?.(); });
 }
 
@@ -60,7 +62,8 @@ export function githubJson<T = unknown>(path: string, params: Record<string, str
 		const kept = readPersisted(key);
 		if (kept !== undefined) {
 			cache.set(key, kept.v);
-			if (!isImmutableGithubKey(key) && Date.now() - kept.t >= REVALIDATE_AFTER_MS) stale.add(key);
+			const age = Date.now() - kept.t;
+			if (kept.nf ? age >= NOT_FOUND_MAX_AGE_MS : !isImmutableGithubKey(key) && age >= REVALIDATE_AFTER_MS) stale.add(key);
 		}
 	}
 	if (cache.has(key) && !stale.has(key)) return cache.get(key) as T | null; /* an answer already read survives a held gate */
@@ -69,6 +72,11 @@ export function githubJson<T = unknown>(path: string, params: Record<string, str
 		asked.add(key);
 		stale.delete(key);
 		queuedFetch(key).then((j) => {
+			if (j === NOT_FOUND) {
+				writeNotFound(key);
+				if (cache.get(key) == null) { cache.set(key, null); scheduleTick(); }
+				return;
+			}
 			/* a failed revalidation keeps the remembered answer rather than blanking it */
 			if (j === null && cache.get(key) != null) return;
 			cache.set(key, j);
