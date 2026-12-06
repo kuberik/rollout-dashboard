@@ -92,7 +92,7 @@ export default defineConfig({
 					clearMocks: true,
 					include: ['src/**/*.svelte.{test,spec}.{js,ts}'],
 					exclude: ['src/lib/server/**'],
-					setupFiles: ['./vitest-setup-legacy-releases.ts', './vitest-setup-client.ts']
+					setupFiles: ['./vitest-setup-legacy-releases.ts', './vitest-setup-client.ts', './vitest-setup-yield.ts']
 				}
 			},
 			{
@@ -100,7 +100,7 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
-					setupFiles: ['./vitest-setup-legacy-releases.ts'],
+					setupFiles: ['./vitest-setup-legacy-releases.ts', './vitest-setup-yield.ts'],
 					include: ['src/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
