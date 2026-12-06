@@ -8,6 +8,7 @@
  *   - the Team digest: per-stop counts, the stopped changes (capped, worst first), and the full list on demand.
  * FILM-BAR §5c: the digest is the same size at 10 or 1,000 team changes; only the opened fold grows.
  */
+import { withinDay } from './landed-window';
 import { serviceOf } from './identity/identity';
 import { STATE_WORD, stateKeyOf } from '$lib/view-models/app-state-word';
 import { beadRank } from '$lib/view-models/severity';
@@ -178,8 +179,7 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		const stopped = teamRows.filter((r) => STOPPED.has(r.state)).sort((a, b) => beadRank(a.state) - beadRank(b.state) || a.since - b.since);
 		/* r5: "landed" counts the last 24 hours, not the UTC calendar day: just after midnight the day rule said "0 yours" over rows that
 		   landed 30 minutes earlier (the rows and the count now read one window) */
-		const DAY = 24 * 3600000;
-		const within = (iso: string | null | undefined) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) && NOW.getTime() - t < DAY; };
+		const within = withinDay;
 		const teamLanded = teamP.filter((p) => p.state === 'landed' && k(p) && within(sinceOf(p)))
 			.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), person: personName(p.c.author ?? p.c.person) }))
 			.sort((a, b) => b.at - a.at);
@@ -196,7 +196,7 @@ export function changesWhy(hs: HomeState, keep: PlumbKeep = () => true): Changes
 		return {
 			mine: { stops: mineStops, counts: countsOf(mineRows), live, rest: flat(mineStops).filter((r) => r.rest) },
 			landed,
-			landedToday: landed.filter((l) => l.at > 0 && NOW.getTime() - l.at < DAY).length,
+			landedToday: landed.filter((l) => l.at > 0 && withinDay(new Date(l.at).toISOString())).length,
 			teamLanded,
 			team: {
 				stops: teamStops, counts: countsOf(teamRows), stopped,

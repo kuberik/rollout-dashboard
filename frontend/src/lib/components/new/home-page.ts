@@ -12,6 +12,7 @@
  */
 import { attentionRank } from '$lib/view-models/failure-actions';
 import { inScope } from './derivation-scope';
+import { withinDay } from './landed-window';
 import { oldestFirst, newestFirst, earliest, latest as latestInstant } from '$lib/instant';
 import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import { approvalIdentity,
@@ -157,8 +158,7 @@ function homePageRaw(hs: HomeState, starred?: ReadonlySet<string>): HomePage {
 	const groups = groupByRepo(live).map((g): RepoGroup => ({ ...g, landed: landedAll.filter((l) => l.c.repo === g.repo) }));
 	const repos = groups.map((g) => { const n = g.changes[g.changes.length - 1]; return { repo: g.repo, href: g.href, card: cardOf(g, tiersOf([...g.changes, ...g.landed])), latest: n ? { ref: n.ref, title: n.c.title, age: ago(n.c.mergedAt) } : null }; });
 
-	const today = NOW.toISOString().slice(0, 10);
-	const landedTodayP = landedAll.filter((p) => (p.ride.since ?? p.c.since ?? '').slice(0, 10) === today);
+	const landedTodayP = landedAll.filter((p) => withinDay(p.ride.since ?? p.c.since));
 	const landedToday = landedTodayP.length
 		? { count: landedTodayP.length, title: landedTodayP.map((p) => `${p.ride.app} ${p.ref} ${p.c.title}`).join('\n'), href: '/changes' }
 		: null;

@@ -15,6 +15,7 @@ import { isInFlight } from './in-flight';
 import { failedWord, stateWord } from './state-words';
 import { beadRank } from '$lib/view-models/severity';
 import { inScope } from './derivation-scope';
+import { withinDay } from './landed-window';
 import { yourChangesP, changesPage, type PChange } from './changes-page';
 import type { Svc } from './change/service-spread';
 import { TIERS as TIER_LIST } from '$lib/view-models/sites-waves';
@@ -65,7 +66,7 @@ export function plumbCounts(rows: readonly { ask: boolean; rest: boolean }[]): P
 }
 export const countsWords = (c: PlumbCounts): string => [c.inFlight && `${c.inFlight} in flight`, c.toApprove && `${c.toApprove} to approve`, c.atRest && `${c.atRest} at rest`].filter(Boolean).join(' · ');
 /** the last 24 hours, Home's landedToday rule */
-export const withinDay = (iso: string | null | undefined): boolean => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) && NOW.getTime() - t < 24 * 3600000; };
+export { withinDay };
 
 /** identity (exp/identity, r1): the service whose state the row shows (+N for the others it ships, never the repo) and its PR/commit link */
 const idOf = (p: PChange) => ({ ...serviceOf(p), prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null });

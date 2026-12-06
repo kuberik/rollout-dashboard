@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { apportion, computeDeliveryStats, deliveryStatsFromBody, perPlace } from './delivery-stats';
 import { respond } from './respond';
 import { resetDemoState } from './state';
@@ -9,6 +9,12 @@ import { install as filmApp } from './film-app-fixtures';
 import { install as stress, NAMES, stressSchedules } from './stress-fixtures';
 
 const items = (): any[] => JSON.parse(respond('GET', '/api/rollouts', {}).body ?? '{}').rollouts.items;
+/* A FIXED CLOCK (a Wednesday midday). The served history is stamped relative to the clock and "today" is the local day SO FAR, so the estate's
+ * ordinary weekday volume (anchored to today's count) read ~660 on a Sunday just after midnight and ~1,000 at midday: the "about 1,000 a day" floor
+ * failed on the weekday and time of the run. Pinned, the series is the same on every run; the floor is untouched. */
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-02T14:00:00Z'));
+afterAll(() => { vi.useRealTimers(); });
 const NOW = new Date();
 const isWeekday = (date: string) => ![0, 6].includes(new Date(date + 'T12:00:00').getDay());
 

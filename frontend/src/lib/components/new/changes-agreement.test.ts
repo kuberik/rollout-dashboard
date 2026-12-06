@@ -18,6 +18,7 @@ import { installLiveSource } from '$lib/components/home/sketch/fleet-source.svel
 import { fixtureSource } from '$lib/components/home/sketch/home-data';
 import { environmentsPipeline } from '$lib/components/new/env/pipeline';
 import { fleetStates } from '$lib/components/home/film/h2b/fleet-summary';
+import { setDisplayTimeZone } from '$lib/timezone.svelte';
 import { plumbOf } from './changes-plumb';
 import { classifyChanges } from './changes-page';
 import { homeFilm } from '$lib/components/home/film/home-film';
@@ -96,11 +97,25 @@ for (const withStress of [false, true])
 		expect(bad).toEqual([]);
 	}, 240_000);
 
-/* (b) Landed (changes-improve N6): /changes' count of YOUR landed changes is Home's (one rule: the last 24 hours, one window) */
+/* (b) Landed (changes-improve N6): /changes' count of YOUR landed changes is Home's (one rule: the last 24 hours, one window, landed-window.ts).
+ * Pinned clocks, never the wall clock: the fixtures are stamped relative to it, and the old Home rule (a UTC calendar day) disagreed with /changes
+ * only in the first hours after UTC midnight (4 vs 2). Cases: midday, 34 minutes after UTC midnight (the day boundary), a minute before it, each
+ * with the display zone on UTC and on a far-east local zone (Auckland, whose day starts 13 h before UTC's). */
+const CLOCKS = ['2026-12-02T14:00:00Z', '2026-12-06T00:34:00Z', '2026-12-02T23:59:00Z'];
+const ZONES: [string, 'utc' | 'local', string][] = [['utc', 'utc', 'UTC'], ['Auckland', 'local', 'Pacific/Auckland']];
+const REAL_TZ = process.env.TZ;
+afterAll(() => { vi.useRealTimers(); setDisplayTimeZone('local'); if (REAL_TZ === undefined) delete process.env.TZ; else process.env.TZ = REAL_TZ; });
 for (const withStress of [false, true])
-	it(`${withStress ? 'stress' : 'demo'}: /changes' Landed count == Home's Landed count`, () => {
-		serve(withStress);
-		const { P } = pages();
-		const H = homeFilm('incident');
-		expect(P.landedToday).toBe(H.landedToday?.count ?? 0);
-	}, 240_000);
+	for (const at of CLOCKS)
+		for (const [zname, zone, tz] of ZONES)
+			it(`${withStress ? 'stress' : 'demo'} @ ${at} (${zname}): /changes' Landed count == Home's Landed count`, () => {
+				process.env.TZ = tz;
+				setDisplayTimeZone(zone);
+				vi.useFakeTimers({ toFake: ['Date'] });
+				vi.setSystemTime(new Date(at));
+				serve(withStress);
+				const { P } = pages();
+				const H = homeFilm('incident');
+				expect(P.landedToday).toBe(H.landedToday?.count ?? 0);
+				expect(P.landedToday).toBeGreaterThan(0);
+			}, 240_000);
