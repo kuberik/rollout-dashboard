@@ -94,6 +94,14 @@ jobs:
         working-directory: frontend
         run: pnpm exec paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
 
+      # vite-plugin-mkcert would download mkcert through the unauthenticated GitHub API,
+      # which rate-limits shared runners (403). Use the distro package instead.
+      - name: Install mkcert
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mkcert libnss3-tools
+          echo "MKCERT_PATH=$(command -v mkcert)" >> "$GITHUB_ENV"
+
       - name: Install Chromium
         working-directory: frontend
         run: pnpm exec playwright install --with-deps chromium

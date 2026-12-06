@@ -17,7 +17,8 @@ const isDemo = process.env.VITE_DEMO === '1';
 // https comes from vite-plugin-mkcert, which downloads the mkcert binary through the
 // unauthenticated GitHub API on first use. Under vitest nothing needs https,
 // and in CI that download hits the API rate limit (403 at startup), so load it only for a
-// real dev/preview server (the layout job starts one in CI and needs https).
+// real dev/preview server (the layout job starts one in CI and needs https;
+// it sets MKCERT_PATH to a preinstalled binary so nothing is downloaded).
 const useMkcert = !process.env.VITEST;
 
 export default defineConfig({
@@ -33,7 +34,7 @@ export default defineConfig({
 	plugins: [
 		...(useMockApi ? [mockApiPlugin()] : []),
 		...(!useMockApi && !skipDevAuth ? [devAuthPlugin()] : []),
-		...(useMkcert ? [mkcert()] : []),
+		...(useMkcert ? [mkcert(process.env.MKCERT_PATH ? { mkcertPath: process.env.MKCERT_PATH } : {})] : []),
 		tailwindcss(),
 		sveltekit(),
 		paraglideVitePlugin({
@@ -81,13 +82,6 @@ export default defineConfig({
 		},
 	},
 	test: {
-		// With ~700 test files the worker->main RPC occasionally misses its 60s reply window
-		// ("Timeout calling onTaskUpdate") while every test has passed (seen on main and
-		// locally, not tied to one file). It is a transport timeout, not a test result;
-		// every other unhandled error still fails the run.
-		onUnhandledError(error) {
-			if (/Timeout calling "onTaskUpdate"/.test(String(error?.message))) return false;
-		},
 		workspace: [
 			{
 				extends: './vite.config.ts',
