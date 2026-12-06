@@ -21,7 +21,7 @@
 	import Cluster from './DependencyMapCluster.svelte';
 	import { layeredLayout, packRows } from './layered';
 	import { foldModel, isCluster, FOLD_MIN } from './fold';
-	import { openCross, openRows } from './stable';
+	import { openCross, openRows, tapService } from './stable';
 	import { boundsOf, fitView, zoomAt, type Bounds, type Camera } from './camera';
 	import { GRID, NODE_H, NODE_H_PHONE, ROW_PITCH_PHONE, MIN_K, MAX_K, cardWidth, cardWidthPhone, chipWidth, CHIP_H, CHIP_H_PHONE } from './geo';
 	import { DEPS_WORDS, topBlocker, type DepsModel } from './model';
@@ -331,15 +331,37 @@
 		}
 		sel = id;
 		userHold = true;
-		if (id !== focal || expanded.length) {
+		// groups open: the tap only focuses (wires lit, the rest dimmed). Nothing re-lays out or closes, the zoom stays, and the view
+		// pans (or the page scrolls) only when the service is off screen.
+		if (expanded.length) return void panTo(id);
+		if (id !== focal) {
 			morphTo(() => {
-				refocus = id;
-				expanded = [];
+				const n = tapService({ refocus, expanded }, id);
+				refocus = n.refocus;
+				expanded = [...n.expanded];
 			});
 		}
 		if (phone) return void scrollToCard(id);
 		const f = fitView(boundsOf(layout.nodes, hood(id)), size, { padding: 64, minZoom: MIN_K, maxZoom: MAX_K });
 		glideTo(f);
+	}
+	/** bring a service into view without changing the zoom: a gentle pan (desktop) or scroll (phone), and only if it is off screen */
+	function panTo(id: string) {
+		const q = layout.nodes.get(id);
+		if (!q) return;
+		if (phone) {
+			const vp = host?.querySelector('[data-deps-canvas]');
+			if (!vp) return;
+			const top = vp.getBoundingClientRect().top + camera.y + q.y * camera.k;
+			if (top < 64 || top + q.h * camera.k > window.innerHeight - 64) void scrollToCard(id);
+			return;
+		}
+		const k = camera.k;
+		const l = camera.x + q.x * k;
+		const t = camera.y + q.y * k;
+		const pad = 48;
+		if (l >= pad && t >= 64 && l + q.w * k <= size.w - pad && t + q.h * k <= size.h - pad) return;
+		glideTo({ k, x: size.w / 2 - (q.x + q.w / 2) * k, y: size.h / 2 - (q.y + q.h / 2) * k });
 	}
 	function openCluster(id: string) {
 		const c = folded.clusters.get(id);

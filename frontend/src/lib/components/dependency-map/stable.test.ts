@@ -7,7 +7,7 @@ import { layeredLayout, packRows, GRID as LGRID } from './layered';
 import { foldModel, isCluster, FOLD_MIN } from './fold';
 import { buildDepsModel, topBlocker, DEPS_WORDS, type DepsModel } from './model';
 import { cardWidth, NODE_H, NODE_H_PHONE, ROW_PITCH_PHONE, NODE_W, GRID } from './geo';
-import { openCross, openRows } from './stable';
+import { openCross, openRows, tapService } from './stable';
 import { DEPS_LARGE_SERVICES, DEPS_LARGE_EDGES } from '$lib/demo/deps-large-fixtures';
 import type { GraphEdge, GraphNode, RolloutGraph } from '$lib/view-models/dependency-graph';
 
@@ -162,5 +162,24 @@ describe('opening a group in place (phones, top-down)', () => {
 		// closing: the folded layout again
 		const again = lay2(fold(), rows0);
 		for (const [id, q] of base.nodes) expect(again.nodes.get(id)).toEqual(q);
+	});
+});
+
+describe('a tap on a service while a group is open', () => {
+	it('keeps the group open and the layout as it was', () => {
+		const f0 = fold();
+		const base = lay(f0);
+		const c = [...f0.clusters.values()][0];
+		const state = { refocus: null as string | null, expanded: c.members };
+		const next = tapService(state, f0.model.nodes.find((n) => !isCluster(n.id) && n.id !== focal)!.id);
+		expect(next.expanded).toEqual(c.members);
+		expect(next.refocus).toBe(state.refocus);
+		const draw = (e: readonly string[]) => lay(fold([...e]), openCross(base, f0, new Set(e), { h: NODE_H, pitch: PITCH }));
+		const a = draw(state.expanded);
+		const b = draw(next.expanded);
+		for (const [id, q] of a.nodes) expect(b.nodes.get(id)).toEqual(q);
+		expect(b.nodes.size).toBe(a.nodes.size);
+		// with nothing open the tap still makes the service the focal
+		expect(tapService({ refocus: null, expanded: [] }, 'x')).toEqual({ refocus: 'x', expanded: [] });
 	});
 });

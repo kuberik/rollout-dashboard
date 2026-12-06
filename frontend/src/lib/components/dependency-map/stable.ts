@@ -146,3 +146,11 @@ export function openRows(
 	}
 	return { rows, cross };
 }
+
+/**
+ * A tap on a service. With groups open it only focuses: the focal (what the layout is drawn around) and the open groups stay as they
+ * are, so nothing is drawn afresh. With none open the tap makes the service the focal, as before.
+ */
+export function tapService(s: { refocus: string | null; expanded: readonly string[] }, id: string): { refocus: string | null; expanded: readonly string[] } {
+	return s.expanded.length ? s : { refocus: id, expanded: [] };
+}
