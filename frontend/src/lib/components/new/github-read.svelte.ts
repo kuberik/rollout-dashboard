@@ -33,6 +33,21 @@ function scheduleTick(): void {
 	tickTimer = setTimeout(() => { tickTimer = null; tick++; }, TICK_COALESCE_MS);
 }
 
+/**
+ * AT MOST GITHUB_CONCURRENCY OF THESE IN FLIGHT. Home asks ~90-150 ranges in one pass; over the dev proxy (HTTP/1.1, six connections a host)
+ * fired all at once they took every connection, and the next page's own /api request queued behind them: Home -> Apps waited on GitHub. The
+ * rest wait here, NEWEST FIRST, so after a navigation the new page's asks jump the queue left by the old one, and the browser always has
+ * connections free for everything else.
+ */
+export const GITHUB_CONCURRENCY = 3;
+let inFlight = 0;
+const waiting: (() => void)[] = [];
+function queuedFetch(key: string): Promise<unknown> {
+	return new Promise<void>((go) => { if (inFlight < GITHUB_CONCURRENCY) { inFlight++; go(); } else waiting.push(() => { inFlight++; go(); }); })
+		.then(() => fetch(key).then((r) => (r.ok ? r.json() : null)).catch(() => null))
+		.finally(() => { inFlight--; waiting.pop()?.(); });
+}
+
 export function githubJson<T = unknown>(path: string, params: Record<string, string> = {}): T | null {
 	const q = new URLSearchParams(params);
 	const key = q.size ? `${path}?${q}` : path;
@@ -53,7 +68,7 @@ export function githubJson<T = unknown>(path: string, params: Record<string, str
 	if (!asked.has(key)) {
 		asked.add(key);
 		stale.delete(key);
-		fetch(key).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+		queuedFetch(key).then((j) => {
 			/* a failed revalidation keeps the remembered answer rather than blanking it */
 			if (j === null && cache.get(key) != null) return;
 			cache.set(key, j);
