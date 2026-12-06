@@ -86,3 +86,13 @@ it('worstOf ranks failing > held > moving > waiting > ok', () => {
 	expect(worstOf({ failing: 0, held: 0, moving: 1, waiting: 2, rest: 0 })).toBe('moving');
 	expect(worstOf({ failing: 1, held: 3, moving: 1, waiting: 2, rest: 0 })).toBe('failing');
 });
+
+it('a hub cluster that runs rollouts is a normal cluster of its env: listed with places, apps and its env tier', () => {
+	const { fleet } = build();
+	const hub = fleet.clusters[0]!;
+	expect(hub.places).toBeGreaterThan(0);
+	expect(hub.envs.length).toBeGreaterThan(0);
+	const tier = hub.envs[0]!.tier;
+	expect(fleet.envs.find((e) => e.tier === tier)!.clusters).toContain(hub.name);
+	expect(hub.rolloutsHref).toBe(`/rollouts?opt=r6&cluster=${hub.name}`);
+});

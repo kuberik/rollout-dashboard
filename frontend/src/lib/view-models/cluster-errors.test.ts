@@ -28,14 +28,14 @@ it('MED-2: unreachable keeps today\'s copy, and a missing reason (older hub) is 
 	for (const r of ['unreachable', undefined] as const) {
 		const c = clusterNoticeCopy([stale('prod', r)], 'Home', '09:41');
 		expect(c.slow).toBe(false);
-		expect(c.title).toBe('prod is unreachable — its rollouts show their last known state');
+		expect(c.title).toBe('Can\'t reach cluster prod — its rollouts show their last known state');
 		expect(c.message).toContain('stopped answering after 09:41');
 	}
 	expect(clusterReason(stale('prod'))).toBe('unreachable');
 });
 it('MED-2: one unreachable cluster among slow ones makes the group unreachable; non-stale errors stay "did not answer"', () => {
 	expect(clusterNoticeCopy([stale('a', 'slow'), stale('b', 'unreachable')], 'Home', '').slow).toBe(false);
-	expect(clusterNoticeCopy([e('prod')], 'Home', '').title).toBe('prod did not answer — this page is incomplete');
+	expect(clusterNoticeCopy([e('prod')], 'Home', '').title).toBe('Can\'t reach cluster prod — this page is incomplete');
 });
 it('MED-2: the notice takes its copy from the view-model', () => {
 	const src = readFileSync('src/lib/components/PartialDataNotice.svelte', 'utf8');
@@ -43,10 +43,10 @@ it('MED-2: the notice takes its copy from the view-model', () => {
 });
 it('the slow message agrees in number, and no stale copy uses "live" as a state word', () => {
 	expect(clusterNoticeCopy([stale('prod', 'slow')], 'Home', '').message).toBe(
-		'Its rollouts show the last known state the hub holds. They refresh as soon as prod answers.'
+		'Its rollouts show the last known state. They refresh as soon as prod answers.'
 	);
 	expect(clusterNoticeCopy([stale('prod', 'slow'), stale('dev', 'slow')], 'Home', '').message).toBe(
-		'Their rollouts show the last known state the hub holds. They refresh as soon as the clusters answer.'
+		'Their rollouts show the last known state. They refresh as soon as the clusters answer.'
 	);
 	for (const errs of [[stale('prod', 'slow')], [stale('prod', 'unreachable')], [stale('a', 'unreachable'), stale('b', 'unreachable')]]) {
 		const c = clusterNoticeCopy(errs, 'Home', '09:41');
@@ -88,7 +88,7 @@ it('typed kinds map to plain words naming the cluster and carrying the cause', (
 	expect(clusterKind(e('prod'))).toBe('unreachable');
 });
 it('rejected always prints the HTTP status (401, 403, 5xx)', () => {
-	for (const status of [401, 403, 503]) expect(clusterDetail(typed({ kind: 'rejected', status }))).toBe(`prod refused the hub (HTTP ${status}).`);
+	for (const status of [401, 403, 503]) expect(clusterDetail(typed({ kind: 'rejected', status }))).toBe(`prod refused the connection (HTTP ${status}).`);
 });
 it('a fully typed entry carries no raw note', () => {
 	for (const x of [{ kind: 'timeout' }, { kind: 'unreachable' }, { kind: 'rejected', status: 403 }, { kind: 'bad_answer', detail: 'not_json' }, { kind: 'bad_answer', detail: 'wrong_shape' }, {}]) {
@@ -113,6 +113,6 @@ it('a stale cluster whose read timed out is slow to answer, never unreachable, w
 });
 it('a refused or unreachable kind stays unreachable', () => {
 	const gone = { ...stale('dev', 'unreachable'), kind: 'unreachable' } as never;
-	expect(clusterNoticeCopy([gone], 'Home', '09:41').title).toMatch(/unreachable/);
+	expect(clusterNoticeCopy([gone], 'Home', '09:41').title).toMatch(/Can.t reach/);
 	expect(clusterNoticeCopy([gone, { ...stale('qa', 'unreachable'), kind: 'timeout' } as never], 'Home', '').slow).toBe(false);
 });

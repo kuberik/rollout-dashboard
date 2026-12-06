@@ -2,12 +2,10 @@
 
 <script lang="ts">
 	/**
-	 * CLUSTER FILTER HEADER: the slim strip above the /rollouts list when the URL names exactly ONE cluster (`?cluster=edge-use1`, shown in the
-	 * query bar as `cluster:edge-use1`). Every cluster link lands here (/fleet/clusters/<name> redirects; coordinator ruling 2026-12-04).
-	 * ROLE: only what neither the bar token (the cluster's name) nor the list card (its count) says, in the SAME slots for every cluster:
-	 *   role (Hub / Spoke) . connection (dot + word + last sync) . kuberik (from -> to when behind) . Flux . k8s . Flux suspended (its OWN fact, only
-	 *   when true) . the envs it runs (each a link to that env's filter). One 36px line, 12px neutral ink, dots only.
-	 * REFERENCE: the film's pill row grammar (6px dot + neutral word), the same strip EnvFilterHeader draws.
+	 * CLUSTER FILTER HEADER: one quiet line above the /rollouts list when the URL names exactly ONE cluster (`?cluster=prod`, shown in the
+	 * query bar as `cluster:prod`). ROLE: the facts the bar token and the list card do not say, then the way to the cluster's card:
+	 *   name . the envs it runs (each a link to that env's filter) . state dot + word . app count . "Open in Fleet".
+	 * No role word, no versions or shas (those live on the Fleet card). The line WRAPS at every width; nothing is clipped or overlaps.
 	 */
 	import Chip from '$lib/components/Chip.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
@@ -16,30 +14,24 @@
 	import { href } from '$lib/paths';
 	import type { FilterQuery } from '$lib/components/filter/filter-model';
 	import { createFleet } from './fleet-source.svelte';
-	import { soleValue, agoWords, rolloutsFilterHref } from './filter-head';
-	let { f, now = Date.now() }: { f: FilterQuery; now?: number } = $props();
+	import { soleValue, worstWord, rolloutsFilterHref } from './filter-head';
+	let { f }: { f: FilterQuery; now?: number } = $props();
 	const name = $derived(soleValue(f, 'cluster'));
 	const src = createFleet();
 	const c = $derived(name ? (src.fleet?.clusters.find((x) => x.name === name) ?? null) : null);
-	const reach = $derived(!c ? null : c.reach === 'unreachable' ? { state: 'failed' as const, word: 'Unreachable' } : c.reach === 'slow' ? { state: 'held' as const, word: 'Slow' } : { state: 'done' as const, word: 'Connected' });
-	const fx = $derived(c?.facts ?? null);
+	const state = $derived(!c ? null : c.reach === 'unreachable' ? { state: 'failed' as const, word: 'Unreachable' } : c.reach === 'slow' ? { state: 'held' as const, word: 'Slow' } : worstWord(c.counts));
 </script>
 
-{#if c && reach}
+{#if c && state}
 	<div class="fh mb-4" data-cluster-filter-header={c.name}>
-		<span class="fh-item"><span class="t-card-rollup text-fg" data-fh-role>{c.role === 'hub' ? 'Hub' : 'Spoke'}</span></span>
-		<span class="fh-item"><WaveMark mark={waveMark([{ state: reach.state }], 'connection')} /><span class="t-card-rollup text-fg">{reach.word}</span>{#if c.lastSeen}<span class="t-card-rollup tabular-nums text-fg-muted">synced {agoWords(c.lastSeen, now)}</span>{/if}</span>
-		{#if fx}
-			<span class="fh-item" data-cluster-versions><span class="t-card-rollup text-fg-muted">kuberik</span><span class="t-code-sm {fx.kuberik === fx.kuberikLatest ? 'text-fg' : 'text-fg-muted'}">{fx.kuberik}</span>{#if fx.kuberik !== fx.kuberikLatest}<span class="text-fg-subtle" aria-hidden="true">→</span><span class="t-code-sm text-fg">{fx.kuberikLatest}</span>{/if}</span>
-			<span class="fh-item"><span class="t-card-rollup text-fg-muted">Flux</span><span class="t-code-sm text-fg">{fx.flux}</span></span>
-			<span class="fh-item"><span class="t-card-rollup text-fg-muted">k8s</span><span class="t-code-sm text-fg">{fx.k8s}</span></span>
-			{#if fx.fluxSuspended}<span class="fh-item" data-flux-suspended><WaveMark mark={waveMark([{ state: 'held' }], 'flux')} /><span class="t-card-rollup text-fg">Flux suspended</span></span>{/if}
-		{/if}
-		{#if c.envs.length}<span class="fh-item"><span class="t-card-rollup text-fg-muted">{c.envs.length} env{c.envs.length === 1 ? '' : 's'}</span>{#each c.envs as e (e.tier)}<a class="fh-env" href={href(rolloutsFilterHref('env', e.tier))} aria-label="{e.tier}: {e.places} places"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /></a>{/each}</span>{/if}
+		<span class="fh-item"><span class="t-card-rollup text-fg">{c.name}</span>{#each c.envs as e (e.tier)}<a class="fh-env" href={href(rolloutsFilterHref('env', e.tier))} aria-label="{e.tier}: {e.places} places"><Chip role="env" theme={envTheme(e.tier)} label={e.tier.toUpperCase()} /></a>{/each}</span>
+		<span class="fh-item"><WaveMark mark={waveMark([{ state: state.state }], 'state')} /><span class="t-card-rollup text-fg">{state.word}</span></span>
+		<span class="fh-item"><span class="t-card-rollup tabular-nums text-fg-muted">{c.apps} app{c.apps === 1 ? '' : 's'}</span></span>
+		<a class="fh-item fh-link t-card-rollup" href={href('/fleet')} data-open-in-fleet>Open in Fleet ›</a>
 	</div>
 {/if}
 <style>
-	.fh, .fh-item { min-height: 36px; }
-	.fh { flex-wrap: nowrap; overflow: hidden; }
-	.fh-item { min-width: 0; white-space: nowrap; }
+	/* wraps: each fact keeps its own line height and a gap, never a fixed one-line box */
+	.fh { gap: 0 4px; }
+	.fh-item { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; row-gap: 4px; padding-block: 6px; }
 </style>

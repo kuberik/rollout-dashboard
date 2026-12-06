@@ -60,7 +60,7 @@
 		<a href={href(c.href)} class="fm-row1 hover:bg-hover">
 			<span class="fm-mark" aria-hidden="true"><StatusMark state={stateMark(c)} /></span>
 			<span class="t-card-title min-w-0 truncate text-fg">{c.name}</span>
-			{#if c.role === 'hub'}<span class="t-label shrink-0 text-fg-subtle">Hub</span>{/if}
+			
 		</a>
 		<div class="fm-state"><span class="t-ui-sm text-fg-muted">{stateWord(c)}{#if down && seen} · last seen {seen}{/if}</span></div>
 		<a href={href(c.rolloutsHref)} class="fm-row2 t-meta hover:bg-hover text-fg-muted"><span>{c.places} {c.places === 1 ? 'place' : 'places'} · {c.apps} {c.apps === 1 ? 'app' : 'apps'}{#if c.regions.length && !big} · {c.regions.length} {c.regions.length === 1 ? 'region' : 'regions'}{/if}</span></a>

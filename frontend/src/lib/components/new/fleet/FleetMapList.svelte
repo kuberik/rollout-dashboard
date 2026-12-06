@@ -52,7 +52,7 @@
 		<div class="ml-cols" style:grid-template-columns="auto repeat({cols.length}, minmax(0, 1fr))">
 			<!-- the hub: on the bus, at the left end; selecting it selects its row -->
 			<div class="ml-col">
-				<span class="ml-head"><span class="t-chip ml-hubtag">Hub</span></span>
+				
 				{#if hub}<button type="button" class="ml-node {sel === hub.name ? 'is-sel' : ''}" onclick={() => setParams({ sel: sel === hub.name ? null : hub.name })}><WaveMark mark={waveMark([{ state: rowDot(hub) }], hub.name)} /><span class="truncate">{hub.name}</span></button>{/if}
 			</div>
 			{#each cols as c (c.key)}

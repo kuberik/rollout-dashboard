@@ -40,7 +40,7 @@
 					<li>
 						<a class="fv-row fr-row" href={toHref(r.href)} data-fleet-row={r.name}>
 							<span class="fv-cell"><WaveMark mark={waveMark([{ state: rowDot(r) }], r.name)} /><span class="t-ui truncate text-fg">{r.name}</span></span>
-							<span class="fv-cell">{#if r.tier === 'hub'}<span class="t-chip fr-hub">Hub</span>{:else}<Chip role="env" theme={envTheme(r.tier)} label={r.tier.toUpperCase()} />{/if}</span>
+							<span class="fv-cell">{#if r.tier !== 'hub'}<Chip role="env" theme={envTheme(r.tier)} label={r.tier.toUpperCase()} />{/if}</span>
 							<span class="fv-cell t-card-rollup text-fg">{r.word}</span>
 							<span class="fv-cell t-card-rollup justify-end tabular-nums text-fg-muted">{r.tier === 'hub' ? '' : `${r.apps} app${r.apps === 1 ? '' : 's'}`}</span>
 						</a>

@@ -38,7 +38,7 @@
 <div class="w-full px-4 py-6 sm:px-6" data-fleet-page data-fleet-cluster={name}>
 	{#if !c}
 		{#if !src.loading}
-			<NotFound eyebrow="Cluster" title={name} headline="This cluster does not exist" nextStep="It is not one of the clusters this hub reports." backHref={href('/rollouts')} backLabel="Back to rollouts" />
+			<NotFound eyebrow="Cluster" title={name} headline="This cluster does not exist" nextStep="It is not one of the clusters this dashboard reports." backHref={href('/rollouts')} backLabel="Back to rollouts" />
 		{/if}
 	{:else}
 		<div class="flex min-w-0 flex-col gap-6">

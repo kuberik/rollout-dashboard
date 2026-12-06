@@ -176,7 +176,7 @@ export function fleetCanvas(fleet: Fleet, width: number, expanded: ReadonlySet<s
 			x, y, w: hubNode ? hubW : cw, h: G.nodeH,
 			tone: st.tone,
 			word: st.word,
-			apps: hubNode && !c.places ? plural(fleet.clusters.length - 1, 'spoke') : plural(c.apps, 'app'),
+			apps: hubNode && !c.places ? plural(fleet.clusters.length - 1, 'cluster') : plural(c.apps, 'app'),
 			halo: c.name === focal ? st.halo : null,
 			alert: st.halo,
 			callout: calloutOf(c),

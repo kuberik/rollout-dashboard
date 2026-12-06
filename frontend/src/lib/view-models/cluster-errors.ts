@@ -43,7 +43,7 @@ export function clusterDetail(e: ClusterError): string {
 		case 'timeout':
 			return `${e.name} did not answer in time.`;
 		case 'rejected':
-			return e.status ? `${e.name} refused the hub (HTTP ${e.status}).` : `${e.name} refused the hub.`;
+			return e.status ? `${e.name} refused the connection (HTTP ${e.status}).` : `${e.name} refused the connection.`;
 		case 'bad_answer':
 			if (e.detail === 'not_json') return `${e.name} answered with something that is not JSON.`;
 			if (e.detail === 'wrong_shape') return `${e.name} answered with JSON that is not a dashboard response.`;
@@ -87,7 +87,7 @@ export function clusterNoticeCopy(errors: readonly ClusterError[], subject: stri
 			title: one
 				? `${names[0]} is slow to answer${lastSeenText ? ` — showing its data from ${lastSeenText}` : ''}`
 				: `${names.length} clusters are slow to answer${lastSeenText ? ` — showing their data from ${lastSeenText}` : ''}`,
-			message: `${one ? 'Its' : 'Their'} rollouts show the last known state the hub holds. They refresh as soon as ${one ? `${names[0]} answers` : 'the clusters answer'}.`
+			message: `${one ? 'Its' : 'Their'} rollouts show the last known state. They refresh as soon as ${one ? `${names[0]} answers` : 'the clusters answer'}.`
 		};
 	}
 	if (stale) {
@@ -95,15 +95,15 @@ export function clusterNoticeCopy(errors: readonly ClusterError[], subject: stri
 			stale,
 			slow,
 			title: one
-				? `${names[0]} is unreachable — its rollouts show their last known state`
-				: `${names.length} clusters are unreachable — their rollouts show their last known state`,
-			message: `${one ? names[0] : 'These clusters'} stopped answering${lastSeenText ? ` after ${lastSeenText}` : ''}. What you see for ${one ? 'it' : 'them'} is the last known state the hub holds.`
+				? `Can't reach cluster ${names[0]} — its rollouts show their last known state`
+				: `Can't reach ${names.length} clusters — their rollouts show their last known state`,
+			message: `${one ? names[0] : 'These clusters'} stopped answering${lastSeenText ? ` after ${lastSeenText}` : ''}. What you see for ${one ? 'it' : 'them'} is the last known state.`
 		};
 	}
 	return {
 		stale,
 		slow,
-		title: one ? `${names[0]} did not answer — this page is incomplete` : `${names.length} clusters did not answer — this page is incomplete`,
+		title: one ? `Can't reach cluster ${names[0]} — this page is incomplete` : `Can't reach ${names.length} clusters — this page is incomplete`,
 		message: `Everything on ${subject} covers only the clusters that replied — a rollout on ${one ? names[0] : 'one of these'} is missing from these counts, not healthy in them.`
 	};
 }

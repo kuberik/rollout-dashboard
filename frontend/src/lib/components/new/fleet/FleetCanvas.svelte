@@ -68,7 +68,7 @@
 				{#each L.nodes as n (n.name)}
 					<a href={toHref(n.href)} class="fc-node {n.hub ? 'fc-hub' : ''} {n.alert ? `fc-alert fc-alert-${n.alert}` : n.tone === 'done' && !n.hub ? 'fc-quiet' : ''}" style:left="{n.x}px" style:top="{n.y}px" style:width="{n.w}px" style:height="{n.h}px" data-fleet-node={n.name} data-tone={n.tone}>
 						<span class="fc-r1"><span class="t-card-title truncate text-fg">{n.name}</span><span class="t-card-rollup ml-auto shrink-0 tabular-nums text-fg-muted">{n.apps}</span></span>
-						<span class="fc-r2"><WaveMark mark={mark(n)} /><span class="t-card-rollup truncate text-fg">{n.word}</span>{#if n.hub}<span class="fc-tag t-chip">Hub</span>{:else if n.stale}<span class="t-card-rollup ml-auto shrink-0 tabular-nums text-fg-muted">{agoWords(n.stale, now)}</span>{:else if n.behind}<span class="t-code-sm ml-auto shrink-0 text-fg-muted" title="kuberik {n.behind}; {n.cluster.facts?.kuberikLatest} is out">{n.behind}</span>{/if}</span>
+						<span class="fc-r2"><WaveMark mark={mark(n)} /><span class="t-card-rollup truncate text-fg">{n.word}</span>{#if n.stale}<span class="t-card-rollup ml-auto shrink-0 tabular-nums text-fg-muted">{agoWords(n.stale, now)}</span>{:else if n.behind}<span class="t-code-sm ml-auto shrink-0 text-fg-muted" title="kuberik {n.behind}; {n.cluster.facts?.kuberikLatest} is out">{n.behind}</span>{/if}</span>
 					</a>
 					{#if n.callout}
 						<span class="fc-stub" style:left="{n.x + 24}px" style:top="{n.y + n.h}px" aria-hidden="true"></span>

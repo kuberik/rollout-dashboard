@@ -40,7 +40,6 @@
 	const searching = $derived(mode === 'search' || mode === 'fleet');
 	const rich = $derived(mode === 'head' || mode === 'fleet');
 	const all = $derived(clusterRows(fleet).filter((r) => r.tier !== 'hub'));
-	const hub = $derived(fleet.clusters.find((c) => c.role === 'hub') ?? null);
 	const peak = $derived(Math.max(1, ...all.flatMap((r) => r.c.hours24.map((h) => h.n))));
 
 	/* SEARCH: the shared QueryBar over clusters; facets state / region / env; quick filters write the same clauses */
@@ -180,9 +179,6 @@
 {/snippet}
 
 <div class="fce" data-fleet-variant="cards-env-{mode}">
-	{#if hub && hub.reach !== 'ok'}
-		<Banner severity="critical" title={hub.reach === 'unreachable' ? 'Hub unreachable' : 'Hub slow to answer'} line={hub.lastSeen ? `Last report ${agoWords(hub.lastSeen, now)}; cluster states below may be stale.` : 'Cluster states below may be stale.'} secondary={{ label: 'Open hub', href: toHref(hub.href), key: 'open-hub' }} />
-	{/if}
 	{#if searching}
 		<div class="flex flex-col gap-3">
 			<QueryBar defs={DEFS} rows={all} text={(r) => [r.name, r.region, r.tier, r.word]} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />

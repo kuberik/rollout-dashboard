@@ -37,10 +37,7 @@
 {/if}
 
 <style>
-	.fh, .fh-item { min-height: 36px; }
-	/* one line at every width: the strip never wraps; at phone width the count word goes (the links name the clusters) and a window truncates */
-	.fh { flex-wrap: nowrap; overflow: hidden; }
-	.fh-item { min-width: 0; white-space: nowrap; }
-	[data-env-window] { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
-	@media (max-width: 639.98px) { .fh-n { display: none; } }
+	/* wraps at every width: facts never clip or overlap; the count word stays */
+	.fh { gap: 0 4px; }
+	.fh-item { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; row-gap: 4px; padding-block: 6px; }
 </style>

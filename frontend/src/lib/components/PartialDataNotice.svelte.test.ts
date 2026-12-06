@@ -8,7 +8,7 @@ const entry = (extra: Record<string, unknown>) => ({ url: 'https://prod', name: 
 
 test('a fully typed entry prints its words and not the raw server text', () => {
 	render(PartialDataNotice, { props: { errors: [entry({ kind: 'rejected', status: 403 })] } });
-	expect(screen.getByText(/prod refused the hub \(HTTP 403\)\./)).toBeInTheDocument();
+	expect(screen.getByText(/prod refused the connection \(HTTP 403\)\./)).toBeInTheDocument();
 	expect(screen.queryByText(raw)).toBeNull();
 });
 

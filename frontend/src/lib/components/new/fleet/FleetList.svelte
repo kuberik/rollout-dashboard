@@ -60,7 +60,7 @@
 					<li>
 						<a href={toHref(r.href)} onclick={(e) => pick(e, r)} aria-current={sel?.name === r.name ? 'true' : undefined} class="fv-row fl-row" data-fleet-row={r.name}>
 							<span class="fv-cell"><WaveMark mark={waveMark([{ state: rowDot(r) }], r.name)} /><span class="t-ui truncate text-fg">{r.name}</span></span>
-							<span class="fv-cell">{#if r.tier !== 'hub'}<Chip role="env" theme={envTheme(r.tier)} label={r.tier.toUpperCase()} />{:else}<span class="t-chip fl-hub">Hub</span>{/if}</span>
+							<span class="fv-cell">{#if r.tier !== 'hub'}<Chip role="env" theme={envTheme(r.tier)} label={r.tier.toUpperCase()} />{/if}</span>
 							<span class="fv-cell t-code-sm text-fg-muted">{r.region}</span>
 							<span class="fv-cell t-card-rollup text-fg">{r.word}{#if r.behind}<span class="t-code-sm text-fg-muted">{r.behind} → {r.c.facts?.kuberikLatest}</span>{:else if r.stale}<span class="tabular-nums text-fg-muted">{agoWords(r.stale, now)}</span>{/if}</span>
 							<span class="fv-cell t-card-rollup justify-end tabular-nums text-fg-muted">{r.tier === 'hub' ? '' : `${r.apps} app${r.apps === 1 ? '' : 's'}`}</span>
