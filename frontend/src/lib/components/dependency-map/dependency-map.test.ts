@@ -120,13 +120,18 @@ describe('dependency map model (folded from the RolloutGraph)', () => {
 });
 
 describe('layered layout and fold (ported from the film restyle r3)', () => {
-	it('every consumer sits left of each of its providers; every wire is routed', () => {
+	it('every provider sits left of each of its consumers; every wire is routed, consumer near edge to provider far edge', () => {
 		const { f, l } = draw(FULL);
 		for (const e of f.model.edges) {
 			const c = l.nodes.get(e.consumer)!;
 			const p = l.nodes.get(e.provider)!;
-			expect(c.x + c.w).toBeLessThan(p.x);
-			expect(l.routes.get(e.id)?.pts.length).toBeGreaterThanOrEqual(2);
+			expect(p.x + p.w).toBeLessThan(c.x);
+			const pts = l.routes.get(e.id)!.pts;
+			expect(pts.length).toBeGreaterThanOrEqual(2);
+			// the wire leaves the consumer's LEFT edge (its gate) and arrives at the provider's RIGHT edge (its port)
+			expect(pts[0].x).toBe(c.x);
+			expect(pts[pts.length - 1].x).toBe(p.x + p.w);
+			expect(pts[0].x).toBeGreaterThan(pts[pts.length - 1].x);
 		}
 	});
 	it('no two cards overlap; card corners on the dotted grid', () => {
@@ -204,19 +209,19 @@ describe('phone grid (film Grow phone layout, r3)', () => {
 		for (const p of l.nodes.values()) rows.set(Math.round(p.y), (rows.get(Math.round(p.y)) ?? 0) + 1);
 		return [...rows.entries()].sort((a, b) => a[0] - b[0]);
 	};
-	it('no card alone on a row, never more than the columns, dependents above their dependencies', () => {
+	it('no card alone on a row, never more than the columns, dependencies above their dependents', () => {
 		for (const [m, cols] of [[CALM, 3], [CALM, 2], [FULL, 3], [FULL, 2]] as const) {
 			const { f, l } = draw(m, { phone: true, cols });
 			const rows = rowsOf(l);
 			// three columns: never one alone; two columns (a name too long for a third): an odd count leaves exactly one row of one
 			const lone = rows.filter(([, n]) => n === 1).length;
 			expect(rows.every(([, n]) => n <= cols), `${cols} cols: ${rows.map(([, n]) => n).join(',')}`).toBe(true);
-			// the one shape the rule cannot meet: a single service every other one depends on must sit below them all, alone
+			// the one shape the rule cannot meet: a single service every other one depends on must sit above them all, alone
 			const sinks = f.model.nodes.filter((n) => !f.model.edges.some((e) => e.consumer === n.id));
-			const forced = sinks.length === 1 && rows[rows.length - 1][1] === 1 ? 1 : 0;
+			const forced = sinks.length === 1 && rows[0][1] === 1 ? 1 : 0;
 			expect(lone, `${cols} cols: ${rows.map(([, n]) => n).join(',')}`).toBeLessThanOrEqual(cols === 2 ? forced + ((l.nodes.size - forced) % 2) : forced);
 			if (m === CALM && cols === 3) expect(lone).toBe(0);
-			for (const e of f.model.edges) expect(l.nodes.get(e.consumer)!.y).toBeLessThan(l.nodes.get(e.provider)!.y);
+			for (const e of f.model.edges) expect(l.nodes.get(e.provider)!.y).toBeLessThan(l.nodes.get(e.consumer)!.y);
 		}
 	});
 	it('the calm estate fills a dense 3-column grid, rows 175 apart (the film phone: 3 + 3 + 3 + 2 visible)', () => {
@@ -236,7 +241,7 @@ describe('phone grid (film Grow phone layout, r3)', () => {
 		// a one-card estate (z) sits beside a, not alone on a row of its own
 		const u = packRows(['a', 'b', 'c', 'z'], [E('a', 'b'), E('a', 'c')], 3);
 		expect(sizes(u)).toEqual([2, 2]);
-		expect(u.get('a')!).toBeLessThan(u.get('b')!);
+		expect(u.get('b')!).toBeLessThan(u.get('a')!);
 	});
 });
 
