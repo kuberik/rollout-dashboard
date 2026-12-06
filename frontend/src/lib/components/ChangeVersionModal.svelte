@@ -3413,13 +3413,13 @@
 								     the header never promises a list this load is not
 								     heading toward. -->
 								{#if hasCommitList || (commitsQuery.isLoading && !(githubStatusQuery.data && !githubStatusQuery.data.connected))}
-									<div class="mb-2 flex items-center justify-between">
+									<div class="mb-2 flex items-baseline justify-between gap-3">
 										<!-- A section title at the card-title role, not a tracked
 										     eyebrow over a prose sentence (`lib/CLAUDE.md` bans the
 										     latter, and the sentence under it is prose whenever GitHub
 										     is absent). -->
-										<span class="flex items-baseline gap-2">
-											<span class="t-card-title text-fg">
+										<span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
+											<span class="t-card-title text-fg whitespace-nowrap">
 												{direction === 'rollback' ? 'Commits to revert' : 'Commits to deploy'}
 											</span>
 											<!-- The count that used to open the transition block as its own
@@ -3449,9 +3449,9 @@
 												href={href(
 													`/rollouts/${cluster}/${rollout?.metadata?.namespace}/${rollout?.metadata?.name}/diff/${selectedVersion}`
 												)}
-												class="nav-link"
+												class="nav-link shrink-0 whitespace-nowrap"
 											>
-												<CodePullRequestSolid class="mr-1 h-3 w-3" aria-hidden="true" />
+												<CodePullRequestSolid class="h-3 w-3 shrink-0" aria-hidden="true" />
 												See the diff
 											</a>
 										{/if}
