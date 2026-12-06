@@ -748,3 +748,19 @@ func cachedSpokeClusterName(ctx context.Context, spokeURL, token string) string 
 	}
 	return name
 }
+
+// withLocalCluster prepends this dashboard's own cluster (the hub, from the
+// caller's side) to the spokes a fan-out answered with. The name is the one
+// local items are stamped with, so rollouts join to it. A spoke that reports
+// the same name is not listed twice.
+func withLocalCluster(spokes []ClusterInfo, localURL string) []ClusterInfo {
+	name := clusterNameForURL(localURL)
+	out := make([]ClusterInfo, 0, len(spokes)+1)
+	out = append(out, ClusterInfo{URL: localURL, Name: name})
+	for _, s := range spokes {
+		if s.Name != name {
+			out = append(out, s)
+		}
+	}
+	return out
+}

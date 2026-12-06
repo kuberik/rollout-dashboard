@@ -620,9 +620,10 @@ func setupRouter() *gin.Engine {
 				"releaseSources":      merged["releaseSources"],
 				"releaseSlices":       merged["releaseSlices"],
 			}
-			if len(clusters) > 0 {
-				response["clusters"] = clusters
-			}
+			// The hub's own cluster leads the list, named exactly as its
+			// rollouts are stamped (sourceClusterAnnotation), so a client joins
+			// rollouts to a cluster by name. Spokes follow.
+			response["clusters"] = withLocalCluster(clusters, localURL)
 			if len(clusterErrors) > 0 {
 				response["clusterErrors"] = clusterErrors
 			}
