@@ -14,6 +14,12 @@ const skipDevAuth = !!process.env.SKIP_DEV_AUTH;
 // `src/hooks.client.ts` installs the same fixtures as a `fetch` shim in the
 // page — but it does need a version string, since there is no backend to ask.
 const isDemo = process.env.VITE_DEMO === '1';
+// https comes from vite-plugin-mkcert, which downloads the mkcert binary through the
+// unauthenticated GitHub API on first use. Under vitest nothing needs https,
+// and in CI that download hits the API rate limit (403 at startup), so load it only for a
+// real dev/preview server (the layout job starts one in CI and needs https;
+// it sets MKCERT_PATH to a preinstalled binary so nothing is downloaded).
+const useMkcert = !process.env.VITEST;
 
 export default defineConfig({
 	// Two dev servers sharing one node_modules (worktrees symlink it) must not
@@ -28,7 +34,7 @@ export default defineConfig({
 	plugins: [
 		...(useMockApi ? [mockApiPlugin()] : []),
 		...(!useMockApi && !skipDevAuth ? [devAuthPlugin()] : []),
-		mkcert(),
+		...(useMkcert ? [mkcert(process.env.MKCERT_PATH ? { mkcertPath: process.env.MKCERT_PATH } : {})] : []),
 		tailwindcss(),
 		sveltekit(),
 		paraglideVitePlugin({
@@ -86,7 +92,7 @@ export default defineConfig({
 					clearMocks: true,
 					include: ['src/**/*.svelte.{test,spec}.{js,ts}'],
 					exclude: ['src/lib/server/**'],
-					setupFiles: ['./vitest-setup-legacy-releases.ts', './vitest-setup-client.ts']
+					setupFiles: ['./vitest-setup-legacy-releases.ts', './vitest-setup-client.ts', './vitest-setup-yield.ts']
 				}
 			},
 			{
@@ -94,7 +100,7 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
-					setupFiles: ['./vitest-setup-legacy-releases.ts'],
+					setupFiles: ['./vitest-setup-legacy-releases.ts', './vitest-setup-yield.ts'],
 					include: ['src/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}

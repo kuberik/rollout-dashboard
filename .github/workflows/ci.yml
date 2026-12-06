@@ -6,13 +6,16 @@ on:
   push:
     branches: [main]
 
+# Runners are pinned to ubuntu-24.04: ubuntu-latest moved to 26.04 (2026-12), and the pinned Playwright has no
+# chromium build for it ("Playwright does not support chromium on ubuntu26.04-x64"). Follow-up: bump Playwright,
+# then return to ubuntu-latest.
 jobs:
   # Frontend unit tests (vitest: jsdom "client" + node "server" projects; no
   # browsers needed). Separate job so it runs in parallel with the build/ko/Go
   # job and shows up as its own stable check name for branch protection.
   frontend-test:
     name: frontend-test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       TZ: UTC
       CI: "true"
@@ -63,7 +66,7 @@ jobs:
   # a list split into columns, or a page body that stops growing. See frontend/src/lib/CLAUDE.md, "Design hard rules".
   frontend-layout:
     name: frontend-layout
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       CI: "true"
 
@@ -91,6 +94,14 @@ jobs:
         working-directory: frontend
         run: pnpm exec paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
 
+      # vite-plugin-mkcert would download mkcert through the unauthenticated GitHub API,
+      # which rate-limits shared runners (403). Use the distro package instead.
+      - name: Install mkcert
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mkcert libnss3-tools
+          echo "MKCERT_PATH=$(command -v mkcert)" >> "$GITHUB_ENV"
+
       - name: Install Chromium
         working-directory: frontend
         run: pnpm exec playwright install --with-deps chromium
@@ -100,7 +111,7 @@ jobs:
         run: pnpm run test:layout
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
