@@ -27,33 +27,38 @@
 	import { isFiltered, EMPTY_QUERY, type FilterQuery, queryString } from '$lib/components/filter/filter-model';
 	import { parseChangeFilter, changeParams, keepChangeAuthor, changeDefsAuthor, changeText } from './changes-filter';
 	import { stateWord } from './state-words';
+	import { viewerLogin } from '$lib/components/home/sketch/home-data';
 	import { ago, type HomeState } from './data';
 	import { serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
-	import { allChanges, legacyScope, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, type ScopeRow, type ScopeLanded } from './changes-scope';
+	import { allChanges, legacyScope, withMineDefault, hasExplicitQuery, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, type ScopeRow, type ScopeLanded } from './changes-scope';
 	import type { Svc } from './change/service-spread';
 
-	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** ?opt=all: the ONE list opens on `author:me` (Mine is a query, not a section); clearing it shows everyone (?everyone=1 remembers that) */ mineByDefault?: boolean } = $props();
-	/* the query the list reads: the address, plus author:me when the list opens mine-first and nothing says otherwise */
-	const effective = (q: URLSearchParams): URLSearchParams => {
-		if (!mineByDefault || q.has('author') || q.has('author!') || q.has('everyone')) return q;
-		const p = new URLSearchParams(q); p.set('author', 'me'); return p;
-	};
+	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** plain /changes: the ONE list opens on `author:me` (Mine is a query, not a section) when the viewer is connected to GitHub. An explicit query wins; `?all` (written when the viewer clears Mine) shows everyone. Never persisted. */ mineByDefault?: boolean } = $props();
+	/* the query the list reads: the address, plus author:me when the list opens mine-first, the viewer has an identity and nothing says otherwise */
+	const effective = (q: URLSearchParams): URLSearchParams => (mineByDefault ? withMineDefault(q, !!viewerLogin()) : q);
 	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor));
 	let written = page.url.search;
 	function go(params: URLSearchParams) {
 		written = queryString(params);
 		void goto(`${page.url.pathname}${written}${page.url.hash}`, { replaceState: true, noScroll: true, keepFocus: true });
 	}
+	let touched = false;
 	function setFilter(next: FilterQuery) {
+		touched = true;
 		f = next;
 		const p = changeParams(page.url.searchParams, next, changeDefsAuthor);
-		if (mineByDefault) { if (p.has('author') || p.has('author!')) p.delete('everyone'); else p.set('everyone', '1'); }
+		if (mineByDefault) { p.delete('all'); if (!hasExplicitQuery(p)) p.set('all', '1'); }
 		go(p);
 	}
+	/* the viewer's identity can arrive after the list first draws (GitHub status answers late): until the viewer edits the query, the default follows it */
+	$effect(() => {
+		void viewerLogin();
+		if (!touched) f = parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor);
+	});
 	$effect(() => {
 		/* an old ?scope= link: mine is author:me now, team / all are the whole list */
 		const legacy = legacyScope(page.url.searchParams);
-		if (legacy) { f = parseChangeFilter(effective(legacy), changeDefsAuthor); go(legacy); return; }
+		if (legacy) { if (mineByDefault && !hasExplicitQuery(legacy)) legacy.set('all', '1'); f = parseChangeFilter(effective(legacy), changeDefsAuthor); go(legacy); return; }
 		const cur = page.url.search;
 		if (cur === written) return;
 		written = cur;

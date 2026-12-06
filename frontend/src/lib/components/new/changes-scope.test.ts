@@ -1,5 +1,5 @@
-import { it, expect } from 'vitest';
-import { allChanges, legacyScope, capRows, changesRollup, STOP_CAP } from './changes-scope';
+import { it, expect, describe } from 'vitest';
+import { allChanges, legacyScope, withMineDefault, hasExplicitQuery, capRows, changesRollup, STOP_CAP } from './changes-scope';
 import { plumbOf, STOPS } from './changes-plumb';
 import { classifyChanges } from './changes-page';
 
@@ -63,4 +63,22 @@ it('quick filters: counts and one state word per row', () => {
 	expect(stateFacet({ state: 'checking', col: 'merged' })).toBe('queued');
 	const c = presetCounts([{ repo: 'a', ref: '#1', title: 't', author: 'me', state: 'failing', env: 'prod' }, { repo: 'a', ref: '#2', title: 'u', author: 'Nick Keller', state: 'landed', landed: 'today' }]);
 	expect(c).toEqual({ mine: 1, failing: 1, waiting: 0, prod: 1, today: 1 });
+});
+
+describe('plain /changes opens on Mine', () => {
+	const qs = (s: string) => new URLSearchParams(s);
+	it('adds author=me when connected and the address has no query', () => {
+		expect(withMineDefault(qs(''), true).toString()).toBe('author=me');
+		expect(withMineDefault(qs('opt=before'), true).get('author')).toBe('me');
+		expect(withMineDefault(qs('rest=1'), true).get('author')).toBe('me');
+	});
+	it('an explicit query wins; ?all shows everyone', () => {
+		for (const s of ['q=a', 'repo=x', 'author=ana', 'author!=me', 'state=failing', 'landed=today', 'all=1']) {
+			expect(hasExplicitQuery(qs(s))).toBe(true);
+			expect(withMineDefault(qs(s), true).toString()).toBe(s.replace('!', '%21'));
+		}
+	});
+	it('no GitHub identity: opens on everyone', () => {
+		expect(withMineDefault(qs(''), false).toString()).toBe('');
+	});
 });

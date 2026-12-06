@@ -11,7 +11,7 @@ import { inScope } from './derivation-scope';
 import { viewerLogin } from '$lib/components/home/sketch/home-data';
 import { classifyChanges, type PChange } from './changes-page';
 import { beadRank } from '$lib/view-models/severity';
-import type { ChangeEntry } from './changes-filter';
+import { changeDefsAuthor, type ChangeEntry } from './changes-filter';
 import { plumbOf, placeWordOf, withinDay, STOPS, type PlumbRow, type PlumbLanded, type PlumbChip } from './changes-plumb';
 
 export const STOP_CAP = 5;
@@ -38,6 +38,14 @@ const whoOf = (login: string | null | undefined): Who => {
 	const person = personName(login) ?? (mine ? login ?? null : null);
 	return { author: mine ? 'me' : person ?? '', mine, person, src: person ? avatarSrc(login) ?? null : null, login: login ?? null };
 };
+
+/** the address carries a query of its own (a search, or any filter token) or says `?all`: the default never overrides it */
+export const hasExplicitQuery = (q: URLSearchParams): boolean => q.has('all') || q.has('q') || changeDefsAuthor.some((d) => q.has(d.key) || q.has(`${d.key}!`));
+/** plain /changes opens on Mine: `author:me` joins the address when the viewer has a GitHub identity and the address says nothing else. Not persisted. */
+export function withMineDefault(q: URLSearchParams, hasIdentity: boolean): URLSearchParams {
+	if (!hasIdentity || hasExplicitQuery(q)) return q;
+	const p = new URLSearchParams(q); p.set('author', 'me'); return p;
+}
 
 /** legacy ?scope= links: mine -> author=me, team|all -> nothing; the scope param is always dropped. null = nothing to change */
 export function legacyScope(q: URLSearchParams): URLSearchParams | null {

@@ -96,7 +96,7 @@
 		{#if teamOpt === 'merged'}
 			<ChangesTeamList state={hs} merged />
 		{:else if teamOpt === 'all'}
-			<ChangesTeamList state={hs} />
+			<ChangesTeamList state={hs} mineByDefault />
 		{:else}
 		<section id="your-changes" data-section="mine">
 			{#if !why}<SectionHeader film title="Your changes" icon={CodeBranchOutline} rollup={P.mineRollup} />{/if}
