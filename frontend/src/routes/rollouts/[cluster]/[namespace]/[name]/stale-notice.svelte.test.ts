@@ -99,6 +99,6 @@ for (const withCands of [true, false]) {
 		await waitFor(() => expect(container.querySelector("h1")?.textContent ?? "").toContain(p.name), { timeout: 8000 });
 		await new Promise((r) => setTimeout(r, 1500));
 		const text = container.textContent ?? "";
-		expect(text).toMatch(/did not answer|unreachable/);
+		expect(text).toMatch(/Can't reach/);
 	});
 }
