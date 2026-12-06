@@ -188,8 +188,8 @@
 		<FleetGate bare subject="this namespace">
 			{#snippet children(ready)}
 				{@const reasons = ready ? reasonsOf(rolloutsPage(scenarioOf(page.url))) : new Map()}
-				<!-- The shell crumb already says "Rollouts / <namespace>", so no eyebrow. -->
-				<PageHeader title={namespace} srOnlyTitle class="mb-5" metaSeparated>
+				<!-- The namespace's own name is the page title (Luka 2026-12-06); the crumb names it too, a detail page keeps its title. -->
+				<PageHeader title={namespace} class="mb-5" metaSeparated>
 					{#snippet meta()}
 						<span>{apps.length} rollout{apps.length === 1 ? '' : 's'}</span>
 						{#if lastDeploy}<span>last deploy {formatTimeAgo(lastDeploy, $now)}</span>{/if}

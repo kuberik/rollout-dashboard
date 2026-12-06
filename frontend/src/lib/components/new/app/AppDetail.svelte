@@ -47,7 +47,7 @@
 	import { heldHereOfDetail } from '$lib/view-models/held-here';
 	import { publishGatePretty } from '$lib/view-models/gate-pretty.svelte';
 	import { prettyMapOf } from '$lib/view-models/gate-pretty';
-	import AppGlyph from '$lib/components/AppGlyph.svelte';
+	import AppIdentity from '$lib/components/new/identity/AppIdentity.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import Card from '$lib/components/Card.svelte';
@@ -488,9 +488,8 @@
 				     glyph + name + star never part; at phone width the pill wraps UNDER them rather than splitting the star off -->
 				<span class={pillByName ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' : 'contents'} data-app-name-group>
 					<span class={pillByName ? 'flex min-w-0 items-center gap-x-3' : 'contents'} data-app-name-pair>
-						<AppGlyph name={item.app} size={24} />
-						<!-- ?opt=film (FILM-BAR §1, Luka 2026-12-04 "no repeated title"): the breadcrumb already names the app, so the name is sr-only and the glyph stands in -->
-						<h1 class="t-title min-w-0 break-words text-fg" class:sr-only={film}>{item.app}</h1>
+						<!-- a detail page's own name is its visible title (Luka 2026-12-06 "no title on this app?"): AppIdentity heading = glyph 24 + the name in the t-title role, in every mode -->
+						<AppIdentity name={item.app} size={24} showRepo="never" heading />
 						<StarToggle app={item.app} class="shrink-0 max-sm:!h-11 max-sm:!w-11 max-sm:-mx-2 max-sm:-my-3.5" />
 					</span>
 					{#if pillByName && pill}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}

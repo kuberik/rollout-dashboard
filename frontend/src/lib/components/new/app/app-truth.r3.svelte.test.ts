@@ -80,9 +80,10 @@ describe('app page truth (r3)', { timeout: 60_000 }, () => {
 		await waitFor(() => expect(m.container.querySelector('[data-app-detail] [data-statement-banner], [data-app-detail] [role="alert"]')).not.toBeNull(), { timeout: 20000 });
 		const root = m.container.querySelector('[data-app-detail]')!;
 		expect(root.textContent).toContain("All environments");
-		/* Recent activity is back too; the app name is not printed twice (the breadcrumb names it): the h1 is sr-only (FILM-BAR §1) */
+		/* Recent activity is back too; the app's own name is its visible title (Luka 2026-12-06: a detail page keeps its h1, the breadcrumb does not replace it) */
 		expect(root.textContent).toContain('Recent activity');
-		expect(root.querySelector('h1')!.classList.contains('sr-only')).toBe(true);
+		expect(root.querySelector('h1')!.classList.contains('sr-only')).toBe(false);
+		expect(root.querySelector('h1')!.classList.contains('t-title')).toBe(true);
 		const banner = root.querySelector('[data-statement-banner], [role="alert"]')!;
 		expect(banner.querySelector('[data-statement-check]')?.textContent ?? '').not.toContain('shipping-api-high-error-rate');
 		/* r5 (Luka 2026-12-04): the banner says Failing like the rest of the page */

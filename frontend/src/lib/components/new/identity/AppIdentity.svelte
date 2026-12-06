@@ -19,6 +19,7 @@
 		showRepo = 'differs',
 		size = 20,
 		tone = 'fg',
+		heading = false,
 		class: className = ''
 	}: {
 		name: string;
@@ -30,6 +31,8 @@
 		size?: 16 | 20 | 24 | 32;
 		/** 'fg' as a row lead; 'muted' inside a meta line */
 		tone?: 'fg' | 'muted';
+		/** a detail page's own title (Luka 2026-12-06): the name is the page's h1 in the page-title role (t-title, 24/600), glyph beside it */
+		heading?: boolean;
 		class?: string;
 	} = $props();
 	/* 'always' (the change page) prints owner/repo, so it is never the app's own name twice; 'differs' prints the repo's name */
@@ -39,8 +42,8 @@
 
 <span class="aid {className}" class:aid-muted={tone === 'muted'} data-app-identity={name}>
 	<AppGlyph {name} {size} />
-	{#if href}<a {href} class="aid-name aid-link">{name}</a>{:else}<span class="aid-name">{name}</span>{/if}
-	{#if repoShown}<span class="aid-repo" data-app-repo>{repoText}</span>{/if}
+	{#if heading}<h1 class="t-title min-w-0 break-words text-fg" data-app-title>{name}</h1>{:else if href}<a {href} class="aid-name aid-link">{name}</a>{:else}<span class="aid-name">{name}</span>{/if}
+	{#if repoShown && !heading}<span class="aid-repo" data-app-repo>{repoText}</span>{/if}
 </span>
 
 <style>

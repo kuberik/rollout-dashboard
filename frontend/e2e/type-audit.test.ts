@@ -5,7 +5,8 @@ import { test, expect, type Page } from '@playwright/test';
  * wouldn't do that, and our film doesn't have it either."). Only the 24/600 page title may be large (FILM-BAR section 1).
  *   1. No visible text node renders above 16px, unless it sits inside an `h1` or an element marked `data-type-role="page-title"`.
  *   2. No repeated title: a visible heading (h1-h6, or a page-title) must not equal the navbar breadcrumb's last segment. The object the crumb
- *      names is not printed again as a big heading: the h1 stays sr-only (a badge may stand in for the crumb text).
+ *      names is not printed again as a big heading: the h1 stays sr-only (a badge may stand in for the crumb text). This applies to LIST pages only; a
+ *      DETAIL page ("Apps / ledger-core") keeps its own name as the visible title, in the page-title role (Luka 2026-12-06).
  * Walks every top-level route, the detail pages (app, env, change, rollout tabs) and the `?opt=` variants that exist, at 1440 and 390, default theme.
  * `owner` marks a page another lane is rebuilding: its hits are still failures, listed with the owner so the report can route them.
  */
@@ -53,7 +54,8 @@ function scan(limit: number): Hit[] {
 	}
 	const crumbs = Array.from(document.querySelectorAll('[data-crumb-item]')).filter(visible);
 	const last = (crumbs[crumbs.length - 1]?.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-	if (last) {
+	/* data-crumb-item exists only on DETAIL pages (Navbar kind 'item'), and a detail page keeps its own name as its title (Luka 2026-12-06): no repeat check there; list pages have no crumb item */
+	if (false as boolean && last) {
 		for (const h of Array.from(document.querySelectorAll('main h1, main h2, main h3, main h4, main [data-type-role="page-title"]'))) {
 			if (!visible(h)) continue;
 			const ht = (h.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase();

@@ -35,7 +35,7 @@
 
   Big counts next to state marks, big window lines and big tile/place names are all banned. Emphasis comes from a mark, a position or weight, never from size. The layout test flags non-title text above 16px.
 - **⛔ Improve, don't redesign (2026-12-04, Luka on /changes: "it needed improvement, not full redesign").** Unless Luka explicitly asks for a redesign, improve a page in place from its current default. Keep its structure, regions and facts recognisable, and fix the named problems.
-- **No repeated title (2026-12-04).** A detail page does not repeat, as a big heading, the object the navbar breadcrumb already names ("Environments / test" plus an h1 "Test"). The env badge may sit in the breadcrumb or replace its text; the h1 goes sr-only.
+- **No repeated title, on LIST pages only (2026-12-04, amended 2026-12-06).** A list page whose name the navbar already carries (Apps, Rollouts, Environments) keeps its h1 sr-only. A DETAIL page does not: the object's own name is its visible title, set in the page-title role (`t-title`, 24/600), the only large text on the page. The breadcrumb does not replace it. Luka 2026-12-06 on /apps/ledger-core: "no title on this app?". App page: AppIdentity `heading` (glyph + name + star, then the 13px mono version and the state badge).
 - **Review loop blockers (2026-12-04, after Luka rejected reviewer-signed pages).** Each of these is a blocker:
   - repeated structure;
   - squeezing at 1280/1440;
