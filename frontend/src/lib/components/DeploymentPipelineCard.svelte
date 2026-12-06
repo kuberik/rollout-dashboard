@@ -1,7 +1,6 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-	import StatusMark from '$lib/components/StatusMark.svelte';
 	import PipeMark from './PipeMark.svelte';
 	import { watched, liveOpen } from '$lib/watched.svelte';
 	import { untrack } from 'svelte';
@@ -22,7 +21,7 @@
 		ExclamationCircleSolid,
 		ClockSolid,
 		ClockArrowOutline,
-		CodePullRequestSolid,
+		ClockOutline,
 		PlaySolid,
 		QuestionCircleOutline,
 		UserSolid,
@@ -1044,24 +1043,8 @@
 		class="flex min-h-[47px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3"
 	>
 		<div class="flex items-center gap-2">
-			{#if summary.failed > 0 && headerRecovered}
-				<!-- the place's failure is over (a health check failed and every one is OK again): the recovered ring, as the page's other marks draw it. Header only: the step marks below keep the step history. -->
-				<span class="inline-grid shrink-0" data-header-mark="recovered"><StatusMark state="failed" recovered /></span>
-			{:else if summary.failed > 0}
-				<span class="inline-grid shrink-0" data-header-mark="failed"><PipeMark state="failed" /></span>
-			{:else if summary.running > 0}
-				<!-- The in-flight tone follows WHAT is in flight: deploying is
-				     blue (active), checking/baking is yellow (progress). -->
-				<span class="inline-grid shrink-0" data-header-mark={inflightIsDeploy ? 'deploying' : 'checking'}><PipeMark state={inflightIsDeploy ? 'deploying' : 'checking'} /></span>
-			{:else if summary.checking > 0}
-				<!-- ITEM 9: the active steps are all `paused` (checking) — same
-				     yellow spin as `pillClasses`' own `paused` chip, never blue. -->
-				<span class="inline-grid shrink-0" data-header-mark="checking"><PipeMark state={bakeHeld ? 'held' : 'checking'} /></span>
-			{:else if summary.done === summary.total}
-				<span class="inline-grid shrink-0" data-header-mark="done"><PipeMark state="done" /></span>
-			{:else}
-				<CodePullRequestSolid class="h-4 w-4 text-fg-subtle" />
-			{/if}
+			<!-- Card's own header icon: 16px outline object icon, text-fg-subtle, gap-2. State lives in the rollup + step marks. -->
+			<ClockOutline class="h-4 w-4 shrink-0 text-fg-subtle" />
 			<h2 class="t-card-title text-fg">Deployment pipeline</h2>
 		</div>
 		<div class="flex items-center gap-3">
@@ -1105,7 +1088,7 @@
 			     word "checking" is the step's own, not repeated here, so the
 			     header holds 47px at 360); all
 			     done = success. -->
-			<span class="t-ui-sm whitespace-nowrap tabular-nums text-fg-subtle" data-pipeline-rollup>{summary.done}/{summary.total} steps</span>
+			<span class="t-ui-sm whitespace-nowrap tabular-nums text-fg-subtle" data-pipeline-rollup>{#if summary.failed > 0}{headerRecovered ? 'Recovered' : 'Failed'} · {/if}{summary.done}/{summary.total} steps</span>
 		</div>
 	</div>
 	</div>

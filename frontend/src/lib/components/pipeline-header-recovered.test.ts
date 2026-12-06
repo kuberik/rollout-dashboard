@@ -1,18 +1,18 @@
-/** The Deployment pipeline card's header dot follows the place: a failure whose checks are all OK again draws the recovered ring; the step marks keep the step history. */
+/** The Deployment pipeline card header carries the Card's outline ClockOutline icon, never a state disc; failed / recovered is told in the rollup, in neutral ink. */
 import { it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const s = readFileSync(resolve(__dirname, 'DeploymentPipelineCard.svelte'), 'utf8');
-const header = s.slice(s.indexOf('{#if summary.failed > 0 && headerRecovered}'), s.indexOf('<h2 class="t-card-title text-fg">Deployment pipeline</h2>'));
+const header = s.slice(s.indexOf('<ClockOutline class="h-4 w-4'), s.indexOf('<h2 class="t-card-title text-fg">Deployment pipeline</h2>'));
+const rollup = s.slice(s.lastIndexOf('<span', s.indexOf('data-pipeline-rollup')), s.indexOf('steps</span>', s.indexOf('data-pipeline-rollup')));
 
-it('the header dot draws the recovered ring when the head failure recovered, the solid failed mark otherwise', () => {
+it('the header icon is the outline ClockOutline, no state mark', () => {
 	expect(s).toMatch(/headerRecovered = \$derived\(bakeIsFailed && healthChecks\.length > 0 && allHCHealthy && !hcUnknown\)/);
-	expect(header).toMatch(/<StatusMark state="failed" recovered \/>/);
-	/* exp/overview-film: the failed header mark is the film's small filled mark (PipeMark failed), no longer the 16px solid icon */
-	expect(header).toMatch(/data-header-mark="failed"><PipeMark state="failed" \/>/);
-	expect(header.indexOf('headerRecovered')).toBeLessThan(header.indexOf('data-header-mark="failed"'));
+	expect(header).toMatch(/^<ClockOutline class="h-4 w-4 shrink-0 text-fg-subtle" \/>/);
+	expect(s).not.toMatch(/data-header-mark/);
 });
-it('only the header follows: the step marks still draw the step failure', () => {
-	expect(s.match(/headerRecovered/g)?.length).toBe(2);
+it('the rollup still tells failed vs recovered, in neutral ink', () => {
+	expect(rollup).toMatch(/headerRecovered \? 'Recovered' : 'Failed'/);
+	expect(rollup).toMatch(/text-fg-subtle/);
 });
