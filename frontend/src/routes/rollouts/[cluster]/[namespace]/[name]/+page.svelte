@@ -99,7 +99,7 @@
 	import StuckBadge from '$lib/components/StuckBadge.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import StarToggle from '$lib/components/StarToggle.svelte';
-	import PromotionLane from '$lib/components/PromotionLane.svelte';
+	import RolloutEnvLane from '$lib/components/RolloutEnvLane.svelte';
 	import { buildLanes } from '$lib/view-models/promotion-lanes';
 	import { buildRolloutCards } from '$lib/rollout-cards';
 	import { appEnvState } from '$lib/view-models/home-model';
@@ -205,7 +205,7 @@
 	import { rolloutPath, rolloutMatchesEnvironment, SOURCE_CLUSTER_ANNOTATION } from '$lib/source-dashboard';
 	import { DEPLOY_PARAM, deployKey } from '$lib/history-deeplink';
 	import { formatTimeUntil } from '$lib/api/schedules';
-	import { createQuery, createQueries, useQueryClient } from '@tanstack/svelte-query';
+	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import {
 		rolloutQueryOptions,
 		rolloutsListQueryOptions,
@@ -499,17 +499,6 @@
 		const krs = (data.kruiseRollouts?.items ?? []) as KruiseRollout[];
 		return lane && krs.length ? pauseLane(lane, (n) => !!n.card.rollout && stepPausedOf(n.card.rollout, kruiseRolloutsForRollout(n.card.rollout, ks, krs))) : lane;
 	});
-	/* the viewer's ring on the strip is only drawn where the viewer may approve: the per-rollout permission the Approve button uses (`permissions.approve === false` = no ring); unknown while loading keeps the ring (the fleet predicate already says an approval waits) */
-	const laneNodes = $derived(appLane ? [...appLane.stages, ...appLane.prod] : []);
-	const laneNodePerms = createQueries(() => ({
-		queries: laneNodes.map((n) => rolloutPermissionsQueryOptions({ namespace: n.card.ns, name: n.card.name, cluster: n.card.sourceCluster || cluster })),
-		// See ChangeVersionModal `pickerTitleQueries`: svelte-query 6.0.12 throws when a top-level result array shrinks by 2+ (the lane empties while the next rollout loads).
-		combine: (results) => ({ items: results.map((r) => ({ data: r.data })) })
-	}));
-	const laneCannotApprove = (n: { card: { ns: string; name: string } }): boolean => {
-		const i = laneNodes.findIndex((x) => x.card.ns === n.card.ns && x.card.name === n.card.name && x.env === (n as { env?: string }).env);
-		return i >= 0 && laneNodePerms.items[i]?.data?.permissions?.approve === false;
-	};
 	/**
 	 * ⭐ THE "NOT REACHED YET" FACT FOR THIS BANNER. (shared/held-predicate,
 	 * 2026-10-11) `heldVerdict`/`waitsFor` — see `view-models/held.ts`'s own
@@ -3279,32 +3268,7 @@
 							     drops to its own line: sharing 390px with the link left the
 							     lane's (scrollbar-less) strip clipping "staging 1 beh…" with
 							     nothing to say it scrolls. -->
-							<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pb-1 sm:gap-x-4 sm:gap-y-2" data-ph-lane-row>
-								<div class="min-w-0 basis-full sm:flex-1 sm:basis-0">
-									<!-- the viewer's ring on a place whose approval they can give: the ONE predicate (data.ts canApproveAt), the fleet source installed by the bare gate -->
-									<FleetGate bare>
-										{#snippet children(ready)}
-											<PromotionLane
-												lane={appLane}
-												hrefFor={(n) =>
-													rolloutPath(n.card.sourceCluster || cluster, n.card.ns, n.card.name)}
-												youCan={(n) => ready && !laneCannotApprove(n) && canApproveAt(rolloutPath(n.card.sourceCluster || cluster, n.card.ns, n.card.name))}
-												current={{ ns: namespace, name }}
-												youAreHere
-												quietNoReleases
-												sites
-												reserve
-												film
-												recovered={(n) => failureRecovered(rolloutPath(n.card.sourceCluster || cluster, n.card.ns, n.card.name))} failedSince={(n) => failureSinceAt(rolloutPath(n.card.sourceCluster || cluster, n.card.ns, n.card.name))}
-												rolledBack={(n) => rolledBackAt(rolloutPath(n.card.sourceCluster || cluster, n.card.ns, n.card.name))}
-											/>
-										{/snippet}
-									</FleetGate>
-								</div>
-								<a href={href(`/apps/${rollout.metadata?.name}`)} class="nav-link t-ui-sm !py-0 max-sm:-my-2 max-sm:min-h-11 max-sm:items-center"
-									>All environments<ChevronRightOutline class="h-3 w-3" /></a
-								>
-							</div>
+							<RolloutEnvLane {cluster} {namespace} {name} lane={appLane} />
 						{/if}
 					{/snippet}
 					{#snippet summary()}

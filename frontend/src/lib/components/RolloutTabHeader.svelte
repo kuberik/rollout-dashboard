@@ -38,6 +38,7 @@
 	import { href } from '$lib/paths';
 	import { UndoOutline, RefreshOutline } from 'flowbite-svelte-icons';
 	import RolloutHeaderFlows from './RolloutHeaderFlows.svelte';
+	import RolloutEnvLane from './RolloutEnvLane.svelte';
 	import { failureRecovered, stepPausedAt } from '$lib/components/new/data';
 	import { rolloutPath } from '$lib/source-dashboard';
 	import { changePathForRollout } from '$lib/version-utils';
@@ -57,6 +58,7 @@
 		failingNow = false,
 		recovered: recoveredIn,
 		below,
+		envLane = true,
 		metaSeparated = true,
 		subtitleOnPhone = true,
 		class: className = 'mb-6'
@@ -107,6 +109,8 @@
 		/** the head failure's checks are all OK again (the page's own `headRecovered`); absent: read from the fleet source */
 		recovered?: boolean;
 		below?: Snippet;
+		/** the dev | staging | prod pill row under the title, on every rollout tab (RolloutEnvLane; the Overview draws the same component) */
+		envLane?: boolean;
 		metaSeparated?: boolean;
 		/** false: the description is dropped below sm, so the tab's own (adverse) fact is never the one the one-line meta row cuts. QA #19-adjacent (Gates tab, 390). */
 		subtitleOnPhone?: boolean;
@@ -159,6 +163,8 @@
 	const pressRollback = () => {
 		if (managesPin) rollbackRequest++;
 	};
+	/** the pill row needs a loaded rollout (a 404 or a loading page draws none) */
+	const showLane = $derived(envLane && !!rollout && !!page.params.cluster);
 	const subtitle = $derived(
 		rollout?.status?.title && rollout.status.title !== name ? rollout.status.title : null
 	);
@@ -283,6 +289,9 @@
 	{/if}
 {/snippet}
 {#snippet belowAll()}
+	{#if showLane}
+		<RolloutEnvLane cluster={page.params.cluster ?? ''} namespace={page.params.namespace ?? ''} name={page.params.name ?? name} />
+	{/if}
 	{@render phoneActions()}
 	<!-- A Roll back is disabled when another manager owns the wanted version. The reason is TEXT at every width, once, under the actions (the Overview's own words): a title is hover-only and a disabled button is out of the keyboard's reach. -->
 	{#if ownedReasonShown}
@@ -309,7 +318,7 @@
 	actions={actions || (inlineRollback && isFailed && rollbackNow) || (quietRollback && rollbackNow)
 		? actionsRow
 		: undefined}
-	below={below || (inlineRollback && isFailed && rollbackNow) || ownedReasonShown ? belowAll : undefined}
+	below={below || showLane || (inlineRollback && isFailed && rollbackNow) || ownedReasonShown ? belowAll : undefined}
 	titleAfter={starThenTitleAfter}
 	identity={chip || identityExtra ? identity : undefined}
 	meta={subtitle || metaRender || chip

@@ -69,7 +69,7 @@
 	import CauseText from './CauseText.svelte';
 	import type { Cause } from '$lib/view-models/gate-label';
 	import ApproveButton from '$lib/components/new/ApproveButton.svelte';
-	import { ForwardStepOutline } from 'flowbite-svelte-icons';
+	import { ForwardStepOutline, ChevronDownOutline } from 'flowbite-svelte-icons';
 	import type { SkipTarget } from '$lib/view-models/skip-rule';
 
 	/** What a tile says about skipping its rule once (see the `skipState` prop). */
@@ -300,10 +300,15 @@
 	const downstream = $derived(downOrder.apply(focus?.id ?? '', hood.downstream, (l) => l.key));
 	const envLabel = (env: string) => shortEnvLabel(themeOf(env)) || env;
 
-	function shortList(builds: string[]): string {
-		if (builds.length <= 2) return builds.join(', ');
-		return `${builds.slice(0, 2).join(', ')} +${builds.length - 2}`;
+	/** the first two builds, then how many more are held (never a "+N" fold) */
+	function shortList(builds: string[]): { ids: string[]; more: number } {
+		return { ids: builds.slice(0, 2), more: Math.max(0, builds.length - 2) };
 	}
+
+	/** GATES, ONE COMPACT ROW EACH (Luka 2026-12-06, the film's row height): the sentence a tile used to print under its name sits behind its
+	 *  state word ("Held ⌄"), opened per tile. Keyed by the tile's own key. */
+	let detailOpen = $state<Record<string, boolean>>({});
+	const toggleDetail = (key: string) => (detailOpen = { ...detailOpen, [key]: !detailOpen[key] });
 
 	/**
 	 * ⭐ THE STATUS LINE'S OWN 16px GLYPH (squad-rollout Lane G round 4, item
@@ -568,6 +573,16 @@
 	</button>
 {/snippet}
 
+<!-- The state word is the row's Details trigger: "Held ⌄" opens the tile's sentence under the row. Neutral ink; the hue stays on the mark. -->
+{#snippet gateWord(key: string, word: string, has: boolean)}
+	{#if has}
+		<button type="button" class="t-meta hit-32 inline-flex shrink-0 items-center gap-0.5 text-fg-muted hover:text-fg max-sm:min-h-11" aria-expanded={!!detailOpen[key]} aria-label="{word}, details" data-gate-word onclick={() => toggleDetail(key)}
+			>{word}<ChevronDownOutline class="h-3 w-3 transition-transform {detailOpen[key] ? 'rotate-180' : ''}" aria-hidden="true" /></button>
+	{:else}
+		<span class="t-meta shrink-0 text-fg-muted" data-gate-word>{word}</span>
+	{/if}
+{/snippet}
+
 {#snippet linkBox(l: NeighbourLink)}
 	{@const theme = themeOf(l.node.env)}
 	{@const href = l.node.unresolved ? null : hrefOf(l.node)}
@@ -585,7 +600,7 @@
 		: null}
 	{@const offer = sk?.kind === 'offer' && onSkipRule ? sk.target : null}
 	<!-- A button cannot nest in an <a>: a tile that carries Skip once is a div, its identity is the `.tap-link` whose overlay still makes the whole tile navigate. -->
-	{@const stretch = !!offer && !!href}
+	{@const stretch = (!!offer || ((held || waiting) && !!line) || sk?.kind === 'pending') && !!href}
 	<svelte:element
 		this={href && !stretch ? 'a' : 'div'}
 		href={stretch ? undefined : href}
@@ -599,13 +614,13 @@
 		class="hood-tile gh-tile flex min-w-0 flex-col gap-1 rounded-md border px-3.5 py-[9px] sm:py-3.5 transition-[border-color]
 			focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]
 			{held
-			? 'border-held-line bg-surface'
+			? 'border-line bg-surface'
 			: l.node.unresolved
 				? 'border-dashed border-line-strong bg-subtle'
 				: 'border-line bg-surface'}
 			{href ? 'hover:border-line-strong' : ''} {stretch ? 'tap-zone' : ''}"
 	>
-		<span class="gh-row flex min-w-0 items-center gap-2.5" data-hood-port>
+		<span class="gh-row flex min-w-0 items-center gap-2.5 max-sm:flex-wrap max-sm:gap-y-0" data-hood-port>
 			{@render glyph(type)}
 			<!-- identity in the type's own shape: a promotion IS an environment (the env chip alone: the app is the focus's own name and the
 			     build that env runs is one click away); a dependency is the other app and the version it runs (its environment in the tooltip:
@@ -626,15 +641,19 @@
 			{:else if l.node.unresolved}
 				<span class="t-meta shrink-0 text-fg-subtle" data-gate-version>not visible</span>
 			{/if}
+			{#if offer}<span class="contents max-sm:order-last max-sm:flex max-sm:basis-full max-sm:items-center max-sm:gap-2.5 max-sm:pl-[26px] max-sm:empty:hidden" data-gate-actions>{@render skipButton(offer)}</span>{/if}
+			{#if sk?.kind === 'pending'}
+				{@render gateWord(l.key, 'Skipped', true)}
+			{:else if held || waiting}
+				{@render gateWord(l.key, held ? 'Held' : 'Waiting', !!line)}
+			{/if}
 			{@render mark(waiting ? 'behind' : l.side === 'downstream' ? 'newest' : l.chainPredecessor ? (chainMark(l) === 'held' ? 'behind' : chainMark(l)) : markState(l.state))}
 		</span>
+		<!-- the sentence stays in the page, hidden until the state word opens it -->
 		{#if sk?.kind === 'pending'}
-			<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release>{@render skipPending(sk)}</p>
+			<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release hidden={!detailOpen[l.key]}>{@render skipPending(sk)}</p>
 		{:else if line}
-			<p class="gh-line t-meta min-w-0 break-words {quiet ? 'text-fg-muted' : 'text-fg'}" data-gate-release><CauseText parts={line} /></p>
-		{/if}
-		{#if offer}
-			<div class="gh-line mt-1 self-start">{@render skipButton(offer)}</div>
+			<p class="gh-line t-meta min-w-0 break-words {quiet ? 'text-fg-muted' : 'text-fg'}" data-gate-release hidden={!detailOpen[l.key]}><CauseText parts={line} /></p>
 		{/if}
 	</svelte:element>
 {/snippet}
@@ -647,11 +666,13 @@
 	{@const askRaw = held && isApproval ? approveAsk : null}
 	{@const loading = askRaw === ASK_LOADING}
 	{@const ask = askRaw && askRaw !== ASK_LOADING ? askRaw : null}
-	{@const docsHref = held && isApproval && !ask && !loading ? 'https://kuberik.com/docs/gates/approvals/' : null}
+	{@const docsHref = held && isApproval && !ask && !loading && !onSkipRule ? 'https://kuberik.com/docs/gates/approvals/' : null}
 	{@const fact = isApproval && !held ? approvedFacts.find((f) => f.who) ?? approvedFacts[0] : undefined}
 	<!-- Skip once: schedule / freeze / approval / hand-written gate tiles only (never the pin, never health: not a rule). -->
 	{@const sk = held && b.gates.length > 0 && b.kind !== 'pin' && b.kind !== 'health' ? (skipState?.(b.gates, b.title) ?? null) : null}
 	{@const offer = sk?.kind === 'offer' && onSkipRule ? sk.target : null}
+	<!-- the sentence behind the state word (Details) -->
+	{@const detail = !held ? null : isApproval ? (!ask && !loading ? 'Needs approval' : null) : type === 'window' || type === 'freeze' ? windowLine(b) : boxReleaseLine(b)}
 	<svelte:element
 		this={docsHref ? 'a' : 'div'}
 		href={docsHref}
@@ -664,14 +685,15 @@
 		data-gate-type={type}
 		title={docsHref ? 'How to approve a held build' : type === 'window' || type === 'freeze' ? [windowLine(b), windowRulesTitle(b)].filter(Boolean).join(' · ') : boxTitle(b)}
 		class="hood-tile gh-tile flex min-w-0 flex-col gap-1 rounded-md border px-3.5 py-[9px] sm:py-3.5 transition-[border-color]
-			{held ? 'border-held-line bg-surface' : 'border-line bg-surface'}
+			border-line bg-surface
 			{docsHref ? 'hover:border-line-strong' : ''}"
 	>
-		<span class="gh-row flex min-w-0 items-center gap-2.5" data-hood-port data-approval-row={isApproval ? '' : undefined}>
+		<span class="gh-row flex min-w-0 items-center gap-2.5 max-sm:flex-wrap max-sm:gap-y-0" data-hood-port data-approval-row={isApproval ? '' : undefined}>
 			{@render glyph(type)}
 			<span class="gh-name t-card-title flex-1 text-fg"
 				>{#if b.label}<GateLabel label={b.label} glyph={false} href={docsHref ? null : sourceGatesHref(b.label)} />{:else}{b.title}{/if}</span
 			>
+			<span class="contents max-sm:order-last max-sm:flex max-sm:basis-full max-sm:items-center max-sm:gap-2.5 max-sm:pl-[26px] max-sm:empty:hidden" data-gate-actions>
 			{#if isApproval}
 				<!-- ⭐ ONE ROW, ONE SLOT, ALWAYS (film Gates chapter 2026-11-29; coordinator, binding: one height pending and approved). Approve,
 				     the reserved box while the fleet answers, the empty approver ring ("You can't approve") and the approver's avatar replace
@@ -688,31 +710,27 @@
 					>
 				{/if}
 			{/if}
+			<!-- THE ONE ACTION, INLINE: Approve where the viewer can approve (above), Skip once otherwise; Clear pin on the pin tile. -->
+			{#if held && b.kind === 'pin' && onClearPin}
+				<button type="button" class="btn btn-xs btn-secondary shrink-0" disabled={clearPinDisabled} title={clearPinDisabled ? WANTED_VERSION_OWNED_CLEAR_REASON : undefined} aria-describedby={clearPinDisabled ? 'nb-owned-clear-reason' : undefined} onclick={onClearPin}>{CLEAR_PIN_LABEL}</button>
+				{#if clearPinDisabled}<span id="nb-owned-clear-reason" class="sr-only">{WANTED_VERSION_OWNED_CLEAR_REASON}</span>{/if}
+			{:else if offer && !(isApproval && ask)}
+				{@render skipButton(offer)}
+			{/if}
+			</span>
+			{#if held}
+				{@render gateWord(b.key, sk?.kind === 'pending' ? 'Skipped' : 'Held', !docsHref && (!!detail || sk?.kind === 'pending' || (!!offer && isApproval && !!ask)))}
+			{/if}
 			{@render mark(markState(b.state))}
 		</span>
-		{#if isApproval}
-			<!-- The approval's line only when something is left to say: a pending skip, or a hold this viewer cannot release (the Approve
-			     button is its own call to act, the avatar its own "approved by"). -->
+		{#if held}
 			{#if sk?.kind === 'pending'}
-				<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release>{@render skipPending(sk)}</p>
-			{:else if held && !ask && !loading}
-				<p class="gh-line t-meta min-w-0 break-words text-fg" data-gate-release>Needs approval</p>
+				<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release hidden={!detailOpen[b.key]}>{@render skipPending(sk)}</p>
+			{:else if detail}
+				<p class="gh-line t-meta min-w-0 break-words text-fg" data-gate-release hidden={!detailOpen[b.key]}>{detail}</p>
 			{/if}
-			{#if offer}
-				<div class="gh-line mt-1 self-start">{@render skipButton(offer, held && ask ? 'ghost' : 'secondary')}</div>
-			{/if}
-		{:else if held}
-			{#if sk?.kind === 'pending'}
-				<p class="gh-line t-meta min-w-0 text-fg-muted" data-gate-release>{@render skipPending(sk)}</p>
-			{:else}
-				<p class="gh-line t-meta min-w-0 break-words text-fg" data-gate-release>{type === 'window' || type === 'freeze' ? windowLine(b) : boxReleaseLine(b)}</p>
-			{/if}
-			{#if b.kind === 'pin' && onClearPin}
-				<button type="button" class="gh-line btn btn-xs btn-secondary mt-1 self-start" disabled={clearPinDisabled} title={clearPinDisabled ? WANTED_VERSION_OWNED_CLEAR_REASON : undefined} aria-describedby={clearPinDisabled ? 'nb-owned-clear-reason' : undefined} onclick={onClearPin}>{CLEAR_PIN_LABEL}</button>
-				{#if clearPinDisabled}<span id="nb-owned-clear-reason" class="sr-only">{WANTED_VERSION_OWNED_CLEAR_REASON}</span>{/if}
-			{/if}
-			{#if offer}
-				<div class="gh-line mt-1 self-start">{@render skipButton(offer)}</div>
+			{#if offer && isApproval && ask}
+				<div class="gh-line mt-1 self-start" hidden={!detailOpen[b.key]}>{@render skipButton(offer, 'ghost')}</div>
 			{/if}
 		{/if}
 	</svelte:element>
@@ -841,7 +859,7 @@
 					data-hood-focus
 					use:holdHeight={focus?.id}
 					class="flex min-h-0 gap-2.5 rounded-[10px] border bg-surface p-4 sm:py-[18px]
-						{focusHeldBuilds.length > 0 ? 'border-held-line' : 'border-line'}"
+						border-line"
 				>
 					<span class="inline-flex h-6 w-4 shrink-0 items-center justify-center">
 						<StatusMark state={focusRecovered ? 'failed' : focusHeldBuilds.length > 0 ? 'held' : 'newest'} recovered={focusRecovered} />
@@ -860,7 +878,7 @@
 						<!-- ⭐ ONE HELD LINE (Gatehouse, 2026-11-12): the builds held here, named once on the canvas. Calm says nothing. -->
 						{#if focusHeldBuilds.length > 0}
 							<p class="t-meta mt-1 min-w-0 break-words text-fg" data-focus-held title={focusHeldBuilds.join(', ')}>
-								{#each shortList(focusHeldBuilds).split(', ') as id, i (i)}{#if i > 0},{' '}{/if}<span class="t-code-sm whitespace-nowrap">{id}</span>{/each} <span class="whitespace-nowrap">held here</span>
+								{#each shortList(focusHeldBuilds).ids as id, i (i)}{#if i > 0},{' '}{/if}<span class="t-code-sm whitespace-nowrap">{id}</span>{/each}{#if shortList(focusHeldBuilds).more > 0}, {shortList(focusHeldBuilds).more} more{/if} <span class="whitespace-nowrap">held here</span>
 							</p>
 						{:else if focusWaitsFor}
 							<p class="t-meta mt-1 text-fg-subtle">{focusWaitsFor}</p>

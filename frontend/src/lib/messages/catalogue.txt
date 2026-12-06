@@ -1748,12 +1748,15 @@ lib/components/RetryTestsModal.svelte	text	Re-run tests. Pipeline stays paused u
 lib/components/RetryTestsModal.svelte	text	Retry tests
 lib/components/RetryTestsModal.svelte	text	Skip tests
 lib/components/RetryTestsModal.svelte	code	Unknown test
+lib/components/RolloutEnvLane.svelte	text	All environments
 lib/components/RolloutHeaderFlows.svelte	code	… · Check restarted
 lib/components/RolloutHeaderFlows.svelte	code	Failed to retry
 lib/components/RolloutHeaderFlows.svelte	code	Retry started
 lib/components/RolloutHeaderFlows.svelte	text	View logs
+lib/components/RolloutNeighbourhood.svelte	text	… … , … more …
 lib/components/RolloutNeighbourhood.svelte	text	… never deployed …
 lib/components/RolloutNeighbourhood.svelte	text	… runs
+lib/components/RolloutNeighbourhood.svelte	aria-label	…, details
 lib/components/RolloutNeighbourhood.svelte	text	· waits for …
 lib/components/RolloutNeighbourhood.svelte	code	(… to …)
 lib/components/RolloutNeighbourhood.svelte	code	After … deploys …
@@ -1772,7 +1775,6 @@ lib/components/RolloutNeighbourhood.svelte	text	held here
 lib/components/RolloutNeighbourhood.svelte	code	Holding …
 lib/components/RolloutNeighbourhood.svelte	code	Needs …
 lib/components/RolloutNeighbourhood.svelte	code	Needs a newer version
-lib/components/RolloutNeighbourhood.svelte	text	Needs approval
 lib/components/RolloutNeighbourhood.svelte	code	Not in effect
 lib/components/RolloutNeighbourhood.svelte	code	Not passing
 lib/components/RolloutNeighbourhood.svelte	text	not visible
@@ -2821,7 +2823,6 @@ routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	a deploy window
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	A deploy you start by hand still applies immediately.
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	a new version
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	a rule we cannot attribute
-routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	All environments
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	an approval
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	another deploy
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	another service

@@ -261,7 +261,8 @@ describe('RolloutNeighbourhood: gate boxes and links share one ordered upstream 
 			props: { hood, hrefOf: () => '/rollouts/c/ns/payments-svc' }
 		});
 		const el = container.querySelector('[data-hood-link="upstream"]');
-		expect(el?.tagName).toBe('A');
+		// the held tile carries the Details word (a button), so it is a div whose identity is the stretched link
+		expect(el?.querySelector('a.tap-link')).not.toBeNull();
 		// Gatehouse: the tile is the link (no drawn "Open X" button); one release line names the version the provider must reach.
 		expect(el?.querySelector('[data-gate-release]')?.textContent).toBe('Needs ~2.9.0');
 		expect(el?.textContent).toContain('payments-svc');
@@ -300,7 +301,8 @@ describe('RolloutNeighbourhood: gate boxes and links share one ordered upstream 
 		const el = container.querySelector('[data-hood-link="upstream"]');
 		expect(el?.querySelector('[data-gate-release]')?.textContent).toMatch(/^After \S+ deploys 4\.45\.0-45$/);
 		expect(el?.querySelector('[data-gate-release]')?.textContent).not.toContain('4.44.0-44');
-		expect(el?.tagName).toBe('A');
+		// the held tile carries the Details word (a button), so it is a div whose identity is the stretched link
+		expect(el?.querySelector('a.tap-link')).not.toBeNull();
 		expect(el?.textContent).not.toContain('Open staging');
 		expect(el?.getAttribute('data-gate-type')).toBe('promotion');
 	});

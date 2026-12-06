@@ -34,6 +34,8 @@ const state = vi.hoisted(() => ({
 	}
 }));
 vi.mock('$app/state', () => state);
+// the pill row (RolloutEnvLane) reads the fleet through a QueryClient; these tests pin the header's own markup
+vi.mock('./RolloutEnvLane.svelte', async () => ({ default: (await import('$lib/testing/NoLaneStub.svelte')).default }));
 const paused = vi.hoisted(() => ({ on: false }));
 vi.mock('$lib/components/new/data', async (orig) => ({ ...(await orig<Record<string, unknown>>()), stepPausedAt: () => paused.on }));
 
