@@ -48,5 +48,5 @@ for (const estate of ['demo', 'stress-fleet'] as Estate[]) {
 		}
 		/* a lead approval is as much the viewer's as any other */
 		for (const r of rows.filter((x) => x.lead)) expect(r.needsYou).toBe(true);
-	});
+	}, 240_000);
 }

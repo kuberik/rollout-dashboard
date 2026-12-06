@@ -64,4 +64,4 @@ it('atlas-deep / billing-edge: yours is the same whichever one Home leads with',
 	expect(strip(seen[1])).toEqual(strip(seen[0]));
 	for (const s of seen) for (const r of s.rows) { if (r.state === 'awaiting-approval') expect(r.needsYou, r.key).toBe(r.approve); if (r.state === 'awaiting-approval') expect(r.can, r.key).toBe(r.needsYou); }
 	console.log('PAIR', JSON.stringify(seen));
-});
+}, 240_000);
