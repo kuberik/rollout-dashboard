@@ -186,7 +186,7 @@
 	const wordsOf = (t: string) => t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
 	const lineRepeats = $derived.by(() => {
 		if (!anat || !shown.line) return false;
-		const have = new Set(wordsOf(anat.facts.map((f) => f.values.map((v) => (v.as === 'move' ? `${v.from} ${v.to}` : v.as === 'people' ? v.names.join(' ') : v.as === 'env' ? (v.label ?? v.tier) : v.text)).join(' ')).join(' ')));
+		const have = new Set(wordsOf(anat.facts.map((f) => f.values.map((v) => (v.as === 'move' ? `${v.from} ${v.to}` : v.as === 'people' ? v.names.join(' ') : v.as === 'env' ? (v.label ?? v.tier) : v.as === 'gate' ? `${v.name} ${v.state}` : v.text)).join(' ')).join(' ')));
 		const ws = wordsOf(shown.line.replace(/`/g, ''));
 		return ws.length > 0 && ws.filter((w) => have.has(w)).length / ws.length >= 0.7;
 	});
@@ -256,13 +256,14 @@
 								{#each facts as f (f.label)}
 									<div class="bn-fact" class:bn-fact--phone-off={phoneOff(f)} title={f.more ? f.label : undefined}>
 										<dt class="sr-only">{f.label}</dt>
-										<dd class="bn-fv" class:bn-fv--wrap={f.values.some((v) => v.as === 'people') || f.values.filter((v) => v.as === 'env').length > 1}>
+										<dd class="bn-fv" class:bn-fv--wrap={f.values.some((v) => v.as === 'people') || f.values.filter((v) => v.as === 'env').length > 1 || f.values.some((v) => v.as === 'gate')}>
 											{#each f.values as v, vi (vi)}
 												{#if v.as === 'env'}<Chip role="env" theme={envThemeOf(v.tier)} label={v.label ?? v.tier} wide />
 												{:else if f.more && v.as === 'chip'}<span class="bn-fchip bn-fval bn-more text-fg-muted">{v.text}</span>
 												{:else if v.as === 'chip' && v.mono && !v.plain}<span class="bn-fchip bn-fval bn-mono text-fg">{v.text}</span>
 												{:else if v.as === 'chip'}<span class="bn-fval bn-name text-fg" class:bn-mono={v.mono}>{v.text}</span>
 												{:else if v.as === 'move'}<span class="bn-fchip bn-fchip--old bn-fval bn-mono" data-banner-move>{v.from}</span><ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="replaced by" /><span class="bn-fchip bn-fval bn-mono text-fg">{v.to}</span>
+												{:else if v.as === 'gate'}<span class="bn-fchip bn-fval bn-gate" data-banner-gate><span class="text-fg">{v.name}</span><span class="text-fg-muted" aria-hidden="true">·</span><span class="text-fg-muted">{v.state}</span></span>
 												{:else if v.as === 'people'}{#each v.names as n (n)}<span class="bn-fval bn-name text-fg">{n}</span>{/each}
 												{:else if v.text === '→'}<ArrowRightOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-label="then" />
 												{:else}<span class="bn-fval tabular-nums {v.mono ? 'text-fg' : 'text-fg-muted'}" class:bn-mono={v.mono}>{v.text}</span>{/if}
@@ -752,6 +753,18 @@
 	/* a name: the film's unboxed cause, neutral ink */
 	.bn-fv--wrap {
 		flex-wrap: wrap;
+	}
+	/* one gate = one chip that never breaks inside itself; on a phone the chips stack, one per line (a chip beside a chip wrapped its own words) */
+	.bn-gate {
+		white-space: nowrap;
+		gap: 5px;
+		flex: none;
+	}
+	@container (max-width: 639px) {
+		.bn-fv:has(.bn-gate) {
+			flex-direction: column;
+			align-items: flex-start;
+		}
 	}
 	.bn-name {
 		overflow-wrap: anywhere;

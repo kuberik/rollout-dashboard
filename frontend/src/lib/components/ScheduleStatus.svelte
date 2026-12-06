@@ -12,9 +12,11 @@
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { now as clockNow } from '$lib/stores/time';
 	import { page } from '$app/state';
-	import { storyAnatomy, type StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
+	import { isMultiGate, storyAnatomy, type StoryAnatomyCtx } from '$lib/view-models/story-anatomy';
 	import { type BlockingStory } from '$lib/view-models/blocking-story';
 	import { iconForStory } from './BlockingStoryPanel.svelte';
+	import BlockedActions from './new/BlockedActions.svelte';
+	import { rolloutPath } from '$lib/source-dashboard';
 	import {
 		formatAbsoluteReopen,
 		formatOpens,
@@ -274,6 +276,8 @@
 	   button that lists only the window would contradict the page's "Held by 3 rules" (nip.io truth check 2026-12-05) */
 	const mixedHold = $derived(!!story?.blocked && (story.gates?.length ?? 0) > blockingSchedules.length);
 	const v2Mixed = $derived(v2On && mixedHold);
+	/* 2+ gates: "Held by N gates" and ONE action, Open gates (the Gates tab); never Approve on a multi-gate hold */
+	const multiGate = $derived(v2On && !!story?.blocked && isMultiGate(story, ctx));
 	const KIND_NOUN: Record<string, string> = { approval: 'an approval', dependency: 'another deploy', check: 'a check', promotion: 'an earlier environment', unknown: 'a rule' };
 	/* the one short sentence for a mixed hold (≤12 words): what else it waits for, and when the window reopens */
 	const mixedLine = $derived.by(() => {
@@ -669,7 +673,9 @@
 	>
 		{#snippet actions()}
 			<!-- v2: a mixed hold ("+1") would contradict a "1 rule" button that lists only the window; Details names both holds -->
-			{#if !mixedHold}
+			{#if multiGate}
+				<BlockedActions state="none" ask={null} gatesHref={rolloutPath(cluster ?? page.params.cluster ?? '', scheduleNamespace, scheduleName, 'gates')} />
+			{:else if !mixedHold}
 			<button type="button" id="schedule-details" class="btn btn-secondary btn-sm">
 				<!-- (2026-09-03, vocabulary pass) Was `N schedule(s)` — the
 				     generic obstacle noun is `rule` everywhere; see the

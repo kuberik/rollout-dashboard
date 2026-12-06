@@ -47,7 +47,7 @@ describe('better r2 (cards)', () => {
 	it('2: held2 keeps ONE banner action; 3: its Holding card does not repeat the banner', () => {
 		const { container } = draw('held2', 'better');
 		const st = container.querySelector('[data-statement]')!;
-		expect(words(st)).toMatch(/Open rollout/);
+		expect(words(st)).toMatch(/Open gates/);
 		expect(container.querySelector('.cd-hold')).toBeNull();
 	});
 	it('4: held2 History place event carries env chips in strip order', () => {

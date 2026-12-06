@@ -140,6 +140,7 @@
 	import ScheduleStatus from '$lib/components/ScheduleStatus.svelte';
 	import { dependencyOnlyHold } from '$lib/view-models/dependency-hold';
 	import BlockingStoryPanel from '$lib/components/BlockingStoryPanel.svelte';
+	import { isMultiGate } from '$lib/view-models/story-anatomy';
 	import {
 		buildGateContext,
 		withSchedules,
@@ -3425,7 +3426,7 @@
 					{#snippet blockedActions()}
 						<!-- ONE FACT, ONCE (design review 2026-10-08): the rule count is the disclosure's label below; this slot always offers the place the rules live, the Gates tab.
 						     The approve slot TRAILS it (batch4 b4-49, see BlockedActions) so its collapse never moves the link. -->
-						<BlockedActions state={view.slot} {ask} gatesHref={rolloutPath(cluster, namespace, name, 'gates')} />
+						<BlockedActions state={isMultiGate(blockStory, v2HeldCtx) ? 'none' : view.slot} {ask} gatesHref={rolloutPath(cluster, namespace, name, 'gates')} />
 					{/snippet}
 					<BlockingStoryPanel
 						story={blockStory}

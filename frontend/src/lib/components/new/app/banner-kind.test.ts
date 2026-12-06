@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { factsText } from '$lib/view-models/banner-anatomy';
-import { heldAnatomy, holdOfCause, holdOfPin } from './banner-kind';
+import { heldAnatomy, holdOfCause, holdOfPin, openGatesAct } from './banner-kind';
 
 const row = (tier: string, regions: string[] = []) => ({ tier, regions });
 
@@ -29,8 +29,8 @@ describe('held banner kinds (banner v2)', () => {
 	it('a dependency + a pin stays truthful: dependency leads, the pin is named in words', () => {
 		const a = heldAnatomy([holdOfCause({ cause: 'Waiting on payments-svc', reason: 'dependency', rows: [row('staging')] }), holdOfPin('Pinned to 4.45.0 in prod')]);
 		expect(a.kind).toBe('held-dependency');
-		expect(factsText(a.facts)).toBe('payments-svc · staging · Also pinned');
-		expect(a.facts[a.facts.length - 1]).toMatchObject({ more: true, label: 'Also Pin' });
+		expect(factsText(a.facts)).toBe('payments-svc · staging · Pinned');
+		expect(a.facts[a.facts.length - 1]).toMatchObject({ more: true, label: 'Pinned' });
 	});
 	it('several apps become one chip each in the App fact', () => {
 		const a = heldAnatomy([holdOfCause({ cause: 'Waiting on payments-svc', reason: 'dependency', rows: [row('prod')] })], { apps: ['checkout-api', 'cart-api'] });
@@ -39,6 +39,23 @@ describe('held banner kinds (banner v2)', () => {
 	it('places across tiers are all drawn under Where', () => {
 		const a = heldAnatomy([holdOfCause({ cause: 'Waiting on payments-svc', reason: 'dependency', rows: [row('staging'), row('prod')] })]);
 		expect(factsText(a.facts)).toBe('payments-svc · staging prod');
+	});
+
+	it('an approval + a window is Held by 2 gates: a chip each with its state, Open gates leads to the Gates tab, no Also', () => {
+		const a = heldAnatomy([
+			{ kind: 'approval', tiers: ['prod'], approvals: 1 },
+			{ kind: 'window', window: 'Business hours', opens: 'Mon 09:00', tiers: ['prod'] }
+		], { where: false });
+		expect(a.kind).toBe('held-gates');
+		expect(a.title).toBe('Held by 2 gates');
+		expect(a.facts.flatMap((f) => f.values).filter((v) => v.as === 'gate')).toHaveLength(2);
+		expect(factsText(a.facts)).toBe('Approval · needs 1 Business hours · opens Mon 09:00');
+		expect(JSON.stringify(a)).not.toMatch(/Also/);
+		expect(openGatesAct('/rollouts/prod/ns/app?cluster=x')).toEqual({ label: 'Open gates', href: '/rollouts/prod/ns/app/gates?cluster=x', key: 'open-gates' });
+	});
+	it('two approvals at two places are one gate kind: still the single approval banner', () => {
+		const a = heldAnatomy([{ kind: 'approval', tiers: ['staging'] }, { kind: 'approval', tiers: ['prod'] }]);
+		expect(a.title).toBe('Waiting for approval');
 	});
 
 	it('a check hold named after the window it sits beside is that window, never a +1 chip', () => {
@@ -50,6 +67,6 @@ describe('held banner kinds (banner v2)', () => {
 		expect(a.facts.some((f) => f.more)).toBe(false);
 		expect(a.facts.find((f) => f.label === 'Where')?.values.length).toBe(2);
 		/* a different check stays a second kind */
-		expect(heldAnatomy([{ kind: 'window', window: 'Business hours', tiers: ['prod'] }, { kind: 'check', check: 'SmokeTests', tiers: ['prod'] }]).facts.some((f) => f.more)).toBe(true);
+		expect(heldAnatomy([{ kind: 'window', window: 'Business hours', tiers: ['prod'] }, { kind: 'check', check: 'SmokeTests', tiers: ['prod'] }]).kind).toBe('held-gates');
 	});
 });

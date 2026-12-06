@@ -32,6 +32,7 @@ export type BannerKind =
 	| 'held-promotion'
 	| 'held-check'
 	| 'held-unknown'
+	| 'held-gates'
 	| 'pinned'
 	| 'paused'
 	| 'stuck'
@@ -49,13 +50,15 @@ export type FactValue =
 	| { as: 'env'; tier: string; label?: string }
 	| { as: 'move'; from: string; to: string }
 	| { as: 'people'; names: string[] }
+	/** one gate of a multi-gate hold: its name and its state in words ("Approval" / "needs 1"), drawn as one boxed chip */
+	| { as: 'gate'; name: string; state: string }
 	| { as: 'text'; text: string; mono?: boolean };
 
 export interface BannerFact {
 	/** the muted label, one or two words ("Depends on", "Where", "For") */
 	label: string;
 	values: FactValue[];
-	/** the other holds of a mixed hold: drawn as a quiet chip in words ("Also deploy window", "3 more rules"), never a bare "+N" */
+	/** the overflow of a multi-gate hold ("2 more gates") or a pin beside one gate: a quiet chip in words, never a bare "+N" */
 	more?: boolean;
 	/** drawn at desktop only: below 640 the token would wrap onto a row of its own (AD r2 D8, refused "1h") */
 	phoneOff?: boolean;
@@ -67,6 +70,12 @@ export interface BannerAnatomy {
 	glyph: BannerGlyph;
 	tone: BannerTone;
 	facts: BannerFact[];
+}
+
+/** one gate of a multi-gate hold */
+export interface GateChip {
+	name: string;
+	state: string;
 }
 
 /** what a call site knows; every field is optional, the kind decides which ones become facts */
@@ -107,8 +116,10 @@ export interface BannerInput {
 	to?: string | null;
 	/** how long it has been so ("6h") */
 	age?: string | null;
-	/** other gate kinds also holding it, as their kinds (a mixed hold) */
+	/** a pin beside the one gate that leads (the only "other hold" a single-gate banner names); 2+ gates are `gates` */
 	also?: Array<'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin'>;
+	/** 2+ gates holding it, each with its state in words: the banner is then "Held by N gates" (kind `held-gates`), one chip per gate */
+	gates?: GateChip[];
 	/** consumers whose needs a rollback would break (failure kinds): kept for callers; the terse banner leaves it to Details */
 	blocks?: string[];
 	/** an aggregate dependency hold: how many rollouts the named cause frees ("frees 7") */
@@ -134,6 +145,7 @@ const TITLE: Record<BannerKind, string> = {
 	'held-promotion': 'Waiting for promotion',
 	'held-check': 'Held by a check',
 	'held-unknown': 'Held for an unknown reason',
+	'held-gates': 'Held by gates',
 	pinned: 'Pinned',
 	paused: 'Paused',
 	stuck: 'Stuck',
@@ -158,6 +170,7 @@ const GLYPH: Record<BannerKind, BannerGlyph> = {
 	'held-promotion': 'promotion',
 	'held-check': 'check',
 	'held-unknown': 'unknown',
+	'held-gates': 'pause',
 	pinned: 'pin',
 	paused: 'pause',
 	stuck: 'failure',
@@ -183,6 +196,7 @@ const TONE: Record<BannerKind, BannerTone> = {
 	'held-promotion': 'held',
 	'held-check': 'held',
 	'held-unknown': 'held',
+	'held-gates': 'held',
 	pinned: 'info',
 	paused: 'held',
 	stuck: 'warning',
@@ -201,9 +215,46 @@ const KIND_WORD: Record<NonNullable<BannerInput['also']>[number], string> = {
 	pin: 'Pin'
 };
 
-/** the other holds of a mixed hold, in words and never a bare count: one or two are named ("Also deploy window"), more are counted by their noun ("3 more rules") */
+/** a pin beside the one gate that leads, in one word ("Pinned"); 2+ gates never come here, they are `held-gates` */
 export function alsoWords(also: NonNullable<BannerInput['also']>): string {
-	return also.length <= 2 ? `Also ${also.map((k) => (k === 'pin' ? 'pinned' : KIND_WORD[k].toLowerCase())).join(' + ')}` : `${also.length} more rules`;
+	return also.length === 1 && also[0] === 'pin' ? 'Pinned' : `${also.length} more gate${also.length === 1 ? '' : 's'}`;
+}
+
+/** what one gate of a multi-gate hold needs to say its state: only the fields of its own kind are read */
+export interface GateFacts {
+	kind: 'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown';
+	/** the gate's own name (a window's published name, a check's name, a dependency's provider) */
+	name?: string | null;
+	/** window: when it opens, already formatted in the display zone ("Mon 09:00 UTC") */
+	opens?: string | null;
+	/** dependency: the range it needs */
+	need?: string | null;
+	/** promotion: the environment it waits on */
+	source?: string | null;
+	/** approval: how many approvals it needs, when known */
+	approvals?: number | null;
+	/** pin: the pinned version */
+	version?: string | null;
+}
+
+/** one gate → name and state in words, never a clause: "Approval · needs 1", "Deploy window · opens Mon 09:00" */
+export function gateChip(g: GateFacts): GateChip {
+	const n = g.name?.trim() || null;
+	switch (g.kind) {
+		case 'approval': return { name: 'Approval', state: typeof g.approvals === 'number' && g.approvals > 0 ? `needs ${g.approvals}` : 'pending' };
+		case 'window': return { name: n ?? 'Deploy window', state: g.opens ? `opens ${g.opens}` : 'closed' };
+		case 'dependency': return { name: n ?? 'Dependency', state: g.need ? `needs ${g.need}` : 'not ready' };
+		case 'promotion': return { name: 'Promotion', state: g.source ? `after ${g.source}` : 'waiting' };
+		case 'check': return { name: n ?? 'Check', state: 'not passing' };
+		case 'pin': return { name: 'Pin', state: g.version ?? 'set' };
+		default: return { name: 'Gate', state: 'unknown' };
+	}
+}
+
+/** the gates a multi-gate banner draws: three, the rest counted in words ("2 more gates"); never a bare "+N" */
+export const MAX_GATE_CHIPS = 3;
+export function gatesTitle(n: number): string {
+	return `Held by ${n} gates`;
 }
 
 /** approvers drawn as names: the first two, the rest spelled out as "N more approvers" (never a bare "+N") */
@@ -240,7 +291,7 @@ function measuredFact(i: BannerInput): BannerFact | null {
 const ageText = (s?: string | null): FactValue | null => text(s?.replace(/\s+ago$/, ''));
 
 /** a fact's text form, for the overlap test and aria */
-const valueText = (x: FactValue) => (x.as === 'env' ? (x.label ?? x.tier) : x.as === 'move' ? `${x.from} → ${x.to}` : x.as === 'people' ? x.names.join(', ') : x.text);
+const valueText = (x: FactValue) => (x.as === 'env' ? (x.label ?? x.tier) : x.as === 'move' ? `${x.from} → ${x.to}` : x.as === 'people' ? x.names.join(', ') : x.as === 'gate' ? `${x.name} · ${x.state}` : x.text);
 const words = (s: string) => s.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2 && !['the', 'for', 'and', 'by'].includes(w));
 /** the film's density (Luka 2026-12-04, binding): a title and ONE quiet line of at most three tokens */
 export const MAX_FACTS = 3;
@@ -286,6 +337,11 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			push(facts, W());
 			push(facts, age('For'));
 			break;
+		case 'held-gates': {
+			const g = i.gates ?? [];
+			push(facts, g.length ? { label: 'Gates', values: g.slice(0, MAX_GATE_CHIPS).map((x) => ({ as: 'gate', name: x.name, state: x.state }) as FactValue) } : null);
+			break;
+		}
 		case 'held-unknown':
 			push(facts, W());
 			push(facts, age('For'));
@@ -362,10 +418,16 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	/* no word twice: a plain-text fact that repeats a title word ("1 test failed" under "Health check failed") goes; names never count */
 	const tw = new Set(words(TITLE[i.kind]));
 	const kept = facts.filter((f) => f.label === 'Needs' || f.values.some((v) => v.as !== 'text') || !words(f.values.map(valueText).join(' ')).some((w) => tw.has(w)));
-	const also = [...new Set(i.also ?? [])];
+	const also = i.kind === 'held-gates' ? [] : [...new Set(i.also ?? [])];
 	const shown = kept.slice(0, also.length ? MAX_FACTS - 1 : MAX_FACTS);
-	/* a mixed hold: one kind leads; the others are a quiet "+1" (their kinds are the label, for screen readers and the tooltip) */
-	if (also.length) shown.push({ label: `Also ${also.map((k) => KIND_WORD[k]).join(', ')}`, values: [{ as: 'chip', text: alsoWords(also) }], more: true });
+	/* a pin beside the one gate that leads: a quiet "Pinned" chip (its kind is the label, for screen readers and the tooltip) */
+	if (also.length) shown.push({ label: also.length === 1 && also[0] === 'pin' ? 'Pinned' : 'Other holds', values: [{ as: 'chip', text: alsoWords(also) }], more: true });
+	if (i.kind === 'held-gates') {
+		const n = (i.gates ?? []).length;
+		/* 2+ gates: the title counts them, the row names three and spells out the rest */
+		if (n > MAX_GATE_CHIPS) shown.push({ label: 'More holds', values: [{ as: 'chip', text: `${n - MAX_GATE_CHIPS} more gate${n - MAX_GATE_CHIPS === 1 ? '' : 's'}` }], more: true });
+		return { kind: i.kind, title: gatesTitle(n), glyph: GLYPH[i.kind], tone: TONE[i.kind], facts: shown };
+	}
 	return { kind: i.kind, title: TITLE[i.kind], glyph: GLYPH[i.kind], tone: TONE[i.kind], facts: shown };
 }
 

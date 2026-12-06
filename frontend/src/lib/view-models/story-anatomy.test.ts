@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { storyAnatomy } from './story-anatomy';
+import { isMultiGate, storyAnatomy } from './story-anatomy';
 import { factsText } from './banner-anatomy';
 
 const gate = (o: Record<string, unknown>) => ({ id: 'g', kind: 'dependency', clears: 'upstream', label: 'x', clause: '', short: '', clearsAt: null, subject: null, subjectKind: null, predicate: null, contract: null, have: null, need: null, timezone: null, ...o }) as never;
@@ -36,5 +36,29 @@ describe('storyAnatomy', () => {
 
 	it('a gate still waiting for its schedule join has no kind yet (never a flash of "Held by a check")', () => {
 		expect(storyAnatomy(story({ gates: [gate({ kind: 'check', label: 'Business hours', pending: true })] }))).toBeUndefined();
+	});
+
+	it('an approval + a window is Held by 2 gates: a chip each with its state, no Approve path, no "Also"', () => {
+		const st = story({ gates: [gate({ kind: 'approval' }), gate({ kind: 'schedule', displayName: 'Business Hours Only', clearsAt: '2099-01-05T08:00:00Z' })] });
+		const a = storyAnatomy(st, { waiting: '04545ec', approvals: 1 });
+		expect(a?.kind).toBe('held-gates');
+		expect(a?.title).toBe('Held by 2 gates');
+		const chips = a!.facts.flatMap((f) => f.values).filter((v) => v.as === 'gate');
+		expect(chips).toHaveLength(2);
+		expect(factsText(a!.facts)).toMatch(/^Approval · needs 1 Business Hours Only · opens (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d\d:\d\d$/);
+		expect(JSON.stringify(a)).not.toMatch(/Also/);
+		expect(isMultiGate(st, { approvals: 1 })).toBe(true);
+	});
+	it('a single approval keeps Waiting for approval; two approval rules on one gate are one approval', () => {
+		const one = story({ gates: [gate({ kind: 'approval' })] });
+		expect(storyAnatomy(one)?.title).toBe('Waiting for approval');
+		expect(isMultiGate(one)).toBe(false);
+		expect(isMultiGate(story({ gates: [gate({ kind: 'approval' }), gate({ kind: 'approval' })] }))).toBe(false);
+	});
+	it('five gates: three chips and "2 more gates"', () => {
+		const gs = ['a', 'b', 'c', 'd', 'e'].map((n) => gate({ kind: 'check', subject: n }));
+		const a = storyAnatomy(story({ gates: gs }));
+		expect(a?.title).toBe('Held by 5 gates');
+		expect(factsText(a!.facts)).toMatch(/2 more gates$/);
 	});
 });

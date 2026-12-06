@@ -146,3 +146,18 @@ export function formatWhen(
 		full: `${day}, ${year}, ${time} ${displayTimeZoneName(d)}`
 	};
 }
+
+/**
+ * When a window opens, for a chip: `09:00` when that is today, `Mon 09:00` for another day, in the reader's display zone (24-hour, no
+ * zone name: the display zone is the page's one zone). Empty for an unparseable value.
+ */
+export function formatOpensDay(value: string | number | Date, now: Date = new Date()): string {
+	const d = new Date(value);
+	if (Number.isNaN(d.getTime())) return '';
+	const timeZone = displayTimeZone();
+	const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', ...o }).format(d);
+	const time = fmt({ hour: '2-digit', minute: '2-digit' });
+	const a = zonedYMD(d);
+	const b = zonedYMD(now);
+	return a.year === b.year && a.month === b.month && a.day === b.day ? time : `${fmt({ weekday: 'short' })} ${time}`;
+}

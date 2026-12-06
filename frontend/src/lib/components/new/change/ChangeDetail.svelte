@@ -66,7 +66,7 @@
 	import { measuredOf } from '$lib/view-models/health-failures';
 	import { failingNowAt, failureReason } from '$lib/components/new/data';
 	import { page } from '$app/state';
-	import { heldAnatomy, holdOfCause, whereOfRows, withApps } from '../app/banner-kind';
+	import { heldAnatomy, holdOfCause, openGatesAct, whereOfRows, withApps } from '../app/banner-kind';
 	import { whereWords } from './where-words';
 	import { tierRank } from '$lib/view-models/sites-waves';
 	import { changeCommits } from '../data';
@@ -382,8 +382,8 @@
 		{:else if (st.kind === 'waiting' || st.kind === 'held') && lead}
 			<!-- the tab's held banner: the held hue with the pause disc; ONE button, and it says what it does: it navigates (CF1) -->
 			<StatementBanner anatomy={heldAnat} severity="held" title={better ? (st.kind === 'held' ? 'Held' : 'Waiting') : wb ? heldBannerTitle : st.title} place={better && holdPlace ? { label: holdPlace.tier } : undefined} cause={better ? holdRule : undefined} since={better && heldAge ? heldAge : undefined} message={wb ? undefined : st.line ?? (st.kind === 'held' && lead.row ? (holdWord(lead.row, scenario) ?? undefined) : undefined)} messageDesktopOnly={st.kind !== 'held'}
-				primary={approve ? (approveAct(lead.row ? approvalTarget(lead.row, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(approve), icon: CheckOutline, key: 'approve' }) : undefined}
-				secondary={dropOpen ? [] : [{ label: 'Open rollout', href: lead.href, ...(approve ? { quiet: true } : {}), key: 'open-rollout' }]} />
+				primary={heldAnat?.kind === 'held-gates' ? undefined : approve ? (approveAct(lead.row ? approvalTarget(lead.row, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(approve), icon: CheckOutline, key: 'approve' }) : undefined}
+				secondary={heldAnat?.kind === 'held-gates' ? [openGatesAct(lead.href)] : dropOpen ? [] : [{ label: 'Open rollout', href: lead.href, ...(approve ? { quiet: true } : {}), key: 'open-rollout' }]} />
 		{:else if wb && rolledBackRows.length}
 			<!-- change-page-why: the change failed and the controller rolled it back: the rollback banner's headline, the place in whereWords, one way to the rollout -->
 			{@const rb = rollbackOf(rolledBackRows[0].href ?? '')}

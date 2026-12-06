@@ -6,7 +6,8 @@
  * without anatomy: none of the held kinds says that. `opens` is passed already formatted (the caller owns the clock/zone).
  */
 import type { BlockingStory, ClassifiedGate } from './blocking-story';
-import { bannerAnatomy, heldKind, type BannerAnatomy, type BannerInput } from './banner-anatomy';
+import { bannerAnatomy, gateChip, heldKind, type BannerAnatomy, type BannerInput, type GateChip } from './banner-anatomy';
+import { formatOpensDay } from '$lib/display-time';
 
 export interface StoryAnatomyCtx {
 	app?: string | null;
@@ -32,6 +33,28 @@ const KIND: Record<ClassifiedGate['kind'], 'window' | 'dependency' | 'approval' 
 	unknown: 'unknown'
 };
 
+/** the gates of a hold as chips, approvals counted once (a policy and the gate it owns are one); 2+ of them make the banner "Held by N gates" */
+export function storyGateChips(gates: ClassifiedGate[], ctx: StoryAnatomyCtx = {}): GateChip[] {
+	const chips: GateChip[] = [];
+	let approvalDone = false;
+	for (const g of gates) {
+		if (g.kind === 'approval') {
+			if (approvalDone) continue;
+			approvalDone = true;
+			chips.push(gateChip({ kind: 'approval', approvals: ctx.approvals ?? gates.filter((x) => x.kind === 'approval').length }));
+			continue;
+		}
+		chips.push(gateChip({ kind: KIND[g.kind], name: g.kind === 'schedule' ? g.displayName : g.kind === 'check' ? (g.displayName ?? g.subject ?? g.label) : g.kind === 'dependency' ? g.subject : null, opens: g.clearsAt ? formatOpensDay(g.clearsAt) : null, need: g.need, source: g.promotionSource ?? g.subject }));
+	}
+	return chips;
+}
+
+/** true when 2+ gates hold the story: its banner is "Held by N gates" with one action, Open gates (never Approve) */
+export function isMultiGate(story: Pick<BlockingStory, 'pinnedTo' | 'gates'>, ctx: StoryAnatomyCtx = {}): boolean {
+	const gates = story.gates ?? [];
+	return !story.pinnedTo && !gates.some((g) => g.fault || g.pending) && storyGateChips(gates, ctx).length >= 2;
+}
+
 export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDisplay' | 'gates' | 'blocked'>, ctx: StoryAnatomyCtx = {}): BannerAnatomy | undefined {
 	const base: BannerInput = { kind: 'held-unknown', app: ctx.app, env: ctx.env, place: ctx.place };
 	/* the pinned version is not repeated when the page header already prints it (ctx.version = the running version) */
@@ -45,6 +68,8 @@ export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDi
 	/* a gate whose schedule join has not landed yet (`pending`) is not yet a check or a window: no kind until it is (never a flash of "Held by a check") */
 	if (gates.length === 0 || gates.some((g) => g.fault || g.pending)) return undefined;
 	const { kind, also } = heldKind(gates.map((g) => KIND[g.kind]));
+	const chips = storyGateChips(gates, ctx);
+	if (chips.length >= 2) return bannerAnatomy({ ...base, kind: 'held-gates', gates: chips });
 	const lead = gates.find((g) => `held-${KIND[g.kind]}` === kind);
 	return bannerAnatomy({
 		...base,

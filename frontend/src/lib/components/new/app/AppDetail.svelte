@@ -83,7 +83,7 @@
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { approvalIn, failedWord, rowPlaceName } from '../state-words';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
-	import { heldAnatomy, holdOfCause, holdOfPin, whereOfRows } from './banner-kind';
+	import { heldAnatomy, holdOfCause, holdOfPin, openGatesAct, whereOfRows } from './banner-kind';
 	import { splitEnvName } from '$lib/env-badge';
 	/** ?opt=film AD r4: the failure banner names the place the way its ledger chip does: a region by its own name ("eu-west-2", the chip's
 	 *  right half, never "prod-eu-west-2", which clipped at 390), a bare tier by the tier ("staging") */
@@ -520,8 +520,8 @@
 				<!-- AA4: the wait is a statement in the tab's own box: the gate sentence, the one Approve the viewer can give (the tab's destination), Open rollout -->
 				<div data-ad-statement data-ad-wait>
 					<StatementBanner anatomy={waitAnatomy} severity={checkingNow ? 'checking' : waitsOnApproval ? 'approval' : bannerSeverityOf(appKey)} title={checkingNow ? 'Checking' : waitsOnApproval ? approvalIn(!!stateRow?.needsYou, stateRow ? rowPlaceName(stateRow) : null) : (heldHeadline ?? partsC[0])} message={waitMessage ?? undefined}
-						primary={waitAct ? (approveAct(stateRow ? approvalTarget(stateRow, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(waitAct), icon: CheckOutline, key: 'approve' }) : undefined}
-						secondary={stateRow ? [{ label: 'Open rollout', href: stateRow.href, key: 'open-rollout' }] : []} />
+						primary={waitAnatomy?.kind === 'held-gates' ? undefined : waitAct ? (approveAct(stateRow ? approvalTarget(stateRow, scenario) : null, { icon: CheckOutline }) ?? { label: 'Approve', href: actionHref(waitAct), icon: CheckOutline, key: 'approve' }) : undefined}
+						secondary={stateRow ? [waitAnatomy?.kind === 'held-gates' ? openGatesAct(stateRow.href) : { label: 'Open rollout', href: stateRow.href, key: 'open-rollout' }] : []} />
 				</div>
 			{/if}
 			{#if failRow}

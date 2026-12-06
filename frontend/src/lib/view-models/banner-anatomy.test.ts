@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { measuredOf } from './health-failures';
-import { BANNER_KINDS, MAX_FACTS, alsoWords, bannerAnatomy, factsText, heldKind, type BannerInput, type BannerKind } from './banner-anatomy';
+import { BANNER_KINDS, MAX_FACTS, alsoWords, bannerAnatomy, gateChip, factsText, heldKind, type BannerInput, type BannerKind } from './banner-anatomy';
 
 /* one realistic input per kind: every specific the call sites pass */
 const APP = 'payments-svc';
 const SAMPLE: Record<BannerKind, BannerInput> = {
+	'held-gates': { kind: 'held-gates', gates: [{ name: 'Approval', state: 'needs 1' }, { name: 'Deploy window', state: 'opens Mon 09:00' }] },
 	'deploy-failed': { kind: 'deploy-failed', env: 'staging', version: '4.46.0', age: '12m' },
 	refused: { kind: 'refused', env: 'prod', version: '4.46.0', age: '3m' },
 	'check-failing': { kind: 'check-failing', env: 'prod', place: 'eu-west-1', check: 'HighErrorRate', version: '4.46.0', age: '4m' },
@@ -50,7 +51,8 @@ describe('bannerAnatomy', () => {
 	});
 
 	it('titles are constant per kind whatever the data', () => {
-		for (const k of BANNER_KINDS) expect(bannerAnatomy(SAMPLE[k]).title).toBe(bannerAnatomy({ kind: k }).title);
+		/* held-gates counts its gates in its title by design ("Held by 2 gates") */
+		for (const k of BANNER_KINDS.filter((x) => x !== 'held-gates')) expect(bannerAnatomy(SAMPLE[k]).title).toBe(bannerAnatomy({ kind: k }).title);
 	});
 
 	it('titles name the kind, never vaguely ("a rule"), and stay short', () => {
@@ -110,9 +112,10 @@ describe('bannerAnatomy', () => {
 		expect(heldKind(['dependency', 'approval', 'window'])).toEqual({ kind: 'held-approval', also: ['window', 'dependency'] });
 		expect(heldKind(['dependency'])).toEqual({ kind: 'held-dependency', also: [] });
 		expect(heldKind(['unknown'])).toEqual({ kind: 'held-unknown', also: [] });
-		const a = bannerAnatomy({ kind: 'held-approval', env: 'prod', also: ['window'] });
-		expect(factsText(a.facts)).toBe('prod · Also deploy window');
-		expect(a.facts[a.facts.length - 1]).toMatchObject({ more: true, label: 'Also Deploy window' });
+		/* a pin beside the one gate that leads is "Pinned"; 2+ gates are held-gates, never an "Also ..." */
+		const a = bannerAnatomy({ kind: 'held-approval', env: 'prod', also: ['pin'] });
+		expect(factsText(a.facts)).toBe('prod · Pinned');
+		expect(a.facts[a.facts.length - 1]).toMatchObject({ more: true, label: 'Pinned' });
 	});
 });
 
@@ -163,7 +166,9 @@ describe('bannerAnatomy additions (builders: held count, pin in a mixed hold)', 
 	it('every kind stays within 10 visible words (title plus facts, names excluded)', () => {
 		for (const k of BANNER_KINDS) {
 			const a = bannerAnatomy(SAMPLE[k]);
-			const words = (a.title + ' ' + factsText(a.facts)).split(/\s+/).filter((w) => w && w !== '·' && !NAMES.includes(w));
+			/* a gate's name is a name (not counted); its state in words is */
+			const gateNames = a.facts.flatMap((f) => f.values).flatMap((v) => (v.as === 'gate' ? v.name.split(/\s+/) : []));
+			const words = (a.title + ' ' + factsText(a.facts)).split(/\s+/).filter((w) => w && w !== '·' && !NAMES.includes(w) && !gateNames.includes(w));
 			expect(words.length, k + ': ' + words.join(' ')).toBeLessThanOrEqual(10);
 		}
 	});
@@ -200,9 +205,26 @@ describe('banner v2 round 2 (AD r1 fixes)', () => {
 		const a = bannerAnatomy({ kind: 'check-failing', check: 'HighErrorRate', note: 'not rolled back', version: '4.46.0', age: '5m' });
 		expect(factsText(a.facts)).toBe('HighErrorRate · not rolled back · 5m');
 	});
-	it('an approval hold with a window behind it shows only the lead kind\'s tokens and the other in words (AD r2 D8: the window clock is in Details)', () => {
-		const a = bannerAnatomy({ kind: 'held-approval', also: ['window'], opens: 'in 2d 21h', approvals: 1 });
-		expect(factsText(a.facts)).toBe('needs 1 approval · Also deploy window');
+	it('an approval hold with a window behind it is Held by 2 gates: one chip each with its state in words, no "Also"', () => {
+		const a = bannerAnatomy({ kind: 'held-gates', gates: [gateChip({ kind: 'approval', approvals: 1 }), gateChip({ kind: 'window', opens: 'Mon 09:00' })] });
+		expect(a.title).toBe('Held by 2 gates');
+		expect(a.glyph).toBe('pause');
+		expect(a.facts.flatMap((f) => f.values).filter((v) => v.as === 'gate')).toHaveLength(2);
+		expect(factsText(a.facts)).toBe('Approval · needs 1 Deploy window · opens Mon 09:00');
+		expect(JSON.stringify(a)).not.toMatch(/Also/);
+	});
+	it('more than three gates: three chips, the rest spelled out as "N more gates", never a bare +N', () => {
+		const g = (n: string) => ({ name: n, state: 'not passing' });
+		const a = bannerAnatomy({ kind: 'held-gates', gates: [g('a'), g('b'), g('c'), g('d'), g('e')] });
+		expect(a.title).toBe('Held by 5 gates');
+		expect(a.facts.flatMap((f) => f.values).filter((v) => v.as === 'gate')).toHaveLength(3);
+		expect(a.facts[a.facts.length - 1]).toMatchObject({ more: true, values: [{ text: '2 more gates' }] });
+		expect(JSON.stringify(a)).not.toMatch(/Also|\+\d/);
+	});
+	it('a single approval keeps its own banner and facts', () => {
+		const a = bannerAnatomy({ kind: 'held-approval', approvals: 1 });
+		expect(a.title).toBe('Waiting for approval');
+		expect(factsText(a.facts)).toBe('needs 1 approval');
 	});
 	it('a held approval with nothing left after context is dropped is built from what is known: build, approvals in words, age', () => {
 		const a = bannerAnatomy({ kind: 'held-approval', waiting: '04545ec', approvals: 2, age: '3h ago' });
@@ -214,9 +236,8 @@ describe('banner v2 round 2 (AD r1 fixes)', () => {
 		const a = bannerAnatomy({ kind: 'held-approval', people: ['ana', 'wyatt', 'sam', 'emma'] });
 		expect(factsText(a.facts)).toBe('ana, wyatt 2 more approvers');
 		expect(factsText(bannerAnatomy({ kind: 'held-approval', people: ['ana', 'wyatt', 'sam'] }).facts)).toBe('ana, wyatt 1 more approver');
-		expect(alsoWords(['window'])).toBe('Also deploy window');
-		expect(alsoWords(['window', 'dependency'])).toBe('Also deploy window + dependency');
-		expect(alsoWords(['window', 'dependency', 'check'])).toBe('3 more rules');
+		expect(alsoWords(['pin'])).toBe('Pinned');
+		expect(alsoWords(['window', 'dependency'])).toBe('2 more gates');
 	});
 	it('never a bare +N, whatever the kind and however little the caller knows', () => {
 		const bare = (a: ReturnType<typeof bannerAnatomy>) => a.facts.flatMap((f) => f.values).filter((v) => v.as === 'chip' && /^\+\d+$/.test(v.text));

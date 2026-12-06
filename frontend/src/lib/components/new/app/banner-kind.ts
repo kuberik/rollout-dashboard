@@ -5,7 +5,7 @@
  * Role: the held statement of the app page, the change page and /dependencies. Reference: `banner-anatomy.ts` (title per kind, facts per kind).
  * A mixed hold ("Held in staging and 3 prod regions": a dependency + a pin) stays truthful: `heldKind` picks the lead kind and the rest go under Also.
  */
-import { bannerAnatomy, capFacts, heldKind, type BannerAnatomy, type BannerFact, type BannerInput, type FactValue } from '$lib/view-models/banner-anatomy';
+import { bannerAnatomy, capFacts, gateChip, heldKind, type BannerAnatomy, type BannerFact, type BannerInput, type FactValue } from '$lib/view-models/banner-anatomy';
 import { windowNameOf } from '$lib/view-models/window-words';
 
 export type HoldKindWord = 'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown';
@@ -28,6 +28,8 @@ export interface HoldIn {
 	tiers: string[];
 	place?: string | null;
 	age?: string | null;
+	/** approval: how many approvals it needs, when the caller counted them */
+	approvals?: number | null;
 }
 
 /** the structural slice of `HeldCause` this file reads (data.ts) */
@@ -109,6 +111,14 @@ export function foldWindowChecks(holds: HoldIn[]): HoldIn[] {
 export function heldAnatomy(given: HoldIn[], o: { apps?: string[]; app?: string | null; /** false on a page that already shows the places (the app page) */ where?: boolean } = {}): BannerAnatomy {
 	const holds = foldWindowChecks(given);
 	const { kind, also } = heldKind(holds.map((h) => h.kind));
+	/* 2+ gates hold it (kinds, a pin counts as one): "Held by N gates", one chip per gate; the lead kind no longer speaks for the rest */
+	const gateKinds = uniq(holds.map((h) => h.kind).filter((k) => k !== 'unknown' && k !== 'pin'));
+	if (gateKinds.length >= 2) {
+		const firstOf = (k: HoldKindWord) => holds.find((h) => h.kind === k)!;
+		const chips = [...gateKinds, ...(holds.some((h) => h.kind === 'pin') ? (['pin'] as const) : [])].map((k) => { const h = firstOf(k); return gateChip({ kind: k, name: k === 'window' ? h.window : k === 'dependency' ? h.provider : k === 'check' ? h.check : null, opens: h.opens, source: h.source, approvals: h.approvals, version: h.version }); });
+		const apps = uniq((o.apps ?? []).filter(Boolean));
+		return bannerAnatomy({ kind: 'held-gates', gates: chips, app: o.app ?? (apps.length > 1 ? null : (apps[0] ?? null)) });
+	}
 	const leadWord = kind === 'pinned' ? 'pin' : kind.replace(/^held-/, '');
 	const mine = holds.filter((h) => h.kind === leadWord);
 	const first = mine[0] ?? holds[0];
@@ -142,4 +152,10 @@ export function withApps(a: BannerAnatomy, apps: string[], tiers: string[] = [])
 	if (uniq(apps).length > 1) facts = setFact(facts, 'App', uniq(apps).map((p) => ({ as: 'chip', text: p }) as FactValue), 0);
 	if (tiers.length > 1) facts = setFact(facts, 'Where', tiers.map((t) => ({ as: 'env', tier: t }) as FactValue));
 	return { ...a, facts: capFacts(facts) };
+}
+
+/** the one action of a "Held by N gates" banner: a link to that rollout's Gates tab (never Approve: which gate a click would lift is the Gates tab's to say) */
+export function openGatesAct(rolloutHref: string): { label: string; href: string; key: string } {
+	const [path, query] = rolloutHref.split('?');
+	return { label: 'Open gates', href: `${path.replace(/\/$/, '')}/gates${query ? `?${query}` : ''}`, key: 'open-gates' };
 }

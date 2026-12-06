@@ -191,6 +191,12 @@ const DENY: Array<{
 			// banner v2 (2026-12-04): the banner's one action navigates to the Gates tab, named by its own tab title.
 			'lib/components/new/BlockedActions.svelte\ttext\t… Gates',
 			'lib/components/new/BlockedActions.svelte\ttext\t… Open gates',
+			// Luka 2026-12-06: Held by N gates / Open gates on multi-gate banners ("i would rather just say that it's blocked by two gates and offer to open gate tab"); the noun is the Gates tab's own.
+			'lib/view-models/banner-anatomy.ts\tcode\tHeld by … gates',
+			'lib/view-models/banner-anatomy.ts\tcode\tHeld by gates',
+			'lib/view-models/banner-anatomy.ts\tcode\t… more gate…',
+			'lib/components/new/app/banner-kind.ts\tcode\tOpen gates',
+			'lib/components/new/app/banner-kind.ts\tcode\t…/gates${query ?',
 			'lib/components/new/data.ts\tcode\t… gate… holding',
 			'lib/components/new/data.ts\tcode\t… of … gates holding',
 			'lib/components/new/inbox-model.ts\tcode\t1 gate holding',
