@@ -15,10 +15,10 @@ const skipDevAuth = !!process.env.SKIP_DEV_AUTH;
 // page — but it does need a version string, since there is no backend to ask.
 const isDemo = process.env.VITE_DEMO === '1';
 // https comes from vite-plugin-mkcert, which downloads the mkcert binary through the
-// unauthenticated GitHub API on first use. Under vitest and in CI nothing needs https,
-// and that download hits the API rate limit (403 at startup), so load it only for a
-// real dev/preview server.
-const useMkcert = !process.env.VITEST && !process.env.CI;
+// unauthenticated GitHub API on first use. Under vitest nothing needs https,
+// and in CI that download hits the API rate limit (403 at startup), so load it only for a
+// real dev/preview server (the layout job starts one in CI and needs https).
+const useMkcert = !process.env.VITEST;
 
 export default defineConfig({
 	// Two dev servers sharing one node_modules (worktrees symlink it) must not
