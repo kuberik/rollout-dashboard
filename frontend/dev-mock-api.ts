@@ -200,7 +200,8 @@ export async function mockApiPlugin(): Promise<Plugin> {
 				 *                   in miniature.
 				 *   MOCK_PARTIAL=slow|unreachable  one cluster's LAST-KNOWN data stays on the
 				 *                   page, flagged stale with that typed reason.
-				 *   MOCK_FAIL=1     the rollout's events list gains a Normal/Warning
+				 *   MOCK_GITHUB_MS=<ms>  only GitHub-backed routes are slow (see below).
+ *   MOCK_FAIL=1     the rollout's events list gains a Normal/Warning
 				 *                   pair, so `EventsCard`'s info glyph is reachable.
 				 *
 				 * Without them this block does nothing at all.
@@ -214,7 +215,11 @@ export async function mockApiPlugin(): Promise<Plugin> {
 					res.setHeader('Content-Type', 'text/plain');
 					return res.end('upstream connect error or disconnect/reset before headers');
 				}
-				const slowMs = Number(process.env.MOCK_SLOW || 0);
+				/* MOCK_GITHUB_MS=<ms>: only the GitHub-backed routes (/api/github/*, a rollout's /commits) answer after <ms>, the cost a real
+				   server pays asking GitHub; for timing what the browser does with that wait (cold vs repeat visit). */
+				const ghMs = Number(process.env.MOCK_GITHUB_MS || 0);
+				const isGithubRoute = /^\/api\/(clusters\/[^/]+\/)?(github\/|rollouts\/[^/]+\/[^/]+\/commits(\?|$))/.test(String(req.url));
+				const slowMs = Number(process.env.MOCK_SLOW || 0) + (isGithubRoute ? ghMs : 0);
 				if (slowMs > 0) {
 					const url = req.url;
 					setTimeout(() => {
