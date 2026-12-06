@@ -81,6 +81,13 @@ export default defineConfig({
 		},
 	},
 	test: {
+		// With ~700 test files the worker->main RPC occasionally misses its 60s reply window
+		// ("Timeout calling onTaskUpdate") while every test has passed (seen on main and
+		// locally, not tied to one file). It is a transport timeout, not a test result;
+		// every other unhandled error still fails the run.
+		onUnhandledError(error) {
+			if (/Timeout calling "onTaskUpdate"/.test(String(error?.message))) return false;
+		},
 		workspace: [
 			{
 				extends: './vite.config.ts',
