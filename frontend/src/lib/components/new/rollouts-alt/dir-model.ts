@@ -10,7 +10,10 @@
  */
 import { approvalWord } from '../state-words';
 import { failingRow, rolloutsList, type StrandRow, type RestRow, type GroupKey } from '../rollouts-page';
-import { rawAt, type HomeState } from '../data';
+import { rawAt, ago, shortBuild, type HomeState } from '../data';
+import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import { environmentOfRollout, rolloutPath, sourceClusterName } from '$lib/source-dashboard';
+import { getDisplayVersion } from '$lib/utils';
 import { matches, type FilterQuery } from '$lib/components/filter/filter-model';
 import { entries, rolloutDefs, entryText, nsOfHref, type Entry, type StateKey } from '../rollouts-filter';
 import { dayDeployBuckets } from '$lib/view-models/deploy-buckets';
@@ -76,6 +79,26 @@ function restItem(r: RestRow, nowMs: number): DirItem {
 		version: r.code, age: r.age, yours: false, change: null, spark: sparkOf(r.href, nowMs), act: null, src: { kind: 'rest', row: r }
 	};
 }
+/** R4-UX-02: the env tier a rollout that no Environment points at is listed under (a neutral, theme-less env chip), never dropped */
+export const NO_ENV = 'no env';
+/** R4-UX-02 (2026-12-07): a Rollout no Environment record points at has no promotion lane, so the fleet model leaves it out; /rollouts still lists
+ *  it (the list is EVERY rollout, and a gate on another row can name it), at rest, under the neutral "no env" tier, with its deployed version */
+export function noEnvItems(known: ReadonlySet<string>, nowMs: number): DirItem[] {
+	const s = liveSource();
+	if (!s) return [];
+	const out: DirItem[] = [];
+	for (const r of s.rollouts) {
+		const ns = r.metadata?.namespace ?? '', name = r.metadata?.name ?? '';
+		if (!ns || !name) continue;
+		const href = rolloutPath(sourceClusterName(r) || 'local', ns, name);
+		if (known.has(href) || environmentOfRollout(s.environments, r)?.spec?.environment) continue;
+		const h = r.status?.history?.[0];
+		const version = (h?.version ? shortBuild(getDisplayVersion(h.version)) : null) ?? '';
+		const row: RestRow = { key: href, app: name, href, place: '', rep: true, sentence: version ? 'Deployed' : 'Not deployed', code: version, age: ago(h?.timestamp ?? null), tier: NO_ENV };
+		out.push({ ...restItem(row, nowMs), word: row.sentence });
+	}
+	return out;
+}
 const entryOf = (i: DirItem): Entry => ({ state: i.state, ns: i.ns, tier: i.tier, cluster: i.cluster, name: i.name, version: i.version });
 
 export const byState = (a: DirItem, b: DirItem) => STATE_RANK[a.state] - STATE_RANK[b.state] || ageSecs(a.age) - ageSecs(b.age) || a.name.localeCompare(b.name) || tierRank(a.tier) - tierRank(b.tier);
@@ -97,6 +120,7 @@ export function dirItems(hs: HomeState, nowMs: number): DirItem[] {
 	if (lead) push(activeItem(lead, 'failing', nowMs));
 	for (const g of P.groups) for (const r of g.rows) push(activeItem(r, GROUP_STATE[g.key], nowMs));
 	for (const r of P.rest) push(restItem(r, nowMs));
+	for (const i of noEnvItems(new Set(out.map((x) => x.href)), nowMs)) push(i);
 	return out.sort(byState);
 }
 

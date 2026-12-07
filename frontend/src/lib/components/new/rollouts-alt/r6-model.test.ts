@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { r6Page, activeView, viewQuery, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H } from './r6-model';
+import { r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H } from './r6-model';
 import { EMPTY_QUERY } from '$lib/components/filter/filter-model';
 import { NOW } from '../data';
 
@@ -7,7 +7,7 @@ const now = NOW.getTime();
 for (const hs of ['incident', 'calm'] as const) {
 	it(`${hs}: view counts agree with the rows the view lists`, () => {
 		const P = r6Page(hs, now, EMPTY_QUERY);
-		expect(P.views[0].count).toBe(P.D.total);
+		expect(P.views.map((v) => v.id)).toEqual(CHIPS);
 		for (const v of P.views) {
 			const R = r6Page(hs, now, viewQuery(v.id));
 			expect(R.matched, v.id).toBe(v.count);
@@ -171,7 +171,7 @@ it('sort is a token that orders and never filters; it round-trips via the URL', 
 		const R = r6Filter(B, f, 10000);
 		expect(R.matched).toBe(base.matched);
 		expect(R.grouped).toBe(false);
-		expect(R.views.find((v) => v.active)?.id).toBe('all');
+		expect(R.views.some((v) => v.active)).toBe(false);
 		const back = parseR6(r6Params(new URLSearchParams(), f));
 		expect(sortOf(back)).toBe(s);
 	}
@@ -234,4 +234,33 @@ it('the real fleet: inside every state group the rows are name, then pipeline, t
 			expect(a.name.localeCompare(b.name) < 0 || (a.name === b.name && byTier(a, b) <= 0), `${a.key} before ${b.key}`).toBe(true);
 		}
 	}
+});
+
+it('R4-DES-1 / R4-UX-04: one fixed chip set; a chip is lit while its token is in the query and counts what a press shows', () => {
+	const f = { q: '', clauses: [{ key: 'env', op: 'is' as const, values: ['prod'] }] };
+	const P = r6Page('incident', now, f);
+	expect(P.views.map((v) => v.id)).toEqual(CHIPS);
+	for (const v of P.views) {
+		const on = toggleView(v.id, f);
+		const R = r6Page('incident', now, on);
+		expect(R.matched, v.id).toBe(v.count);
+		expect(R.views.find((x) => x.id === v.id)?.active, v.id).toBe(true);
+		/* a press keeps the env token; a second press takes only its own token out */
+		expect(on.clauses.some((c) => c.key === 'env')).toBe(true);
+		expect(toggleView(v.id, on).clauses.filter((c) => c.values.length)).toEqual(f.clauses);
+	}
+	/* zzzz: every chip is still there, at 0 */
+	const Z = r6Page('incident', now, { q: 'zzzz', clauses: [] });
+	expect(Z.views.map((v) => v.id)).toEqual(CHIPS);
+	expect(Z.views.every((v) => v.count === 0)).toBe(true);
+});
+it('R4-UX-03: free text matches the state words a row prints; an unknown token keeps nothing and offers the real values', () => {
+	const held = r6Page('incident', now, viewQuery('held'));
+	const T = r6Page('incident', now, { q: 'held', clauses: [] });
+	for (const r of held.rows) expect(T.rows.map((x) => x.key)).toContain(r.key);
+	expect(held.rows.every((r) => r6Text(r).some((t) => t.toLowerCase().includes('held')))).toBe(true);
+	const U = r6Page('incident', now, { q: '', clauses: [{ key: 'state', op: 'is', values: ['stuck'] }] });
+	expect(U.matched).toBe(0);
+	expect(U.unknown[0]?.value).toBe('stuck');
+	expect(U.unknown[0]?.valid.map((v) => v.value)).toContain('held');
 });

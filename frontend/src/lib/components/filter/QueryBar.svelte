@@ -52,7 +52,8 @@
 		search = true,
 		placeholder = 'Search or filter',
 		placeholderShort = 'Search or filter',
-		label = 'Search and filter'
+		label = 'Search and filter',
+		strict = false
 	}: {
 		defs: FacetDef<E>[];
 		rows?: E[];
@@ -66,6 +67,9 @@
 		placeholder?: string;
 		placeholderShort?: string;
 		label?: string;
+		/** R4-UX-03 (rollouts, 2026-12-07): a finished `key:value` whose value no row carries is APPLIED (the list empties and the page offers the
+		 *  real values) instead of staying unapplied text over the whole list. Off by default: other pages keep the forgiving rule. */
+		strict?: boolean;
 	} = $props();
 
 	const uid = `qb-${Math.random().toString(36).slice(2, 8)}`;
@@ -262,10 +266,11 @@
 		let q: FilterQuery = query;
 		let rest = draft;
 		for (const t of [...p.tokens].reverse()) {
-			if (t.kind !== 'qual' || t.problem || !t.values.length || t.values.some((v) => v.value === null)) continue;
+			const loose = strict && t.kind === 'qual' && t.keyKnown && t.values.length > 0 && !!t.problem?.startsWith('No ');
+			if (!loose && (t.kind !== 'qual' || t.problem || !t.values.length || t.values.some((v) => v.value === null))) continue;
 			const c = clauseOf(q, t.key);
 			const op: Op = t.neg ? 'not' : 'is';
-			const vals = t.values.map((v) => v.value!);
+			const vals = t.values.map((v) => v.value ?? v.raw.replace(/"/g, '').toLowerCase());
 			q = setValues(q, t.key, c && c.op === op ? [...new Set([...c.values, ...vals])] : vals, op);
 			rest = rest.slice(0, t.start) + rest.slice(t.end);
 		}
@@ -358,7 +363,12 @@
 			const it = vitems[active];
 			/* typing names a value to apply: one already applied stays (the blur path's guard); picking from the list still toggles */
 			if (it) { if (!(via === 'type' && vq.trim() && it.selected)) toggle(it.value); }
-			else if (vq.trim()) return;
+			else if (vq.trim()) {
+				/* strict (R4-UX-03): a typed value no row carries is applied, so the list says "nothing" and the page offers the real values */
+				if (!strict || e.key !== 'Enter') return;
+				const c = clauseOf(query, vkey);
+				onchange(setValues(query, vkey, [...new Set([...(c?.values ?? []), vq.trim().toLowerCase()])], c?.op ?? (vneg ? 'not' : 'is')));
+			}
 			vq = '';
 			if (via === 'type' && e.key !== ',') finishTyped();
 		}
