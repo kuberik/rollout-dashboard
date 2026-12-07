@@ -175,11 +175,13 @@
 		<!-- The separator travels with the build (one nowrap group): a wrap
 		     at phone width moves "/ build" together, never leaving a line
 		     that ends on a bare slash after the star. -->
-		<span class="inline-flex items-baseline gap-x-3 whitespace-nowrap" data-type-role="page-title">
-			<span class="t-title text-fg-disabled" aria-hidden="true">/</span>
+		<!-- a long build version (over 20 chars) on a phone drops to body-size mono without its slash, and wraps at its . - + _ joints
+		     rather than push the page wider than the screen -->
+		<span class="inline-flex min-w-0 max-w-full items-baseline gap-x-3 whitespace-nowrap" data-type-role="page-title">
+			<span class="t-title text-fg-disabled {build.length > 20 ? 'max-sm:hidden' : ''}" aria-hidden="true">/</span>
 			<a
 				href={changePathForRollout(rollout, name, build)}
-				class="t-code-lg text-fg-muted hover:text-fg hover:underline">{build}</a
+				class="t-code-lg min-w-0 whitespace-normal text-fg-muted [overflow-wrap:anywhere] hover:text-fg hover:underline {build.length > 20 ? 'max-sm:text-[13px]! max-sm:leading-5! max-sm:font-normal!' : ''}">{#each build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</a
 			>
 		</span>
 	{/if}
