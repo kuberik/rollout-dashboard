@@ -13,6 +13,7 @@
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 	import { queryRetry, queryRetryDelay, pollWhenHealthy, staleTimeWhenHealthy } from '$lib/api/errors';
 	import { startEventStream } from '$lib/api/events';
+	import { installHoverPrefetch } from '$lib/api/hover-prefetch';
 	import { installGithubPersistence } from '$lib/api/github-persist';
 	import { installFleetPersistence } from '$lib/api/fleet-persist';
 	import { installReleaseCatalogueFeed } from '$lib/releases/feed';
@@ -352,6 +353,8 @@
 	// The fleet from the last visit (IndexedDB) paints while /api/rollouts refetches; see $lib/api/fleet-persist.
 	installFleetPersistence(queryClient);
 	startEventStream(queryClient);
+	// Resting on a rollout link prefetches that rollout's detail and permissions; see $lib/api/hover-prefetch.
+	if (typeof window !== 'undefined') onDestroy(installHoverPrefetch(queryClient));
 	// The approve action writes each place's own cached rollout as well as the fleet fixture (components/new/approvals.svelte.ts).
 	installApprovalCache(queryClient);
 	// Feeds the release-catalogue registry from every rollouts-list response
