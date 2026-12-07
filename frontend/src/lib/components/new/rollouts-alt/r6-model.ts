@@ -229,9 +229,10 @@ export function listItems(rows: readonly DirItem[], groupOf: ((i: DirItem) => Gr
 	});
 	return out;
 }
-export function offsetsOf(items: readonly ListItem[], rowH: number): Float64Array {
+export function offsetsOf(items: readonly ListItem[], rowH: number | ((item: DirItem) => number)): Float64Array {
 	const o = new Float64Array(items.length + 1);
-	for (let i = 0; i < items.length; i++) o[i + 1] = o[i]! + (items[i]!.kind === 'group' ? GROUP_H : rowH);
+	const h = typeof rowH === 'number' ? () => rowH : rowH;
+	for (let i = 0; i < items.length; i++) { const x = items[i]!; o[i + 1] = o[i]! + (x.kind === 'group' ? GROUP_H : h(x.item)); }
 	return o;
 }
 /** the items [from, to) to render for a viewport of `view` px starting `top` px into the list, `overscan` px extra each side */

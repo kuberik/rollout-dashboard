@@ -30,6 +30,7 @@
 	import { waveMark } from '$lib/view-models/wave-mark';
 	import { r6Base, r6Filter, listItems, offsetsOf, virtualRange, type ListItem, viewQuery, parseR6, r6Params, r6Text, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId, type GroupId } from './r6-model';
 	import type { PageProps } from '../pages';
+	import { narrowHeightOf } from './r6-facts';
 
 	let { state: hs, header }: PageProps & { header?: Snippet } = $props();
 	const nowMs = $derived((void $now, NOW.getTime()));
@@ -106,8 +107,8 @@
 
 	/* the virtual list: a flat run of items (dividers and rows) of fixed heights; the range follows the scroller */
 	let cw = $state(typeof innerWidth === 'number' ? Math.max(0, innerWidth - (innerWidth >= 640 ? 280 : 34)) : 1000);
-	/* the same 800 the row's @container rule uses: wide = one 44px line, narrow = the 88px three-line row */
-	const rowH = $derived(cw < 800 ? 88 : 44);
+	/* the same 800 the row's @container rule uses: wide = one 44px line, narrow = 88px with a third line (change / Approve), 64px without (R2-DES-2) */
+	const rowH = $derived(cw < 800 ? narrowHeightOf : 44);
 	const items = $derived(listItems(M.rows, M.grouped ? (i) => grp(i)! : null));
 	const offsets = $derived(offsetsOf(items, rowH));
 	let listEl = $state<HTMLElement | null>(null);
@@ -209,8 +210,8 @@
 	/* Card clips with overflow: clip (not hidden) so the sticky dividers still stick to <main> / the window while the corners stay round */
 	.rl :global(.card-cq) { overflow: clip; }
 	/* wide (container >= 800): the row's subgrid; the 0-wide edge tracks + the 16 gap = the card's 16 inset. Tracks: name, env, state, version, change, age, chevron */
-	@container rl (min-width: 800px) { .rows { grid-template-columns: 0 minmax(8rem, 11rem) 8rem minmax(8rem, 11rem) minmax(6rem, 7.5rem) minmax(0, 1fr) 2.5rem 1rem 0; column-gap: 12px; } }
-	@container rl (min-width: 1300px) { .rows { column-gap: 16px; grid-template-columns: 0 minmax(11rem, 14rem) 10rem 14rem 10rem minmax(0, 1fr) 2.5rem 1rem 0; } }
+	@container rl (min-width: 800px) { .rows { grid-template-columns: 0 minmax(8rem, 10rem) 7.5rem minmax(8rem, 10rem) minmax(7.5rem, 9.5rem) minmax(0, 1fr) 2.5rem 1rem 0; column-gap: 12px; } }
+	@container rl (min-width: 1300px) { .rows { column-gap: 16px; grid-template-columns: 0 minmax(11rem, 14rem) 10rem 14rem 11.5rem minmax(0, 1fr) 2.5rem 1rem 0; } }
 	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
 	.qbw :global(.qb) { max-width: none; }
 	.sp-h { grid-column: 1 / -1; padding: 0; }
