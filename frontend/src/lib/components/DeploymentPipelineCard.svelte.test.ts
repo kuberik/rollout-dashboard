@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { render } from '@testing-library/svelte';
+import { render, fireEvent } from '@testing-library/svelte';
 import DeploymentPipelineCard from './DeploymentPipelineCard.svelte';
 
 /* QA round 2, A2: a deploy that is still going out and whose canary has not started selects the NEXT step, never "Final check". */
@@ -95,7 +95,7 @@ describe('DeploymentPipelineCard step list', () => {
 			{ label: 'Stage 3 · 100%', state: 'pending', mark: 'pending' },
 			{ label: 'Check', state: 'pending', mark: 'pending' }
 		]);
-		expect(container.querySelector('[data-pipeline-rollup]')?.textContent).toBe('3/6 steps');
+		expect(container.querySelector('[data-pipeline-rollup]')?.textContent).toBe('3 of 6 steps done');
 		/* the active step is selected; its pane is the film's traffic row */
 		expect(container.querySelector('.dpc-desktop [aria-current="step"] [data-step-label]')?.textContent).toContain('Stage 2');
 		expect(container.querySelector('[data-testid="stage-split"]')?.textContent?.replace(/\s+/g, ' ')).toContain('Traffic on 4.46.0 50%');
@@ -119,5 +119,115 @@ describe('DeploymentPipelineCard step list', () => {
 		expect(container.querySelector('.animate-ping')).toBeNull();
 		expect(container.querySelector('.bar-progress-active')).toBeNull();
 		expect(container.querySelector('[class*="transition-[width]"]')).toBeNull();
+	});
+});
+
+/* Luka 2026-12-07: "icon is static yellow on that step and running is just static text". A running TEST is in flight like a deploy: the
+   blue turning arc on its step and on its row, never a pie and never yellow. A timed check (the bake) fills a yellow pie. A step whose
+   traffic has reached its weight is done: the Test row is the active one ("10% canary should've been completed, then test blue"). */
+describe('DeploymentPipelineCard running checks move', () => {
+	const steps3 = [{ traffic: '10%', pause: {} }, { traffic: '50%', pause: {} }, { traffic: '100%' }];
+	const kr3 = { metadata: { name: 'kr', namespace: 'ns' }, spec: { strategy: { canary: { steps: steps3 } } }, status: {} } as any;
+	const smoke = (phase: string) => ({ metadata: { name: 'smoke-test' }, spec: { rolloutName: 'kr', stepIndex: 1 }, status: { phase } }) as any;
+	const render1 = (test: any, o: { idx?: number; state?: string; bake?: string; done?: boolean; bakeStart?: number; bakeTime?: string } = {}) => {
+		const e = { bakeStatus: o.bake ?? 'Deploying', timestamp: new Date().toISOString(), version: { tag: '4.46.0' }, ...(o.bakeStart != null ? { bakeStartTime: new Date(Date.now() - o.bakeStart * 1000).toISOString() } : {}) };
+		return render(DeploymentPipelineCard, {
+			props: {
+				rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { bakeTime: o.bakeTime ?? '5m' }, status: { history: [e] } } as any,
+				latestEntry: e,
+				pipelineValidRollouts: [{ rolloutResource: { name: 'kr', namespace: 'ns' }, kruiseRollout: kr3, rolloutData: { currentStepIndex: o.idx ?? 1, currentStepState: o.state ?? 'StepPaused' }, canarySteps: steps3, isCompleted: !!o.done }],
+				pipelineValidTests: test ? [test] : [], healthChecks: [], canUpdate: false, namespace: 'ns', name: 'r', onContinue: () => {}
+			} as any
+		});
+	};
+	const open = async (c: HTMLElement) => { await fireEvent.click(c.querySelector('.dpc-desktop [data-step="test"]')!); return c; };
+	const stepOf = (c: HTMLElement, kind: string, nth = 0) => c.querySelectorAll(`.dpc-desktop [data-step="${kind}"]`)[nth] as HTMLElement;
+	const pieOf = (el: Element | null) => el?.querySelector('.sm-pm-progress .sm-pm-pie') ?? null;
+
+	test('traffic at the weight and the test running: Stage 1 is done, the Test step is the one active step, in blue', () => {
+		const { container } = render1(smoke('Running'));
+		const stage1 = stepOf(container, 'stage', 0);
+		const test = stepOf(container, 'test');
+		expect(stage1.dataset.stepState).toBe('done');
+		expect(stage1.querySelector('[data-pipe-mark="done"]')).toBeTruthy();
+		expect(test.dataset.stepState).toBe('running');
+		const mark = test.querySelector('[data-pipe-mark]') as HTMLElement;
+		expect(mark.dataset.pipeMark).toBe('deploying');
+		expect(mark.querySelector('svg.sm-spin')).toBeTruthy();
+		expect(mark.querySelector('[data-sm-ring="deploying"]')).toBeTruthy();
+		expect(mark.querySelector('.sm-pm, [data-sm-ring="checking"]')).toBeNull();
+		expect(container.querySelector('.dpc-desktop [aria-current="step"] [data-step-label]')?.textContent).toContain('Test');
+	});
+	test('the test row carries the same blue arc before its name; the word stays "Running" and neutral; no ping', async () => {
+		const container = await open(render1(smoke('Running')).container);
+		const rowEl = container.querySelector('[data-test-row="Running"]')!;
+		const mark = rowEl.querySelector('[data-test-mark="Running"]') as HTMLElement;
+		expect(rowEl.firstElementChild).toBe(mark);
+		expect(mark.querySelector('[data-pipe-mark="deploying"] svg.sm-spin')).toBeTruthy();
+		expect(mark.querySelector('.sm-pm')).toBeNull();
+		const word = rowEl.querySelector('[data-test-word]')!;
+		expect(word.textContent).toBe('Running');
+		expect(word.className).not.toMatch(/text-(active|progress|danger|success|held)/);
+		expect(container.querySelector('.animate-ping')).toBeNull();
+	});
+	test('Passed is the done mark and Failed the failed mark: neither moves', async () => {
+		const ok = await open(render1(smoke('Succeeded'), { idx: 2, state: 'StepUpgrade' }).container);
+		const okMark = ok.querySelector('[data-test-row="Succeeded"] [data-test-mark]') as HTMLElement;
+		expect(okMark.querySelector('[data-pipe-mark="done"]')).toBeTruthy();
+		expect(okMark.querySelector('.sm-spin, .sm-pm')).toBeNull();
+		const bad = await open(render1(smoke('Failed')).container);
+		const badMark = bad.querySelector('[data-test-row="Failed"] [data-test-mark]') as HTMLElement;
+		expect(badMark.querySelector('[data-pipe-mark="failed"]')).toBeTruthy();
+		expect(badMark.querySelector('.sm-spin, .sm-pm')).toBeNull();
+	});
+	test('the Check step while checking: a YELLOW pie of counted bake over bake time', () => {
+		const { container } = render1(null, { idx: 3, state: 'Completed', bake: 'InProgress', done: true, bakeStart: 150, bakeTime: '10m' });
+		const check = container.querySelector('.dpc-desktop [data-step="bake"] [data-pipe-mark]')!;
+		expect(pieOf(check)).toBeTruthy();
+		expect(check.querySelector('.sm-spin')).toBeNull();
+	});
+	test('the Check step with no bake time: the arc turns in the checking ring (yellow)', () => {
+		const { container } = render1(null, { idx: 3, state: 'Completed', bake: 'InProgress', done: true, bakeStart: 150, bakeTime: '' });
+		const check = container.querySelector('.dpc-desktop [data-step="bake"] [data-pipe-mark]')!;
+		expect(check.querySelector('[data-sm-ring="checking"] svg.sm-spin')).toBeTruthy();
+	});
+	test('first render of a moving mark has no entrance pop or ping', () => {
+		const { container } = render1(smoke('Running'));
+		expect(container.querySelector('.pm-pop')).toBeNull();
+		expect(container.querySelector('.animate-ping')).toBeNull();
+	});
+});
+
+describe('DeploymentPipelineCard several tests in one step', () => {
+	const steps3 = [{ traffic: '10%', pause: {} }, { traffic: '50%', pause: {} }, { traffic: '100%' }];
+	const kr3 = { metadata: { name: 'kr', namespace: 'ns' }, spec: { strategy: { canary: { steps: steps3 } } }, status: {} } as any;
+	const t = (name: string, phase: string) => ({ metadata: { name }, spec: { rolloutName: 'kr', stepIndex: 1 }, status: { phase } }) as any;
+	const go = (tests: any[]) => {
+		const e = { bakeStatus: 'Deploying', timestamp: new Date().toISOString(), version: { tag: 't' } };
+		return render(DeploymentPipelineCard, { props: {
+			rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: {}, status: { history: [e] } } as any, latestEntry: e,
+			pipelineValidRollouts: [{ rolloutResource: { name: 'kr', namespace: 'ns' }, kruiseRollout: kr3, rolloutData: { currentStepIndex: 1, currentStepState: 'StepPaused' }, canarySteps: steps3, isCompleted: false }],
+			pipelineValidTests: tests, healthChecks: [], canUpdate: false, namespace: 'ns', name: 'r', onContinue: () => {}
+		} as any });
+	};
+	const label = (c: HTMLElement) => c.querySelector('.dpc-desktop [data-step="test"] [data-step-label]')?.textContent?.replace(/\s+/g, ' ').trim();
+	test('the step label counts what passed, in words', () => {
+		expect(label(go([t('a', 'Succeeded'), t('b', 'Running'), t('c', 'Running')]).container)).toBe('Tests · 1 of 3 passed');
+	});
+	test('a failure wins the label', () => {
+		expect(label(go([t('a', 'Succeeded'), t('b', 'Failed'), t('c', 'Running')]).container)).toBe('Tests · 1 failed');
+	});
+	test('one test keeps its name', () => {
+		expect(label(go([t('smoke-test', 'Running')]).container)).toBe('Test · smoke-test');
+	});
+	test('the pane lists failed, then running, then pending, then passed', async () => {
+		const { container } = go([t('s', 'Succeeded'), t('p', 'Pending'), t('r', 'Running'), t('f', 'Failed')]);
+		await fireEvent.click(container.querySelector('.dpc-desktop [data-step="test"]')!);
+		const names = Array.from(container.querySelectorAll('[data-test-row]')).filter((e) => (e as HTMLElement).offsetParent !== null || true).slice(0, 4).map((e) => e.textContent?.trim().split(/\s/)[0]);
+		expect(names).toEqual(['f', 'r', 'p', 's']);
+	});
+	test('the rollup says what it counts', () => {
+		expect(go([t('a', 'Running')]).container.querySelector('[data-pipeline-rollup]')?.textContent).toBe('2 of 6 steps done');
+		expect(go([t('a', 'Failed')]).container.querySelector('[data-pipeline-rollup]')?.textContent).toBe('Failed · 2 of 6 steps done');
 	});
 });
