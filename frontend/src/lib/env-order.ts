@@ -28,8 +28,20 @@ const EXACT_RANK: Record<string, number> = {
 	production: 7
 };
 
+/* pure and called for every place on every render (sort comparators included): remembered per name; a fleet has a handful of names */
+const rankCache = new Map<string, number>();
 export function getEnvironmentRank(name: string | undefined | null): number {
 	if (!name) return UNKNOWN_RANK;
+	let r = rankCache.get(name);
+	if (r === undefined) {
+		r = rankOfName(name);
+		if (rankCache.size > 1000) rankCache.clear();
+		rankCache.set(name, r);
+	}
+	return r;
+}
+
+function rankOfName(name: string): number {
 	const lead = EXACT_RANK[name.toLowerCase().split(/[-_./\s:]/, 1)[0]];
 	if (lead !== undefined) return lead;
 	for (const bucket of TIER_BUCKETS) {

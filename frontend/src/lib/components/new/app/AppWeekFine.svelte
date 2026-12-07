@@ -18,6 +18,7 @@
 	import { barPath } from '$lib/components/charts/ActivityChart.svelte';
 	import { TONE } from '$lib/view-models/state-tone';
 	import { displayTimeZone } from '$lib/timezone.svelte';
+	import { dateFormat } from '$lib/display-time';
 	import { niceTicks, windowLine, weekSentence, type WeekWindow } from './app-model';
 
 	let { variant, windows, week }: { variant: 'bars2' | 'spark2'; windows: WeekWindow[]; week: { deploys: number; failed: number; rolledBack: number; medianHealthyMs: number | null } } = $props();
@@ -38,7 +39,7 @@
 	const ticks = $derived(niceTicks(max));
 	const top = $derived(ticks[ticks.length - 1]);
 	const y = (v: number) => TOP + (PH - TOP) * (1 - v / top);
-	const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleString('en-GB', { ...o, timeZone: displayTimeZone() });
+	const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => dateFormat('en-GB', { ...o, timeZone: displayTimeZone() }).format(ms);
 	/* Luka 2026-12-05 21:08 ("a bit weird how time is displayed on hover"): the window reads like a sentence: "Thu 4 Dec, 06:00–12:00",
 	   24-hour clock in the display zone (Local / UTC setting), the last window ending at "midnight", no zone suffix */
 	const hm = (ms: number) => fmt(ms, { hour: '2-digit', minute: '2-digit', hour12: false });
