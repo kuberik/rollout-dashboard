@@ -96,7 +96,7 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/auto-rollback-fixtures')).install(true);
 		/* exp/overview-film: basket-api, the rollout Overview's canary and checking states (overview-film-fixtures.ts) */
 		(await import('./src/lib/demo/overview-film-fixtures')).install(true);
-		/* MOCK_RUNNING_CHECK=test|test-unknown|bake: start with a check in flight (also GET /api/demo/running-check?mode=) */
+		/* MOCK_RUNNING_CHECK=test|bake: start with a check in flight (also GET /api/demo/running-check?mode=) */
 		(await import('./src/lib/demo/extra-fixtures')).setRunningCheck(process.env.MOCK_RUNNING_CHECK ?? null);
 		resetDemoState();
 	}

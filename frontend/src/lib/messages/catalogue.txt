@@ -438,7 +438,6 @@ lib/components/DeploymentPipelineCard.svelte	aria-label	…{node.weight ? ` $…
 lib/components/DeploymentPipelineCard.svelte	text	Deployment pipeline
 lib/components/DeploymentPipelineCard.svelte	code	Deployment started
 lib/components/DeploymentPipelineCard.svelte	code	Final check
-lib/components/DeploymentPipelineCard.svelte	code	In Progress
 lib/components/DeploymentPipelineCard.svelte	code	Jump to …
 lib/components/DeploymentPipelineCard.svelte	code	Jump to active stage
 lib/components/DeploymentPipelineCard.svelte	title	Parallel rollouts progress independently
@@ -2177,6 +2176,7 @@ lib/view-models/blocking-story.ts	code	Waiting for someone to approve it
 lib/view-models/blocking-story.ts	code	Waiting for the service it depends on to ship a newer version
 lib/view-models/blocking-story.ts	code	was cancelled
 lib/view-models/blocking-story.ts	code	waves start at
+lib/view-models/canary-step-status.ts	code	In Progress
 lib/view-models/changes.ts	code	… in progress
 lib/view-models/changes.ts	code	… moving
 lib/view-models/changes.ts	code	… of … live

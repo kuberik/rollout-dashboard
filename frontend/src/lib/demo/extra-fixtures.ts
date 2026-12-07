@@ -76,18 +76,9 @@ export const getExtraOverview = (): OverviewHooks | null => overviewHooks;
 /**
  * Which in-flight check the overview-film places draw (mock only; overview-film-fixtures.ts). Lives here, not there, because
  * respond.ts must read it synchronously and this module is already in the demo bundle. Off (null) unless the dev server or
- * GET /api/demo/running-check?mode=test|test-unknown|bake turns it on.
+ * GET /api/demo/running-check?mode=test|bake turns it on.
  */
-export type RunningCheck = 'test' | 'test-unknown' | 'bake' | null;
+export type RunningCheck = 'test' | 'bake' | null;
 let runningMode: RunningCheck = null;
-export const setRunningCheck = (m: string | null): RunningCheck => (runningMode = m === 'test' || m === 'test-unknown' || m === 'bake' ? m : null);
+export const setRunningCheck = (m: string | null): RunningCheck => (runningMode = m === 'test' || m === 'bake' ? m : null);
 export const runningCheck = (): RunningCheck => runningMode;
-
-/**
- * Mock only: builds that have "just been published" for basket-api's prod eu-west-1 rollout (overview-film-fixtures.ts shape()),
- * one more per GET /api/demo/arrive. Lets the rollout Overview's live-arrival sweep be seen on a poll. 0 = none.
- */
-let arrivedBuilds = 0;
-export const arriveBuild = (): number => ++arrivedBuilds;
-export const resetArrivals = (): void => { arrivedBuilds = 0; };
-export const arrivedBuildCount = (): number => arrivedBuilds;

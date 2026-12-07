@@ -36,14 +36,14 @@
 		/**
 		 * r42 atom "Progress mark" (opt-in, /design/atoms): 0..1 of the act in flight, drawn INSIDE the checking / deploying
 		 * mark as a pie in the state's solid (the clock hand / turning arc it replaces). Checking = elapsed / expected
-		 * duration, which the Deployment pipeline card passes for a running test (start to its job's activeDeadlineSeconds) and
-		 * for a bake (counted bake time / spec.bakeTime), re-derived on a one-second tick; deploying = steps done / steps
+		 * duration, which the Deployment pipeline card passes for a bake (counted bake time / spec.bakeTime, or a step's own bake window),
+		 * re-derived on a one-second tick. A running TEST is not timed: it is in flight like a deploy, so it is the blue deploying arc; deploying = steps done / steps
 		 * (nothing passes that yet). Reference: Linear's in-progress status glyph (ring + pie) and its assignee progress
 		 * ring (16px, 1.5px stroke, figure beside). Ignored for every other state.
 		 */
 		progress?: number | null;
 		/**
-		 * Opt-in, `checking` only: a check that is running but whose duration is unknown (a test with no deadline) draws the
+		 * Opt-in, `checking` only: a timed check that is running but whose duration is unknown (a bake with no bake time) draws the
 		 * deploying glyph, the 10px turning arc (1.2s per turn, linear), in the CHECKING ring and ink (yellow) instead of the
 		 * static clock hand. Hue still says "checking"; the motion says "something is happening". `progress` wins when both
 		 * are set. No spin under prefers-reduced-motion (the arc then rests, still the arc, not the hand).

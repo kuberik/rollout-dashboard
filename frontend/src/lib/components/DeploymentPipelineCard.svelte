@@ -2,6 +2,7 @@
 
 <script lang="ts">
 	import PipeMark from './PipeMark.svelte';
+	import { stepRows, type StepFacts } from '$lib/view-models/canary-step-status';
 	import { watched, liveOpen } from '$lib/watched.svelte';
 	import { untrack } from 'svelte';
 	import Leaving from './Leaving.svelte';
@@ -44,7 +45,7 @@
 		extractDatadogInfoFromContainers
 	} from '$lib/utils';
 	import { now, nowSecond } from '$lib/stores/time';
-	import { bakeFraction, fraction, runningTestsFraction, testFraction } from '$lib/view-models/check-progress';
+	import { bakeFraction, fraction } from '$lib/view-models/check-progress';
 	import StatusMark from './StatusMark.svelte';
 	import { HEALTH_CHECKS_UNAVAILABLE, classifyCheck, deployWindowStart } from '$lib/view-models/health-witness';
 	import { stageAdvance, type StageAdvance } from '$lib/view-models/stage-advance';
@@ -281,30 +282,14 @@
 					const stageAllDone =
 						rolloutDone && allTestsSucceeded && !bakingNow && !waitingForBake && !bakeFailed;
 
-					let status: NodeStatus;
-					let statusLabel: string;
-					if (rolloutFailed || stageTestsFailed || bakeFailed) {
-						status = 'failed';
-						statusLabel = 'Failed';
-					} else if (isPastStep) {
-						status = 'done';
-						statusLabel = 'Done';
-					} else if (isCurrentStep && bakingNow) {
-						status = 'paused';
-						statusLabel = 'Checking';
-					} else if (isCurrentStep && waitingForBake) {
-						status = 'paused';
-						statusLabel = 'Waiting';
-					} else if (isCurrentStep && stageAllDone) {
-						status = 'done';
-						statusLabel = 'Done';
-					} else if (isCurrentStep) {
-						status = 'running';
-						statusLabel = 'In Progress';
-					} else {
-						status = 'pending';
-						statusLabel = 'Pending';
-					}
+					const facts: StepFacts = {
+						isPastStep, isCurrentStep, isStepPaused, isStepReady, rolloutFailed, stageTestsFailed, bakeFailed, bakingNow,
+						waitingForBake, stageAllDone, hasTests, isLastStep, allTestsSucceeded,
+						testPhases: stepTests.map((t) => t.status?.phase ?? '')
+					};
+					const rows = stepRows(facts);
+					const status: NodeStatus = rows.stage.status;
+					const statusLabel = rows.stage.label;
 
 					const weight = stageWeight(kr.canarySteps[stepIdx]);
 					const isFirstInKr = stepIdx === 0;
@@ -321,7 +306,7 @@
 						krName,
 						krIndex: krIdx,
 						stepIndex: stepIdx,
-						isActive: isCurrentStep && !isPastStep,
+						isActive: status === 'running' || status === 'paused',
 						// For multi-KR, each KR group is self-contained; otherwise all stages are one group
 						firstInGroup: hasMultipleKRs ? isFirstInKr : false,
 						lastInGroup: hasMultipleKRs ? isLastInKr : false,
@@ -353,7 +338,7 @@
 					});
 					/* film pipeline: a stage's tests are their own step right after it ("Test · smoke-test"), never inside the stage row */
 					if (hasTests && !isLastStep) {
-						const ts = testsSubStatus(result[result.length - 1].stageData!);
+						const ts = rows.test!;
 						const names = stepTests.map((t) => t.metadata?.name ?? '').filter(Boolean);
 						result.push({
 							id: `test-${krIdx}-${stepIdx}`,
@@ -366,7 +351,7 @@
 							krName,
 							krIndex: krIdx,
 							stepIndex: stepIdx,
-							isActive: false,
+							isActive: ts.status === 'running' || ts.status === 'paused',
 							firstInGroup: false,
 							lastInGroup: false,
 							stageData: result[result.length - 1].stageData
@@ -433,7 +418,7 @@
 	// KruiseRollout tracks progress in parallel, there can be more than one.
 	let activeNodes = $derived(
 		nodes.filter(
-			(n) => n.kind !== 'test' && (n.status === 'running' || n.status === 'paused' || n.status === 'failed')
+			(n) => (n.status === 'running' || n.status === 'paused' || n.status === 'failed')
 		)
 	);
 
@@ -523,17 +508,17 @@
 
 	// Styling helpers
 	/** a node's status as the one state-tone key (the disc, the ping and the sub-dot all read the table) */
-	/** the step's 16px mark (PipeMark): a running test reads as checking, a running deploy as deploying */
+	/** the step's 16px mark (PipeMark): anything in flight (a deploy, a running test) is the blue turning arc; only a timed check (a bake) is the yellow checking mark */
 	const markOf = (n: StageNode): 'done' | 'deploying' | 'checking' | 'held' | 'failed' | 'pending' =>
-		n.status === 'running' ? (n.kind === 'test' ? 'checking' : 'deploying') : n.status === 'paused' ? 'checking' : n.status;
+		n.status === 'running' ? 'deploying' : n.status === 'paused' ? 'checking' : n.status;
 
 	/**
 	 * RUNNING CHECKS MOVE (Luka 2026-12-07: "icon is static yellow on that step and running is just static text"). A step whose
 	 * mark says `checking` for a timed act draws `StatusMark`'s pie, filling elapsed / expected; when the duration is unknown the
 	 * same mark turns (`spin`, the deploying arc in the checking tone). Sources: the final bake = counted bake time / `spec.bakeTime`;
-	 * a between-stage bake = time since the step's ready-at / its `bake-time` annotation; a Test step = its running tests, start to
-	 * `activeDeadlineSeconds` (a timeout, so the pie fills toward the limit). Read off the ONE-SECOND clock, never the 10 Hz `now`.
-	 * A step that is only `Waiting` (not counting) keeps the static clock hand.
+	 * a between-stage bake = time since the step's ready-at / its `bake-time` annotation (on the Test row once the tests passed). A RUNNING
+	 * test is not a timed check: it is in flight like a deploy, so it is the blue turning arc (`markOf`), never a pie (its timeout is not a
+	 * forecast). Read off the ONE-SECOND clock, never the 10 Hz `now`. A step that is only `Waiting` (not counting) keeps the static hand.
 	 */
 	const stageBakeFraction = (sd: NonNullable<StageNode['stageData']>, at: Date): number | null => {
 		const ann = sd.kr.kruiseRollout?.metadata?.annotations || {};
@@ -545,11 +530,10 @@
 	const motionOf = (n: StageNode, at: Date): { progress: number | null; spin: boolean } => {
 		let progress: number | null = null;
 		if (markOf(n) === 'checking') {
-			if (n.kind === 'test' && n.stageData) progress = runningTestsFraction(n.stageData.stepTests, at);
-			else if (n.kind === 'bake') progress = bakeFraction(latestEntry, rollout.spec?.bakeTime, at);
-			else if (n.kind === 'stage' && n.statusLabel === 'Checking' && n.stageData) progress = stageBakeFraction(n.stageData, at);
+			if (n.kind === 'bake') progress = bakeFraction(latestEntry, rollout.spec?.bakeTime, at);
+			else if ((n.kind === 'stage' || n.kind === 'test') && n.statusLabel === 'Checking' && n.stageData) progress = stageBakeFraction(n.stageData, at);
 		}
-		const timed = n.kind === 'test' ? n.status === 'running' : n.kind === 'bake' ? n.status === 'paused' : n.kind === 'stage' && n.status === 'paused' && n.statusLabel === 'Checking';
+		const timed = n.kind === 'bake' ? n.status === 'paused' : n.status === 'paused' && n.statusLabel === 'Checking';
 		return { progress, spin: timed && progress == null };
 	};
 
@@ -625,24 +609,6 @@
 		if (sd.rolloutFailed || sd.stageTestsFailed) return { status: 'failed', label: 'Failed' };
 		if (sd.rolloutDone) return { status: 'done', label: 'Done' };
 		if (sd.rolloutRunning) return { status: 'running', label: 'Rolling' };
-		return { status: 'pending', label: 'Pending' };
-	}
-
-	function testsSubStatus(sd: NonNullable<StageNode['stageData']>): {
-		status: NodeStatus;
-		label: string;
-	} {
-		if (!sd.hasTests) return { status: 'pending', label: 'None' };
-		const anyFailed = sd.stepTests.some((t) => t.status?.phase === 'Failed');
-		const anyRunning = sd.stepTests.some((t) => t.status?.phase === 'Running');
-		const anyPending = sd.stepTests.some((t) =>
-			['Pending', 'Unknown'].includes(t.status?.phase || '')
-		);
-		const done = sd.isPastStep || (sd.isCurrentStep && sd.isStepPaused && sd.allTestsSucceeded);
-		if (anyFailed) return { status: 'failed', label: 'Failed' };
-		if (done) return { status: 'done', label: 'Passed' };
-		if (anyRunning) return { status: 'running', label: 'Running' };
-		if (anyPending) return { status: 'pending', label: 'Pending' };
 		return { status: 'pending', label: 'Pending' };
 	}
 
@@ -836,13 +802,8 @@
 					getDisplayVersion(latestEntry.version)
 				)}
 				<li class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 py-1.5" data-test-row={phase}>
-					<!-- the step mark's own 16px: a running test fills (known deadline) or turns (unknown), Passed is the done mark, Failed the failed mark; the name and the word stay neutral -->
-					{#if phase === 'Running'}
-						{@const tp = testFraction(test, $nowSecond)}
-						<span data-test-mark="running" data-test-progress={tp == null ? 'unknown' : tp.toFixed(3)}><StatusMark state="checking" progress={tp} spin={tp == null} /></span>
-					{:else}
-						<span data-test-mark={phase}><PipeMark state={phase === 'Succeeded' ? 'done' : phase === 'Failed' ? 'failed' : 'pending'} /></span>
-					{/if}
+					<!-- the step mark's own 16px: a running test is in flight like a deploy, the blue turning arc (never a pie: its timeout is not a forecast); Passed the done mark, Failed the failed mark, anything not started the hollow ring; the name and the state word stay neutral -->
+					<span data-test-mark={phase}><PipeMark state={phase === 'Running' ? 'deploying' : phase === 'Succeeded' ? 'done' : phase === 'Failed' ? 'failed' : 'pending'} /></span>
 					<span class="t-meta min-w-0 flex-1 text-fg-muted [overflow-wrap:anywhere]"
 						>{test.metadata.name}{#if retryCount > 0}<span class="text-fg-subtle tabular-nums">{' · '}{retryCount} {retryCount === 1 ? 'retry' : 'retries'}</span>{/if}</span
 					>
@@ -889,6 +850,18 @@
 			<div class="mt-2 pl-7">{@render bar(totalMs > 0 ? (elapsedMs / totalMs) * 100 : 0, ink)}</div>
 		{/if}
 	</div>
+{/snippet}
+
+{#snippet stepBakeTimer(sd: NonNullable<StageNode['stageData']>)}
+	{@const ann = sd.kr.kruiseRollout?.metadata?.annotations || {}}
+	{@const stepBakeTime = ann[`rollout.kuberik.io/step-${sd.stepNum}-bake-time`]}
+	{@const stepReadyAt = ann[`internal.rollout.kuberik.io/step-${sd.stepNum}-ready-at`]}
+	{@const bakeTimeMs = stepBakeTime ? parseDuration(stepBakeTime) : 0}
+	{@const live = sd.bakingNow && !!stepReadyAt && bakeTimeMs > 0}
+	{#if live || (bakeTimeMs > 0 && sd.isPastStep)}
+		{@const elapsed = live ? $now.getTime() - new Date(stepReadyAt).getTime() : bakeTimeMs}
+		{@render timerRow(sd.bakeFailed ? 'failed' : live ? 'checking' : 'done', 'Check', Math.min(elapsed, bakeTimeMs), bakeTimeMs, hueSolid(sd.bakeFailed ? 'danger' : live ? 'progress' : 'success'), true)}
+	{/if}
 {/snippet}
 
 {#snippet detailPanel(node: StageNode, hideHeader = false)}
@@ -946,6 +919,8 @@
 
 		{#if node.kind === 'test' && node.stageData}
 			{@render testList(node.stageData)}
+			<!-- the step's own bake counts on THIS row once its tests passed (stepRows) -->
+			{#if node.statusLabel === 'Checking'}{@render stepBakeTimer(node.stageData)}{/if}
 		{/if}
 
 		{#if node.kind === 'stage' && node.stageData}
@@ -969,17 +944,7 @@
 				<!-- AD r1-8: the tests that let traffic reach this stage (the film's "smoke-test · Passed" under Stage 2) -->
 				{@render testList(gate.stageData)}
 			{/if}
-			{#if !sd.isLastStep}
-				{@const ann = sd.kr.kruiseRollout?.metadata?.annotations || {}}
-				{@const stepBakeTime = ann[`rollout.kuberik.io/step-${sd.stepNum}-bake-time`]}
-				{@const stepReadyAt = ann[`internal.rollout.kuberik.io/step-${sd.stepNum}-ready-at`]}
-				{@const bakeTimeMs = stepBakeTime ? parseDuration(stepBakeTime) : 0}
-				{@const live = sd.bakingNow && !!stepReadyAt && bakeTimeMs > 0}
-				{#if live || (bakeTimeMs > 0 && sd.isPastStep)}
-					{@const elapsed = live ? $now.getTime() - new Date(stepReadyAt).getTime() : bakeTimeMs}
-					{@render timerRow(sd.bakeFailed ? 'failed' : live ? 'checking' : 'done', 'Check', Math.min(elapsed, bakeTimeMs), bakeTimeMs, hueSolid(sd.bakeFailed ? 'danger' : live ? 'progress' : 'success'), true)}
-				{/if}
-			{/if}
+			{#if !sd.isLastStep}{@render stepBakeTimer(sd)}{/if}
 			{#if sd.isLastStep && sd.hasTests}
 				<p class="t-meta flex items-center gap-1.5 text-fg">
 					<ExclamationCircleSolid class="h-4 w-4 shrink-0" />

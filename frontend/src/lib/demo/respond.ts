@@ -44,7 +44,6 @@ import {
 } from './mock-data';
 import {
 	registerStreamSubscriber,
-	broadcastRolloutChange,
 	hasFixture,
 	getDetail,
 	getHealthChecks,
@@ -88,7 +87,7 @@ import {
 	type DepsStep
 } from './deps-story';
 import { mkHwEnvironment } from './mock-promote';
-import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraListKustomizations, extraListKruise, extraOverviewHealthChecks, runningCheck, setRunningCheck, arriveBuild, resetArrivals } from './extra-fixtures';
+import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraListKustomizations, extraListKruise, extraOverviewHealthChecks, runningCheck, setRunningCheck } from './extra-fixtures';
 import { WAVES_STEPS, wavesStoryStep, type WavesStep } from './waves-story';
 import { fleetClustersOn, fleetClustersBody } from './fleet-clusters-mock';
 
@@ -904,18 +903,10 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 		return json(stepWavesStory(step as WavesStep));
 	}
 
-	// GET /api/demo/running-check?mode=test|test-unknown|bake|off — which in-flight check the overview-film places draw (mock only; overview-film-fixtures.ts)
+	// GET /api/demo/running-check?mode=test|bake|off — which in-flight check the overview-film places draw (mock only; overview-film-fixtures.ts)
 	if (reqPath === '/api/demo/running-check') {
 		const mode = new URLSearchParams(url.split('?')[1] ?? '').get('mode');
 		return json({ ok: true, mode: mode === null ? runningCheck() : setRunningCheck(mode) });
-	}
-
-	// GET /api/demo/arrive[?reset=1] — a new build "arrives" for basket-api prod eu-west-1 (the Overview's Newer builds list sweeps it in on the next poll)
-	if (reqPath === '/api/demo/arrive') {
-		if (new URLSearchParams(url.split('?')[1] ?? '').get('reset')) { resetArrivals(); broadcastRolloutChange('basket-api-prod-eu-west-1', 'basket-api', 'prod'); return json({ ok: true, arrived: 0 }); }
-		const arrived = arriveBuild();
-		broadcastRolloutChange('basket-api-prod-eu-west-1', 'basket-api', 'prod'); // the stream tells open pages to refetch it
-		return json({ ok: true, arrived });
 	}
 
 	// GET /api/demo/now — the demo's own clock, anchored to the pinned
