@@ -5116,7 +5116,7 @@
 	   WIDE: line 1 = mark build title(1fr) deploy-slot age chevron; line 2 = the cause. */
 	.nb-row {
 		display: grid;
-		grid-template-columns: 16px var(--nb-build-w, 64px) minmax(0, 1fr) 82px 26px; /* the age says "built 12h ago" (buildAge): a build's age, labelled, never a bare wait-looking clock */
+		grid-template-columns: 16px var(--nb-build-w, 64px) minmax(0, 1fr) minmax(82px, max-content) 26px; /* the age says "built 12h ago" (buildAge): a build's age, labelled, never a bare wait-looking clock. The running row's "deployed 22m ago" is wider than 82px: the track grows to fit it rather than letting it overflow onto the title */
 		column-gap: 12px;
 		row-gap: 4px;
 		align-items: center;
@@ -5264,20 +5264,12 @@
 		min-height: 28px;
 		padding: 0;
 	}
-	/* NARROW + a long build version: the wrapped build takes the whole width left of the age, and the newest's Deploy
-	   stacks over its age (Deploy on line 1, age on line 2) instead of being squeezed against the wrapped build. The
-	   title, cause, change rows and opened actions each move one line down. */
+	/* NARROW + a long build version: the wrapped build takes the whole width left of the age, and the age moves to line 2
+	   under the newest's Deploy (or under the chevron on an older row), so neither Deploy nor "deployed 22m ago" is
+	   squeezed against the wrapped build. The title, cause, change rows and opened actions each move one line down. */
 	@container (width < 32rem) {
 		.nb-ledger[data-long-build] .nb-row {
 			grid-template-columns: 16px minmax(0, 1fr) 82px 26px;
-		}
-		.nb-ledger[data-long-build] .nb-c-age {
-			grid-column: 3;
-		}
-		.nb-ledger[data-long-build] .nb-c-chev {
-			grid-column: 4;
-		}
-		.nb-ledger[data-long-build] .nb-row:has(.nb-c-deploy) {
 			& .nb-c-mark,
 			& .nb-c-build {
 				grid-row: 1 / 3;
@@ -5288,7 +5280,12 @@
 				margin-block: 0;
 			}
 			& .nb-c-age {
+				grid-column: 3 / 5;
 				grid-row: 2;
+			}
+			& .nb-c-chev {
+				grid-column: 4;
+				grid-row: 1;
 			}
 			& :global(.nb-c-author),
 			& :global(.nb-c-title) {
@@ -5308,7 +5305,7 @@
 	@container (min-width: 32rem) {
 		.nb-row {
 			grid-template-columns:
-				16px var(--nb-build-w, 64px) minmax(0, 1fr) var(--nb-dep-w, 62px) 82px
+				16px var(--nb-build-w, 64px) minmax(0, 1fr) var(--nb-dep-w, 62px) minmax(82px, max-content)
 				26px;
 		}
 		.nb-ledger[data-anyway] .nb-row {
@@ -5354,7 +5351,7 @@
 		/* a long build version (nbLongBuild): the build takes the title's track on line 1 and the title, its author face, the
 		   cause and the change rows each move one line down, at the build's x (the narrow layout's order) */
 		.nb-ledger[data-long-build] .nb-row {
-			grid-template-columns: 16px minmax(0, 1fr) 0 var(--nb-dep-w, 62px) 82px 26px;
+			grid-template-columns: 16px minmax(0, 1fr) 0 var(--nb-dep-w, 62px) minmax(82px, max-content) 26px;
 		}
 		.nb-ledger[data-long-build] :global(.nb-c-author) {
 			grid-column: 2;
