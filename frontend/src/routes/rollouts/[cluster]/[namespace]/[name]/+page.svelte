@@ -5107,7 +5107,7 @@
 	   WIDE: line 1 = mark build title(1fr) deploy-slot age chevron; line 2 = the cause. */
 	.nb-row {
 		display: grid;
-		grid-template-columns: 16px var(--nb-build-w, 64px) minmax(0, 1fr) 82px 26px; /* the age says "built 12h ago" (buildAge): a build's age, labelled, never a bare wait-looking clock */
+		grid-template-columns: 16px var(--nb-build-w, 64px) minmax(0, 1fr) minmax(82px, max-content) 26px; /* the age says "built 12h ago" (buildAge): a build's age, labelled, never a bare wait-looking clock. The running row's "deployed 22m ago" is wider than 82px: the track grows to fit it rather than letting it overflow onto the title */
 		column-gap: 12px;
 		row-gap: 4px;
 		align-items: center;
@@ -5257,7 +5257,7 @@
 	@container (min-width: 32rem) {
 		.nb-row {
 			grid-template-columns:
-				16px var(--nb-build-w, 64px) minmax(0, 1fr) var(--nb-dep-w, 62px) 82px
+				16px var(--nb-build-w, 64px) minmax(0, 1fr) var(--nb-dep-w, 62px) minmax(82px, max-content)
 				26px;
 		}
 		.nb-ledger[data-anyway] .nb-row {
