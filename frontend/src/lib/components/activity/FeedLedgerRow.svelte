@@ -146,11 +146,10 @@
 			<a {href} class="tap-link flr-nm">{app}</a>
 		</div>
 		<div class="flr-meta">
-			<span class="flr-state"><span class="flr-wl"><span class="flr-word" data-feed-word>{word}</span>{#if wordKind}<span class="flr-kind" data-feed-kind>{` · ${wordKind}`}</span>{/if}</span>{#if to}<span class="flr-ref flr-ref-w t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}</span>
+			<span class="flr-state" title={ref || undefined}><span class="flr-wl"><span class="flr-word" data-feed-word>{word}</span>{#if wordKind}<span class="flr-kind" data-feed-kind>{` · ${wordKind}`}</span>{/if}</span></span>
 			<span class="flr-env">
 				{#if chip}<Chip role="env" {theme} label={chip} />{:else if envText}<span class="t-meta flr-envt">{envText}</span>{/if}
 			</span>
-			{#if to}<span class="flr-ref flr-ref-n t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}
 		</div>
 		<!-- identity (exp/identity): the change cell is the change, spelled like every list: its title, then #PR (or the short sha of a direct
 		     commit) · its author; the person who deployed it, when that is someone else, after. The build → build moved to the deploy's own
@@ -206,13 +205,10 @@
 	.flr-kind { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--k-fg); }
 	.flr-env { display: inline-flex; align-items: center; min-width: 0; }
 	.flr-envt { color: var(--k-fg-muted); }
-	.flr-ref { color: var(--k-fg-subtle); display: inline-flex; flex-wrap: wrap; min-width: 0; }
-	.flr-from, .flr-to, .flr-arr { white-space: pre; }
-	.flr-change { grid-area: change; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+		.flr-change { grid-area: change; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	.flr-change:empty { display: none; }
 	.flr-title { font-size: 14px; line-height: 20px; color: var(--k-fg-muted); overflow-wrap: anywhere; }
 	.flr-change :global(.flr-sub) { display: flex; }
-	.flr-ref-w { display: none; }
 	.flr-by { display: inline-flex; align-items: center; gap: 6px; }
 	.flr-age { grid-area: age; color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.flr-ch { grid-area: ch; display: grid; place-items: center; width: 32px; margin: -6px 0; }
@@ -239,9 +235,7 @@
 		/* the meta strip dissolves into the row's own tracks */
 		.flr-meta { display: contents; }
 		.flr-state { grid-area: word; white-space: normal; display: flex; flex-direction: column; gap: 2px; }
-		.flr-ref-w { display: inline-flex; }
 		.flr-env { grid-area: env; }
-		.flr-meta > .flr-ref { display: none; }
 		.flr-change:empty { display: flex; }
 		.flr-ch { margin: 0; }
 		.flr-detail { padding-left: 32px; }
