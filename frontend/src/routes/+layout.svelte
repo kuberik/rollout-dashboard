@@ -13,6 +13,7 @@
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 	import { queryRetry, queryRetryDelay, pollWhenHealthy, staleTimeWhenHealthy } from '$lib/api/errors';
 	import { startEventStream } from '$lib/api/events';
+	import { installHoverPrefetch } from '$lib/api/hover-prefetch';
 	import { installGithubPersistence } from '$lib/api/github-persist';
 	import { installReleaseCatalogueFeed } from '$lib/releases/feed';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
@@ -349,6 +350,8 @@
 	// GitHub answers from the last visit paint at once (localStorage), before any page asks; see $lib/api/github-persist.
 	installGithubPersistence(queryClient);
 	startEventStream(queryClient);
+	// Resting on a rollout link prefetches that rollout's detail and permissions; see $lib/api/hover-prefetch.
+	if (typeof window !== 'undefined') onDestroy(installHoverPrefetch(queryClient));
 	// The approve action writes each place's own cached rollout as well as the fleet fixture (components/new/approvals.svelte.ts).
 	installApprovalCache(queryClient);
 	// Feeds the release-catalogue registry from every rollouts-list response
