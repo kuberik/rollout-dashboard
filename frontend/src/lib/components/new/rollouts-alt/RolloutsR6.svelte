@@ -28,6 +28,9 @@
 	import { soleValue } from '../fleet/filter-head';
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import { waveMark } from '$lib/view-models/wave-mark';
+	import CardSkeleton from '$lib/components/skeleton/CardSkeleton.svelte';
+	import { setValues } from '$lib/components/filter/filter-model';
+	import { toggleView, fleetPending } from './r6-model';
 	import { r6Base, r6Filter, listItems, offsetsOf, virtualRange, type ListItem, viewQuery, parseR6, r6Params, r6Text, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId, type GroupId } from './r6-model';
 	import type { PageProps } from '../pages';
 	import { narrowHeightOf } from './r6-facts';
@@ -67,8 +70,17 @@
 	let B = $state.raw(untrack(() => r6Base(hs, minute * 60000)));
 	let baseTimer: ReturnType<typeof setTimeout> | undefined;
 	let first = true;
+	/* R4-UX-01: until the viewer's identity and changes land, Needs you / Mine / change titles are unknown: the list waits (a skeleton, never a
+	   first paint that rewrites itself), at most 5 s, and is built the moment they land (not on the 1 s beat) */
+	let waited = $state(false);
+	$effect(() => { const t = setTimeout(() => (waited = true), 5000); return () => clearTimeout(t); });
+	const pending = $derived(fleetPending() && !waited);
+	let wasPending = untrack(() => pending);
 	$effect(() => {
 		void srcKey; void minute; void hs;
+		const p = pending;
+		if (wasPending && !p) { wasPending = false; first = false; clearTimeout(baseTimer); B = untrack(() => r6Base(hs, minute * 60000)); return; }
+		wasPending = p;
 		if (first) { first = false; return; }
 		clearTimeout(baseTimer);
 		baseTimer = setTimeout(() => (B = untrack(() => r6Base(hs, minute * 60000))), 1000);
@@ -93,10 +105,10 @@
 	/* the saved views as the shared QuickFilters chips (lib/components/filter, lifted from this page unchanged): Needs you = approval icon,
 	   Mine = user icon, Failing / Held = their state dot, All = none */
 	const LEAD: Partial<Record<ViewId, QuickLead>> = { needs: { icon: 'approval' }, mine: { icon: 'user' }, failing: { dot: 'failed' }, held: { dot: 'held' } };
-	const quick = $derived<QuickItem[]>(M.views.filter((v) => v.id !== 'all').map((v) => ({ id: v.id, label: v.label, count: v.count, active: v.active, lead: LEAD[v.id] })));
+	const quick = $derived<QuickItem[]>(M.views.map((v) => ({ id: v.id, label: v.label, count: v.count, active: v.active, pending: pending && (v.id === 'needs' || v.id === 'mine'), lead: LEAD[v.id] })));
 	const HINTS: Record<string, string> = { state: 'In flight, Waiting, Held, At rest', sort: 'State, Recent, Name, Env' };
 	/* an active chip clears itself (there is no All chip to go back to) */
-	const pick = (id: ViewId) => write(M.views.find((v) => v.id === id)?.active ? viewQuery('all', f) : viewQuery(id, f));
+	const pick = (id: ViewId) => write(toggleView(id, f));
 	const sortNow = $derived(sortOf(f));
 	const setSort = (id: SortId) => write(withSort(f, id));
 	const SORT_LABEL: Record<SortId, string> = { state: 'State', recent: 'Recent', name: 'Name', env: 'Env' };
@@ -169,8 +181,8 @@
 	{#if M.D.empty}
 		<div class="empty" data-list-empty><ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" /><p class="t-ui text-fg">No rollouts yet</p><p class="t-meta text-fg-subtle">Rollouts appear here as soon as one is deployed.</p></div>
 	{:else}
-		<div class="qbw mb-4"><QueryBar rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
-		<div class="vr"><div class="vw" data-r6-views><QuickFilters items={quick} onpick={(id) => pick(id as ViewId)} role="tablist" label="Saved views" /></div>
+		<div class="qbw mb-4"><QueryBar strict rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
+		<div class="vr"><div class="vw" data-r6-views><QuickFilters items={quick} onpick={(id) => pick(id as ViewId)} role="group" label="Saved views" /></div>
 		<div class="sw" data-r6-sort><button type="button" class="vt vs" aria-haspopup="menu" aria-expanded={sortOpen} data-sort-btn title="Sort" onclick={() => (sortOpen = !sortOpen)}><SortOutline class="vi" size="sm" aria-hidden="true" />{SORT_LABEL[sortNow]}<ChevronDownOutline class="vi" size="sm" aria-hidden="true" /></button>
 			{#if sortOpen}<div class="sm" role="menu" aria-label="Sort by">{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); sortOpen = false; }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}</div>{/if}
 		</div></div>
@@ -179,7 +191,9 @@
 		{:else if soleValue(f, 'env') && !soleValue(f, 'cluster')}<div class="mb-4" data-r6-header-slot><EnvFilterHeader {f} now={nowMs} /></div>
 		{:else if soleValue(f, 'cluster') && !soleValue(f, 'env')}<div class="mb-4" data-r6-header-slot><ClusterFilterHeader {f} now={nowMs} /></div>{/if}
 		<section class="min-w-0 rl" data-rollout-list data-r6-list>
-			{#if M.rows.length}
+			{#if pending}
+				<div aria-busy="true" data-r6-pending><CardSkeleton titleWidth="w-32" rollupWidth="w-16" rows={8} rowHeight={44} /></div>
+			{:else if M.rows.length}
 				<Card icon={ListOutline} title="Rollouts" padded={false}>
 					{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${M.rows.length.toLocaleString('en-US')} of ${M.D.total.toLocaleString('en-US')}` : M.D.total.toLocaleString('en-US')}</span>{/snippet}
 					<div class="cq" bind:clientWidth={cw}>
@@ -194,7 +208,10 @@
 			{:else}
 				<div class="empty" data-list-empty data-filter-empty>
 					<ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
-					<p class="t-ui text-fg">No rollouts match</p>
+					{#if M.unknown.length}{@const u = M.unknown[0]!}
+						<p class="t-ui text-fg">No {u.label.toLowerCase()} “{u.value}”</p>
+						<div class="uv" data-r6-unknown>{#each u.valid as v (v.value)}<button type="button" class="btn btn-secondary btn-sm" onclick={() => write(setValues(f, u.key, [v.value], 'is'))}>{v.word}</button>{/each}</div>
+					{:else}<p class="t-ui text-fg">No rollouts match</p>{/if}
 					<button type="button" class="btn btn-secondary btn-sm mt-3" onclick={() => write(EMPTY_QUERY)}>Clear filters</button>
 				</div>
 			{/if}
@@ -205,6 +222,7 @@
 <style>
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
+	.uv { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 8px; }
 	.rows { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
 	.cq { container: rl / inline-size; }
 	/* Card clips with overflow: clip (not hidden) so the sticky dividers still stick to <main> / the window while the corners stay round */
