@@ -66,10 +66,18 @@ export type BuildLadder = {
 
 type Raw = { version?: string; revision?: string; tag?: string; created?: string };
 
+/* every release of every place is parsed on every ladder build; the timestamps repeat across places and renders, so parse each once */
+const parsed = new Map<string, number>();
 function toMs(created: string | undefined): number {
 	if (!created) return 0;
-	const t = new Date(created).getTime();
-	return Number.isFinite(t) ? t : 0;
+	let t = parsed.get(created);
+	if (t === undefined) {
+		const ms = new Date(created).getTime();
+		t = Number.isFinite(ms) ? ms : 0;
+		if (parsed.size > 20_000) parsed.clear();
+		parsed.set(created, t);
+	}
+	return t;
 }
 
 function displayOf(v: Raw | undefined | null): string | null {

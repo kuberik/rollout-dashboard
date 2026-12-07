@@ -26,16 +26,33 @@ import { formatTimeAgoCompact } from './utils';
  * AM/PM. Pass `seconds: true` for a log-line-precision reading; the
  * default (minute precision) is every list row and chart tick.
  */
+/**
+ * ONE FORMATTER PER (locale, options). `toLocaleString(locale, options)` and `new Intl.DateTimeFormat(...)` build a formatter on every
+ * call, which costs tens of microseconds; a list page prints hundreds of instants per render and profiled with formatting as its single
+ * hottest function. Formatters are immutable, so they are made once and reused. The options carry the zone, so the Local/UTC toggle
+ * simply picks another cached formatter.
+ */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+export function dateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+	const key = `${locale ?? ''}|${JSON.stringify(options)}`;
+	let f = formatters.get(key);
+	if (!f) {
+		f = new Intl.DateTimeFormat(locale, options);
+		formatters.set(key, f);
+	}
+	return f;
+}
+
 export function formatClockTime(value: string | number | Date, opts: { seconds?: boolean } = {}): string {
 	const d = new Date(value);
 	if (Number.isNaN(d.getTime())) return '';
-	return d.toLocaleTimeString(undefined, {
+	return dateFormat(undefined, {
 		hour: '2-digit',
 		minute: '2-digit',
 		second: opts.seconds ? '2-digit' : undefined,
 		hour12: false,
 		timeZone: displayTimeZone()
-	});
+	}).format(d);
 }
 
 /**
@@ -67,7 +84,7 @@ export { formatTimeAgo as formatRelativeLong, formatTimeAgoCompact as formatRela
  */
 export function displayTimeZoneName(at: Date = new Date()): string {
 	const name = (locale: string) =>
-		new Intl.DateTimeFormat(locale, { timeZone: displayTimeZone(), timeZoneName: 'short' })
+		dateFormat(locale, { timeZone: displayTimeZone(), timeZoneName: 'short' })
 			.formatToParts(at)
 			.find((p) => p.type === 'timeZoneName')?.value ?? '';
 	const us = name('en-US');
@@ -81,7 +98,9 @@ export function displayTimeZoneName(at: Date = new Date()): string {
 export function formatTimestamp(value: string | number | Date): string {
 	const d = new Date(value);
 	if (Number.isNaN(d.getTime())) return '';
-	return `${d.toLocaleString(undefined, { timeZone: displayTimeZone() })} ${displayTimeZoneName(d)}`;
+	/* the options toLocaleString(undefined, { timeZone }) implies, spelled out so the formatter can be cached */
+	const stamp = dateFormat(undefined, { timeZone: displayTimeZone(), year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(d);
+	return `${stamp} ${displayTimeZoneName(d)}`;
 }
 
 /** Calendar fields of `d` in the display zone (`month` 0-based, like `Date`). */
@@ -126,7 +145,7 @@ export function formatWhen(
 	if (Number.isNaN(d.getTime())) return { relative: '', clock: '', line: '', full: '' };
 	const timeZone = displayTimeZone();
 	const parts = (opts: Intl.DateTimeFormatOptions) =>
-		new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', ...opts }).format(d);
+		dateFormat('en-US', { timeZone, hourCycle: 'h23', ...opts }).format(d);
 	const time = parts({ hour: '2-digit', minute: '2-digit' });
 	const a = zonedYMD(d);
 	const b = zonedYMD(now);
@@ -155,7 +174,7 @@ export function formatOpensDay(value: string | number | Date, now: Date = new Da
 	const d = new Date(value);
 	if (Number.isNaN(d.getTime())) return '';
 	const timeZone = displayTimeZone();
-	const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', ...o }).format(d);
+	const fmt = (o: Intl.DateTimeFormatOptions) => dateFormat('en-US', { timeZone, hourCycle: 'h23', ...o }).format(d);
 	const time = fmt({ hour: '2-digit', minute: '2-digit' });
 	const a = zonedYMD(d);
 	const b = zonedYMD(now);
