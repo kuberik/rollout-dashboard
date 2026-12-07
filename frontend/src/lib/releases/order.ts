@@ -32,17 +32,57 @@ export function catalogueOrder(lists: readonly (readonly string[])[]): string[] 
 			after.get(a)!.add(b);
 			indeg.set(b, (indeg.get(b) ?? 0) + 1);
 		}
+	/* Kahn's algorithm, always taking the earliest-seen ready build: a min-heap of first-seen ranks, so a long catalogue is
+	   O(n log n) instead of rescanning every build per step (profiled as the hottest pure function on /apps). */
 	const out: string[] = [];
 	const done = new Set<string>();
 	const rank = new Map(seen.map((b, i) => [b, i] as const));
-	for (;;) {
-		const ready = seen.filter((b) => !done.has(b) && (indeg.get(b) ?? 0) === 0);
+	const heap: number[] = [];
+	const push = (i: number) => {
+		heap.push(i);
+		for (let c = heap.length - 1; c > 0; ) {
+			const p = (c - 1) >> 1;
+			if (heap[p] <= heap[c]) break;
+			[heap[p], heap[c]] = [heap[c], heap[p]];
+			c = p;
+		}
+	};
+	const pop = (): number | undefined => {
+		if (!heap.length) return undefined;
+		const top = heap[0];
+		const last = heap.pop()!;
+		if (heap.length) {
+			heap[0] = last;
+			for (let p = 0; ; ) {
+				const l = 2 * p + 1, r = l + 1;
+				let m = p;
+				if (l < heap.length && heap[l] < heap[m]) m = l;
+				if (r < heap.length && heap[r] < heap[m]) m = r;
+				if (m === p) break;
+				[heap[p], heap[m]] = [heap[m], heap[p]];
+				p = m;
+			}
+		}
+		return top;
+	};
+	seen.forEach((b, i) => { if ((indeg.get(b) ?? 0) === 0) push(i); });
+	let cursor = 0; /* the first unplaced build in seen order, for the cycle fallback */
+	while (out.length < seen.length) {
+		let i = pop();
+		while (i !== undefined && done.has(seen[i])) i = pop();
 		/* a cycle (two lists disagree): take the first unplaced build and go on */
-		const next = ready.length ? ready.reduce((m, b) => (rank.get(b)! < rank.get(m)! ? b : m)) : seen.find((b) => !done.has(b));
-		if (next === undefined) break;
+		if (i === undefined) {
+			while (done.has(seen[cursor])) cursor++;
+			i = cursor;
+		}
+		const next = seen[i];
 		done.add(next);
 		out.push(next);
-		for (const c of after.get(next) ?? []) indeg.set(c, (indeg.get(c) ?? 1) - 1);
+		for (const c of after.get(next) ?? []) {
+			const d = (indeg.get(c) ?? 1) - 1;
+			indeg.set(c, d);
+			if (d === 0 && !done.has(c)) push(rank.get(c)!);
+		}
 	}
 	return out;
 }
