@@ -903,7 +903,7 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 		return json(stepWavesStory(step as WavesStep));
 	}
 
-	// GET /api/demo/running-check?mode=test|bake|off — which in-flight check the overview-film places draw (mock only; overview-film-fixtures.ts)
+	// GET /api/demo/running-check?mode=test|multi|multi-8|multi-fail|bake|off — which in-flight check the overview-film places draw (mock only; overview-film-fixtures.ts)
 	if (reqPath === '/api/demo/running-check') {
 		const mode = new URLSearchParams(url.split('?')[1] ?? '').get('mode');
 		return json({ ok: true, mode: mode === null ? runningCheck() : setRunningCheck(mode) });

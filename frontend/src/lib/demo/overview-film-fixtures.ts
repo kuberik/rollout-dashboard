@@ -91,7 +91,7 @@ function managed(ns: string): Obj[] | undefined {
 		spec: { workloadRef: { apiVersion: 'apps/v1', kind: 'Deployment', name: APP }, strategy: { canary: { steps } } },
 		status: {
 			phase: canary ? 'Progressing' : 'Healthy',
-			canaryStatus: canary && running() === 'test'
+			canaryStatus: canary && running()?.startsWith('multi') || canary && running() === 'test'
 				? { currentStepIndex: 1, currentStepState: 'StepPaused', nextStepIndex: 2, canaryReplicas: 1, canaryReadyReplicas: 1, canaryRevision: 'bk-46', message: 'BatchRelease is at state Ready, rollout-id bk-46, step 1', lastUpdateTime: new Date().toISOString() }
 				: canary
 				? { currentStepIndex: 2, currentStepState: 'StepUpgrade', lastUpdateTime: new Date().toISOString() }
@@ -99,17 +99,29 @@ function managed(ns: string): Obj[] | undefined {
 			conditions: [{ type: 'Progressing', status: 'True', reason: canary ? 'InRolling' : 'Completed' }]
 		}
 	};
-	const test = {
+	/** one RolloutTest of step 1 (`status` as the controller writes it: a phase, and conditions once the job has run) */
+	const mkTest = (name: string, status: Obj): Obj => ({
 		apiVersion: 'rollout.kuberik.com/v1alpha1',
 		kind: 'RolloutTest',
-		metadata: { name: 'smoke-test', namespace: ns },
+		metadata: { name, namespace: ns },
 		spec: { rolloutName: APP, stepIndex: 1, jobTemplate: { template: { spec: { containers: [] } } } },
-		status: canary && running() === 'test'
-			? { phase: 'Running', activePods: 1, jobName: 'smoke-test-x7k2p' }
-			: { phase: 'Succeeded' }
-	};
+		status
+	});
+	const done = (name: string) => ({ phase: 'Succeeded', jobName: `${name}-q8w2m`, conditions: [{ type: 'Ready', status: 'True', reason: 'JobSucceeded', message: 'Test job completed successfully', lastTransitionTime: ago(1) }] });
+	const run = (name: string) => ({ phase: 'Running', activePods: 1, jobName: `${name}-x7k2p` });
+	const fail = (name: string) => ({ phase: 'Failed', jobName: `${name}-v3n9d`, conditions: [{ type: 'Failed', status: 'True', reason: 'JobFailed', message: 'Test job failed: 2 of 14 contract checks failed', lastTransitionTime: ago(1) }] });
+	const queued = () => ({ phase: 'Pending' });
+	const mode = canary ? running() : null;
+	const tests: Obj[] =
+		mode === 'multi'
+			? [mkTest('smoke-test', done('smoke-test')), mkTest('api-contract', run('api-contract')), mkTest('load-test', run('load-test')), mkTest('migration-check', queued())]
+			: mode === 'multi-8'
+				? [mkTest('smoke-test', done('smoke-test')), mkTest('auth-flow', done('auth-flow')), mkTest('basket-totals', done('basket-totals')), mkTest('api-contract', run('api-contract')), mkTest('load-test', run('load-test')), mkTest('checkout-e2e', run('checkout-e2e')), mkTest('migration-check', queued()), mkTest('payment-sandbox', queued())]
+			: mode === 'multi-fail'
+				? [mkTest('smoke-test', done('smoke-test')), mkTest('api-contract', fail('api-contract')), mkTest('load-test', run('load-test'))]
+				: [mkTest('smoke-test', mode === 'test' ? run('smoke-test') : { phase: 'Succeeded' })];
 	const res = (o: Obj, gvk: string) => ({ groupVersionKind: gvk, name: (o.metadata as Obj).name, namespace: ns, status: 'Current', message: '', lastModified: ago(1), object: o });
-	return [res(kr, 'rollouts.kruise.io/v1beta1/Rollout'), res(test, 'rollout.kuberik.com/v1alpha1/RolloutTest')];
+	return [res(kr, 'rollouts.kruise.io/v1beta1/Rollout'), ...tests.map((t) => res(t, 'rollout.kuberik.com/v1alpha1/RolloutTest'))];
 }
 
 /**
