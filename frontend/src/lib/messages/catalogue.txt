@@ -432,13 +432,12 @@ lib/components/DeploymentChildren.svelte	text	Failed to load
 lib/components/DeploymentChildren.svelte	text	No active ReplicaSets
 lib/components/DeploymentChildren.svelte	text	No pods
 lib/components/DeploymentChildren.svelte	code	Not Ready
-lib/components/DeploymentPipelineCard.svelte	text	… … · … … / … steps
+lib/components/DeploymentPipelineCard.svelte	text	… … … … … of … steps done
 lib/components/DeploymentPipelineCard.svelte	aria-label	… of traffic on the new version
 lib/components/DeploymentPipelineCard.svelte	aria-label	…{node.weight ? ` $…` : node.detail ? ` $…` : ''}: …
 lib/components/DeploymentPipelineCard.svelte	text	Deployment pipeline
 lib/components/DeploymentPipelineCard.svelte	code	Deployment started
 lib/components/DeploymentPipelineCard.svelte	code	Final check
-lib/components/DeploymentPipelineCard.svelte	code	In Progress
 lib/components/DeploymentPipelineCard.svelte	code	Jump to …
 lib/components/DeploymentPipelineCard.svelte	code	Jump to active stage
 lib/components/DeploymentPipelineCard.svelte	title	Parallel rollouts progress independently
@@ -2177,6 +2176,9 @@ lib/view-models/blocking-story.ts	code	Waiting for someone to approve it
 lib/view-models/blocking-story.ts	code	Waiting for the service it depends on to ship a newer version
 lib/view-models/blocking-story.ts	code	was cancelled
 lib/view-models/blocking-story.ts	code	waves start at
+lib/view-models/canary-step-status.ts	code	… failed
+lib/view-models/canary-step-status.ts	code	… of … passed
+lib/view-models/canary-step-status.ts	code	In Progress
 lib/view-models/changes.ts	code	… in progress
 lib/view-models/changes.ts	code	… moving
 lib/view-models/changes.ts	code	… of … live

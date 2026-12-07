@@ -12,7 +12,21 @@
 	 */
 	import StatusMark from './StatusMark.svelte';
 
-	let { state, label = undefined, pop = false }: { state: 'done' | 'deploying' | 'checking' | 'held' | 'failed' | 'pending'; label?: string; pop?: boolean } = $props();
+	let {
+		state,
+		label = undefined,
+		pop = false,
+		progress = null,
+		spin = false
+	}: {
+		state: 'done' | 'deploying' | 'checking' | 'held' | 'failed' | 'pending';
+		label?: string;
+		pop?: boolean;
+		/** a checking step with a known duration: 0..1 of it elapsed (StatusMark draws the pie) */
+		progress?: number | null;
+		/** a checking step with an unknown duration: the arc turns in the checking tone (StatusMark `spin`) */
+		spin?: boolean;
+	} = $props();
 </script>
 
 <span class="pm relative inline-flex h-4 w-4 shrink-0 items-center justify-center" class:pm-pop={pop} data-pipe-mark={state} title={label}>
@@ -25,7 +39,7 @@
 	{:else if state === 'pending'}
 		<span class="pm-todo h-2 w-2 rounded-full"></span>
 	{:else}
-		<StatusMark {state} />
+		<StatusMark {state} {progress} {spin} />
 	{/if}
 	{#if label}<span class="sr-only">{label}</span>{/if}
 </span>

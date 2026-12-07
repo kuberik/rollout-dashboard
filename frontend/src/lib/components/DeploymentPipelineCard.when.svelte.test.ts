@@ -4,7 +4,8 @@ import { render, fireEvent } from '@testing-library/svelte';
 import DeploymentPipelineCard from './DeploymentPipelineCard.svelte';
 vi.mock('$lib/stores/time', async () => {
 	const { readable } = await import('svelte/store');
-	return { now: readable(new Date('2026-11-30T12:54:30Z')) };
+	const t = readable(new Date('2026-11-30T12:54:30Z'));
+	return { now: t, nowSecond: t };
 });
 import { setDisplayTimeZone } from '$lib/timezone.svelte';
 
@@ -41,7 +42,7 @@ describe('DeploymentPipelineCard Started pane time', () => {
 	test('Jump to check is hidden once the pipeline is complete (2/2)', async () => {
 		const { container } = render(DeploymentPipelineCard, { props: props('Succeeded', '2026-11-30T12:10:41Z') as any });
 		await fireEvent.click(container.querySelector('[data-step="started"]')!);
-		expect(container.querySelector('[data-pipeline-rollup]')?.textContent).toContain('2/2');
+		expect(container.querySelector('[data-pipeline-rollup]')?.textContent).toContain('2 of 2 steps done');
 		expect(container.querySelector('[data-jump-active]')).toBeNull();
 	});
 

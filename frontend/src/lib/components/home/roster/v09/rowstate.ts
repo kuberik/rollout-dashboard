@@ -101,7 +101,7 @@ export function rowMeter(r: RolloutRow): Meter | null {
 		const f = failingAt(p, r.lead);
 		return { kind: 'steps', segs, cap: f.text, adverse: f.adverse, label: `${f.text}, ${done} of ${segs.length} steps done` };
 	}
-	return { kind: 'steps', segs, cap: `${done}/${segs.length} steps`, label: `${done} of ${segs.length} steps done` };
+	return { kind: 'steps', segs, cap: `${done} of ${segs.length} steps done`, label: `${done} of ${segs.length} steps done` };
 }
 
 const TIERS4: TierKey[] = [...TIER_LIST];

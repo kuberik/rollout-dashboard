@@ -87,7 +87,7 @@ import {
 	type DepsStep
 } from './deps-story';
 import { mkHwEnvironment } from './mock-promote';
-import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraListKustomizations, extraListKruise, extraOverviewHealthChecks } from './extra-fixtures';
+import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraListKustomizations, extraListKruise, extraOverviewHealthChecks, runningCheck, setRunningCheck } from './extra-fixtures';
 import { WAVES_STEPS, wavesStoryStep, type WavesStep } from './waves-story';
 import { fleetClustersOn, fleetClustersBody } from './fleet-clusters-mock';
 
@@ -901,6 +901,12 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 			return json({ ok: false, error: `unknown step: ${step}`, steps: WAVES_STEPS }, 400);
 		}
 		return json(stepWavesStory(step as WavesStep));
+	}
+
+	// GET /api/demo/running-check?mode=test|multi|multi-8|multi-fail|bake|off — which in-flight check the overview-film places draw (mock only; overview-film-fixtures.ts)
+	if (reqPath === '/api/demo/running-check') {
+		const mode = new URLSearchParams(url.split('?')[1] ?? '').get('mode');
+		return json({ ok: true, mode: mode === null ? runningCheck() : setRunningCheck(mode) });
 	}
 
 	// GET /api/demo/now — the demo's own clock, anchored to the pinned
