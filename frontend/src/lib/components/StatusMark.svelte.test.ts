@@ -58,3 +58,35 @@ describe('StatusMark: recovered (failed, every check OK again)', () => {
 		expect(chip({ state: 'stuck', recovered: true }).className).toBe(chip({ state: 'stuck' }).className);
 	});
 });
+
+describe('StatusMark: a check in flight moves', () => {
+	it('progress draws the pie (checking tint disc), no clock hand and no spin', () => {
+		const { container } = render(StatusMark, { state: 'checking', progress: 0.4 });
+		expect(container.querySelector('.sm-pm-progress .sm-pm-pie')).toBeTruthy();
+		expect(container.querySelector('.sm-spin')).toBeNull();
+		expect(container.innerHTML).not.toContain('M12 7v5l3 2');
+	});
+	it('spin without progress turns the deploying arc inside the CHECKING ring, not the deploying one', () => {
+		const { container } = render(StatusMark, { state: 'checking', spin: true });
+		const ring = container.querySelector('[data-sm-ring]') as HTMLElement;
+		expect(ring.dataset.smRing).toBe('checking');
+		expect(container.querySelector('svg.sm-spin path')?.getAttribute('d')).toBe('M12 4a8 8 0 1 1-8 8');
+		expect(container.innerHTML).not.toContain('M12 7v5l3 2');
+	});
+	it('progress wins over spin', () => {
+		const { container } = render(StatusMark, { state: 'checking', progress: 0.1, spin: true });
+		expect(container.querySelector('.sm-pm-pie')).toBeTruthy();
+		expect(container.querySelector('.sm-spin')).toBeNull();
+	});
+	it('spin is ignored by every other state, and plain checking keeps the static clock hand', () => {
+		expect(render(StatusMark, { state: 'held', spin: true }).container.querySelector('.sm-spin')).toBeNull();
+		expect(render(StatusMark, { state: 'failed', spin: true }).container.querySelector('.sm-spin')).toBeNull();
+		const plain = render(StatusMark, { state: 'checking' }).container;
+		expect(plain.querySelector('.sm-spin')).toBeNull();
+		expect(plain.innerHTML).toContain('M12 7v5l3 2');
+	});
+	it('draws no ping on first render', () => {
+		const { container } = render(StatusMark, { state: 'checking', spin: true });
+		expect(container.innerHTML).not.toContain('animate-ping');
+	});
+});

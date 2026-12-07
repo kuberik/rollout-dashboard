@@ -4,7 +4,8 @@ import { render, fireEvent } from '@testing-library/svelte';
 import DeploymentPipelineCard from './DeploymentPipelineCard.svelte';
 vi.mock('$lib/stores/time', async () => {
 	const { readable } = await import('svelte/store');
-	return { now: readable(new Date('2026-11-30T12:54:30Z')) };
+	const t = readable(new Date('2026-11-30T12:54:30Z'));
+	return { now: t, nowSecond: t };
 });
 import { setDisplayTimeZone } from '$lib/timezone.svelte';
 

@@ -96,6 +96,8 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/auto-rollback-fixtures')).install(true);
 		/* exp/overview-film: basket-api, the rollout Overview's canary and checking states (overview-film-fixtures.ts) */
 		(await import('./src/lib/demo/overview-film-fixtures')).install(true);
+		/* MOCK_RUNNING_CHECK=test|test-unknown|bake: start with a check in flight (also GET /api/demo/running-check?mode=) */
+		(await import('./src/lib/demo/extra-fixtures')).setRunningCheck(process.env.MOCK_RUNNING_CHECK ?? null);
 		resetDemoState();
 	}
 	/** `MOCK_SCENARIO=rollback-deps` (or `MOCK_FIXTURES=rollback-deps`) adds provider/consumer pairs for every rollback-dependency state: blocked, constrained, previewed, now safe, allowed, protected, and a manual rollback that breaks a consumer (rollback-deps-fixtures.ts). */

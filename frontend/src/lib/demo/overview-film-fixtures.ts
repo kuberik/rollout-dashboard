@@ -17,10 +17,15 @@
  *   prod eu-west-1     canary PAUSED at Stage 3 (manual continue, no timer): Stage 1-2 done, Stage 4 and Check to go
  *   dev, staging       on the newest build
  *
+ * RUNNING-CHECK MOTION (mock only, `MOCK_RUNNING_CHECK=test|test-unknown|bake`, or GET /api/demo/running-check?mode=...): the two
+ * places above re-stamped so a check is in flight and visibly moving. `test`: basket-api prod us-east-1 is paused at Stage 1 and its
+ * smoke-test is Running with a 90 s activeDeadlineSeconds (the pie fills, then the run restarts). `test-unknown`: the same, no deadline
+ * (the arc turns). `bake`: prod us-east-2's check window is 2m, restarted every 2 minutes (the pie fills). Off by default.
+ *
  * Every time is relative to the read (`restamp`), so a capture at any moment reads the same ages.
  */
 import { registerExtraApps, registeredExtraApps, curated, OWNER, type AppFixture } from './github-data';
-import { setExtraFixtures, setExtraOverview } from './extra-fixtures';
+import { setExtraFixtures, setExtraOverview, runningCheck, arrivedBuildCount } from './extra-fixtures';
 import { anchoredBakeStart, anchoredBakeTime } from './anchored-bake';
 import { build, environmentsOf, rolloutsOf } from './release-switch-fixtures';
 
@@ -44,14 +49,37 @@ const CANARY_NS = `${APP}-prod-us-east-1`;
 const CHECK_NS = `${APP}-prod-us-east-2`;
 export const OVERVIEW_FILM_ROUTES = { paused: `/rollouts/prod/${PAUSED_NS}/${INV}`, canary: `/rollouts/prod/${CANARY_NS}/${APP}`, checking: `/rollouts/prod/${CHECK_NS}/${APP}` };
 
+const running = () => runningCheck();
+const TEST_DEADLINE_S = 90;
+const BAKE_LOOP_MS = 120_000;
+/** the start of the current loop of `ms`: the pie fills for one loop, then starts over */
+const loopStart = (ms: number) => Date.now() - (Date.now() % ms);
+
 const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 const ours = (ns: string) => ns === CANARY_NS || ns === CHECK_NS || ns === PAUSED_NS;
 const appOf = (ns: string) => (ns === PAUSED_NS ? INV : APP);
 
+const ARRIVE_NS = `${APP}-prod-eu-west-1`;
+/** builds published after the page opened (GET /api/demo/arrive): 4.47.0, 4.48.0 ... appended newest-last to the available releases, on every read */
+const baseReleases = new WeakMap<Obj, Obj[]>();
+function withArrivals(r: Obj): void {
+	const st = r.status as { availableReleases: Obj[] };
+	const base = baseReleases.get(r) ?? st.availableReleases;
+	baseReleases.set(r, base);
+	st.availableReleases = [
+		...base,
+		...Array.from({ length: arrivedBuildCount() }, (_, i) => {
+			const tag = `bk-${47 + i}`;
+			const hex = Array.from(tag).map((c) => c.charCodeAt(0).toString(16)).join('');
+			return { tag, version: `4.${47 + i}.0`, revision: (hex + 'a'.repeat(40)).slice(0, 40), created: new Date(Date.now() - 20_000).toISOString() };
+		})
+	];
+}
+
 function shape(r: Obj): Obj {
 	const m = r.metadata as { namespace: string };
 	if (!ours(m.namespace)) return r;
-	return { ...r, spec: { ...(r.spec as Obj), bakeTime: m.namespace === CHECK_NS ? anchoredBakeTime(m.namespace) : '5m', healthCheckSelector: { matchLabels: { app: appOf(m.namespace) } } } };
+	return { ...r, spec: { ...(r.spec as Obj), bakeTime: m.namespace === CHECK_NS ? (running() === 'bake' ? '2m' : anchoredBakeTime(m.namespace)) : '5m', healthCheckSelector: { matchLabels: { app: appOf(m.namespace) } } } };
 }
 const rollouts = (): Obj[] => [...rolloutsOf(BASKET), ...rolloutsOf(INVOICE)].map((r) => shape(r as Obj));
 
@@ -59,11 +87,13 @@ const rollouts = (): Obj[] => [...rolloutsOf(BASKET), ...rolloutsOf(INVOICE)].ma
 const HEAD_AGE: Record<string, { at: number; bake?: number }> = { [CANARY_NS]: { at: 4 }, [CHECK_NS]: { at: 9, bake: 2 }, [PAUSED_NS]: { at: 14 } };
 function restamp(r: Obj): void {
 	const m = r.metadata as { namespace?: string; name?: string } | undefined;
+	if (m?.namespace === ARRIVE_NS && m.name === APP && (r.status as Obj | undefined)?.availableReleases) withArrivals(r);
 	const want = m?.namespace && m.name === appOf(m.namespace) ? HEAD_AGE[m.namespace] : undefined;
 	const head = (r.status as { history?: Obj[] } | undefined)?.history?.[0];
 	if (!want || !head) return;
 	head.timestamp = ago(want.at);
-	if (want.bake != null) head.bakeStartTime = anchoredBakeStart(m!.namespace!);
+	if (m!.namespace === CHECK_NS) (r.spec as Obj).bakeTime = running() === 'bake' ? '2m' : anchoredBakeTime(CHECK_NS); /* cached rollouts: the mode can change after install */
+	if (want.bake != null) head.bakeStartTime = running() === 'bake' ? new Date(loopStart(BAKE_LOOP_MS)).toISOString() : anchoredBakeStart(m!.namespace!);
 	else delete head.bakeStartTime;
 }
 
@@ -80,7 +110,9 @@ function managed(ns: string): Obj[] | undefined {
 		spec: { workloadRef: { apiVersion: 'apps/v1', kind: 'Deployment', name: APP }, strategy: { canary: { steps } } },
 		status: {
 			phase: canary ? 'Progressing' : 'Healthy',
-			canaryStatus: canary
+			canaryStatus: canary && running()?.startsWith('test')
+				? { currentStepIndex: 1, currentStepState: 'StepPaused', lastUpdateTime: new Date().toISOString() }
+				: canary
 				? { currentStepIndex: 2, currentStepState: 'StepUpgrade', lastUpdateTime: new Date().toISOString() }
 				: { currentStepIndex: 3, currentStepState: 'Completed', lastUpdateTime: new Date().toISOString() },
 			conditions: [{ type: 'Progressing', status: 'True', reason: canary ? 'InRolling' : 'Completed' }]
@@ -90,8 +122,10 @@ function managed(ns: string): Obj[] | undefined {
 		apiVersion: 'rollout.kuberik.com/v1alpha1',
 		kind: 'RolloutTest',
 		metadata: { name: 'smoke-test', namespace: ns },
-		spec: { rolloutName: APP, stepIndex: 1, jobTemplate: { template: { spec: { containers: [] } } } },
-		status: { phase: 'Succeeded' }
+		spec: { rolloutName: APP, stepIndex: 1, jobTemplate: { ...(running() === 'test' ? { activeDeadlineSeconds: TEST_DEADLINE_S } : {}), template: { spec: { containers: [] } } } },
+		status: canary && running()?.startsWith('test')
+			? { phase: 'Running', activePods: 1, conditions: [{ type: 'Running', status: 'True', reason: 'JobRunning', lastTransitionTime: new Date(loopStart(TEST_DEADLINE_S * 1000)).toISOString() }] }
+			: { phase: 'Succeeded' }
 	};
 	const res = (o: Obj, gvk: string) => ({ groupVersionKind: gvk, name: (o.metadata as Obj).name, namespace: ns, status: 'Current', message: '', lastModified: ago(1), object: o });
 	return [res(kr, 'rollouts.kruise.io/v1beta1/Rollout'), res(test, 'rollout.kuberik.com/v1alpha1/RolloutTest')];

@@ -43,7 +43,9 @@
 		mergeTestLinks,
 		extractDatadogInfoFromContainers
 	} from '$lib/utils';
-	import { now } from '$lib/stores/time';
+	import { now, nowSecond } from '$lib/stores/time';
+	import { bakeFraction, fraction, runningTestsFraction, testFraction } from '$lib/view-models/check-progress';
+	import StatusMark from './StatusMark.svelte';
 	import { HEALTH_CHECKS_UNAVAILABLE, classifyCheck, deployWindowStart } from '$lib/view-models/health-witness';
 	import { stageAdvance, type StageAdvance } from '$lib/view-models/stage-advance';
 	import { stageWeight, stageSplitText, type StageWeight } from '$lib/view-models/stage-weight';
@@ -526,6 +528,32 @@
 		n.status === 'running' ? (n.kind === 'test' ? 'checking' : 'deploying') : n.status === 'paused' ? 'checking' : n.status;
 
 	/**
+	 * RUNNING CHECKS MOVE (Luka 2026-12-07: "icon is static yellow on that step and running is just static text"). A step whose
+	 * mark says `checking` for a timed act draws `StatusMark`'s pie, filling elapsed / expected; when the duration is unknown the
+	 * same mark turns (`spin`, the deploying arc in the checking tone). Sources: the final bake = counted bake time / `spec.bakeTime`;
+	 * a between-stage bake = time since the step's ready-at / its `bake-time` annotation; a Test step = its running tests, start to
+	 * `activeDeadlineSeconds` (a timeout, so the pie fills toward the limit). Read off the ONE-SECOND clock, never the 10 Hz `now`.
+	 * A step that is only `Waiting` (not counting) keeps the static clock hand.
+	 */
+	const stageBakeFraction = (sd: NonNullable<StageNode['stageData']>, at: Date): number | null => {
+		const ann = sd.kr.kruiseRollout?.metadata?.annotations || {};
+		const total = ann[`rollout.kuberik.io/step-${sd.stepNum}-bake-time`];
+		const readyAt = ann[`internal.rollout.kuberik.io/step-${sd.stepNum}-ready-at`];
+		if (!total || !readyAt) return null;
+		return fraction(at.getTime() - Date.parse(readyAt), parseDuration(total));
+	};
+	const motionOf = (n: StageNode, at: Date): { progress: number | null; spin: boolean } => {
+		let progress: number | null = null;
+		if (markOf(n) === 'checking') {
+			if (n.kind === 'test' && n.stageData) progress = runningTestsFraction(n.stageData.stepTests, at);
+			else if (n.kind === 'bake') progress = bakeFraction(latestEntry, rollout.spec?.bakeTime, at);
+			else if (n.kind === 'stage' && n.statusLabel === 'Checking' && n.stageData) progress = stageBakeFraction(n.stageData, at);
+		}
+		const timed = n.kind === 'test' ? n.status === 'running' : n.kind === 'bake' ? n.status === 'paused' : n.kind === 'stage' && n.status === 'paused' && n.statusLabel === 'Checking';
+		return { progress, spin: timed && progress == null };
+	};
+
+	/**
 	 * MOTION ONLY ON LIVE CHANGES (owner rule; `$lib/watched.svelte`). A step whose state changes while the page is open re-mounts its
 	 * mark with a short pop; first render, navigation and first data draw every mark still. `liveCard` turns on the transitions
 	 * (bar widths) only after a watched change, so nothing slides in from zero on load.
@@ -778,7 +806,7 @@
 			data-step-state={node.status}
 		>
 			<span aria-hidden="true" class="dpc-bar absolute inset-y-0 left-0 w-0.5 {leftEdgeAccent(node.status, isSelected)}"></span>
-			<span class="relative z-[1] inline-flex">{#key node.status}<PipeMark state={markOf(node)} label={node.statusLabel} pop={popIds.has(node.id)} />{/key}</span>
+			<span class="relative z-[1] inline-flex">{#key node.status}{@const mo = motionOf(node, $nowSecond)}<PipeMark state={markOf(node)} label={node.statusLabel} pop={popIds.has(node.id)} progress={mo.progress} spin={mo.spin} />{/key}</span>
 			<span class="t-body min-w-0 flex-1 {node.status === 'failed' ? 'text-fg' : 'text-fg'}" data-step-label
 				>{node.shortLabel}{#if node.weight}<span class="t-meta text-fg-subtle">{' · '}{node.weight.label}</span>{:else if node.detail}<span class="t-meta text-fg-subtle">{' · '}{node.detail}</span>{/if}</span
 			>
@@ -808,6 +836,13 @@
 					getDisplayVersion(latestEntry.version)
 				)}
 				<li class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 py-1.5" data-test-row={phase}>
+					<!-- the step mark's own 16px: a running test fills (known deadline) or turns (unknown), Passed is the done mark, Failed the failed mark; the name and the word stay neutral -->
+					{#if phase === 'Running'}
+						{@const tp = testFraction(test, $nowSecond)}
+						<span data-test-mark="running" data-test-progress={tp == null ? 'unknown' : tp.toFixed(3)}><StatusMark state="checking" progress={tp} spin={tp == null} /></span>
+					{:else}
+						<span data-test-mark={phase}><PipeMark state={phase === 'Succeeded' ? 'done' : phase === 'Failed' ? 'failed' : 'pending'} /></span>
+					{/if}
 					<span class="t-meta min-w-0 flex-1 text-fg-muted [overflow-wrap:anywhere]"
 						>{test.metadata.name}{#if retryCount > 0}<span class="text-fg-subtle tabular-nums">{' · '}{retryCount} {retryCount === 1 ? 'retry' : 'retries'}</span>{/if}</span
 					>
@@ -839,7 +874,8 @@
 {#snippet timerRow(mark: 'done' | 'checking' | 'held' | 'failed' | 'pending', title: string, elapsedMs: number, totalMs: number, ink: string, live: boolean)}
 	<div data-testid="check-timer" data-timer-state={mark}>
 		<div class="flex items-center gap-3">
-			<PipeMark state={mark} />
+			<!-- the timer's own mark moves with its figure: the pie is whole seconds of elapsed / total (the figure beside it is the 10 Hz one, the mark is not) -->
+			<PipeMark state={mark} progress={mark === 'checking' && live ? fraction(Math.floor(elapsedMs / 1000) * 1000, totalMs) : null} spin={mark === 'checking' && (!live || !(totalMs > 0))} />
 			<span class="t-body min-w-0 flex-1 text-fg">{title}</span>
 			{#if totalMs > 0}
 				<span class="t-code-sm whitespace-nowrap tabular-nums text-fg"
@@ -1156,7 +1192,7 @@
 						data-step={node.kind}
 						data-step-state={node.status}
 					>
-						<span class="relative z-[1] inline-flex">{#key node.status}<PipeMark state={markOf(node)} pop={popIds.has(node.id)} />{/key}</span>
+						<span class="relative z-[1] inline-flex">{#key node.status}{@const mo = motionOf(node, $nowSecond)}<PipeMark state={markOf(node)} pop={popIds.has(node.id)} progress={mo.progress} spin={mo.spin} />{/key}</span>
 						<span class="t-meta whitespace-nowrap {node.status === 'failed' ? 'text-fg' : isSelected ? 'text-fg' : 'text-fg-muted'}" data-step-label>{node.kind === 'stage' && node.weight ? node.weight.label : node.shortLabel}</span>
 					</button>
 				</li>

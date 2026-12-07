@@ -12,7 +12,7 @@
 	 * person or is in flight is the SAME object: a 16px circle in its status
 	 * tint with a 1px status line, holding a 10px stroke glyph in its ink —
 	 * failed / stuck "!", held a thin pause, deploying a turning arc, checking a
-	 * clock hand. Healthy is quieter on purpose: the 6px rest dot (RestGlyph's size) in the same
+	 * clock hand (or, when asked, a pie that fills or the same arc turning in the checking tone). Healthy is quieter on purpose: the 6px rest dot (RestGlyph's size) in the same
 	 * 16px slot. Nothing yet: a dashed ring.
 	 *
 	 * WHY: the column mixed filled 16px "!" discs, a 16px spinner ring, 8px
@@ -30,15 +30,25 @@
 		tone = undefined,
 		yours = false,
 		recovered = false,
-		progress = null
+		progress = null,
+		spin = false
 	}: {
 		/**
-		 * r42 atom "Progress mark" (opt-in, /design/atoms; nothing passes it yet): 0..1 of the act in flight, drawn INSIDE
-		 * the checking / deploying mark as a pie in the state's solid (the clock hand / turning arc it replaces). Checking =
-		 * bake elapsed / bake time; deploying = steps done / steps. Reference: Linear's in-progress status glyph (ring + pie)
-		 * and its assignee progress ring (16px, 1.5px stroke, figure beside). Ignored for every other state.
+		 * r42 atom "Progress mark" (opt-in, /design/atoms): 0..1 of the act in flight, drawn INSIDE the checking / deploying
+		 * mark as a pie in the state's solid (the clock hand / turning arc it replaces). Checking = elapsed / expected
+		 * duration, which the Deployment pipeline card passes for a running test (start to its job's activeDeadlineSeconds) and
+		 * for a bake (counted bake time / spec.bakeTime), re-derived on a one-second tick; deploying = steps done / steps
+		 * (nothing passes that yet). Reference: Linear's in-progress status glyph (ring + pie) and its assignee progress
+		 * ring (16px, 1.5px stroke, figure beside). Ignored for every other state.
 		 */
 		progress?: number | null;
+		/**
+		 * Opt-in, `checking` only: a check that is running but whose duration is unknown (a test with no deadline) draws the
+		 * deploying glyph, the 10px turning arc (1.2s per turn, linear), in the CHECKING ring and ink (yellow) instead of the
+		 * static clock hand. Hue still says "checking"; the motion says "something is happening". `progress` wins when both
+		 * are set. No spin under prefers-reduced-motion (the arc then rests, still the arc, not the hand).
+		 */
+		spin?: boolean;
 		/** r34 build-r4 (additive, /changes AD r1 #2): `held` draws the approval glyph in held ink ("waits for YOU"); default = the fg ink. */
 		tone?: 'held' | 'neutral';
 		/** an approval the VIEWER can give: the `approval-yours` mark, the same held orange plus the viewer's ring (state-tone.ts `ring`, as WaveMark draws it on the strips) */
@@ -87,6 +97,8 @@
 		const x = 8 + r * Math.sin(a), y = 8 - r * Math.cos(a);
 		return `M8 8V3.75A${r} ${r} 0 ${pie > 0.5 ? 1 : 0} 1 ${x.toFixed(3)} ${y.toFixed(3)}Z`;
 	});
+	/** a checking mark with no pie and an unknown duration turns (the deploying arc in the checking ring) */
+	const spinning = $derived(spin && state === 'checking' && pie == null);
 	const recoveredMark = $derived(state === 'failed' && recovered && !resolved);
 	const ring = $derived(state === 'approval' || state === 'passed' ? undefined : resolved ? RESOLVED_RING : recoveredMark ? RECOVERED_RING : RING[state] ?? undefined);
 </script>
@@ -128,12 +140,12 @@
 				stroke-width="3"
 				stroke-linecap="round"
 				stroke-linejoin="round"
-				class={state === 'deploying' ? 'sm-spin' : ''}
+				class={state === 'deploying' || spinning ? 'sm-spin' : ''}
 				aria-hidden="true"
 			>
 				{#if state === 'failed' || state === 'stuck'}
 					<path d="M12 6v7M12 18h.01" />
-				{:else if state === 'deploying'}
+				{:else if state === 'deploying' || spinning}
 					<path d="M12 4a8 8 0 1 1-8 8" />
 				{:else}
 					<path d="M12 7v5l3 2" />

@@ -181,6 +181,7 @@
 		rowShowsFailed
 	} from '$lib/view-models/deploy-risk';
 	import { blockingGateNames, promotionCandidates } from '$lib/view-models/promotion';
+	import { liveArrivals } from '$lib/live-arrival.svelte';
 	import { dashboardManagesWantedVersion, newerBuildsShown, WANTED_VERSION_OWNED_REASON, WANTED_VERSION_OWNED_CLEAR_REASON } from '$lib/view-models/pin-hold';
 	import { fleetSettled } from '$lib/view-models/behind';
 	import DatadogLogo from '$lib/components/DatadogLogo.svelte';
@@ -1305,6 +1306,8 @@
 		}[]
 	);
 	const newestCandidate = $derived(newerBuilds[0] ?? null);
+	/** a build row that arrives while the page is open gets one light pass; keyed by revision, so a reorder or a fold never plays it */
+	const arrivals = liveArrivals(() => newerBuilds.map((b) => b.revision ?? b.tag));
 	/** what a held banner knows beyond the page context: the build that waits, who may approve, how many approvals (both held banners of this page read it) */
 	const v2HeldCtx = $derived({ ...v2Where, waiting: newestCandidate ? getDisplayVersion(newestCandidate) : null, people: approverNames, approvals: approvalRuleCount });
 	/* the header's "N newer builds": the ONE behind rule (behind.ts), the same subtraction History's current-row chip makes (batch4 #3d): a build that failed here or upstream in the wave chain is not counted. The deploy-anyway "Newer builds" card below lists what a person CAN deploy and keeps its own list. */
@@ -4199,6 +4202,7 @@
 												<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 												<li
 													class="nb-row row-hover hover:bg-hover {isOlderRow ? 'nb-row-older' : 'nb-row-newest'}"
+													class:arrive-live={arrivals.has(releaseCandidate.revision ?? releaseCandidate.tag)}
 													data-open={nbOpen[version] ? 'true' : undefined}
 													onclick={(e) => {
 														const hit = (e.target as HTMLElement).closest('button,a');
@@ -4206,6 +4210,7 @@
 														nbOpen[version] = !nbOpen[version];
 													}}
 												>
+													{#if arrivals.has(releaseCandidate.revision ?? releaseCandidate.tag)}<span class="arrive-clip" aria-hidden="true"><span class="arrive-band"></span></span>{/if}
 													<span class="nb-c-mark flex items-center justify-center">
 														<span class="nb-mark" data-spine-mark><StatusMark state={markState} recovered={markState === 'failed' && (failureRecovered(rolloutPath(cluster, namespace, name)) || (failedHere.kind === 'failed' && !!failedHere.rolledBackAt))} /></span>
 													</span>

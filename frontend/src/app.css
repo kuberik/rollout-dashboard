@@ -2258,3 +2258,38 @@ html.dark dialog::backdrop {
 /* THE 64px LIST ROW (r34 r2-shared): RolloutRow, ChangeRow, ChangeLine and any cleared row share one height and hover wash. `py-3` + two 20px lines = 64. */
 .row-64 { min-height: 64px; }
 .row-64:hover { background-color: var(--k-hover); }
+
+/* A ROW THAT ARRIVES LIVE (lib/live-arrival.svelte.ts): one pass of a slanted light band across the row, once, then still. The
+   active-blue tint of the existing tokens, clipped to the row's own box, never dims or recolours anything. Unlayered on purpose. */
+.arrive-clip {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+	z-index: 1;
+}
+.arrive-band {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: 120px;
+	margin-left: -160px;
+	background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--k-active-solid) 26%, transparent) 50%, transparent);
+	transform: skewX(-20deg);
+	animation: arrive-sweep 650ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes arrive-sweep {
+	from { left: 0; }
+	to { left: calc(100% + 190px); }
+}
+@media (max-width: 639.98px) {
+	.arrive-band { width: 64px; margin-left: -96px; }
+	@keyframes arrive-sweep {
+		from { left: 0; }
+		to { left: calc(100% + 112px); }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.arrive-clip { display: none; }
+}
