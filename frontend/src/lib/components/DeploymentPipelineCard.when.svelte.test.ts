@@ -42,7 +42,7 @@ describe('DeploymentPipelineCard Started pane time', () => {
 	test('Jump to check is hidden once the pipeline is complete (2/2)', async () => {
 		const { container } = render(DeploymentPipelineCard, { props: props('Succeeded', '2026-11-30T12:10:41Z') as any });
 		await fireEvent.click(container.querySelector('[data-step="started"]')!);
-		expect(container.querySelector('[data-pipeline-rollup]')?.textContent).toContain('2/2');
+		expect(container.querySelector('[data-pipeline-rollup]')?.textContent).toContain('2 of 2 steps done');
 		expect(container.querySelector('[data-jump-active]')).toBeNull();
 	});
 

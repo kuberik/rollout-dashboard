@@ -2,7 +2,7 @@
 
 <script lang="ts">
 	import PipeMark from './PipeMark.svelte';
-	import { stepRows, type StepFacts } from '$lib/view-models/canary-step-status';
+	import { stepRows, testsDetail, orderTests, type StepFacts } from '$lib/view-models/canary-step-status';
 	import { watched, liveOpen } from '$lib/watched.svelte';
 	import { untrack } from 'svelte';
 	import Leaving from './Leaving.svelte';
@@ -343,9 +343,9 @@
 						result.push({
 							id: `test-${krIdx}-${stepIdx}`,
 							kind: 'test',
-							shortLabel: 'Test',
+							shortLabel: names.length > 1 ? 'Tests' : 'Test',
 							longLabel: names.length > 1 ? 'Tests' : 'Test',
-							detail: names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0],
+							detail: testsDetail(stepTests, names),
 							status: ts.status,
 							statusLabel: ts.label,
 							krName,
@@ -792,7 +792,7 @@
 
 {#snippet testList(sd: NonNullable<StageNode['stageData']>)}
 	<ul class="flex flex-col" data-testid="stage-tests">
-		{#each sd.stepTests as test}
+		{#each orderTests(sd.stepTests) as test}
 			{#if test.metadata}
 				{@const phase = test.status?.phase || 'Unknown'}
 				{@const retryCount = test.status?.retryCount || 0}
@@ -1089,7 +1089,7 @@
 			     word "checking" is the step's own, not repeated here, so the
 			     header holds 47px at 360); all
 			     done = success. -->
-			<span class="t-ui-sm whitespace-nowrap tabular-nums text-fg-subtle" data-pipeline-rollup>{#if summary.failed > 0}{headerRecovered ? 'Recovered' : 'Failed'} · {/if}{summary.done}/{summary.total} steps</span>
+			<span class="t-ui-sm whitespace-nowrap tabular-nums text-fg-subtle" data-pipeline-rollup>{#if summary.failed > 0}{headerRecovered ? 'Recovered' : 'Failed'}{' · '}{/if}{summary.done} of {summary.total} steps done</span>
 		</div>
 	</div>
 	</div>

@@ -72,3 +72,23 @@ export function stepRows(f: StepFacts): { stage: StepRow; test: StepRow | null }
 	else test = { status: 'done', label: 'Passed' };
 	return { stage, test };
 }
+
+/** the quiet suffix of a Test step in the list: one test keeps its name; several say how many passed, and any failure wins ("2 failed") */
+export function testsDetail(tests: { status?: { phase?: string } }[], names: string[]): string | undefined {
+	if (names.length <= 1) return names[0];
+	const failed = tests.filter((t) => t.status?.phase === 'Failed').length;
+	if (failed > 0) return `${failed} failed`;
+	const passed = tests.filter((t) => t.status?.phase === 'Succeeded').length;
+	return `${passed} of ${names.length} passed`;
+}
+
+const TEST_RANK: Record<string, number> = { Failed: 0, Running: 1 };
+/** a step's tests for its pane: failed, then running, then pending (anything not started), then passed; the API's order inside each group */
+export function orderTests<T extends { status?: { phase?: string } }>(tests: T[]): T[] {
+	const rank = (t: T) => {
+		const p = t.status?.phase ?? '';
+		if (p in TEST_RANK) return TEST_RANK[p];
+		return p === 'Succeeded' || p === 'Skipped' || p === 'Cancelled' ? 3 : 2;
+	};
+	return tests.map((t, i) => ({ t, i, r: rank(t) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.t);
+}
