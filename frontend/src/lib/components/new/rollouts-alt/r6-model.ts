@@ -22,7 +22,7 @@ import { EMPTY_QUERY, matches, parseQuery, queryParams, clauseOf, setValues, typ
 import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import type { StateKey } from '../rollouts-filter';
 
-export type ViewId = 'all' | 'needs' | 'failing' | 'mine' | 'held';
+export type ViewId = 'all' | 'needs' | 'failing' | 'mine' | 'held' | 'behind';
 export type R6View = { id: ViewId; label: string; count: number; active: boolean };
 export const CAP = 50;
 export const SORTS = ['state', 'recent', 'name', 'env'] as const;
@@ -35,17 +35,22 @@ export const coreOf = (f: FilterQuery): FilterQuery => ({ ...f, clauses: f.claus
 export const withSort = (f: FilterQuery, s: SortId): FilterQuery => ({ ...coreOf(f), clauses: [...coreOf(f).clauses, ...(s === 'state' ? [] : [{ key: 'sort', op: 'is' as const, values: [s] }])] });
 
 /** the state groups of the list (Luka 14:38 "how is it sorted?"): Attention = failing + what needs you; then in flight, waiting, held, at rest */
-export type GroupId = 'attention' | 'flight' | 'waiting' | 'held' | 'rest';
+/** Behind (Luka 2026-12-07: "very hard to see anywhere in the dashboard that they are behind"): a rollout at rest that is NOT on the newest
+ *  build ("19 behind") had been folded into At rest with the healthy ones; it is its own group, after Held, and its own quick view */
+export type GroupId = 'attention' | 'flight' | 'waiting' | 'held' | 'behind' | 'rest';
 export const GROUPS: { id: GroupId; label: string; mark: MarkSiteState }[] = [
 	/* R5-DES-5 / R5-UX-5: one word for the state that asks for a person, everywhere (group, row, chip, filter value): "Needs you" */
 	{ id: 'attention', label: 'Needs you', mark: 'failed' },
 	{ id: 'flight', label: 'In flight', mark: 'deploying' },
 	{ id: 'waiting', label: 'Waiting', mark: 'approval' },
 	{ id: 'held', label: 'Held', mark: 'held' },
+	{ id: 'behind', label: 'Behind', mark: 'notreached' },
 	{ id: 'rest', label: 'At rest', mark: 'done' }
 ];
 /* every approval files under Needs you (the filter's state:waiting is "Needs you", so the group holds exactly what that filter keeps); Waiting stays an id, never drawn */
-export const groupOf = (i: DirItem, asks: ReadonlySet<string>): GroupId => (i.state === 'failing' || i.state === 'waiting' || asks.has(i.href) ? 'attention' : i.state === 'progress' ? 'flight' : i.state);
+/** a rollout at rest whose sentence says it is behind the newest build ("2 behind", "19 behind") */
+export const isBehind = (i: DirItem): boolean => i.state === 'rest' && typeof i.word === 'string' && /\bbehind\b/i.test(i.word);
+export const groupOf = (i: DirItem, asks: ReadonlySet<string>): GroupId => (i.state === 'failing' || i.state === 'waiting' || asks.has(i.href) ? 'attention' : i.state === 'progress' ? 'flight' : isBehind(i) ? 'behind' : i.state);
 
 /** the rollouts behind Home's Needs you (asksOf, the ONE list of asks), by href */
 export const askHrefs = (hs: HomeState): Set<string> => new Set(asksOf(hs).map((a) => a.row.href));
@@ -64,7 +69,8 @@ export function r6Defs(all: readonly DirItem[], ctx: R6Ctx): FacetDef<DirItem>[]
 		/* Sort is a token that ORDERS, never filters (r6Matches strips it): sort:state (default) | recent | name | env */
 		{ key: 'sort', label: 'Sort', of: () => '', values: [...SORTS], single: true, word: (v: string) => v[0]!.toUpperCase() + v.slice(1) },
 		{ key: 'needs', label: 'Needs', of: (i) => (ctx.asks.has(i.href) ? 'you' : ''), values: ['you'], single: true, word: (v: string) => v },
-		{ key: 'by', label: 'Change by', of: (i) => (ctx.mine.has(i.href) ? 'me' : ''), values: ['me'], single: true, word: (v: string) => v }
+		{ key: 'by', label: 'Change by', of: (i) => (ctx.mine.has(i.href) ? 'me' : ''), values: ['me'], single: true, word: (v: string) => v },
+		{ key: 'lag', label: 'Lag', of: (i) => (isBehind(i) ? 'behind' : ''), values: ['behind'], single: true, word: (v: string) => v }
 	];
 }
 /** R5-DES-5 / R5-UX-5: the state that asks for an approval is spelt "Needs you" (slug needs-you); "waiting", "attention", "needs" stay accepted */
@@ -82,9 +88,9 @@ export const canonQuery = (f: FilterQuery): FilterQuery =>
 		? { ...f, clauses: f.clauses.map((c) => (c.key === 'state' ? { ...c, values: [...new Set(c.values.map(canonState))] } : c)) }
 		: f;
 /** every key the URL can spell (cluster always parses, as on the current page) */
-const URL_KEYS = ['state', 'env', 'ns', 'cluster', 'needs', 'by', 'sort'].map((key) => ({ key }));
+const URL_KEYS = ['state', 'env', 'ns', 'cluster', 'needs', 'by', 'lag', 'sort'].map((key) => ({ key }));
 export function parseR6(params: URLSearchParams): FilterQuery {
-	const q = parseQuery(params, URL_KEYS.map((d) => ({ ...d, values: d.key === 'needs' ? ['you'] : d.key === 'by' ? ['me'] : d.key === 'sort' ? [...SORTS] : undefined })));
+	const q = parseQuery(params, URL_KEYS.map((d) => ({ ...d, values: d.key === 'needs' ? ['you'] : d.key === 'by' ? ['me'] : d.key === 'lag' ? ['behind'] : d.key === 'sort' ? [...SORTS] : undefined })));
 	return canonQuery({ ...q, clauses: q.clauses.map((c) => (c.key === 'env' ? { ...c, values: c.values.map((v) => v.toLowerCase()) } : c)) });
 }
 export const r6Params = (params: URLSearchParams, f: FilterQuery): URLSearchParams => queryParams(params, f, URL_KEYS);
@@ -112,17 +118,17 @@ export function r6Matches(i: DirItem, f: FilterQuery, defs: FacetDef<DirItem>[])
 }
 
 const clause = (key: string, v: string): FilterQuery => ({ q: '', clauses: [{ key, op: 'is', values: [v] }] });
-const VIEW_Q: Record<ViewId, FilterQuery> = { all: EMPTY_QUERY, needs: clause('needs', 'you'), failing: clause('state', 'failing'), mine: clause('by', 'me'), held: clause('state', 'held') };
-const LABEL: Record<ViewId, string> = { all: 'All', needs: 'Needs you', failing: 'Failing', mine: 'Mine', held: 'Held' };
+const VIEW_Q: Record<ViewId, FilterQuery> = { all: EMPTY_QUERY, needs: clause('needs', 'you'), failing: clause('state', 'failing'), mine: clause('by', 'me'), held: clause('state', 'held'), behind: clause('lag', 'behind') };
+const LABEL: Record<ViewId, string> = { all: 'All', needs: 'Needs you', failing: 'Failing', mine: 'Mine', held: 'Held', behind: 'Behind' };
 /** R4-DES-1 (2026-12-07): ONE fixed chip set, in every state of the page (a chip with 0 is still there, so the row never changes shape) */
-export const CHIPS: Exclude<ViewId, 'all'>[] = ['needs', 'mine', 'failing', 'held'];
+export const CHIPS: Exclude<ViewId, 'all'>[] = ['needs', 'mine', 'failing', 'held', 'behind'];
 const TIER_RANK: Record<string, number> = { dev: 0, test: 1, staging: 2, prod: 3 };
 const isEmpty = (f: FilterQuery) => !f.q.trim() && !coreOf(f).clauses.some((c) => c.values.length);
 const sameAs = (f0: FilterQuery, v: FilterQuery) => { const f = coreOf(f0); return !f.q.trim() && f.clauses.length === 1 && v.clauses.length === 1 && f.clauses[0]!.key === v.clauses[0]!.key && f.clauses[0]!.op === 'is' && f.clauses[0]!.values.length === 1 && f.clauses[0]!.values[0] === v.clauses[0]!.values[0]; };
 /** the view a query spells (All only when the bar is empty; any other mix is no view) */
 export function activeView(f: FilterQuery): ViewId | null {
 	if (isEmpty(f)) return 'all';
-	return (['needs', 'failing', 'mine', 'held'] as ViewId[]).find((v) => sameAs(f, VIEW_Q[v])) ?? null;
+	return (['needs', 'failing', 'mine', 'held', 'behind'] as ViewId[]).find((v) => sameAs(f, VIEW_Q[v])) ?? null;
 }
 /** the query a saved view writes into the bar (picking a view replaces the search) */
 export const viewQuery = (id: ViewId, keep?: FilterQuery): FilterQuery => (keep ? withSort(VIEW_Q[id], sortOf(keep)) : VIEW_Q[id]);
@@ -263,7 +269,8 @@ export const causeOf = (i: DirItem): string => reasonOf(i).replace(/^Held (by|un
 /** the row's own place as ONE wave mark (the dot at the start of column B) */
 export function markOf(i: DirItem): WaveMark {
 	const m = i.mark;
-	const state: MarkSiteState = m === 'approval' && i.src.kind === 'active' && (i.src.row.row as { needsYou?: boolean }).needsYou ? 'approval-yours' : m === 'rolledback' ? 'rolledBack' : m;
+	const state: MarkSiteState = m === 'approval' && i.src.kind === 'active' && (i.src.row.row as { needsYou?: boolean }).needsYou ? 'approval-yours' : m === 'rolledback' ? 'rolledBack' : isBehind(i) ? 'notreached' : m;
+	/* a rollout that is behind draws the hollow not-reached ring, not the healthy green dot: "5 behind" next to a green dot read as fine */
 	return waveMark([{ state, recovered: i.recovered }]);
 }
 
