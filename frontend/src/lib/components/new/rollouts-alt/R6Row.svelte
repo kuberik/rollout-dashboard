@@ -43,7 +43,7 @@
 <li class="r" data-r6-row data-key={item.key} data-state={item.state}>
 	<span class="id"><span class="nm" data-col="a"><AppGlyph name={item.name} size={20} /><a href={item.href} class="lk" data-r6-link>{item.name}</a></span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
 	<span class="st"><span class="sn" data-col="b"><span class="mk"><WaveMark {mark} /></span>{#if showWord}<span class="wd" data-state-word>{word}</span>{/if}{#if reason}<span class="dt">{reason}</span>{/if}</span>
-	<span class="ve" data-col="ver">{#if version}{#if arrow}<span class="ar" aria-hidden="true">→</span>{/if}{version}{/if}</span></span>
+	<span class="ve" data-col="ver">{#if version}<span class="ar" class:rest={!arrow} aria-hidden="true">→</span>{version}{/if}</span></span>
 	<span class="ti" data-col="change"><span class="tt">{title}</span></span>
 	{#if approve}<button type="button" class="btn btn-primary btn-xs ap" onclick={(e) => approve.onclick?.(e)} {...approve.data ?? {}}><CheckOutline class="h-4 w-4" aria-hidden="true" />Approve</button>{/if}
 	<span class="ag" data-col="d">{item.age}</span>
@@ -69,9 +69,13 @@
 	.sn { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.mk { display: inline-flex; flex: none; margin: 0 0 0 -4px; }
 	.wd { flex: none; white-space: nowrap; }
-	.dt { flex: 0 1 auto; margin-left: 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--k-fg-subtle); }
+	/* the reason starts at the word's x when the divider already said the word (R1-DES-6) */
+	.wd + .dt { margin-left: 2px; }
+	.dt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--k-fg-subtle); }
 	.ve { flex: none; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.ar { font-family: var(--font-sans); color: var(--k-fg-subtle); }
+	/* narrow: the version follows the state text, so a row at rest needs no arrow slot */
+	.ar.rest { display: none; }
 	.ti { grid-area: ti; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
 	.tt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.ap { grid-area: ap; justify-self: end; position: relative; z-index: 1; gap: 8px; flex: none; }
@@ -83,6 +87,8 @@
 		.id, .st { display: contents; }
 		.nm, .ev, .sn, .ve, .ti, .ap, .ag, .ch { grid-area: auto; grid-row: 1; }
 		.ve { display: inline-flex; overflow: hidden; }
+		/* wide: the arrow slot is reserved on every row, so the version starts at one x down the column (R1-DES-6) */
+		.ar.rest { display: inline; visibility: hidden; }
 		.nm { grid-column: 2; }
 		.ev { grid-column: 3; }
 		.sn { grid-column: 4; }
