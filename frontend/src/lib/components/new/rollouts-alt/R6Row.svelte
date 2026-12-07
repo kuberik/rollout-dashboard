@@ -97,6 +97,14 @@
 	.ap { grid-area: ap; justify-self: end; position: relative; z-index: 1; gap: 8px; flex: none; }
 	.ag { grid-area: ag; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 	.ch { grid-area: ch; display: inline-flex; color: var(--k-fg-subtle); }
+	/* narrow: every secondary line hangs on the NAME track (glyph 20 + gap 8 = 28px); the state dot hangs in the glyph gutter, centred under the glyph
+	   (slot 16 at -26 -> dot centre at 10 = glyph centre), so a row has two left edges: glyph/dot, and name/word/reason/change (R4-DES-4, as c-redesign) */
+	@container rl (max-width: 799.98px) {
+		.st, .ti { padding-left: 28px; }
+		.mk { margin: 0 6px 0 -26px; }
+		.sn.sk { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
+		.sn.sk .mk { margin: 0 0 0 -26px; }
+	}
 	/* wide: the list's subgrid; one 44px line, columns at ONE x down the list */
 	@container rl (min-width: 800px) {
 		.r { grid-column: 1 / -1; grid-template-columns: subgrid; grid-template-areas: none; grid-auto-flow: column; height: 44px; padding: 0; row-gap: 0; column-gap: inherit; }
