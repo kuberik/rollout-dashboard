@@ -4,6 +4,7 @@ import { rawAt, candidateBuilds } from '../data';
 import { getDisplayVersion } from '$lib/utils';
 import type { Rollout } from '../../../../types';
 import type { DirItem } from './dir-model';
+import { stateWord, reasonOf } from './r6-model';
 
 export type Facts = { from: string; to: string; title: string; approvable: boolean };
 
@@ -25,9 +26,16 @@ export function factsOf(item: DirItem): Facts {
 	return { from: '', to: cur, title: '', approvable: approve };
 }
 
-/** narrow rows: line 3 (the change, or Approve) only when there is one; 88 with it, 64 without. Wide rows are one 44px line. */
-export const NARROW_H = { two: 64, three: 88 } as const;
-export const narrowHeight = (f: Pick<Facts, 'title' | 'approvable'>): number => (f.title || f.approvable ? NARROW_H.three : NARROW_H.two);
+/** the row's own state word: a place the viewer can approve says "Needs you" (Home's word), the rest their state word */
+export const rowWord = (item: DirItem): string => (approvable(item) ? 'Needs you' : stateWord(item));
+/** a row that names its own state (the divider says another word) AND has a reason stacks them: the word on line 1, the reason under it at the word's x.
+ *  The word never takes the reason's width, so the top (attention) row is never the one that truncates (R3-DES-5). */
+export const stacked = (item: DirItem, groupWord = ''): boolean => rowWord(item) !== groupWord && !!reasonOf(item);
+
+/** narrow rows: line 3 (the change, or Approve) only when there is one; 88 with it, 64 without; a stacked state adds its second 16px line (+16).
+ *  Wide rows are one 44px line (a stacked state fits its two 16px lines inside it). */
+export const NARROW_H = { two: 64, three: 88, stack: 16 } as const;
+export const narrowHeight = (f: Pick<Facts, 'title' | 'approvable'>, stack = false): number => (f.title || f.approvable ? NARROW_H.three : NARROW_H.two) + (stack ? NARROW_H.stack : 0);
 /** the same height without reading the rollout's history (the list asks it for every row, not just the window) */
-export const narrowHeightOf = (item: DirItem): number =>
-	narrowHeight({ approvable: approvable(item), title: item.change?.title || (waits(item) ? (candidateBuilds({ app: item.name, href: item.href })[0]?.title ?? '') : '') });
+export const narrowHeightOf = (item: DirItem, groupWord = ''): number =>
+	narrowHeight({ approvable: approvable(item), title: item.change?.title || (waits(item) ? (candidateBuilds({ app: item.name, href: item.href })[0]?.title ?? '') : '') }, stacked(item, groupWord));

@@ -21,17 +21,19 @@
 	import { envTheme } from '../rollout-view';
 	import { approveAct } from '../approvals.svelte';
 	import { approvalTarget, type HomeState } from '../data';
-	import { stateWord, reasonOf, markOf } from './r6-model';
+	import { reasonOf, markOf } from './r6-model';
 	import type { DirItem } from './dir-model';
-	import { factsOf, approvable } from './r6-facts';
+	import { factsOf, approvable, rowWord } from './r6-facts';
 
 	let { item, hs, groupWord = '' }: { item: DirItem; hs: HomeState; groupWord?: string } = $props();
 	const approve = $derived(approvable(item) && item.src.kind === 'active' ? approveAct(approvalTarget(item.src.row.row as never, hs)) : undefined);
 	/* a place the viewer can approve says "Needs you" (Home's word for it); the Approve button sits on the row */
-	const word = $derived(approve ? 'Needs you' : stateWord(item));
+	const word = $derived(approve ? 'Needs you' : rowWord(item));
 	/* the divider says the state once: the row repeats the word only when it is another one (Checking under In flight, Newest under At rest) */
 	const showWord = $derived(word !== groupWord);
 	const reason = $derived(reasonOf(item));
+	/* the word AND a reason: stack them (word over reason) so neither gives way; the rows under it show their reason whole, so must this one (R3-DES-5) */
+	const stack = $derived(showWord && !!reason);
 	const mark = $derived(markOf(item));
 	/* from -> to: the build that WAITS at a gated place is its target; a moving row goes from its previous to its current build; at rest the current one */
 	const fx = $derived(factsOf(item));
@@ -41,9 +43,9 @@
 	const label = $derived([item.name, item.tier, item.place].filter(Boolean).join(' '));
 </script>
 
-<li class="r" class:two={!title && !approve} data-r6-row data-key={item.key} data-state={item.state}>
+<li class="r" class:two={!title && !approve} class:stk={stack} data-r6-row data-key={item.key} data-state={item.state}>
 	<span class="id"><span class="nm" data-col="a"><AppGlyph name={item.name} size={20} /><a href={item.href} class="lk" aria-label={label} data-r6-link>{item.name}</a></span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
-	<span class="st"><span class="sn" data-col="b"><span class="mk"><WaveMark {mark} /></span>{#if showWord}<span class="wd" data-state-word>{word}</span>{/if}{#if reason}<span class="dt">{reason}</span>{/if}</span>
+	<span class="st"><span class="sn" class:sk={stack} data-col="b"><span class="mk"><WaveMark {mark} /></span>{#if showWord}<span class="wd" data-state-word>{word}</span>{/if}{#if reason}<span class="dt">{reason}</span>{/if}</span>
 	<span class="ve" data-col="ver">{#if fx.from}<span class="vf">{fx.from}</span><span class="ar" aria-label="to">→</span>{/if}{#if fx.to}<span class="vt" class:cur={rest}>{fx.to}</span>{/if}</span></span>
 	{#if title}<span class="ti" data-col="change"><span class="tt">{title}</span></span>{/if}
 	{#if approve}<button type="button" class="btn btn-primary btn-xs ap" onclick={(e) => approve.onclick?.(e)} {...approve.data ?? {}}><CheckOutline class="h-4 w-4" aria-hidden="true" />Approve</button>{/if}
@@ -81,6 +83,13 @@
 	.ar { flex: none; }
 	.ar { font-family: var(--font-sans); color: var(--k-fg-subtle); }
 	.vt.cur { color: var(--k-fg-muted); }
+	/* stacked state: mark . word on line 1, the reason under the word (same x as every other row's reason); two 16px lines */
+	.sn.sk { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 4px; row-gap: 0; align-items: center; }
+	.sn.sk .mk { grid-row: 1; }
+	.sn.sk .wd { grid-column: 2; grid-row: 1; }
+	.sn.sk .dt { grid-column: 2; grid-row: 2; margin-left: 0; }
+	.r.stk { height: 104px; }
+	.r.stk.two { height: 80px; }
 	/* no change to name: two lines, no empty third (R2-DES-2) */
 	.r.two { height: 64px; grid-template-areas: 'id ag ch' 'st st st'; }
 	.ti { grid-area: ti; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
@@ -93,7 +102,7 @@
 		.r { grid-column: 1 / -1; grid-template-columns: subgrid; grid-template-areas: none; grid-auto-flow: column; height: 44px; padding: 0; row-gap: 0; column-gap: inherit; }
 		.id, .st { display: contents; }
 		.nm, .ev, .sn, .ve, .ti, .ap, .ag, .ch { grid-area: auto; grid-row: 1; }
-		.r.two { height: 44px; }
+		.r.two, .r.stk, .r.stk.two { height: 44px; }
 		.ve { display: inline-flex; overflow: hidden; }
 		.nm { grid-column: 2; }
 		.ev { grid-column: 3; }

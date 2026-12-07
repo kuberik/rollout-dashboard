@@ -108,7 +108,7 @@
 	/* the virtual list: a flat run of items (dividers and rows) of fixed heights; the range follows the scroller */
 	let cw = $state(typeof innerWidth === 'number' ? Math.max(0, innerWidth - (innerWidth >= 640 ? 280 : 34)) : 1000);
 	/* the same 800 the row's @container rule uses: wide = one 44px line, narrow = 88px with a third line (change / Approve), 64px without (R2-DES-2) */
-	const rowH = $derived(cw < 800 ? narrowHeightOf : 44);
+	const rowH = $derived(cw < 800 ? (it: Parameters<typeof narrowHeightOf>[0]) => narrowHeightOf(it, M.grouped ? gword(grp(it)!) : '') : 44);
 	const items = $derived(listItems(M.rows, M.grouped ? (i) => grp(i)! : null));
 	const offsets = $derived(offsetsOf(items, rowH));
 	let listEl = $state<HTMLElement | null>(null);
