@@ -2,72 +2,95 @@
 
 <script lang="ts">
 	/**
-	 * R6 ROW (rollouts-alt r6, Linear's finder row; spec ROW-SPEC-r6). Role: ONE rollout in the compact finder list, 44px, one line, selectable.
-	 *   A name       14/500, ellipsis (its own column: the env tag after it sits at ONE x down the list, Luka 18:20)
-	 *   B env        the env tag, then the region as muted text (ellipsis)
-	 *   C state      one dot (this place) + ONE word; the reason (failing cause, "for approval", the hold's rule) when the model has one
-	 *   E time       age, right
-	 * The columns are a subgrid of the list (RolloutsR6 .rows), so each sits at ONE x down the list. Fixed heights (44 / 56 phone: the list is virtual). Phone (< 640): line one = name . tag .
-	 * region ... age, line two = dot + word (+ reason); 56px.
-	 * Why not RolloutGrid's row / ChangeRowItem: those carry the change and a track (48+ px, 6 facts); a finder row is only "which one is it, is it OK", the rest lives in the preview. References: film-overview Builds rows (dot . tag + region . word at one x) and the film
-	 * rollback banner's Health-check rows (mark . name 14/500 . meta 13 muted . word right). The row is ONE real link; RolloutsR6 intercepts the
-	 * click to select (>= 1024) or open the sheet (below); a modified click follows the link.
+	 * R6 ROW (a-tweak, Luka 2026-12-07: "clicking a rollout must open the rollout page"; the preview pane is gone, so the row carries what only the preview had).
+	 * Role: ONE rollout in the list; the whole row is ONE link to the rollout page (stretched link on the name), a chevron at the end, no selection, no sheet.
+	 *   name     AppGlyph 20 + app name 14/500 (the identity convention)
+	 *   env      the env tag, then the region as muted text
+	 *   state    one dot + the state word ONLY when it differs from the sticky group divider's (the divider names the state once) + the reason
+	 *   version  "-> target" (what is moving / waiting), the current version at rest (mono 13)
+	 *   change   the change that is moving or waiting (13, muted, one line) + the inline Approve for a place the viewer can approve
+	 *   age, chevron
+	 * Wide (list container >= 800): one 44px line on the list's subgrid columns. Narrow (phone, or a narrow container beside the sidebar): three lines,
+	 * line 1 name . tag . region ... age >, line 2 dot word reason . -> version, line 3 the change (+ Approve); fixed 88px (the list is virtual).
+	 * Borrows: R6's finder row, the film overview's Builds row (version mono . change . age), Home's Needs-you Approve button.
 	 */
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import Chip from '$lib/components/Chip.svelte';
+	import AppGlyph from '$lib/components/AppGlyph.svelte';
+	import { ChevronRightOutline, CheckOutline } from 'flowbite-svelte-icons';
 	import { envTheme } from '../rollout-view';
+	import { approveAct } from '../approvals.svelte';
+	import { approvalTarget, candidateBuilds, type HomeState } from '../data';
 	import { stateWord, reasonOf, markOf } from './r6-model';
 	import type { DirItem } from './dir-model';
 
-	let { item, selected = false, onselect }: { item: DirItem; selected?: boolean; onselect?: (key: string, e: MouseEvent) => void } = $props();
-	function click(e: MouseEvent) {
-		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-		e.preventDefault();
-		onselect?.(item.key, e);
-	}
-	const word = $derived(stateWord(item));
-	/* D1: the reason column carries the reason the preview states (failing: cause; waiting: "for approval"; held: the rule; paused: its stage) */
+	let { item, hs, groupWord = '' }: { item: DirItem; hs: HomeState; groupWord?: string } = $props();
+	const approve = $derived(item.state === 'waiting' && item.src.kind === 'active' && (item.src.row.row as { needsYou?: boolean }).needsYou ? approveAct(approvalTarget(item.src.row.row as never, hs)) : undefined);
+	/* a place the viewer can approve says "Needs you" (Home's word for it); the Approve button sits on the row */
+	const word = $derived(approve ? 'Needs you' : stateWord(item));
+	/* the divider says the state once: the row repeats the word only when it is another one (Checking under In flight, Newest under At rest) */
+	const showWord = $derived(word !== groupWord);
 	const reason = $derived(reasonOf(item));
 	const mark = $derived(markOf(item));
+	const waits = $derived(item.state === 'held' || item.state === 'waiting');
+	/* the build that WAITS at a gated place is its target; everywhere else the row's own version (target while moving, current at rest) */
+	const cand = $derived(waits ? (candidateBuilds({ app: item.name, href: item.href })[0] ?? null) : null);
+	const version = $derived(cand?.build || item.version);
+	const title = $derived(item.change?.title || cand?.title || '');
+	const arrow = $derived(item.state !== 'rest');
 </script>
 
-<li class="r" data-r6-row data-key={item.key} data-state={item.state} data-selected={selected ? '' : undefined} data-reason={reason ? '' : undefined}>
-	<a href={item.href} class="in" aria-current={selected ? 'true' : undefined} onclick={click} data-r6-link>
-		<span class="id"><span class="nm" data-col="a">{item.name}</span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
-		<span class="sn" data-col="b"><span class="mk"><WaveMark {mark} /></span><span class="wd" data-state-word>{word}</span>{#if reason}<span class="dt">{reason}</span>{/if}</span>
-		<span class="ag" data-col="d">{item.age}</span>
-	</a>
+<li class="r" data-r6-row data-key={item.key} data-state={item.state}>
+	<span class="id"><span class="nm" data-col="a"><AppGlyph name={item.name} size={20} /><a href={item.href} class="lk" data-r6-link>{item.name}</a></span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
+	<span class="st"><span class="sn" data-col="b"><span class="mk"><WaveMark {mark} /></span>{#if showWord}<span class="wd" data-state-word>{word}</span>{/if}{#if reason}<span class="dt">{reason}</span>{/if}</span>
+	<span class="ve" data-col="ver">{#if version}{#if arrow}<span class="ar" aria-hidden="true">→</span>{/if}{version}{/if}</span></span>
+	<span class="ti" data-col="change"><span class="tt">{title}</span></span>
+	{#if approve}<button type="button" class="btn btn-primary btn-xs ap" onclick={(e) => approve.onclick?.(e)} {...approve.data ?? {}}><CheckOutline class="h-4 w-4" aria-hidden="true" />Approve</button>{/if}
+	<span class="ag" data-col="d">{item.age}</span>
+	<span class="ch" aria-hidden="true"><ChevronRightOutline class="h-4 w-4" /></span>
 </li>
 
 <style>
-	.r { min-width: 0; }
-	.in { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; row-gap: 2px; height: 56px; padding: 8px 16px; box-sizing: border-box; border-top: 1px solid var(--k-line-subtle); color: inherit; text-decoration: none; min-width: 0; }
-	:global(.r:first-child) .in { border-top: 0; }
-	.in:hover { background: var(--k-hover); }
-	.in:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
-	.r[data-selected] .in { background: var(--k-hover); box-shadow: inset 0 0 0 1px var(--k-line-strong); }
-	/* phone: name, tag, region on line one in ONE flex cell; the region gives way first, then the name (ellipsis, never a wrap). >= 640 the cell dissolves into columns A and B */
-	.id { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; grid-column: 1; grid-row: 1; }
+	/* narrow: three lines in an own grid; areas: line 1 id . age . chevron, line 2 state . version, line 3 change . Approve */
+	.r { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'id ag ch' 'st st st' 'ti ap ap'; align-items: center; column-gap: 8px; row-gap: 4px; height: 88px; padding: 8px 16px; box-sizing: border-box; border-top: 1px solid var(--k-line-subtle); min-width: 0; align-content: center; }
+	.r:hover { background: var(--k-hover); }
+	:global(.gh + .r) { border-top: 0; }
+	.id { grid-area: id; display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+	.nm { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+	.lk { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); text-decoration: none; }
+	/* the stretched link: the whole row is the click target (and the focus ring) */
+	.lk::after { content: ''; position: absolute; inset: 0; }
+	.lk:focus-visible { outline: none; }
+	.lk:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 	.ev { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1000 auto; }
-	.nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.004em; color: var(--k-fg); }
 	.ev :global(.chip) { flex: none; }
-	.pl { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
-	/* B: the dot, ONE word (12/500), the reason (12/400 subtle) */
-	.sn { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
+	.pl { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
+	.st { grid-area: st; display: flex; align-items: center; gap: 12px; min-width: 0; }
+	.sn { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.mk { display: inline-flex; flex: none; margin: 0 0 0 -4px; }
 	.wd { flex: none; white-space: nowrap; }
-	.dt { flex: 0 1 auto; margin-left: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--k-fg-subtle); }
-	.ag { grid-column: 2; grid-row: 1; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-	@media (min-width: 640px) {
-		.r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
-		.in { grid-column: 1 / -1; grid-template-columns: subgrid; padding: 0; height: 44px; row-gap: 0; }
-		.id { display: contents; }
-		.nm { grid-column: 2; grid-row: auto; }
-		.ev { grid-column: 3; grid-row: auto; }
-		.sn { grid-column: 4; grid-row: auto; }
-		/* Luka 22:36: a row is ONE rollout and speaks only of itself; the former where column (the app's other places) is gone, its width goes to the reason */
-		.sn { grid-column: 4 / 6; }
-		.ag { grid-column: 6; grid-row: auto; }
-		.mk { margin-left: -4px; }
+	.dt { flex: 0 1 auto; margin-left: 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--k-fg-subtle); }
+	.ve { flex: none; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.ar { font-family: var(--font-sans); color: var(--k-fg-subtle); }
+	.ti { grid-area: ti; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
+	.tt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.ap { grid-area: ap; justify-self: end; position: relative; z-index: 1; gap: 8px; flex: none; }
+	.ag { grid-area: ag; font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+	.ch { grid-area: ch; display: inline-flex; color: var(--k-fg-subtle); }
+	/* wide: the list's subgrid; one 44px line, columns at ONE x down the list */
+	@container rl (min-width: 800px) {
+		.r { grid-column: 1 / -1; grid-template-columns: subgrid; grid-template-areas: none; grid-auto-flow: column; height: 44px; padding: 0; row-gap: 0; column-gap: inherit; }
+		.id, .st { display: contents; }
+		.nm, .ev, .sn, .ve, .ti, .ap, .ag, .ch { grid-area: auto; grid-row: 1; }
+		.ve { display: inline-flex; overflow: hidden; }
+		.nm { grid-column: 2; }
+		.ev { grid-column: 3; }
+		.sn { grid-column: 4; }
+		.ve { grid-column: 5; }
+		.ti { grid-column: 6; }
+		.ap { grid-column: 6; justify-self: end; }
+		.ag { grid-column: 7; }
+		.ch { grid-column: 8; justify-self: end; }
+		.r:has(.ap) .ti { padding-right: 112px; }
 	}
 </style>
