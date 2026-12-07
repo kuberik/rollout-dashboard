@@ -134,7 +134,7 @@
 			{#each builds as d (d.key)}
 				<li class="dep" data-build-kind={d.kind}>
 					<span class="mk">{#if d.mark === 'wait'}<WaveMark mark={WAIT} />{:else if d.mark === 'done'}<FilmMark mark="done" />{:else}<StatusMark state={d.mark} />{/if}</span>
-					<span class="dv">{d.version}</span>
+					<span class="dv" title={d.version}>{#each d.version.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</span>
 					<span class="dc">{d.title}</span>
 					<span class="dw">{d.word}</span>
 					<span class="da">{d.age}</span>
@@ -165,11 +165,12 @@
 	.sh { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--k-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sl { margin: 0; min-width: 0; font-size: 13px; line-height: 20px; color: var(--k-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sm .btn { flex: none; gap: 8px; margin-left: auto; }
-	.deps { list-style: none; margin: 0; padding: 4px 16px 8px; border-top: 1px solid var(--k-line-subtle); display: grid; grid-template-columns: 16px max-content minmax(0, 1fr) max-content max-content; column-gap: 12px; }
+	.deps { list-style: none; margin: 0; padding: 4px 16px 8px; border-top: 1px solid var(--k-line-subtle); display: grid; grid-template-columns: 16px fit-content(50%) minmax(0, 1fr) max-content max-content; column-gap: 12px; }
+	/* the version track stops at half the card: a long build version wraps at its . - + _ joints instead of pushing the word and age out of the card */
 	/* N1: the change title is ONE line with an ellipsis */
 	.dc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; color: var(--k-fg-muted); }
 	.dep { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; padding: 6px 0; }
-	.dv { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); white-space: nowrap; }
+	.dv { min-width: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 20px; color: var(--k-fg); overflow-wrap: anywhere; }
 	.dw { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.da { font-size: 12px; line-height: 16px; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; text-align: right; }
 </style>
