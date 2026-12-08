@@ -1611,7 +1611,9 @@
 	let prevRowKeys: string[] = [];
 	let prevAsk = untrack(() => `${query}\u0000${scope ?? ''}`);
 	$effect.pre(() => {
-		const next = rowKeys;
+		// Closed, the palette reads none of its rows: reading `rowKeys` here pulled the whole
+		// card derivation (`buildRolloutCards`, ticking on `$now`) once a second on every page.
+		const next = open ? rowKeys : [];
 		const ask = `${query}\u0000${scope ?? ''}`;
 		const at = untrack(() => selectedIndex);
 		const was = prevRowKeys[at];
