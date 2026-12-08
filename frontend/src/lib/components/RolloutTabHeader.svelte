@@ -164,6 +164,8 @@
 		if (managesPin) rollbackRequest++;
 	};
 	/** the pill row needs a loaded rollout (a 404 or a loading page draws none) */
+	/** below lg the state chip rides the title's build line (the default `/ build`); a page that replaces that line keeps it on the meta line */
+	const chipInTitle = $derived(!titleAfterOverride && !!build);
 	const showLane = $derived(envLane && !!rollout && !!page.params.cluster);
 	const subtitle = $derived(
 		rollout?.status?.title && rollout.status.title !== name ? rollout.status.title : null
@@ -175,14 +177,19 @@
 		<!-- The separator travels with the build (one nowrap group): a wrap
 		     at phone width moves "/ build" together, never leaving a line
 		     that ends on a bare slash after the star. -->
-		<!-- a long build version (over 20 chars) on a phone drops to body-size mono without its slash, and wraps at its . - + _ joints
-		     rather than push the page wider than the screen -->
+		<!-- a long build version (over 20 chars) on a phone drops to body-size mono without its slash and keeps its tail on one
+		     line (`tail-ellipsis-sm`), so the state chip fits beside it -->
 		<span class="inline-flex min-w-0 max-w-full items-baseline gap-x-3 whitespace-nowrap" data-type-role="page-title">
 			<span class="t-title text-fg-disabled {build.length > 20 ? 'max-sm:hidden' : ''}" aria-hidden="true">/</span>
 			<a
 				href={changePathForRollout(rollout, name, build)}
-				class="t-code-lg min-w-0 whitespace-normal text-fg-muted [overflow-wrap:anywhere] hover:text-fg hover:underline {build.length > 20 ? 'max-sm:text-[13px]! max-sm:leading-5! max-sm:font-normal!' : ''}">{#each build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</a
+				title={build}
+				class="t-code-lg min-w-0 whitespace-normal text-fg-muted [overflow-wrap:anywhere] hover:text-fg hover:underline {build.length > 20 ? 'tail-ellipsis-sm max-sm:text-[13px]! max-sm:leading-5! max-sm:font-normal!' : ''}"><bdi>{#each build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</bdi></a
 			>
+			<!-- below lg the state chip sits right after the build, as on the app page (not on a line of its own) -->
+			{#if chip}<span class="inline-flex shrink-0 items-center self-center lg:hidden" data-phone-only data-title-chip
+					><Chip role={chip.role} label={chip.label} title={chip.title} /></span
+				>{/if}
 		</span>
 	{/if}
 {/snippet}
@@ -263,7 +270,7 @@
 		<!-- This meta line exists only for the phone: sm+ had none here. -->
 		<span hidden data-meta-phone-only></span>
 	{/if}
-	{#if chip}
+	{#if chip && !chipInTitle}
 		<span class="inline-flex items-center lg:hidden" data-phone-only
 			><Chip role={chip.role} label={chip.label} title={chip.title} /></span
 		>
