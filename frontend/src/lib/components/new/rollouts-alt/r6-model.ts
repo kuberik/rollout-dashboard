@@ -18,7 +18,9 @@ import { TIERS } from '$lib/view-models/sites-waves';
 import { dirPage, wordText, byName, byRecent, byTier, tierRank, type DirItem, type DirPage } from './dir-model';
 import { waveMark, type WaveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 import { rolloutDefs, type Entry } from '../rollouts-filter';
-import { EMPTY_QUERY, matches, parseQuery, queryParams, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
+import { EMPTY_QUERY, matches, parseQuery, queryParams, clauseOf, setValues, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
+import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import type { StateKey } from '../rollouts-filter';
 
 export type ViewId = 'all' | 'needs' | 'failing' | 'mine' | 'held';
 export type R6View = { id: ViewId; label: string; count: number; active: boolean };
@@ -35,13 +37,15 @@ export const withSort = (f: FilterQuery, s: SortId): FilterQuery => ({ ...coreOf
 /** the state groups of the list (Luka 14:38 "how is it sorted?"): Attention = failing + what needs you; then in flight, waiting, held, at rest */
 export type GroupId = 'attention' | 'flight' | 'waiting' | 'held' | 'rest';
 export const GROUPS: { id: GroupId; label: string; mark: MarkSiteState }[] = [
-	{ id: 'attention', label: 'Attention', mark: 'failed' },
+	/* R5-DES-5 / R5-UX-5: one word for the state that asks for a person, everywhere (group, row, chip, filter value): "Needs you" */
+	{ id: 'attention', label: 'Needs you', mark: 'failed' },
 	{ id: 'flight', label: 'In flight', mark: 'deploying' },
 	{ id: 'waiting', label: 'Waiting', mark: 'approval' },
 	{ id: 'held', label: 'Held', mark: 'held' },
 	{ id: 'rest', label: 'At rest', mark: 'done' }
 ];
-export const groupOf = (i: DirItem, asks: ReadonlySet<string>): GroupId => (i.state === 'failing' || asks.has(i.href) ? 'attention' : i.state === 'progress' ? 'flight' : i.state);
+/* every approval files under Needs you (the filter's state:waiting is "Needs you", so the group holds exactly what that filter keeps); Waiting stays an id, never drawn */
+export const groupOf = (i: DirItem, asks: ReadonlySet<string>): GroupId => (i.state === 'failing' || i.state === 'waiting' || asks.has(i.href) ? 'attention' : i.state === 'progress' ? 'flight' : i.state);
 
 /** the rollouts behind Home's Needs you (asksOf, the ONE list of asks), by href */
 export const askHrefs = (hs: HomeState): Set<string> => new Set(asksOf(hs).map((a) => a.row.href));
@@ -51,7 +55,7 @@ export const mineHrefs = (hs: HomeState): Set<string> => new Set(classifyChanges
 export type R6Ctx = { asks: Set<string>; mine: Set<string> };
 /** the bar's properties: the current page's own (a DirItem carries state, tier, ns and cluster under the same names as Entry) + needs:you, by:me */
 export function r6Defs(all: readonly DirItem[], ctx: R6Ctx): FacetDef<DirItem>[] {
-	const base = rolloutDefs(all as unknown as Entry[]) as unknown as FacetDef<DirItem>[];
+	const base = (rolloutDefs(all as unknown as Entry[]) as unknown as FacetDef<DirItem>[]).map((d) => (d.key === 'state' ? STATE_DEF(d) : d));
 	/* the cluster facet is always offered (the Fleet lane filters by it, and a ?cluster= link must show as a token even on a one-cluster fleet) */
 	const cluster: FacetDef<DirItem>[] = base.some((d) => d.key === 'cluster') ? [] : [{ key: 'cluster', label: 'Cluster', of: (i: DirItem) => i.cluster } as FacetDef<DirItem>];
 	return [
@@ -63,25 +67,55 @@ export function r6Defs(all: readonly DirItem[], ctx: R6Ctx): FacetDef<DirItem>[]
 		{ key: 'by', label: 'Change by', of: (i) => (ctx.mine.has(i.href) ? 'me' : ''), values: ['me'], single: true, word: (v: string) => v }
 	];
 }
+/** R5-DES-5 / R5-UX-5: the state that asks for an approval is spelt "Needs you" (slug needs-you); "waiting", "attention", "needs" stay accepted */
+export const STATE_ALIAS: Record<string, string> = { attention: 'waiting', 'needs-you': 'waiting', needs: 'waiting', needsyou: 'waiting', waiting: 'waiting' };
+const canonState = (v: string): string => STATE_ALIAS[v.toLowerCase()] ?? v;
+const STATE_DEF = (d: FacetDef<DirItem>): FacetDef<DirItem> => ({
+	...d,
+	word: (v: string) => (canonState(v) === 'waiting' ? 'Needs you' : (d.word?.(v) ?? v)),
+	slug: (v: string) => (canonState(v) === 'waiting' ? 'needs-you' : (d.slug?.(v) ?? v)),
+	aliases: { ...(d.aliases ?? {}), ...STATE_ALIAS }
+});
+/** a query whose state values are spelt by an alias, in the canonical values (state:attention = state:waiting) */
+export const canonQuery = (f: FilterQuery): FilterQuery =>
+	f.clauses.some((c) => c.key === 'state' && c.values.some((v) => canonState(v) !== v))
+		? { ...f, clauses: f.clauses.map((c) => (c.key === 'state' ? { ...c, values: [...new Set(c.values.map(canonState))] } : c)) }
+		: f;
 /** every key the URL can spell (cluster always parses, as on the current page) */
 const URL_KEYS = ['state', 'env', 'ns', 'cluster', 'needs', 'by', 'sort'].map((key) => ({ key }));
 export function parseR6(params: URLSearchParams): FilterQuery {
 	const q = parseQuery(params, URL_KEYS.map((d) => ({ ...d, values: d.key === 'needs' ? ['you'] : d.key === 'by' ? ['me'] : d.key === 'sort' ? [...SORTS] : undefined })));
-	return { ...q, clauses: q.clauses.map((c) => (c.key === 'env' ? { ...c, values: c.values.map((v) => v.toLowerCase()) } : c)) };
+	return canonQuery({ ...q, clauses: q.clauses.map((c) => (c.key === 'env' ? { ...c, values: c.values.map((v) => v.toLowerCase()) } : c)) });
 }
 export const r6Params = (params: URLSearchParams, f: FilterQuery): URLSearchParams => queryParams(params, f, URL_KEYS);
-/** what a search matches: the name, the namespace, the version (the current page's entryText) */
-export const r6Text = (i: DirItem): string[] => [i.name, i.ns, i.version, i.tier, i.place];
-/** B1: a free-text search is its WORDS, every one of which must hit the name, the namespace, the version, the env (tier) or the region
- *  ("checkout-api us-east-1", "checkout prod"). The shared `matches` takes the whole string as one substring, so the words go through it one by one. */
+/** R4-UX-03 (2026-12-07): a search matches the words a row PRINTS, not only its name: the name, namespace, version, env, region, the state word
+ *  and its reason (a gate's name, "Business hours"), the change title, and the state group's own words ("held", "in flight", "failing") */
+const STATE_TEXT: Record<StateKey, string> = { failing: 'failing failed attention', waiting: 'needs you waiting approval attention', held: 'held', progress: 'in flight moving', rest: 'at rest' };
+/** a held place that also waits for an approval: it files under Needs you, and (R5-DES-6 / R5-UX-6, one Held count on the screen) Held does NOT
+ *  count it: the Held chip, the state:held filter, the Held group and the menu all say the same number. Its hold still prints as its reason. */
+export const isHeldAsk = (i: DirItem): boolean => i.state === 'waiting' && i.src.kind === 'active' && i.src.row.mark === 'held';
+const statesOf = (i: DirItem): string[] => [i.state];
+const textMemo = new WeakMap<DirItem, string[]>();
+export const r6Text = (i: DirItem): string[] => {
+	let t = textMemo.get(i);
+	if (!t) textMemo.set(i, (t = [i.name, i.ns, i.version, i.tier, i.place, wordText(i.word), i.detail, STATE_TEXT[i.state] ?? '', i.change?.title ?? ''].filter(Boolean)));
+	return t;
+};
+/** B1: a free-text search is its WORDS, every one of which must hit one of the row's printed words ("checkout-api us-east-1", "held prod").
+ *  The shared `matches` takes the whole string as one substring, so the words go through it one by one. */
 export const wordsOf = (q: string): string[] => q.toLowerCase().split(/\s+/).filter(Boolean);
-export const r6Matches = (i: DirItem, f: FilterQuery, defs: FacetDef<DirItem>[]): boolean =>
-	matches(i, { q: '', clauses: coreOf(f).clauses }, defs, r6Text) && wordsOf(f.q).every((w) => r6Text(i).some((x) => x.toLowerCase().includes(w)));
+export function r6Matches(i: DirItem, f: FilterQuery, defs: FacetDef<DirItem>[]): boolean {
+	const core = coreOf(f).clauses;
+	const st = core.find((c) => c.key === 'state' && c.values.length);
+	if (st) { const hit = statesOf(i).some((s) => st.values.includes(s)); if (st.op === 'is' ? !hit : hit) return false; }
+	return matches(i, { q: '', clauses: core.filter((c) => c.key !== 'state') }, defs, r6Text) && wordsOf(f.q).every((w) => r6Text(i).some((x) => x.toLowerCase().includes(w)));
+}
 
 const clause = (key: string, v: string): FilterQuery => ({ q: '', clauses: [{ key, op: 'is', values: [v] }] });
 const VIEW_Q: Record<ViewId, FilterQuery> = { all: EMPTY_QUERY, needs: clause('needs', 'you'), failing: clause('state', 'failing'), mine: clause('by', 'me'), held: clause('state', 'held') };
 const LABEL: Record<ViewId, string> = { all: 'All', needs: 'Needs you', failing: 'Failing', mine: 'Mine', held: 'Held' };
-const ORDER: ViewId[] = ['all', 'needs', 'failing', 'mine', 'held'];
+/** R4-DES-1 (2026-12-07): ONE fixed chip set, in every state of the page (a chip with 0 is still there, so the row never changes shape) */
+export const CHIPS: Exclude<ViewId, 'all'>[] = ['needs', 'mine', 'failing', 'held'];
 const TIER_RANK: Record<string, number> = { dev: 0, test: 1, staging: 2, prod: 3 };
 const isEmpty = (f: FilterQuery) => !f.q.trim() && !coreOf(f).clauses.some((c) => c.values.length);
 const sameAs = (f0: FilterQuery, v: FilterQuery) => { const f = coreOf(f0); return !f.q.trim() && f.clauses.length === 1 && v.clauses.length === 1 && f.clauses[0]!.key === v.clauses[0]!.key && f.clauses[0]!.op === 'is' && f.clauses[0]!.values.length === 1 && f.clauses[0]!.values[0] === v.clauses[0]!.values[0]; };
@@ -92,11 +126,45 @@ export function activeView(f: FilterQuery): ViewId | null {
 }
 /** the query a saved view writes into the bar (picking a view replaces the search) */
 export const viewQuery = (id: ViewId, keep?: FilterQuery): FilterQuery => (keep ? withSort(VIEW_Q[id], sortOf(keep)) : VIEW_Q[id]);
+/** R4-UX-04 (2026-12-07), ONE counting rule: a chip is lit while the query holds its token (whatever else it holds), its count is the rows the
+ *  current query keeps WITH its token (what a press shows), and a press adds the token to the query (a state chip replaces the state) or, lit,
+ *  takes it out again. So a chip and the list never disagree, and typing narrows every count the same way. */
+export const chipOn = (f: FilterQuery, id: ViewId): boolean => {
+	const c = VIEW_Q[id].clauses[0];
+	if (!c) return isEmpty(f);
+	const have = clauseOf(f, c.key);
+	return !!have && have.op === 'is' && have.values.includes(c.values[0]!);
+};
+export const withChip = (f: FilterQuery, id: ViewId): FilterQuery => { const c = VIEW_Q[id].clauses[0]; return c ? setValues(f, c.key, [c.values[0]!], 'is') : withSort(EMPTY_QUERY, sortOf(f)); };
+export function toggleView(id: ViewId, f: FilterQuery): FilterQuery {
+	const c = VIEW_Q[id].clauses[0];
+	if (!c || !chipOn(f, id)) return withChip(f, id);
+	return setValues(f, c.key, clauseOf(f, c.key)!.values.filter((v) => v !== c.values[0]));
+}
+
+/** R4-UX-03 (2026-12-07): a token whose value no rollout carries (state:stuck, env:production) keeps NOTHING (an empty list, never the whole fleet),
+ *  and the page offers the property's real values instead */
+export type Unknown = { key: string; label: string; value: string; valid: { value: string; word: string }[] };
+const CHECKED = ['state', 'env', 'ns', 'cluster'];
+export function unknownOf(B: Pick<R6Base, 'all' | 'defs'>, f: FilterQuery): Unknown[] {
+	const out: Unknown[] = [];
+	for (const c of coreOf(f).clauses) {
+		if (c.op !== 'is' || !CHECKED.includes(c.key)) continue;
+		const d = B.defs.find((x) => x.key === c.key);
+		if (!d) continue;
+		const known = d.values ?? [...new Set(B.all.map(d.of).filter(Boolean))].sort((a, b) => (d.order ? d.order(a, b) : a.localeCompare(b)));
+		for (const v of c.values) if (!known.includes(v)) out.push({ key: c.key, label: d.label, value: v, valid: known.slice(0, 8).map((x) => ({ value: x, word: d.word?.(x) ?? x })) });
+	}
+	return out;
+}
+/** R4-UX-01 (2026-12-07): the viewer's GitHub identity and changes are still on their way: Needs you, Mine and every change title are not known yet,
+ *  so the page draws them as pending instead of a first paint that rewrites itself */
+export const fleetPending = (): boolean => liveSource()?.changesState === 'loading';
 
 /** `order`: the whole fleet pre-sorted ONCE per sort, so a keystroke filters a sorted array (filter keeps order) instead of sorting 1,000 items
  *  (stress: 227 ms on the first key -> a filter); `group`: each item's state group, once */
 export type R6Base = { D: DirPage; all: DirItem[]; defs: FacetDef<DirItem>[]; counts: Record<ViewId, number>; asks: Set<string>; order: Record<SortId, DirItem[]>; group: Map<DirItem, GroupId> };
-export type R6Page = R6Base & { views: R6View[]; rows: DirItem[]; more: number; matched: number; sort: SortId; grouped: boolean; groupCounts: Record<GroupId, number> };
+export type R6Page = R6Base & { unknown: Unknown[]; views: R6View[]; rows: DirItem[]; more: number; matched: number; sort: SortId; grouped: boolean; groupCounts: Record<GroupId, number> };
 
 /** the fleet half (state only, NOT the query): derived once per data change, so a keystroke never rebuilds or re-sorts 1,000 items */
 export function r6Base(hs: HomeState, nowMs: number): R6Base {
@@ -114,13 +182,15 @@ export function r6Base(hs: HomeState, nowMs: number): R6Base {
 	return { D, all, defs, counts, asks, order, group };
 }
 /** the query half: what the bar keeps, in the chosen sort's pre-built order, the first `limit` shown ("Show 50 more" raises it by CAP) */
-export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | null = null): R6Page {
+export function r6Filter(B: R6Base, f0: FilterQuery, limit = CAP, sel: string | null = null): R6Page {
+	const f = canonQuery(f0);
 	/* ORDER (Luka 14:38; AD r5 B1; coordinator ruling): a search NEVER changes the order. sort:state (default) = the state groups (Attention, In
 	   flight, Waiting, Held, At rest), inside a group by name, then the pipeline order (dev -> prod), then region; sort:name ranks an exact / prefix match first;
 	   sort:recent / env = one flat list, no groups. */
 	const sort = sortOf(f);
 	const base = B.order[sort] ?? B.order.state;
-	let kept = isEmpty(f) ? base : base.filter((i) => r6Matches(i, f, B.defs));
+	const unknown = unknownOf(B, f);
+	let kept = unknown.length ? [] : isEmpty(f) ? base : base.filter((i) => r6Matches(i, f, B.defs));
 	const q = wordsOf(f.q)[0] ?? '';
 	if (sort === 'name' && q) {
 		const rank = (n: string) => (n === q ? 0 : n.startsWith(q) ? 1 : 2);
@@ -132,10 +202,13 @@ export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | n
 	const at = sel ? kept.findIndex((k) => k.key === sel) : -1;
 	const lim = at >= limit ? at + 1 : limit;
 	const rows = kept.length <= lim + 2 ? kept : kept.slice(0, lim);
-	const id = activeView(f);
-	// a view with nothing in it is not offered, except All: a tab that always shows an empty list is noise
-	const views = ORDER.map((v) => ({ id: v, label: LABEL[v], count: B.counts[v], active: v === id })).filter((v) => v.id === 'all' || v.count > 0 || v.active);
-	return { ...B, views, rows, more: kept.length - rows.length, matched: kept.length, sort, grouped: sort === 'state', groupCounts };
+	/* the fixed chip set, each counted by the one rule (chipOn / withChip) */
+	const views = CHIPS.map((v) => {
+		const g = withChip(f, v);
+		const count = isEmpty(coreOf(f)) || (sameAs(f, VIEW_Q[v])) ? B.counts[v] : unknownOf(B, g).length ? 0 : base.reduce((n, i) => n + (r6Matches(i, g, B.defs) ? 1 : 0), 0);
+		return { id: v, label: LABEL[v], count, active: chipOn(f, v) };
+	});
+	return { ...B, unknown, views, rows, more: kept.length - rows.length, matched: kept.length, sort, grouped: sort === 'state', groupCounts };
 }
 export const r6Page = (hs: HomeState, nowMs: number, f: FilterQuery, limit = CAP, sel: string | null = null): R6Page => r6Filter(r6Base(hs, nowMs), f, limit, sel);
 
@@ -229,9 +302,10 @@ export function listItems(rows: readonly DirItem[], groupOf: ((i: DirItem) => Gr
 	});
 	return out;
 }
-export function offsetsOf(items: readonly ListItem[], rowH: number): Float64Array {
+export function offsetsOf(items: readonly ListItem[], rowH: number | ((item: DirItem) => number)): Float64Array {
 	const o = new Float64Array(items.length + 1);
-	for (let i = 0; i < items.length; i++) o[i + 1] = o[i]! + (items[i]!.kind === 'group' ? GROUP_H : rowH);
+	const h = typeof rowH === 'number' ? () => rowH : rowH;
+	for (let i = 0; i < items.length; i++) { const x = items[i]!; o[i + 1] = o[i]! + (x.kind === 'group' ? GROUP_H : h(x.item)); }
 	return o;
 }
 /** the items [from, to) to render for a viewport of `view` px starting `top` px into the list, `overscan` px extra each side */

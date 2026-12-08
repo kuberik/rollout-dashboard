@@ -91,7 +91,8 @@
 	>
 		<div class="min-w-0">
 			<div class="t-ui font-medium text-fg">{askSentence(t)}</div>
-			<div class="t-meta mt-0.5 text-fg-muted">{t.app} · {t.places.map((p) => (p.label === 'prod' ? 'production' : p.label)).join(', ')}</div>
+			<!-- R4-UX-05 (2026-12-07): the place is already in the sentence; the detail names the hold that remains after the approval, so nobody expects a deploy -->
+			<div class="t-meta mt-0.5 text-fg-muted" data-approve-detail>{t.app}{#if t.waitsOn}{` · then waits for ${t.waitsOn}`}{/if}</div>
 		</div>
 		<div class="flex items-center justify-end gap-2">
 			<button type="button" class="btn btn-secondary btn-sm {phone ? 'min-h-11 flex-1' : ''}" data-action="approve-cancel" onclick={cancelApprove}>Cancel</button>

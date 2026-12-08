@@ -1325,7 +1325,7 @@ lib/components/new/FailureBanner.svelte	code	Roll back
 lib/components/new/fleet/ClusterFilterHeader.svelte	text	… app …
 lib/components/new/fleet/ClusterFilterHeader.svelte	aria-label	…: … places
 lib/components/new/fleet/ClusterFilterHeader.svelte	text	Open in Fleet ›
-lib/components/new/fleet/EnvFilterHeader.svelte	text	… cluster …
+lib/components/new/fleet/EnvFilterHeader.svelte	title	… rollouts on …
 lib/components/new/fleet/filter-head.ts	code	… deploying
 lib/components/new/fleet/filter-head.ts	code	… failing
 lib/components/new/fleet/filter-head.ts	code	… held
@@ -1468,6 +1468,8 @@ lib/components/new/rollout-view.ts	code	Next: … waits for approval in ….
 lib/components/new/rollout-view.ts	code	Roll back
 lib/components/new/rollout-view.ts	code	Waiting for approval
 lib/components/new/rollout-view.ts	code	Your approval
+lib/components/new/rollouts-alt/dir-model.ts	code	no env
+lib/components/new/rollouts-alt/dir-model.ts	code	Not deployed
 lib/components/new/rollouts-alt/DirRow.svelte	aria-label	…, …{item.place ? ` $…` : ''}, …
 lib/components/new/rollouts-alt/DirSpark.svelte	code	… deploy… in 7 days
 lib/components/new/rollouts-alt/QuickFilters.svelte	aria-label	Quick filters
@@ -1486,15 +1488,22 @@ lib/components/new/rollouts-alt/R3Cadence.svelte	text	last … days
 lib/components/new/rollouts-alt/r5-model.ts	code	… rollout…${failing ?
 lib/components/new/rollouts-alt/R5Tile.svelte	text	… deploy … · 7 days
 lib/components/new/rollouts-alt/R5Tile.svelte	aria-label	…, …{item.place ? ` $…` : ''}, …
+lib/components/new/rollouts-alt/r6-facts.ts	code	Needs you
 lib/components/new/rollouts-alt/r6-model.ts	code	… of … … regions on the newest build
+lib/components/new/rollouts-alt/r6-model.ts	code	at rest
 lib/components/new/rollouts-alt/r6-model.ts	code	At rest
 lib/components/new/rollouts-alt/r6-model.ts	code	Change by
+lib/components/new/rollouts-alt/r6-model.ts	code	failing failed attention
 lib/components/new/rollouts-alt/r6-model.ts	code	In flight
+lib/components/new/rollouts-alt/r6-model.ts	code	in flight moving
 lib/components/new/rollouts-alt/r6-model.ts	code	Needs you
+lib/components/new/rollouts-alt/r6-model.ts	code	needs you waiting approval attention
 lib/components/new/rollouts-alt/r6-model.ts	code	not affected
 lib/components/new/rollouts-alt/r6-model.ts	code	on the newest
 lib/components/new/rollouts-alt/R6Preview.svelte	text	Open rollout
 lib/components/new/rollouts-alt/R6Preview.svelte	text	Wave … of …
+lib/components/new/rollouts-alt/R6Row.svelte	aria-label	first deploy to
+lib/components/new/rollouts-alt/R6Row.svelte	code	Needs you
 lib/components/new/rollouts-alt/R6Sheet.svelte	aria-label	Close preview
 lib/components/new/rollouts-alt/R6Sheet.svelte	aria-label	Rollout preview
 lib/components/new/rollouts-alt/RolloutsR1.svelte	text	… changes
@@ -1542,12 +1551,9 @@ lib/components/new/rollouts-alt/RolloutsR4.svelte	label	Sort by
 lib/components/new/rollouts-alt/RolloutsR5.svelte	text	Clear filters
 lib/components/new/rollouts-alt/RolloutsR5.svelte	text	No rollouts match
 lib/components/new/rollouts-alt/RolloutsR5.svelte	text	No rollouts yet
-lib/components/new/rollouts-alt/RolloutsR6.svelte	code	(min-width: 1024px)
-lib/components/new/rollouts-alt/RolloutsR6.svelte	code	(min-width: 640px)
-lib/components/new/rollouts-alt/RolloutsR6.svelte	code	a, button
 lib/components/new/rollouts-alt/RolloutsR6.svelte	text	Clear filters
-lib/components/new/rollouts-alt/RolloutsR6.svelte	code	In flight, Waiting, Held, At rest
-lib/components/new/rollouts-alt/RolloutsR6.svelte	code	input, textarea, select, [contenteditable]
+lib/components/new/rollouts-alt/RolloutsR6.svelte	code	Needs you, In flight, Held, At rest
+lib/components/new/rollouts-alt/RolloutsR6.svelte	text	No … “ … ”
 lib/components/new/rollouts-alt/RolloutsR6.svelte	text	No rollouts match
 lib/components/new/rollouts-alt/RolloutsR6.svelte	text	No rollouts yet
 lib/components/new/rollouts-alt/RolloutsR6.svelte	text	Rollouts appear here as soon as one is deployed.
@@ -1555,6 +1561,7 @@ lib/components/new/rollouts-alt/RolloutsR6.svelte	label	Saved views
 lib/components/new/rollouts-alt/RolloutsR6.svelte	label	Search and filter rollouts
 lib/components/new/rollouts-alt/RolloutsR6.svelte	placeholder	Search rollouts, or filter by state, env, needs:you, by:me
 lib/components/new/rollouts-alt/RolloutsR6.svelte	aria-label	Sort by
+lib/components/new/rollouts-alt/RolloutsR6.svelte	aria-label	Sort: …
 lib/components/new/rollouts-alt/RolloutsR6.svelte	code	State, Recent, Name, Env
 lib/components/new/rollouts-filter.ts	code	At rest
 lib/components/new/rollouts-filter.ts	code	In flight
