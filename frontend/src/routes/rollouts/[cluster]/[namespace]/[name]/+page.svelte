@@ -4219,7 +4219,7 @@
 														<span class="nb-mark" data-spine-mark><StatusMark state={markState} recovered={markState === 'failed' && (failureRecovered(rolloutPath(cluster, namespace, name)) || (failedHere.kind === 'failed' && !!failedHere.rolledBackAt))} /></span>
 													</span>
 													<span class="nb-c-build nb-build t-code text-fg" title={getDisplayVersion(releaseCandidate)}>
-														{#each versionParts(getDisplayVersion(releaseCandidate)) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}
+														<bdi>{#each versionParts(getDisplayVersion(releaseCandidate)) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</bdi>
 													</span>
 													{#if githubConnected && commitBase && releaseCandidate.revision}
 														<CommitSummary
@@ -4555,7 +4555,7 @@
 														</span>
 													</span>
 													<span class="nb-c-build nb-build t-code text-fg" title={getDisplayVersion(latestEntry.version)}>
-														{#each versionParts(getDisplayVersion(latestEntry.version)) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}
+														<bdi>{#each versionParts(getDisplayVersion(latestEntry.version)) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</bdi>
 													</span>
 													{#if githubConnected && runningBase && latestEntry.version.revision}
 														<CommitSummary
@@ -5264,42 +5264,27 @@
 		min-height: 28px;
 		padding: 0;
 	}
-	/* NARROW + a long build version: the wrapped build takes the whole width left of the age, and the age moves to line 2
-	   under the newest's Deploy (or under the chevron on an older row), so neither Deploy nor "deployed 22m ago" is
-	   squeezed against the wrapped build. The title, cause, change rows and opened actions each move one line down. */
+	/* NARROW + a long build version: the build stays on ONE line and keeps its tail (the part that tells two builds apart),
+	   losing its head to an ellipsis; the full version is the tooltip. Line 1 stays mark build [Deploy] age chevron. */
 	@container (width < 32rem) {
 		.nb-ledger[data-long-build] .nb-row {
-			grid-template-columns: 16px minmax(0, 1fr) 82px 26px;
-			& .nb-c-mark,
-			& .nb-c-build {
-				grid-row: 1 / 3;
-			}
-			& .nb-c-deploy {
-				grid-column: 3;
-				grid-row: 1;
-				margin-block: 0;
-			}
-			& .nb-c-age {
-				grid-column: 3 / 5;
-				grid-row: 2;
-			}
-			& .nb-c-chev {
-				grid-column: 4;
-				grid-row: 1;
-			}
-			& :global(.nb-c-author),
-			& :global(.nb-c-title) {
-				grid-row: 3;
-			}
-			& .nb-c-cause {
-				grid-row: 4;
-			}
-			& .nb-c-changes {
-				grid-row: 5;
-			}
-			& .nb-actions {
-				grid-row: 6;
-			}
+			grid-template-columns: 16px minmax(0, 1fr) auto minmax(82px, max-content) 26px;
+		}
+		.nb-ledger[data-long-build] .nb-build {
+			justify-self: stretch;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			direction: rtl;
+			text-align: left;
+		}
+		.nb-ledger[data-long-build] .nb-build bdi {
+			direction: ltr;
+			unicode-bidi: isolate;
+		}
+		/* Chrome still breaks at <wbr> under nowrap once the line is RTL: drop the break points here */
+		.nb-ledger[data-long-build] .nb-build wbr {
+			display: none;
 		}
 	}
 	@container (min-width: 32rem) {
