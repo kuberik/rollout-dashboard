@@ -41,6 +41,9 @@
 	let openFolds = $state(new Set<string>());
 	const flipIn = (s: Set<string>, k: string) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; };
 	const items = $derived(foldLedger(stops, openFolds));
+	/** a build id longer than the 102px id column (a release version such as `v1.4.0-rc.2.main.20261207.ab12cd3`, not a 7-char sha):
+	 *  the titles move under the ids (the phone layout) instead of being drawn over them */
+	const longIds = $derived(stops.some((s) => s.build.length > 12));
 	/* no release = not affected: a place whose Rollout has no releases says "No releases yet" and is not counted */
 	const counted = $derived(places.filter((p) => !noReleasesAt(p.href)));
 	const total = $derived(counted.length);
@@ -91,7 +94,7 @@
 	{#snippet rollup()}{#if film}<!-- ?opt=film r5: one fact, no dot list; r6: the phone's words at every width ("1 of 7 on the newest", text budget ≤70 words) (its separator is a 20px padding pulled back by a -20px margin: off the 4/6/8/12/16/24 scale in every census) --><span class="t-ui-sm whitespace-nowrap tabular-nums text-fg-subtle" data-builds-rollup>{noReleases ? noReleases : roll || `${onNewest} of ${total} on the newest`}</span>{:else}<!-- the shared dot list: facts joined by a neutral dot that never starts or ends a line --><div class="dot-list t-ui-sm min-w-0 tabular-nums text-fg-subtle"><div class="dot-list-row flex flex-wrap items-center gap-y-0.5" data-builds-rollup>{#each (film ? [] : failedWords) as w (w)}{#if w.endsWith(' failing')}<span class="inline-flex items-center gap-2 whitespace-nowrap font-medium {film ? 'text-fg-muted' : hueInk('danger')}" data-failing-part><span class="h-1.5 w-1.5 rounded-full bg-danger-solid" aria-hidden="true"></span>{w}</span>{:else}<span class="whitespace-nowrap">{w}</span>{/if}{/each}<span class="whitespace-nowrap">{noReleases ? noReleases : roll || (phone ? `${onNewest} of ${total} on the newest` : `${onNewest} of ${total} ${total === 1 ? 'place' : 'places'} on the newest build`)}</span></div></div>{/if}{/snippet}
 	{#if stops.length}
 		{#if fromHistory}<p class="t-meta border-line-subtle border-b px-4 py-2 text-fg-subtle" data-from-history>Builds from deploy history</p>{/if}
-		<ul class="ledger relative" class:film data-ledger>
+		<ul class="ledger relative" class:film class:long-ids={longIds} data-ledger>
 			{#each items as it (it.kind === 'fold' ? `fold:${it.key}` : it.stop.key)}
 				{#if it.kind === 'fold'}
 					<li class="fold">{#if film}<button type="button" class="fold-row t-meta tap-zone w-full text-left" aria-haspopup="dialog" aria-expanded={popKey === `fold:${it.key}`} aria-controls="build-pop-fold-{it.key}" bind:this={anchors[`fold:${it.key}`]} onclick={() => (popKey = popKey === `fold:${it.key}` ? null : `fold:${it.key}`)}><span class="fold-dash" aria-hidden="true"></span><span class="min-w-0 truncate text-fg-subtle">{it.stops.length} builds not running anywhere</span><span class="t-code-sm text-fg-disabled max-sm:hidden">{it.stops[0].build} – {it.stops[it.stops.length - 1].build}</span><span class="fold-slot" aria-hidden="true"></span></button><BuildPopover open={popKey === `fold:${it.key}`} onclose={() => { if (popKey === `fold:${it.key}`) popKey = null; }} anchor={anchors[`fold:${it.key}`]} id="build-pop-fold-{it.key}" build="" title={null} pr={null} author={null} age="" lag="" folded={foldedOf(it.stops)} />{:else}<button type="button" class="fold-row t-meta tap-zone w-full text-left" onclick={() => (openFolds = flipIn(openFolds, it.key))} aria-expanded="false"><span class="fold-dash" aria-hidden="true"></span><span class="min-w-0 truncate text-fg-subtle">{it.stops.length} builds not running anywhere</span><span class="t-code-sm text-fg-disabled max-sm:hidden">{it.stops[0].build} – {it.stops[it.stops.length - 1].build}</span><span class="fold-slot" aria-hidden="true"></span></button>{/if}</li>
@@ -108,7 +111,7 @@
 								<!-- ?opt=film&build=b: the build row IS the way to its change page (one tab stop, a link that reads as a row; the chevron points out) -->
 								<a {href} class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:custom={s.custom} aria-label="{label}, open its change" bind:this={anchors[s.key]} data-build-link>
 									<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
-									<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
+									<span class="s-main"><span class="t-code s-id" title={s.build}>{#each s.build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
 									{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 									<ChevronRightOutline class="s-cv h-4 w-4" aria-hidden="true" />
 								</a>
@@ -116,7 +119,7 @@
 								<!-- ?opt=film: the row opens the BuildPopover; nothing in the card moves (the popover floats, the chevron does not turn) -->
 								<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:custom={s.custom} aria-haspopup="dialog" aria-expanded={popKey === s.key} aria-controls="build-pop-{s.key}" aria-label={label} bind:this={anchors[s.key]} onclick={() => (popKey = popKey === s.key ? null : s.key)}>
 									<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
-									<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
+									<span class="s-main"><span class="t-code s-id" title={s.build}>{#each s.build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
 									{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 									<ChevronDownOutline class="s-cv h-4 w-4" aria-hidden="true" />
 								</button>
@@ -125,7 +128,7 @@
 						{:else}
 							<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:ok={settled && !film} class:custom={s.custom} aria-expanded={open} aria-label="{s.build}{noReleases ? '' : `, ${stopWord(s)}`}{s.title ? `, ${s.title}` : ''}" onclick={() => (openStops = flipIn(openStops, s.key))}>
 								<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
-								<span class="s-main"><span class="t-code s-id">{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
+								<span class="s-main"><span class="t-code s-id" title={s.build}>{#each s.build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
 								{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 								<ChevronDownOutline class="s-cv h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" />
 							</button>
@@ -167,7 +170,7 @@
 	.stop.custom .dot { width: 8px; height: 8px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--k-fg-muted); }
 	.stop.empty:not(.newest) { min-height: 32px; }
 	.s-main { grid-column: 2; grid-row: 1; display: flex; align-items: center; column-gap: 10px; min-width: 0; }
-	.s-id { color: var(--k-fg); font-weight: 500; }
+	.s-id { color: var(--k-fg); font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 	.stop.empty:not(.newest) .s-id { color: var(--k-fg-subtle); }
 	.s-lag { color: var(--k-fg-subtle); white-space: nowrap; }
 	/* phone (ship lane "apps", 2026-11-30: a title is never hidden): the title wraps on a second line under the id, at the id's left edge;
@@ -213,6 +216,20 @@
 		.ledger.film .stop :global(.s-cv) { grid-column: 4; }
 		.ledger.film .fold-row { min-height: 32px; padding: 0 16px; }
 		.ledger.film .disc { padding-left: 170px; }
+		/* long build ids (longIds): a 102px id column would draw the title over the id. The build takes line 1 whole (never cut, it
+		   breaks only after its . - + _ joints) with its NEW chip right after it; the title and its #PR · author wrap on line 2, in
+		   full, at the build's x; the places line up at that x too. */
+		.ledger.long-ids .stop { grid-template-columns: 16px minmax(0, 1fr) 16px; padding-block: 8px; row-gap: 2px; }
+		.ledger.long-ids.film .stop { grid-template-columns: 16px minmax(0, 1fr) 28px; }
+		.ledger.long-ids .s-main { display: flex; grid-column: 2; grid-row: 1; column-gap: 8px; }
+		.ledger.long-ids .s-id { margin-left: 0; }
+		.ledger.long-ids .stop:has(.s-ttl) .s-new { display: flex; }
+		.ledger.long-ids .s-ttl { grid-column: 2; grid-row: 2; color: var(--k-fg-muted); }
+		.ledger.long-ids .s-ttl > :global(:not(:first-child)) { display: none; }
+		.ledger.long-ids .s-ttl :global(.cid) { flex-wrap: wrap; row-gap: 2px; }
+		.ledger.long-ids .s-ttl :global(.cid-title) { white-space: normal; overflow: visible; text-overflow: clip; font-weight: 400; color: var(--k-fg-muted); }
+		.ledger.long-ids .stop :global(.s-cv) { grid-column: 3; }
+		.ledger.long-ids .disc { padding-left: 40px; }
 	}
 	@container (min-width: 640px) {
 		.ledger.film .stop :global(.s-cv) { opacity: 0; }
