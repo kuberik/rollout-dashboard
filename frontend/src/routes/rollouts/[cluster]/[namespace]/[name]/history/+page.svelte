@@ -113,6 +113,7 @@
 	import { wrapCompact } from '$lib/wrap-compact';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { actorFrom } from '$lib/actor';
+	import { actorSrc } from '$lib/components/new/data';
 
 	import { page } from '$app/stores';
 	import { goto, afterNavigate, replaceState } from '$app/navigation';
@@ -1850,7 +1851,7 @@
 												{@const kindLabel = deployKindLabel(entry.deployKind)}
 												{@const rolledBackAuto = entry.bakeStatus === 'Failed' && entry.id != null && allHistory.some((e) => e.deployKind === 'AutoRollback' && e.rollbackOf === entry.id)}
 												{@const who = entry.triggeredBy}
-												{@const actor = who ? actorFrom(who) : null}
+												{@const actor = who ? actorFrom(who, actorSrc(who.name)) : null}
 												{@const approved = historyApprovalFact(entry.approval, byVerified)}
 												{@const commitTitle = commitTitleOf(i)}
 												{@const commitAuthor = commitAuthorOf(i)}
@@ -2252,7 +2253,7 @@
 																			<!-- ONE approval fact, one style on both rows: lower-case words; a person-triggered deploy keeps its actor ("deployed by alice") and the approval stands apart after it; an automatic deploy an approval released has the approval IN the actor slot, with the approver's avatar when the cluster verifies who. -->
 																			{#if approved.who && approvalReplacesActor(approved, actor?.kind)}
 																				<span class="inline-flex min-w-0 items-center gap-1" title={approved.title} data-history-approval>
-																					<Avatar name={approved.who} kind="person" size={16} />
+																					<Avatar name={approved.who} src={actorSrc(approved.who)} kind="person" size={16} />
 																					<span class="min-w-0 truncate">{approved.text}</span>
 																				</span>
 																			{:else}

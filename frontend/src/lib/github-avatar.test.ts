@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avatarForLogin } from './github-avatar';
+import { avatarForActor, avatarForLogin, githubAvatarUrl } from './github-avatar';
 
 /**
  * ⭐ ONE LOOKUP, SAME ANSWER EVERYWHERE. (qa11, 2026-10-11.) `danielreed`
@@ -30,7 +30,7 @@ describe('avatarForLogin: one answer for the same login, everywhere', () => {
 		expect(triggeredByAvatar).toBe('data:image/png;base64,AAAA');
 	});
 
-	it('any other login draws no photo (the monogram fallback), never a stranger\'s picture', () => {
+	it('against the mock or the demo (a data-URI viewer picture), any other login draws no photo: never a remote image', () => {
 		expect(avatarForLogin('sam-oliver', status)).toBeUndefined();
 	});
 
@@ -44,5 +44,31 @@ describe('avatarForLogin: one answer for the same login, everywhere', () => {
 		expect(avatarForLogin('', status)).toBeUndefined();
 		expect(avatarForLogin(null, status)).toBeUndefined();
 		expect(avatarForLogin(undefined, status)).toBeUndefined();
+	});
+});
+
+/** 2026-12-08, Luka: "activity page seems to not be using profile images from github". */
+describe('avatarForLogin on github.com: every author gets their GitHub picture', () => {
+	const status = { login: 'LittleChimera', avatarUrl: 'https://avatars.githubusercontent.com/u/3183686?v=4' };
+
+	it('the viewer keeps their own picture', () => {
+		expect(avatarForLogin('littlechimera', status)).toBe('https://avatars.githubusercontent.com/u/3183686?v=4');
+	});
+
+	it('any other login resolves to GitHub\'s public picture, one URL per login', () => {
+		expect(avatarForLogin('sam-oliver', status)).toBe('https://avatars.githubusercontent.com/sam-oliver?s=64');
+		expect(avatarForLogin('sam-oliver', status)).toBe(githubAvatarUrl('sam-oliver'));
+	});
+
+	it('a string that cannot be a login (display name, email, bot) draws no photo', () => {
+		for (const s of ['Sam Oliver', 'sam@example.com', 'github-actions[bot]', '-sam', 'sam--oliver', 'a'.repeat(40)]) {
+			expect(avatarForLogin(s, status)).toBeUndefined();
+		}
+	});
+
+	it('a Kubernetes identity is never looked up on GitHub: only the viewer\'s own name gets a photo', () => {
+		expect(avatarForActor('sam-oliver', status)).toBeUndefined();
+		expect(avatarForActor('LittleChimera', status)).toBe('https://avatars.githubusercontent.com/u/3183686?v=4');
+		expect(avatarForActor('admin', null)).toBeUndefined();
 	});
 });

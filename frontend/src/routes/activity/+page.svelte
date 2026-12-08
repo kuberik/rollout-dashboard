@@ -25,6 +25,7 @@
 		shortenVersion
 	} from '$lib/utils';
 	import { actorFrom, type Actor } from '$lib/actor';
+	import { actorSrc } from '$lib/components/new/data';
 	import type { ActivityKind } from '$lib/view-models/activity-verb';
 	import {
 		getRolloutEnvironmentTheme,
@@ -1417,7 +1418,7 @@
 										<ul class="lc-rows">
 											{#each rows as group (group.key)}
 												{@const lead = group.members[0]}
-												{@const actor = actorFrom({ kind: lead.actorKind, name: lead.actor })}
+												{@const actor = actorFrom({ kind: lead.actorKind, name: lead.actor }, actorSrc(lead.actor))}
 												{@const kind = activityKindForGroup(group, actor)}
 												{@const single = group.members.length === 1}
 												{@const markLive = group.members.some((m) => m.isLive)}

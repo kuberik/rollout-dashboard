@@ -53,6 +53,7 @@
 		UserCircleOutline
 	} from 'flowbite-svelte-icons';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import { actorSrc } from '$lib/components/new/data';
 	import { CLEAR_PIN_LABEL } from './pin-copy';
 	import { WANTED_VERSION_OWNED_CLEAR_REASON } from '$lib/view-models/pin-hold';
 	import { stateWord } from '$lib/components/new/state-words';
@@ -706,7 +707,7 @@
 					<span class="gh-slot" title="You can't approve this build here" data-approve-none></span>
 				{:else if fact?.who}
 					<span class="inline-flex shrink-0" title={approvedFacts.map((f) => `${f.build}: ${f.title}`).join('\n')} data-approved-build={fact.build}
-						><Avatar name={fact.who} size={20} /></span
+						><Avatar name={fact.who} src={actorSrc(fact.who)} size={20} /></span
 					>
 				{/if}
 			{/if}

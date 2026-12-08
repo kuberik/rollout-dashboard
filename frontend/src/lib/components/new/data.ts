@@ -64,7 +64,7 @@ import { githubAbsenceSentence } from '$lib/api/github';
 import { formatWhen } from '$lib/display-time';
 import { rolledBackFresh, autoRollbackView, shortRef } from '$lib/view-models/auto-rollback';
 import { deployReason, deployMark } from '$lib/view-models/activity-note';
-import { avatarForLogin } from '$lib/github-avatar';
+import { avatarForActor, avatarForLogin } from '$lib/github-avatar';
 import { respondGithub } from '$lib/demo/github-data';
 import { githubJson, rangeUrl } from './github-read.svelte';
 import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
@@ -596,9 +596,13 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 	};
 }
 export type Changes = ReturnType<typeof changes>;
-/** The avatar the History tab draws for a login: the signed-in account's picture (the mock GitHub status), undefined for anyone else (the page draws the monogram). */
+/** The avatar for a GitHub login (a change's or commit's author): the signed-in account's picture, else GitHub's public picture for that login (github-avatar.ts says when). */
 export function avatarSrc(login: string | null | undefined): string | undefined {
 	return avatarForLogin(login, source().github);
+}
+/** The avatar for a Kubernetes identity (a deploy's `triggeredBy`, an approver): the signed-in account's picture when it is them, else none (initials). */
+export function actorSrc(name: string | null | undefined): string | undefined {
+	return avatarForActor(name, source().github);
 }
 /** Why the changes lists are empty when GitHub is the reason (null when the list is the answer): the sentence the product uses everywhere GitHub is absent (githubAbsenceSentence). 'loading' while the first answer is on its way, so a page never says "nothing" before it knows. */
 export type GithubAbsence = { kind: 'loading' | 'absent' | 'error'; title: string; sentence: string; /** true when the reader can fix it themselves: GitHub is set up here but they have not connected (QA #20) */ connect: boolean };
@@ -614,12 +618,12 @@ export function githubAbsence(): GithubAbsence | null {
 }
 /** THE one answer to "which change does this approval release, and who wrote it": the identity of the build the gate holds (buildInQuestionFacts), the person by display name; `you` when the viewer wrote it.
  *  Home, Rollouts and Changes all print this, so one approval is one change everywhere. */
-export function approvalIdentity(row: Pick<RolloutRow, 'app' | 'href'>): { ref?: string; title?: string; person?: string; you: boolean } {
+export function approvalIdentity(row: Pick<RolloutRow, 'app' | 'href'>): { ref?: string; title?: string; person?: string; login?: string; you: boolean } {
 	const wb = buildInQuestionFacts(row);
 	const idn = wb ? buildIdentity(wb.build, row.href) : null;
 	const author = idn?.author ?? wb?.author ?? null;
 	const you = isViewer(author);
-	return { ref: idn?.pr ? `#${idn.pr}` : undefined, title: idn?.title ?? wb?.title ?? undefined, person: you ? undefined : personName(author) ?? undefined, you };
+	return { ref: idn?.pr ? `#${idn.pr}` : undefined, title: idn?.title ?? wb?.title ?? undefined, person: you ? undefined : personName(author) ?? undefined, login: you ? undefined : author ?? undefined, you };
 }
 /** a login as a person's name (the display-name helper every page uses) */
 export const personName = (login: string | null | undefined): string | null => { const p = personOf(login); return p ? RD.pretty(p) ?? p : null; };
