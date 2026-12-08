@@ -17,6 +17,7 @@
 	import type { ActivityKind } from '$lib/view-models/activity-verb';
 	import { getEnvironmentRank } from '$lib/env-order';
 	import { actorFrom, type Actor } from '$lib/actor';
+	import { actorSrc } from '$lib/components/new/data';
 	import { getDisplayVersion } from '$lib/utils';
 	import { deployActs } from '$lib/history-marks';
 	import { historyEntrySince } from '$lib/view-models/event-age';
@@ -52,7 +53,7 @@
 				let prev: string | null = null;
 				for (let j = i + 1; j < history.length; j++) { const v = getDisplayVersion(history[j].version); if (v && v !== ver) { prev = v; break; } }
 				const bs = h.bakeStatus || 'None';
-				const actor = actorFrom(h.triggeredBy, undefined);
+				const actor = actorFrom(h.triggeredBy, actorSrc(h.triggeredBy?.name));
 				const rank = getEnvironmentRank(envName);
 				const kind = activityKindOf({ bakeStatus: bs, bakeStatusMessage: h.bakeStatusMessage, failedHealthChecks: !!h.failedHealthChecks?.length, bakePaused: bakePaused(h), isRollback: acts[i]?.kind === 'rollback', actorKind: actor.kind, envRank: rank, firstEnvRank: Math.min(ranks.get(r.metadata?.name ?? '') ?? Infinity, rank) });
 				const ts = bs === 'Failed' ? historyEntrySince(h) ?? h.timestamp : h.timestamp;

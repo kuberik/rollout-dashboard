@@ -36,7 +36,7 @@ export type AskItem = {
 	failed: boolean;
 	rollbackHref: string | null;
 	/** the change the ask is about: its PR ref and title, who wrote it ('you' = the viewer) */
-	id: { name: string; ref?: string; title?: string; person?: string; you?: boolean };
+	id: { name: string; ref?: string; title?: string; person?: string; /** the person's GitHub login (the avatar is looked up by it; `person` is the display name) */ login?: string; you?: boolean };
 };
 /** `mark` is the StatusMark state of the row: failing, held by a rule, waiting on an approval, or moving (QA #6: an approval-held or moving rollout must show on Home even when it is not the viewer's ask). */
 export type FleetTrouble = { /** r5-home: the tier's wave when the row is one place in a multi-wave tier ("[PROD] wave N of M · <state>"); the change the row moves or holds; since when (ISO) */ wave?: { n: number; m: number } | null; change?: { ref?: string; title: string; person?: string } | null; since?: string; key: string; app: string; failing: boolean; mark: 'failed' | 'held' | 'approval' | 'deploying' | 'checking'; word: 'Failing' | 'Failed' | 'Held' | `Held by ${string}` | `Held by ${string}` | 'Waiting for approval' | 'Needs your approval' | 'Deploying' | 'Checking' | 'Paused'; href: string; places: { tier: string; place: string }[]; /** a failed row whose every failed place has its checks OK again: the ring, not the solid disc */ recovered?: boolean; /** a failed row: its failing check, the folded "Failing elsewhere" line */ reason?: string | null };
@@ -67,10 +67,10 @@ const nice = (p: string | null | undefined): string | undefined => (p ? pretty(p
 function identityOf(r: TRow, hs: HomeState, failed: boolean): AskItem['id'] {
 	if (failed) {
 		const c = changeLineOf(r);
-		return { name: r.app, ref: c?.ref, title: c?.title, person: c?.you ? undefined : nice(c?.person), you: c?.you };
+		return { name: r.app, ref: c?.ref, title: c?.title, person: c?.you ? undefined : nice(c?.person), login: c?.you ? undefined : c?.person, you: c?.you };
 	}
 	const a = approvalIdentity(r);
-	return { name: r.app, ref: a.ref, title: a.title, person: a.person, you: a.you };
+	return { name: r.app, ref: a.ref, title: a.title, person: a.person, login: a.login, you: a.you };
 }
 
 /** one ask (the card model of a failing place or an approval the viewer can give); `noTier` = the page is one tier (/envs/<name>): no tier chip, the place is the title line's */

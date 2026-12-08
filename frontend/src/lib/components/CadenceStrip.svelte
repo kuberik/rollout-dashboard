@@ -52,6 +52,7 @@
 	import { startOfDayMs, formatRelativeShort } from '$lib/display-time';
 	import { displayTimeZone, timeZonePreference } from '$lib/timezone.svelte';
 	import { actorFrom } from '$lib/actor';
+	import { actorSrc } from '$lib/components/new/data';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
@@ -964,7 +965,7 @@
 	{@const seg = segs.find((s) => s.i === visibleHoverIdx)}
 	{#if seg}
 		{@const e = seg.e}
-		{@const actor = actorFrom(e.triggeredBy)}
+		{@const actor = actorFrom(e.triggeredBy, actorSrc(e.triggeredBy?.name))}
 		{@const diff = diffHref?.(seg.i)}
 		{@const canRb = canRollback(seg)}
 		{@const checks = seg.failed ? (e.failedHealthChecks ?? []) : []}
