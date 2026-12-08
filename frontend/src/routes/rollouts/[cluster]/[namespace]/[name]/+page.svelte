@@ -498,7 +498,7 @@
 		const lane = buildLanes(cards)[0] ?? null;
 		const ks = (data.kustomizations?.items ?? []) as Kustomization[];
 		const krs = (data.kruiseRollouts?.items ?? []) as KruiseRollout[];
-		return lane && krs.length ? pauseLane(lane, (n) => !!n.card.rollout && stepPausedOf(n.card.rollout, kruiseRolloutsForRollout(n.card.rollout, ks, krs))) : lane;
+		return lane && krs.length ? pauseLane(lane, (n) => !!n.card.rollout && stepPausedOf(n.card.rollout, kruiseRolloutsForRollout(n.card.rollout, ks, krs), data.rolloutTests?.items ?? null)) : lane;
 	});
 	/**
 	 * ⭐ THE "NOT REACHED YET" FACT FOR THIS BANNER. (shared/held-predicate,
@@ -1157,7 +1157,12 @@
 			Object.values(managedResources)
 				.flat()
 				.filter((r) => r.groupVersionKind === 'rollouts.kruise.io/v1beta1/Rollout')
-				.map((r) => r.object as KruiseRollout)
+				.map((r) => r.object as KruiseRollout),
+			/* a step a RolloutTest owns waits on the test, not a person */
+			Object.values(managedResources)
+				.flat()
+				.filter((r) => r.groupVersionKind?.endsWith('/RolloutTest'))
+				.map((r) => r.object as never)
 		)
 	);
 	// the first stalled kruise rollout, for Retry (one reader, view-models/retry-context.ts, shared with the tab headers)

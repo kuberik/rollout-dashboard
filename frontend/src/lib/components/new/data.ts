@@ -728,7 +728,7 @@ export const stepPausedAt = (href: string): boolean => {
 	const r = rawOf(href) as unknown as Rollout | null;
 	if (!r) return false;
 	const s = source();
-	return stepPausedOf(r, kruiseRolloutsForRollout(r, (s.kustomizations ?? []) as never, (s.kruiseRollouts ?? []) as never));
+	return stepPausedOf(r, kruiseRolloutsForRollout(r, (s.kustomizations ?? []) as never, (s.kruiseRollouts ?? []) as never), s.rolloutTests as never);
 };
 export type AppPlace = { env: string; label: string; tier: TierKey; state: EnvState; /** baking with the clock stopped by a not-Healthy check, or a canary step waiting for a person: reads Paused, still in flight (state stays checking / deploying) */ bakePaused: boolean; /** the controller rolled this place back inside the last 24h (`rolledBackFresh`): the app reads "Rolled back" while nothing worse is going on */ rolledBack?: boolean; /** a pin holds newer builds here: beside the state, never in it */ pinned: boolean; href: string; version: string | null; currency: PlaceCurrency; onNewest: boolean; /** runs the newest BUILD whatever its health (the Gates tab's count) */ onBuild: boolean; /** builds of the catalogue's order newer than the one it runs (releases/order.ts); 0 for a place without releases or on a build outside the order */ behind: number; /** the place's Deployment pipeline: the strand an At rest row draws */ pipeline?: EnvPipeline | null };
 /** the place's currency against `newest` (see PlaceCurrency) */
