@@ -29,10 +29,11 @@
 	const approve = $derived(approvable(item) && item.src.kind === 'active' ? approveAct(approvalTarget(item.src.row.row as never, hs)) : undefined);
 	/* a place the viewer can approve says "Needs you" (Home's word for it); the Approve button sits on the row */
 	const word = $derived(approve ? 'Needs you' : rowWord(item));
-	/* the divider says the state once: the row repeats the word only when it is another one (Checking under In flight, Newest under At rest) */
-	const showWord = $derived(word !== groupWord);
 	const reason = $derived(reasonOf(item));
-	/* the word AND a reason: stack them (word over reason) so neither gives way; the rows under it show their reason whole, so must this one (R3-DES-5) */
+	/* the divider says the state once: the row repeats the word when it is another one (Checking under In flight, Newest under At rest), and
+	   ALWAYS when a reason follows it: "Held  Business hours", "Needs you  Business hours" (R5-DES-8, as r6: the word, then the reason) */
+	const showWord = $derived(word !== groupWord || !!reason);
+	/* the word AND a reason: inline on a wide row; stacked (word over reason) only where the state track is short (narrow container rule below) */
 	const stack = $derived(showWord && !!reason);
 	const mark = $derived(markOf(item));
 	/* from -> to: the build that WAITS at a gated place is its target; a moving row goes from its previous to its current build; at rest the current one */
@@ -46,7 +47,7 @@
 <li class="r" class:two={!title && !approve} class:stk={stack} data-r6-row data-key={item.key} data-state={item.state}>
 	<span class="id"><span class="nm" data-col="a"><AppGlyph name={item.name} size={20} /><a href={item.href} class="lk" aria-label={label} data-r6-link>{item.name}</a></span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
 	<span class="st"><span class="sn" class:sk={stack} data-col="b"><span class="mk"><WaveMark {mark} /></span>{#if showWord}<span class="wd" data-state-word>{word}</span>{/if}{#if reason}<span class="dt">{reason}</span>{/if}</span>
-	<span class="ve" data-col="ver">{#if fx.from}<span class="vf">{fx.from}</span><span class="ar" aria-label="to">→</span>{/if}{#if fx.to}<span class="vt" class:cur={rest}>{fx.to}</span>{/if}</span></span>
+	<span class="ve" data-col="ver">{#if fx.from}<span class="vf">{fx.from}</span><span class="ar" aria-label="to">→</span>{:else if !rest}<span class="ar" aria-label="first deploy to">→</span>{/if}{#if fx.to}<span class="vt" class:cur={rest}>{fx.to}</span>{/if}</span></span>
 	{#if title}<span class="ti" data-col="change"><span class="tt">{title}</span></span>{/if}
 	{#if approve}<button type="button" class="btn btn-primary btn-xs ap" onclick={(e) => approve.onclick?.(e)} {...approve.data ?? {}}><CheckOutline class="h-4 w-4" aria-hidden="true" />Approve</button>{/if}
 	<span class="ag" data-col="d">{item.age}</span>
@@ -101,9 +102,18 @@
 	   (slot 16 at -26 -> dot centre at 10 = glyph centre), so a row has two left edges: glyph/dot, and name/word/reason/change (R4-DES-4, as c-redesign) */
 	@container rl (max-width: 799.98px) {
 		.st, .ti { padding-left: 28px; }
+		/* R5-DES-10: line 3 spans the whole row (a span over the 1fr track does not size the age / chevron tracks), Approve at its end, so the
+		   age and the chevron sit on the same right edge on every row */
+		.ti { grid-area: auto; grid-row: 3; grid-column: 1 / -1; }
+		.ap { grid-area: auto; grid-row: 3; grid-column: 1 / -1; justify-self: end; }
+		.r:has(.ap) .ti { padding-right: 104px; }
 		.mk { margin: 0 6px 0 -26px; }
-		.sn.sk { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
-		.sn.sk .mk { margin: 0 0 0 -26px; }
+		/* narrow: word and reason on one line (R5): no stacked height */
+		.sn.sk { display: flex; }
+		.sn.sk .mk { margin: 0 6px 0 -26px; }
+		.sn.sk .dt { margin-left: 2px; }
+		.r.stk { height: 88px; }
+		.r.stk.two { height: 64px; }
 	}
 	/* wide: the list's subgrid; one 44px line, columns at ONE x down the list */
 	@container rl (min-width: 800px) {
@@ -117,9 +127,19 @@
 		.sn { grid-column: 4; }
 		.ve { grid-column: 5; }
 		.ti { grid-column: 6; }
-		.ap { grid-column: 6; justify-self: end; }
 		.ag { grid-column: 7; }
 		.ch { grid-column: 8; justify-self: end; }
-		.r:has(.ap) .ti { padding-right: 112px; }
+		/* R5-DES-2: Approve takes the age slot (age + chevron tracks, reaching a little into the change's end), so the change keeps its track */
+		.r:has(.ap) .ag { visibility: hidden; }
+		.ap { grid-column: 7 / 9; justify-self: end; }
+		.r:has(.ap) .ti { padding-right: var(--ap-over, 16px); }
+		/* the word and its reason on one line: "Held  Business hours" */
+		.sn.sk { display: flex; }
+		.sn.sk .dt { margin-left: 2px; }
+	}
+	/* a short state track (container 800-1099, e.g. 1280 beside the sidebar): word over reason, two 16px lines inside the 44px row */
+	@container rl (min-width: 800px) and (max-width: 1099.98px) {
+		.sn.sk { display: grid; }
+		.sn.sk .dt { margin-left: 0; }
 	}
 </style>

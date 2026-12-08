@@ -5,7 +5,7 @@
 	 * /ROLLOUTS r6 a-tweak "Search + open" (Luka 2026-12-07: the preview pane confused him; clicking a rollout opens the rollout page).
 	 * ROLE: find one rollout fast in a compact list and open it. No preview, no selection, no sheet: each row is ONE link (R6Row, chevron at the end).
 	 *   QueryBar (the shared searchbar)  .  view chips: Needs you . Mine . Failing . Held (no "All": the bar is the filter; tapping an active chip clears it) + a sort menu
-	 *   the list Card: sticky state dividers (Attention, In flight, Waiting, Held, At rest) name each state ONCE; a row repeats a state word only when it differs
+	 *   the list Card: sticky state dividers (Needs you, In flight, Held, At rest) name each state ONCE; a row repeats a state word only when it differs
 	 *   from its group's, and carries the facts the preview had: app glyph, "-> target" (current version at rest), the change moving, an inline Approve.
 	 *   Columns are sized by the list's CONTAINER (not the viewport): >= 800 one 44px line, below it the 3-line row (88px), so 1280 with the sidebar no longer squeezes.
 	 * NEW BY DESIGN: R6Row's carried facts (no existing row shows target version + change + Approve on one line). Reuses Card, QueryBar, QuickFilters, WaveMark, Chip, AppGlyph.
@@ -106,7 +106,7 @@
 	   Mine = user icon, Failing / Held = their state dot, All = none */
 	const LEAD: Partial<Record<ViewId, QuickLead>> = { needs: { icon: 'approval' }, mine: { icon: 'user' }, failing: { dot: 'failed' }, held: { dot: 'held' } };
 	const quick = $derived<QuickItem[]>(M.views.map((v) => ({ id: v.id, label: v.label, count: v.count, active: v.active, pending: pending && (v.id === 'needs' || v.id === 'mine'), lead: LEAD[v.id] })));
-	const HINTS: Record<string, string> = { state: 'In flight, Waiting, Held, At rest', sort: 'State, Recent, Name, Env' };
+	const HINTS: Record<string, string> = { state: 'Needs you, In flight, Held, At rest', sort: 'State, Recent, Name, Env' };
 	/* an active chip clears itself (there is no All chip to go back to) */
 	const pick = (id: ViewId) => write(toggleView(id, f));
 	const sortNow = $derived(sortOf(f));
@@ -183,7 +183,7 @@
 	{:else}
 		<div class="qbw mb-4"><QueryBar strict rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
 		<div class="vr"><div class="vw" data-r6-views><QuickFilters items={quick} onpick={(id) => pick(id as ViewId)} role="group" label="Saved views" /></div>
-		<div class="sw" data-r6-sort><button type="button" class="vt vs" aria-haspopup="menu" aria-expanded={sortOpen} data-sort-btn title="Sort" onclick={() => (sortOpen = !sortOpen)}><SortOutline class="vi" size="sm" aria-hidden="true" />{SORT_LABEL[sortNow]}<ChevronDownOutline class="vi" size="sm" aria-hidden="true" /></button>
+		<div class="sw" data-r6-sort><button type="button" class="vt vs" aria-haspopup="menu" aria-expanded={sortOpen} data-sort-btn title="Sort" aria-label="Sort: {SORT_LABEL[sortNow]}" onclick={() => (sortOpen = !sortOpen)}><SortOutline class="vi" size="sm" aria-hidden="true" /><span class="sl">{SORT_LABEL[sortNow]}<ChevronDownOutline class="vi" size="sm" aria-hidden="true" /></span></button>
 			{#if sortOpen}<div class="sm" role="menu" aria-label="Sort by">{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); sortOpen = false; }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}</div>{/if}
 		</div></div>
 		<!-- the header slot: a caller's own, else the Fleet lane's slim strip when the query names exactly one env: or cluster: (exp/fleet filter-head) -->
@@ -194,8 +194,8 @@
 			{#if pending}
 				<div aria-busy="true" data-r6-pending><CardSkeleton titleWidth="w-32" rollupWidth="w-16" rows={8} rowHeight={44} /></div>
 			{:else if M.rows.length}
-				<Card icon={ListOutline} title="Rollouts" padded={false}>
-					{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle">{filtered ? `${M.rows.length.toLocaleString('en-US')} of ${M.D.total.toLocaleString('en-US')}` : M.D.total.toLocaleString('en-US')}</span>{/snippet}
+				<!-- R5-DES-7: the card is titled by what it holds (its count), never a second "Rollouts" under the page title -->
+				<Card icon={ListOutline} title={filtered ? `${M.rows.length.toLocaleString('en-US')} of ${M.D.total.toLocaleString('en-US')} rollouts` : `${M.D.total.toLocaleString('en-US')} rollouts`} padded={false}>
 					<div class="cq" bind:clientWidth={cw}>
 					<ul class="rows" data-row-grid bind:this={listEl}>
 						{#if pinned}<li class="gh gp" data-r6-group={pinned} data-pinned><WaveMark mark={waveMark([{ state: GROUP.get(pinned)!.mark }])} /><span class="gw">{gword(pinned)}</span><span class="gn">{M.groupCounts[pinned].toLocaleString('en-US')}</span></li>{/if}
@@ -228,8 +228,12 @@
 	/* Card clips with overflow: clip (not hidden) so the sticky dividers still stick to <main> / the window while the corners stay round */
 	.rl :global(.card-cq) { overflow: clip; }
 	/* wide (container >= 800): the row's subgrid; the 0-wide edge tracks + the 16 gap = the card's 16 inset. Tracks: name, env, state, version, change, age, chevron */
-	@container rl (min-width: 800px) { .rows { grid-template-columns: 0 minmax(8rem, 10rem) 7.5rem minmax(8rem, 10rem) minmax(7.5rem, 9.5rem) minmax(0, 1fr) 2.5rem 1rem 0; column-gap: 12px; } }
-	@container rl (min-width: 1300px) { .rows { column-gap: 16px; grid-template-columns: 0 minmax(11rem, 14rem) 10rem 14rem 11.5rem minmax(0, 1fr) 2.5rem 1rem 0; } }
+	/* R5-DES-1/2: what tells two rows apart is never cut: the env track holds the widest chip + the longest region ("STAGING" + "ap-southeast-2",
+	   ~156px), the name track the longest app, the version track "4.41.0-41 -> 4.42.0-42"; the change takes the rest (minmax(0, 1fr)) and is the one
+	   that gives way. 800-1099 (1280 beside the sidebar): the state stacks word over reason in a 7.5rem track; from 1100 it is one line */
+	@container rl (min-width: 800px) { .rows { grid-template-columns: 0 10rem 9.75rem 7.5rem 9.75rem minmax(0, 1fr) 3rem 1rem 0; column-gap: 12px; } }
+	@container rl (min-width: 1100px) { .rows { grid-template-columns: 0 10rem 9.75rem 11rem 9.75rem minmax(0, 1fr) 3rem 1rem 0; } }
+	@container rl (min-width: 1300px) { .rows { column-gap: 16px; grid-template-columns: 0 minmax(11rem, 14rem) 11.5rem 14rem 11.5rem minmax(0, 1fr) 3rem 1rem 0; } }
 	/* the shared searchbar spans the page here (QueryBar caps itself at 720 for the pages that sit it beside other controls) */
 	.qbw :global(.qb) { max-width: none; }
 	.sp-h { grid-column: 1 / -1; padding: 0; }
@@ -250,8 +254,11 @@
 	.vt[aria-selected='true'] { background: var(--k-surface); border-color: var(--k-line-strong); color: var(--k-fg); }
 	.vt :global(.vi) { width: 16px; height: 16px; color: var(--k-fg-subtle); flex: none; }
 	.vs[aria-expanded='true'] { background: var(--k-hover); }
+	.sl { display: inline-flex; align-items: center; gap: 6px; }
 	.vt:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 	/* phone: the views scroll sideways; the last one fades at the edge so the row reads as more than the screen (AD r2 M5) */
 	/* phone: the document scrolls under the fixed header group; the divider sits under it, and at 0 while the header is slid away (AppsRefined's lane head idiom) */
-	@media (max-width: 639.98px) { .rows { --r6-top: var(--header-h, 0px); } :global(html:has(.header-group[data-hidden='true'])) .rows { --r6-top: 0px; } .vt { height: 44px; } .si { height: 44px; } .vr { gap: 4px; justify-content: flex-start; } .vw, .vw :global(.qfs) { display: contents; } .sw { margin-left: auto; } }
+	@media (max-width: 639.98px) { .rows { --r6-top: var(--header-h, 0px); } :global(html:has(.header-group[data-hidden='true'])) .rows { --r6-top: 0px; } .vt { height: 44px; } .si { height: 44px; } .vr { gap: 4px; justify-content: flex-start; } .vw, .vw :global(.qfs) { display: contents; } .sw { margin-left: auto; }
+		/* R5-DES-12 / R5-UX-11: the four chips and the sort on ONE line at 390: tighter chip padding, the sort as its icon (its label stays for AT) */
+		.vr { flex-wrap: nowrap; gap: 0; } .vw :global(.qft) { padding: 0 6px; gap: 4px; } .sl { display: none; } .vs { padding: 0 12px; } }
 </style>
