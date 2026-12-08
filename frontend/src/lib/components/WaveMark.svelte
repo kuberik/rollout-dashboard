@@ -27,8 +27,29 @@
 	const R = 3;
 	const single = $derived(mark.slices.length === 1);
 	const hollow = $derived(mark.slices.length === 1 && (mark.slices[0].kind === 'notreached' || mark.slices[0].kind === 'notaffected'));
-	const wedge = `M8 8L8 ${8 - R}A${R} ${R} 0 0 1 ${(8 + R * Math.sin(Math.PI / 2)).toFixed(3)} 8Z`;
+	/* the deploying slices, drawn as an HTML overlay (below) so the sweep runs on the compositor */
+	const sweeps = $derived(hollow ? [] : mark.slices.filter((s) => s.kind === 'deploying'));
 </script>
+
+<!--
+	THE SWEEP IS AN HTML OVERLAY, NOT AN SVG ELEMENT. Rotating an element inside an <svg> makes Chrome re-run style, LAYOUT and paint for the
+	page every frame (measured: 60 layouts/s on /rollouts while one place deploys, ~8% of a core for a 6px dot). The same wedge rotating on an
+	HTML element, clipped to its slice by CSS clip-path, is composited: no layout, no main-thread work per frame. Same picture, same 16px slot.
+-->
+{#if sweeps.length}
+	<span class="wm-box">
+		{@render svg()}
+		{#each sweeps as s (s.kind)}
+			<span class="wm-sweep-clip" style:clip-path="path('{slicePath(s.from, s.to, R)}')" aria-hidden="true">
+				<span class="wm-sweep"><span class="wm-wedge" style:background={TONE.deploying.solid}></span></span>
+			</span>
+		{/each}
+	</span>
+{:else}
+	{@render svg()}
+{/if}
+
+{#snippet svg()}
 
 <svg class="wm" width="16" height="16" viewBox="0 0 16 16" role="img" aria-label={mark.label} data-wave-mark data-kinds={mark.slices.map((s) => s.kind).join(' ')}>
 	{#if mark.yours}<circle data-yours cx="8" cy="8" r={R + 2} fill="none" stroke={TONE['approval-yours'].ring ?? undefined} stroke-width="1" />{/if}
@@ -48,7 +69,6 @@
 				<path class="wm-solid wm-breathe" data-badge={single ? 'checking' : undefined} d={slicePath(s.from, s.to, R)} fill={TONE.checking.solid} />
 			{:else if s.kind === 'deploying'}
 				<path class="wm-track" data-badge={single ? 'deploying' : undefined} d={slicePath(s.from, s.to, R)} fill={TONE.deploying.solid} fill-opacity="0.5" />
-				<g clip-path="url(#{id}-c{i})"><path class="wm-sweep" d={wedge} fill={TONE.deploying.solid} /></g>
 			{:else if s.kind === 'recovered'}
 				<!-- RECOVERED: the failed disc with its fill taken out: a 1.5px danger ring (outer edge at R, so it fills exactly the disc's box), clipped to the slice -->
 				<circle cx="8" cy="8" r={R - 0.75} fill="none" stroke={TONE.recovered.solid} stroke-width="1.5" clip-path={single ? undefined : `url(#${id}-c${i})`} />
@@ -58,6 +78,7 @@
 		{/each}
 	{/if}
 </svg>
+{/snippet}
 
 <style>
 	.wm {
@@ -65,9 +86,30 @@
 		flex: none;
 		overflow: visible;
 	}
+	.wm-box {
+		position: relative;
+		display: block;
+		flex: none;
+		width: 16px;
+		height: 16px;
+	}
+	.wm-sweep-clip,
 	.wm-sweep {
-		transform-box: view-box;
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.wm-sweep {
 		transform-origin: 8px 8px;
+	}
+	/* the quarter-disc wedge, 12 to 3 o'clock round the centre (8,8), radius R = 3px */
+	.wm-wedge {
+		position: absolute;
+		left: 8px;
+		top: 5px;
+		width: 3px;
+		height: 3px;
+		border-top-right-radius: 100%;
 	}
 	/* animation lives in the media query: reduced motion (and no-preference-less engines) get the static mark */
 	@media (prefers-reduced-motion: no-preference) {
