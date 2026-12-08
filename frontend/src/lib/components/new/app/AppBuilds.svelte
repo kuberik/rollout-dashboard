@@ -111,7 +111,7 @@
 								<!-- ?opt=film&build=b: the build row IS the way to its change page (one tab stop, a link that reads as a row; the chevron points out) -->
 								<a {href} class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:custom={s.custom} aria-label="{label}, open its change" bind:this={anchors[s.key]} data-build-link>
 									<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
-									<span class="s-main"><span class="t-code s-id" title={s.build}>{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
+									<span class="s-main"><span class="t-code s-id" title={s.build}>{#each s.build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
 									{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 									<ChevronRightOutline class="s-cv h-4 w-4" aria-hidden="true" />
 								</a>
@@ -119,7 +119,7 @@
 								<!-- ?opt=film: the row opens the BuildPopover; nothing in the card moves (the popover floats, the chevron does not turn) -->
 								<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:custom={s.custom} aria-haspopup="dialog" aria-expanded={popKey === s.key} aria-controls="build-pop-{s.key}" aria-label={label} bind:this={anchors[s.key]} onclick={() => (popKey = popKey === s.key ? null : s.key)}>
 									<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
-									<span class="s-main"><span class="t-code s-id" title={s.build}>{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
+									<span class="s-main"><span class="t-code s-id" title={s.build}>{#each s.build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
 									{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 									<ChevronDownOutline class="s-cv h-4 w-4" aria-hidden="true" />
 								</button>
@@ -128,7 +128,7 @@
 						{:else}
 							<button type="button" class="stop tap-zone" class:empty={!s.places.length} class:newest={isNew} class:ok={settled && !film} class:custom={s.custom} aria-expanded={open} aria-label="{s.build}{noReleases ? '' : `, ${stopWord(s)}`}{s.title ? `, ${s.title}` : ''}" onclick={() => (openStops = flipIn(openStops, s.key))}>
 								<span class="dot" style:background={stopTone(s)} aria-hidden="true" data-build-tone={film && s.places.length ? '' : undefined}></span>
-								<span class="s-main"><span class="t-code s-id" title={s.build}>{s.build}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
+								<span class="s-main"><span class="t-code s-id" title={s.build}>{#each s.build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</span>{#if s.custom}<span class="s-lag t-meta">{stopShort(s)}</span>{/if}{#if isNew}<span class="s-new"><Chip role="newest" label="new" class="shrink-0" /></span>{/if}</span>
 								{#if s.title && !(film && settled)}<span class="s-ttl t-body"><ChangeIdentity layout="inline" title={s.title} ref={s.pr != null ? { label: `#${s.pr}`, href: null, kind: 'pr' } : s.sha ? { label: s.sha.slice(0, 7), href: null, kind: 'sha' } : null} author={s.author} class="min-w-0" />{#if isNew}<Chip role="newest" label="new" class="shrink-0" />{/if}</span>{/if}
 								<ChevronDownOutline class="s-cv h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" />
 							</button>
@@ -170,7 +170,7 @@
 	.stop.custom .dot { width: 8px; height: 8px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--k-fg-muted); }
 	.stop.empty:not(.newest) { min-height: 32px; }
 	.s-main { grid-column: 2; grid-row: 1; display: flex; align-items: center; column-gap: 10px; min-width: 0; }
-	.s-id { color: var(--k-fg); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.s-id { color: var(--k-fg); font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 	.stop.empty:not(.newest) .s-id { color: var(--k-fg-subtle); }
 	.s-lag { color: var(--k-fg-subtle); white-space: nowrap; }
 	/* phone (ship lane "apps", 2026-11-30: a title is never hidden): the title wraps on a second line under the id, at the id's left edge;
@@ -216,15 +216,20 @@
 		.ledger.film .stop :global(.s-cv) { grid-column: 4; }
 		.ledger.film .fold-row { min-height: 32px; padding: 0 16px; }
 		.ledger.film .disc { padding-left: 170px; }
-		/* long build ids (longIds): the id takes the whole row and the title wraps under it, as on a phone; a 102px id column would
-		   draw the title over the id */
-		.ledger.long-ids .stop { grid-template-columns: 16px minmax(0, 1fr) 16px; padding-block: 6px; }
+		/* long build ids (longIds): a 102px id column would draw the title over the id. The build takes line 1 whole (never cut, it
+		   breaks only after its . - + _ joints) with its NEW chip right after it; the title and its #PR · author wrap on line 2, in
+		   full, at the build's x; the places line up at that x too. */
+		.ledger.long-ids .stop { grid-template-columns: 16px minmax(0, 1fr) 16px; padding-block: 8px; row-gap: 2px; }
 		.ledger.long-ids.film .stop { grid-template-columns: 16px minmax(0, 1fr) 28px; }
-		.ledger.long-ids .s-id { grid-column: 2; grid-row: 1; margin-left: 0; }
-		.ledger.long-ids .s-lag, .ledger.long-ids .s-new { grid-column: 2; grid-row: 1; justify-self: end; }
-		.ledger.long-ids .s-ttl { grid-column: 2; grid-row: 2; }
+		.ledger.long-ids .s-main { display: flex; grid-column: 2; grid-row: 1; column-gap: 8px; }
+		.ledger.long-ids .s-id { margin-left: 0; }
+		.ledger.long-ids .stop:has(.s-ttl) .s-new { display: flex; }
+		.ledger.long-ids .s-ttl { grid-column: 2; grid-row: 2; color: var(--k-fg-muted); }
+		.ledger.long-ids .s-ttl > :global(:not(:first-child)) { display: none; }
+		.ledger.long-ids .s-ttl :global(.cid) { flex-wrap: wrap; row-gap: 2px; }
+		.ledger.long-ids .s-ttl :global(.cid-title) { white-space: normal; overflow: visible; text-overflow: clip; font-weight: 400; color: var(--k-fg-muted); }
 		.ledger.long-ids .stop :global(.s-cv) { grid-column: 3; }
-		.ledger.long-ids .disc { padding-left: 34px; }
+		.ledger.long-ids .disc { padding-left: 40px; }
 	}
 	@container (min-width: 640px) {
 		.ledger.film .stop :global(.s-cv) { opacity: 0; }
