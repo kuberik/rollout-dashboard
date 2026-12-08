@@ -1415,23 +1415,3 @@ html[data-marks='film'] .sm-pm-active .sm-pm-disc { stroke: var(--k-active-line)
 .fv-chip-more { border-style: dashed; color: var(--k-fg-muted); padding-left: 8px; }
 @media (max-width: 639px) { .fv-qc { min-height: 44px; } .fv-row { min-height: 48px; } }
 
-/* ── LONG BUILD VERSION ON A PHONE (visual fixes 2026-12-08): a header build over 20 chars keeps its TAIL on one line (the
-   part that tells two builds apart) and loses its head to an ellipsis, so the state chip fits beside it. The full version
-   is the element's title. Markup: <a class="tail-ellipsis-sm"><bdi>v1.<wbr/>284.…</bdi></a>. */
-@media (max-width: 639.98px) {
-	.tail-ellipsis-sm {
-		white-space: nowrap !important;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		direction: rtl;
-		text-align: left;
-	}
-	.tail-ellipsis-sm > bdi {
-		direction: ltr;
-		unicode-bidi: isolate;
-	}
-	/* Chrome still breaks at <wbr> under nowrap once the line is RTL */
-	.tail-ellipsis-sm wbr {
-		display: none;
-	}
-}

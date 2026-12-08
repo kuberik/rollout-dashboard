@@ -3002,8 +3002,8 @@
 					     wrap at 390 moves "/ 2.66.0-66" together and no line ends on
 					     a bare slash. -->
 					<!-- A long build version (a release such as v1.4.0-rc.2.main.20261207.ab12cd3, over 20 chars) on a phone drops to
-					     body-size mono, loses its slash and keeps its tail on one line (`tail-ellipsis-sm`), so the state chip fits
-					     beside it. -->
+					     13px mono, loses its slash and wraps only after its . - + _ joints (two lines at most),
+					     whole, with the state chip beside it. -->
 					<span class="inline-flex min-w-0 max-w-full items-baseline gap-x-3 whitespace-nowrap" data-type-role="page-title">
 						<span class="t-title text-fg-disabled {getDisplayVersion(latestEntry.version).length > 20 ? 'max-sm:hidden' : ''}" aria-hidden="true">/</span>
 						<a
@@ -3011,7 +3011,7 @@
 								? href(`/changes/${repoSlug(repoKeyFor(rollout, name))}/pull/${hdrPullNumber}`)
 								: hdrHistoryHref}
 							title={getDisplayVersion(latestEntry.version)}
-							class="t-code-lg min-w-0 whitespace-normal text-fg-muted [overflow-wrap:anywhere] hover:text-fg hover:underline {getDisplayVersion(latestEntry.version).length > 20 ? 'tail-ellipsis-sm max-sm:text-[13px]! max-sm:leading-5! max-sm:font-normal!' : ''}"
+							class="t-code-lg min-w-0 whitespace-normal text-fg-muted [overflow-wrap:anywhere] hover:text-fg hover:underline {getDisplayVersion(latestEntry.version).length > 20 ? 'max-sm:text-[13px]! max-sm:leading-5! max-sm:font-normal!' : ''}"
 						><bdi>{#each getDisplayVersion(latestEntry.version).split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</bdi></a>
 						<!-- below lg the state chip sits right after the build, as on the app page and every other tab -->
 						<span class="inline-flex shrink-0 items-center self-center lg:hidden" data-phone-only data-title-chip>{@render heroStateChip()}</span>

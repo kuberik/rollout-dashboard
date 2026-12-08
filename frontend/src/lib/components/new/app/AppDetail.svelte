@@ -498,7 +498,7 @@
 				     and the whole chips that do not fit are hidden (a wrap line the fixed height clips) and counted in "+N" (the full list is its title, and
 				     "All environments"). A line count that follows the state would drop the strip under it (the `done` beat: PROD · DEV · STAGING). -->
 				<span class="flex min-w-0 flex-nowrap items-center gap-x-3 max-lg:basis-full lg:flex-1 lg:basis-[32rem]" data-ad-build-row>
-					{#if build}<span class="t-meta text-fg-disabled max-lg:hidden" aria-hidden="true">/</span><span class="{film ? 't-code' : 't-code-lg'} min-w-0 [overflow-wrap:anywhere] {build.length > 20 ? 'tail-ellipsis-sm max-sm:text-[13px]! max-sm:leading-5! max-sm:font-normal!' : ''} {pillByName ? 'text-fg-muted' : 'text-fg'}" title={build} data-ad-build><bdi>{#each build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</bdi></span>{/if}
+					{#if build}<span class="t-meta text-fg-disabled max-lg:hidden" aria-hidden="true">/</span><span class="{film ? 't-code' : 't-code-lg'} min-w-0 [overflow-wrap:anywhere] {build.length > 20 ? 'max-sm:text-[13px]! max-sm:leading-5! max-sm:font-normal!' : ''} {pillByName ? 'text-fg-muted' : 'text-fg'}" title={build} data-ad-build><bdi>{#each build.split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</bdi></span>{/if}
 					{#if pill && !pillByName}<Chip role={pill.role as never} label={pill.word.toLowerCase()} class="shrink-0" />{/if}
 					<!-- exp/overview-film: the film's title row is name · star / build · pill; the "in PROD · DEV · STAGING" run chips left it (the strip below draws where the build runs) -->
 				</span>
