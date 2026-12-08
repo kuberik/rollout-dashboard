@@ -16,7 +16,7 @@
 	import type { FilterQuery } from '$lib/components/filter/filter-model';
 	import { createFleet } from './fleet-source.svelte';
 	import { windowsOfEnv } from './fleet-windows';
-	import { soleValue, inWords } from './filter-head';
+	import { soleValue, inWords, rolloutsFilterHref } from './filter-head';
 	let { f, now = Date.now() }: { f: FilterQuery; now?: number } = $props();
 	const tier = $derived(soleValue(f, 'env'));
 	const src = createFleet();
@@ -32,7 +32,7 @@
 			{@const t = inWords(w.next, now)}
 			<span class="fh-item" data-env-window><WaveMark mark={waveMark([{ state: w.open ? 'done' : 'held' }], w.name)} /><span class="t-card-rollup text-fg-muted">{w.name}</span><span class="t-card-rollup tabular-nums text-fg">{w.open ? 'open' : 'closed'}{t ? ` · ${w.open ? 'closes' : 'opens'} in ${t}` : ''}</span></span>
 		{/each}
-		<span class="fh-item min-w-0"><span class="fh-n t-card-rollup text-fg-muted">{hosts.length} cluster{hosts.length === 1 ? '' : 's'}</span>{#each hosts.slice(0, SHOW) as c (c.name)}<a class="fh-link t-card-rollup" href={href(c.href)}>{c.name}</a>{/each}{#if hosts.length > SHOW}<span class="t-card-rollup text-fg-muted">+{hosts.length - SHOW}</span>{/if}</span>
+		<span class="fh-item min-w-0"><span class="fh-n t-card-rollup text-fg-muted">{hosts.length === 1 ? 'Cluster' : 'Clusters'}</span>{#each hosts.slice(0, SHOW) as c (c.name)}<a class="fh-link t-card-rollup" href={href(rolloutsFilterHref('cluster', c.name, new URLSearchParams({ env: tier })))} title="{tier} rollouts on {c.name}">{c.name}</a>{/each}{#if hosts.length > SHOW}<span class="t-card-rollup text-fg-muted">+{hosts.length - SHOW}</span>{/if}</span>
 	</div>
 {/if}
 

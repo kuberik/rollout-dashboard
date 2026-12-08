@@ -25,9 +25,9 @@ const shown = (P: ReturnType<typeof rolloutsList>, qs: string) => {
 it('hub is the first cluster, spokes follow, ids and links are right', () => {
 	const { fleet } = build();
 	expect(fleet.clusters.map((c) => [c.name, c.role])).toEqual([['dev', 'hub'], ['staging', 'spoke'], ['prod', 'spoke']]);
-	expect(fleet.clusters[2]!.href).toBe('/rollouts?opt=r6&cluster=prod');
-	expect(fleet.clusters[2]!.rolloutsHref).toBe('/rollouts?opt=r6&cluster=prod');
-	expect(fleet.envs.every((e) => e.rolloutsHref === `/rollouts?opt=r6&env=${e.tier}`)).toBe(true);
+	expect(fleet.clusters[2]!.href).toBe('/rollouts?cluster=prod');
+	expect(fleet.clusters[2]!.rolloutsHref).toBe('/rollouts?cluster=prod');
+	expect(fleet.envs.every((e) => e.rolloutsHref === `/rollouts?env=${e.tier}`)).toBe(true);
 });
 
 it('agreement: per-cluster and per-env counts equal what /rollouts shows under the same filter', () => {
@@ -94,5 +94,5 @@ it('a hub cluster that runs rollouts is a normal cluster of its env: listed with
 	expect(hub.envs.length).toBeGreaterThan(0);
 	const tier = hub.envs[0]!.tier;
 	expect(fleet.envs.find((e) => e.tier === tier)!.clusters).toContain(hub.name);
-	expect(hub.rolloutsHref).toBe(`/rollouts?opt=r6&cluster=${hub.name}`);
+	expect(hub.rolloutsHref).toBe(`/rollouts?cluster=${hub.name}`);
 });
