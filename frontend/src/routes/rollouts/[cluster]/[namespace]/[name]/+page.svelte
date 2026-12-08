@@ -1391,6 +1391,9 @@
 	const nbFoldedCount = $derived(nbRows.length - nbCollapsed.length);
 	/** Index (into nbVisible) of the first older row — where the "Older" band sits. */
 	const nbOlderAt = $derived(nbVisible.findIndex((r) => r.i > 0));
+	/** A long build version (`v1.4.0-rc.2.main.20261207.ab12cd3`) breaks after its `.`/`-`/`+`/`_` joints when it is wider
+	 *  than its track, never mid-token unless one token is wider than the track. */
+	const versionParts = (v: string): string[] => v.split(/(?<=[.\-+_])/);
 	/** TB23: the build track is as wide as the widest id on the card (14px mono 500 = 0.6em/char), min 64. */
 	const nbBuildW = $derived(
 		Math.max(
@@ -1403,7 +1406,12 @@
 					8.4
 			) + 2
 		)
-	);
+	);	/** A build id wider than ~18 mono chars (a release version, not a SHA): the wide Newer builds row puts the title on its own
+	 *  line under the build instead of squeezing it into what the build track leaves. */
+	const nbLongBuild = $derived(nbBuildW > 160);
+	/* (the build track is capped at 60% of the row in the style attribute: on a narrow card a long build version wraps at
+	   its joints and leaves room for Deploy on line 1) */
+
 	// ⭐ REFUSED HERE VS NOT REACHED YET (shared/held-predicate, 2026-10-11).
 	// `getBlockingGates` names every gate whose allow-list excludes this
 	// tag — gate NAME only, no tier classification, so it cannot tell a
@@ -4024,7 +4032,8 @@
 										{/snippet}
 										<ul
 											class="nb-ledger divide-line-subtle divide-y @container"
-											style="--nb-build-w: {nbBuildW}px"
+											style="--nb-build-w: min({nbBuildW}px, 60%)"
+											data-long-build={nbLongBuild ? '' : undefined}
 											data-anyway={rowShowsFailed(failedHereVerdict(rollout, newerBuilds[0].tag)) ? '' : undefined}
 											use:ledgerSpine
 										>
@@ -4216,8 +4225,8 @@
 													<span class="nb-c-mark flex items-center justify-center">
 														<span class="nb-mark" data-spine-mark><StatusMark state={markState} recovered={markState === 'failed' && (failureRecovered(rolloutPath(cluster, namespace, name)) || (failedHere.kind === 'failed' && !!failedHere.rolledBackAt))} /></span>
 													</span>
-													<span class="nb-c-build nb-build t-code text-fg">
-														{getDisplayVersion(releaseCandidate)}
+													<span class="nb-c-build nb-build t-code text-fg" title={getDisplayVersion(releaseCandidate)}>
+														<bdi>{#each versionParts(getDisplayVersion(releaseCandidate)) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</bdi>
 													</span>
 													{#if githubConnected && commitBase && releaseCandidate.revision}
 														<CommitSummary
@@ -4552,8 +4561,8 @@
 															<span class="bg-fg-subtle h-2 w-2 rounded-full"></span>
 														</span>
 													</span>
-													<span class="nb-c-build nb-build t-code text-fg">
-														{getDisplayVersion(latestEntry.version)}
+													<span class="nb-c-build nb-build t-code text-fg" title={getDisplayVersion(latestEntry.version)}>
+														<bdi>{#each versionParts(getDisplayVersion(latestEntry.version)) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}</bdi>
 													</span>
 													{#if githubConnected && runningBase && latestEntry.version.revision}
 														<CommitSummary
@@ -5114,7 +5123,7 @@
 	   WIDE: line 1 = mark build title(1fr) deploy-slot age chevron; line 2 = the cause. */
 	.nb-row {
 		display: grid;
-		grid-template-columns: 16px var(--nb-build-w, 64px) minmax(0, 1fr) 82px 26px; /* the age says "built 12h ago" (buildAge): a build's age, labelled, never a bare wait-looking clock */
+		grid-template-columns: 16px var(--nb-build-w, 64px) minmax(0, 1fr) minmax(82px, max-content) 26px; /* the age says "built 12h ago" (buildAge): a build's age, labelled, never a bare wait-looking clock. The running row's "deployed 22m ago" is wider than 82px: the track grows to fit it rather than letting it overflow onto the title */
 		column-gap: 12px;
 		row-gap: 4px;
 		align-items: center;
@@ -5127,7 +5136,8 @@
 		grid-row: 1;
 	}
 	.nb-build {
-		white-space: nowrap;
+		min-width: 0;
+		overflow-wrap: anywhere;
 		font-weight: 500;
 		text-align: left;
 		justify-self: start;
@@ -5261,10 +5271,57 @@
 		min-height: 28px;
 		padding: 0;
 	}
+	/* NARROW + a long build version: the FULL version, never cut, in 12px mono, breaking only after its . - + _ joints (two
+	   lines for a release version at 390), with its age under it at the same x. Deploy and the chevron sit at the right,
+	   centred on that block, as Deploy sits at the right of line 1 on a wide card. The title, cause, change rows and
+	   opened actions each move one line down. */
+	@container (width < 32rem) {
+		.nb-ledger[data-long-build] .nb-row {
+			grid-template-columns: 16px minmax(0, 1fr) auto 26px;
+			& .nb-c-mark {
+				grid-row: 1 / 3;
+			}
+			& .nb-build {
+				grid-column: 2;
+				grid-row: 1;
+				font-size: 12px;
+				line-height: 16px;
+				overflow-wrap: normal;
+			}
+			& .nb-c-age {
+				grid-column: 2;
+				grid-row: 2;
+				justify-self: start;
+				text-align: left;
+			}
+			& .nb-c-deploy {
+				grid-column: 3;
+				grid-row: 1 / 3;
+				margin-block: 0;
+			}
+			& .nb-c-chev {
+				grid-column: 4;
+				grid-row: 1 / 3;
+			}
+			& :global(.nb-c-author),
+			& :global(.nb-c-title) {
+				grid-row: 3;
+			}
+			& .nb-c-cause {
+				grid-row: 4;
+			}
+			& .nb-c-changes {
+				grid-row: 5;
+			}
+			& .nb-actions {
+				grid-row: 6;
+			}
+		}
+	}
 	@container (min-width: 32rem) {
 		.nb-row {
 			grid-template-columns:
-				16px var(--nb-build-w, 64px) minmax(0, 1fr) var(--nb-dep-w, 62px) 82px
+				16px var(--nb-build-w, 64px) minmax(0, 1fr) var(--nb-dep-w, 62px) minmax(82px, max-content)
 				26px;
 		}
 		.nb-ledger[data-anyway] .nb-row {
@@ -5306,6 +5363,29 @@
 		.nb-c-changes {
 			grid-column: 3 / -1;
 			grid-row: 3;
+		}
+		/* a long build version (nbLongBuild): the build takes the title's track on line 1 and the title, its author face, the
+		   cause and the change rows each move one line down, at the build's x (the narrow layout's order) */
+		.nb-ledger[data-long-build] .nb-row {
+			grid-template-columns: 16px minmax(0, 1fr) 0 var(--nb-dep-w, 62px) minmax(82px, max-content) 26px;
+		}
+		.nb-ledger[data-long-build] :global(.nb-c-author) {
+			grid-column: 2;
+			grid-row: 2;
+			align-self: start;
+			margin-top: 2px;
+		}
+		.nb-ledger[data-long-build] .nb-row :global(.nb-c-title) {
+			grid-column: 2 / -1 !important;
+			grid-row: 2;
+		}
+		.nb-ledger[data-long-build] .nb-c-cause {
+			grid-column: 2 / -1;
+			grid-row: 3;
+		}
+		.nb-ledger[data-long-build] .nb-c-changes {
+			grid-column: 2 / -1;
+			grid-row: 4;
 		}
 		/* Hover/focus actions REPLACE the age (TABS §4.13), in the same grid: an older row's cluster
 		   starts in the Deploy track (its Deploy is the first item, so it lands where the newest's rests)
