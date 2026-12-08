@@ -1425,6 +1425,7 @@
 													app={group.displayName}
 													href={group.href}
 													word={feedWord(kind)}
+													{kind}
 													wordKind={feedWordKind(kind)}
 													mark={feedMark(kind, { markLive, recovered: checksKnown && rowIsRecovered(group.members, isHeadRecovered) })}
 													markLabel={feedMarkLabel(kind)}
