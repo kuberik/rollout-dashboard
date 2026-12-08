@@ -5264,25 +5264,22 @@
 		min-height: 28px;
 		padding: 0;
 	}
-	/* NARROW + a long build version: the FULL version, never cut, on at most two lines: it takes line 1 from the mark to the
-	   chevron at body-small mono and breaks only after its . - + _ joints. The age (left) and the newest's Deploy (right) get
-	   their own short line under it; the title, cause, change rows and opened actions each move one line down. */
+	/* NARROW + a long build version: the FULL version, never cut, in 12px mono, breaking only after its . - + _ joints (two
+	   lines for a release version at 390), with its age under it at the same x. Deploy and the chevron sit at the right,
+	   centred on that block, as Deploy sits at the right of line 1 on a wide card. The title, cause, change rows and
+	   opened actions each move one line down. */
 	@container (width < 32rem) {
 		.nb-ledger[data-long-build] .nb-row {
 			grid-template-columns: 16px minmax(0, 1fr) auto 26px;
 			& .nb-c-mark {
-				grid-row: 1;
+				grid-row: 1 / 3;
 			}
 			& .nb-build {
-				grid-column: 2 / 4;
+				grid-column: 2;
 				grid-row: 1;
-				font-size: 13px;
-				line-height: 18px;
+				font-size: 12px;
+				line-height: 16px;
 				overflow-wrap: normal;
-			}
-			& .nb-c-chev {
-				grid-column: 4;
-				grid-row: 1;
 			}
 			& .nb-c-age {
 				grid-column: 2;
@@ -5291,9 +5288,13 @@
 				text-align: left;
 			}
 			& .nb-c-deploy {
-				grid-column: 3 / 5;
-				grid-row: 2;
+				grid-column: 3;
+				grid-row: 1 / 3;
 				margin-block: 0;
+			}
+			& .nb-c-chev {
+				grid-column: 4;
+				grid-row: 1 / 3;
 			}
 			& :global(.nb-c-author),
 			& :global(.nb-c-title) {
