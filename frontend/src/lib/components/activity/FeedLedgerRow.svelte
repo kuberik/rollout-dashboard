@@ -24,7 +24,8 @@
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import Chip from '$lib/components/Chip.svelte';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
-	import { ChevronDownOutline } from 'flowbite-svelte-icons';
+	import { ChevronDownOutline, ArrowUpOutline, CheckCircleOutline, UndoOutline, CloseCircleOutline, RefreshOutline, ClockOutline, PauseOutline, BadgeCheckOutline, MapPinOutline } from 'flowbite-svelte-icons';
+	import type { ActivityKind } from '$lib/view-models/activity-verb';
 	import { commitQueryOptions } from '$lib/api/commit';
 	import { commitPullsQueryOptions } from '$lib/api/commit-pulls';
 	import { buildTitle } from '$lib/view-models/build-title';
@@ -40,6 +41,7 @@
 		app,
 		href,
 		word,
+		kind = null,
 		wordKind = null,
 		mark,
 		markLabel,
@@ -62,6 +64,8 @@
 		href: string;
 		/** one neutral state word (`feedWord`) */
 		word: string;
+		/** the outcome, for its icon and tone (Promoted = green arrow up, Rolled back = amber undo, Failed = red, …) */
+		kind?: ActivityKind | null;
 		/** a failure's kind, after the word in the same ink ("· health check") */
 		wordKind?: string | null;
 		mark: FeedMark;
@@ -123,6 +127,22 @@
 	const waveMark = $derived<WaveMarkModel | null>(
 		{ slices: [{ kind: mark === 'resolved' ? 'recovered' : mark, count: 1, share: 1, from: 0, to: 1 }], mixed: false, label: markLabel, yours: false }
 	);
+	/* the outcome reads at a glance: an icon and a tone per kind, beside the word (Luka 2026-12-08: "visuals are even better") */
+	const OUTCOME: Record<ActivityKind, { icon: typeof ArrowUpOutline; tone: 'success' | 'progress' | 'active' | 'warning' | 'danger' | 'held' }> = {
+		promoted: { icon: ArrowUpOutline, tone: 'success' },
+		deployed: { icon: CheckCircleOutline, tone: 'success' },
+		rolledBack: { icon: UndoOutline, tone: 'warning' },
+		failed: { icon: CloseCircleOutline, tone: 'danger' },
+		failedHealthCheck: { icon: CloseCircleOutline, tone: 'danger' },
+		deploying: { icon: RefreshOutline, tone: 'active' },
+		checking: { icon: ClockOutline, tone: 'progress' },
+		paused: { icon: PauseOutline, tone: 'held' },
+		held: { icon: PauseOutline, tone: 'held' },
+		approved: { icon: BadgeCheckOutline, tone: 'success' },
+		pinned: { icon: MapPinOutline, tone: 'held' }
+	};
+	/* a superseded failure is history, not alarm: its pill goes quiet like its gray dot */
+	const outcome = $derived(kind ? { ...OUTCOME[kind], tone: mark === 'resolved' ? ('held' as const) : OUTCOME[kind].tone } : null);
 	const ref = $derived(from && to ? `${from} → ${to}` : (to ?? ''));
 	/* identity: the change's ref and author come from its commit; the actor is the person who deployed it */
 	/* identity r1 (exp/identity): a change that came through a PR is spelled #PR (GitHub's "pull requests associated with a commit"), a sha only for a direct commit */
@@ -146,11 +166,10 @@
 			<a {href} class="tap-link flr-nm">{app}</a>
 		</div>
 		<div class="flr-meta">
-			<span class="flr-state"><span class="flr-wl"><span class="flr-word" data-feed-word>{word}</span>{#if wordKind}<span class="flr-kind" data-feed-kind>{` · ${wordKind}`}</span>{/if}</span>{#if to}<span class="flr-ref flr-ref-w t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}</span>
+			<span class="flr-state" title={ref || undefined}><span class="flr-wl" data-tone={outcome?.tone}>{#if outcome}<outcome.icon class="flr-oi" aria-hidden="true" />{/if}<span class="flr-word" data-feed-word>{word}</span>{#if wordKind}<span class="flr-kind" data-feed-kind>{` · ${wordKind}`}</span>{/if}</span></span>
 			<span class="flr-env">
 				{#if chip}<Chip role="env" {theme} label={chip} />{:else if envText}<span class="t-meta flr-envt">{envText}</span>{/if}
 			</span>
-			{#if to}<span class="flr-ref flr-ref-n t-code-sm" title={ref}>{#if from}<span class="flr-from">{from}</span><span class="flr-arr">&nbsp;→&nbsp;</span>{/if}<span class="flr-to">{to}</span></span>{/if}
 		</div>
 		<!-- identity (exp/identity): the change cell is the change, spelled like every list: its title, then #PR (or the short sha of a direct
 		     commit) · its author; the person who deployed it, when that is someone else, after. The build → build moved to the deploy's own
@@ -202,17 +221,25 @@
 	.flr-nm:hover { text-decoration: underline; }
 	.flr-meta { grid-area: meta; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 	.flr-state { white-space: nowrap; }
+	.flr-wl { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
+	/* the hue is the icon only, the word stays fg ink (Luka 2026-12-08: filled pills too colourful; picked icon-only over an outline badge) */
+	.flr-wl[data-tone] { gap: 6px; }
+	.flr-wl[data-tone] :global(.flr-oi) { color: var(--k-tone-fg); width: 16px; height: 16px; }
+	.flr-wl[data-tone='success'] { --k-tone-fg: var(--k-success-fg); --k-tone-tint: var(--k-success-tint); }
+	.flr-wl[data-tone='progress'] { --k-tone-fg: var(--k-progress-fg); --k-tone-tint: var(--k-progress-tint); }
+	.flr-wl[data-tone='active'] { --k-tone-fg: var(--k-active-fg); --k-tone-tint: var(--k-active-tint); }
+	.flr-wl[data-tone='warning'] { --k-tone-fg: var(--k-warning-fg); --k-tone-tint: var(--k-warning-tint); }
+	.flr-wl[data-tone='danger'] { --k-tone-fg: var(--k-danger-fg); --k-tone-tint: var(--k-danger-tint); }
+	.flr-wl[data-tone='held'] { --k-tone-fg: var(--k-held-fg); --k-tone-tint: var(--k-held-tint); }
+	.flr-wl :global(.flr-oi) { width: 14px; height: 14px; flex: none; }
 	.flr-word { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--k-fg); }
 	.flr-kind { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--k-fg); }
 	.flr-env { display: inline-flex; align-items: center; min-width: 0; }
 	.flr-envt { color: var(--k-fg-muted); }
-	.flr-ref { color: var(--k-fg-subtle); display: inline-flex; flex-wrap: wrap; min-width: 0; }
-	.flr-from, .flr-to, .flr-arr { white-space: pre; }
-	.flr-change { grid-area: change; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+		.flr-change { grid-area: change; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	.flr-change:empty { display: none; }
 	.flr-title { font-size: 14px; line-height: 20px; color: var(--k-fg-muted); overflow-wrap: anywhere; }
 	.flr-change :global(.flr-sub) { display: flex; }
-	.flr-ref-w { display: none; }
 	.flr-by { display: inline-flex; align-items: center; gap: 6px; }
 	.flr-age { grid-area: age; color: var(--k-fg-subtle); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.flr-ch { grid-area: ch; display: grid; place-items: center; width: 32px; margin: -6px 0; }
@@ -239,9 +266,7 @@
 		/* the meta strip dissolves into the row's own tracks */
 		.flr-meta { display: contents; }
 		.flr-state { grid-area: word; white-space: normal; display: flex; flex-direction: column; gap: 2px; }
-		.flr-ref-w { display: inline-flex; }
 		.flr-env { grid-area: env; }
-		.flr-meta > .flr-ref { display: none; }
 		.flr-change:empty { display: flex; }
 		.flr-ch { margin: 0; }
 		.flr-detail { padding-left: 32px; }
