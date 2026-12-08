@@ -127,7 +127,7 @@
 	const waveMark = $derived<WaveMarkModel | null>(
 		{ slices: [{ kind: mark === 'resolved' ? 'recovered' : mark, count: 1, share: 1, from: 0, to: 1 }], mixed: false, label: markLabel, yours: false }
 	);
-	/* the outcome reads at a glance: an icon and a tone per kind, on a soft pill (Luka 2026-12-08: "visuals are even better") */
+	/* the outcome reads at a glance: an icon and a tone per kind, on an outline badge (Luka 2026-12-08: "visuals are even better") */
 	const OUTCOME: Record<ActivityKind, { icon: typeof ArrowUpOutline; tone: 'success' | 'progress' | 'active' | 'warning' | 'danger' | 'held' }> = {
 		promoted: { icon: ArrowUpOutline, tone: 'success' },
 		deployed: { icon: CheckCircleOutline, tone: 'success' },
@@ -222,8 +222,9 @@
 	.flr-meta { grid-area: meta; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 	.flr-state { white-space: nowrap; }
 	.flr-wl { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
-	.flr-wl[data-tone] { padding: 2px 8px 2px 6px; border-radius: 9999px; color: var(--k-tone-fg); background: var(--k-tone-tint); }
-	.flr-wl[data-tone] .flr-word, .flr-wl[data-tone] .flr-kind { color: inherit; }
+	/* an outline badge: the hue is the icon and the rim only, the word stays fg ink (Luka 2026-12-08: filled pills too colourful) */
+	.flr-wl[data-tone] { padding: 1px 8px 1px 6px; border-radius: 9999px; border: 1px solid color-mix(in oklch, var(--k-tone-fg) 45%, transparent); }
+	.flr-wl[data-tone] :global(.flr-oi) { color: var(--k-tone-fg); }
 	.flr-wl[data-tone='success'] { --k-tone-fg: var(--k-success-fg); --k-tone-tint: var(--k-success-tint); }
 	.flr-wl[data-tone='progress'] { --k-tone-fg: var(--k-progress-fg); --k-tone-tint: var(--k-progress-tint); }
 	.flr-wl[data-tone='active'] { --k-tone-fg: var(--k-active-fg); --k-tone-tint: var(--k-active-tint); }
