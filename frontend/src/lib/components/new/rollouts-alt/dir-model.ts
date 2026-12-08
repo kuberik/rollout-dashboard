@@ -94,7 +94,8 @@ export function noEnvItems(known: ReadonlySet<string>, nowMs: number): DirItem[]
 		if (known.has(href) || environmentOfRollout(s.environments, r)?.spec?.environment) continue;
 		const h = r.status?.history?.[0];
 		const version = (h?.version ? shortBuild(getDisplayVersion(h.version)) : null) ?? '';
-		const row: RestRow = { key: href, app: name, href, place: '', rep: true, sentence: version ? 'Deployed' : 'Not deployed', code: version, age: ago(h?.timestamp ?? null), tier: NO_ENV };
+		/* R5-DES-4 / R5-UX-3: no env, so the CLUSTER takes the region's slot: two env-less twins (payments-svc on prod and on staging) differ on the row */
+		const row: RestRow = { key: href, app: name, href, place: sourceClusterName(r) || 'local', rep: true, sentence: version ? 'Deployed' : 'Not deployed', code: version, age: ago(h?.timestamp ?? null), tier: NO_ENV };
 		out.push({ ...restItem(row, nowMs), word: row.sentence });
 	}
 	return out;

@@ -264,3 +264,24 @@ it('R4-UX-03: free text matches the state words a row prints; an unknown token k
 	expect(U.unknown[0]?.value).toBe('stuck');
 	expect(U.unknown[0]?.valid.map((v) => v.value)).toContain('held');
 });
+it('R5-DES-5 / R5-UX-5: the approval state is "Needs you" in the group and the filter; waiting / attention / needs-you are the same filter', () => {
+	const P = r6Page('incident', now, EMPTY_QUERY);
+	expect(GROUPS.find((g) => g.id === 'attention')?.label).toBe('Needs you');
+	expect(P.defs.find((d) => d.key === 'state')?.word?.('waiting')).toBe('Needs you');
+	const W = r6Page('incident', now, { q: '', clauses: [{ key: 'state', op: 'is', values: ['waiting'] }] });
+	for (const alias of ['attention', 'needs-you', 'Needs']) {
+		const A = r6Page('incident', now, { q: '', clauses: [{ key: 'state', op: 'is', values: [alias] }] });
+		expect(A.unknown, alias).toEqual([]);
+		expect(A.rows.map((r) => r.key), alias).toEqual(W.rows.map((r) => r.key));
+	}
+	expect(parseR6(new URLSearchParams('state=attention')).clauses[0]?.values).toEqual(['waiting']);
+	expect(r6Page('incident', now, { q: 'needs you', clauses: [] }).matched).toBeGreaterThanOrEqual(W.matched);
+});
+it('R5-DES-6 / R5-UX-6: one Held count: the chip, state:held and the Held group agree', () => {
+	for (const hs of ['incident', 'calm'] as const) {
+		const P = r6Page(hs, now, EMPTY_QUERY);
+		const chip = P.views.find((v) => v.id === 'held')!.count;
+		expect(chip, hs).toBe(P.groupCounts.held);
+		expect(r6Page(hs, now, viewQuery('held')).matched, hs).toBe(chip);
+	}
+});

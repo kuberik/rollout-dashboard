@@ -37,13 +37,15 @@ export const withSort = (f: FilterQuery, s: SortId): FilterQuery => ({ ...coreOf
 /** the state groups of the list (Luka 14:38 "how is it sorted?"): Attention = failing + what needs you; then in flight, waiting, held, at rest */
 export type GroupId = 'attention' | 'flight' | 'waiting' | 'held' | 'rest';
 export const GROUPS: { id: GroupId; label: string; mark: MarkSiteState }[] = [
-	{ id: 'attention', label: 'Attention', mark: 'failed' },
+	/* R5-DES-5 / R5-UX-5: one word for the state that asks for a person, everywhere (group, row, chip, filter value): "Needs you" */
+	{ id: 'attention', label: 'Needs you', mark: 'failed' },
 	{ id: 'flight', label: 'In flight', mark: 'deploying' },
 	{ id: 'waiting', label: 'Waiting', mark: 'approval' },
 	{ id: 'held', label: 'Held', mark: 'held' },
 	{ id: 'rest', label: 'At rest', mark: 'done' }
 ];
-export const groupOf = (i: DirItem, asks: ReadonlySet<string>): GroupId => (i.state === 'failing' || asks.has(i.href) ? 'attention' : i.state === 'progress' ? 'flight' : i.state);
+/* every approval files under Needs you (the filter's state:waiting is "Needs you", so the group holds exactly what that filter keeps); Waiting stays an id, never drawn */
+export const groupOf = (i: DirItem, asks: ReadonlySet<string>): GroupId => (i.state === 'failing' || i.state === 'waiting' || asks.has(i.href) ? 'attention' : i.state === 'progress' ? 'flight' : i.state);
 
 /** the rollouts behind Home's Needs you (asksOf, the ONE list of asks), by href */
 export const askHrefs = (hs: HomeState): Set<string> => new Set(asksOf(hs).map((a) => a.row.href));
@@ -53,7 +55,7 @@ export const mineHrefs = (hs: HomeState): Set<string> => new Set(classifyChanges
 export type R6Ctx = { asks: Set<string>; mine: Set<string> };
 /** the bar's properties: the current page's own (a DirItem carries state, tier, ns and cluster under the same names as Entry) + needs:you, by:me */
 export function r6Defs(all: readonly DirItem[], ctx: R6Ctx): FacetDef<DirItem>[] {
-	const base = rolloutDefs(all as unknown as Entry[]) as unknown as FacetDef<DirItem>[];
+	const base = (rolloutDefs(all as unknown as Entry[]) as unknown as FacetDef<DirItem>[]).map((d) => (d.key === 'state' ? STATE_DEF(d) : d));
 	/* the cluster facet is always offered (the Fleet lane filters by it, and a ?cluster= link must show as a token even on a one-cluster fleet) */
 	const cluster: FacetDef<DirItem>[] = base.some((d) => d.key === 'cluster') ? [] : [{ key: 'cluster', label: 'Cluster', of: (i: DirItem) => i.cluster } as FacetDef<DirItem>];
 	return [
@@ -65,23 +67,38 @@ export function r6Defs(all: readonly DirItem[], ctx: R6Ctx): FacetDef<DirItem>[]
 		{ key: 'by', label: 'Change by', of: (i) => (ctx.mine.has(i.href) ? 'me' : ''), values: ['me'], single: true, word: (v: string) => v }
 	];
 }
+/** R5-DES-5 / R5-UX-5: the state that asks for an approval is spelt "Needs you" (slug needs-you); "waiting", "attention", "needs" stay accepted */
+export const STATE_ALIAS: Record<string, string> = { attention: 'waiting', 'needs-you': 'waiting', needs: 'waiting', needsyou: 'waiting', waiting: 'waiting' };
+const canonState = (v: string): string => STATE_ALIAS[v.toLowerCase()] ?? v;
+const STATE_DEF = (d: FacetDef<DirItem>): FacetDef<DirItem> => ({
+	...d,
+	word: (v: string) => (canonState(v) === 'waiting' ? 'Needs you' : (d.word?.(v) ?? v)),
+	slug: (v: string) => (canonState(v) === 'waiting' ? 'needs-you' : (d.slug?.(v) ?? v)),
+	aliases: { ...(d.aliases ?? {}), ...STATE_ALIAS }
+});
+/** a query whose state values are spelt by an alias, in the canonical values (state:attention = state:waiting) */
+export const canonQuery = (f: FilterQuery): FilterQuery =>
+	f.clauses.some((c) => c.key === 'state' && c.values.some((v) => canonState(v) !== v))
+		? { ...f, clauses: f.clauses.map((c) => (c.key === 'state' ? { ...c, values: [...new Set(c.values.map(canonState))] } : c)) }
+		: f;
 /** every key the URL can spell (cluster always parses, as on the current page) */
 const URL_KEYS = ['state', 'env', 'ns', 'cluster', 'needs', 'by', 'sort'].map((key) => ({ key }));
 export function parseR6(params: URLSearchParams): FilterQuery {
 	const q = parseQuery(params, URL_KEYS.map((d) => ({ ...d, values: d.key === 'needs' ? ['you'] : d.key === 'by' ? ['me'] : d.key === 'sort' ? [...SORTS] : undefined })));
-	return { ...q, clauses: q.clauses.map((c) => (c.key === 'env' ? { ...c, values: c.values.map((v) => v.toLowerCase()) } : c)) };
+	return canonQuery({ ...q, clauses: q.clauses.map((c) => (c.key === 'env' ? { ...c, values: c.values.map((v) => v.toLowerCase()) } : c)) });
 }
 export const r6Params = (params: URLSearchParams, f: FilterQuery): URLSearchParams => queryParams(params, f, URL_KEYS);
 /** R4-UX-03 (2026-12-07): a search matches the words a row PRINTS, not only its name: the name, namespace, version, env, region, the state word
  *  and its reason (a gate's name, "Business hours"), the change title, and the state group's own words ("held", "in flight", "failing") */
-const STATE_TEXT: Record<StateKey, string> = { failing: 'failing failed attention', waiting: 'waiting approval', held: 'held', progress: 'in flight moving', rest: 'at rest' };
-/** a held place that also waits for an approval files under Waiting / Attention, but it IS held: Held counts it and state:held keeps it (R4-UX-04) */
+const STATE_TEXT: Record<StateKey, string> = { failing: 'failing failed attention', waiting: 'needs you waiting approval attention', held: 'held', progress: 'in flight moving', rest: 'at rest' };
+/** a held place that also waits for an approval: it files under Needs you, and (R5-DES-6 / R5-UX-6, one Held count on the screen) Held does NOT
+ *  count it: the Held chip, the state:held filter, the Held group and the menu all say the same number. Its hold still prints as its reason. */
 export const isHeldAsk = (i: DirItem): boolean => i.state === 'waiting' && i.src.kind === 'active' && i.src.row.mark === 'held';
-const statesOf = (i: DirItem): string[] => (isHeldAsk(i) ? [i.state, 'held'] : [i.state]);
+const statesOf = (i: DirItem): string[] => [i.state];
 const textMemo = new WeakMap<DirItem, string[]>();
 export const r6Text = (i: DirItem): string[] => {
 	let t = textMemo.get(i);
-	if (!t) textMemo.set(i, (t = [i.name, i.ns, i.version, i.tier, i.place, wordText(i.word), i.detail, STATE_TEXT[i.state] ?? '', isHeldAsk(i) ? 'held' : '', i.change?.title ?? ''].filter(Boolean)));
+	if (!t) textMemo.set(i, (t = [i.name, i.ns, i.version, i.tier, i.place, wordText(i.word), i.detail, STATE_TEXT[i.state] ?? '', i.change?.title ?? ''].filter(Boolean)));
 	return t;
 };
 /** B1: a free-text search is its WORDS, every one of which must hit one of the row's printed words ("checkout-api us-east-1", "held prod").
@@ -165,7 +182,8 @@ export function r6Base(hs: HomeState, nowMs: number): R6Base {
 	return { D, all, defs, counts, asks, order, group };
 }
 /** the query half: what the bar keeps, in the chosen sort's pre-built order, the first `limit` shown ("Show 50 more" raises it by CAP) */
-export function r6Filter(B: R6Base, f: FilterQuery, limit = CAP, sel: string | null = null): R6Page {
+export function r6Filter(B: R6Base, f0: FilterQuery, limit = CAP, sel: string | null = null): R6Page {
+	const f = canonQuery(f0);
 	/* ORDER (Luka 14:38; AD r5 B1; coordinator ruling): a search NEVER changes the order. sort:state (default) = the state groups (Attention, In
 	   flight, Waiting, Held, At rest), inside a group by name, then the pipeline order (dev -> prod), then region; sort:name ranks an exact / prefix match first;
 	   sort:recent / env = one flat list, no groups. */
