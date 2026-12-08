@@ -5264,27 +5264,50 @@
 		min-height: 28px;
 		padding: 0;
 	}
-	/* NARROW + a long build version: the build stays on ONE line and keeps its tail (the part that tells two builds apart),
-	   losing its head to an ellipsis; the full version is the tooltip. Line 1 stays mark build [Deploy] age chevron. */
+	/* NARROW + a long build version: the FULL version, never cut, on at most two lines: it takes line 1 from the mark to the
+	   chevron at body-small mono and breaks only after its . - + _ joints. The age (left) and the newest's Deploy (right) get
+	   their own short line under it; the title, cause, change rows and opened actions each move one line down. */
 	@container (width < 32rem) {
 		.nb-ledger[data-long-build] .nb-row {
-			grid-template-columns: 16px minmax(0, 1fr) auto minmax(82px, max-content) 26px;
-		}
-		.nb-ledger[data-long-build] .nb-build {
-			justify-self: stretch;
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			direction: rtl;
-			text-align: left;
-		}
-		.nb-ledger[data-long-build] .nb-build bdi {
-			direction: ltr;
-			unicode-bidi: isolate;
-		}
-		/* Chrome still breaks at <wbr> under nowrap once the line is RTL: drop the break points here */
-		.nb-ledger[data-long-build] .nb-build wbr {
-			display: none;
+			grid-template-columns: 16px minmax(0, 1fr) auto 26px;
+			& .nb-c-mark {
+				grid-row: 1;
+			}
+			& .nb-build {
+				grid-column: 2 / 4;
+				grid-row: 1;
+				font-size: 13px;
+				line-height: 18px;
+				overflow-wrap: normal;
+			}
+			& .nb-c-chev {
+				grid-column: 4;
+				grid-row: 1;
+			}
+			& .nb-c-age {
+				grid-column: 2;
+				grid-row: 2;
+				justify-self: start;
+				text-align: left;
+			}
+			& .nb-c-deploy {
+				grid-column: 3 / 5;
+				grid-row: 2;
+				margin-block: 0;
+			}
+			& :global(.nb-c-author),
+			& :global(.nb-c-title) {
+				grid-row: 3;
+			}
+			& .nb-c-cause {
+				grid-row: 4;
+			}
+			& .nb-c-changes {
+				grid-row: 5;
+			}
+			& .nb-actions {
+				grid-row: 6;
+			}
 		}
 	}
 	@container (min-width: 32rem) {
