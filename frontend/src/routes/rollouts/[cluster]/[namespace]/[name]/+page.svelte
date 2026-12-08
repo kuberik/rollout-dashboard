@@ -5264,6 +5264,47 @@
 		min-height: 28px;
 		padding: 0;
 	}
+	/* NARROW + a long build version: the wrapped build takes the whole width left of the age, and the newest's Deploy
+	   stacks over its age (Deploy on line 1, age on line 2) instead of being squeezed against the wrapped build. The
+	   title, cause, change rows and opened actions each move one line down. */
+	@container (width < 32rem) {
+		.nb-ledger[data-long-build] .nb-row {
+			grid-template-columns: 16px minmax(0, 1fr) 82px 26px;
+		}
+		.nb-ledger[data-long-build] .nb-c-age {
+			grid-column: 3;
+		}
+		.nb-ledger[data-long-build] .nb-c-chev {
+			grid-column: 4;
+		}
+		.nb-ledger[data-long-build] .nb-row:has(.nb-c-deploy) {
+			& .nb-c-mark,
+			& .nb-c-build {
+				grid-row: 1 / 3;
+			}
+			& .nb-c-deploy {
+				grid-column: 3;
+				grid-row: 1;
+				margin-block: 0;
+			}
+			& .nb-c-age {
+				grid-row: 2;
+			}
+			& :global(.nb-c-author),
+			& :global(.nb-c-title) {
+				grid-row: 3;
+			}
+			& .nb-c-cause {
+				grid-row: 4;
+			}
+			& .nb-c-changes {
+				grid-row: 5;
+			}
+			& .nb-actions {
+				grid-row: 6;
+			}
+		}
+	}
 	@container (min-width: 32rem) {
 		.nb-row {
 			grid-template-columns:
