@@ -94,5 +94,5 @@ it('a hub cluster that runs rollouts is a normal cluster of its env: listed with
 	expect(hub.envs.length).toBeGreaterThan(0);
 	const tier = hub.envs[0]!.tier;
 	expect(fleet.envs.find((e) => e.tier === tier)!.clusters).toContain(hub.name);
-	expect(hub.rolloutsHref).toBe(`/rollouts?opt=r6&cluster=${hub.name}`);
+	expect(hub.rolloutsHref).toBe(`/rollouts?cluster=${hub.name}`);
 });
