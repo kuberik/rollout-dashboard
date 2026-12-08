@@ -104,7 +104,7 @@ export function homeFilm(hs: HomeState): HomeFilm {
 			ref: a.id.ref ?? by?.ref ?? null, title: by ? by.c.title : (a.id.title ?? null),
 			cause: a.failed ? (a.model.fact?.name ?? null) : null,
 			person: a.id.you ? 'you' : (a.id.person ?? null), why: a.model.fact?.message ?? null, build: null,
-			author: a.id.you ? null : (a.id.person ?? null), repo: by ? by.c.repo : (p?.c.repo ?? null),
+			author: a.id.you ? null : (a.id.login ?? a.id.person ?? null), repo: by ? by.c.repo : (p?.c.repo ?? null),
 			refHref: by ? (by.c.prHref ?? by.c.commitHref ?? null) : p && p.ref === a.id.ref ? (p.c.prHref ?? p.c.commitHref ?? null) : null,
 			failPhrase: a.failed ? (a.row.failure?.line ?? a.row.failure?.phrase ?? a.row.failure?.check ?? null) : null,
 			age: a.model.forAge, /* an approval's clock is the wait clock its "for 1h" is printed from (home-page.ts askOf), so askUrgency can order the longest wait first */

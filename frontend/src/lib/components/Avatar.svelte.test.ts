@@ -40,6 +40,13 @@ describe('Avatar', () => {
 		expect(render(Avatar, { name: 'x', kind: 'controller' }).getByRole('img', { name: 'kuberik (automatic)' })).toBeTruthy();
 		expect(render(Avatar, { name: 'build', kind: 'ci' }).getByRole('img', { name: 'build (CI)' })).toBeTruthy();
 	});
+	it('a picture that fails to load falls back to the initials disc, never a broken image', async () => {
+		const { container } = render(Avatar, { name: 'gone-user', src: 'https://avatars.githubusercontent.com/gone-user?s=64' });
+		container.querySelector('img')!.dispatchEvent(new Event('error'));
+		await Promise.resolve();
+		expect(container.querySelector('img')).toBeNull();
+		expect(container.querySelector('.avatar-initial')?.textContent).toBe('G');
+	});
 	it('sizes on the icon grid', () => {
 		const { container } = render(Avatar, { name: 'a', size: 24 });
 		expect((container.querySelector('.avatar') as HTMLElement).style.width).toBe('24px');
