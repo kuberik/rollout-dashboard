@@ -46,8 +46,8 @@
 	// the Navbar's inlined logo uses, and since this column is `display:none`
 	// on a phone, the navbar's logo would resolve them against hidden defs and
 	// render empty.
-	import LogoDark from '$lib/assets/logo-rotate-dark.svg?url';
-	import LogoLight from '$lib/assets/logo-rotate-light.svg?url';
+	import LogoDark from '$lib/assets/logo-dark.svg?url';
+	import LogoLight from '$lib/assets/logo-light.svg?url';
 	import { theme } from '$lib/stores/theme';
 	import { setDisplayTimeZone, timeZonePreference } from '$lib/timezone.svelte';
 	import { displayTimeZoneName } from '$lib/display-time';
