@@ -27,7 +27,6 @@
 	import { now } from '$lib/stores/time';
 	import { formatTimeAgoCompact } from '$lib/utils';
 	import { href } from '$lib/paths';
-	import { avatarSrc } from '../data';
 	import { fanIn } from './activity-fan';
 	import type { Rollout, Environment } from '../../../../types';
 
@@ -97,7 +96,7 @@
 				{#each all.slice(0, limit) as e (e.key)}
 					{@const vb = activityVerb(e.kind)}
 					<FeedRow bare app="" href="" verb={e.kind === 'failedHealthCheck' ? 'Failed' : bareVerb(e.kind)} tone={vb.tone} live={e.current} markRecovered={e.recovered} chip={e.env ? (e.n > 1 ? `${e.n} ${e.env === 'production' ? 'prod' : e.env} regions` : e.env === 'production' ? 'prod' : e.env) : null} theme={e.theme}
-						from={e.from} to={e.to} actor={e.actor.kind === 'person' ? { ...e.actor, src: avatarSrc(e.actor.name) } : null} age={formatTimeAgoCompact(e.ts, $now)} />
+						from={e.from} to={e.to} actor={e.actor.kind === 'person' ? { ...e.actor, src: actorSrc(e.actor.name) } : null} age={formatTimeAgoCompact(e.ts, $now)} />
 				{/each}
 			</ul>
 		{:else}
@@ -107,7 +106,7 @@
 				{#each g.rows as e (e.key)}
 					{@const vb = activityVerb(e.kind)}
 					<FeedRow bare app="" href="" verb={bareVerb(e.kind)} tone={vb.tone} live={e.current} markRecovered={e.recovered} chip={e.env ? (e.n > 1 ? `${e.n} ${e.env === 'production' ? 'prod' : e.env} regions` : e.env === 'production' ? 'prod' : e.env) : null} theme={e.theme}
-						from={e.from} to={e.to} actor={e.actor.kind === 'person' ? { ...e.actor, src: avatarSrc(e.actor.name) } : null} age={formatClockTime(e.ts)} />
+						from={e.from} to={e.to} actor={e.actor.kind === 'person' ? { ...e.actor, src: actorSrc(e.actor.name) } : null} age={formatClockTime(e.ts)} />
 				{/each}
 			</ul>
 		{/each}

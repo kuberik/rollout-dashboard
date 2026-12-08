@@ -9,7 +9,7 @@ import { findRolloutByPath } from '$lib/rollout-identity';
 import { shortRevision } from '$lib/version-utils';
 import { newestFirst, latest } from '$lib/instant';
 import type { TChange, TierKey, HeldCause, TRow, HomeState, ApprovalTarget } from './data';
-import { approvalTarget, urgency, lastHealthy, buildOf, candidateBuilds, deployedBuild, buildInQuestionFacts, avatarSrc, NOW } from './data';
+import { approvalTarget, urgency, lastHealthy, buildOf, candidateBuilds, deployedBuild, buildInQuestionFacts, actorSrc, NOW } from './data';
 import { rangeJson } from './github-read.svelte';
 import { formatTimeAgoCompact } from '$lib/utils';
 import { rowAction, actionLabel } from './rollout-view';
@@ -227,8 +227,8 @@ export type FolioFacts = {
 	/** `+39 −24 · 3 files`, present only when the range endpoint carries it */
 	stat: { add: number; del: number; files: number } | null;
 };
-/** the viewer's own login has the account's picture (avatarSrc); everyone else is a monogram. A face never sits on the viewer's own work. */
-export const isViewer = (login: string | null | undefined): boolean => !!login && !!avatarSrc(login);
+/** the viewer's own login is the one that resolves to the account's own picture (actorSrc); every author has a picture now, so avatarSrc cannot say who is the viewer. A face never sits on the viewer's own work. */
+export const isViewer = (login: string | null | undefined): boolean => !!login && !!actorSrc(login);
 
 /* the rollout's own history, read from the same fixture the tabs are served from (data.ts keeps `rawOf` private; a `commitRange(row)` export there would replace this) */
 type RawH = { version: { revision?: string; tag?: string; version?: string }; timestamp: string; bakeEndTime?: string; bakeStatus?: string };
