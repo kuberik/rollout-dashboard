@@ -53,9 +53,11 @@ describe('WaveMark', () => {
 	it('only checking breathes and only deploying sweeps', () => {
 		expect(draw(['done']).querySelector('.wm-breathe, .wm-sweep')).toBeNull();
 		expect(draw(['checking']).querySelector('.wm-breathe')).not.toBeNull(); // checking breathes inside its dot
-		expect(draw(['deploying']).querySelector('.wm-sweep')).not.toBeNull(); // a lone deploying place is the small dot with its sweep
-		expect(draw(['done', 'deploying']).querySelector('.wm-sweep')).not.toBeNull();
-		expect(draw(['done', 'deploying']).querySelectorAll('.wm-sweep')).toHaveLength(1);
+		/* the sweep is an HTML overlay beside the mark's svg (composited), in the same 16px box */
+		const box = (states: MarkSiteState[]) => render(WaveMark, { mark: waveMark(states.map((state) => ({ state })), 'Wave 1') }).container;
+		expect(box(['deploying']).querySelector('.wm-box > .wm-sweep-clip > .wm-sweep')).not.toBeNull(); // a lone deploying place is the small dot with its sweep
+		expect(box(['done', 'deploying']).querySelectorAll('.wm-sweep')).toHaveLength(1);
+		expect(box(['done']).querySelector('.wm-box')).toBeNull(); // no deploying slice: the bare svg, as before
 	});
 	it('reduced motion is static: animations exist only inside no-preference, transform and opacity only', () => {
 		const src = readFileSync('src/lib/components/WaveMark.svelte', 'utf8');
