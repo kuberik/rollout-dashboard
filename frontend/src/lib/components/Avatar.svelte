@@ -41,8 +41,8 @@
 	} = $props();
 
 	import { monogramOf } from '$lib/app-identity';
-	import LogoDark from '$lib/assets/logo-rotate-dark.svg?url';
-	import LogoLight from '$lib/assets/logo-rotate-light.svg?url';
+	import LogoDark from '$lib/assets/logo-dark.svg?url';
+	import LogoLight from '$lib/assets/logo-light.svg?url';
 
 	// The fallback-disc branch below: a person with no picture to show. r34 r2-shared (AD round 2): NEUTRAL, a raised surface with
 	// muted initials; the hashed identity colour was decoration that competed with state hue on every row.

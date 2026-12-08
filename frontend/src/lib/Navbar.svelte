@@ -5,8 +5,8 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { MoonOutline, SunOutline, SearchOutline } from 'flowbite-svelte-icons';
-	import LogoDark from '$lib/assets/logo-rotate-dark.svg?raw';
-	import LogoLight from '$lib/assets/logo-rotate-light.svg?raw';
+	import LogoDark from '$lib/assets/logo-dark.svg?raw';
+	import LogoLight from '$lib/assets/logo-light.svg?raw';
 	import { theme } from '$lib/stores/theme';
 	import { setDisplayTimeZone, timeZonePreference } from '$lib/timezone.svelte';
 	import { displayTimeZoneName } from '$lib/display-time';
