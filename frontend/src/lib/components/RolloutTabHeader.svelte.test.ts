@@ -76,8 +76,10 @@ describe('RolloutTabHeader: the phone meta line (LOGOPEN r8)', () => {
 		expect(phone.getAttribute('href')).toBeNull();
 		expect(desktop.getAttribute('href')).toBeNull();
 
+		// below lg the state chip rides the build's line (beside the build, as on the app page), not the meta line
+		expect(container.querySelector('[data-title-chip][data-phone-only]')?.textContent).toMatch(/failed/i);
 		const row = container.querySelector('.dot-list-row')!;
-		expect(row.querySelector('[data-phone-only]')?.textContent).toMatch(/failed/i);
+		expect(row.querySelector('[data-phone-only]')).toBeNull();
 		// No meta of its own: the row exists only for the phone.
 		expect(row.querySelector('[data-meta-phone-only]')).not.toBeNull();
 	});
