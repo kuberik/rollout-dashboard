@@ -734,6 +734,12 @@ function ledgerForApp(
 
 // ── APP-LEVEL CURRENT STATE (not a per-change fact — see module doc). ─────
 
+/** The place's OWN deploy or bake is overdue: it is still checking. A `promotion` or `behind` stuck reason is about newer builds that cannot get
+ *  in (often an approval nobody gave yet); the place's own build finished its checks, so it must not read as "check still running". */
+function bakeStuck(c: RolloutCard): boolean {
+	return c.stuck?.kind === 'baking' || c.stuck?.kind === 'deploying';
+}
+
 /** The card's place verdict, where it applies: a place that is behind its newest build (trailing) or still baking. A healthy place at the head of its list has nothing an approval could release, whatever allow-lists its gates still publish. */
 function cardVerdict(c: RolloutCard): PlaceVerdict | null {
 	const pv = c.placeVerdict ?? null;
@@ -752,7 +758,7 @@ export function appEnvState(c: RolloutCard): EnvState {
 		return 'rolled-back';
 	/* THE per-place verdict (place-verdict.ts): a place with an approval pending reads the build being approved and what still refuses it. */
 	const pv = cardVerdict(c);
-	const baking = c.bakeStatus === 'Deploying' || c.bakeStatus === 'InProgress' || c.stuck != null;
+	const baking = c.bakeStatus === 'Deploying' || c.bakeStatus === 'InProgress' || bakeStuck(c);
 	if (pv && pv.state !== 'running' && !baking) return pv.state; /* a place still baking its own build reads the bake here; its approval / rule verdict rides on `AppEnv.placeVerdict` for the rows (`stillChecking`) */
 	if (isHeld(c)) return c.heldCause === 'person' ? 'awaiting-approval' : 'held-by-rule';
 	if (c.bakeStatus === 'Deploying') return 'deploying';
@@ -849,7 +855,7 @@ function buildAppEnvs(
 		approvers: approversOf(node.card),
 		placeVerdict: cardVerdict(node.card),
 		bakePaused: nodeState(node.card) === 'paused' || buildEnvPipelineStepPaused(node.card, kustomizations, kruiseRollouts),
-		stillChecking: !!cardVerdict(node.card) && cardVerdict(node.card)!.state !== 'running' && (node.card.bakeStatus === 'Deploying' || node.card.bakeStatus === 'InProgress' || node.card.stuck != null),
+		stillChecking: !!cardVerdict(node.card) && cardVerdict(node.card)!.state !== 'running' && (node.card.bakeStatus === 'Deploying' || node.card.bakeStatus === 'InProgress' || bakeStuck(node.card)),
 		myChanges: ledger.byEnv.get(node.card.envName) ?? [],
 		pipeline: buildEnvPipeline(node.card, kustomizations, kruiseRollouts),
 		href: cardHref(node.card)
