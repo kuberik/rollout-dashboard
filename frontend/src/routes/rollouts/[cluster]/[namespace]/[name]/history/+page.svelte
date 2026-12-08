@@ -1977,9 +1977,10 @@
 																			name,
 																			getDisplayVersion(entry.version)
 																		)}
-																		class="build-id t-code text-fg shrink-0 hover:underline"
+																		class="build-id t-code text-fg min-w-0 [overflow-wrap:anywhere] hover:underline"
 																	>
-																		{getDisplayVersion(entry.version)}
+																		<!-- a long build version wraps at its . - + _ joints (it was shrink-0 and ran out of the card on a phone) -->
+																		{#each (getDisplayVersion(entry.version) ?? "").split(/(?<=[.\-+_])/) as part, pi (pi)}{#if pi}<wbr />{/if}{part}{/each}
 																	</a>
 																	<!--
 												⭐ REVERSED (2026-10-09, squad-rollout SPEC §1). The prior
@@ -2110,7 +2111,8 @@
 										     "Triggered by" line, so nothing is lost, only an
 										     empty-looking line. -->
 															{#if liveWait || wait || actPrints || note || approved || skipped}
-																<div class="dot-list mt-1 min-w-0 lg:mt-0 lg:flex-1">
+																<!-- lg: a 16rem basis (not flex-1's 0): when a long build version leaves less than that, the facts wrap under the build line instead of being squeezed into a sliver -->
+																<div class="dot-list mt-1 min-w-0 lg:mt-0 lg:flex-[1_1_16rem]">
 																	<div
 																		class="dot-list-row t-meta text-fg-subtle flex min-w-0 flex-wrap items-center gap-y-0.5"
 																		use:wrapCompact
