@@ -1414,3 +1414,4 @@ html[data-marks='film'] .sm-pm-active .sm-pm-disc { stroke: var(--k-active-line)
 .fv-chip:hover { border-color: var(--k-line-strong); }
 .fv-chip-more { border-style: dashed; color: var(--k-fg-muted); padding-left: 8px; }
 @media (max-width: 639px) { .fv-qc { min-height: 44px; } .fv-row { min-height: 48px; } }
+
