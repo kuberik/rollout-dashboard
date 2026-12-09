@@ -1249,7 +1249,10 @@
 	// Lane G round 5, AD ruling): the main+rail split is unconditional now —
 	// see the grid's own comment where it renders, below.
 	/** Does the main track hold cards (Waiting on / Held builds)? Decides whether the grid's main column renders at all. */
-	const hasMainContent = $derived(hasContracts || holdBreakdown.held.length > 0);
+	/** "Waiting on" only when a service this app depends on actually holds a build. When every dependency is satisfied the graph above
+	 *  already shows each one green; a "Waiting on … not holding" card under a deployed, all-green rollout read as a wait that is not there. */
+	const showWaitingOn = $derived(heldProviders.length > 0);
+	const hasMainContent = $derived(showWaitingOn || holdBreakdown.held.length > 0);
 	/** Is there anything below the top slot: a main column (Waiting on / Held builds) or a rail (Depends on this)? An early rollout has neither, so it is the top card alone. */
 	const showGrid = $derived(hasMainContent || chainRows.length > 0 || hasDependents || hood.total > 0);
 	/**
@@ -2028,7 +2031,7 @@
 							     leading status column (item 8's "status column on
 							     Waiting on" — this card HAS real per-row
 							     states). -->
-								{#if hasContracts}
+								{#if showWaitingOn}
 									<Card
 										icon={ClockOutline}
 										title="Waiting on"
