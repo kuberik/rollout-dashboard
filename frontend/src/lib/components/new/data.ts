@@ -35,6 +35,7 @@
  */
 import { whereWords } from './change/where-words';
 import { findRolloutByPath } from '$lib/rollout-identity';
+import { sourceClusterName } from '$lib/source-dashboard';
 import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { oldestFirst, newestFirst, earliest, isNotEarlier, instantMs } from '$lib/instant';
 import { availableReleases, releaseCandidates, noReleasesOf } from '$lib/releases/registry.svelte';
@@ -1435,13 +1436,19 @@ export function lastDeploy(state: HomeState, tier?: TierKey): { app: string; pla
 /* ═══ per-place holds, gates, approval scope (AD v2 v, w, x, y, z) ═══ */
 /** Where a place stands in its tier's rollout order (sites & waves): its wave, whether it leads the wave, and who it follows. `multi` is true only when the tier has more than one wave, i.e. when the wave tells the reader something. */
 export type WaveInfo = { site: string; wave: number; leader: boolean; follows: string | null; multi: boolean };
+/** The Environment bound to the Rollout a place's href names. Every cluster can run the same namespace/name (prod and prod-eu-1 both have
+ *  flux-deployments/storage-gateway), so the href's cluster decides; an un-annotated Environment (single-cluster source) still matches. */
+export function envOfHref(envs: Environment[], h: { cluster: string; ns: string; name: string }): Environment | undefined {
+	const same = envs.filter((e) => e.metadata?.namespace === h.ns && e.spec?.rolloutRef?.name === h.name);
+	return same.find((e) => sourceClusterName(e) === h.cluster) ?? same.find((e) => !sourceClusterName(e));
+}
 const TOPOLOGY = new WeakMap<object, Map<string, AppTopology>>();
 /** The wave facts of the place a rollout href names, off the fixture's Environments (null for an unbound rollout or an unplaced tier). */
 export function waveInfoOfHref(href: string): WaveInfo | null {
 	const h = hrefParts(href);
 	if (!h) return null;
 	const src = source(), envs = src.environments as unknown as Environment[];
-	const env = envs.find((e) => e.metadata?.namespace === h.ns && e.spec?.rolloutRef?.name === h.name);
+	const env = envOfHref(envs, h);
 	if (!env) return null;
 	const topo = (TOPOLOGY.get(src) ?? (TOPOLOGY.set(src, buildTopology(envs)), TOPOLOGY.get(src)!)).get(deployNameOf(env));
 	const node = siteNodeOf(topo, env);
@@ -1455,7 +1462,7 @@ export function waveOfHref(href: string): { n: number; m: number } | null {
 	const h = hrefParts(href);
 	if (!h) return null;
 	const src = source(), envs = src.environments as unknown as Environment[];
-	const env = envs.find((e) => e.metadata?.namespace === h.ns && e.spec?.rolloutRef?.name === h.name);
+	const env = envOfHref(envs, h);
 	if (!env) return null;
 	const topo = (TOPOLOGY.get(src) ?? (TOPOLOGY.set(src, buildTopology(envs)), TOPOLOGY.get(src)!)).get(deployNameOf(env));
 	const node = siteNodeOf(topo, env);
@@ -1468,7 +1475,7 @@ export function promotionSourceOfHref(href: string): string | null {
 	const h = hrefParts(href);
 	if (!h) return null;
 	const src = source(), envs = src.environments as unknown as Environment[];
-	const env = envs.find((e) => e.metadata?.namespace === h.ns && e.spec?.rolloutRef?.name === h.name);
+	const env = envOfHref(envs, h);
 	if (!env) return null;
 	const topo = (TOPOLOGY.get(src) ?? (TOPOLOGY.set(src, buildTopology(envs)), TOPOLOGY.get(src)!)).get(deployNameOf(env));
 	const node = siteNodeOf(topo, env);
