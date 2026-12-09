@@ -285,6 +285,8 @@ export function buildLanes(args: {
 	}
 	for (const c of cells.values()) {
 		c.sites.sort((a, b) => (a.wave ?? 0) - (b.wave ?? 0) || a.site.localeCompare(b.site));
+		/* one wave says nothing: "W1" only where the cell's sites sit in more than one wave (Luka 2026-12-09) */
+		if (new Set(c.sites.map((s) => s.wave)).size < 2) for (const s of c.sites) s.wave = null;
 		c.held = c.sites.filter((s) => s.held).length;
 		const builds = new Set(c.nodes.map((n) => n.build));
 		c.build = builds.size === 1 ? [...builds][0] : null;
