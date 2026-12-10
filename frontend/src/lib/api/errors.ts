@@ -485,6 +485,9 @@ export async function apiFetch(url: string, init?: RequestInit): Promise<Respons
 				// response was not literally empty.
 			}
 		}
+		if (res.status === 401 && isProxySessionGone(body, init)) {
+			reauthenticateQuietly();
+		}
 		throw new ApiError(
 			res.status,
 			body.error || `Request failed (${res.status})`,
@@ -508,4 +511,41 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
  */
 export function reauthenticate(): void {
 	window.location.reload();
+}
+
+/**
+ * A 401 that only a fresh sign-in can fix: the auth proxy's own answer, not
+ * the backend's. The proxy (oauth2-proxy `--api-route`) replies `{}`, and
+ * every 401 this backend writes names its reason in `error`
+ * (`github_not_connected`, an upstream Unauthorized). Reads only: a failed
+ * write is shown to the person instead of reloading under them.
+ */
+export function isProxySessionGone(body: ApiErrorBody, init?: RequestInit): boolean {
+	const method = (init?.method ?? 'GET').toUpperCase();
+	return !body.error && (method === 'GET' || method === 'HEAD');
+}
+
+const REAUTH_AT_KEY = 'kuberik.reauth-at';
+/** At most one automatic sign-in per this window; past it, show the banner. */
+export const REAUTH_COOLDOWN_MS = 10 * 60_000;
+
+/**
+ * Sign back in without asking. The proxy session can lapse (its cookie
+ * expires, or a token refresh fails) while the identity provider's own
+ * session is still good, so a document navigation usually comes straight
+ * back signed in. Guarded so a 401 that a reload cannot fix shows the
+ * "Sign in again" banner instead of reloading in a loop. Returns whether
+ * it navigated.
+ */
+export function reauthenticateQuietly(now = Date.now()): boolean {
+	if (typeof window === 'undefined') return false;
+	try {
+		const last = Number(window.sessionStorage.getItem(REAUTH_AT_KEY) ?? 0);
+		if (now - last < REAUTH_COOLDOWN_MS) return false;
+		window.sessionStorage.setItem(REAUTH_AT_KEY, String(now));
+	} catch {
+		return false;
+	}
+	reauthenticate();
+	return true;
 }
