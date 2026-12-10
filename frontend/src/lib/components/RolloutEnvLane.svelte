@@ -102,7 +102,7 @@
 		const ks = (data.kustomizations?.items ?? []) as Kustomization[];
 		const krs = (data.kruiseRollouts?.items ?? []) as KruiseRollout[];
 		return lane && krs.length
-			? pauseLane(lane, (n) => !!n.card.rollout && stepPausedOf(n.card.rollout, kruiseRolloutsForRollout(n.card.rollout, ks, krs)))
+			? pauseLane(lane, (n) => !!n.card.rollout && stepPausedOf(n.card.rollout, kruiseRolloutsForRollout(n.card.rollout, ks, krs), data.rolloutTests?.items ?? null))
 			: lane;
 	});
 	const lane = $derived(own ? builtLane : laneIn);

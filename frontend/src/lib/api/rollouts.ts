@@ -65,6 +65,8 @@ export type RolloutsListResponse = {
     // correlates each kuberik Rollout to its KruiseRollouts via the linked
     // Kustomization's inventory entries (group: rollouts.kruise.io).
     kruiseRollouts?: { items: KruiseRollout[] };
+    // RolloutTests across the queried namespaces (main.go's list handler): a canary step a test owns waits on the test, not a person (`stepPausedOf`).
+    rolloutTests?: { items: RolloutTest[] } | null;
     // RolloutDependency objects across the queried namespaces and clusters. Each
     // item carries the same source-cluster annotation as `rollouts`; a consumer,
     // its provider and the dependency always share one namespace on one cluster.

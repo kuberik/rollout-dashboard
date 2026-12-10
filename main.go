@@ -302,6 +302,7 @@ func setupRouter() *gin.Engine {
 				kustomizations      *kustomizev1.KustomizationList
 				environments        *envv1alpha1.EnvironmentList
 				kruiseRollouts      *kruiserolloutv1beta1.RolloutList
+				rolloutTests        *openkruisev1alpha1.RolloutTestList
 				rolloutDependencies *rolloutv1alpha1.RolloutDependencyList
 				releaseSources      *releasev1alpha1.ReleaseSourceList
 				releaseSlices       *releasev1alpha1.ReleaseSliceList
@@ -367,6 +368,22 @@ func setupRouter() *gin.Engine {
 				}
 				if err != nil {
 					log.Printf("Error fetching kruise rollouts: %v", err)
+				}
+				return nil
+			})
+			// RolloutTests (informer-cached): a canary step a RolloutTest owns is paused until its test passes, so the frontend
+			// reads that step as testing, not as a pause that waits for a person (`stepPausedOf`). Non-fatal like the
+			// other optional lists: nil on a failed read.
+			g.Go(func() error {
+				ns := namespace
+				if allNamespaces {
+					ns = ""
+				}
+				var err error
+				rolloutTests, err = k8sClient.GetRolloutTests(gctx, ns)
+				if err != nil {
+					log.Printf("Error fetching rollout tests: %v", err)
+					rolloutTests = nil
 				}
 				return nil
 			})
@@ -519,6 +536,11 @@ func setupRouter() *gin.Engine {
 						nsSet[kr.Namespace] = struct{}{}
 					}
 				}
+				if rolloutTests != nil {
+					for _, t := range rolloutTests.Items {
+						nsSet[t.Namespace] = struct{}{}
+					}
+				}
 				if rolloutDependencies != nil {
 					for _, d := range rolloutDependencies.Items {
 						nsSet[d.Namespace] = struct{}{}
@@ -556,6 +578,9 @@ func setupRouter() *gin.Engine {
 				if kruiseRollouts != nil {
 					kruiseRollouts.Items = kubernetes.FilterByNamespace(kruiseRollouts.Items, func(kr kruiserolloutv1beta1.Rollout) string { return kr.Namespace }, allowedNS)
 				}
+				if rolloutTests != nil {
+					rolloutTests.Items = kubernetes.FilterByNamespace(rolloutTests.Items, func(t openkruisev1alpha1.RolloutTest) string { return t.Namespace }, allowedNS)
+				}
 				if rolloutDependencies != nil {
 					rolloutDependencies.Items = kubernetes.FilterByNamespace(rolloutDependencies.Items, func(d rolloutv1alpha1.RolloutDependency) string { return d.Namespace }, allowedNS)
 				}
@@ -584,6 +609,7 @@ func setupRouter() *gin.Engine {
 					"kustomizations":      kustomizations,
 					"environments":        environments,
 					"kruiseRollouts":      kruiseRollouts,
+					"rolloutTests":        rolloutTests,
 					"rolloutDependencies": rolloutDependencies,
 					"releaseSources":      releaseSources,
 					"releaseSlices":       releaseSlices,
@@ -603,6 +629,7 @@ func setupRouter() *gin.Engine {
 				"environments":        marshalToRaw(environments),
 				"kustomizations":      marshalToRaw(kustomizations),
 				"kruiseRollouts":      marshalToRaw(kruiseRollouts),
+				"rolloutTests":        marshalToRaw(rolloutTests),
 				"rolloutDependencies": marshalToRaw(rolloutDependencies),
 				"releaseSources":      marshalToRaw(releaseSources),
 				"releaseSlices":       marshalToRaw(releaseSlices),
@@ -616,6 +643,7 @@ func setupRouter() *gin.Engine {
 				"kustomizations":      merged["kustomizations"],
 				"environments":        merged["environments"],
 				"kruiseRollouts":      merged["kruiseRollouts"],
+				"rolloutTests":        merged["rolloutTests"],
 				"rolloutDependencies": merged["rolloutDependencies"],
 				"releaseSources":      merged["releaseSources"],
 				"releaseSlices":       merged["releaseSlices"],

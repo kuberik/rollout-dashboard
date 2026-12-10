@@ -520,7 +520,7 @@ func doFetchSpokeClusterName(ctx context.Context, spokeURL, token string) (strin
 // catalogue) are stamped the same way: the dashboard keys a source's merged
 // catalogue by (cluster, namespace, source), so two clusters' same-named
 // sources must stay separate.
-var mergedKeys = []string{"rollouts", "environments", "kustomizations", "kruiseRollouts", "rolloutDependencies", "releaseSources", "releaseSlices"}
+var mergedKeys = []string{"rollouts", "environments", "kustomizations", "kruiseRollouts", "rolloutTests", "rolloutDependencies", "releaseSources", "releaseSlices"}
 
 // fanoutSpec describes one hub fan-in list: the path every spoke is asked
 // for, the SWR cache its payloads live in, and the response keys that are

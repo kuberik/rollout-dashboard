@@ -84,6 +84,8 @@
 			rolloutDependencies: d.rolloutDependencies ?? null,
 			kustomizations,
 			kruiseRollouts,
+			/* the fleet's RolloutTests: a canary step a test owns reads as testing, not Paused (`stepPausedOf`) */
+			rolloutTests: d.rolloutTests?.items ?? null,
 			changes: changesQuery.data?.changes ?? NO_CHANGES,
 			changesState,
 			schedulesState: schedulesQuery.isPending ? ('loading' as const) : ('ok' as const),

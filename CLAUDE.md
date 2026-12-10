@@ -78,7 +78,7 @@ npm run build         # Output to frontend/dist
 GET  /api/health                               # Health check
 GET  /api/rollouts                             # List all rollouts (every status.gates[] entry carries kind, displayName?
                                                #   and rule {kind,name,namespace?}) (+ kustomizations, environments, kruiseRollouts,
-                                               #   rolloutDependencies, releaseSources, releaseSlices; the last three
+                                               #   rolloutTests, rolloutDependencies, releaseSources, releaseSlices; the last three
                                                #   are {items}|null, null = CRD not installed; real read failures are
                                                #   named in partialReads; all fan-out merged + source-cluster stamped)
 GET  /api/rollouts/:namespace/:name            # Get rollout details
