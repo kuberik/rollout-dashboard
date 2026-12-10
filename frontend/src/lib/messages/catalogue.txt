@@ -1503,7 +1503,6 @@ lib/components/new/rollouts-alt/r6-model.ts	code	on the newest
 lib/components/new/rollouts-alt/R6Preview.svelte	text	Open rollout
 lib/components/new/rollouts-alt/R6Preview.svelte	text	Wave … of …
 lib/components/new/rollouts-alt/R6Row.svelte	aria-label	first deploy to
-lib/components/new/rollouts-alt/R6Row.svelte	code	Needs you
 lib/components/new/rollouts-alt/R6Sheet.svelte	aria-label	Close preview
 lib/components/new/rollouts-alt/R6Sheet.svelte	aria-label	Rollout preview
 lib/components/new/rollouts-alt/RolloutsR1.svelte	text	… changes
