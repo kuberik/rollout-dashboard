@@ -285,3 +285,20 @@ it('R5-DES-6 / R5-UX-6: one Held count: the chip, state:held and the Held group 
 		expect(r6Page(hs, now, viewQuery('held')).matched, hs).toBe(chip);
 	}
 });
+
+/* Luka 2026-12-10: a row under the "Needs you" divider showed only its orange mark, because its word equalled the divider's and it had no reason */
+it('an approvable row always prints a word the divider does not already say, or a reason', async () => {
+	const { dirItems } = await import('./dir-model');
+	const { rowWord, approvable } = await import('./r6-facts');
+	const { reasonOf } = await import('./r6-model');
+	let seen = 0;
+	for (const hs of ['incident', 'calm'] as const) {
+		for (const it of dirItems(hs, now).filter(approvable)) {
+			seen++;
+			const word = rowWord(it), reason = reasonOf(it);
+			expect(word !== 'Needs you' || !!reason, it.key).toBe(true);
+			if (!reason) expect(word, it.key).toBe('Needs your approval');
+		}
+	}
+	expect(seen).toBeGreaterThan(0);
+});
