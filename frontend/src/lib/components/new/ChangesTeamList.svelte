@@ -33,6 +33,9 @@
 	import { serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
 	import { allChanges, legacyScope, withMineDefault, hasExplicitQuery, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, type ScopeRow, type ScopeLanded } from './changes-scope';
 	import type { Svc } from './change/service-spread';
+	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
+	import ChangeRowSkeleton from '$lib/components/skeleton/ChangeRowSkeleton.svelte';
+	import { changesLoading } from '$lib/components/home/film/loading';
 
 	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** plain /changes: the ONE list opens on `author:me` (Mine is a query, not a section) when the viewer is connected to GitHub. An explicit query wins; `?all` (written when the viewer clears Mine) shows everyone. Never persisted. */ mineByDefault?: boolean } = $props();
 	/* the query the list reads: the address, plus author:me when the list opens mine-first, the viewer has an identity and nothing says otherwise */
@@ -74,13 +77,16 @@
 		written = cur;
 		f = parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor);
 	});
+	/* LOADING (2026-12-10): the changes feed lands seconds after the fleet list. Until it does, no count, no "No changes match" and no "Nothing has landed yet": the
+	   chips show a dash, the two cards keep their headers and draw rows of the same size. A failed or unconnected GitHub is not loading. */
+	const pending = $derived(changesLoading());
 	const all = $derived(allChanges(hs));
 	/* the bar's options and the quick filters' counts: every in-flight row and every landed one, unfiltered */
 	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.landed.map(entryOfLanded)]);
 	/* AD opts r2 #7: a preset counts what pressing it would leave (within the rest of the query) */
 	/* the chips (Luka 18:37: "with icons like we did on rollouts"): the shared QuickFilters, rollouts r6's chip */
 	const LEAD: Record<string, QuickLead> = { mine: { icon: 'user' }, failing: { dot: 'failed' }, waiting: { dot: 'approval' }, prod: { env: 'prod' }, today: { icon: 'check' } };
-	const quick = $derived<QuickItem[]>(PRESETS.map((q) => ({ id: q.id, label: q.id === 'prod' ? '' : q.label, name: q.label, count: counts[q.id], active: presetActive(f, q), lead: LEAD[q.id] })));
+	const quick = $derived<QuickItem[]>(PRESETS.map((q) => ({ id: q.id, label: q.id === 'prod' ? '' : q.label, name: q.label, count: counts[q.id], pending, active: presetActive(f, q), lead: LEAD[q.id] })));
 	const counts = $derived(Object.fromEntries(PRESETS.map((q) => [q.id, rows.filter(keepChangeAuthor(presetActive(f, q) ? f : togglePreset(f, q))).length])) as Record<string, number>);
 	const P = $derived(allChanges(hs, keepChangeAuthor(f), { pinMine: merged }));
 	const filtered = $derived(isFiltered(f));
@@ -152,7 +158,7 @@
 {/snippet}
 
 <div class="plb-all" data-plumb>
-	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={changesRollup(all)} />
+	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={pending ? [] : changesRollup(all)} />
 	<div class="plb-filter" data-repo-filter>
 		<QueryBar {rows} defs={changeDefsAuthor} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository', author: 'a person, or me' }} />
 		<QuickFilters items={quick} onpick={(id) => setFilter(togglePreset(f, PRESETS.find((q) => q.id === id)!))} class="plb-qf" />
@@ -160,14 +166,16 @@
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			<Card icon={RocketOutline} title="In flight" padded={false}>
-				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{filtered ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/snippet}
-				{#if filtered && !P.total}
+				{#snippet rollup()}{#if pending}<SkeletonBar width="w-16" height="h-3.5" />{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{filtered ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
+				{#if pending}
+					<ul class="change-rows plb-skel" aria-busy="true" aria-label="Loading changes in flight">{#each [0, 1, 2] as i (i)}<ChangeRowSkeleton title={i === 1 ? 'w-64' : 'w-80'} inset={44} />{/each}</ul>
+				{:else if filtered && !P.total}
 					<div class="flex items-center justify-between gap-3 px-4 py-3" data-filter-empty>
 						<p class="t-meta text-fg-subtle">No changes match this filter.</p>
 						<button type="button" class="btn btn-secondary" onclick={() => setFilter(EMPTY_QUERY)} data-filter-clear>Clear filters</button>
 					</div>
 				{/if}
-				{#if !(filtered && !P.total)}
+				{#if !pending && !(filtered && !P.total)}
 				<div class="plb-cq">
 					<ol class="plb-route change-rows">
 						{#each P.stops as s (s.col)}
@@ -196,8 +204,10 @@
 		</div>
 		<section class="plb-side" id="landed" data-group="Landed">
 			<Card icon={CheckOutline} title="Landed" padded={false}>
-				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-count>{filtered ? `${P.landed.length} of ${all.landed.length}` : `${P.landed.length} ${P.landed.length === 1 ? 'change' : 'changes'}`}</span>{/snippet}
-				{#if P.landed.length}
+				{#snippet rollup()}{#if pending}<SkeletonBar width="w-16" height="h-3.5" />{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-count>{filtered ? `${P.landed.length} of ${all.landed.length}` : `${P.landed.length} ${P.landed.length === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
+				{#if pending}
+					<ul class="plb-landed change-rows" aria-busy="true" aria-label="Loading landed changes">{#each [0, 1, 2, 3, 4] as i (i)}<ChangeRowSkeleton title={i % 2 ? 'w-56' : 'w-72'} meta="w-40" />{/each}</ul>
+				{:else if P.landed.length}
 					<ul class="plb-landed change-rows">
 						{#each landedView.shown as l (l.key)}{@render lrow(l)}{/each}
 					</ul>
