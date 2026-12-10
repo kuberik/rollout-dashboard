@@ -35,7 +35,7 @@
 	import StillTryingNotice from '$lib/components/StillTryingNotice.svelte';
 
 	/** `bare`: a page that owns its own loading and failure states (the rollout detail and its Gates tab) mounts the gate only to install the live source for the model helpers (`approvalAskAt`): no skeleton, no error card, children always render and are told whether the source is `ready`. */
-	let { subject = 'the fleet', bare = false, children }: { subject?: string; bare?: boolean; children: Snippet<[boolean]> } = $props();
+	let { subject = 'the fleet', bare = false, loading, children }: { subject?: string; bare?: boolean; /** the page's own loading frame (same geometry as its loaded state); without it the generic two-card skeleton */ loading?: Snippet; children: Snippet<[boolean]> } = $props();
 	/* stream-aware like every fleet list: the change stream invalidates ['rollouts','all'], so a healthy stream backs the poll off */
 	const query = createQuery(() =>
 		rolloutsListQueryOptions({ options: { staleTime: staleTimeWhenHealthy(10000, 30000), refetchInterval: pollWhenHealthy(10000, 60000) } })
@@ -137,6 +137,8 @@
 	{/if}
 	{#if ready}
 		{@render children(true)}
+	{:else if loading}
+		<div data-fleet-loading aria-busy="true">{@render loading()}</div>
 	{:else}
 		<div class="w-full px-4 py-6 sm:px-6" data-fleet-loading aria-busy="true">
 			<div class="flex flex-col gap-8">

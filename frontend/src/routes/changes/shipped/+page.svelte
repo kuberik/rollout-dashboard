@@ -10,5 +10,6 @@
 
 <svelte:head><title>{pageTitle('Change history')}</title></svelte:head>
 <FleetGate>
+	{#snippet loading()}<div class="w-full px-4 py-6 sm:px-6" data-page="shipped"><h1 class="sr-only">Change history</h1><Shipped {state} waiting /></div>{/snippet}
 	<div class="w-full px-4 py-6 sm:px-6" data-page="shipped"><h1 class="sr-only">Change history</h1><Shipped {state} /></div>
 </FleetGate>

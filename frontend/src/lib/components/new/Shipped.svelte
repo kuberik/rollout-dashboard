@@ -21,21 +21,29 @@
 	import QuickFilters from '$lib/components/filter/QuickFilters.svelte';
 	import { parseQuery, queryParams, matches, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 	import ShippedRow from './ShippedRow.svelte';
-	import { NOW, type HomeState } from './data';
+	import { NOW, githubAbsence, type HomeState } from './data';
+	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
+	import ChangeRowSkeleton from '$lib/components/skeleton/ChangeRowSkeleton.svelte';
+	import { changesLoading } from '$lib/components/home/film/loading';
 	import { recordedFromFleet } from './shipped-fleet';
 	import {
 		select, summary, busiest, buckets, plotFrac, dayGroups, pageOf, span, dateWord, clock, parseCut, cutValue, readCut, afterCut,
 		RANGES, RANGE_LABEL, readDayCut, rangeOff, barCut, straddlesStart, chainOf, DAY_CAP, FOLD_MIN, INCIDENT_HOURS, HOUR, DAY, windowStart, weekGroups, quiet, rangeForCut, rangeRank, unrecordedCut, binWord, type ShipEnv, type Range, type ShipRow, type Query, type DayGroup
 	} from './shipped-ledger';
 
-	let { state: hs, app = null }: { state: HomeState; app?: string | null } = $props();
+	let { state: hs, app = null, waiting = false }: { state: HomeState; app?: string | null; /** the fleet list has not answered yet (FleetGate's loading slot): draw the page's skeleton, read nothing from the source */ waiting?: boolean } = $props();
 	const now = NOW.getTime();
 	/* phone: the chart folds behind its stats line until asked for */
 	let chartOpen = $state(false);
 
 	/* the store: derived from the fleet's own records and deploy histories (shipped-fleet.ts), the same ones In flight, Landed and the app's
 	   Overview read, so no page tells a second story */
-	const fleetRec = $derived(recordedFromFleet(hs, now));
+	const fleetRec = $derived(waiting ? { rows: [], since: now, now, partial: false, chains: {} } : recordedFromFleet(hs, now));
+	/* LOADING (2026-12-10): the ledger is built from the GitHub changes feed, which lands seconds after the fleet list. Until it answers, the figures, bars,
+	   Most changes and rows are skeletons of the same geometry (never "Nothing shipped yet", never a 0); the chrome (header, range, search, chips) is real
+	   from frame one. A failed or unconnected GitHub is not loading: the absence sentence below wins. */
+	const pending = $derived(waiting || changesLoading());
+	const ab = $derived(pending ? null : githubAbsence());
 	/* an app's History starts where THAT app's own history does; the team ledger starts at the earliest app and says once that some keep less */
 	const rec = $derived(app && fleetRec.appSince?.[app] !== undefined ? { ...fleetRec, since: fleetRec.appSince[app], partial: false } : fleetRec);
 	const LESS = 'Some apps keep less history';
@@ -105,6 +113,7 @@
 	});
 	/* a range that would only reach further back than the recording draws the same days again: it is off, its title says why */
 	const rangeOpts = $derived(RANGES.map((r) => {
+		if (pending) return { value: r, label: RANGE_LABEL[r], disabled: false, title: undefined };
 		const off = rangeOff(r, rec) && r !== range;
 		const short = needed !== null && rangeRank(r) < rangeRank(needed);
 		return { value: r, label: RANGE_LABEL[r], disabled: off || short, title: off ? `History starts ${dateWord(rec.since)}` : short ? 'Too short for the cut' : undefined };
@@ -189,9 +198,9 @@
 			<button type="button" class="btn btn-ghost btn-xs t-ui-sm sh-charttog" aria-expanded={chartOpen} aria-controls="sh-chartbody" onclick={() => (chartOpen = !chartOpen)}><ChartOutline class="h-3.5 w-3.5" aria-hidden="true" />{chartOpen ? 'Hide chart' : 'Chart'}</button>
 		{/snippet}
 		<div class="sh-segrow"><SegmentedControl options={rangeOpts} value={range} onChange={setRange} label="Time range" fill /></div>
-		<div class="sh-sum t-meta" data-empty={unrecorded || statEmpty || undefined}>
+		<div class="sh-sum t-meta" data-empty={(!pending && (unrecorded || statEmpty)) || undefined} data-pending={pending || undefined} aria-busy={pending || undefined}>
 			<!-- with a cut the figures count the shaded hours only, so the line names that window in words (R4-UX-05), not by a glyph alone -->
-			{#if !unrecorded && !statEmpty}
+			{#if pending}<SkeletonBar width="w-64" height="h-4" /><SkeletonBar width="w-40" height="h-4" class="sm:hidden" />{:else if !unrecorded && !statEmpty}
 <span class="sh-stat"><b class="t-ui text-fg tabular-nums">{stat.reachedProd}</b> <span class="text-fg-muted">{stat.reachedProd === 1 ? 'change reached' : 'changes reached'} {end}</span></span>
 <span class="sh-sep">·</span>
 <span class="sh-stat">{#if stat.rolledBack > 0}<span class="sh-swatch" aria-hidden="true"></span>{/if}<b class="t-ui text-fg tabular-nums">{stat.rolledBack}</b> <span class="text-fg-muted">rolled back</span></span>
@@ -202,7 +211,8 @@
 			<div class="sh-chart">
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 				<div class="sh-plot" onclick={cutAtPlot} title="Click a bar to list its prod deploys" role="img" aria-label="Changes that reached {end}, per {B.unit}">
-					{#if B.startsAtRecording}<span class="sh-rec" style="left:{frac(rec.since) * 100}%"></span>{/if}
+					{#if pending}<SkeletonBar class="absolute inset-0" width="w-full" height="h-full" />{/if}
+					{#if B.startsAtRecording && !pending}<span class="sh-rec" style="left:{frac(rec.since) * 100}%"></span>{/if}
 					{#if cutIn}
 <div class="sh-win" style="left:{frac(cut! - incidentHours * HOUR) * 100}%; width:{(frac(cut!) - frac(cut! - incidentHours * HOUR)) * 100}%"></div>
 {/if}
@@ -215,9 +225,13 @@
 					</div>
 					{#if cutIn}<span class="sh-cut" style="left:{frac(cut!) * 100}%"></span><span class="sh-cutmark t-meta" style="left:{frac(cut!) * 100}%; transform:translateX({tagShift})">{clock(cut!)}</span>{/if}
 				</div>
-				<div class="sh-xl t-meta" data-placed={B.unit !== 'hour' || undefined}>{#each ticks as t, i (i)}<span style={t.at !== null ? `left:clamp(20px, ${t.at * 100}%, calc(100% - 20px))` : undefined} data-edge={t.at === null ? 'start' : undefined} title={t.at === null && rec.partial ? LESS : undefined}>{t.text}</span>{/each}</div>
+				<div class="sh-xl t-meta" data-placed={B.unit !== 'hour' || undefined}>{#each pending ? [] : ticks as t, i (i)}<span style={t.at !== null ? `left:clamp(20px, ${t.at * 100}%, calc(100% - 20px))` : undefined} data-edge={t.at === null ? 'start' : undefined} title={t.at === null && rec.partial ? LESS : undefined}>{t.text}</span>{/each}</div>
 			</div>
-			{#if top.length && !app}
+			{#if pending && !app}
+				<div class="sh-foot" aria-hidden="true">
+					<SkeletonBar width="w-20" height="h-3.5" />{#each [28, 32, 24] as w (w)}<SkeletonBar width="w-{w}" height="h-6" />{/each}
+				</div>
+			{:else if top.length && !app}
 				<div class="sh-foot">
 					<span class="t-meta text-fg-subtle">Most changes</span>
 					{#each top as t (t.repo)}
@@ -252,7 +266,14 @@
 		</div>
 	</div>
 
-	{#if cut !== null}
+	{#if pending}
+		<section class="sh-card" data-section="loading" aria-busy="true" aria-label="Loading shipped changes">
+			<ul class="change-rows sh-rows">
+				<li class="sh-day"><SkeletonBar width="w-28" height="h-3.5" /><SkeletonBar width="w-24" height="h-3.5" /></li>
+				{#each [0, 1, 2, 3, 4, 5] as i (i)}<ChangeRowSkeleton title={i % 2 ? 'w-64' : 'w-80'} tall />{/each}
+			</ul>
+		</section>
+	{:else if cut !== null}
 		<!-- the incident cut: every prod deploy before the cut, newest first, PR or not (rollbacks and manual deploys are rows too) -->
 		<section data-section="incident" class="sh-card" aria-label="Prod deploys before the cut">
 			<ul class="change-rows sh-rows" style="--sr-track-w:{trackW}px">
@@ -280,8 +301,13 @@
 	{:else}
 		<div class="empty" data-list-empty>
 			<ClockOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
-			<p class="t-ui text-fg">{filtered ? 'No changes match' : 'Nothing shipped yet'}</p>
-			<p class="t-meta text-fg-subtle">{filtered ? 'Clear a filter to see more.' : 'Changes appear here as they deploy.'}</p>
+			{#if ab && !filtered}
+				<p class="t-ui text-fg">{ab.title}</p>
+				<p class="t-meta text-fg-subtle">{ab.sentence}</p>
+			{:else}
+				<p class="t-ui text-fg">{filtered ? 'No changes match' : 'Nothing shipped yet'}</p>
+				<p class="t-meta text-fg-subtle">{filtered ? 'Clear a filter to see more.' : 'Changes appear here as they deploy.'}</p>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -353,10 +379,12 @@
 	/* a day strip (ActivityDayHeader's proportions) inside the one list */
 	.sh-day { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 0 16px; background: var(--k-ground); border-top: 1px solid var(--k-line-subtle); border-bottom: 1px solid var(--k-line-subtle); }
 	.sh-day:first-child { border-top: 0; }
-	.sh-day + :global(.crow) { border-top: 0; }
+	.sh-day + :global(.crow), .sh-day + :global(.csk) { border-top: 0; }
 	/* one app's own History (R3-DES-13): no lead glyph; the empty 0px track's gap is taken back so the title sits on the strip's 16px edge */
 	[data-scope='app'] .sh-rows { grid-template-columns: 8px 0px minmax(0, 1fr) max-content max-content minmax(0, max-content) minmax(40px, max-content) 8px; }
 	[data-scope='app'] .sh-rows :global(.crow .crow-id) { margin-left: -8px; padding-left: 0; }
+	.sh-sum[data-pending] { min-height: 45px; }
+	@media (max-width: 639.98px) { .sh-sum[data-pending] { padding-bottom: 20px; } }
 	.sh-day > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
 	.sh-day > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 	.sh-fold, .sh-empty { grid-column: 1 / -1; padding: 12px 16px; border-top: 1px solid var(--k-line-subtle); list-style: none; }
@@ -364,15 +392,7 @@
 	.sh-start { display: inline-flex; align-items: center; gap: 6px; }
 	.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; border: 1px solid var(--k-line); border-radius: 8px; }
 	.empty p { margin: 0; }
-	/* a wide screen (R6-DES-2, R7-DES-4, R7-DES-5): from 1920 the chart card and the list are two fluid sections side by side, like In flight's main and Landed
-	   (2fr / 3fr at every width, never 1:1; no fixed rail). Below 1920 the list is the card's full width with nothing capped, so no strip is left dead. The ONE
-	   list stays one column; the card follows the reader down as the list scrolls. */
-	@media (min-width: 1920px) {
-		.sh-page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 24px; row-gap: 16px; align-items: start; grid-auto-rows: auto; }
-		.sh-page > :global(.sh-chartcard) { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 16px; }
-		.sh-page > .sh-qrow { grid-column: 2; grid-row: 1; margin-bottom: 0; }
-		.sh-page > .sh-card, .sh-page > .empty { grid-column: 2; grid-row: 2; }
-	}
+	/* ONE column at every width (2026-12-10, owner: "split into two columns on bigger screens is extremely weird"): the chart card on top, the list under it, full width. */
 	@media (max-width: 639.98px) {
 		.sh-segrow { display: block; padding: 12px 16px 0; }
 		:global(.sh-chartcard .seg.sh-seg-wide) { display: none; }

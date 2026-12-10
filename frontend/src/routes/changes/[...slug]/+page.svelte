@@ -28,6 +28,8 @@
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
 	import { CodeBranchOutline } from 'flowbite-svelte-icons';
 	import ConnectGithubAction from '$lib/components/ConnectGithubAction.svelte';
+	import CardSkeleton from '$lib/components/skeleton/CardSkeleton.svelte';
+	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 
 	const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 	const scenario = $derived(scenarioOf(page.url));
@@ -56,6 +58,15 @@
 <FleetGate subject="this change">
 	{#if change}
 		<ChangeDetail {change} {scenario} {checks} lean={page.url.searchParams.get('opt') === 'lean'} why={page.url.searchParams.get('opt') === 'why'} better={!['before', 'lean', 'why'].includes(page.url.searchParams.get('opt') ?? '')} side={(['a', 'b', 'c'] as const).find((v) => v === page.url.searchParams.get('side')) ?? null} prInfo={pr?.data ?? null} />
+	{:else if !isRepo && ab?.kind === 'loading'}
+		<!-- the change is looked up in the GitHub changes feed, which lands after the fleet list: until it answers this is NOT "does not exist". The address already names the change, so its title is real; the rest is bars of the loaded page's shapes. -->
+		<div class="w-full px-4 py-6 sm:px-6" data-page="change-loading" aria-busy="true">
+			<div class="flex min-w-0 flex-col gap-3">
+				<h1 class="t-title min-w-0 [overflow-wrap:anywhere]">{named?.title ?? segments[segments.length - 1] ?? 'Change'}</h1>
+				<SkeletonBar width="w-72" height="h-4" />
+			</div>
+			<div class="mt-4 flex flex-col gap-4"><CardSkeleton titleWidth="w-20" rollupWidth="w-24" rows={4} rowHeight={40} /></div>
+		</div>
 	{:else if !isRepo}
 		{#if ab && ab.kind !== 'loading'}
 			<!-- QA #9 / round 2 C4: the SAME centred empty state /changes draws when GitHub is absent, under the same section header. -->
