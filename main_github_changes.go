@@ -65,6 +65,12 @@ const (
 	// have anyway.
 	changesResponseCacheTTL = 30 * time.Second
 
+	// changesResponseStaleMax: how long past its TTL an answer may still be
+	// served while ONE background refresh replaces it (stale-while-revalidate,
+	// see handleGitHubChanges). Past this, nobody has asked for a while and the
+	// next request computes in the foreground again.
+	changesResponseStaleMax = 15 * time.Minute
+
 	// Bounds the cache. One entry per (user, days, visible repo set); a handful
 	// of operators with a couple of ranges each is a few dozen. The sweep at
 	// this size drops expired entries first and only then gives up — see
@@ -164,7 +170,6 @@ func handleGitHubChanges(c *gin.Context) {
 	if days > changesMaxDays {
 		days = changesMaxDays
 	}
-	sinceTime := time.Now().AddDate(0, 0, -days)
 	mineOnly := c.Query("mine") == "1"
 
 	// ⭐ A COMPUTED ANSWER IS REUSED FOR changesResponseCacheTTL.
@@ -177,7 +182,14 @@ func handleGitHubChanges(c *gin.Context) {
 	// stored raw, for the reason `tokenCacheKey` documents: nothing replayable
 	// as a credential is ever a map key.
 	cacheKey := changesCacheKey(token, days, mineOnly, repos)
-	if cached, ok := cachedChangesGet(cacheKey); ok {
+	if cached, fresh, ok := cachedChangesLookup(cacheKey); ok {
+		// ⭐ STALE-WHILE-REVALIDATE (2026-12-10, reported: "Shipped takes a long time to load, with no sign it is loading").
+		// A past-TTL answer is still served at once, and ONE background refresh replaces it, so only the very first load
+		// (or one after changesResponseStaleMax of nobody asking) waits on the GitHub fan-out. Merged PRs move on the order
+		// of minutes and the page polls, so the answer a reader sees is at most one request behind.
+		if !fresh {
+			refreshChangesInBackground(cacheKey, ghClient, login, repos, days, mineOnly)
+		}
 		// The cache holds the answer, not the spokes' state at the time: what
 		// could not be read right now is attached per request.
 		cached.ClusterErrors = clusterErrors
@@ -185,6 +197,68 @@ func handleGitHubChanges(c *gin.Context) {
 		return
 	}
 
+	resp, unauthorized := computeChanges(ctx, ghClient, login, repos, days, mineOnly)
+	if unauthorized {
+		// Same revoked-token handling as every other GitHub endpoint.
+		c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
+		return
+	}
+	// Only a fully-assembled answer is stored. Every early return above is an
+	// error or an auth bounce and none of them reach here, so a failure is
+	// never cached — the next request retries it.
+	cachedChangesPut(cacheKey, resp)
+	resp.ClusterErrors = clusterErrors
+	writeJSONWithETag(c, http.StatusOK, resp)
+}
+
+// changesRefreshing holds the keys whose background refresh is running, so a
+// burst of requests on one stale entry starts ONE fan-out, not one each.
+var (
+	changesRefreshMu  sync.Mutex
+	changesRefreshing = map[string]bool{}
+)
+
+// changesRefreshTimeout bounds a background refresh: it has no request to be
+// cancelled by.
+const changesRefreshTimeout = 2 * time.Minute
+
+// refreshChangesInBackground recomputes a stale entry off the request path.
+// A revoked token drops the entry, so the next request computes in the
+// foreground and answers 401 like before; any other outcome replaces it.
+func refreshChangesInBackground(key string, ghClient *github.Client, login string, repos []string, days int, mineOnly bool) {
+	changesRefreshMu.Lock()
+	if changesRefreshing[key] {
+		changesRefreshMu.Unlock()
+		return
+	}
+	changesRefreshing[key] = true
+	changesRefreshMu.Unlock()
+	go func() {
+		defer func() {
+			changesRefreshMu.Lock()
+			delete(changesRefreshing, key)
+			changesRefreshMu.Unlock()
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), changesRefreshTimeout)
+		defer cancel()
+		resp, unauthorized := computeChanges(ctx, ghClient, login, repos, days, mineOnly)
+		if unauthorized {
+			cachedChangesDelete(key)
+			return
+		}
+		if ctx.Err() != nil {
+			return // timed out part-way: keep serving the last whole answer
+		}
+		cachedChangesPut(key, resp)
+	}()
+}
+
+// computeChanges is the GitHub fan-out behind one answer: every visible repo's
+// changes since `days` ago, newest first, capped at changesMaxResults.
+// unauthorized is true when GitHub rejected the token (for every repo).
+func computeChanges(ctx context.Context, ghClient *github.Client, login string, repos []string, days int, mineOnly bool) (ghChangesResponse, bool) {
+	sinceTime := time.Now().AddDate(0, 0, -days)
 	// ⭐ THE REPOS ARE FETCHED CONCURRENTLY, AND THAT IS THE WHOLE LATENCY
 	// STORY. (2026-09-18, reported: "loading github changes often takes 10
 	// seconds".) This loop used to be serial, so the response cost the SUM of
@@ -241,11 +315,8 @@ func handleGitHubChanges(c *gin.Context) {
 	var allChanges []*ghChange
 	for _, r := range results {
 		if r.unauthorized {
-			// Same revoked-token handling as every other GitHub endpoint,
-			// just decided once the fan-out has finished.
-			c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
-			return
+			// The token itself is bad: decided once the fan-out has finished.
+			return ghChangesResponse{}, true
 		}
 	}
 	for _, r := range results {
@@ -276,18 +347,14 @@ func handleGitHubChanges(c *gin.Context) {
 		Since:   sinceTime.Format("2006-01-02"),
 		Changes: allChanges,
 	}
-	// Only a fully-assembled answer is stored. Every early return above is an
-	// error or an auth bounce and none of them reach here, so a failure is
-	// never cached — the next request retries it.
-	cachedChangesPut(cacheKey, resp)
-	resp.ClusterErrors = clusterErrors
-	writeJSONWithETag(c, http.StatusOK, resp)
+	return resp, false
 }
 
 // ── the computed-response cache ──────────────────────────────────────────────
 
 type changesCacheEntry struct {
-	resp      ghChangesResponse
+	resp ghChangesResponse
+	// expiresAt ends the entry's fresh life; until expiresAt+changesResponseStaleMax it is served stale.
 	expiresAt time.Time
 }
 
@@ -315,15 +382,45 @@ func cachedChangesGet(key string) (ghChangesResponse, bool) {
 	return e.resp, true
 }
 
+// cachedChangesLookup answers from the cache, fresh or stale: ok is false only
+// when there is no entry, or it is past its stale life.
+func cachedChangesLookup(key string) (resp ghChangesResponse, fresh bool, ok bool) {
+	changesCacheMu.Lock()
+	defer changesCacheMu.Unlock()
+	e, found := changesCache[key]
+	if !found {
+		return ghChangesResponse{}, false, false
+	}
+	now := time.Now()
+	if !now.Before(e.expiresAt.Add(changesResponseStaleMax)) {
+		return ghChangesResponse{}, false, false
+	}
+	return e.resp, now.Before(e.expiresAt), true
+}
+
+func cachedChangesDelete(key string) {
+	changesCacheMu.Lock()
+	defer changesCacheMu.Unlock()
+	delete(changesCache, key)
+}
+
 func cachedChangesPut(key string, resp ghChangesResponse) {
 	changesCacheMu.Lock()
 	defer changesCacheMu.Unlock()
 	if len(changesCache) >= changesResponseCacheMax {
-		// Drop what has already expired before resorting to anything cruder.
+		// Drop what is past its stale life, then what is only served stale,
+		// before resorting to anything cruder.
 		now := time.Now()
 		for k, e := range changesCache {
-			if !now.Before(e.expiresAt) {
+			if !now.Before(e.expiresAt.Add(changesResponseStaleMax)) {
 				delete(changesCache, k)
+			}
+		}
+		if len(changesCache) >= changesResponseCacheMax {
+			for k, e := range changesCache {
+				if !now.Before(e.expiresAt) {
+					delete(changesCache, k)
+				}
 			}
 		}
 		// Still full — every entry is live. Refuse to grow rather than evict a

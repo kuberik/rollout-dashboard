@@ -102,3 +102,35 @@ func TestChangesCache_BoundedWithoutEvictingLiveEntries(t *testing.T) {
 		t.Fatalf("cache grew past its bound: %d", n)
 	}
 }
+
+// Stale-while-revalidate: past its TTL an answer is still served (not fresh),
+// so the caller can answer at once and refresh in the background; past its
+// stale life it is gone and the next request computes in the foreground.
+func TestChangesCache_ServesStaleUntilStaleMax(t *testing.T) {
+	t.Cleanup(func() {
+		changesCacheMu.Lock()
+		changesCache = map[string]changesCacheEntry{}
+		changesCacheMu.Unlock()
+	})
+	changesCacheMu.Lock()
+	changesCache = map[string]changesCacheEntry{
+		"fresh": {resp: ghChangesResponse{User: "a"}, expiresAt: time.Now().Add(time.Second)},
+		"stale": {resp: ghChangesResponse{User: "b"}, expiresAt: time.Now().Add(-time.Minute)},
+		"gone":  {resp: ghChangesResponse{User: "c"}, expiresAt: time.Now().Add(-changesResponseStaleMax - time.Second)},
+	}
+	changesCacheMu.Unlock()
+
+	if r, fresh, ok := cachedChangesLookup("fresh"); !ok || !fresh || r.User != "a" {
+		t.Errorf("fresh entry: ok=%v fresh=%v user=%q", ok, fresh, r.User)
+	}
+	if r, fresh, ok := cachedChangesLookup("stale"); !ok || fresh || r.User != "b" {
+		t.Errorf("stale entry: ok=%v fresh=%v user=%q, want served and not fresh", ok, fresh, r.User)
+	}
+	if _, _, ok := cachedChangesLookup("gone"); ok {
+		t.Error("an entry past its stale life was served")
+	}
+	cachedChangesDelete("stale")
+	if _, _, ok := cachedChangesLookup("stale"); ok {
+		t.Error("a deleted entry was served")
+	}
+}

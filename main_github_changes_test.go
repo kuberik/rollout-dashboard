@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -788,5 +790,94 @@ func TestMatchSquashPR_SuffixPreferredOverTitlePrefix(t *testing.T) {
 	got := matchSquashPR("Fix bug now (#3)", []*github.PullRequest{prA, prB})
 	if got != 1 {
 		t.Fatalf("matchSquashPR = %d, want 1 (prB, matched by its (#3) suffix over prA's coincidental title prefix)", got)
+	}
+}
+
+// A past-TTL answer is served at once (no wait on GitHub) and ONE background
+// refresh replaces it, so the next request sees the new answer.
+func TestGitHubChanges_StaleServedThenRefreshedInBackground(t *testing.T) {
+	r := setupGitHubChangesTest(t, []client.Object{
+		rolloutWithSource("team-a", "app-1", "https://github.com/octo/repo"),
+	})
+	var mu sync.Mutex
+	title, pullsCalls := "Old", 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch req.URL.Path {
+		case "/user":
+			fmt.Fprint(w, `{"login":"alice"}`)
+		case "/repos/octo/repo":
+			fmt.Fprint(w, `{"default_branch":"main"}`)
+		case "/repos/octo/repo/pulls":
+			mu.Lock()
+			pullsCalls++
+			tt := title
+			mu.Unlock()
+			fmt.Fprintf(w, `[{"number":1,"title":%q,"html_url":"https://github.com/octo/repo/pull/1","state":"closed","updated_at":"2026-09-08T00:00:00Z","merged_at":"2026-09-08T00:00:00Z","merge_commit_sha":"s1","base":{"ref":"main"},"head":{"sha":"h1"},"user":{"login":"alice"}}]`, tt)
+		case "/repos/octo/repo/commits":
+			fmt.Fprint(w, `[]`)
+		default:
+			t.Fatalf("unexpected path %s", req.URL.Path)
+		}
+	}))
+	defer ts.Close()
+	defer githubapp.SetBaseURLForTest(ts.URL + "/")()
+
+	const tok = "ghu_swr_token"
+	titleOf := func() string {
+		w := doGitHubPullsRequest(r, "/api/github/changes?days=3650", tok)
+		if w.Code != http.StatusOK {
+			t.Fatalf("status = %d (body: %s)", w.Code, w.Body.String())
+		}
+		var body struct{ Changes []map[string]interface{} }
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || len(body.Changes) != 1 {
+			t.Fatalf("body: %s (%v)", w.Body.String(), err)
+		}
+		return body.Changes[0]["title"].(string)
+	}
+	if got := titleOf(); got != "Old" {
+		t.Fatalf("first answer title = %q, want Old", got)
+	}
+
+	// Age every entry of this token past its TTL, and change what GitHub says.
+	changesCacheMu.Lock()
+	var key string
+	for k := range changesCache {
+		if strings.HasPrefix(k, tokenCacheKey(tok)+"|365|false|") {
+			key = k
+		}
+	}
+	e, ok := changesCache[key]
+	if !ok {
+		changesCacheMu.Unlock()
+		t.Fatal("first answer was not cached")
+	}
+	e.expiresAt = time.Now().Add(-time.Second)
+	changesCache[key] = e
+	changesCacheMu.Unlock()
+	mu.Lock()
+	title = "New"
+	mu.Unlock()
+
+	if got := titleOf(); got != "Old" {
+		t.Fatalf("stale request title = %q, want the stale Old served at once", got)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if resp, fresh, ok := cachedChangesLookup(key); ok && fresh && len(resp.Changes) == 1 && resp.Changes[0].Title == "New" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the background refresh never replaced the stale answer")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := titleOf(); got != "New" {
+		t.Fatalf("after refresh title = %q, want New", got)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if pullsCalls != 2 {
+		t.Fatalf("pulls fetched %d times, want 2 (first answer + one background refresh)", pullsCalls)
 	}
 }
