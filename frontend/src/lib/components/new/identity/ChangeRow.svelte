@@ -34,10 +34,12 @@
 		mark,
 		word = null,
 		wordClass = '',
+		wordTitle = null,
 		age = null,
 		ageTitle = null,
 		appMore,
 		tail,
+		glyph = true,
 		attrs = {},
 		class: className = ''
 	}: {
@@ -61,22 +63,26 @@
 		word?: string | null;
 		/** the word's ink when a list ranks it (failing now = fg, recovered = muted); neutral either way (FILM-BAR §5a) */
 		wordClass?: string;
+		/** what the word counts, on hover ("Not yet in ap-south-1"); the word is raised above the row's tap overlay so the hover reaches it */
+		wordTitle?: string | null;
 		age?: string | null;
 		ageTitle?: string | null;
 		/** "+N" after the app (a change that ships several services; identity.ts serviceOf) */
 		appMore?: Snippet;
 		tail?: Snippet;
+		/** false in a list scoped to ONE app (its own History tab): the lead glyph would repeat the page's own app on every row (R3-DES-13) */
+		glyph?: boolean;
 		attrs?: Record<string, string | number | boolean | undefined>;
 		class?: string;
 	} = $props();
 </script>
 
 <li class="crow tap-zone {className}" data-change-row {...attrs}>
-	<span class="crow-glyph"><AppGlyph name={app} size={20} /></span>
+	{#if glyph}<span class="crow-glyph"><AppGlyph name={app} size={20} /></span>{/if}
 	<ChangeIdentity {title} {href} tapLink app={appInMeta ? app : null} {appMore} {ref} {author} {viewerAsYou} {tail} class="crow-id" />
 	<span class="crow-tag">{#if tier || tierLabel}<Chip role="env" theme={tier ? envTheme(tier) : undefined} label={tierLabel ?? tier ?? ''} wide />{/if}</span>
 	<span class="crow-mark">{#if mark}{@render mark()}{/if}</span>
-	<span class="crow-word {wordClass || 'text-fg-muted'}">{#if word}{word}{/if}</span>
+	<span class="crow-word {wordClass || 'text-fg-muted'}" class:crow-word-tip={!!wordTitle} title={wordTitle ?? undefined}>{#if word}{word}{/if}</span>
 	<span class="crow-age" title={ageTitle ?? undefined}>{age ?? ''}</span>
 </li>
 
@@ -90,6 +96,7 @@
 	.crow-tag { grid-column: 4; display: inline-flex; justify-self: start; position: relative; z-index: 1; }
 	.crow-mark { grid-column: 5; display: inline-flex; position: relative; z-index: 1; }
 	.crow-word { grid-column: 6; font-size: 12px; font-weight: 500; white-space: nowrap; }
+	.crow-word-tip { position: relative; z-index: 1; cursor: help; text-decoration: underline dotted var(--k-line-strong); text-underline-offset: 3px; }
 	.crow-age { grid-column: 7; justify-self: end; padding-left: 4px; font-size: 12px; color: var(--k-fg-subtle); white-space: nowrap; font-variant-numeric: tabular-nums; }
 	/* phone: a title may take two lines rather than lose its end */
 	@media (max-width: 639.98px) {

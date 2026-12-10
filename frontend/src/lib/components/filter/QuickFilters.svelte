@@ -3,7 +3,7 @@
 <script lang="ts" module>
 	/** what leads a chip: an icon, a state dot (the WaveMark the strips draw), or an env tag (the Chip env role) */
 	export type QuickLead = { icon: 'user' | 'approval' | 'check' } | { dot: 'failed' | 'held' | 'approval' | 'deploying' | 'checking' } | { env: string };
-	export type QuickItem = { id: string; label: string; count: number; active: boolean; /** the count is not known yet (drawn as a quiet dash, never a wrong number) */ pending?: boolean; lead?: QuickLead; /** the accessible name when the label is empty (an env-tag chip) */ name?: string };
+	export type QuickItem = { id: string; label: string; /** null: a chip with no count (a page that says the count once elsewhere) */ count: number | null; active: boolean; /** the count is not known yet (drawn as a quiet dash, never a wrong number) */ pending?: boolean; lead?: QuickLead; /** the accessible name when the label is empty (an env-tag chip) */ name?: string };
 </script>
 
 <script lang="ts">
@@ -25,12 +25,12 @@
 
 <div class="qfs {className}" {role} aria-label={label} data-quick-filters>
 	{#each items as v (v.id)}
-		<button type="button" class="qft" role={role === 'tablist' ? 'tab' : undefined} aria-selected={role === 'tablist' ? v.active : undefined} aria-pressed={role === 'group' ? v.active : undefined} data-quick={v.id} data-view={v.id} aria-label="{v.name ?? v.label} {v.pending ? 'loading' : v.count}" aria-busy={v.pending || undefined} onclick={() => onpick(v.id)}>
+		<button type="button" class="qft" role={role === 'tablist' ? 'tab' : undefined} aria-selected={role === 'tablist' ? v.active : undefined} aria-pressed={role === 'group' ? v.active : undefined} data-quick={v.id} data-view={v.id} aria-label="{v.name ?? v.label}{v.count === null ? '' : ` ${v.pending ? 'loading' : v.count}`}" aria-busy={v.pending || undefined} onclick={() => onpick(v.id)}>
 			{#if v.lead && 'icon' in v.lead}
 				{#if v.lead.icon === 'user'}<UserOutline class="qfi" size="sm" aria-hidden="true" />{:else if v.lead.icon === 'approval'}<UserCircleOutline class="qfi" size="sm" aria-hidden="true" />{:else}<CheckOutline class="qfi" size="sm" aria-hidden="true" />{/if}
 			{:else if v.lead && 'dot' in v.lead}<span class="qfd"><WaveMark mark={waveMark([{ state: v.lead.dot }])} /></span>
 			{:else if v.lead && 'env' in v.lead}<span class="qfe"><Chip role="env" theme={envTheme(v.lead.env)} label={v.lead.env} /></span>{/if}
-			{v.label}<span class="qfn">{v.pending ? '–' : v.count.toLocaleString('en-US')}</span>
+			{v.label}{#if v.count !== null}<span class="qfn">{v.pending ? '–' : v.count.toLocaleString('en-US')}</span>{/if}
 		</button>
 	{/each}
 </div>

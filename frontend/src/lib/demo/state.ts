@@ -82,6 +82,7 @@ import {
 	mkHwEnvironment
 } from './mock-promote';
 import { extraRollouts, isKeptFailed, restampExtra } from './extra-fixtures';
+import { deepenHistory, resetHistoryDepth } from './history-depth';
 import { resetDepsStory, runDepsStep, replaceHwvEnvironments, type DepsStep } from './deps-story';
 import { resetWavesStory, setWavesStep, wavesPlaces, type WavesStep } from './waves-story';
 import type { MockSend } from './respond';
@@ -1020,7 +1021,7 @@ function freshenCandidateAge(rollout: RolloutLike | null | undefined): void {
  * mutates its input, since fleet/dep arrays below are shared across every
  * reset and every request until the next reset rebuilds them. */
 function scenarioRollout<T>(rollout: T): T {
-	const clone = structuredClone(rollout);
+	const clone = deepenHistory(structuredClone(rollout));
 	healRolloutFailures(clone as RolloutLike);
 	healApprovalGates(clone as RolloutLike);
 	freshenInFlight(clone as RolloutLike);
@@ -1149,6 +1150,7 @@ export function resetDemoState(requestedScenario?: Scenario): void {
 		});
 	}
 	seedApprovals();
+	resetHistoryDepth();
 	scenarioFleetRollouts = mockFleetRollouts.map(scenarioRollout);
 	resetWavesStory(); // before mkHwvRollouts: the stepped waves story overrides hwvLive only once a beat is fired
 	// hello-waves is the one app whose state follows the scenario (mock-data.ts FIXTURE E).

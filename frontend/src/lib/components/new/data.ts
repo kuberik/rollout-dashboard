@@ -41,6 +41,7 @@ import { oldestFirst, newestFirst, earliest, isNotEarlier, instantMs } from '$li
 import { availableReleases, releaseCandidates, noReleasesOf } from '$lib/releases/registry.svelte';
 import { catalogueOrder, newestOf, behindIn, catalogueBehind } from '$lib/releases/order';
 import { ledgerCustomOf } from './app/app-model';
+import { containsBuild } from './reach';
 import type { NoReleases } from '$lib/releases/catalogue';
 import { formatTimeAgoCompact, buildAge } from '$lib/utils';
 import { HELD_BY_PIN, newerBuildsShown, pinSince, dashboardManagesWantedVersion, WANTED_VERSION_OWNED_REASON } from '$lib/view-models/pin-hold';
@@ -402,8 +403,13 @@ type FxChange = { repo: string; title: string; mergedAt: string; mergeCommitSha:
 const chgList = (): FxChange[] => source().changes as unknown as FxChange[];
 const tierOfEnv = (e: { isProdRegion: boolean; tier: string }): TierKey => (e.isProdRegion || e.tier === 'prod' ? 'prod' : e.tier === 'dev' ? 'dev' : e.tier === 'test' ? 'test' : 'staging');
 
-/** Defect 4: the furthest tier whose deploy history contains this change's build OR a later build of the same app (a skipped build rides along with the next one). */
-function reachByAncestry(state: HomeState, apps: string[], sha: string | null, mergedAt: string): TierKey | null {
+/** Does a build (short revision) CARRY the change: reach.ts, the one containment rule (the change's own build or a newer build of its line, by the PR's `containedIn`). The Changes list and the change page ask this and nothing else. */
+export const carriesRev = (c: Pick<ChangeItem, 'repo' | 'mergedAt' | 'title'>, rev: string, onLine = true): boolean => containsBuild(changeBuilds(c).contained, rev, { onLine });
+/** the place's deploy-history entry (newest first, `i` = its position) as a build the line knows: only the place's CURRENT build can be a Custom build it still runs (historyBases) */
+const entryOnLine = (onLine: (b: string | null | undefined) => boolean, h: { version: { version?: string; tag?: string; revision?: string } }, i: number): boolean => i > 0 || onLine(h.version.version ?? h.version.tag ?? h.version.revision);
+
+/** Defect 4: the furthest tier whose deploy history contains a build that CARRIES this change (reach.ts: its own build or a later one; a skipped build rides along with the next one). */
+function reachByAncestry(state: HomeState, apps: string[], c: Pick<ChangeItem, 'repo' | 'mergedAt' | 'title'>): TierKey | null {
 	const m = homeModel(state);
 	let best: TierKey | null = null;
 	for (const a of m.apps) {
@@ -412,12 +418,10 @@ function reachByAncestry(state: HomeState, apps: string[], sha: string | null, m
 			if (e.state === 'not-deployed') continue;
 			const raw = raws().find((r) => r.metadata.name === a.app && (r.metadata.namespace === e.env || r.metadata.namespace.endsWith(`-${e.env}`)));
 			/* a place the scenario shows healthy (calm masks the model's state, not the raw bake) runs its CURRENT build, whatever that entry's raw bake says */
+			const onLine = releaseLineOf(state, a.app);
 			const ok = (raw?.status.history ?? []).some((h, i) => {
 				if ((h.bakeStatus ?? 'Succeeded') === 'Failed' && !(i === 0 && e.state !== 'failed')) return false;
-				const v = shortRevision(h.version.revision ?? h.version.tag ?? '');
-				if (sha && v === sha) return true;
-				const c = changeBySha(a.app, v);
-				return !!c && isNotEarlier(c.mergedAt, mergedAt);
+				return carriesRev(c, shortRevision(h.version.revision ?? h.version.tag ?? ''), entryOnLine(onLine, h, i));
 			});
 			if (ok) { const t = tierOfEnv(e); if (!best || RANK_T[t] > RANK_T[best]) best = t; }
 		}
@@ -426,22 +430,16 @@ function reachByAncestry(state: HomeState, apps: string[], sha: string | null, m
 }
 
 /** `heldCarries` for a change as the Changes pages hold it (repo + mergedAt), its sha read from the fixture's own change record. */
-export function heldCarriesChange(href: string, app: string, c: { repo: string; mergedAt: string }): boolean {
-	const ch = chgList().find((x) => x.repo === c.repo && x.mergedAt === c.mergedAt);
-	return heldCarries(href, app, shortRevisionOrNull(ch?.mergeCommitSha) ?? null, c.mergedAt);
+export function heldCarriesChange(href: string, app: string, c: { repo: string; mergedAt: string; title?: string }): boolean {
+	return heldCarries(href, app, { repo: c.repo, mergedAt: c.mergedAt, title: c.title ?? '' });
 }
 /** Does the build an approval at `href` holds (its live release candidates) BE this change's build, or carry it (a later build on the same line)? Matched by build, never by app: shipping-api 3.28.0 is not held by an approval on 3.26.0. */
-export function heldCarries(href: string, app: string, sha: string | null, mergedAt: string): boolean {
+export function heldCarries(href: string, _app: string, c: Pick<ChangeItem, 'repo' | 'mergedAt' | 'title'>): boolean {
 	const cands = liveCands(rawOf(href)?.status) ?? [];
-	return cands.some((c) => {
-		const v = shortRevision(c.revision ?? c.tag ?? '');
-		if (sha && v === sha) return true;
-		const ch = changeBySha(app, v);
-		return !!ch && isNotEarlier(ch.mergedAt, mergedAt);
-	});
+	return cands.some((x) => carriesRev(c, shortRevision(x.revision ?? x.tag ?? '')));
 }
 /** AD d: the places (at `reach` tier) that run a build carrying this change and are not failing/held; the latest arrival is when the change is fully there. */
-function livePlaces(state: HomeState, apps: string[], sha: string | null, mergedAt: string, reach: TierKey | null, includeHeld = false): { href: string; at: string; n: number; label: string } | null {
+function livePlaces(state: HomeState, apps: string[], c: Pick<ChangeItem, 'repo' | 'mergedAt' | 'title'>, reach: TierKey | null, includeHeld = false): { href: string; at: string; n: number; label: string } | null {
 	if (!reach) return null;
 	const m = homeModel(state);
 	const found: { href: string; at: string; label: string }[] = [];
@@ -451,12 +449,10 @@ function livePlaces(state: HomeState, apps: string[], sha: string | null, merged
 			if (tierOfEnv(e) !== reach || ['not-deployed', 'failed', ...(includeHeld ? [] : ['awaiting-approval', 'held-by-rule'])].includes(e.state)) continue;
 			const raw = rawOf(e.href);
 			const hist = [...(raw?.status.history ?? [])].reverse(); /* oldest first */
+			const onLine = releaseLineOf(state, a.app);
 			const first = hist.find((h, i) => {
 				if ((h.bakeStatus ?? 'Succeeded') === 'Failed' && !(i === hist.length - 1 && e.state !== 'failed')) return false; /* the current entry of a place the scenario shows healthy runs */
-				const v = shortRevision(h.version.revision ?? h.version.tag ?? '');
-				if (sha && v === sha) return true;
-				const c = changeBySha(a.app, v);
-				return !!c && isNotEarlier(c.mergedAt, mergedAt);
+				return carriesRev(c, shortRevision(h.version.revision ?? h.version.tag ?? ''), entryOnLine(onLine, h, hist.length - 1 - i));
 			});
 			if (first) found.push({ href: e.href, at: first.timestamp, label: e.label });
 		}
@@ -520,9 +516,9 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 		if (i.group === 'landed' && !i.rolledBack) {
 			const ch = chgList().find((c) => i.repo === c.repo && c.mergedAt === i.mergedAt);
 			const sha = shortRevisionOrNull(ch?.mergeCommitSha) ?? null;
-			const reach = reachByAncestry(state, i.apps, sha, i.mergedAt) ?? i.reach;
+			const reach = reachByAncestry(state, i.apps, i) ?? i.reach;
 			const last = i.tiers[i.tiers.length - 1];
-			const live = livePlaces(state, i.apps, sha, i.mergedAt, reach);
+			const live = livePlaces(state, i.apps, i, reach);
 			i.reach = reach; i.at = reach;
 			if (live) { i.tabHref = live.href; i.prHref = i.href.startsWith('http') ? i.href : null; i.href = live.href; i.since = live.at; }
 			if (reach && last && RANK_T[reach] < RANK_T[last]) {
@@ -532,11 +528,11 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 				i.where = TWORD[reach];
 				/* AD v2 (a): the next tier's place is gated by an approval (even while it checks its own deploy): the change waits for approval there */
 				/* a pure promotion hold (held-by-rule) is the same wait: the change page says "Held in staging", so the list does too (2026-11-13: checkout-edge #89) */
-				const gated = next ? R.rows.find((r) => i.apps.includes(r.app) && r.tier === next && ((r.state === 'awaiting-approval' && heldCarries(r.href, r.app, sha, i.mergedAt)) || r.state === 'held-by-rule')) : null; /* truth (r2e B): an approval gates THIS change only when the build it holds is the change's build or carries it (an older held build gates nothing of a newer change) */
+				const gated = next ? R.rows.find((r) => i.apps.includes(r.app) && r.tier === next && ((r.state === 'awaiting-approval' && heldCarries(r.href, r.app, i)) || r.state === 'held-by-rule')) : null; /* truth (r2e B): an approval gates THIS change only when the build it holds is the change's build or carries it (an older held build gates nothing of a newer change) */
 				if (gated) { const appr = gated.state === 'awaiting-approval'; i.group = 'waiting'; i.glyph = appr ? 'approval' : 'held'; i.where = gated.regionsOf || gated.regions.length > 1 ? `${gated.regions.length} prod regions` : gated.place; i.fact = appr ? `${sharedWord('approval')} in ${i.where}` : `Held in ${i.where}`; i.tabHref = gated.href; i.href = gated.href; i.since = gated.since ?? i.since; }
 			} else if (reach) {
 				/* one rule for every landed change: regions that RUN a build carrying it (a held place still runs its deployed build), named when one, counted when several */
-				const runs = reach === 'prod' ? livePlaces(state, i.apps, sha, i.mergedAt, 'prod', true) : null;
+				const runs = reach === 'prod' ? livePlaces(state, i.apps, i, 'prod', true) : null;
 				i.where = reach === 'prod' ? (runs ? (runs.n > 1 ? `${runs.n} prod regions` : placeLabel({ tier: 'prod', regions: [runs.label] })) : live ? placeLabel({ tier: 'prod', regions: [live.label] }) : i.where) : reach;
 				i.fact = reach === last || reach === 'prod' ? `In ${i.where}${reach !== 'prod' ? ' · its last environment' : ''}` : `In ${i.where}`;
 			}
@@ -562,7 +558,7 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 		/* AD (2): "n of m" is the tab's prod n/of: production regions that RUN a build carrying the change, over the app's production regions */
 		const ofProd = prodRegionCount(m, i.apps);
 		const chg = chgList().find((c) => c.repo === i.repo && c.mergedAt === i.mergedAt) ?? chgList().find((c) => c.title === i.title);
-		const nProd = ofProd > 1 ? (livePlaces(state, i.apps, shortRevisionOrNull(chg?.mergeCommitSha) ?? null, i.mergedAt, 'prod', true)?.n ?? 0) : 0;
+		const nProd = ofProd > 1 ? (livePlaces(state, i.apps, i, 'prod', true)?.n ?? 0) : 0;
 		i.regions = ofProd > 1 ? { n: nProd, of: ofProd } : null;
 		/* AD (3)(4): links to the change itself and its author's login, from the fixture's own change record */
 		i.author = chg?.author ?? null;
@@ -1802,7 +1798,9 @@ const changeBuildsRaw = (c: Pick<ChangeItem, 'repo' | 'mergedAt' | 'title'>): Ch
 		const j = githubJson<{ containedIn?: string[] }>(`/api/github/pulls/${(entry as unknown as { owner?: string }).owner ?? 'exampleco'}/${entry.repo}/${entry.number}`);
 		if (Array.isArray(j?.containedIn)) contained = j!.containedIn!;
 	}
-	return { sha: shortRevisionOrNull(entry?.mergeCommitSha) ?? null, contained: contained.map((x) => shortRevision(x)), entry };
+	const sha = shortRevisionOrNull(entry?.mergeCommitSha) ?? null;
+	/* the change's own commit always carries it (a record without a containedIn list still names its own build) */
+	return { sha, contained: [...new Set([...contained.map((x) => shortRevision(x)), ...(sha ? [sha] : [])])], entry };
 };
 /** (gg) Every place of the change's apps with its deployed build and whether that build CONTAINS the change (the PR's own containedIn: a "Custom build" does not count). */
 type PlaceOfChange = { app: string; place: string; tier: TierKey; build: string | null; state: EnvState; href: string; containsChange: boolean }[];
@@ -1844,7 +1842,7 @@ function placeBases(state: HomeState, app: string) {
 }
 function placesOfChangeRaw(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState): PlaceOfChange {
 	const { contained } = changeBuilds(c);
-	return c.apps.flatMap((app) => placeBases(state, app).map((b) => ({ app, place: b.place, tier: b.tier, build: b.build, state: b.state, href: b.href, containsChange: contained.includes(b.sha) && b.state !== 'failed' && b.onLine })));
+	return c.apps.flatMap((app) => placeBases(state, app).map((b) => ({ app, place: b.place, tier: b.tier, build: b.build, state: b.state, href: b.href, containsChange: containsBuild(contained, b.sha, { onLine: b.onLine, failed: b.state === 'failed' }) })));
 }
 /** (hh) The PR's own commits (head commit with the PR's title and author) and, separately, the builds carrying the change. */
 export function changeCommits(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState = 'incident'): { commits: { sha: string; title: string; author: string | null }[]; builds: { app: string; build: string; places: string[] }[] } {
@@ -1870,9 +1868,12 @@ function historyBases(state: HomeState, app: string) {
 			if (!raw || e.state === 'not-deployed') continue;
 			const acts = deployActs(raw as never);
 			const place = placeLabel({ tier: tierOfEnv(e), regions: [e.label] });
+			/* a build the place has since deployed PAST (every entry but its newest) was a build of this place's pipeline when it ran, whatever the line says now: an app with no catalogue calls
+			   every build but the newest deploy "Custom", which would drop the exact build a place ran hours before a newer one (reach.ts: the first containing deploy is the time). Only the place's
+			   CURRENT build can be a Custom build the place still runs (the ledger's word, R8-DES-3). */
 			(raw.status.history ?? []).forEach((h, i) => {
 				const k = acts[i]?.kind;
-				out.push({ rev: shortRevision(h.version.revision ?? h.version.tag ?? ''), ms: instantMs(h.timestamp), onLine: onLine(h.version.version ?? h.version.tag ?? h.version.revision), row: { app, place, build: shortBuild(h.version.version ?? h.version.tag ?? h.version.revision) ?? '', at: h.timestamp, idx: i, ...(h.id != null ? { id: h.id } : {}), kind: k === 'rollback' ? 'rollback' : k === 'redeploy' ? 'redeploy' : 'deploy', who: h.triggeredBy?.kind === 'User' && h.triggeredBy.name ? RD.pretty(h.triggeredBy.name) ?? 'Automatic' : 'Automatic', outcome: h.bakeStatus ?? 'Succeeded', href: e.href } });
+				out.push({ rev: shortRevision(h.version.revision ?? h.version.tag ?? ''), ms: instantMs(h.timestamp), onLine: i > 0 || onLine(h.version.version ?? h.version.tag ?? h.version.revision), row: { app, place, build: shortBuild(h.version.version ?? h.version.tag ?? h.version.revision) ?? '', at: h.timestamp, idx: i, ...(h.id != null ? { id: h.id } : {}), kind: k === 'rollback' ? 'rollback' : k === 'redeploy' ? 'redeploy' : 'deploy', who: h.triggeredBy?.kind === 'User' && h.triggeredBy.name ? RD.pretty(h.triggeredBy.name) ?? 'Automatic' : 'Automatic', outcome: h.bakeStatus ?? 'Succeeded', href: e.href } });
 			});
 		}
 		return out;
@@ -1883,7 +1884,7 @@ function historyOfChangeRaw(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'tit
 	const out: HistoryOfChange = [];
 	/* a Custom build never carried the change (releaseLineOf) */
 	const ms = new Map<HistoryOfChange[number], number | null>();
-	for (const app of c.apps) for (const b of historyBases(state, app)) if (b.onLine && contained.includes(b.rev)) { const r = { ...b.row }; out.push(r); ms.set(r, b.ms); }
+	for (const app of c.apps) for (const b of historyBases(state, app)) if (containsBuild(contained, b.rev, { onLine: b.onLine })) { const r = { ...b.row }; out.push(r); ms.set(r, b.ms); }
 	/* the instants are parsed once per entry (in historyBases), not once per comparison: same order as `oldestFirst` (earliest first, no instant last, stable) */
 	return out.sort((x, y) => { const a = ms.get(x)!, b = ms.get(y)!; return a === null || b === null ? (a === b ? 0 : a === null ? 1 : -1) : a - b; });
 }

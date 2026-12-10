@@ -71,6 +71,7 @@
 	import { ledgerPlace } from './ledger-word';
 	import AppGates from './AppGates.svelte';
 	import AppPulse from './AppPulse.svelte';
+	import Shipped from '../Shipped.svelte';
 	import AppActivity from './AppActivity.svelte';
 	import Stages from '../stages/Stages.svelte';
 	import { stagesOf, releaseLine, releasesInFlight } from '../stages/stages-model';
@@ -91,8 +92,9 @@
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
 	import { approvalMessage, behindOfPlace, pillOf, buildsOf, holdRows, ledgerOf, pinnedPlaces, pinnedVersion, causeLineOf, newerThan, heldAnywhere, ledgerWait, placesInPillState, placesPhrase, tierRank, type HoldRow } from './app-model';
 
-	let { state: scenario, name, tab = 'overview', release: wanted = null, lean = false, film = false }: { state: HomeState; name: string; /** `?opt=film` (app-page-film, needs Luka's OK): the film-grade refinements (one-line rows, neutral words, bounded side column) */ film?: boolean; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): no Holding card for the one hold the banner already names */ lean?: boolean; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' } = $props();
+	let { state: scenario, name, tab = 'overview', release: wanted = null, lean = false, film = false }: { state: HomeState; name: string; /** `?opt=film` (app-page-film, needs Luka's OK): the film-grade refinements (one-line rows, neutral words, bounded side column) */ film?: boolean; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): no Holding card for the one hold the banner already names */ lean?: boolean; /** Progress tab: the release the page draws (the `?release=` param); unknown or none = the default */ release?: string | null; /** 'overview' (default, the page as ever) or 'pipeline' (app-pipeline r0: the same header and statements, then the Pipeline card at full width, no strip row, no rail) */ tab?: 'overview' | 'progress' | 'history' } = $props();
 	const pipeline = $derived(tab === 'progress');
+	const history = $derived(tab === 'history');
 	const pipe = $derived(pipeline ? stagesOf({ kind: 'app', app: name, release: wanted }, scenario) : null);
 	const release = $derived(pipe?.release ? releaseLine(name, scenario, pipe.release) : null);
 	const rail = $derived(pipeline ? releasesInFlight(name, scenario).items : null);
@@ -532,7 +534,10 @@
 				</div>
 			{/if}
 
-			{#if pipe}
+			{#if history}
+				<!-- History tab (deploy-history r1): this app's change ledger, the same Shipped body /changes/shipped draws, scoped to the app -->
+				<Shipped app={item.app} state={scenario} />
+			{:else if pipe}
 				<!-- Progress tab: ONE card, full width: the release rail (2+ in flight) beside the canvas of the selected release -->
 				<Stages stages={pipe} {release} {rail} class="min-w-0" />
 			{:else}
