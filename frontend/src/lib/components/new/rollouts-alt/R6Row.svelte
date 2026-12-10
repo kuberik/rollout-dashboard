@@ -27,9 +27,10 @@
 
 	let { item, hs, groupWord = '' }: { item: DirItem; hs: HomeState; groupWord?: string } = $props();
 	const approve = $derived(approvable(item) && item.src.kind === 'active' ? approveAct(approvalTarget(item.src.row.row as never, hs)) : undefined);
-	/* a place the viewer can approve says "Needs you" (Home's word for it); the Approve button sits on the row */
-	const word = $derived(approve ? 'Needs you' : rowWord(item));
 	const reason = $derived(reasonOf(item));
+	/* a place the viewer can approve says "Needs you" (Home's word for it) before its reason ("Needs you  Business hours"); with no reason it
+	   says what it needs, "Needs your approval", so the row under the Needs you divider is never a bare mark (Luka 2026-12-10) */
+	const word = $derived(rowWord(item));
 	/* the divider says the state once: the row repeats the word when it is another one (Checking under In flight, Newest under At rest), and
 	   ALWAYS when a reason follows it: "Held  Business hours", "Needs you  Business hours" (R5-DES-8, as r6: the word, then the reason) */
 	const showWord = $derived(word !== groupWord || !!reason);
@@ -47,7 +48,7 @@
 <li class="r" class:two={!title && !approve} class:stk={stack} data-r6-row data-key={item.key} data-state={item.state}>
 	<span class="id"><span class="nm" data-col="a"><AppGlyph name={item.name} size={20} /><a href={item.href} class="lk" aria-label={label} data-r6-link>{item.name}</a></span><span class="ev" data-col="env"><Chip role="env" theme={envTheme(item.tier)} label={item.tier} wide />{#if item.place}<span class="pl">{item.place}</span>{/if}</span></span>
 	<span class="st"><span class="sn" class:sk={stack} data-col="b"><span class="mk"><WaveMark {mark} /></span>{#if showWord}<span class="wd" data-state-word>{word}</span>{/if}{#if reason}<span class="dt">{reason}</span>{/if}</span>
-	<span class="ve" data-col="ver">{#if fx.from}<span class="vf">{fx.from}</span><span class="ar" aria-label="to">→</span>{:else if !rest}<span class="ar" aria-label="first deploy to">→</span>{/if}{#if fx.to}<span class="vt" class:cur={rest}>{fx.to}</span>{/if}</span></span>
+	<span class="ve" data-col="ver">{#if fx.from}<span class="vf">{fx.from}</span>{/if}<span class="vg">{#if fx.from}<span class="ar" aria-label="to">→</span>{:else if !rest}<span class="ar" aria-label="first deploy to">→</span>{/if}{#if fx.to}<span class="vt" class:cur={rest}>{fx.to}</span>{/if}</span></span></span>
 	{#if title}<span class="ti" data-col="change"><span class="tt">{title}</span></span>{/if}
 	{#if approve}<button type="button" class="btn btn-primary btn-xs ap" onclick={(e) => approve.onclick?.(e)} {...approve.data ?? {}}><CheckOutline class="h-4 w-4" aria-hidden="true" />Approve</button>{/if}
 	<span class="ag" data-col="d">{item.age}</span>
@@ -81,6 +82,8 @@
 	/* when the column is short the from-build gives way first; the build it moves TO stays whole */
 	.vf { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg-subtle); }
 	.vt { flex: none; }
+	/* the arrow travels with the build it points at, so a wrapped move reads "from" over "-> to", never a dangling arrow */
+	.vg { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 	.ar { flex: none; }
 	.ar { font-family: var(--font-sans); color: var(--k-fg-subtle); }
 	.vt.cur { color: var(--k-fg-muted); }
@@ -108,6 +111,10 @@
 		.ap { grid-area: auto; grid-row: 3; grid-column: 1 / -1; justify-self: end; }
 		.r:has(.ap) .ti { padding-right: 104px; }
 		.mk { margin: 0 6px 0 -26px; }
+		/* narrow: the state word never gives way (it ran under the builds), and there is no room for both builds whole, so the row shows the
+		   build it moves TO, whole, and leaves the from-build to the preview instead of cutting it to "0.3…" (Luka 2026-12-10) */
+		.sn { flex: none; }
+		.vf { display: none; }
 		/* narrow: word and reason on one line (R5): no stacked height */
 		.sn.sk { display: flex; }
 		.sn.sk .mk { margin: 0 6px 0 -26px; }
@@ -121,7 +128,10 @@
 		.id, .st { display: contents; }
 		.nm, .ev, .sn, .ve, .ti, .ap, .ag, .ch { grid-area: auto; grid-row: 1; }
 		.r.two, .r.stk, .r.stk.two { height: 44px; }
-		.ve { display: inline-flex; overflow: hidden; }
+		/* never cut a build off (Luka 2026-12-10, "0.3…"): when from -> to does not fit the column, the from-build takes line 1 and "-> to"
+		   line 2, two 16px lines inside the 44px row, like the stacked state */
+		.ve { display: inline-flex; flex-wrap: wrap; align-content: center; column-gap: 4px; row-gap: 0; overflow: hidden; }
+		.vf { flex: none; overflow: visible; text-overflow: clip; }
 		.nm { grid-column: 2; }
 		.ev { grid-column: 3; }
 		.sn { grid-column: 4; }
@@ -141,5 +151,7 @@
 	@container rl (min-width: 800px) and (max-width: 1099.98px) {
 		.sn.sk { display: grid; }
 		.sn.sk .dt { margin-left: 0; }
+		/* "Needs your approval" is wider than this track: it wraps to two 16px lines inside the 44px row instead of running into the builds */
+		.wd { flex: 0 1 auto; min-width: 0; white-space: normal; }
 	}
 </style>
