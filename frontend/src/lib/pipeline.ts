@@ -114,10 +114,24 @@ export function kruiseStatusIsPreviousDeploy(
 	return Number.isFinite(u) && Number.isFinite(t) && u < t;
 }
 
-/** a canary step of THIS deploy waits for a person: the KruiseRollout's current step is `StepPaused` while the rollout is still Deploying (a status left by the previous deploy does not count). The product's own word for it is "Paused". */
-export function stepPausedOf(rollout: Rollout | null | undefined, krs: readonly KruiseRollout[]): boolean {
+/** the RolloutTest fields `stepPausedOf` reads: which KruiseRollout and canary step it tests, and how far it got */
+export type StepTest = { metadata?: { namespace?: string }; spec?: { rolloutName?: string; stepIndex?: number }; status?: { phase?: string } };
+
+const TEST_DONE = new Set(['Succeeded', 'Failed', 'Skipped']);
+/** a `pause: {}` step that a RolloutTest owns (same namespace, spec.rolloutName = the KruiseRollout, spec.stepIndex = the step) and whose test
+ *  is still queued or running: the rollout-controller resumes the step itself once the test passes, so it waits on the test, not on a person.
+ *  A step still paused after its test finished (or one no test owns) is a real pause. */
+export function stepWaitsOnTest(kr: KruiseRollout, tests: readonly StepTest[] | null | undefined): boolean {
+	const step = (kr.status as { canaryStatus?: { currentStepIndex?: number } } | undefined)?.canaryStatus?.currentStepIndex;
+	const ns = kr.metadata?.namespace;
+	return !!tests?.some((t) => t.spec?.rolloutName === kr.metadata?.name && (t.metadata?.namespace ?? ns) === ns && t.spec?.stepIndex === step && !TEST_DONE.has(t.status?.phase ?? ''));
+}
+
+/** a canary step of THIS deploy waits for a person: the KruiseRollout's current step is `StepPaused` while the rollout is still Deploying (a status left by the previous deploy does not count),
+ *  and no RolloutTest owns that step (a test's step is paused until the test passes: that is the deploy testing, not a pause; `stepWaitsOnTest`). The product's own word for it is "Paused". */
+export function stepPausedOf(rollout: Rollout | null | undefined, krs: readonly KruiseRollout[], tests?: readonly StepTest[] | null): boolean {
 	if (!rollout || rollout.status?.history?.[0]?.bakeStatus !== 'Deploying') return false;
-	return krs.some((kr) => !kruiseStatusIsPreviousDeploy(kr, rollout) && (kr.status as { canaryStatus?: { currentStepState?: string } } | undefined)?.canaryStatus?.currentStepState === 'StepPaused');
+	return krs.some((kr) => !kruiseStatusIsPreviousDeploy(kr, rollout) && (kr.status as { canaryStatus?: { currentStepState?: string } } | undefined)?.canaryStatus?.currentStepState === 'StepPaused' && !stepWaitsOnTest(kr, tests));
 }
 
 // Derive the per-step state of a single KruiseRollout — same conditions

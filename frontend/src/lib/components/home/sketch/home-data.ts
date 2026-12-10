@@ -87,7 +87,7 @@ export function homeModel(state: HomeState): HomeModel {
 	if (!m) {
 		m = buildHomeModel({
 			changes: s.changes, rollouts: s.rollouts, environments: s.environments, rolloutDependencies: s.rolloutDependencies,
-			kustomizations: s.kustomizations, kruiseRollouts: s.kruiseRollouts, me: s.me, now: s.now, healthChecks: s.healthChecks, schedulesByCluster: (s.schedules ?? undefined) as Map<string, NetworkSchedules> | undefined
+			kustomizations: s.kustomizations, kruiseRollouts: s.kruiseRollouts, rolloutTests: s.rolloutTests, me: s.me, now: s.now, healthChecks: s.healthChecks, schedulesByCluster: (s.schedules ?? undefined) as Map<string, NetworkSchedules> | undefined
 		});
 		built.set(s, m);
 	}

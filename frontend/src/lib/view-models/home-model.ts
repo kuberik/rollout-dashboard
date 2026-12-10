@@ -75,7 +75,7 @@ import { rolloutPath } from '../source-dashboard';
 import { href as toHref } from '../paths';
 import { changePath } from '../pr-ref';
 import { getEnvironmentRank } from '../env-order';
-import { derivePipeline, kruiseRolloutsForRollout, stepPausedOf, type StageState } from '../pipeline';
+import { derivePipeline, kruiseRolloutsForRollout, stepPausedOf, type StageState, type StepTest } from '../pipeline';
 import { buildLanes, nodeState, type Lane, type LaneNode, type Tier } from './promotion-lanes';
 import { isHeld, isNeedsYou, isTrailing } from './fleet-groups';
 import { fleetFacts, type FleetFacts, type PulseRange } from './fleet-facts';
@@ -337,6 +337,8 @@ export type HomeModelInput = {
 	 *  existed. */
 	kustomizations?: Kustomization[];
 	kruiseRollouts?: KruiseRollout[];
+	/** the fleet's RolloutTests: a canary step a test owns waits on the test, not a person (`stepPausedOf`) */
+	rolloutTests?: readonly StepTest[] | null;
 	/** Lower-cased GitHub login — `Change.author` is compared case-insensitively. */
 	me: string;
 	now: Date;
@@ -797,7 +799,8 @@ function laneEnvLabel(env: string, isProd: boolean): string {
 function buildEnvPipeline(
 	card: RolloutCard,
 	kustomizations: readonly Kustomization[],
-	kruiseRollouts: readonly KruiseRollout[]
+	kruiseRollouts: readonly KruiseRollout[],
+	tests?: readonly StepTest[] | null
 ): EnvPipeline {
 	const rollout = card.rollout;
 	const krs = rollout
@@ -823,19 +826,20 @@ function buildEnvPipeline(
 		}
 	}
 	/* the product's own word for a pipeline step waiting on a person: the KruiseRollout's current step is `StepPaused` (a `pause: {}` step) while the deploy is still in flight */
-	const stepPaused = stepPausedOf(rollout, krs);
+	const stepPaused = stepPausedOf(rollout, krs, tests);
 	return { tracks, bake: summary.bake, activeStep, isFallback: krs.length === 0, stepPaused };
 }
 
-function buildEnvPipelineStepPaused(card: RolloutCard, kustomizations: readonly Kustomization[], kruiseRollouts: readonly KruiseRollout[]): boolean {
-	return !!buildEnvPipeline(card, kustomizations, kruiseRollouts).stepPaused;
+function buildEnvPipelineStepPaused(card: RolloutCard, kustomizations: readonly Kustomization[], kruiseRollouts: readonly KruiseRollout[], tests?: readonly StepTest[] | null): boolean {
+	return !!buildEnvPipeline(card, kustomizations, kruiseRollouts, tests).stepPaused;
 }
 
 function buildAppEnvs(
 	lane: Lane,
 	ledger: { byEnv: Map<string, EnvChange[]> },
 	kustomizations: readonly Kustomization[],
-	kruiseRollouts: readonly KruiseRollout[]
+	kruiseRollouts: readonly KruiseRollout[],
+	tests?: readonly StepTest[] | null
 ): AppEnv[] {
 	const nodesInOrder: { node: LaneNode; isProdRegion: boolean }[] = [
 		...lane.stages.map((node) => ({ node, isProdRegion: false })),
@@ -854,10 +858,10 @@ function buildAppEnvs(
 		alsoApproval: alsoApprovalOf(node.card),
 		approvers: approversOf(node.card),
 		placeVerdict: cardVerdict(node.card),
-		bakePaused: nodeState(node.card) === 'paused' || buildEnvPipelineStepPaused(node.card, kustomizations, kruiseRollouts),
+		bakePaused: nodeState(node.card) === 'paused' || buildEnvPipelineStepPaused(node.card, kustomizations, kruiseRollouts, tests),
 		stillChecking: !!cardVerdict(node.card) && cardVerdict(node.card)!.state !== 'running' && (node.card.bakeStatus === 'Deploying' || node.card.bakeStatus === 'InProgress' || bakeStuck(node.card)),
 		myChanges: ledger.byEnv.get(node.card.envName) ?? [],
-		pipeline: buildEnvPipeline(node.card, kustomizations, kruiseRollouts),
+		pipeline: buildEnvPipeline(node.card, kustomizations, kruiseRollouts, tests),
 		href: cardHref(node.card)
 	}));
 }
@@ -1391,7 +1395,7 @@ export function buildHomeModel(input: HomeModelInput): HomeModel {
 			facts,
 			primaryAction,
 			secondaryAction,
-			envs: lane ? buildAppEnvs(lane, ledger, kustomizations, kruiseRollouts) : [],
+			envs: lane ? buildAppEnvs(lane, ledger, kustomizations, kruiseRollouts, input.rolloutTests) : [],
 			merged: ledger.merged,
 			href: appHref(app)
 		};
