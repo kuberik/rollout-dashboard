@@ -337,8 +337,14 @@ KIND_CLUSTER_NAME="${CLUSTER_NAME}" "${SCRIPT_DIR}"/build-and-push.sh 3
 KIND_CLUSTER_NAME="${CLUSTER_NAME}" "${SCRIPT_DIR}"/build-and-push.sh 4 kuberik-testing-second
 GITHUB_USER=$(gh api user --jq .login | tr '[:upper:]' '[:lower:]')
 SCRIPT_DIR=$(dirname "$0")
+# hello-s3 uses the environment-controller's s3 backend (LocalStack, see
+# setup-localstack.sh); only where the controller serves EnvironmentStore.
+S3_APPS=""
+if kubectl get crd environmentstores.environments.kuberik.com >/dev/null 2>&1; then
+  S3_APPS="hello-s3"
+fi
 for env in ${APP_ENVS}; do
-  for app in hello-world hello-multi hello-dep hello-second; do
+  for app in hello-world hello-multi hello-dep hello-second ${S3_APPS}; do
     # kustomize build "example/${app}/app/deployments/${env}" | kubectl apply -f -
     # An overlay may produce several namespaces (e.g. prod sites: ${app}-prod-eu-west,
     # ...), so take the namespaces from what was actually applied instead of
