@@ -21,7 +21,8 @@
 	import QuickFilters from '$lib/components/filter/QuickFilters.svelte';
 	import { parseQuery, queryParams, matches, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 	import ShippedRow from './ShippedRow.svelte';
-	import { NOW, type HomeState } from './data';
+	import { NOW, githubAbsence, type HomeState } from './data';
+	import ConnectGithubAction from '$lib/components/ConnectGithubAction.svelte';
 	import { recordedFromFleet } from './shipped-fleet';
 	import {
 		select, summary, busiest, buckets, plotFrac, dayGroups, pageOf, span, dateWord, clock, parseCut, cutValue, readCut, afterCut,
@@ -36,6 +37,10 @@
 	/* the store: derived from the fleet's own records and deploy histories (shipped-fleet.ts), the same ones In flight, Landed and the app's
 	   Overview read, so no page tells a second story */
 	const fleetRec = $derived(recordedFromFleet(hs, now));
+	/* the ledger is drawn from the GitHub changes: until they answer the page draws skeletons (never "Nothing shipped yet"), and when GitHub is
+	   the reason there are none, the empty state says so (the sentence In flight uses) */
+	const ab = $derived(githubAbsence());
+	const loading = $derived(ab?.kind === 'loading');
 	/* an app's History starts where THAT app's own history does; the team ledger starts at the earliest app and says once that some keep less */
 	const rec = $derived(app && fleetRec.appSince?.[app] !== undefined ? { ...fleetRec, since: fleetRec.appSince[app], partial: false } : fleetRec);
 	const LESS = 'Some apps keep less history';
@@ -181,7 +186,7 @@
 	</li>
 {/snippet}
 
-<div class="sh-page" data-shipped data-chartopen={chartOpen || undefined} data-scope={app ? 'app' : 'all'} data-incident={cut !== null || undefined}>
+<div class="sh-page" aria-busy={loading || undefined} data-loading={loading || undefined} data-shipped data-chartopen={chartOpen || undefined} data-scope={app ? 'app' : 'all'} data-incident={cut !== null || undefined}>
 	<Card icon={ChartOutline} title="Reached {end}" id="shipped-chart" padded={false} class="sh-chartcard">
 		{#snippet rollup()}
 			<SegmentedControl options={rangeOpts} value={range} onChange={setRange} label="Time range" class="sh-seg-wide" />
@@ -189,9 +194,10 @@
 			<button type="button" class="btn btn-ghost btn-xs t-ui-sm sh-charttog" aria-expanded={chartOpen} aria-controls="sh-chartbody" onclick={() => (chartOpen = !chartOpen)}><ChartOutline class="h-3.5 w-3.5" aria-hidden="true" />{chartOpen ? 'Hide chart' : 'Chart'}</button>
 		{/snippet}
 		<div class="sh-segrow"><SegmentedControl options={rangeOpts} value={range} onChange={setRange} label="Time range" fill /></div>
-		<div class="sh-sum t-meta" data-empty={unrecorded || statEmpty || undefined}>
+		<div class="sh-sum t-meta" data-empty={(!loading && (unrecorded || statEmpty)) || undefined}>
+			{#if loading}<span class="skel-block h-3.5 w-72" aria-hidden="true"></span>{/if}
 			<!-- with a cut the figures count the shaded hours only, so the line names that window in words (R4-UX-05), not by a glyph alone -->
-			{#if !unrecorded && !statEmpty}
+			{#if !loading && !unrecorded && !statEmpty}
 <span class="sh-stat"><b class="t-ui text-fg tabular-nums">{stat.reachedProd}</b> <span class="text-fg-muted">{stat.reachedProd === 1 ? 'change reached' : 'changes reached'} {end}</span></span>
 <span class="sh-sep">·</span>
 <span class="sh-stat">{#if stat.rolledBack > 0}<span class="sh-swatch" aria-hidden="true"></span>{/if}<b class="t-ui text-fg tabular-nums">{stat.rolledBack}</b> <span class="text-fg-muted">rolled back</span></span>
@@ -202,6 +208,7 @@
 			<div class="sh-chart">
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 				<div class="sh-plot" onclick={cutAtPlot} title="Click a bar to list its prod deploys" role="img" aria-label="Changes that reached {end}, per {B.unit}">
+					{#if loading}<span class="skel-block sh-skelplot" aria-hidden="true" data-skel-chart></span>{/if}
 					{#if B.startsAtRecording}<span class="sh-rec" style="left:{frac(rec.since) * 100}%"></span>{/if}
 					{#if cutIn}
 <div class="sh-win" style="left:{frac(cut! - incidentHours * HOUR) * 100}%; width:{(frac(cut!) - frac(cut! - incidentHours * HOUR)) * 100}%"></div>
@@ -252,7 +259,13 @@
 		</div>
 	</div>
 
-	{#if cut !== null}
+	{#if loading}
+		<!-- the changes are on their way: row-shaped placeholders in the list card, the shape the loaded day list will have -->
+		<section class="sh-card" data-skel-list aria-hidden="true">
+			<div class="sh-skday"><span class="skel-block h-3.5 w-20"></span><span class="skel-block h-3 w-16"></span></div>
+			{#each [0, 1, 2, 3, 4] as i (i)}<div class="sh-skrow"><span class="skel-block h-4 w-4 shrink-0"></span><span class="skel-block h-3.5" style="width:{[52, 40, 60, 46, 34][i]}%"></span><span class="skel-block ml-auto h-3 w-24 shrink-0"></span></div>{/each}
+		</section>
+	{:else if cut !== null}
 		<!-- the incident cut: every prod deploy before the cut, newest first, PR or not (rollbacks and manual deploys are rows too) -->
 		<section data-section="incident" class="sh-card" aria-label="Prod deploys before the cut">
 			<ul class="change-rows sh-rows" style="--sr-track-w:{trackW}px">
@@ -278,10 +291,16 @@
 </ul>
 </section>
 	{:else}
-		<div class="empty" data-list-empty>
+		<div class="empty" data-list-empty data-github-absence={ab?.kind}>
 			<ClockOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
-			<p class="t-ui text-fg">{filtered ? 'No changes match' : 'Nothing shipped yet'}</p>
-			<p class="t-meta text-fg-subtle">{filtered ? 'Clear a filter to see more.' : 'Changes appear here as they deploy.'}</p>
+			{#if ab && !filtered}
+				<p class="t-ui text-fg">{ab.title}</p>
+				<p class="t-meta text-fg-subtle">{ab.sentence}</p>
+				{#if ab.connect}<ConnectGithubAction class="mt-3" />{/if}
+			{:else}
+				<p class="t-ui text-fg">{filtered ? 'No changes match' : 'Nothing shipped yet'}</p>
+				<p class="t-meta text-fg-subtle">{filtered ? 'Clear a filter to see more.' : 'Changes appear here as they deploy.'}</p>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -303,6 +322,12 @@
 	.sh-charttog { display: none; gap: 6px; }
 	.sh-chart { padding: 28px 16px 12px; }
 	.sh-plot { position: relative; height: 120px; cursor: crosshair; }
+	.sh-skelplot { position: absolute; inset: 0; display: block; }
+	[data-loading] .sh-plot { cursor: default; }
+	.sh-skday, .sh-skrow { display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+	.sh-skday { min-height: 32px; justify-content: space-between; border-bottom: 1px solid var(--k-line-subtle); background: var(--k-ground); }
+	.sh-skrow { height: 57px; }
+	.sh-skrow + .sh-skrow { border-top: 1px solid var(--k-line-subtle); }
 	.sh-bars { position: absolute; inset: 0; display: grid; gap: 2px; align-items: end; }
 	/* a bar never swells into a block on a wide screen: 32px at most, centred in its bucket */
 	.sh-col { height: 100%; display: flex; align-items: flex-end; justify-content: center; }

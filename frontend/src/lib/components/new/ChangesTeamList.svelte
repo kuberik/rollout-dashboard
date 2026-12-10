@@ -29,7 +29,7 @@
 	import { queryParams } from '../filter/filter-model';
 	import { stateWord } from './state-words';
 	import { viewerLogin } from '$lib/components/home/sketch/home-data';
-	import { ago, type HomeState } from './data';
+	import { ago, githubAbsence, type HomeState } from './data';
 	import { serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
 	import { allChanges, legacyScope, withMineDefault, hasExplicitQuery, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, type ScopeRow, type ScopeLanded } from './changes-scope';
 	import type { Svc } from './change/service-spread';
@@ -37,6 +37,9 @@
 	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** plain /changes: the ONE list opens on `author:me` (Mine is a query, not a section) when the viewer is connected to GitHub. An explicit query wins; `?all` (written when the viewer clears Mine) shows everyone. Never persisted. */ mineByDefault?: boolean } = $props();
 	/* the query the list reads: the address, plus author:me when the list opens mine-first, the viewer has an identity and nothing says otherwise */
 	const effective = (q: URLSearchParams): URLSearchParams => (mineByDefault ? withMineDefault(q, !!viewerLogin()) : q);
+	/* the rows are built from the GitHub changes: until they answer, the cards draw row-shaped placeholders and no counts, never
+	   "No changes match this filter" or 0s for a list that has not arrived */
+	const loading = $derived(githubAbsence()?.kind === 'loading');
 	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor));
 	/* Luka 2026-12-10: Landed opens the History tab with the same filter. Repo, author and words carry over; state and env presets describe
 	   in-flight rows and have no History meaning, and "Landed 24h" becomes History's 24h range. */
@@ -151,23 +154,31 @@
 	<ChangeRow app={l.app ?? repoName(l.repo)} title={l.title} href={l.href} ref={changeRef({ prNumber: l.prNumber ?? null, prHref: l.refHref ?? null, commitHref: l.refHref ?? null, ref: l.ref, repo: l.repo })} author={showWho(l) ? l.login ?? l.person : null} viewerAsYou={false} age={l.age} class="plb-l" />
 {/snippet}
 
-<div class="plb-all" data-plumb>
-	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={changesRollup(all)} />
+{#snippet skelRows(n: number)}
+	<div class="plb-skel" aria-hidden="true" data-skel-list>
+		{#each Array.from({ length: n }, (_, i) => i) as i (i)}<div class="plb-skrow"><span class="skel-block h-4 w-4 shrink-0"></span><span class="skel-block h-3.5" style="width:{[56, 42, 64, 48, 36][i % 5]}%"></span><span class="skel-block ml-auto h-3 w-12 shrink-0"></span></div>{/each}
+	</div>
+{/snippet}
+
+<div class="plb-all" data-plumb aria-busy={loading || undefined} data-loading={loading || undefined}>
+	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={loading ? undefined : changesRollup(all)} />
 	<div class="plb-filter" data-repo-filter>
 		<QueryBar {rows} defs={changeDefsAuthor} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository', author: 'a person, or me' }} />
-		<QuickFilters items={quick} onpick={(id) => setFilter(togglePreset(f, PRESETS.find((q) => q.id === id)!))} class="plb-qf" />
+		{#if loading}<span class="plb-qf-skel" aria-hidden="true">{#each [14, 16, 16, 12, 20] as w, i (i)}<span class="skel-block h-3.5" style="width:{w * 4}px"></span>{/each}</span>{:else}<QuickFilters items={quick} onpick={(id) => setFilter(togglePreset(f, PRESETS.find((q) => q.id === id)!))} class="plb-qf" />{/if}
 	</div>
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			<Card icon={RocketOutline} title="In flight" padded={false}>
-				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{filtered ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/snippet}
-				{#if filtered && !P.total}
+				{#snippet rollup()}{#if loading}<span class="skel-block h-3 w-16" aria-hidden="true"></span>{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{filtered ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
+				{#if loading}
+					{@render skelRows(5)}
+				{:else if filtered && !P.total}
 					<div class="flex items-center justify-between gap-3 px-4 py-3" data-filter-empty>
 						<p class="t-meta text-fg-subtle">No changes match this filter.</p>
 						<button type="button" class="btn btn-secondary" onclick={() => setFilter(EMPTY_QUERY)} data-filter-clear>Clear filters</button>
 					</div>
 				{/if}
-				{#if !(filtered && !P.total)}
+				{#if !loading && !(filtered && !P.total)}
 				<div class="plb-cq">
 					<ol class="plb-route change-rows">
 						{#each P.stops as s (s.col)}
@@ -196,8 +207,10 @@
 		</div>
 		<section class="plb-side" id="landed" data-group="Landed">
 			<Card icon={CheckOutline} title="Landed" padded={false}>
-				{#snippet rollup()}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-count>{filtered ? `${P.landed.length} of ${all.landed.length}` : `${P.landed.length} ${P.landed.length === 1 ? 'change' : 'changes'}`}</span>{/snippet}
-				{#if P.landed.length}
+				{#snippet rollup()}{#if loading}<span class="skel-block h-3 w-16" aria-hidden="true"></span>{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-count>{filtered ? `${P.landed.length} of ${all.landed.length}` : `${P.landed.length} ${P.landed.length === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
+				{#if loading}
+					{@render skelRows(3)}
+				{:else if P.landed.length}
 					<ul class="plb-landed change-rows">
 						{#each landedView.shown as l (l.key)}{@render lrow(l)}{/each}
 					</ul>
@@ -228,6 +241,9 @@
 	@container plball (min-width: 1080px) { .plb-filter > :global(.qb) { max-width: calc((100% - 16px) * 3 / 5 - 12px) !important; } }
 	/* r5 sidebars (Luka 2026-11-30, the side column was good): from a ~1080px body Landed is a FLUID side column beside In flight (3fr / 2fr,
 	   it grows with the screen; never a fixed track). Below that it follows In flight. Two different lists, each one column. */
+	.plb-qf-skel { display: inline-flex; align-items: center; gap: 16px; min-height: 32px; }
+	.plb-skrow { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; }
+	.plb-skrow + .plb-skrow { border-top: 1px solid var(--k-line-subtle); }
 	.plb-wrap { container: plbwrap / inline-size; min-width: 0; }
 	.plb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 	@container plbwrap (min-width: 1080px) { .plb { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } .plb-side { position: sticky; top: 16px; } }
