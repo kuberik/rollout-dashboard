@@ -41,12 +41,15 @@
 	} = $props();
 
 	import { monogramOf } from '$lib/app-identity';
-	import LogoDark from '$lib/assets/logo-rotate-dark.svg?url';
-	import LogoLight from '$lib/assets/logo-rotate-light.svg?url';
+	import LogoDark from '$lib/assets/logo-dark.svg?url';
+	import LogoLight from '$lib/assets/logo-light.svg?url';
 
 	// The fallback-disc branch below: a person with no picture to show. r34 r2-shared (AD round 2): NEUTRAL, a raised surface with
 	// muted initials; the hashed identity colour was decoration that competed with state hue on every row.
-	const isFallback = $derived(kind === 'person' && !src);
+	// A remote picture that fails to load (a renamed or deleted GitHub account) draws the same disc, never a broken-image icon.
+	let failedSrc = $state<string | null>(null);
+	const shownSrc = $derived(src && src !== failedSrc ? src : null);
+	const isFallback = $derived(kind === 'person' && !shownSrc);
 
 	// One monogram rule with AppGlyph (`monogramOf`): two letters from 20px up,
 	// so "danielreed" and "dana-hill" are not both "D" in a mixed list.
@@ -74,8 +77,8 @@
 		<svg viewBox="0 0 16 16" class="h-[62%] w-[62%] text-fg-muted" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
 			><circle cx="4" cy="4" r="1.75" /><circle cx="4" cy="12" r="1.75" /><circle cx="12" cy="8" r="1.75" /><path d="M4 5.75v4.5M5.6 4.6 10.4 7.3M5.6 11.4l4.8-2.7" /></svg
 		>
-	{:else if src}
-		<img {src} alt="" class="h-full w-full object-cover" loading="lazy" />
+	{:else if shownSrc}
+		<img src={shownSrc} alt="" class="h-full w-full object-cover" loading="lazy" referrerpolicy="no-referrer" onerror={() => (failedSrc = shownSrc)} />
 	{:else}
 		<span class="avatar-initial" style="font-size:{fontPx}px" aria-hidden="true">{initial}</span>
 	{/if}

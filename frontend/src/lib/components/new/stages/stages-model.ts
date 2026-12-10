@@ -62,10 +62,11 @@ function lagOf(p: Place, st: StageState, scenario: HomeState): string {
 
 type Item = { p: Place; col: StageColumn; site: string; leader: boolean; build: string | null; /** app scope: the state decided against the release (else `stateOf`) */ st?: StageState; /** app scope: the word of a place moving a build that is not the release */ word?: string; /** app scope: runs a build newer than the release */ ahead?: boolean };
 
-/** columns (tier, wave) sorted tier then wave; a tier is "multi" for every one of its columns when any of them says so */
+/** columns (tier, wave) sorted tier then wave; a tier is "multi" only when it DRAWS more than one wave column (Luka 2026-12-09: one wave
+ *  needs no "Wave 1"), whatever the topology says: a tier whose places all sit in wave 1 draws one column and no label */
 function columnsOf(cols: Map<string, StageColumn>): StageColumn[] {
 	const columns = [...cols.values()].sort((a, b) => (TIER_RANK[a.tier] ?? 9) - (TIER_RANK[b.tier] ?? 9) || (a.wave ?? 0) - (b.wave ?? 0));
-	for (const col of columns) col.multi = columns.some((x) => x.tier === col.tier && x.multi);
+	for (const col of columns) col.multi = columns.filter((x) => x.tier === col.tier).length > 1;
 	return columns;
 }
 function columnFor(cols: Map<string, StageColumn>, href: string, tier: TierKey): { col: StageColumn; wi: ReturnType<typeof waveInfoOfHref> } {
@@ -73,7 +74,6 @@ function columnFor(cols: Map<string, StageColumn>, href: string, tier: TierKey):
 	const key = `${tier}:${wi?.wave ?? 0}`;
 	let col = cols.get(key);
 	if (!col) cols.set(key, (col = { key, tier, wave: wi?.wave ?? null, label: tier, multi: false }));
-	if (wi?.multi) col.multi = true;
 	return { col, wi };
 }
 const siteOf = (wi: ReturnType<typeof waveInfoOfHref>, label: string, tier: TierKey) => (!wi?.site || wi.site === 'default' ? (label === 'default' ? tier : label) : wi.site);

@@ -35,6 +35,7 @@
  */
 import { whereWords } from './change/where-words';
 import { findRolloutByPath } from '$lib/rollout-identity';
+import { sourceClusterName } from '$lib/source-dashboard';
 import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { oldestFirst, newestFirst, earliest, isNotEarlier, instantMs } from '$lib/instant';
 import { availableReleases, releaseCandidates, noReleasesOf } from '$lib/releases/registry.svelte';
@@ -64,7 +65,7 @@ import { githubAbsenceSentence } from '$lib/api/github';
 import { formatWhen } from '$lib/display-time';
 import { rolledBackFresh, autoRollbackView, shortRef } from '$lib/view-models/auto-rollback';
 import { deployReason, deployMark } from '$lib/view-models/activity-note';
-import { avatarForLogin } from '$lib/github-avatar';
+import { avatarForActor, avatarForLogin } from '$lib/github-avatar';
 import { respondGithub } from '$lib/demo/github-data';
 import { githubJson, rangeUrl } from './github-read.svelte';
 import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
@@ -596,9 +597,13 @@ export function changes(state: HomeState, opts: { rolledBackLands?: boolean } = 
 	};
 }
 export type Changes = ReturnType<typeof changes>;
-/** The avatar the History tab draws for a login: the signed-in account's picture (the mock GitHub status), undefined for anyone else (the page draws the monogram). */
+/** The avatar for a GitHub login (a change's or commit's author): the signed-in account's picture, else GitHub's public picture for that login (github-avatar.ts says when). */
 export function avatarSrc(login: string | null | undefined): string | undefined {
 	return avatarForLogin(login, source().github);
+}
+/** The avatar for a Kubernetes identity (a deploy's `triggeredBy`, an approver): the signed-in account's picture when it is them, else none (initials). */
+export function actorSrc(name: string | null | undefined): string | undefined {
+	return avatarForActor(name, source().github);
 }
 /** Why the changes lists are empty when GitHub is the reason (null when the list is the answer): the sentence the product uses everywhere GitHub is absent (githubAbsenceSentence). 'loading' while the first answer is on its way, so a page never says "nothing" before it knows. */
 export type GithubAbsence = { kind: 'loading' | 'absent' | 'error'; title: string; sentence: string; /** true when the reader can fix it themselves: GitHub is set up here but they have not connected (QA #20) */ connect: boolean };
@@ -614,12 +619,12 @@ export function githubAbsence(): GithubAbsence | null {
 }
 /** THE one answer to "which change does this approval release, and who wrote it": the identity of the build the gate holds (buildInQuestionFacts), the person by display name; `you` when the viewer wrote it.
  *  Home, Rollouts and Changes all print this, so one approval is one change everywhere. */
-export function approvalIdentity(row: Pick<RolloutRow, 'app' | 'href'>): { ref?: string; title?: string; person?: string; you: boolean } {
+export function approvalIdentity(row: Pick<RolloutRow, 'app' | 'href'>): { ref?: string; title?: string; person?: string; login?: string; you: boolean } {
 	const wb = buildInQuestionFacts(row);
 	const idn = wb ? buildIdentity(wb.build, row.href) : null;
 	const author = idn?.author ?? wb?.author ?? null;
 	const you = isViewer(author);
-	return { ref: idn?.pr ? `#${idn.pr}` : undefined, title: idn?.title ?? wb?.title ?? undefined, person: you ? undefined : personName(author) ?? undefined, you };
+	return { ref: idn?.pr ? `#${idn.pr}` : undefined, title: idn?.title ?? wb?.title ?? undefined, person: you ? undefined : personName(author) ?? undefined, login: you ? undefined : author ?? undefined, you };
 }
 /** a login as a person's name (the display-name helper every page uses) */
 export const personName = (login: string | null | undefined): string | null => { const p = personOf(login); return p ? RD.pretty(p) ?? p : null; };
@@ -1431,13 +1436,19 @@ export function lastDeploy(state: HomeState, tier?: TierKey): { app: string; pla
 /* ═══ per-place holds, gates, approval scope (AD v2 v, w, x, y, z) ═══ */
 /** Where a place stands in its tier's rollout order (sites & waves): its wave, whether it leads the wave, and who it follows. `multi` is true only when the tier has more than one wave, i.e. when the wave tells the reader something. */
 export type WaveInfo = { site: string; wave: number; leader: boolean; follows: string | null; multi: boolean };
+/** The Environment bound to the Rollout a place's href names. Every cluster can run the same namespace/name (prod and prod-eu-1 both have
+ *  flux-deployments/storage-gateway), so the href's cluster decides; an un-annotated Environment (single-cluster source) still matches. */
+export function envOfHref(envs: Environment[], h: { cluster: string; ns: string; name: string }): Environment | undefined {
+	const same = envs.filter((e) => e.metadata?.namespace === h.ns && e.spec?.rolloutRef?.name === h.name);
+	return same.find((e) => sourceClusterName(e) === h.cluster) ?? same.find((e) => !sourceClusterName(e));
+}
 const TOPOLOGY = new WeakMap<object, Map<string, AppTopology>>();
 /** The wave facts of the place a rollout href names, off the fixture's Environments (null for an unbound rollout or an unplaced tier). */
 export function waveInfoOfHref(href: string): WaveInfo | null {
 	const h = hrefParts(href);
 	if (!h) return null;
 	const src = source(), envs = src.environments as unknown as Environment[];
-	const env = envs.find((e) => e.metadata?.namespace === h.ns && e.spec?.rolloutRef?.name === h.name);
+	const env = envOfHref(envs, h);
 	if (!env) return null;
 	const topo = (TOPOLOGY.get(src) ?? (TOPOLOGY.set(src, buildTopology(envs)), TOPOLOGY.get(src)!)).get(deployNameOf(env));
 	const node = siteNodeOf(topo, env);
@@ -1451,7 +1462,7 @@ export function waveOfHref(href: string): { n: number; m: number } | null {
 	const h = hrefParts(href);
 	if (!h) return null;
 	const src = source(), envs = src.environments as unknown as Environment[];
-	const env = envs.find((e) => e.metadata?.namespace === h.ns && e.spec?.rolloutRef?.name === h.name);
+	const env = envOfHref(envs, h);
 	if (!env) return null;
 	const topo = (TOPOLOGY.get(src) ?? (TOPOLOGY.set(src, buildTopology(envs)), TOPOLOGY.get(src)!)).get(deployNameOf(env));
 	const node = siteNodeOf(topo, env);
@@ -1464,7 +1475,7 @@ export function promotionSourceOfHref(href: string): string | null {
 	const h = hrefParts(href);
 	if (!h) return null;
 	const src = source(), envs = src.environments as unknown as Environment[];
-	const env = envs.find((e) => e.metadata?.namespace === h.ns && e.spec?.rolloutRef?.name === h.name);
+	const env = envOfHref(envs, h);
 	if (!env) return null;
 	const topo = (TOPOLOGY.get(src) ?? (TOPOLOGY.set(src, buildTopology(envs)), TOPOLOGY.get(src)!)).get(deployNameOf(env));
 	const node = siteNodeOf(topo, env);

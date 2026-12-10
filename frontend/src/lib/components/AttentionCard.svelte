@@ -30,7 +30,7 @@
 	import { changeRef } from '$lib/components/new/identity/identity';
 	import ApproveButton from '$lib/components/new/ApproveButton.svelte';
 	import { envTheme } from '$lib/components/new/rollout-view';
-	import { rollbackOwnedReason, type ApprovalTarget } from '$lib/components/new/data';
+	import { avatarSrc, rollbackOwnedReason, type ApprovalTarget } from '$lib/components/new/data';
 	import type { AttentionModel } from '$lib/view-models/attention';
 	import { TONE } from '$lib/view-models/state-tone';
 	import { cardActs } from '$lib/view-models/failure-actions';
@@ -40,7 +40,7 @@
 	import { atoms } from '$lib/components/atoms/atoms-context';
 	import RegionMeter from '$lib/components/atoms/RegionMeter.svelte';
 
-	type Identity = { name: string; ref?: string; title?: string; person?: string; you?: boolean; /** the change's repo, for the #PR / sha link (exp/identity) */ repo?: string };
+	type Identity = { name: string; ref?: string; title?: string; person?: string; /** the person's GitHub login: the avatar is looked up by it (`person` is the display name) */ login?: string; you?: boolean; /** the change's repo, for the #PR / sha link (exp/identity) */ repo?: string };
 	let {
 		model,
 		href,
@@ -194,7 +194,7 @@
 {#snippet changeLine()}
 	{#if id.title || id.ref}
 		<p class="t-meta flex min-w-0 flex-1 items-center gap-2 text-fg-muted">
-			{#if id.person && !id.you}<Avatar name={id.person} size={16} /><span class="whitespace-nowrap font-medium text-fg">{id.person}</span>{:else}<CodeBranchOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-hidden="true" /><b class="whitespace-nowrap font-medium text-fg">{id.you ? 'Your change' : 'Change'}</b>{/if}
+			{#if id.person && !id.you}<Avatar name={id.person} src={avatarSrc(id.login ?? id.person)} size={16} /><span class="whitespace-nowrap font-medium text-fg">{id.person}</span>{:else}<CodeBranchOutline class="h-3.5 w-3.5 shrink-0 text-fg-subtle" aria-hidden="true" /><b class="whitespace-nowrap font-medium text-fg">{id.you ? 'Your change' : 'Change'}</b>{/if}
 			{#if id.ref}<span class="t-code shrink-0 text-fg-subtle">{id.ref}</span>{/if}
 			{#if id.title}<span class="min-w-0 truncate">{id.title}</span>{/if}
 		</p>
@@ -214,7 +214,7 @@
 				{#if model.tier}<Chip role="env" theme={envTheme(model.tier)} label={tierLabel} wide />{/if}
 				<!-- the state word is the mark's and the Card rollup's ("1 to approve", "1 failing"): said once; the row keeps only its age -->
 				{#if forAge}<span class="whitespace-nowrap tabular-nums text-fg-subtle" data-age>{forAge}</span>{/if}
-				{#if id.person && !id.you}<span class="inline-flex items-center gap-1.5"><Avatar name={id.person} size={16} /><span>{id.person}</span></span>{/if}
+				{#if id.person && !id.you}<span class="inline-flex items-center gap-1.5"><Avatar name={id.person} src={avatarSrc(id.login ?? id.person)} size={16} /><span>{id.person}</span></span>{/if}
 			</div>
 			{@render factLine('t-body flex items-baseline gap-2 text-fg-muted')}
 			{@render noteLine()}
@@ -253,12 +253,12 @@
 				<h3 class="ac-app flex min-w-0 items-center gap-3 text-fg" data-app-lead><AppGlyph name={id.name} size={24} class="shrink-0" /><span class="min-w-0 [overflow-wrap:anywhere]">{id.name}</span></h3>
 				{#if model.title || (id.person && !id.you)}
 					<!-- identity (exp/identity): title, then #PR · author (ChangeIdentity; the app is the lead above) -->
-					<ChangeIdentity title={model.title || null} ref={idRef} author={id.you ? null : (id.person ?? null)} class="min-w-0" />
+					<ChangeIdentity title={model.title || null} ref={idRef} author={id.you ? null : (id.login ?? id.person ?? null)} class="min-w-0" />
 				{/if}
 			{:else if model.title}<h3 class="ac-title text-fg">{model.title}</h3>{/if}
 			{#if !compact && !appLead}
 				<!-- identity (exp/identity): ONE meta line in the one order, app (glyph + name) · #PR or sha (linked) · author -->
-				<ChangeIdentity layout="meta" ref={idRef} author={id.you ? null : (id.person ?? null)} class="min-w-0">
+				<ChangeIdentity layout="meta" ref={idRef} author={id.you ? null : (id.login ?? id.person ?? null)} class="min-w-0">
 					{#snippet lead()}<span data-identity><AppIdentity name={id.name} tone="muted" /></span>{/snippet}
 				</ChangeIdentity>
 			{/if}

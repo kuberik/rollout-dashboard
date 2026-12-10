@@ -23,7 +23,7 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import AppGlyph from '$lib/components/AppGlyph.svelte';
 	import { ledgerSpine } from '$lib/ledger-spine';
-	import { avatarSrc, ago, failureRecoveredNow, personName } from '../data';
+	import { actorSrc, avatarSrc, ago, failureRecoveredNow, personName } from '../data';
 	import { href as toHref } from '$lib/paths';
 	import { newestFailureEvents } from '$lib/view-models/failure-currency';
 	import { envTheme } from '../rollout-view';
@@ -80,6 +80,8 @@
 	const recoveredEv = (e: Ev) => !!e.href && newestFail.has(e) && failureRecoveredNow(e.href);
 	const showWho = (e: Ev) => !!e.who && e.who !== 'Automatic';
 	/* compact: a person is named only on Merged and Approved rows (a deploy's actor is the controller's) */
+	/* a merge names the GitHub author; every other event names the cluster user who deployed or approved it */
+	const whoSrc = (e: Ev) => (e.kind === 'merged' ? avatarSrc(e.who) : actorSrc(e.who));
 	const compactWho = (e: Ev) => showWho(e) && (e.kind === 'merged' || /approv/i.test(e.words)) && !(e.kind === 'merged' && !!headerWho && e.who === headerWho);
 	/* compact: a place event draws its env as the chip, so the verb drops the words that say it again ("Held in staging" + STAGING = "Held" + STAGING, as "Deployed" + DEV) */
 	const TIERS = /\b(dev|test|staging|prod)\b/gi;
@@ -128,7 +130,7 @@
 					{#if multiApp && e.app}<span class="t-meta inline-flex min-w-0 shrink items-center gap-1 text-fg-muted" data-ev-app><AppGlyph name={e.app} size={20} class="shrink-0" /><span class="min-w-0 [overflow-wrap:anywhere] sm:truncate">{e.app}</span></span>{/if}
 					{#if waveOf(e)}<span class="t-meta shrink-0 whitespace-nowrap text-fg-muted" data-ev-wave>{waveOf(e)}</span>{/if}
 					{#if sites}<span class="t-meta min-w-0 truncate text-fg-muted max-sm:hidden" data-ev-sites>{sites}</span>{/if}
-					{#if compactWho(e)}<span class="t-meta inline-flex min-w-0 items-center gap-1.5 text-fg-muted max-sm:hidden" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="truncate">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
+					{#if compactWho(e)}<span class="t-meta inline-flex min-w-0 items-center gap-1.5 text-fg-muted max-sm:hidden" data-ev-who>{#if !isViewer(e.who)}<Avatar name={e.who ?? ''} src={whoSrc(e)} size={16} />{/if}<span class="truncate">{isViewer(e.who) ? 'you' : e.who}</span></span>{/if}
 					<span class="t-meta ml-auto shrink-0 whitespace-nowrap tabular-nums text-fg-subtle" title={clock(e.at)} data-ev-age>{ago(e.at)}</span>
 					<!-- the row's link cue AT REST (review 2026-12-04: a hover-only affordance is invisible on touch): a chevron opens the rollout, the square arrow leaves for GitHub / CI; a row with no link keeps the 12px track so every age ends at one x -->
 					<span class="flex w-3 shrink-0 items-center justify-center text-fg-subtle" aria-hidden="true" data-ev-cue={ln ? (ln.ext ? 'ext' : 'in') : undefined}>{#if ln}{#if ln.ext}<ArrowUpRightFromSquareOutline class="h-3 w-3" />{:else}<ChevronRightOutline class="h-3 w-3" />{/if}{/if}</span>
@@ -167,7 +169,7 @@
 					<span class="cdh-age t-meta flex h-5 items-center justify-end whitespace-nowrap tabular-nums text-fg-subtle" title={clock(e.at)} data-ev-age>{ago(e.at)}</span>
 					<span class="cdh-l2 t-meta flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted">
 						{#if e.build && e.build !== headBuild /* ship-feeds: the header names the build once; a row prints it only when it DIFFERS (a rollback, an older build) */}<span class="t-code-sm whitespace-nowrap text-fg-muted" data-ev-build>{e.build}</span>{/if}
-						{#if showWho(e)}<span class="inline-flex min-w-0 items-center gap-1.5" data-ev-who>{#if !isViewer(e.who)}<Avatar name={personName(e.who) ?? e.who ?? ''} src={avatarSrc(e.who ?? '')} size={16} />{/if}<span class="[overflow-wrap:anywhere]">{isViewer(e.who) ? 'you' : (personName(e.who) ?? e.who)}</span></span>{/if}
+						{#if showWho(e)}<span class="inline-flex min-w-0 items-center gap-1.5" data-ev-who>{#if !isViewer(e.who)}<Avatar name={personName(e.who) ?? e.who ?? ''} src={whoSrc(e)} size={16} />{/if}<span class="[overflow-wrap:anywhere]">{isViewer(e.who) ? 'you' : (personName(e.who) ?? e.who)}</span></span>{/if}
 						{#if e.cause || e.from}<span class="min-w-0 [overflow-wrap:anywhere]" data-ev-cause title={[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}>{[e.from ? `from ${e.from}` : '', e.cause ?? ''].filter(Boolean).join(' · ')}</span>{/if}
 						{#if ln}<a href={ln.href} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link inline-flex items-center gap-1 whitespace-nowrap text-fg-subtle hover:text-fg" data-ev-link>{ln.text}{#if ln.ext}<ArrowUpRightFromSquareOutline class="h-3 w-3" aria-hidden="true" />{:else}<ChevronRightOutline class="h-3 w-3" aria-hidden="true" />{/if}</a>{/if}
 					</span>

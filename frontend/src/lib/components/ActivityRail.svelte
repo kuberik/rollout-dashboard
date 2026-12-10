@@ -16,6 +16,7 @@
 	import ActivityDayHeader from './ActivityDayHeader.svelte';
 	import ActivitySentence from '$lib/components/ActivitySentence.svelte';
 	import { actorFrom, type Actor } from '$lib/actor';
+	import { actorSrc } from '$lib/components/new/data';
 	import type { ActivityKind } from '$lib/view-models/activity-verb';
 	import { activityKindOf } from '$lib/view-models/activity-kind';
 	import { bakePaused } from '$lib/bake-hold';
@@ -41,7 +42,7 @@
 		maxEntries = null,
 		dayHeaders = true,
 		onday = undefined,
-		avatarFor = () => undefined
+		avatarFor = actorSrc
 	}: {
 		rollouts: Rollout[];
 		environments?: Environment[];

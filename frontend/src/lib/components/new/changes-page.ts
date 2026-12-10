@@ -57,7 +57,7 @@ export type PChange = {
 	worst?: string;
 };
 
-export type AttentionItem = { key: string; /** r2 D3: the ask this item belongs to (the rollout row's key, Home's Needs-you key); several changes of one ride fold under one ask */ ask: string; p: PChange; model: AttentionModel; href: string; openHref: string; rollbackHref: string | null; /** the rollout the failure is on (where Retry lives), not the change page */ retryHref?: string; yours: boolean; id: { name: string; ref: string; person?: string; you: boolean; repo?: string }; card: RepoCardModel };
+export type AttentionItem = { key: string; /** r2 D3: the ask this item belongs to (the rollout row's key, Home's Needs-you key); several changes of one ride fold under one ask */ ask: string; p: PChange; model: AttentionModel; href: string; openHref: string; rollbackHref: string | null; /** the rollout the failure is on (where Retry lives), not the change page */ retryHref?: string; yours: boolean; id: { name: string; ref: string; person?: string; login?: string; you: boolean; repo?: string }; card: RepoCardModel };
 export type RepoGroup = { repo: string; changes: PChange[]; landed: PChange[]; flying: number; worst: number; href: string };
 export type RestRepo = { key: string; repo: string; href: string; ref: string; title: string; age: string };
 export type Banner = { p: PChange; title: string; check: { name: string; message: string } | null; line: string | null; change: ChangeLine; openHref: string; rollbackHref: string | null; recovered?: boolean; meta: BannerMeta };
@@ -200,7 +200,7 @@ function changesPageRaw(hs: HomeState): ChangesPage {
 		if (a?.kind === 'rollback') return actionHref(a);
 		return p.c.action && /rollback|roll back/i.test(p.c.action.label + p.c.action.href) ? p.c.action.href : null;
 	};
-	const changeLine = (p: PChange): ChangeLine => { const you = isViewer(p.c.who); const person = personName(p.c.who); return { title: p.c.title, ref: p.ref, person: you ? 'you' : person ?? undefined, you, src: you || !person ? null : avatarSrc(person) ?? null }; };
+	const changeLine = (p: PChange): ChangeLine => { const you = isViewer(p.c.who); const person = personName(p.c.who); return { title: p.c.title, ref: p.ref, person: you ? 'you' : person ?? undefined, you, src: you || !person ? null : avatarSrc(p.c.who) ?? null }; };
 	const banner: Banner | null = lead
 		? { p: lead, title: failedBannerTitle(lead.ride.app, gateOf(lead.c) || lead.c.at || '', placeOf(lead.c), failingNowOf(lead.ride.row)), check: lead.c.failure?.check ? { name: lead.c.failure.check, message: lead.c.failure.message ?? '' } : null, line: lead.c.failure?.line ?? null, change: changeLine(lead), meta: bannerMeta(lead.ride.row), openHref: lead.ride.href, rollbackHref: rollbackOf(lead), recovered: !!lead.ride.row?.failure?.recovered }
 		: null;
@@ -225,8 +225,8 @@ function changesPageRaw(hs: HomeState): ChangesPage {
 			key, ask: a.key, p: x, model, href: x.c.changeHref ?? a.href, openHref: x.c.changeHref ?? a.href, rollbackHref: a.rollbackHref, retryHref: a.href, yours: !a.failed, id,
 			card: cardOf(one(x), TIERS.filter((t) => x.c.tiers.includes(t)))
 		});
-		const first = mk(p, a.model, { name: a.app, ref: a.id.ref ?? p.ref, person: a.id.you ? undefined : a.id.person, you: !!a.id.you, repo: p.c.repo }, head ? head.c.key : a.key);
-		const extra = riders.filter((x) => x !== head).map((x) => mk(x, { ...a.model, title: x.c.title }, { name: a.app, ref: x.ref, person: isViewer(x.c.who) ? undefined : personName(x.c.who) ?? undefined, you: isViewer(x.c.who), repo: x.c.repo }, x.c.key));
+		const first = mk(p, a.model, { name: a.app, ref: a.id.ref ?? p.ref, person: a.id.you ? undefined : a.id.person, login: a.id.you ? undefined : a.id.login, you: !!a.id.you, repo: p.c.repo }, head ? head.c.key : a.key);
+		const extra = riders.filter((x) => x !== head).map((x) => mk(x, { ...a.model, title: x.c.title }, { name: a.app, ref: x.ref, person: isViewer(x.c.who) ? undefined : personName(x.c.who) ?? undefined, login: isViewer(x.c.who) ? undefined : x.c.who ?? undefined, you: isViewer(x.c.who), repo: x.c.repo }, x.c.key));
 		return [first, ...extra];
 	});
 

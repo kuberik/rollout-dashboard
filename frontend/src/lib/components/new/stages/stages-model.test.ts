@@ -42,6 +42,15 @@ describe('stages model: the shape is topology, never state', () => {
 			expect(flags).toEqual([...flags].sort((a, b) => Number(b) - Number(a)));
 		}
 	});
+	it('"Wave N" prints only over a tier that draws more than one wave column (Luka 2026-12-09: no lone "Wave 1")', () => {
+		const views = [...SLUGS.map((slug) => stagesOf({ kind: 'change', change: findChange(slug, 'incident')! }, 'incident')), ...apps('incident').items.map((a) => stagesOf({ kind: 'app', app: a.app }, 'incident'))];
+		let multi = 0;
+		for (const { columns } of views) for (const c of columns) {
+			expect(c.multi).toBe(columns.filter((x) => x.tier === c.tier).length > 1);
+			if (c.multi) multi++;
+		}
+		expect(multi).toBeGreaterThan(0);
+	});
 	for (const slug of SLUGS) for (const s of SCEN) {
 		it(`${slug} (${s}): tile states agree with countsOf`, () => {
 			const c = findChange(slug, s);

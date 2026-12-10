@@ -45,7 +45,7 @@
 	import { fetchManifest } from '$lib/api/manifests';
 	import { commitQueryOptions } from '$lib/api/commit';
 	import { fetchGithubStatus, githubStatusQueryKey } from '$lib/api/github';
-	import { avatarForLogin as resolveAvatarForLogin } from '$lib/github-avatar';
+	import { avatarForActor, avatarForLogin as resolveAvatarForLogin } from '$lib/github-avatar';
 	import { href } from '$lib/paths';
 	import { pageTitle } from '$lib/page-title';
 	import { now } from '$lib/stores/time';
@@ -512,7 +512,7 @@
 							{#if entry.triggeredBy.kind === 'User'}
 								<Avatar
 									name={entry.triggeredBy.name}
-									src={avatarForLogin(entry.triggeredBy.name)}
+									src={avatarForActor(entry.triggeredBy.name, githubStatus.data)}
 									size={16}
 								/>
 								{entry.triggeredBy.name}

@@ -5,6 +5,7 @@ import { getDisplayVersion } from '$lib/utils';
 import type { Rollout } from '../../../../types';
 import type { DirItem } from './dir-model';
 import { stateWord, reasonOf } from './r6-model';
+import { approvalWord } from '../state-words';
 
 export type Facts = { from: string; to: string; title: string; approvable: boolean };
 
@@ -26,8 +27,10 @@ export function factsOf(item: DirItem): Facts {
 	return { from: '', to: cur, title: '', approvable: approve };
 }
 
-/** the row's own state word: a place the viewer can approve says "Needs you" (Home's word), the rest their state word */
-export const rowWord = (item: DirItem): string => (approvable(item) ? 'Needs you' : stateWord(item));
+/** the row's own state word: a place the viewer can approve says "Needs you" (Home's word) before its reason ("Needs you  Business hours"),
+ *  and "Needs your approval" when there is no reason, so the row under the Needs you divider never shows a bare mark (Luka 2026-12-10);
+ *  the rest their state word */
+export const rowWord = (item: DirItem): string => (approvable(item) ? (reasonOf(item) ? 'Needs you' : approvalWord(true)) : stateWord(item));
 /** a row that names its own state (the divider says another word) AND has a reason stacks them: the word on line 1, the reason under it at the word's x.
  *  The word never takes the reason's width, so the top (attention) row is never the one that truncates (R3-DES-5). */
 export const stacked = (item: DirItem, groupWord = ''): boolean => (rowWord(item) !== groupWord || !!reasonOf(item)) && !!reasonOf(item);
