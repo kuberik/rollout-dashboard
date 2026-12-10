@@ -531,6 +531,7 @@ lib/components/filter/QueryBar.svelte	aria-label	Remove … filter
 lib/components/filter/QueryBar.svelte	code	Search and filter
 lib/components/filter/QueryBar.svelte	code	Search or filter
 lib/components/filter/QueryBar.svelte	code	Tip: type …:… or -…:name
+lib/components/filter/QuickFilters.svelte	aria-label	…{v.count === null ? '' : ` $…`}
 lib/components/filter/QuickFilters.svelte	code	Quick filters
 lib/components/GateLabel.svelte	text	… from
 lib/components/GateLabel.svelte	aria-label	Open …
@@ -1068,12 +1069,11 @@ lib/components/new/ChangesPlumbBefore.svelte	code	Not deployed yet
 lib/components/new/ChangesPlumbBefore.svelte	text	Nothing has landed … yet.
 lib/components/new/ChangesPlumbBefore.svelte	label	Search and filter changes
 lib/components/new/ChangesPlumbBefore.svelte	placeholder	Search or filter changes
-lib/components/new/ChangesTeamList.svelte	text	… … at rest
 lib/components/new/ChangesTeamList.svelte	text	… … more at …
 lib/components/new/ChangesTeamList.svelte	text	… … more landed
-lib/components/new/ChangesTeamList.svelte	text	… Hide at rest
 lib/components/new/ChangesTeamList.svelte	text	… services
 lib/components/new/ChangesTeamList.svelte	text	… Show less
+lib/components/new/ChangesTeamList.svelte	text	All landed changes in History
 lib/components/new/ChangesTeamList.svelte	text	Clear filters
 lib/components/new/ChangesTeamList.svelte	title	In flight
 lib/components/new/ChangesTeamList.svelte	text	No changes match this filter.
@@ -1630,6 +1630,61 @@ lib/components/new/RolloutsBefore.svelte	text	No rollouts yet
 lib/components/new/RolloutsBefore.svelte	text	Nothing in the list fits this search and these filters.
 lib/components/new/RolloutsBefore.svelte	aria-label	Recent deploys
 lib/components/new/RolloutsBefore.svelte	text	Rollouts appear here as soon as one is deployed.
+lib/components/new/shipped-fleet.ts	code	… of … apps
+lib/components/new/shipped-fleet.ts	code	… of … regions
+lib/components/new/shipped-fleet.ts	code	Custom build
+lib/components/new/shipped-fleet.ts	code	In prod
+lib/components/new/shipped-fleet.ts	code	Not deployed
+lib/components/new/shipped-fleet.ts	code	Rolled back
+lib/components/new/shipped-ledger.ts	code	: r.sha ?? ''} … …
+lib/components/new/shipped-ledger.ts	code	… – today
+lib/components/new/shipped-ledger.ts	code	… … ${r.pr ?
+lib/components/new/shipped-ledger.ts	code	… before
+lib/components/new/shipped-ledger.ts	code	… of … regions
+lib/components/new/shipped-ledger.ts	code	Last week
+lib/components/new/shipped-ledger.ts	code	Not yet in …
+lib/components/new/shipped-ledger.ts	code	Rolled back
+lib/components/new/shipped-ledger.ts	code	Rolled back … before
+lib/components/new/shipped-ledger.ts	code	Rolled back after the cut
+lib/components/new/shipped-ledger.ts	code	Rolled back at …, … before the cut
+lib/components/new/shipped-ledger.ts	code	Rolled back at …, after the cut: live at the cut
+lib/components/new/shipped-ledger.ts	code	This week
+lib/components/new/shipped-ledger.ts	code	Week of …
+lib/components/new/Shipped.svelte	code	… … · … in …
+lib/components/new/Shipped.svelte	text	… after the cut, not listed
+lib/components/new/Shipped.svelte	title	… reached …{b.rb ? `, $… rolled back` : ''} · …
+lib/components/new/Shipped.svelte	placeholder	03:15 or yesterday 22:00
+lib/components/new/Shipped.svelte	text	Before … , …
+lib/components/new/Shipped.svelte	aria-label	Before a time
+lib/components/new/Shipped.svelte	text	Before a time
+lib/components/new/Shipped.svelte	aria-label	Changes that reached …, per …
+lib/components/new/Shipped.svelte	aria-label	Clear before …
+lib/components/new/Shipped.svelte	title	Click a bar to list its prod deploys
+lib/components/new/Shipped.svelte	aria-label	Cut time: a time today, yesterday 22:00, or 2026-12-09 03:15
+lib/components/new/Shipped.svelte	code	History starts …
+lib/components/new/Shipped.svelte	text	History starts … , …
+lib/components/new/Shipped.svelte	code	History starts …, …
+lib/components/new/Shipped.svelte	text	median merge to …
+lib/components/new/Shipped.svelte	text	Most changes
+lib/components/new/Shipped.svelte	code	Not in …
+lib/components/new/Shipped.svelte	text	Older: …
+lib/components/new/Shipped.svelte	text	Prod deploys · … h before
+lib/components/new/Shipped.svelte	aria-label	Prod deploys before the cut
+lib/components/new/Shipped.svelte	label	Quick filters
+lib/components/new/Shipped.svelte	title	Reached …
+lib/components/new/Shipped.svelte	text	rolled back
+lib/components/new/Shipped.svelte	code	Rolled back
+lib/components/new/Shipped.svelte	label	Search shipped changes
+lib/components/new/Shipped.svelte	aria-label	Shipped changes by day
+lib/components/new/Shipped.svelte	code	Some apps keep less history
+lib/components/new/Shipped.svelte	label	Time range
+lib/components/new/Shipped.svelte	code	Too short for the cut
+lib/components/new/ShippedRow.svelte	code	: in …, not yet in …
+lib/components/new/ShippedRow.svelte	code	… …${word ?
+lib/components/new/ShippedRow.svelte	code	Deployed to …
+lib/components/new/ShippedRow.svelte	text	rolled back
+lib/components/new/ShippedRow.svelte	code	Rolled back at …, running again
+lib/components/new/ShippedRow.svelte	code	Rolled back in prod
 lib/components/new/Slipway.svelte	code	… animate-pulse
 lib/components/new/Slipway.svelte	code	…… ago
 lib/components/new/Slipway.svelte	code	…${n.hold && !n.holdC ?
@@ -2779,6 +2834,9 @@ routes/activity/+page.svelte	text	Widen to all time
 routes/apps/[name]/+layout.svelte	label	App sections
 routes/changes/[...slug]/+page.svelte	text	Change …
 routes/changes/[...slug]/+page.svelte	headline	This change does not exist
+routes/changes/+layout.svelte	label	Changes sections
+routes/changes/+layout.svelte	code	In flight
+routes/changes/shipped/+page.svelte	text	Change history
 routes/dependencies/+page.svelte	code	: ''} · has …
 routes/dependencies/+page.svelte	code	… cannot take their next release until ….
 routes/dependencies/+page.svelte	code	… has not deployed a version of it here.

@@ -101,6 +101,8 @@
 		const w = chipsOf(e).length ? e.words.replace(/\s+in\s+.*$/i, '') : e.words;
 		return w.replace(/^Wave \d+\s+/i, '').replace(/^./, (x) => x.toUpperCase());
 	};
+	/** a deploy of a NEWER build that carries the change (reach.ts: the exact build was skipped here): the row says which build, quietly; the header's own build is never repeated */
+	const carriedBy = (e: Ev) => !!e.build && e.build !== headBuild && (e.kind === 'deployed' || e.kind === 'redeploy' || e.kind === 'moving');
 	const waveOf = (e: Ev) => (e.wave != null ? `Wave ${e.wave}` : /^Wave \d+/i.test(e.words) ? /^Wave \d+/i.exec(e.words)![0] : '');
 	const lineEvents = $derived(compact ? events.slice(0, max) : []);
 	const earlier = $derived(compact ? Math.max(0, events.length - max) : 0);
@@ -127,6 +129,7 @@
 					</span>
 					{#if ln}<a href={ln.ext ? ln.href : toHref(ln.href)} target={ln.ext ? '_blank' : undefined} rel={ln.ext ? 'noopener noreferrer' : undefined} class="tap-link t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" title={ln.ext ? `Open ${ln.text.toLowerCase()} ↗` : 'Open rollout'} data-ev-verb data-ev-link>{verbOf(e)}</a>{:else}<span class="t-ui shrink-0 whitespace-nowrap {recoveredEv(e) ? 'text-fg-muted' : verbInk(e)}" data-ev-verb>{verbOf(e)}</span>{/if}
 					{#each chipsOf(e) as tier (tier)}<Chip role="env" theme={envTheme(tier)} label={tier} class="shrink-0" />{/each}
+					{#if carriedBy(e)}<span class="t-meta shrink-0 whitespace-nowrap text-fg-muted" data-ev-build>in <span class="t-code-sm">{e.build}</span></span>{/if}
 					{#if multiApp && e.app}<span class="t-meta inline-flex min-w-0 shrink items-center gap-1 text-fg-muted" data-ev-app><AppGlyph name={e.app} size={20} class="shrink-0" /><span class="min-w-0 [overflow-wrap:anywhere] sm:truncate">{e.app}</span></span>{/if}
 					{#if waveOf(e)}<span class="t-meta shrink-0 whitespace-nowrap text-fg-muted" data-ev-wave>{waveOf(e)}</span>{/if}
 					{#if sites}<span class="t-meta min-w-0 truncate text-fg-muted max-sm:hidden" data-ev-sites>{sites}</span>{/if}

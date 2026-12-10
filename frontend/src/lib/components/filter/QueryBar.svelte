@@ -432,7 +432,8 @@
 		<input bind:this={input} value={draft} {oninput} onkeydown={onkey} onfocus={() => { if (quiet) return; open = true; if (matchMedia?.('(max-width: 639px)')?.matches) root?.scrollIntoView({ block: 'start' }); }}
 			class="qb-in" class:has-toks={toks.length > 0} class:bare={!search && toks.length > 0} placeholder={!search && toks.length ? '' : phonePh ? placeholderShort : placeholder} data-ph-short={placeholderShort}
 			aria-label={label} autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded={showPanel && mode === 'props'} aria-controls="{uid}-panel" aria-autocomplete="list" data-query-input />
-		{#if filtered}
+		<!-- one token and no words: the token's own × is the clear, so the field draws one × (R7-DES-8) -->
+		{#if filtered && !(toks.length === 1 && !draft.trim() && !query.q)}
 			<button type="button" class="qb-clear" onclick={clearAll} onpointerdown={(e) => e.preventDefault()} aria-label="Clear search and filters" title="Clear all" data-filter-clear><CloseOutline class="h-3.5 w-3.5" aria-hidden="true" /></button>
 		{:else if !focused}
 			<kbd class="kbd qb-kbd" aria-hidden="true">/</kbd>

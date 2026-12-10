@@ -134,7 +134,8 @@
 	/* ONE production tally (stages-model prodTally) for every version: the places, and the strip's marks (one per wave) so "0 of 5" beside 3 marks says "3 waves" */
 	const prod = $derived(prodTally(stg));
 	const prodText = $derived(`${prod.n} of ${prod.of}${!multiApp && prod.marks > 1 && prod.marks !== prod.of ? ` · ${prod.marks} waves` : ''}`);
-	const carrying = $derived(new Set(places.filter((p) => p.kind === 'running' || p.kind === 'failed').map((p) => p.current).filter(Boolean)).size);
+	/* the builds that carried the change (commitsOf, containment via reach.ts): the card's "N builds carry it" and the Summary's count */
+	const carrying = $derived(cm.builds.length);
 	/* change-page-why: the focal card's model and the four milestones (where-model.ts); the header chip is the change's ONE key over every place it touches */
 	const where = $derived(wb ? whereOf(c, scenario) : null);
 	const journey = $derived(why ? journeyOf(c, scenario) : null);
