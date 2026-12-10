@@ -178,6 +178,12 @@ function revisionOf(repo: string, tag: string): string {
 	return /^[0-9a-f]+$/i.test(tag) ? tag : expandSha(tag);
 }
 
+/** a mock app's release ladder (oldest first) and the revision each of its tags carries, for fixtures that must agree with the change records (history-depth.ts) */
+export function ladderOf(app: string): { ladder: readonly string[]; revision: (tag: string) => string } | null {
+	const a = APPS[app] ?? EXTRA_APPS[app];
+	return a ? { ladder: a.ladder, revision: (t) => revisionOf(a.repo, t) } : null;
+}
+
 function identifiersFor(repo: string, tag: string): string[] {
 	const ids = [tag, expandSha(tag)];
 	const alias = REVISION_ALIASES[repo]?.[tag];
@@ -586,8 +592,8 @@ const APPS: Record<string, AppFixture> = {
 	'recommender-svc': curated(
 		OWNER,
 		'recommender-svc',
-		['88c0e51', '4b9c2e1'],
-		['Retrain ranking model on latest interaction data']
+		['88c0e51', '4b9c2e1', '9d1f7a3'],
+		['Retrain ranking model on latest interaction data', 'Cache ranked candidates between requests']
 	),
 	/**
 	 * ⭐ (2026-10-10, truth-bug fix) WAS `pooled()`. Picking a headline by
@@ -947,6 +953,8 @@ const EXPLICIT_MERGE_MINUTES_AGO: Readonly<Record<string, number>> = {
 	// (`FLEET`, `mock-data.ts`), exactly the generic curve's newest-step age,
 	// so the merge tied with the deploy instant. Pinned 15 minutes before it.
 	'4b9c2e1': 6 * 60 + 15,
+	// recommender-svc's next build (2026-12-10): merged after #28, before dev ran it (30m ago)
+	'9d1f7a3': 50,
 	// hello-world-prod's own head is `a1b2c3d`, deployed `hcAgo(120)`
 	// (`mock-promote.ts`'s `HW_CURRENT.prod`) — merge 160 minutes ago reads
 	// as a ~40-minute merge→prod lead.

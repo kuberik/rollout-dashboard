@@ -15,7 +15,7 @@ import { oldestFirst, newestFirst, earliest, latest, isLater, isNotEarlier } fro
 import type { Rollout } from '$lib/../types';
 import { availableReleases, releaseCandidates } from '$lib/releases/registry.svelte';
 import {
-	changes, candidateBuilds, shortBuild, placesOfChange, historyOfChange, changeCommits, runsIn, rowsOf, rollouts, heldBehind, lastHealthy, ago,
+	changes, candidateBuilds, carriesRev, shortBuild, placesOfChange, historyOfChange, changeCommits, runsIn, rowsOf, rollouts, heldBehind, lastHealthy, ago,
 	buildInQuestionFacts, deployedBuild, stepsOf, buildTitle, pathReach, reachSentence, buildCommitOf, failureRecovered,
 	type TChange, type TRow, type HomeState, type TierKey, type Step, waitClock, waveInfoOfHref
 } from '../data';
@@ -28,6 +28,7 @@ import { rangeJson, pullJson } from '../github-read.svelte';
 import { slots, isViewer, span, folioFacts, type Slot } from '../change-view';
 import { lagLabel } from '$lib/view-models/env-rank';
 import { source } from '$lib/components/home/sketch/home-data';
+import { recordChange } from '../shipped-fleet';
 import { TIER_RANK as TIER_RANKS, tierRank } from '$lib/view-models/sites-waves';
 
 type RawV = { revision?: string; tag?: string; version?: string };
@@ -54,7 +55,8 @@ export function canonicalSlug(raw: string, scenario: HomeState = 'incident'): st
 export function findChange(slug: string, scenario: HomeState): TChange | null {
 	const href = `/changes/${slug.replace(/^\/+|\/+$/g, '')}`;
 	const xs = changes(scenario, { rolledBackLands: true }).items.filter((i) => i.changeHref === href);
-	return xs.find((i) => !i.rolledBack) ?? xs[0] ?? null;
+	/* an older change the Changes list does not carry (the ledger lists it, R5-UX-4): the change record itself, landed in production */
+	return xs.find((i) => !i.rolledBack) ?? xs[0] ?? recordChange(slug, scenario);
 }
 
 export type PlaceKind = 'failed' | 'waiting' | 'running' | 'unaffected';
@@ -115,7 +117,7 @@ function classifiedRaw(c: TChange, scenario: HomeState): { all: Unit[]; places: 
 	return { all, places, unaffected };
 }
 /** a build is looked up by the CHANGE's repo (platform-telemetry), never by the place's app name (telemetry-indexer), so a multi-service change finds its build on every service */
-const carriesBuild = (c: Pick<TChange, 'mergedAt' | 'repo'>, v: RawV) => { const k = changeBySha(c.repo, shortRevision(v.revision ?? v.tag ?? '')); return !!k && isNotEarlier(k.mergedAt, c.mergedAt); };
+const carriesBuild = (c: Pick<TChange, 'mergedAt' | 'repo' | 'title'>, v: RawV) => carriesRev(c, shortRevision(v.revision ?? v.tag ?? ''));
 export const runningN = (ps: Place[]) => ps.filter((p) => p.kind === 'running').length;
 /** CE2: THE count of the page, with its unit, read from here by the header, the Places rollup and the tests: "9 places · 3 live · 5 waiting · 1 not affected" */
 /** a failed place whose checks are all OK again (its rollout row's own `failure.recovered`, or the tab row behind a newer-build failure) */
@@ -330,6 +332,8 @@ export function commitsOf(c: TChange, scenario: HomeState, lead: Place | null = 
 	/* changedetail-9 CE1: ONE row per build; a place where that build failed is a chip with failed:true (a02f1c4: dev live, staging failed), never a second row of the same build */
 	const add = (p: { app: string; label: string; tier: TierKey }, build: string, failed: boolean) => { const k = `${p.app}|${build}`; const e = by.get(k) ?? { app: p.app, build, places: [], chips: [] }; if (!e.chips.some((x) => x.label === p.label)) { e.places.push(p.label); e.chips.push({ label: p.label, tier: p.tier, failed }); } by.set(k, e); };
 	for (const p of cl.all) if ((p.containsChange || (p.state === 'failed' && hist.some((h) => h.href === p.href && h.build === p.current))) && p.current) add(p, p.current, p.state === 'failed');
+	/* containment (reach.ts): every build that CARRIED the change somewhere is a build of it, also one a place has since moved past (dev's own 4b9c2e1 before 9d1f7a3), never only the builds places run now */
+	for (const h of hist) { const u = cl.all.find((x) => x.href === h.href); if (u && h.outcome !== 'Failed' && h.kind !== 'rollback') add({ app: u.app, label: u.label, tier: u.tier }, h.build, false); }
 	/* changedetail-8 CD1: a place that ran the change healthily and then failed a NEWER build: the carrying build is listed (it is the one Places says is live), the failing one is a chip of the newer build */
 	for (const p of cl.places) if (p.newerFails && p.carried) add(p, p.carried, false);
 	/* changedetail-9 CE2: a build other than the one that first carried the change is the NEWER build (f4a2c19 on #90, a11c202 on #36) */

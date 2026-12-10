@@ -12,7 +12,7 @@
 	 * ?opt=before, QueryBar (the shared search).
 	 */
 
-	import { RocketOutline, CheckOutline, ChevronDownOutline, ChevronUpOutline, CodeBranchOutline } from 'flowbite-svelte-icons';
+	import { RocketOutline, CheckOutline, ChevronDownOutline, ChevronUpOutline, ChevronRightOutline, CodeBranchOutline } from 'flowbite-svelte-icons';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Card from '$lib/components/Card.svelte';
@@ -26,6 +26,7 @@
 	import QuickFilters, { type QuickItem, type QuickLead } from '$lib/components/filter/QuickFilters.svelte';
 	import { isFiltered, EMPTY_QUERY, type FilterQuery, queryString } from '$lib/components/filter/filter-model';
 	import { parseChangeFilter, changeParams, keepChangeAuthor, changeDefsAuthor, changeText } from './changes-filter';
+	import { queryParams } from '../filter/filter-model';
 	import { stateWord } from './state-words';
 	import { viewerLogin } from '$lib/components/home/sketch/home-data';
 	import { ago, type HomeState } from './data';
@@ -37,6 +38,15 @@
 	/* the query the list reads: the address, plus author:me when the list opens mine-first, the viewer has an identity and nothing says otherwise */
 	const effective = (q: URLSearchParams): URLSearchParams => (mineByDefault ? withMineDefault(q, !!viewerLogin()) : q);
 	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor));
+	/* Luka 2026-12-10: Landed opens the History tab with the same filter. Repo, author and words carry over; state and env presets describe
+	   in-flight rows and have no History meaning, and "Landed 24h" becomes History's 24h range. */
+	const historyHref = $derived.by(() => {
+		const keep = { q: f.q, clauses: f.clauses.filter((c) => c.key === 'repo' || c.key === 'author') };
+		const p = queryParams(new URLSearchParams(), keep, [{ key: 'repo' }, { key: 'author' }]);
+		if (f.clauses.some((c) => c.key === 'landed' && c.values.includes('today'))) p.set('range', '24h');
+		const qs = p.toString();
+		return `/changes/shipped${qs ? `?${qs}` : ''}`;
+	});
 	let written = page.url.search;
 	function go(params: URLSearchParams) {
 		written = queryString(params);
@@ -66,7 +76,7 @@
 	});
 	const all = $derived(allChanges(hs));
 	/* the bar's options and the quick filters' counts: every in-flight row and every landed one, unfiltered */
-	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.rest.map(entryOfRow), ...all.landed.map(entryOfLanded)]);
+	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.landed.map(entryOfLanded)]);
 	/* AD opts r2 #7: a preset counts what pressing it would leave (within the rest of the query) */
 	/* the chips (Luka 18:37: "with icons like we did on rollouts"): the shared QuickFilters, rollouts r6's chip */
 	const LEAD: Record<string, QuickLead> = { mine: { icon: 'user' }, failing: { dot: 'failed' }, waiting: { dot: 'approval' }, prod: { env: 'prod' }, today: { icon: 'check' } };
@@ -137,14 +147,6 @@
 	{/if}
 {/snippet}
 
-<!-- a change deployed and resting at a stop: not in flight (Home's rule); its env tag says where it rests -->
-{#snippet rrow(r: ScopeRow)}
-	<ChangeRow app={r.app ?? repoName(r.repo)} title={r.title} href={r.href} ref={changeRef({ prNumber: r.prNumber, prHref: r.refHref, commitHref: r.refHref, ref: r.ref, repo: r.repo })} author={showWho(r) ? r.login ?? r.person : null} viewerAsYou={false}
-		tier={r.col === 'merged' ? null : r.col} word="Deployed" wordClass="text-fg-muted" age={r.age} class="plb-l" attrs={{ 'data-rest': r.key }}>
-		{#snippet mark()}<StatusMark state="newest" />{/snippet}
-	</ChangeRow>
-{/snippet}
-
 {#snippet lrow(l: ScopeLanded)}
 	<ChangeRow app={l.app ?? repoName(l.repo)} title={l.title} href={l.href} ref={changeRef({ prNumber: l.prNumber ?? null, prHref: l.refHref ?? null, commitHref: l.refHref ?? null, ref: l.ref, repo: l.repo })} author={showWho(l) ? l.login ?? l.person : null} viewerAsYou={false} age={l.age} class="plb-l" />
 {/snippet}
@@ -203,10 +205,7 @@
 				{:else}
 					<p class="t-meta px-4 py-3 text-fg-subtle" data-filter-empty>{filtered ? 'No changes match this filter.' : 'Nothing has landed yet.'}</p>
 				{/if}
-				{#if P.rest.length}
-					<button type="button" class="plb-more plb-more-l tap-link fold-ring" data-more="rest" aria-expanded={!!open['rest']} onclick={() => more('rest')}>{#if open['rest']}Hide at rest<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{P.rest.length} at rest<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button>
-					{#if open['rest']}<ul class="plb-landed change-rows" data-at-rest>{#each P.rest as r (r.key)}{@render rrow(r)}{/each}</ul>{/if}
-				{/if}
+				<a href={historyHref} class="plb-more plb-more-l tap-link fold-ring" data-landed-history>All landed changes in History<ChevronRightOutline class="h-3.5 w-3.5" aria-hidden="true" /></a>
 			</Card>
 		</section>
 	</div></div>

@@ -433,6 +433,8 @@ export type FleetSpec = {
 	currentVersion: string;
 	previousVersion?: string;
 	deployedAgoMin: number;
+	/** builds the place ran BETWEEN its previous and its current one, newest first (minutes ago): a place that ran the change's own build and has since moved on */
+	between?: { version: string; agoMin: number }[];
 };
 
 /**
@@ -538,8 +540,11 @@ export const FLEET: FleetSpec[] = [
 	// the app's own ladder ROOT (`github-data.ts`) — its merge already
 	// floors at 31+ days (comfortably covers the backfill depth) and is
 	// not the viewer's change, so naming it here is free.
-	{ app: 'recommender-svc', env: 'dev',     bake: 'Succeeded',  currentVersion: '4b9c2e1', previousVersion: '88c0e51', deployedAgoMin: 6 * 60 },
-	{ app: 'recommender-svc', env: 'prod',    bake: 'Succeeded',  currentVersion: '88c0e51', deployedAgoMin: 2 * 24 * 60 }
+	// ⭐ (2026-12-10, containment) recommender-svc#28 (`4b9c2e1`) is the SKIPPED-BUILD story (reach.ts): dev ran its own build for 6h,
+	// then both places took the next build `9d1f7a3` (whose ancestry includes #28). Prod never ran `4b9c2e1`, and the change page says
+	// prod REACHED #28 when `9d1f7a3` deployed there (15m ago), "in 9d1f7a3". Prod's `88c0e51` is the build before the change.
+	{ app: 'recommender-svc', env: 'dev',     bake: 'Succeeded',  currentVersion: '9d1f7a3', previousVersion: '88c0e51', deployedAgoMin: 30, between: [{ version: '4b9c2e1', agoMin: 6 * 60 }] },
+	{ app: 'recommender-svc', env: 'prod',    bake: 'Succeeded',  currentVersion: '9d1f7a3', previousVersion: '88c0e51', deployedAgoMin: 15 }
 ];
 
 /**
@@ -740,6 +745,14 @@ export const mkFleetRollout = (s: FleetSpec) => {
 			bakeStartTime: hcAgo(s.deployedAgoMin),
 			bakeEndTime: hcAgo(s.deployedAgoMin - 1)
 		},
+		...(s.between ?? []).map((b) => ({
+			version: fleetVersion(s.app, b.version),
+			timestamp: hcAgo(b.agoMin),
+			triggeredBy: { kind: 'System', name: 'System' },
+			bakeStatus: 'Succeeded' as const,
+			bakeStartTime: hcAgo(b.agoMin),
+			bakeEndTime: hcAgo(b.agoMin - 1)
+		})),
 		...(s.previousVersion ? [{
 			version: fleetVersion(s.app, s.previousVersion),
 			timestamp: hcAgo(s.deployedAgoMin + 6 * 60),

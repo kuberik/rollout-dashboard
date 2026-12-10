@@ -27,7 +27,7 @@
 	 *
 	 * Buttons keep `aria-pressed` (the contract the callers' tests read).
 	 */
-	type Option = { value: T; label: string; title?: string };
+	type Option = { value: T; label: string; title?: string; /** this one option is off (its title says why) */ disabled?: boolean };
 
 	let {
 		options,
@@ -57,7 +57,7 @@
 			class="seg-btn tabular-nums"
 			aria-pressed={value === o.value}
 			title={o.title}
-			{disabled}
+			disabled={disabled || o.disabled}
 			onclick={() => onChange(o.value)}>{o.label}</button
 		>
 	{/each}

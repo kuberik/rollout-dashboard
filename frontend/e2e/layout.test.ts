@@ -284,12 +284,14 @@ const SPECS: Spec[] = [
 	fixed('env page opt why', '/envs/prod?opt=why'),
 	fixed('activity', '/activity'),
 	fixed('changes', '/changes'),
+	fixed('changes history', '/changes/shipped'),
 	fixed('changes before', '/changes?opt=before'),
 	/* changes-list-why: ?opt=why, the page built from its why note (Landed stays the marked fluid side column; Team is a digest card) */
 	fixed('changes opt why', '/changes?opt=why'),
 	fixed('dependencies', '/dependencies'),
 	linked('app page', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/),
 	linked('app progress', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '/progress'),
+	linked('app history', '/apps', 'a[href^="/apps/"]', /^\/apps\/?$/, '/history'),
 	/* app-page-film: ?opt=film, the film-grade app page awaiting Luka's OK (shipping-api is the film-app fixture's rich example; the split keeps its marked fluid aside) */
 	fixed('app page opt film', '/apps/shipping-api?opt=film'),
 	fixed('app page before', '/apps/shipping-api?opt=before'),

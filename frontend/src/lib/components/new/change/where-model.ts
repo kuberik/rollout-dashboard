@@ -161,9 +161,10 @@ function rowOf(c: TChange, scenario: HomeState, p: Place): WhereRow {
 		return { ...base, mark: 'done', state: 'rest', word: 'Deployed' };
 	}
 	if (rolledBackHere(c, scenario, p)) return { ...base, mark: 'back', state: 'rolledBack', word: STATE_WORD.rolledBack, age: rolledBackAge(p.href), build: null };
-	/* a place that runs a NEWER or custom build of the app (the build that replaced the change, or one off the release line): not carrying the change, so it is not counted
-	   and draws the hollow ring (it was never "not yet": there is nothing to wait for), with the word "Newer build" in neutral ink; an older build is simply not reached */
-	if (p.current && !notReached(p, scenario)) return { ...base, mark: 'notreached', state: 'none', word: 'Newer build', age: '', build: null };
+	/* a place whose build no longer carries a change it ran (replacedFrom) or runs a build off the release line: not counted, hollow ring, "Newer build" in neutral ink.
+	   An OLDER build of the line is simply not reached (notReached returns its lag label, or '' when the line has no count: still not null). A NEWER build that CONTAINS the change is
+	   not here at all: reach.ts makes that place run the change (a skipped build counts), so it is drawn with its own state and the age of the first containing deploy */
+	if (p.current && notReached(p, scenario) === null) return { ...base, mark: 'notreached', state: 'none', word: 'Newer build', age: '', build: null };
 	return { ...base, mark: 'notreached', state: 'none', word: 'Not reached', age: '', build: null };
 }
 
