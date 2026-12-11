@@ -124,6 +124,22 @@ token itself never reaches kube-apiserver, only spoke dashboards. See the doc co
 `pkg/kubernetes/context.go` and `pkg/kubernetes/visibility.go` for the full
 rule.
 
+Sign-in off means **read-only** by default: `getK8sWriteClient` answers every
+mutation with 403 (`readOnly: true`) and `/permissions[/all]` report nothing
+allowed, unless `ALLOW_ANONYMOUS_WRITES=true` (chart
+`dashboard.allowAnonymous`). A new mutating route must go through
+`getK8sWriteClient` and be added to `mutationRoutes` in
+`main_readonly_test.go`.
+
+The service account reads a fixed set of kinds (chart ClusterRole
+`rollout-dashboard-view`, never Secrets). So: arbitrary kinds a Flux
+inventory names are read as the signed-in user when there is one
+(`inventoryClient`); a registry pull Secret is a live GET (never cached),
+allowed by name via `dashboard.registrySecretNames`, falling back to the
+signed-in user (`getRegistrySecret`). A typed read of a kind that is not in
+`cachedByObject()` starts a cluster-wide informer on first use, so it needs
+list/watch on that kind cluster-wide in the chart.
+
 ## Kustomization Association
 
 Kustomizations are associated with rollouts using annotations:

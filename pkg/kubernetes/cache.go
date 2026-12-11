@@ -15,6 +15,7 @@ import (
 	rolloutv1alpha1 "github.com/kuberik/rollout-controller/api/v1alpha1"
 	kruiserolloutv1beta1 "github.com/openkruise/kruise-rollout-api/rollouts/v1beta1"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -453,7 +454,16 @@ func InitReadCache(ctx context.Context, syncTimeout time.Duration) {
 	cl, err := client.New(cfg, client.Options{
 		Scheme: scheme,
 		Mapper: mapper,
-		Cache:  &client.CacheOptions{Reader: c},
+		Cache: &client.CacheOptions{
+			Reader: c,
+			// Secrets are always a live GET, never an informer: the only
+			// Secret read is a release source's registry pull Secret, and the
+			// service account may get those by name only (chart value
+			// dashboard.registrySecretNames), never list or watch Secrets.
+			// Without this the first read would start a cluster-wide Secret
+			// informer, caching every Secret in memory.
+			DisableFor: []client.Object{&corev1.Secret{}},
+		},
 	})
 	if err != nil {
 		log.Printf("[read-cache] failed to build cache-backed client, reads stay uncached: %v", err)

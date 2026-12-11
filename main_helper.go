@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -10,7 +11,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	rolloutv1alpha1 "github.com/kuberik/rollout-controller/api/v1alpha1"
+	"github.com/kuberik/rollout-dashboard/pkg/auth"
 	"github.com/kuberik/rollout-dashboard/pkg/kubernetes"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
@@ -49,11 +52,40 @@ var writeClientFn = kubernetes.GetWriteClient
 
 // getK8sWriteClient is the handler-side helper for a per-request client
 // authorized as the actual signed-in operator (their impersonated identity). Use
-// this for every mutating route and every SelfSubjectAccessReview — never
-// downgrade these to getK8sReadClient's shared service-account identity.
+// this for every mutating route — never downgrade these to getK8sReadClient's
+// shared service-account identity.
+//
+// Without sign-in the dashboard is read-only: the request is refused with 403
+// before any client is built, unless anonymous writes were allowed
+// (ALLOW_ANONYMOUS_WRITES=true). SelfSubjectAccessReviews use
+// getK8sAccessReviewClient instead, which never refuses.
 func getK8sWriteClient(c *gin.Context) (*kubernetes.Client, bool) {
+	if auth.ReadOnly(auth.GetIdentityFromContext(c)) {
+		writeReadOnly(c)
+		return nil, false
+	}
+	return getK8sAccessReviewClient(c)
+}
+
+// writeReadOnly answers a mutation refused because the dashboard runs
+// without sign-in and anonymous writes are off.
+func writeReadOnly(c *gin.Context) {
+	c.JSON(http.StatusForbidden, gin.H{
+		"error":    "This dashboard is read-only",
+		"details":  auth.ErrAnonymousWritesDisabled.Error(),
+		"readOnly": true,
+	})
+}
+
+// getK8sAccessReviewClient is the per-request identity for a
+// SelfSubjectAccessReview (and, behind getK8sWriteClient, for a mutation).
+func getK8sAccessReviewClient(c *gin.Context) (*kubernetes.Client, bool) {
 	k8sClient, err := writeClientFn(c)
 	if err != nil {
+		if errors.Is(err, auth.ErrUnauthenticated) {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized", "details": err.Error()})
+			return nil, false
+		}
 		log.Printf("Failed to get Kubernetes write client: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error":   "Failed to initialize Kubernetes client",
@@ -62,6 +94,59 @@ func getK8sWriteClient(c *gin.Context) (*kubernetes.Client, bool) {
 		return nil, false
 	}
 	return k8sClient, true
+}
+
+// inventoryClientFn builds the signed-in user's client for inventory reads;
+// tests swap it.
+var inventoryClientFn = kubernetes.NewClientImpersonating
+
+// inventoryClient returns the read client to resolve a Flux inventory with.
+// With sign-in, the arbitrary kinds an inventory names are read as the
+// signed-in user (their RBAC decides; the service account only reads a fixed
+// set of kinds). Without sign-in, or if the user's client cannot be built,
+// the service account reads them.
+func inventoryClient(c *gin.Context, rc *kubernetes.Client) *kubernetes.Client {
+	id := auth.GetIdentityFromContext(c)
+	if id == nil {
+		return rc
+	}
+	uc, err := inventoryClientFn(*id)
+	if err != nil {
+		log.Printf("inventory reads fall back to the service account: %v", err)
+		return rc
+	}
+	return rc.WithInventoryReader(uc)
+}
+
+// registrySecretClientFn builds the signed-in user's client for a registry
+// pull Secret the service account may not read; tests swap it.
+var registrySecretClientFn = kubernetes.NewClientImpersonating
+
+// getRegistrySecret reads a release source's registry pull Secret. The
+// service account reads Secrets only by the names the chart grants
+// (dashboard.registrySecretNames). When it may not and a user is signed in,
+// the Secret is read as that user, so whoever may read it in their own
+// namespace still sees private tags. Otherwise the answer is a 403 that says
+// what to grant.
+func getRegistrySecret(c *gin.Context, rc *kubernetes.Client, namespace, name string) (*corev1.Secret, bool) {
+	secret, err := rc.GetSecret(c.Request.Context(), namespace, name)
+	if apierrors.IsForbidden(err) {
+		if id := auth.GetIdentityFromContext(c); id != nil {
+			if uc, uerr := registrySecretClientFn(*id); uerr == nil {
+				secret, err = uc.GetSecret(c.Request.Context(), namespace, name)
+			}
+		}
+	}
+	if err != nil {
+		log.Printf("Error fetching registry secret %s/%s: %v", namespace, name, err)
+		msg := "Failed to read the registry pull secret"
+		if apierrors.IsForbidden(err) {
+			msg = fmt.Sprintf("The dashboard may not read the registry pull secret %q: add it to the chart value dashboard.registrySecretNames", name)
+		}
+		writeUpstreamError(c, msg, err)
+		return nil, false
+	}
+	return secret, true
 }
 
 // localDashboardURL returns the external base URL of this dashboard.
