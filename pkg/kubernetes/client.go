@@ -32,6 +32,7 @@ import (
 	openkruisev1alpha1 "github.com/kuberik/openkruise-controller/api/v1alpha1"
 	rolloutv1alpha1 "github.com/kuberik/rollout-controller/api/v1alpha1"
 	releasev1alpha1 "github.com/kuberik/rollout-dashboard/pkg/apis/release/v1alpha1"
+	"github.com/kuberik/rollout-dashboard/pkg/auth"
 	kruiserolloutv1beta1 "github.com/openkruise/kruise-rollout-api/rollouts/v1beta1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -64,7 +65,7 @@ func (c *Client) GetClientset() kubernetes.Interface {
 
 // baseRestConfig returns the ambient REST config for this pod: in-cluster
 // service-account config first, falling back to a local kubeconfig (dev only).
-// This never carries a per-user bearer token — see restConfigWithToken.
+// This never carries a user identity — see restConfigImpersonating.
 func baseRestConfig() (*rest.Config, error) {
 	config, err := rest.InClusterConfig()
 	if err == nil {
@@ -101,29 +102,19 @@ func tuneRestConfig(config *rest.Config) *rest.Config {
 	return config
 }
 
-// restConfigWithToken returns baseRestConfig with the bearer token swapped for
-// the given OIDC token (host/CA/timeouts otherwise unchanged). Empty token
-// returns the base config unmodified (service-account/default auth).
-func restConfigWithToken(token string) (*rest.Config, error) {
+// restConfigImpersonating returns baseRestConfig (the dashboard's own service
+// account) with Impersonate-User/Impersonate-Group set to id, so the apiserver
+// authorizes every call as that user. id comes from a token the dashboard
+// verified itself (auth.RequireIdentityMiddleware); the user's token is never
+// sent to the apiserver.
+func restConfigImpersonating(id auth.Identity) (*rest.Config, error) {
 	base, err := baseRestConfig()
 	if err != nil {
 		return nil, err
 	}
-	if token == "" {
-		return base, nil
-	}
-	return &rest.Config{
-		Host:            base.Host,
-		APIPath:         base.APIPath,
-		ContentConfig:   base.ContentConfig,
-		BearerToken:     token,
-		BearerTokenFile: "", // Clear BearerTokenFile when using BearerToken
-		TLSClientConfig: base.TLSClientConfig,
-		UserAgent:       base.UserAgent,
-		QPS:             base.QPS,
-		Burst:           base.Burst,
-		Timeout:         base.Timeout,
-	}, nil
+	config := rest.CopyConfig(base)
+	config.Impersonate = rest.ImpersonationConfig{UserName: id.Username, Groups: id.Groups}
+	return config, nil
 }
 
 // buildScheme registers every group this dashboard reads or writes. Called
@@ -210,14 +201,18 @@ func sharedSchemeAndMapper() (*runtime.Scheme, meta.RESTMapper, error) {
 	return sharedScheme, sharedMapper, schemeMapperErr
 }
 
-// NewClient creates a Kubernetes client using service account credentials (in-cluster) or kubeconfig
+// NewClient creates a Kubernetes client using service account credentials
+// (in-cluster) or kubeconfig.
 func NewClient() (*Client, error) {
-	return NewClientWithToken("")
+	config, err := baseRestConfig()
+	if err != nil {
+		return nil, err
+	}
+	return newClientForConfig(config)
 }
 
-// NewClientWithToken creates a Kubernetes client using the provided OIDC token.
-// If token is empty, falls back to service account credentials (in-cluster) or
-// kubeconfig.
+// NewClientImpersonating creates a client that acts as id through the
+// dashboard service account's impersonate permission.
 //
 // Cheap to call per request: the Scheme and RESTMapper are built once
 // (sharedSchemeAndMapper) and reused here, so this only builds a fresh
@@ -225,11 +220,15 @@ func NewClient() (*Client, error) {
 // construction that does no discovery of its own. Callers needing a
 // long-lived, cache-backed reader should prefer GetReadClient/GetDefaultClient
 // instead of calling this directly — see context.go for the read/write split.
-func NewClientWithToken(token string) (*Client, error) {
-	config, err := restConfigWithToken(token)
+func NewClientImpersonating(id auth.Identity) (*Client, error) {
+	config, err := restConfigImpersonating(id)
 	if err != nil {
 		return nil, err
 	}
+	return newClientForConfig(config)
+}
+
+func newClientForConfig(config *rest.Config) (*Client, error) {
 
 	scheme, mapper, err := sharedSchemeAndMapper()
 	if err != nil {

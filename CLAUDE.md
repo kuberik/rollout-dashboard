@@ -105,18 +105,22 @@ a new handler is the mistake to avoid:
   retry, mark-successful, unblock-failed, reconcile, continue) and every
   SelfSubjectAccessReview (`/permissions`, `/permissions/all`) use
   `kubernetes.GetWriteClient` (`getK8sWriteClient`) — a per-request client
-  authenticated as the actual signed-in operator's OIDC bearer token. **Never
-  downgrade a mutating call to the shared service-account read client.**
+  that is the dashboard's service account impersonating the signed-in
+  operator (user + groups from the ID token the dashboard verified itself,
+  `pkg/auth/impersonation.go`). **Never downgrade a mutating call to the
+  shared service-account read client.**
 
 Because the read client bypasses the viewing user's own RBAC, every
 namespaced object it returns to an OIDC-authenticated request must first pass
 `kubernetes.CanListRolloutsInNamespace` / `requireRolloutVisibility`
 (`main_visibility.go`) — a SelfSubjectAccessReview for "list rollouts" in that
-namespace, run under the caller's own token, cached 5 minutes. Cluster-wide
+namespace, run as the impersonated caller, cached 5 minutes. Cluster-wide
 routes (`/api/rollouts`) filter their namespaced items to what the caller may
-see; a `:namespace/:name`-scoped route 403s outright on a denial. No OIDC
-token on the request (service-account mode) skips the check entirely — that
-caller already is the trusted identity. See the doc comments on
+see; a `:namespace/:name`-scoped route 403s outright on a denial. Sign-in
+off (no `AUTH_OIDC_ISSUER_URL`, service-account mode) skips the check
+entirely — that caller already is the trusted identity. Sign-in on: every
+`/api` route except `/api/health` needs a valid ID token (401 otherwise); the
+token itself never reaches kube-apiserver, only spoke dashboards. See the doc comments on
 `pkg/kubernetes/context.go` and `pkg/kubernetes/visibility.go` for the full
 rule.
 

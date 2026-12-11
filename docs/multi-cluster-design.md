@@ -23,48 +23,30 @@ rollout-dashboard (hub, prod cluster)
 - Frontend talks only to hub
 - Hub discovers other dashboard instances via `environmentUrl` in Environment statuses
 - Hub forwards user's ID token to each remote dashboard as Bearer
-- Remote dashboards validate token independently via shared OIDC issuer
+- Remote dashboards verify the token independently against the shared OIDC issuer and impersonate the user locally
 - No credentials or config needed — discovery and auth are fully dynamic
 
 ## Authentication Flow
 
-1. User hits hub dashboard → Envoy OIDC redirect → authenticates with IdP
-2. Envoy stores ID token in `IdToken` cookie, access token in `Authorization` header
-3. Hub middleware extracts ID token from `IdToken` cookie (already implemented)
-4. Hub calls spoke K8s APIs with `Authorization: Bearer <id_token>`
-5. Spoke API servers validate JWT against `--oidc-issuer-url` (same IdP)
-6. Per-cluster RBAC enforced based on user identity claims in token
-
-### Envoy Configuration Requirement
-
-Envoy currently forwards access token in `Authorization` header. The ID token must
-also be surfaced — configure the OIDC SecurityPolicy to set the `IdToken` cookie:
-
-```yaml
-# SecurityPolicy OIDC config (Envoy Gateway)
-oidc:
-  ...
-  cookieConfig:
-    sameSite: Strict
-  # Envoy sets IdToken cookie containing the ID token JWT
-```
-
-The existing middleware priority (`IdToken` cookie → `id_token` cookie →
-`access_token` cookie → `Authorization` header) already handles this correctly
-once Envoy is configured.
+1. User hits hub dashboard → oauth2-proxy sign-in with the IdP
+2. oauth2-proxy passes the ID token to the dashboard as `Authorization: Bearer <id_token>`
+3. Hub verifies the ID token itself (signature via the issuer's JWKS, issuer,
+   audience, expiry) and maps its claims to a user and groups
+   (`pkg/auth/impersonation.go`); no valid token → 401
+4. Hub calls its own Kubernetes API as its service account, impersonating that
+   user and those groups, so RBAC decides as the user
+5. Hub forwards the same ID token to each spoke dashboard as Bearer; each spoke
+   verifies it again and impersonates locally
 
 ### Cluster Requirements
 
-Each spoke cluster's K8s API server must be configured with:
+kube-apiserver needs no OIDC configuration. Each dashboard needs:
 
-```
---oidc-issuer-url=https://<shared-idp>
---oidc-client-id=<client-id>
---oidc-username-claim=email   # or sub
---oidc-groups-claim=groups    # optional, for RBAC group bindings
-```
-
-All clusters must trust the same OIDC issuer. No other changes needed on spokes.
+- the same `AUTH_OIDC_ISSUER_URL` and `AUTH_OIDC_CLIENT_ID` (the token's `aud`)
+  on every cluster, since the hub forwards one token everywhere
+- `impersonate` on `users` and `groups` for its service account (the Helm chart
+  adds this when sign-in is on)
+- network access to the issuer's discovery and JWKS endpoints
 
 ## Cluster Discovery
 

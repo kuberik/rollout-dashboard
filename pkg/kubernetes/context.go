@@ -23,8 +23,8 @@ var (
 // currently the same singleton as GetDefaultClient, and the thing an informer
 // cache (once wired) sits behind. Writes (any mutation: pin, clear pin,
 // change-version/force-deploy, bypass-gates, retry, mark-successful,
-// unblock-failed, reconcile, continue) and SelfSubjectAccessReviews keep using
-// the per-request user identity (the OIDC bearer token) exactly as before —
+// unblock-failed, reconcile, continue) and SelfSubjectAccessReviews use the
+// per-request user identity (the verified OIDC identity, impersonated) —
 // GetWriteClient below. Never use GetReadClient's result to perform a mutating
 // call, and never downgrade a write to the shared service-account identity by
 // reaching for GetReadClient/GetDefaultClient in a write handler.
@@ -34,8 +34,8 @@ var (
 // read through it and returned to an authenticated request MUST be checked
 // against that user's own right to `list rollouts` in the object's namespace
 // before it reaches the response body — see visibility.go. Service-account
-// mode (no OIDC token on the request) is exempt: that caller already is the
-// trusted identity.
+// mode (no sign-in configured, so no identity on the request) is exempt:
+// that caller already is the trusted identity.
 
 // GetReadClient returns the shared, process-lifetime client used for every
 // read (LIST/GET) behind the JSON routes. Backed by the informer cache built
@@ -44,7 +44,7 @@ var (
 // flight, and this falls back to the plain (uncached) default client if
 // InitReadCache was never called at all (e.g. in tests, or a binary that
 // doesn't wire it up) — same behavior as before slice 2. The per-request
-// token, if any, is intentionally ignored — see the visibility-filter
+// identity, if any, is intentionally ignored — see the visibility-filter
 // requirement above for how per-user RBAC is still enforced on data read
 // through this client.
 func GetReadClient(c *gin.Context) (*Client, error) {
@@ -70,16 +70,18 @@ func GetReadClientForGoContext(ctx context.Context) (*Client, error) {
 }
 
 // GetWriteClient returns a client authorized as the actual signed-in operator
-// for a mutating call or a SelfSubjectAccessReview. When an OIDC token is
-// present on the request it is used verbatim (never silently downgraded to
-// the service account); otherwise this falls back to the shared default
-// client, matching today's service-account-only behavior. Construction is
-// cheap — see NewClientWithToken — it reuses the shared Scheme/RESTMapper
-// instead of redoing API discovery per request.
+// for a mutating call or a SelfSubjectAccessReview: the service account
+// impersonating the identity auth.RequireIdentityMiddleware verified. With
+// sign-in configured, a request without one is refused — never served as the
+// service account. Without sign-in (no OIDC issuer configured) this is the
+// shared default client, matching service-account-only installs.
+// Construction is cheap — see NewClientImpersonating.
 func GetWriteClient(c *gin.Context) (*Client, error) {
-	token := auth.GetTokenFromContext(c)
-	if token != "" {
-		return NewClientWithToken(token)
+	if id := auth.GetIdentityFromContext(c); id != nil {
+		return NewClientImpersonating(*id)
+	}
+	if auth.Enabled() {
+		return nil, auth.ErrUnauthenticated
 	}
 	return GetDefaultClient()
 }
