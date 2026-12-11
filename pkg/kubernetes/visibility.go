@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,15 +20,17 @@ import (
 // namespaced object read through that client must pass, per-namespace, before
 // it is allowed into a response for an OIDC-authenticated request: can the
 // signed-in operator themselves `list rollouts` in that namespace? That's a
-// SelfSubjectAccessReview run under the operator's own bearer token (never the
-// shared client's identity), cached for visibilityTTL so a page that touches
+// SelfSubjectAccessReview run as the operator (the service account
+// impersonating their verified identity, never the shared client's own
+// identity), cached for visibilityTTL so a page that touches
 // N objects in the same namespace doesn't cost N SelfSubjectAccessReview round
 // trips.
 //
-// No token on the request (service-account mode: unauthenticated curl, a
-// spoke's own default-client fan-out leg) means every namespace is allowed —
-// identical to the pre-existing behavior, and correct: that caller already is
-// the trusted identity, not a viewer whose RBAC needs re-checking.
+// No identity on the request (service-account mode: sign-in is not
+// configured, so auth.RequireIdentityMiddleware is not installed) means every
+// namespace is allowed: that caller already is the trusted identity, not a
+// viewer whose RBAC needs re-checking. With sign-in configured, a request
+// without a verified identity never gets this far (401).
 
 const visibilityTTL = 5 * time.Minute
 
@@ -41,11 +44,11 @@ var (
 	visibilityCache = map[string]visibilityEntry{}
 )
 
-// visibilityCacheKey never retains the raw bearer token — only its hash — so a
-// leak of process memory (a heap dump, a debug endpoint) can't recover live
-// credentials from this cache.
-func visibilityCacheKey(token, namespace string) string {
-	sum := sha256.Sum256([]byte(token))
+// visibilityCacheKey keys the cache on the impersonated user and groups —
+// exactly what the apiserver authorizes — hashed so the cache holds no
+// readable identities.
+func visibilityCacheKey(id *auth.Identity, namespace string) string {
+	sum := sha256.Sum256([]byte(id.Username + "\x00" + strings.Join(id.Groups, "\x00")))
 	return hex.EncodeToString(sum[:]) + "/" + namespace
 }
 
@@ -61,16 +64,16 @@ var checkListRolloutsPermission = func(c *gin.Context, ns string) (bool, error) 
 }
 
 // CanListRolloutsInNamespace answers whether the caller behind c may list
-// Rollouts in namespace ns, per SelfSubjectAccessReview under their own OIDC
-// token, cached per (token, namespace) for 5 minutes. Always true when no
-// token is present on the request (service-account mode).
+// Rollouts in namespace ns, per SelfSubjectAccessReview as their verified
+// identity, cached per (identity, namespace) for 5 minutes. Always true when
+// the request has no identity (service-account mode).
 func CanListRolloutsInNamespace(c *gin.Context, ns string) (bool, error) {
-	token := auth.GetTokenFromContext(c)
-	if token == "" {
+	id := auth.GetIdentityFromContext(c)
+	if id == nil {
 		return true, nil
 	}
 
-	key := visibilityCacheKey(token, ns)
+	key := visibilityCacheKey(id, ns)
 
 	visibilityMu.Lock()
 	if entry, ok := visibilityCache[key]; ok && time.Now().Before(entry.expires) {
@@ -140,13 +143,12 @@ func AllowedNamespaces(c *gin.Context, namespaces []string) (map[string]bool, er
 // using the same "list rollouts in this namespace" SelfSubjectAccessReview as
 // every other namespaced read (CanListRolloutsInNamespace) — the change
 // stream must not leak the existence of an object in a namespace the caller
-// couldn't otherwise list. No-op when the request carries no OIDC token
+// couldn't otherwise list. No-op when the request carries no identity
 // (service-account mode streams every event, matching every other read
-// path's no-token behavior). A single denied/erroring namespace only drops
+// path). A single denied/erroring namespace only drops
 // that namespace's events, never the whole batch.
 func FilterEventsByVisibility(c *gin.Context, events []ChangeEvent) []ChangeEvent {
-	token := auth.GetTokenFromContext(c)
-	if token == "" {
+	if auth.GetIdentityFromContext(c) == nil {
 		return events
 	}
 	out := make([]ChangeEvent, 0, len(events))
