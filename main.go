@@ -87,7 +87,12 @@ func main() {
 		identityVerifier = auth.NewVerifier(*oidcConfig)
 		log.Printf("auth: sign-in on, issuer %s, username claim %q, groups claim %q; Kubernetes calls impersonate the user", oidcConfig.IssuerURL, oidcConfig.UsernameClaim, oidcConfig.GroupsClaim)
 	} else {
-		log.Printf("auth: no AUTH_OIDC_ISSUER_URL; every request runs as the dashboard service account")
+		auth.SetAnonymousWritesAllowed(auth.AnonymousWritesFromEnv())
+		if auth.AnonymousWritesAllowed() {
+			log.Printf("auth: no AUTH_OIDC_ISSUER_URL; every request runs as the dashboard service account, and %s=true lets anyone who reaches the dashboard change rollouts", auth.AnonymousWritesEnv)
+		} else {
+			log.Printf("auth: no AUTH_OIDC_ISSUER_URL; read-only, every request runs as the dashboard service account (set %s=true to allow actions without sign-in)", auth.AnonymousWritesEnv)
+		}
 	}
 
 	r := setupRouter()
@@ -1330,12 +1335,8 @@ func setupRouter() *gin.Engine {
 
 			var opts []crane.Option
 			if releaseImage.SecretName != "" {
-				secret, err := k8sClient.GetSecret(context.Background(), namespace, releaseImage.SecretName)
-				if err != nil {
-					log.Printf("Error fetching secret: %v", err)
-					c.JSON(http.StatusInternalServerError, gin.H{
-						"error": "Failed to fetch secret",
-					})
+				secret, ok := getRegistrySecret(c, k8sClient, namespace, releaseImage.SecretName)
+				if !ok {
 					return
 				}
 
@@ -1582,10 +1583,8 @@ func setupRouter() *gin.Engine {
 
 			var opts []crane.Option
 			if releaseImage.SecretName != "" {
-				secret, err := k8sClient.GetSecret(context.Background(), namespace, releaseImage.SecretName)
-				if err != nil {
-					log.Printf("Error fetching secret: %v", err)
-					c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch secret"})
+				secret, ok := getRegistrySecret(c, k8sClient, namespace, releaseImage.SecretName)
+				if !ok {
 					return
 				}
 
@@ -1644,10 +1643,8 @@ func setupRouter() *gin.Engine {
 
 			var opts []crane.Option
 			if releaseImage.SecretName != "" {
-				secret, err := k8sClient.GetSecret(context.Background(), namespace, releaseImage.SecretName)
-				if err != nil {
-					log.Printf("Error fetching secret: %v", err)
-					c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch secret"})
+				secret, ok := getRegistrySecret(c, k8sClient, namespace, releaseImage.SecretName)
+				if !ok {
 					return
 				}
 
@@ -1706,10 +1703,8 @@ func setupRouter() *gin.Engine {
 
 			var opts []crane.Option
 			if releaseImage.SecretName != "" {
-				secret, err := k8sClient.GetSecret(context.Background(), namespace, releaseImage.SecretName)
-				if err != nil {
-					log.Printf("Error fetching secret: %v", err)
-					c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch secret"})
+				secret, ok := getRegistrySecret(c, k8sClient, namespace, releaseImage.SecretName)
+				if !ok {
 					return
 				}
 
@@ -1759,7 +1754,7 @@ func setupRouter() *gin.Engine {
 			// kustomization exist" error case is still covered:
 			// GetKustomizationManagedResources returns the same
 			// "failed to get kustomization: %w" error, surfaced below.
-			managedResources, err := k8sClient.GetKustomizationManagedResources(context.Background(), namespace, name)
+			managedResources, err := inventoryClient(c, k8sClient).GetKustomizationManagedResources(context.Background(), namespace, name)
 			if err != nil {
 				log.Printf("Error fetching managed resources: %v", err)
 				writeUpstreamError(c, "Failed to fetch managed resources", err)
@@ -1801,7 +1796,7 @@ func setupRouter() *gin.Engine {
 			if !requireRolloutVisibility(c, namespace) {
 				return
 			}
-			res, err := k8sClient.GetHelmReleaseManagedResources(context.Background(), namespace, c.Param("name"))
+			res, err := inventoryClient(c, k8sClient).GetHelmReleaseManagedResources(context.Background(), namespace, c.Param("name"))
 			if err != nil {
 				log.Printf("Error fetching helmrelease managed resources: %v", err)
 				writeUpstreamError(c, "Failed to fetch helmrelease managed resources", err)
@@ -1874,14 +1869,28 @@ func setupRouter() *gin.Engine {
 		// New endpoint to fetch health checks for a rollout
 		// Check permissions for a rollout action
 		api.GET("/rollouts/:namespace/:name/permissions", func(c *gin.Context) {
-			k8sClient, ok := getK8sWriteClient(c)
-			if !ok {
-				return
-			}
-
 			namespace := c.Param("namespace")
 			name := c.Param("name")
 			verb := c.DefaultQuery("verb", "update") // Default to "update" for most actions
+
+			// Read-only dashboard (no sign-in, anonymous writes off): every
+			// action would be refused, so say so instead of asking the
+			// apiserver what the service account may do.
+			if auth.ReadOnly(auth.GetIdentityFromContext(c)) {
+				c.JSON(http.StatusOK, gin.H{
+					"allowed":  false,
+					"verb":     verb,
+					"readOnly": true,
+					"reason":   auth.ErrAnonymousWritesDisabled.Error(),
+					"resource": gin.H{"apiGroup": "kuberik.com", "kind": "Rollout", "name": name, "namespace": namespace},
+				})
+				return
+			}
+
+			k8sClient, ok := getK8sAccessReviewClient(c)
+			if !ok {
+				return
+			}
 
 			allowed, err := k8sClient.CheckRolloutPermission(context.Background(), verb, namespace, name)
 			if err != nil {
@@ -1904,13 +1913,25 @@ func setupRouter() *gin.Engine {
 
 		// Check permissions for all common rollout actions
 		api.GET("/rollouts/:namespace/:name/permissions/all", func(c *gin.Context) {
-			k8sClient, ok := getK8sWriteClient(c)
-			if !ok {
+			namespace := c.Param("namespace")
+			name := c.Param("name")
+
+			// Read-only dashboard: every action is off, so the frontend shows
+			// its buttons disabled instead of failing on press.
+			if auth.ReadOnly(auth.GetIdentityFromContext(c)) {
+				c.JSON(http.StatusOK, gin.H{
+					"permissions": gin.H{"update": false, "patch": false, "approve": false},
+					"readOnly":    true,
+					"reason":      auth.ErrAnonymousWritesDisabled.Error(),
+					"resource":    gin.H{"apiGroup": "kuberik.com", "kind": "Rollout", "name": name, "namespace": namespace},
+				})
 				return
 			}
 
-			namespace := c.Param("namespace")
-			name := c.Param("name")
+			k8sClient, ok := getK8sAccessReviewClient(c)
+			if !ok {
+				return
+			}
 
 			// Check permissions for all common actions
 			actions := map[string]string{

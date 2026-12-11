@@ -111,6 +111,7 @@ func TestRolloutPin_ResponseGateSummariesCarryKind(t *testing.T) {
 	}
 	t.Cleanup(kubernetes.SetReadClientForTest(fc))
 	prev := writeClientFn
+	allowAnonymousWritesForTest(t)
 	writeClientFn = func(*gin.Context) (*kubernetes.Client, error) { return fc, nil }
 	t.Cleanup(func() { writeClientFn = prev })
 
