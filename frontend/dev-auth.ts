@@ -146,6 +146,7 @@ async function proxyRequest(
 		}
 		if (body) headers['content-length'] = body.length;
 
+		let upstreamReq: http.ClientRequest | undefined;
 		const upstream = await new Promise<IncomingMessage>((resolve, reject) => {
 			const r = lib.request(
 				{
@@ -158,6 +159,7 @@ async function proxyRequest(
 				},
 				resolve
 			);
+			upstreamReq = r;
 			r.on('error', reject);
 			if (body) r.write(body);
 			r.end();
@@ -174,6 +176,16 @@ async function proxyRequest(
 		for (const [k, v] of Object.entries(upstream.headers)) {
 			if (v !== undefined) res.setHeader(k, v as string | string[]);
 		}
+		// Node does not end the upstream request when the browser goes away, so
+		// every closed tab would leave its /api/events/stream open on the hub
+		// and its socket held by this process. Tear the upstream down with the
+		// client.
+		res.on('close', () => {
+			if (!res.writableFinished) {
+				upstream.destroy();
+				upstreamReq?.destroy();
+			}
+		});
 		upstream.pipe(res);
 		return;
 	}
