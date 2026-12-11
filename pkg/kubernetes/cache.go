@@ -450,10 +450,22 @@ func InitReadCache(ctx context.Context, syncTimeout time.Duration) {
 		go retryOptionalInformers(ctx, optionalRetryInterval, c, mapper, scheme, pending, attachChangeHandlers)
 	}
 
+	// Only the kinds above may be served from (and so start informers in) the
+	// cache; any other kind is read live. See cache_reader.go.
+	live, err := client.New(cfg, client.Options{Scheme: scheme, Mapper: mapper})
+	if err != nil {
+		log.Printf("[read-cache] failed to build live client, reads stay uncached: %v", err)
+		return
+	}
+	reader, err := newCachedKindsReader(c, live, scheme, cachedKinds())
+	if err != nil {
+		log.Printf("[read-cache] failed to resolve cached kinds, reads stay uncached: %v", err)
+		return
+	}
 	cl, err := client.New(cfg, client.Options{
 		Scheme: scheme,
 		Mapper: mapper,
-		Cache:  &client.CacheOptions{Reader: c},
+		Cache:  &client.CacheOptions{Reader: reader},
 	})
 	if err != nil {
 		log.Printf("[read-cache] failed to build cache-backed client, reads stay uncached: %v", err)
