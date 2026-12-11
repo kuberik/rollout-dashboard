@@ -77,6 +77,7 @@ func TestFleetClusters_HiddenFromACallerWhoSeesNothing(t *testing.T) {
 	fleetIsolation(t)
 	withHCReadClient(t, nil, deliveryRollout("team-a", "web", "dev"))
 	t.Cleanup(kubernetes.SetListRolloutsPermissionCheckForTest(func(_ *gin.Context, _ string) (bool, error) { return false, nil }))
+	withSignIn(t)
 	code, b, raw := getFleet(t, map[string]string{"Authorization": "Bearer tok-none"})
 	if code != http.StatusOK {
 		t.Fatalf("status %d: %s", code, raw)

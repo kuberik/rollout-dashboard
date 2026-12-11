@@ -4,6 +4,7 @@ go 1.27.0
 
 require (
 	github.com/cjwagner/httpcache v0.0.0-20230907212505-d4841bbad466
+	github.com/coreos/go-oidc/v3 v3.17.0
 	github.com/docker/cli v28.4.0+incompatible
 	github.com/fluxcd/cli-utils v1.4.0
 	github.com/fluxcd/image-reflector-controller/api v1.3.1
@@ -14,6 +15,7 @@ require (
 	github.com/gin-contrib/sse v1.1.0
 	github.com/gin-contrib/static v0.0.1
 	github.com/gin-gonic/gin v1.9.1
+	github.com/go-jose/go-jose/v4 v4.1.3
 	github.com/google/go-containerregistry v0.20.6
 	github.com/google/go-github/v88 v88.0.0
 	github.com/kuberik/environment-controller v0.2.0-rc.0.0.20261109131018-e596aabd24bd

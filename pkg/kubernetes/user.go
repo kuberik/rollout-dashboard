@@ -22,7 +22,7 @@ func (c *Client) GetCurrentUserIdentity(ctx context.Context) (string, bool, erro
 		return "", false, fmt.Errorf("REST config is nil - client was not properly initialized")
 	}
 
-	// Create clientset using the stored config (which includes the OIDC token)
+	// Create clientset using the stored config (which impersonates the user)
 	clientset, err := kubernetes.NewForConfig(c.config)
 	if err != nil {
 		return "", false, fmt.Errorf("failed to create clientset: %w", err)

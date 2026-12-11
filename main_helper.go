@@ -48,7 +48,7 @@ func getK8sReadClient(c *gin.Context) (*kubernetes.Client, bool) {
 var writeClientFn = kubernetes.GetWriteClient
 
 // getK8sWriteClient is the handler-side helper for a per-request client
-// authorized as the actual signed-in operator (their OIDC bearer token). Use
+// authorized as the actual signed-in operator (their impersonated identity). Use
 // this for every mutating route and every SelfSubjectAccessReview — never
 // downgrade these to getK8sReadClient's shared service-account identity.
 func getK8sWriteClient(c *gin.Context) (*kubernetes.Client, bool) {

@@ -66,6 +66,9 @@ func (k *dockerConfigKeychain) Resolve(resource authn.Resource) (authn.Authentic
 	return authn.Anonymous, nil
 }
 
+// identityVerifier checks user tokens when sign-in is configured.
+var identityVerifier auth.TokenVerifier
+
 func main() {
 	// Build the shared read-side informer cache in the background (PERF-2026-09-04
 	// slice 2) — non-blocking so the server below starts accepting connections
@@ -74,6 +77,18 @@ func main() {
 	// pkg/kubernetes/cache.go for the exact resource set and the missing-CRD
 	// degradation story.
 	go kubernetes.InitReadCache(context.Background(), 15*time.Second)
+
+	oidcConfig, err := auth.ConfigFromEnv()
+	if err != nil {
+		log.Fatalf("auth config: %v", err)
+	}
+	if oidcConfig != nil {
+		auth.SetEnabled(true)
+		identityVerifier = auth.NewVerifier(*oidcConfig)
+		log.Printf("auth: sign-in on, issuer %s, username claim %q, groups claim %q; Kubernetes calls impersonate the user", oidcConfig.IssuerURL, oidcConfig.UsernameClaim, oidcConfig.GroupsClaim)
+	} else {
+		log.Printf("auth: no AUTH_OIDC_ISSUER_URL; every request runs as the dashboard service account")
+	}
 
 	r := setupRouter()
 
@@ -122,6 +137,12 @@ func setupRouter() *gin.Engine {
 
 	// API routes under /api prefix
 	api := r.Group("/api")
+	// With sign-in configured, verify every /api caller's OIDC token here and
+	// refuse the rest, before the spoke proxy forwards anything. Spokes verify
+	// the forwarded token again themselves.
+	if auth.Enabled() {
+		api.Use(auth.RequireIdentityMiddleware(identityVerifier, "/api/health"))
+	}
 	// Spoke proxy middleware: any request carrying ?dashboard=<url> that points to
 	// a remote dashboard is transparently forwarded there. Local-only endpoints
 	// (no ?dashboard param) fall through unchanged. Covers all current and future
@@ -513,8 +534,7 @@ func setupRouter() *gin.Engine {
 			// read client (the dashboard's own service-account identity), which
 			// sees every namespace. Trim the results down to the namespaces the
 			// signed-in operator may themselves `list rollouts` in — a no-op when
-			// the request carries no OIDC token (service-account mode, or this
-			// being the leg of a fan-out call the hub already gated). See
+			// the request carries no verified identity (service-account mode). See
 			// pkg/kubernetes/context.go and visibility.go for the RBAC boundary.
 			{
 				nsSet := map[string]struct{}{}
