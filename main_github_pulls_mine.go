@@ -226,6 +226,12 @@ func cachedLogin(ctx context.Context, ghClient *github.Client, token string) (st
 	login := u.GetLogin()
 
 	loginCacheMu.Lock()
+	// Keyed per token, so expired entries would pile up as tokens rotate.
+	for k, e := range loginCache {
+		if !time.Now().Before(e.expiresAt) {
+			delete(loginCache, k)
+		}
+	}
 	loginCache[key] = loginCacheEntry{login: login, expiresAt: time.Now().Add(pullsMineLoginCacheTTL)}
 	loginCacheMu.Unlock()
 	return login, nil

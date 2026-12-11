@@ -297,3 +297,35 @@ func TestFallbackClusterNameIsNotCached(t *testing.T) {
 	}
 	t.Fatal("fallback name was cached; the real name never took over after recovery")
 }
+
+// Payloads are keyed per token and ID tokens rotate, so an entry nobody reads
+// again must leave the cache long before swrMaxEntries is reached, while an
+// entry still being read stays.
+func TestSWRIdleEntriesAreSweptBelowTheCap(t *testing.T) {
+	now := time.Now()
+	c := newSWRCache[string](10*time.Second, time.Second, time.Second)
+	c.now = func() time.Time { return now }
+	fetch := func(context.Context) (string, error) { return "payload", nil }
+
+	for i := 0; i < 50; i++ {
+		c.load(context.Background(), fmt.Sprintf("old-token-%d|spoke", i), fetch)
+	}
+	waitForFanoutBackground()
+	c.load(context.Background(), "live|spoke", fetch)
+	waitForFanoutBackground()
+
+	// The live tab keeps reading inside the idle window; the old tokens do not.
+	for elapsed := time.Duration(0); elapsed <= swrIdleEvict+swrSweepEvery; elapsed += time.Minute {
+		now = now.Add(time.Minute)
+		c.load(context.Background(), "live|spoke", fetch)
+	}
+	waitForFanoutBackground()
+
+	c.mu.Lock()
+	n := len(c.m)
+	_, live := c.m["live|spoke"]
+	c.mu.Unlock()
+	if n != 1 || !live {
+		t.Fatalf("after the idle window the cache holds %d entries (live kept: %v), want only the live one", n, live)
+	}
+}
