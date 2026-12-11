@@ -16,6 +16,7 @@ import (
 	"github.com/fluxcd/cli-utils/pkg/kstatus/status"
 	"github.com/fluxcd/cli-utils/pkg/object"
 	"golang.org/x/sync/errgroup"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes"
@@ -48,6 +49,34 @@ type Client struct {
 	client    client.Client
 	config    *rest.Config // Store REST config for SelfSubjectAccessReview
 	clientset kubernetes.Interface
+	// inventoryReader, when set, reads the arbitrary kinds a Flux inventory
+	// names (everything but the cached apps/v1 kinds). See
+	// WithInventoryReader.
+	inventoryReader client.Reader
+}
+
+// WithInventoryReader returns a copy of c whose reads of arbitrary Flux
+// inventory kinds go through reader's identity instead of c's. With sign-in
+// the managed-resources views pass the signed-in user's client here: the
+// dashboard's service account only reads a fixed set of kinds (the chart's
+// rollout-dashboard-view role), while an inventory can name any kind, and
+// the user's own RBAC is the right judge of which of those they may see.
+// Every other read keeps using c.
+func (c *Client) WithInventoryReader(reader *Client) *Client {
+	if reader == nil {
+		return c
+	}
+	cp := *c
+	cp.inventoryReader = reader.client
+	return &cp
+}
+
+// inventory is the reader for arbitrary inventory kinds.
+func (c *Client) inventory() client.Reader {
+	if c.inventoryReader != nil {
+		return c.inventoryReader
+	}
+	return c.client
 }
 
 // GetClientset returns the Kubernetes clientset for direct API access.
@@ -1061,7 +1090,7 @@ func (c *Client) listInventoryGroup(ctx context.Context, key inventoryGroupKey) 
 	if key.Namespace != "" {
 		listOpts = append(listOpts, client.InNamespace(key.Namespace))
 	}
-	if err := c.client.List(ctx, list, listOpts...); err != nil {
+	if err := c.inventory().List(ctx, list, listOpts...); err != nil {
 		return nil, err
 	}
 	return list, nil
@@ -1148,13 +1177,19 @@ func (c *Client) managedResourcesFromInventory(ctx context.Context, entries []in
 				for _, entry := range group {
 					obj := &unstructured.Unstructured{}
 					obj.SetGroupVersionKind(schema.GroupVersionKind{Group: key.Group, Version: key.Version, Kind: key.Kind})
-					if getErr := c.client.Get(gctx, client.ObjectKey{Namespace: entry.objMeta.Namespace, Name: entry.objMeta.Name}, obj); getErr != nil {
+					if getErr := c.inventory().Get(gctx, client.ObjectKey{Namespace: entry.objMeta.Namespace, Name: entry.objMeta.Name}, obj); getErr != nil {
+						st, msg := "NotFound", fmt.Sprintf("Resource not found: %v", getErr)
+						if apierrors.IsForbidden(getErr) {
+							// Exists or not, we may not read it: say so
+							// rather than claim it is missing.
+							st, msg = "Unknown", fmt.Sprintf("Not readable with the dashboard's permissions: %v", getErr)
+						}
 						results[entry.idx] = &ManagedResourceStatus{
 							GroupVersionKind: gvkStr,
 							Name:             entry.objMeta.Name,
 							Namespace:        entry.objMeta.Namespace,
-							Status:           "NotFound",
-							Message:          fmt.Sprintf("Resource not found: %v", getErr),
+							Status:           st,
+							Message:          msg,
 							LastModified:     time.Time{},
 							Object:           nil,
 						}
