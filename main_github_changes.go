@@ -135,7 +135,7 @@ func handleGitHubChanges(c *gin.Context) {
 		return
 	}
 
-	token := readCookie(c, githubTokenCookie)
+	token := githubUserToken(c)
 	if token == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 		return
@@ -243,7 +243,7 @@ func handleGitHubChanges(c *gin.Context) {
 		if r.unauthorized {
 			// Same revoked-token handling as every other GitHub endpoint,
 			// just decided once the fan-out has finished.
-			c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+			clearGitHubTokenCookies(c)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 			return
 		}

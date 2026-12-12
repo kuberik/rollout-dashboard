@@ -71,7 +71,7 @@ func respondGitHubUpstreamErrors(c *gin.Context, err error, notFoundScope string
 				return true
 			}
 		case http.StatusUnauthorized:
-			c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+			clearGitHubTokenCookies(c)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 			return true
 		}

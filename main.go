@@ -199,15 +199,16 @@ func setupRouter() *gin.Engine {
 				return
 			}
 			redirectURI := localDashboardURL(c) + "/api/auth/github/callback"
-			token, err := githubapp.ExchangeCode(c.Request.Context(), code, redirectURI)
+			tokens, err := githubapp.ExchangeCode(c.Request.Context(), code, redirectURI)
 			if err != nil {
 				log.Printf("GitHub code exchange failed: %v", err)
 				c.JSON(http.StatusBadGateway, gin.H{"error": "GitHub authorization failed", "details": err.Error()})
 				return
 			}
-			// Non-expiring user token (app has token expiry disabled). httpOnly so
-			// client JS can't read it; ~1yr maxAge as a client-side hint only.
-			c.SetCookie(githubTokenCookie, token, 365*24*3600, "/", "", true, true)
+			// httpOnly so client JS can't read them. Non-expiring tokens get a ~1yr
+			// maxAge as a client-side hint only; expiring ones also carry the
+			// refresh token and are renewed by githubUserToken.
+			setGitHubTokenCookies(c, tokens)
 			c.Redirect(http.StatusFound, returnTo)
 		})
 
@@ -217,7 +218,7 @@ func setupRouter() *gin.Engine {
 				c.JSON(http.StatusOK, gin.H{"configured": false, "connected": false})
 				return
 			}
-			token := readCookie(c, githubTokenCookie)
+			token := githubUserToken(c)
 			if token == "" {
 				c.JSON(http.StatusOK, gin.H{"configured": true, "connected": false})
 				return
@@ -225,7 +226,7 @@ func setupRouter() *gin.Engine {
 			user, err := githubapp.CurrentUser(c.Request.Context(), token)
 			if err != nil {
 				// Token invalid/revoked — drop it so the UI prompts to reconnect.
-				c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+				clearGitHubTokenCookies(c)
 				c.JSON(http.StatusOK, gin.H{"configured": true, "connected": false})
 				return
 			}
@@ -239,7 +240,7 @@ func setupRouter() *gin.Engine {
 
 		// POST /api/auth/github/logout — disconnect (clear the user token).
 		api.POST("/auth/github/logout", func(c *gin.Context) {
-			c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+			clearGitHubTokenCookies(c)
 			c.JSON(http.StatusOK, gin.H{"connected": false})
 		})
 
@@ -1446,7 +1447,7 @@ func setupRouter() *gin.Engine {
 
 			// Act on behalf of the viewing user, not the app installation, so the
 			// commit range is scoped to what this user can see on GitHub.
-			token := readCookie(c, githubTokenCookie)
+			token := githubUserToken(c)
 			if token == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 				return
@@ -1474,7 +1475,7 @@ func setupRouter() *gin.Engine {
 						return
 					case http.StatusUnauthorized:
 						// Token revoked — drop it so the UI reconnects.
-						c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+						clearGitHubTokenCookies(c)
 						c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 						return
 					}

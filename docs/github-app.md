@@ -24,7 +24,7 @@ that owns your source repos, or on your user).
 | GitHub App name | anything, e.g. `kuberik-dashboard` |
 | Homepage URL | `https://<hub-host>` |
 | Callback URL | `https://<hub-host>/api/auth/github/callback` |
-| Expire user authorization tokens | **unchecked** — the dashboard stores a non-expiring user token in an httpOnly cookie and does not refresh |
+| Expire user authorization tokens | either — with it unchecked the dashboard stores a non-expiring user token in an httpOnly cookie; with it checked (or enforced by your org) it also keeps the refresh token in an httpOnly cookie and renews the 8-hour token shortly before it expires |
 | Request user authorization (OAuth) during installation | optional |
 | Webhook | **Active unchecked** — the dashboard receives no webhooks |
 | Repository permissions | **Contents: Read-only** (commits and compare), **Pull requests: Read-only** (the Changes pages and the pull requests behind a commit), **Checks: Read-only** (the check-run summary on a pull request; without it the checks show as none), **Metadata: Read-only** (added automatically) |
@@ -97,4 +97,4 @@ shows your GitHub login; the *Commits deployed* panel fills on the next Change V
 | Navbar says **Not configured** (click it for the sentence) | env vars empty: the Secret is missing, in the wrong namespace, or the pod predates it — restart the deployment |
 | GitHub says `redirect_uri is not associated with this application` | Callback URL on the app ≠ `https://<hub-host>/api/auth/github/callback` (scheme and host must match exactly) |
 | Signed in, but "you don't have access" on a rollout's commits | the app is not installed on that repo, or your GitHub user cannot read it |
-| Signed in yesterday, **Connect GitHub** again today | the token was revoked (app uninstalled, secret rotated, or *Expire user authorization tokens* is on) |
+| Signed in yesterday, **Connect GitHub** again today | the token was revoked (app uninstalled, secret rotated) or GitHub rejected the refresh token (it expires after about six months, or was already used) |
