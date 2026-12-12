@@ -56,7 +56,7 @@
 	/* the label clauses of the address join the bar's query (token key = the label key; `label.<key>` where it spells a cluster property) */
 	const withLabels = (base: FilterQuery): FilterQuery => ({ ...base, clauses: [...base.clauses, ...parseLabelClauses(page.url.searchParams, CLUSTER_KEYS)] });
 	/* the address of a query: the cluster properties, then the label params */
-	const paramsOf = (query: FilterQuery) => withLabelParams(queryParams(page.url.searchParams, query, DEFS), query, CLUSTER_KEYS);
+	const paramsOf = (query: FilterQuery) => withLabelParams(queryParams(page.url.searchParams, withoutLabelClauses(query, CLUSTER_KEYS), DEFS), query, CLUSTER_KEYS);
 	/* the query lives in the URL (?q=&state=&region=&env=), as on rollouts r6 and /changes: a filtered view can be shared and Back undoes it */
 	let q = $state<FilterQuery>(withLabels(parseQuery(page.url.searchParams, DEFS)));
 	let written = '';

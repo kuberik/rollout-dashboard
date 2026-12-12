@@ -43,7 +43,7 @@ test('the labels gate takes the slot from the bare gate and narrows rollouts by 
 	expect(s.labelUniverse?.find((k) => k.key === 'team')?.values.length).toBeGreaterThan(1);
 });
 
-test('the Home badge keeps the last unfiltered count while a label filter narrows the live source', async () => {
+test('the Home badge is the app-wide count on a filtered page, including a deep link with no earlier unfiltered read (R1-QA-5)', async () => {
 	resetDemoState('incident');
 	stubFetch();
 	state.page.url = new URL('http://localhost/apps');
@@ -57,5 +57,6 @@ test('the Home badge keeps the last unfiltered count while a label filter narrow
 	render(Harness);
 	await waitFor(() => expect(liveSource()?.labelFiltered).toBe(true), { timeout: 8000 });
 	expect(liveSource()!.rollouts.length).toBe(0);
+	expect(liveSource()!.unfiltered?.rollouts.length).toBeGreaterThan(0);
 	expect(homeAskCount()).toBe(unfiltered);
 });

@@ -279,6 +279,14 @@
 	.plb-filter > :global(.qb) { flex: 1 1 320px; min-width: 0; }
 	.plb-filter > :global(.plb-qf) { flex: 0 1 auto; }
 	.plb-lc { flex: none; margin-left: auto; }
+	/* phone (R1-DES-8): Group and Label are icon-only buttons at the right of the SEARCH row; the quick filters take the row under it (no extra row) */
+	@media (max-width: 639.98px) {
+		.plb-filter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 4px; }
+		.plb-filter > :global(.qb) { grid-column: 1; grid-row: 1; flex: none; }
+		.plb-lc { grid-column: 2; grid-row: 1; margin-left: 0; align-self: start; }
+		.plb-lc :global(.lc) { gap: 0; }
+		.plb-filter > :global(.plb-qf) { grid-column: 1 / -1; grid-row: 2; }
+	}
 	.plb-groups { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 	/* the fold row: a quiet text button on the title's x (44) like the "N services" toggle, 40px tall, snaps to the row rhythm */
 	.plb-more-li { grid-column: 1 / -1; list-style: none; }

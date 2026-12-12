@@ -112,7 +112,7 @@
 	.tm-m { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10rem; max-width: min(20rem, calc(100vw - 32px)); max-height: min(60vh, 28rem); overflow-y: auto; padding: 4px; border-radius: 8px; background: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); display: flex; flex-direction: column; }
 	.tm-m:focus { outline: none; }
 	.tm-m.tm-left { right: auto; left: 0; }
-	.tm-m :global(.si) { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 4px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; line-height: 20px; color: var(--k-fg); text-align: left; cursor: pointer; }
+	.tm-m :global(.si) { display: flex; width: 100%; box-sizing: border-box; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 4px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; line-height: 20px; color: var(--k-fg); text-align: left; cursor: pointer; }
 	.tm-m :global(.si:hover), .tm-m :global(.si:focus-visible) { background: var(--k-hover); outline: none; }
 	.tm-m :global(.sc) { display: inline-flex; width: 16px; justify-content: center; flex: none; }
 	@media (max-width: 639.98px) {

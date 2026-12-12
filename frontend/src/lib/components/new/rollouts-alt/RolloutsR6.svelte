@@ -269,6 +269,7 @@
 	.lgh .gw { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.gr { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; margin-left: 8px; }
 	.gp2 { display: inline-flex; align-items: center; gap: 4px; }
+	@media (max-width: 639.98px) { .gr { gap: 4px; margin-left: 6px; } .gr :global(.wm), .gp2 :global(svg), .gp2 :global(span) { display: none; } }
 	.gn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; margin-left: 4px; }
 	.rows :global(.gh + .r .in) { border-top: 0; }
 	.vw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; }
@@ -276,7 +277,7 @@
 	/* phone: the document scrolls under the fixed header group; the divider sits under it, and at 0 while the header is slid away (AppsRefined's lane head idiom) */
 	@media (max-width: 639.98px) { .rows { --r6-top: var(--header-h, 0px); } :global(html:has(.header-group[data-hidden='true'])) .rows { --r6-top: 0px; } 
 		/* R1-DES-8: Group and Label are icon-only buttons at the right of the SEARCH row (the chips + sort row has no room for three more 44px targets at 390): no new row */
-		.tb { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; row-gap: 16px; align-items: center; margin-bottom: 16px; } .tb .vr { display: contents; } .qbw { grid-column: 1; grid-row: 1; margin-bottom: 0; } .vl { grid-column: 2; grid-row: 1; margin-left: 0; align-self: start; } .vw { grid-column: 1; grid-row: 2; flex-wrap: nowrap; } .vc { grid-column: 2; grid-row: 2; } .vw :global(.qfs) { flex-wrap: nowrap; }
+		.tb { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; column-gap: 0; row-gap: 16px; align-items: center; margin-bottom: 16px; } .tb .vr { display: contents; } .qbw { grid-column: 1; grid-row: 1; margin-bottom: 0; } .vl { grid-column: 2 / 4; grid-row: 1; margin-left: 4px; align-self: start; } .vl :global(.lc) { gap: 0; } .vw { grid-column: 1 / 3; grid-row: 2; flex-wrap: nowrap; } .vc { grid-column: 3; grid-row: 2; } .vw :global(.qfs) { flex-wrap: nowrap; }
 		/* R5-DES-12 / R5-UX-11: the four chips and the sort on ONE line at 390: tighter chip padding, the sort as its icon (its label stays for AT) */
 		.vw :global(.qfs) { gap: 2px; } .vw :global(.qft) { padding: 0 4px; gap: 4px; } }
 </style>
