@@ -261,7 +261,7 @@
 				     one thing only this bar can say, so it gets the width. -->
 				<a
 					href={currentSection.href}
-					class="min-w-0 truncate whitespace-nowrap rounded px-2 py-1 t-ui text-fg transition-colors hover:bg-hover {detailContext
+					class="whitespace-nowrap rounded px-2 py-1 t-ui text-fg transition-colors hover:bg-hover {shellChrome?.pageActions ? 'max-[359px]:hidden' : ''} {detailContext
 						? 'hidden sm:inline'
 						: ''}"
 				>{currentSection.label}</a>

@@ -587,6 +587,7 @@ lib/components/home/film/h2b/ask-words.ts	code	… failing
 lib/components/home/film/h2b/ask-words.ts	code	… recovered
 lib/components/home/film/h2b/ask-words.ts	code	All clear
 lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
+lib/components/home/film/h2b/FleetStates.svelte	aria-label	Scoped rollouts, …
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
 lib/components/home/film/h2b/NeedsSpotlight.svelte	code	Window opens
@@ -667,6 +668,9 @@ lib/components/HowItsGoing.svelte	title	How it’s going
 lib/components/HowItsGoing.svelte	text	no measured trip yet
 lib/components/HowItsGoing.svelte	text	Typical deploy
 lib/components/HowItsGoing.svelte	text	Typical to prod
+lib/components/labels/GroupRollup.svelte	code	(max-width: 639.98px)
+lib/components/labels/LabelChip.svelte	text	&nbsp;is not
+lib/components/labels/LabelChip.svelte	aria-label	Remove … filter
 lib/components/labels/LabelControl.svelte	title	Filter by a label
 lib/components/labels/LabelControl.svelte	title	Group by a label
 lib/components/labels/LabelControl.svelte	code	Group: …
@@ -1454,7 +1458,6 @@ lib/components/new/home-page.ts	code	… to approve
 lib/components/new/home-page.ts	code	Held by …
 lib/components/new/home-page.ts	code	Needs your approval
 lib/components/new/home-page.ts	code	Waiting for approval
-lib/components/new/LabelChips.svelte	title	Remove …
 lib/components/new/MiniPipeline.svelte	title	… more: …
 lib/components/new/MiniPipeline.svelte	code	not started
 lib/components/new/MiniPipeline.svelte	code	waiting for approval
