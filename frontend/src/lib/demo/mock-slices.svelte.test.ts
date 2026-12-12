@@ -115,18 +115,20 @@ describe('mock release catalogue', () => {
 		expect(availableReleases(empty.rollouts[0])).toEqual([]);
 	});
 
-	it('mock mode serves an HTTPReleaseSource (EKS-like, one per namespace of its app) and its Rollout reads that catalogue by kind', () => {
+	it('mock mode serves one HTTPReleaseSource, eks, for the eks-prod Rollout in platform and its Rollout reads that catalogue by kind', () => {
 		const body = JSON.parse(respond('GET', '/api/rollouts').body ?? '{}');
 		ingestListResponse(body);
 		const http = body.releaseSources.items.filter((s: any) => s.kind === 'HTTPReleaseSource');
-		expect(http.length).toBeGreaterThan(0);
-		expect(new Set(http.map((s: any) => s.metadata.name))).toEqual(new Set(['eks']));
+		expect(http.map((s: any) => `${s.metadata.namespace}/${s.metadata.name}`)).toEqual(['platform/eks']);
 		expect(http[0].spec.url).toMatch(/^https:\/\//);
 		expect(http[0].spec.image).toBeUndefined();
 		const r = body.rollouts.items.find((x: any) => x.spec?.releaseSourceRef?.kind === 'HTTPReleaseSource');
 		expect(r.spec.releaseSourceRef.name).toBe('eks');
 		expect(r.status.releaseSource.kind).toBe('HTTPReleaseSource');
-		expect(availableReleases(r)?.length).toBeGreaterThan(0);
+		expect(r.metadata).toMatchObject({ namespace: 'platform', name: 'eks-prod' });
+		expect(availableReleases(r)?.map((v: any) => v.tag)).toEqual(['1.35', '1.36', '1.37']);
+		expect(releaseCandidates(r)?.map((v: any) => v.tag)).toEqual(['1.37']);
+		expect(r.status.history[0].version.tag).toBe('1.36');
 		const slices = body.releaseSlices.items.filter(
 			(s: any) => s.metadata.labels['kuberik.com/release-source-kind'] === 'HTTPReleaseSource'
 		);

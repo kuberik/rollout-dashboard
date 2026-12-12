@@ -33,9 +33,9 @@ export const UNSOURCED_APPS: ReadonlySet<string> = new Set(['recommender-svc']);
 
 /**
  * Apps whose source is an HTTPReleaseSource (a JSON feed, no image) instead of the default OCIReleaseSource:
- * app (rollout name) → source name. One EKS-like feed so mock mode shows the kind ("HTTP feed: eks").
+ * app (rollout name) → source name. One EKS feed (eks-mock.ts) so mock mode shows the kind ("HTTP feed: eks").
  */
-export const HTTP_FEED_APPS: ReadonlyMap<string, string> = new Map([['telemetry-indexer', 'eks']]);
+export const HTTP_FEED_APPS: ReadonlyMap<string, string> = new Map([['eks-prod', 'eks']]);
 
 /** The controller's exact message (rollout-controller `messageSourceRequired`). */
 export const RELEASE_SOURCE_REQUIRED_MESSAGE =
