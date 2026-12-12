@@ -120,7 +120,8 @@
 	$effect.pre(() => {
 		if (!src) return;
 		const cur = liveSource();
-		if (!cur || cur === mine) { if (cur !== src) installLiveSource(src); mine = src; }
+		/* `labels` (label-grouping): the page's gate OWNS the slot even though the layout's bare gate installed first, because only the page's source carries the URL label filter; on teardown it clears the slot and the layout's gate installs its own again */
+		if (labels || !cur || cur === mine) { if (cur !== src) installLiveSource(src); mine = src; }
 	});
 	/* the live source never outlives its gate: a stale snapshot must not shadow the route that mounts next (batch4 #3b M1); a gate only clears a slot it owns */
 	$effect(() => () => { if (mine && liveSource() === mine) installLiveSource(null); mine = null; });
