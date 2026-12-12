@@ -14,16 +14,20 @@ import (
 	"github.com/kuberik/rollout-dashboard/pkg/kubernetes"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-func relSource(ns, name string) *releasev1alpha1.ReleaseSource {
-	return &releasev1alpha1.ReleaseSource{
-		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
-		Status:     releasev1alpha1.ReleaseSourceStatus{Count: 2, SliceCount: 1},
-	}
+func relSource(ns, name string) client.Object { return relSourceOfKind(kubernetes.SourceKindOCI, ns, name) }
+
+func relSourceOfKind(kind, ns, name string) client.Object {
+	u := kubernetes.NewSourceObject(kind)
+	u.SetNamespace(ns)
+	u.SetName(name)
+	u.Object["status"] = map[string]interface{}{"count": int64(2), "sliceCount": int64(1)}
+	return u
 }
 
 func relSlice(ns, source string) *releasev1alpha1.ReleaseSlice {
@@ -46,6 +50,7 @@ func relSlice(ns, source string) *releasev1alpha1.ReleaseSlice {
 type catalogueBody struct {
 	ReleaseSources *struct {
 		Items []struct {
+			Kind     string `json:"kind"`
 			Metadata struct {
 				Namespace   string            `json:"namespace"`
 				Name        string            `json:"name"`
@@ -115,6 +120,29 @@ func TestRolloutsList_CarriesReleaseSourcesAndSlices(t *testing.T) {
 	}
 }
 
+// Sources of every kind ride in releaseSources, each carrying its kind, and a
+// name shared by two kinds is two entries.
+func TestRolloutsList_SourcesOfEveryKindCarryTheirKind(t *testing.T) {
+	hcIsolation(t)
+	withHCReadClient(t, nil, rolloutObj("team-a", "app"),
+		relSourceOfKind(kubernetes.SourceKindOCI, "team-a", "api"),
+		relSourceOfKind(kubernetes.SourceKindHTTP, "team-a", "api"),
+		relSourceOfKind(kubernetes.SourceKindHTTP, "team-a", "eks"),
+		relSourceOfKind(kubernetes.SourceKindDeprecated, "team-a", "old"))
+	code, b, _ := getCatalogue(t, "/api/rollouts")
+	if code != http.StatusOK || b.ReleaseSources == nil {
+		t.Fatalf("status %d sources %+v", code, b.ReleaseSources)
+	}
+	var got []string
+	for _, it := range b.ReleaseSources.Items {
+		got = append(got, it.Kind+"/"+it.Metadata.Name)
+	}
+	want := []string{"HTTPReleaseSource/api", "OCIReleaseSource/api", "HTTPReleaseSource/eks", "ReleaseSource/old"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("sources = %v, want %v", got, want)
+	}
+}
+
 func TestRolloutsList_ReleaseCatalogueHonoursNamespaceFilter(t *testing.T) {
 	hcIsolation(t)
 	withHCReadClient(t, nil, rolloutObj("team-a", "app"), relSource("team-a", "s"), relSlice("team-a", "s"),
@@ -160,9 +188,9 @@ func noMatchFor(kind string) error {
 func TestRolloutsList_ReleaseCRDMissingIsNullNotAnError(t *testing.T) {
 	hcIsolation(t)
 	funcs := interceptor.Funcs{List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-		switch list.(type) {
-		case *releasev1alpha1.ReleaseSourceList:
-			return noMatchFor("ReleaseSource")
+		switch l := list.(type) {
+		case *unstructured.UnstructuredList:
+			return noMatchFor(l.GetKind())
 		case *releasev1alpha1.ReleaseSliceList:
 			return noMatchFor("ReleaseSlice")
 		}

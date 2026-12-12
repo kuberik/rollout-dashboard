@@ -213,17 +213,29 @@ func TestApprove_NonCandidateIs409(t *testing.T) {
 func TestApprove_CandidateFromCatalogueNewerThanDeployed(t *testing.T) {
 	r := approvalRollout()
 	r.Status.Candidates = nil // beyond the controller's working set
-	r.Spec.ReleaseSourceRef = &corev1.LocalObjectReference{Name: "src"}
+	r.Spec.ReleaseSourceRef = &rolloutv1alpha1.ReleaseSourceReference{Kind: "OCIReleaseSource", Name: "src"}
 	r.Status.History = []rolloutv1alpha1.DeploymentHistoryEntry{{Version: rolloutv1alpha1.VersionInfo{Tag: "v1.0.0"}}}
 	slice := &releasev1alpha1.ReleaseSlice{
-		ObjectMeta: metav1.ObjectMeta{Namespace: approvalNS, Name: "src-00000"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: approvalNS, Name: "src-o00000",
+			Labels: map[string]string{releasev1alpha1.ReleaseSourceKindLabel: "OCIReleaseSource"}},
 		Source:     "src",
 		Releases: []releasev1alpha1.Release{
 			{Tag: "v1.0.0", Sequence: 1}, {Tag: "v1.1.0", Sequence: 2}, {Tag: "v0.9.0", Sequence: 0},
 		},
 	}
-	fc, _ := kubernetes.NewTestClient(r, slice)
+	// An HTTPReleaseSource with the same name has its own slice; its tags are
+	// not this rollout's catalogue.
+	other := &releasev1alpha1.ReleaseSlice{
+		ObjectMeta: metav1.ObjectMeta{Namespace: approvalNS, Name: "src-h00000",
+			Labels: map[string]string{releasev1alpha1.ReleaseSourceKindLabel: "HTTPReleaseSource"}},
+		Source:   "src",
+		Releases: []releasev1alpha1.Release{{Tag: "v1.2.0", Sequence: 9}},
+	}
+	fc, _ := kubernetes.NewTestClient(r, slice, other)
 	env := newApprovalEnv(t, fc, "oidc:luka")
+	if w := env.approve("v1.2.0"); w.Code == 200 {
+		t.Fatalf("a tag of the same-named HTTPReleaseSource was approvable: %s", w.Body.String())
+	}
 	if w := env.approve("v1.1.0"); w.Code != 200 {
 		t.Fatalf("newer than deployed: status %d: %s", w.Code, w.Body.String())
 	}
