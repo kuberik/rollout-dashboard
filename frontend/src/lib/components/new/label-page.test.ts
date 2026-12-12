@@ -68,3 +68,19 @@ describe('apps universe and scope (r2)', () => {
 		expect(rolloutsHref(new URLSearchParams('label.team=pay'), { key: 'team', value: 'search' })).toBe('/rollouts?label.team=search');
 	});
 });
+
+describe('appLabelUniverse drawn (R2-QA-1)', () => {
+	const rs = [
+		{ metadata: { name: 'a', labels: { team: 'payments' } } },
+		{ metadata: { name: 'b', labels: { team: 'payments' } } },
+		{ metadata: { name: 'c', labels: { team: 'search' } } }
+	];
+	it('counts only the apps the page draws', () => {
+		const u = appLabelUniverse(rs, new Set(['a', 'c']));
+		const t = u.find((k) => k.key === 'team')!;
+		expect(Object.fromEntries(t.values.map((v) => [v.value, v.rows]))).toEqual({ payments: 1, search: 1 });
+	});
+	it('no drawn set = every app', () => {
+		expect(appLabelUniverse(rs).find((k) => k.key === 'team')!.values.find((v) => v.value === 'payments')!.rows).toBe(2);
+	});
+});

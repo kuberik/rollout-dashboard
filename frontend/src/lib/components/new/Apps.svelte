@@ -46,6 +46,7 @@
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
+	import { withSource, homeModel } from '$lib/components/home/sketch/home-data';
 	import { tryShellChrome } from '$lib/shell-chrome.svelte';
 	import { goto } from '$app/navigation';
 	import { queryString } from '$lib/components/filter/filter-model';
@@ -207,7 +208,8 @@
 	/* GROUP BY A LABEL: remembered under `kuberik.groupBy.apps`; the filter is the URL's label.* (FleetGate `labels`, the control's chips) */
 	const by = groupByState('apps');
 	/* the control's menus count APPS over the unfiltered list (UX-2: the page's noun, the rows it draws); a remembered key no app carries is ignored (QA-4) */
-	const U = $derived(appLabelUniverse(listQuery.data?.rollouts?.items ?? []));
+	const drawn = $derived.by(() => { const s = liveSource(); return s ? new Set(withSource(s.unfiltered ?? s, () => homeModel(scenario).apps.map((a) => a.app))) : null; });
+	const U = $derived(appLabelUniverse(listQuery.data?.rollouts?.items ?? [], drawn));
 	const gKey = $derived(liveGroupKey(by.key, U));
 	const clauses = $derived(clausesOfParams(page.url.searchParams));
 	const go = (p: URLSearchParams) => goto(page.url.pathname + queryString(p), { replaceState: true, keepFocus: true, noScroll: true });

@@ -40,7 +40,7 @@
 	const scope = $derived(clauses.length ? appsMatching(rollouts, clauses) : null);
 	const looks = $derived(scope ? new Map([...looksAll].filter(([a]) => scope.has(a))) : looksAll);
 	const S = $derived(statesOfLooks(looks));
-	const U = $derived(appLabelUniverse(rollouts));
+	const U = $derived(appLabelUniverse(rollouts, new Set(looksAll.keys())));
 	const by = groupByState('home');
 	/* a remembered key no app carries is ignored (QA-4): the card is not grouped and the control still offers None */
 	const groupBy = $derived(liveGroupKey(by.key, U));
