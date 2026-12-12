@@ -114,6 +114,8 @@
 </Card>
 
 <style>
+	/* the 32px menu buttons must not grow the 47px header: the wrapper gives back the card header's own padding */
+	.fq-c { margin: -8px 0; }
 	.fx { display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 20px; }
 	/* h3c (no bar): the count band is one 48 row, the film's row rhythm (AD h3c r4: 72 tall once the bar was cut) */
 	.fx--bare { padding: 6px 16px; }
