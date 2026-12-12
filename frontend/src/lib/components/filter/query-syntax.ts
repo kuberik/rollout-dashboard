@@ -183,3 +183,14 @@ export function applyValue(text: string, c: Extract<Context, { mode: 'value' }>,
 	}
 	return { text: out, caret };
 }
+
+/**
+ * R2-UX-7 (r3): `team:` typed, then letters typed BEFORE the values list has taken focus (a slow frame under load). The jump to the values list
+ * is async (a tick + focus), so those letters land in the main input. They belong to the values search, not to the free-text box: the old code
+ * reset to the property list and dropped the key (`?q=pay`). `base` is the draft as it stood when the key left it; returns the draft to put back
+ * and the letters to hand to the values search, or null when the input no longer extends `base` (the person edited the text: not ours).
+ */
+export function routeEarlyKeys(base: string, value: string): { draft: string; vq: string } | null {
+	if (!value.startsWith(base) || value.length === base.length) return null;
+	return { draft: base, vq: value.slice(base.length) };
+}

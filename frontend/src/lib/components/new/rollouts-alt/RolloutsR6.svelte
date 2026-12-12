@@ -18,6 +18,7 @@
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import { ListOutline, SortOutline, CheckOutline } from 'flowbite-svelte-icons';
 	import ToolbarMenu from '$lib/components/labels/ToolbarMenu.svelte';
+	import GroupRollup from '$lib/components/labels/GroupRollup.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
 	import { labelClausesOf, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { groupByState } from '../group-by.svelte';
@@ -186,8 +187,10 @@
 	const itemKey = (x: ListItem) => (x.kind === 'group' ? `g:${x.group}` : x.item.key);
 </script>
 
+{#snippet rmark(state: 'failing' | 'held' | 'moving' | 'waiting' | 'total')}{#if state !== 'total'}<WaveMark mark={waveMark([{ state: RMARK[state] }])} />{/if}{/snippet}
+
 {#snippet divider(g: string, pin: boolean)}
-	{#if LG.has(g)}{@const lg = LG.get(g)!}<li class="gh lgh" class:gp={pin} data-r6-group={g} data-label-divider data-pinned={pin || undefined}><span class="gmk" aria-hidden="true"></span><span class="gw">{lg.title}</span><span class="gn gr" data-label-rollup>{#each lg.rollup as p, i (p.state)}{#if i}<span class="gd" aria-hidden="true">·</span>{/if}<span class="gp2">{#if p.state !== 'total'}<WaveMark mark={waveMark([{ state: RMARK[p.state] }])} />{/if}{p.text}</span>{/each}</span></li>
+	{#if LG.has(g)}{@const lg = LG.get(g)!}<li class="gh lgh" class:gp={pin} data-r6-group={g} data-label-divider data-pinned={pin || undefined}><span class="gmk" aria-hidden="true"></span><span class="gw">{lg.title}</span><span class="gn gr"><GroupRollup parts={lg.rollup} mark={rmark} /></span></li>
 	{:else}<li class="gh" class:gp={pin} data-r6-group={g} data-pinned={pin || undefined}><WaveMark mark={waveMark([{ state: GROUP.get(g as GroupId)!.mark }])} /><span class="gw">{gword(g as GroupId)}</span><span class="gn">{M.groupCounts[g as GroupId].toLocaleString('en-US')}</span></li>{/if}
 {/snippet}
 
@@ -267,9 +270,8 @@
 	/* a label divider's words start where a state divider's do (its 16px mark + the 4px gap), its rollup is the one grammar of every page: "2 failing · 1 held · 25 rollouts" (R2 s1) */
 	.gmk { width: 16px; flex: none; }
 	.lgh .gw { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.gr { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; margin-left: 8px; }
-	.gp2 { display: inline-flex; align-items: center; gap: 4px; }
-	@media (max-width: 639.98px) { .gr { gap: 4px; margin-left: 6px; } .gr :global(.wm), .gp2 :global(svg), .gp2 :global(span) { display: none; } }
+	.gr { display: inline-flex; align-items: center; margin-left: 8px; min-width: 0; line-height: 16px; }
+	@media (max-width: 639.98px) { .gr { margin-left: 6px; } }
 	.gn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; margin-left: 4px; }
 	.rows :global(.gh + .r .in) { border-top: 0; }
 	.vw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; }

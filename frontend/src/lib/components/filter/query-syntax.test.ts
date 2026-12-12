@@ -121,3 +121,16 @@ describe('R1-UX-5: a label that is spelt like a built-in word stays reachable an
 		expect(parseText('ENV:prod', ldefs, lknown).query.clauses).toEqual([{ key: 'env', op: 'is', values: ['prod'] }]);
 	});
 });
+
+describe('routeEarlyKeys (R2-UX-7)', () => {
+	it('hands letters typed before the values list took focus to the values search', async () => {
+		const { routeEarlyKeys } = await import('./query-syntax');
+		expect(routeEarlyKeys('', 'p')).toEqual({ draft: '', vq: 'p' });
+		expect(routeEarlyKeys('foo ', 'foo pay')).toEqual({ draft: 'foo ', vq: 'pay' });
+	});
+	it('is not ours when the text no longer extends the base (an edit)', async () => {
+		const { routeEarlyKeys } = await import('./query-syntax');
+		expect(routeEarlyKeys('foo ', 'fo')).toBeNull();
+		expect(routeEarlyKeys('foo ', 'foo ')).toBeNull();
+	});
+});

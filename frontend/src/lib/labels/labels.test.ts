@@ -159,3 +159,15 @@ describe('toggleLabelValue (R1-QA-6)', () => {
 		expect(toggleLabelValue({ q: '', clauses: [] }, 'team', 'payments').clauses).toEqual([{ key: 'team', op: 'is', values: ['payments'] }]);
 	});
 });
+
+describe('labelUniverseOver (R3 s5)', () => {
+	it('counts each value once per drawn row, over the labels of the row\'s items', async () => {
+		const { labelUniverseOver } = await import('./labels');
+		const items: Record<string, { l: Record<string, string> }[]> = { a: [{ l: { team: 'pay', tier: 'x' } }, { l: { team: 'pay' } }], b: [{ l: { team: 'search' } }, { l: { team: 'pay' } }], c: [] };
+		const u = labelUniverseOver(['a', 'b', 'c'], (r) => items[r], (i) => i.l);
+		const team = u.find((k) => k.key === 'team')!;
+		expect(team.rows).toBe(2);
+		expect(team.values).toEqual([{ value: 'pay', rows: 2 }, { value: 'search', rows: 1 }]);
+		expect(u.find((k) => k.key === 'tier')!.values).toEqual([{ value: 'x', rows: 1 }]);
+	});
+});

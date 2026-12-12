@@ -176,6 +176,11 @@ export function unknownOf(B: Pick<R6Base, 'all' | 'defs'>, f: FilterQuery): Unkn
 	}
 	return out;
 }
+/** R2-UX-6: a chip's count applies the SAME partially-known rule as the list (an unknown value never blanks the known ones; only an all-unknown clause counts 0) */
+function chipCount(B: Pick<R6Base, 'all' | 'defs'>, base: readonly DirItem[], g: FilterQuery): number {
+	const { query, blank } = withoutUnknown(g, unknownOf(B, g));
+	return blank ? 0 : base.reduce((n, i) => n + (r6Matches(i, query, B.defs) ? 1 : 0), 0);
+}
 /** the query without its unknown values; `blank` when a clause is left with none (every value it names is unknown) */
 export function withoutUnknown(f: FilterQuery, unknown: readonly Unknown[]): { query: FilterQuery; blank: boolean } {
 	if (!unknown.length) return { query: f, blank: false };
@@ -261,7 +266,7 @@ export function r6Filter(B: R6Base, f0: FilterQuery, limit = CAP, sel: string | 
 	/* the fixed chip set, each counted by the one rule (chipOn / withChip) */
 	const views = CHIPS.map((v) => {
 		const g = withChip(f, v);
-		const count = isEmpty(coreOf(f)) || (sameAs(f, VIEW_Q[v])) ? B.counts[v] : unknownOf(B, g).length ? 0 : base.reduce((n, i) => n + (r6Matches(i, g, B.defs) ? 1 : 0), 0);
+		const count = isEmpty(coreOf(f)) || (sameAs(f, VIEW_Q[v])) ? B.counts[v] : chipCount(B, base, g);
 		return { id: v, label: LABEL[v], count, active: chipOn(f, v) };
 	});
 	return { ...B, unknown, views, rows, more: kept.length - rows.length, matched: kept.length, sort, grouped: sort === 'state' && !groupKey, groupCounts, groupKey, labelGroups, labelGroupOf };

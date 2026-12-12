@@ -362,4 +362,8 @@ it('an unknown label value keeps the known ones; only an all-unknown clause empt
 	const bad = r6Filter(B, parseR6(new URLSearchParams('label.team=nomatch')));
 	expect(bad.matched).toBe(0);
 	expect(bad.unknown.map((u) => u.value)).toEqual(['nomatch']);
+	/* R2-UX-6: the chips count by the same rule as the list */
+	const cnt = (r: typeof only) => r.views.map((v) => [v.id, v.count]);
+	expect(cnt(mixed)).toEqual(cnt(only));
+	expect(bad.views.every((v) => v.count === 0)).toBe(true);
 });
