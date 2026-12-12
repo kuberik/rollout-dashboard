@@ -26,6 +26,8 @@
 	import { placeKeyOf } from '$lib/view-models/sites-waves';
 	import type { GateContext } from '$lib/view-models/blocking-story';
 	import { cardContext } from '$lib/view-models/card-context';
+	import { tryShellChrome } from '$lib/shell-chrome.svelte';
+	const shellChrome = tryShellChrome();
 
 	let currentTheme = $state<'light' | 'dark'>('light');
 	const timeZoneTitle = $derived(
@@ -226,7 +228,7 @@
 		<!-- ship-feeds 2026-11-30: below sm an ITEM crumb (app, env, namespace…) takes its own full-width second row, so a long name wraps
 		     at the bar's width, never squeezed beside the controls and never truncated: this group becomes `contents` there and the crumb
 		     row is ordered last at basis-full. -->
-		<div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 {isRolloutPage ? 'max-sm:min-w-fit' : ''} {detailContext?.kind === 'item' ? 'max-sm:contents' : ''}">
+		<div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 {isRolloutPage ? 'max-sm:min-w-fit' : shellChrome?.pageActions ? 'max-sm:min-w-[5.5rem]' : ''} {detailContext?.kind === 'item' ? 'max-sm:contents' : ''}">
 			<a href={href('/')} class="flex shrink-0 items-center space-x-2 sm:hidden rtl:space-x-reverse">
 				<div class="flex h-7 w-7 items-center justify-center sm:h-8 sm:w-8">
 					<div
@@ -335,6 +337,8 @@
 			</div>
 			{/if}
 		</div>
+		<!-- page actions (shell-chrome.svelte.ts `pageActions`): the page's own small controls, right of the crumbs at every width -->
+		{#if shellChrome?.pageActions}<div class="flex shrink-0 items-center gap-1 max-sm:ml-auto" data-page-actions>{@render shellChrome?.pageActions()}</div>{/if}
 		<!-- From `sm` up these live in the sidebar's footer; the phone keeps them here. -->
 		<div class="flex shrink-0 items-center gap-1 max-sm:ml-auto sm:hidden">
 

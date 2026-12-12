@@ -9,4 +9,4 @@
 </script>
 
 <svelte:head><title>{pageTitle()}</title></svelte:head>
-<FleetGate labels><Home {state} /></FleetGate>
+<FleetGate><Home {state} /></FleetGate>

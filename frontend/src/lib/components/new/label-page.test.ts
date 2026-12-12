@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toggleLabelParam, clearLabelParam, appLabelValues, groupApps, lookCountsByGroup } from './label-page';
+import { toggleLabelParam, clearLabelParam, appLabelValues, groupApps, lookCountsByGroup, appLabelUniverse, appsMatching, liveGroupKey, rolloutsHref, clausesOfParams } from './label-page';
 
 const R = (name: string, labels: Record<string, string>) => ({ metadata: { name, labels } });
 describe('label params', () => {
@@ -39,5 +39,32 @@ describe('app groups', () => {
 			{ failing: 1, held: 0, moving: 0, healthy: 0, total: 1 },
 			{ failing: 0, held: 0, moving: 1, healthy: 0, total: 1 }
 		]);
+	});
+});
+
+describe('apps universe and scope (r2)', () => {
+	const rs = [R('a', { team: 'pay', tier: '1' }), R('a', { team: 'pay', tier: '2' }), R('b', { team: 'pay' }), R('c', { team: 'search', 'helm.sh/chart': 'x' }), R('d', {})];
+	it('counts apps, not rollouts, once per app, and hides tool keys', () => {
+		const u = appLabelUniverse(rs);
+		expect(u.map((k) => k.key)).toEqual(['team', 'tier']);
+		expect(u[0]!.values).toEqual([{ value: 'pay', rows: 2 }, { value: 'search', rows: 1 }]);
+		expect(u[1]!.values.map((v) => v.rows)).toEqual([1, 1]);
+	});
+	it('apps matching the clauses; none = all', () => {
+		expect([...appsMatching(rs, clausesOfParams(new URLSearchParams('label.team=pay')))].sort()).toEqual(['a', 'b']);
+		expect([...appsMatching(rs, clausesOfParams(new URLSearchParams('label.team!=pay')))].sort()).toEqual(['c', 'd']);
+		expect(appsMatching(rs, []).size).toBe(4);
+	});
+	it('a remembered key nobody carries is ignored', () => {
+		const u = appLabelUniverse(rs);
+		expect(liveGroupKey('team', u)).toBe('team');
+		expect(liveGroupKey('gone', u)).toBe('');
+		expect(liveGroupKey('team', [])).toBe('');
+	});
+	it('View all keeps the label scope and nothing else', () => {
+		expect(rolloutsHref(new URLSearchParams('label.team=pay&scenario=x&label.tier!=2'))).toBe('/rollouts?label.team=pay&label.tier%21=2');
+		expect(rolloutsHref(new URLSearchParams('scenario=x'))).toBe('/rollouts');
+		expect(rolloutsHref(new URLSearchParams('label.team=pay'), undefined, 'failing')).toBe('/rollouts?state=failing&label.team=pay');
+		expect(rolloutsHref(new URLSearchParams('label.team=pay'), { key: 'team', value: 'search' })).toBe('/rollouts?label.team=search');
 	});
 });
