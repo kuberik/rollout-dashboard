@@ -38,7 +38,7 @@
 	import { SearchOutline, CloseOutline, TagOutline } from 'flowbite-svelte-icons';
 	import SegmentedControl from '../SegmentedControl.svelte';
 	import { optionsOf, valuesOfFacet, isFiltered, clauseOf, setValues, setOp, removeClause, type FacetDef, type FilterQuery, type Option, type Op } from './filter-model';
-	import { parseText, type Known } from './query-syntax';
+	import { parseText, routeEarlyKeys, type Known } from './query-syntax';
 
 	let {
 		defs,
@@ -180,6 +180,8 @@
 	});
 	/** a draft with a `key:value` that is not a filter (unknown key or value): say why, quietly */
 	const problem = $derived(mode === 'props' ? (parseText(draft, defs, known).tokens.find((t) => t.kind === 'qual' && t.problem)?.problem ?? '') : '');
+	/* R2-UX-9: after Enter the words `owner:alice` stay in the field as plain search text; the field keeps SAYING they are not a filter (wavy underline + title) instead of looking applied */
+	const unapplied = $derived(mode === 'props' && !showPanel && search ? (parseText(draft, defs, known).tokens.find((t) => t.kind === 'qual' && t.problem)?.problem ?? '') : '');
 	const vnote = $derived(mode === 'values' && !vitems.length ? (vq.trim() ? `No ${vdef?.label.toLowerCase()} named “${vq.trim()}”` : `No ${vdef?.label.toLowerCase()} to pick`) : '');
 	const defaultTip = $derived.by(() => {
 		const a = defs.find((d) => d.key !== 'state') ?? defs[0];
@@ -218,6 +220,7 @@
 		if (c && how === 'type' && (c.op === 'not') !== neg) onchange(setOp(query, key, neg ? 'not' : 'is'));
 		await tick();
 		vinput?.focus();
+		early = null;
 	}
 	function toggle(v: string) {
 		const c = clauseOf(query, vkey);
@@ -292,7 +295,15 @@
 	function onwin(e: KeyboardEvent) {
 		if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !inField(e.target)) { e.preventDefault(); input?.focus(); }
 	}
+	/** the draft as it stood when a typed `key:` jumped into the values: while set, the values list has not taken focus yet */
+	let early: string | null = null;
 	function oninput(e: Event & { currentTarget: HTMLInputElement }) {
+		/* R2-UX-7: letters typed right after `key:` but before the values list got focus belong to the values search */
+		if (early !== null && mode === 'values') {
+			const r = routeEarlyKeys(early, e.currentTarget.value);
+			if (r) { draft = r.draft; e.currentTarget.value = r.draft; vq += r.vq; return; }
+		}
+		early = null;
 		draft = e.currentTarget.value;
 		armed = null; open = true;
 		if (mode !== 'props') toProps(false);
@@ -304,6 +315,7 @@
 		if (m && key) {
 			draft = draft.slice(0, at - m[0].length + m[1]!.length) + draft.slice(at);
 			emitWords();
+			early = draft;
 			void toValues(key, 'type', m[2] === '-');
 			return;
 		}
@@ -432,7 +444,7 @@
 			</span>
 		{/each}
 		<input bind:this={input} value={draft} {oninput} onkeydown={onkey} onfocus={() => { if (quiet) return; open = true; if (matchMedia?.('(max-width: 639px)')?.matches) root?.scrollIntoView({ block: 'start' }); }}
-			class="qb-in" class:has-toks={toks.length > 0} class:bare={!search && toks.length > 0} placeholder={!search && toks.length ? '' : phonePh ? placeholderShort : placeholder} data-ph-short={placeholderShort}
+			class="qb-in" class:unapplied={!!unapplied} title={unapplied ? `${unapplied} - not applied as a filter` : undefined} aria-invalid={unapplied ? true : undefined} class:has-toks={toks.length > 0} class:bare={!search && toks.length > 0} placeholder={!search && toks.length ? '' : phonePh ? placeholderShort : placeholder} data-ph-short={placeholderShort}
 			aria-label={label} autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded={showPanel && mode === 'props'} aria-controls="{uid}-panel" aria-autocomplete="list" data-query-input />
 		<!-- one token and no words: the token's own × is the clear, so the field draws one × (R7-DES-8) -->
 		{#if filtered && !(toks.length === 1 && !draft.trim() && !query.q)}
@@ -503,6 +515,7 @@
 	/* a bar with no free text and a token already in it: the input is only a click target after the token, not a second line */
 	.qb-in.bare { flex: 1 1 0; min-width: 0; padding: 0; }
 	.qb-in:focus, .qb-in:focus-visible { outline: none; box-shadow: none; }
+	.qb-in.unapplied { text-decoration: underline wavy var(--k-fg-subtle); text-underline-offset: 4px; text-decoration-thickness: 1px; }
 	.qb-in::placeholder { color: var(--k-fg-subtle); opacity: 1; }
 	/* 16px below sm and on touch: the iOS no-zoom floor (unlayered like the global rule, and more specific) */
 	@media (max-width: 639px), (pointer: coarse) { .qb-in, .qb-vin { font-size: 16px; } }
@@ -512,15 +525,16 @@
 	   too long for the field truncates INSIDE the token. */
 	.qb { --qb-wash: color-mix(in oklab, var(--k-fg) 7%, var(--k-surface)); --qb-wash-2: color-mix(in oklab, var(--k-fg) 12%, var(--k-surface)); }
 	:global(.dark) .qb { --qb-wash: color-mix(in oklab, var(--k-fg) 11%, var(--k-surface)); --qb-wash-2: color-mix(in oklab, var(--k-fg) 17%, var(--k-surface)); }
+	/* R3 s4: a long key gives way first (ellipsis), the value keeps ~6ch, the x is always visible */
 	.qb-tok { display: inline-flex; align-items: center; max-width: min(100%, 360px); min-width: 0; height: 24px; border-radius: 4px; background: var(--qb-wash); white-space: nowrap; transition: background-color var(--k-dur-fast) var(--ease-out); }
 	.qb-tok:hover, .qb-tok.editing, .qb-tok:focus-within { background: var(--qb-wash-2); }
 	.qb-tok.armed { background: var(--qb-wash-2); box-shadow: inset 0 0 0 1px var(--k-line-strong); }
-	.qb-tok-btn { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; height: 100%; padding: 0 2px 0 8px; font-size: 12px; line-height: 24px; border-radius: 4px 0 0 4px; cursor: pointer; }
+	.qb-tok-btn { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; height: 100%; padding: 0 2px 0 8px; font-size: 12px; line-height: 24px; border-radius: 4px 0 0 4px; cursor: pointer; }
 	.qb-tok-btn:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
-	.qb-tok-prop { flex: none; color: var(--k-fg-muted); font-weight: 400; }
+	.qb-tok-prop { flex: 0 100 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg-muted); font-weight: 400; }
 	.qb-tok-prop :global(.qb-tok-tag) { display: inline-block; width: 12px; height: 12px; margin: 0 3px 0 0; vertical-align: -1px; color: var(--k-fg-subtle); }
 	.qb-tok-op { color: var(--k-fg); font-weight: 500; }
-	.qb-tok-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg); font-weight: 500; }
+	.qb-tok-val { flex: 0 1 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg); font-weight: 500; }
 	.qb-tok-x { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 2px; border-radius: 3px; color: var(--k-fg-subtle); cursor: pointer; }
 	.qb-tok-x:hover { color: var(--k-fg); background: color-mix(in oklab, var(--k-fg) 8%, transparent); }
 	/* phone: ONE token stays on the input's line (the token's value clips with an ellipsis, the input keeps a thumb-sized slot) so a label filter never makes the bar taller (Rollouts shares its row with the Group/Label buttons); several tokens still wrap */
