@@ -174,6 +174,28 @@ export function countWord(n: number, noun: string, plural: string = noun + 's'):
 	return `${n.toLocaleString('en-US')} ${n === 1 ? noun : plural}`;
 }
 
+/* ---------------------------------------------------------------- group rollup */
+
+export type RollupState = 'failing' | 'held' | 'moving' | 'waiting';
+export type RollupPart = { /** the state, or 'total' for the closing count */ state: RollupState | 'total'; n: number; /** "2 failing", "25 rollouts" */ text: string };
+const ROLLUP_ORDER: readonly RollupState[] = ['failing', 'held', 'moving', 'waiting'];
+/**
+ * The ONE header rollup of a label group on every page (R2-DECISIONS section 1): the group's adverse states in words, non-zero only, then the
+ * spelled-out total: `groupRollup({ failing: 2, held: 1 }, 25, 'rollout')` -> "2 failing", "1 held", "25 rollouts". Pages join the parts with " · "
+ * and may draw their state mark before a part (never colour on the words).
+ */
+export function groupRollup(counts: Partial<Record<RollupState, number>>, total: number, noun: string, plural: string = noun + 's'): RollupPart[] {
+	const parts: RollupPart[] = [];
+	for (const state of ROLLUP_ORDER) {
+		const n = counts[state] ?? 0;
+		if (n > 0) parts.push({ state, n, text: `${n.toLocaleString('en-US')} ${state}` });
+	}
+	parts.push({ state: 'total', n: total, text: countWord(total, noun, plural) });
+	return parts;
+}
+/** the parts as one line: "2 failing · 1 held · 25 rollouts" */
+export const rollupText = (parts: readonly RollupPart[]): string => parts.map((p) => p.text).join(' · ');
+
 /* ---------------------------------------------------------------- remembered group-by */
 
 const GB = 'kuberik.groupBy.';
