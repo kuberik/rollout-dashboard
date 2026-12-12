@@ -430,6 +430,8 @@ export interface components {
                     bypassGates?: boolean;
                     /** @description Message is a message describing the status of the gate. */
                     message?: string;
+                    /** @description NextChangeAt is the gate's spec.nextChangeAt while the gate blocks: the earliest time its decision changes (rollout-controller feat/gate-message; the API serves it once the controller module is bumped past that change). */
+                    nextChangeAt?: string;
                     /** @description Name is the name of the gate. */
                     name: string;
                     /** @description Passing is true if the gate is passing, false if it is blocking. */
