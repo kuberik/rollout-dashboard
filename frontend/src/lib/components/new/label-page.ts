@@ -72,9 +72,8 @@ function appLabelMap(rollouts: readonly RolloutLike[]): Map<string, Map<string, 
 /** the Label menu's universe in APPS (label-grouping r2 UX-2): every visible key with its values, each counted once per app, over ALL the rollouts given */
 export function appLabelUniverse(rollouts: readonly RolloutLike[], drawn?: ReadonlySet<string> | null): LabelKey[] {
 	const by = appLabelMap(rollouts);
-	/* R2-QA-1/R2-UX-1: count only the apps the page DRAWS (a rollout whose app the page never shows must not inflate "payments 4" when the page can show 1) */
-	if (drawn) for (const app of [...by.keys()]) if (!drawn.has(app)) by.delete(app);
-	return labelKeys([...by.keys()], (app, key) => [...(by.get(app)?.get(key) ?? [])], (app) => [...(by.get(app)?.keys() ?? [])]);
+	/* R3 s5: `drawn` = the app names the page actually draws (Apps' rows, Home's scope); apps it does not draw never inflate a count the page cannot show */
+	return labelKeys([...by.keys()].filter((a) => !drawn || drawn.has(a)), (app, key) => [...(by.get(app)?.get(key) ?? [])], (app) => [...(by.get(app)?.keys() ?? [])]);
 }
 /** the apps whose label values satisfy the clauses (an app whose rollouts disagree matches on any of its values); no clauses = every app */
 export function appsMatching(rollouts: readonly RolloutLike[], clauses: readonly Clause[]): Set<string> {

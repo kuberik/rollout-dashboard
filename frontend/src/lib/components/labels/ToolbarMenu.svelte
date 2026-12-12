@@ -30,8 +30,6 @@
 		phoneWord?: boolean;
 		/** something is picked but the button should not shout it (the bar already shows the token): ink darkens, no fill, no border */
 		subtle?: boolean;
-		/** from sm up the button has a fixed width and its word truncates, so a word that changes ("Group" -> "Group: team") never moves the toolbar (R1-DES-11) */
-		fixedWidth?: boolean;
 		/** the menu hangs from the button's right (default) or left edge */
 		align?: 'left' | 'right';
 		/** children get `close` */
@@ -39,37 +37,54 @@
 		class?: string;
 		[k: `data-${string}`]: string | boolean | undefined;
 	};
-	let { text = '', ariaLabel, title, menuLabel, icon: Icon, active = false, subtle = false, fixedWidth = false, phoneWord = false, align = 'right', children, class: className = '', ...rest }: Props = $props();
+	let { text = '', ariaLabel, title, menuLabel, icon: Icon, active = false, subtle = false, phoneWord = false, align = 'right', children, class: className = '', ...rest }: Props = $props();
 	let open = $state(false);
 	let root = $state<HTMLElement | null>(null);
 	let btn = $state<HTMLButtonElement | null>(null);
 	let menu = $state<HTMLElement | null>(null);
-	const close = () => { open = false; };
+	/* R2-UX-4: a pick closes the menu and focus returns to the button, as Label/Esc do */
+	const close = () => { open = false; btn?.focus({ preventScroll: true }); };
 	$effect(() => {
 		if (!open) return;
-		const away = (e: Event) => { if (!root?.contains(e.target as Node)) open = false; };
+		const away = (e: Event) => { const t = e.target as Node; if (!root?.contains(t) && !menu?.contains(t)) open = false; };
 		const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); open = false; btn?.focus(); } };
 		document.addEventListener('pointerdown', away);
 		document.addEventListener('keydown', esc, true);
 		return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc, true); };
 	});
-	/* R1-DES-1: the panel never leaves the screen. It hangs from the button's edge, then is nudged so both of its edges sit inside the viewport (8px gutters);
-	   its own max-width is the viewport minus 16, so a nudge always suffices (tested at 320 and 390). */
-	let dx = $state(0);
-	async function place() {
-		dx = 0;
-		await tick();
-		if (!menu) return;
-		const r = menu.getBoundingClientRect();
+	/* R3 s1 (R2-QA-2, R2-DES-1/3, R2-UX-2): the panel is `position: fixed`, placed from the button's rect, and MOVED TO <body> while open: a card's
+	   overflow:hidden or a container-type ancestor (which contains fixed descendants) can no longer clip it, and it can never widen the layout
+	   viewport. Clamped 8px inside the viewport; opens below the button, flips above when there is more room there; max-height is the room it has
+	   (on a phone above the bottom tab bar, `--tabbar-h`). */
+	let pos = $state<{ left: number; top: number; maxH: number } | null>(null);
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return { destroy() { node.remove(); } };
+	}
+	function place() {
+		if (!btn || !menu) return;
+		const r = btn.getBoundingClientRect();
 		const vw = document.documentElement.clientWidth;
-		dx = r.left < 8 ? 8 - r.left : r.right > vw - 8 ? vw - 8 - r.right : 0;
+		const vh = window.innerHeight;
+		const reserve = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tabbar-h')) || 0;
+		const w = menu.offsetWidth;
+		const natural = menu.scrollHeight + 2;
+		const below = vh - reserve - r.bottom - 4 - 8;
+		const above = r.top - 4 - 8;
+		const up = natural > below && above > below;
+		const room = Math.max(120, up ? above : below);
+		const maxH = Math.min(448, room);
+		const h = Math.min(natural, maxH);
+		const left = Math.max(8, Math.min(align === 'left' ? r.left : r.right - w, vw - 8 - w));
+		pos = { left, top: up ? r.top - 4 - h : r.bottom + 4, maxH };
 	}
 	$effect(() => {
-		if (!open) return;
-		void place();
-		const on = () => void place();
+		if (!open) { pos = null; return; }
+		void tick().then(place);
+		const on = () => place();
 		addEventListener('resize', on);
-		return () => removeEventListener('resize', on);
+		addEventListener('scroll', on, true);
+		return () => { removeEventListener('resize', on); removeEventListener('scroll', on, true); };
 	});
 	const items = () => [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
 	async function toggle(e: MouseEvent) {
@@ -90,10 +105,10 @@
 </script>
 
 <div class="tm {className}" bind:this={root} {...rest}>
-	<button bind:this={btn} type="button" class="tm-b" class:tm-on={active} class:tm-sub={subtle} class:tm-fw={fixedWidth} class:tm-pw={phoneWord} aria-haspopup="menu" aria-expanded={open} {title} aria-label={ariaLabel} data-menu-btn onclick={toggle}>
+	<button bind:this={btn} type="button" class="tm-b" class:tm-on={active} class:tm-sub={subtle} class:tm-pw={phoneWord} aria-haspopup="menu" aria-expanded={open} {title} aria-label={ariaLabel} data-menu-btn onclick={toggle}>
 		<Icon class="vi" size="sm" aria-hidden="true" />{#if text}<span class="sl"><span class="stx">{text}</span><ChevronDownOutline class="vi" size="sm" aria-hidden="true" /></span>{/if}
 	</button>
-	{#if open}<!-- svelte-ignore a11y_interactive_supports_focus --><div bind:this={menu} class="tm-m" class:tm-left={align === 'left'} style:transform={dx ? `translateX(${dx}px)` : undefined} tabindex="-1" role="menu" aria-label={menuLabel} onkeydown={onkey}>{@render children(close)}</div>{/if}
+	{#if open}<!-- svelte-ignore a11y_interactive_supports_focus --><div bind:this={menu} use:portal class="tm-m" style:left={pos ? `${pos.left}px` : '0px'} style:top={pos ? `${pos.top}px` : '0px'} style:max-height={pos ? `${pos.maxH}px` : undefined} style:opacity={pos ? undefined : '0'} tabindex="-1" role="menu" aria-label={menuLabel} onkeydown={onkey}>{@render children(close)}</div>{/if}
 </div>
 
 <style>
@@ -108,10 +123,8 @@
 	.tm-b:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 	.stx { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 	.sl { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-	@media (min-width: 640px) { .tm-fw { width: 9.5rem; } .tm-fw .sl { flex: 1; justify-content: space-between; overflow: hidden; } .tm-fw .sl :global(.vi) { flex: none; } }
-	.tm-m { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10rem; max-width: min(20rem, calc(100vw - 32px)); max-height: min(60vh, 28rem); overflow-y: auto; padding: 4px; border-radius: 8px; background: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); display: flex; flex-direction: column; }
+	.tm-m { position: fixed; z-index: 60; min-width: 10rem; max-width: min(20rem, calc(100vw - 16px)); max-height: 28rem; overflow-y: auto; padding: 4px; border-radius: 8px; background: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); display: flex; flex-direction: column; }
 	.tm-m:focus { outline: none; }
-	.tm-m.tm-left { right: auto; left: 0; }
 	.tm-m :global(.si) { display: flex; width: 100%; box-sizing: border-box; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 4px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; line-height: 20px; color: var(--k-fg); text-align: left; cursor: pointer; }
 	.tm-m :global(.si:hover), .tm-m :global(.si:focus-visible) { background: var(--k-hover); outline: none; }
 	.tm-m :global(.sc) { display: inline-flex; width: 16px; justify-content: center; flex: none; }

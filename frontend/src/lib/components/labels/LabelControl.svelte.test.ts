@@ -29,17 +29,17 @@ describe('LabelControl', () => {
 		const btn = container.querySelector<HTMLButtonElement>('[data-label-group] button')!;
 		expect(btn.textContent).toContain('Group: team');
 		await fireEvent.click(btn);
-		const radios = [...container.querySelectorAll('[role="menuitemradio"]')];
+		const radios = [...document.querySelectorAll('[role="menuitemradio"]')];
 		expect(radios.map((r) => r.textContent?.trim())).toEqual(['None', 'team', 'tier']);
 		expect(radios[1]!.getAttribute('aria-checked')).toBe('true');
 		await fireEvent.click(radios[2]!);
 		expect(ongroup).toHaveBeenCalledWith('tier');
-		expect(container.querySelector('[role="menu"]')).toBeNull();
+		expect(document.querySelector('[role="menu"]')).toBeNull();
 		await fireEvent.click(btn);
-		await fireEvent.keyDown(container.querySelector('[role="menu"]')!, { key: 'Escape' });
+		await fireEvent.keyDown(document.querySelector('[role="menu"]')!, { key: 'Escape' });
 		await fireEvent.keyDown(document, { key: 'Escape' });
 		await tick();
-		expect(container.querySelector('[role="menu"]')).toBeNull();
+		expect(document.querySelector('[role="menu"]')).toBeNull();
 		expect(document.activeElement).toBe(btn);
 	});
 	it('Label: checkboxes per value with counts; ticking reports (key, value); the button stays one word', async () => {
@@ -48,22 +48,22 @@ describe('LabelControl', () => {
 		const btn = container.querySelector<HTMLButtonElement>('[data-label-filter] button')!;
 		expect(btn.textContent?.trim()).toBe('Label');
 		await fireEvent.click(btn);
-		const boxes = [...container.querySelectorAll('[role="menuitemcheckbox"]')];
+		const boxes = [...document.querySelectorAll('[role="menuitemcheckbox"]')];
 		expect(boxes).toHaveLength(3);
 		expect(boxes[0]!.getAttribute('aria-checked')).toBe('true');
 		expect(boxes[0]!.getAttribute('aria-label')).toBe('team payments, 3 rollouts');
 		await fireEvent.click(boxes[1]!);
 		expect(ontoggle).toHaveBeenCalledWith('team', 'search');
-		expect(container.querySelector('[role="menu"]')).not.toBeNull();
+		expect(document.querySelector('[role="menu"]')).not.toBeNull();
 	});
 	it('a NOT clause draws its values as excluded, never ticked (R1-QA-6)', async () => {
 		const { container } = render(LabelControl, { universe, ontoggle: vi.fn(), clauses: [{ key: 'team', op: 'not', values: ['payments'] }] });
 		await fireEvent.click(container.querySelector<HTMLButtonElement>('[data-label-filter] button')!);
-		const first = container.querySelector('[data-label-value="team=payments"]')!;
+		const first = document.querySelector('[data-label-value="team=payments"]')!;
 		expect(first.getAttribute('aria-checked')).toBe('false');
 		expect(first.getAttribute('data-excluded')).toBe('true');
 		expect(first.getAttribute('aria-label')).toBe('team payments, excluded, 3 rollouts');
-		expect(container.querySelectorAll('[role="menuitemcheckbox"][aria-checked="true"]')).toHaveLength(0);
+		expect(document.querySelectorAll('[role="menuitemcheckbox"][aria-checked="true"]')).toHaveLength(0);
 	});
 	it('chips: a page without a bar shows removable chips and reports the token key', async () => {
 		const onclear = vi.fn();
