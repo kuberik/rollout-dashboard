@@ -2108,7 +2108,8 @@
 		if (gates.some((g) => g.clears === 'person')) kinds.push('an approval');
 		if (gates.some((g) => g.clears === 'unknown')) kinds.push('a rule we cannot attribute');
 		if (gates.some((g) => g.clears === 'upstream')) kinds.push('another deploy');
-		if (gates.some((g) => g.clears === 'clock')) kinds.push('a deploy window');
+		if (gates.some((g) => g.clears === 'clock' && g.kind !== 'cooldown')) kinds.push('a deploy window');
+		if (gates.some((g) => g.kind === 'cooldown')) kinds.push('a cooldown');
 		if (gates.some((g) => g.clears === 'check')) kinds.push('a check');
 		return kinds.length > 0 ? `Waiting on ${joinClauses(kinds)}` : 'Held by rules';
 	}

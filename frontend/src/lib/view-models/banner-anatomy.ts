@@ -28,6 +28,7 @@ export type BannerKind =
 	| 'rolling-back'
 	| 'held-dependency'
 	| 'held-window'
+	| 'held-cooldown'
 	| 'held-approval'
 	| 'held-promotion'
 	| 'held-check'
@@ -73,7 +74,7 @@ export interface BannerAnatomy {
 }
 
 /** one gate of a multi-gate hold */
-export type GateKind = 'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown';
+export type GateKind = 'dependency' | 'window' | 'cooldown' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown';
 export interface GateChip {
 	/** the gate's kind: the banner draws its GateRecord mark before the name */
 	kind: GateKind;
@@ -120,7 +121,7 @@ export interface BannerInput {
 	/** how long it has been so ("6h") */
 	age?: string | null;
 	/** a pin beside the one gate that leads (the only "other hold" a single-gate banner names); 2+ gates are `gates` */
-	also?: Array<'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin'>;
+	also?: Array<'dependency' | 'window' | 'cooldown' | 'approval' | 'promotion' | 'check' | 'pin'>;
 	/** 2+ gates holding it, each with its state in words: the banner is then "Held by N gates" (kind `held-gates`), one chip per gate */
 	gates?: GateChip[];
 	/** consumers whose needs a rollback would break (failure kinds): kept for callers; the terse banner leaves it to Details */
@@ -144,6 +145,7 @@ const TITLE: Record<BannerKind, string> = {
 	'rolling-back': 'Rolling back',
 	'held-dependency': 'Held by a dependency',
 	'held-window': 'Deploy window closed',
+	'held-cooldown': 'Waiting for cooldown',
 	'held-approval': 'Waiting for approval',
 	'held-promotion': 'Waiting for promotion',
 	'held-check': 'Held by a check',
@@ -169,6 +171,7 @@ const GLYPH: Record<BannerKind, BannerGlyph> = {
 	'rolling-back': 'rollback',
 	'held-dependency': 'dependency',
 	'held-window': 'window',
+	'held-cooldown': 'window',
 	'held-approval': 'approval',
 	'held-promotion': 'promotion',
 	'held-check': 'check',
@@ -195,6 +198,7 @@ const TONE: Record<BannerKind, BannerTone> = {
 	'rolling-back': 'warning',
 	'held-dependency': 'held',
 	'held-window': 'held',
+	'held-cooldown': 'held',
 	'held-approval': 'held',
 	'held-promotion': 'held',
 	'held-check': 'held',
@@ -212,6 +216,7 @@ const TONE: Record<BannerKind, BannerTone> = {
 const KIND_WORD: Record<NonNullable<BannerInput['also']>[number], string> = {
 	dependency: 'Dependency',
 	window: 'Deploy window',
+	cooldown: 'Cooldown',
 	approval: 'Approval',
 	promotion: 'Promotion',
 	check: 'Check',
@@ -252,6 +257,7 @@ export function gateChip(g: GateFacts): GateChip {
 			const left = g.opensIn ? ' · in ' + g.opensIn : '';
 			return { kind, name: n ?? 'Deploy window', state: g.opens ? `Opens ${g.opens}${left}` : 'Closed' };
 		}
+		case 'cooldown': return { kind, name: 'Cooldown', state: g.opens ? `Opens ${g.opens}` : 'Cooling' };
 		case 'dependency': return { kind, name: n ?? 'Dependency', state: g.need ? `Needs ${g.need}` : 'Not ready' };
 		case 'promotion': return { kind, name: 'Promotion', state: g.source ? `After ${g.source}` : 'Waiting' };
 		case 'check': return { kind, name: n ?? 'Check', state: 'Not passing' };
@@ -326,6 +332,12 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			break;
 		case 'held-window':
 			push(facts, fact('Window', chip(i.window)));
+			push(facts, fact('Opens', text(i.opens)));
+			push(facts, W());
+			break;
+		case 'held-cooldown':
+			/* the release that waits and when it opens: [0.10.2] · Opens Dec 27, 10:01 CET (the controller's clock, never recomputed here) */
+			push(facts, fact('Build', chip(i.waiting, true)));
 			push(facts, fact('Opens', text(i.opens)));
 			push(facts, W());
 			break;
@@ -451,8 +463,8 @@ export function capFacts(facts: BannerFact[]): BannerFact[] {
 export const BANNER_KINDS = Object.keys(TITLE) as BannerKind[];
 
 /** a hold's gate kind → the banner kind (approval outranks: it is the one a person can lift; then window, dependency, promotion, check) */
-export function heldKind(kinds: Array<'dependency' | 'window' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown'>): { kind: BannerKind; also: NonNullable<BannerInput['also']> } {
-	const order = ['approval', 'window', 'dependency', 'promotion', 'check'] as const;
+export function heldKind(kinds: Array<'dependency' | 'window' | 'cooldown' | 'approval' | 'promotion' | 'check' | 'pin' | 'unknown'>): { kind: BannerKind; also: NonNullable<BannerInput['also']> } {
+	const order = ['approval', 'window', 'cooldown', 'dependency', 'promotion', 'check'] as const;
 	const set = new Set(kinds);
 	const lead = order.find((k) => set.has(k));
 	/* a pin leads only when nothing else holds; otherwise it is listed under Also */

@@ -8,6 +8,7 @@
 import type { BlockingStory, ClassifiedGate } from './blocking-story';
 import { bannerAnatomy, gateChip, heldKind, type BannerAnatomy, type BannerInput, type GateChip } from './banner-anatomy';
 import { formatOpensDay } from '$lib/display-time';
+import { formatCooldownOpens } from './cooldown';
 import { formatTimeUntil } from '$lib/api/schedules';
 
 export interface StoryAnatomyCtx {
@@ -25,8 +26,9 @@ export interface StoryAnatomyCtx {
 	opens?: string | null;
 }
 
-const KIND: Record<ClassifiedGate['kind'], 'window' | 'dependency' | 'approval' | 'promotion' | 'check' | 'unknown'> = {
+const KIND: Record<ClassifiedGate['kind'], 'window' | 'cooldown' | 'dependency' | 'approval' | 'promotion' | 'check' | 'unknown'> = {
 	schedule: 'window',
+	cooldown: 'cooldown',
 	dependency: 'dependency',
 	approval: 'approval',
 	promotion: 'promotion',
@@ -45,7 +47,7 @@ export function storyGateChips(gates: ClassifiedGate[], ctx: StoryAnatomyCtx = {
 			chips.push(gateChip({ kind: 'approval', approvals: ctx.approvals ?? gates.filter((x) => x.kind === 'approval').length }));
 			continue;
 		}
-		chips.push(gateChip({ kind: KIND[g.kind], name: g.kind === 'schedule' ? g.displayName : g.kind === 'check' ? (g.displayName ?? g.subject ?? g.label) : g.kind === 'dependency' ? g.subject : null, opens: g.clearsAt ? formatOpensDay(g.clearsAt) : null, opensIn: g.clearsAt ? formatTimeUntil(g.clearsAt) : null, need: g.need, source: g.promotionSource ?? g.subject }));
+		chips.push(gateChip({ kind: KIND[g.kind], name: g.kind === 'schedule' ? g.displayName : g.kind === 'check' ? (g.displayName ?? g.subject ?? g.label) : g.kind === 'dependency' ? g.subject : null, opens: g.clearsAt ? (g.kind === 'cooldown' ? formatCooldownOpens(g.clearsAt) : formatOpensDay(g.clearsAt)) : null, opensIn: g.clearsAt ? formatTimeUntil(g.clearsAt) : null, need: g.need, source: g.promotionSource ?? g.subject }));
 	}
 	return chips;
 }
@@ -78,13 +80,13 @@ export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDi
 		also,
 		age: ctx.age,
 		people: ctx.people,
-		waiting: kind === 'held-approval' ? ctx.waiting : undefined,
 		/* the caller counts distinct rules from the raw gates (a policy and its own gate are one approval); else one per approval gate */
 		approvals: kind === 'held-approval' ? (ctx.approvals ?? gates.filter((g) => g.kind === 'approval').length) : undefined,
 		cause: kind === 'held-dependency' ? lead?.subject : kind === 'held-promotion' ? (lead?.promotionSource ?? lead?.subject) : undefined,
 		needs: kind === 'held-dependency' ? lead?.need : undefined,
 		check: kind === 'held-check' ? (lead?.displayName ?? lead?.subject ?? lead?.label) : undefined,
 		window: kind === 'held-window' ? (lead?.displayName ?? lead?.label) : undefined,
-		opens: ctx.opens
+		waiting: kind === 'held-approval' || kind === 'held-cooldown' ? ctx.waiting : undefined,
+		opens: kind === 'held-cooldown' ? (lead?.clearsAt ? formatCooldownOpens(lead.clearsAt) : null) : ctx.opens
 	});
 }
