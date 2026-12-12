@@ -33,10 +33,9 @@
 
 <div class="lg" class:lg-shut={!open} data-label-group={title} data-open={open}>
 	<Card {title} icon={TagOutline} padded={false} class="lg-card">
-		{#snippet titleSlot()}<span class="lg-t">{title}</span>{/snippet}
+		{#snippet titleSlot()}<span class="lg-th"><span class="lg-t">{title}</span><span class="lg-r t-meta text-fg-subtle" data-label-rollup>{#if parts}{#each parts as p, i (p.state)}{#if i}<span class="lg-d" aria-hidden="true">·</span>{/if}<span class="lg-p">{#if mark && p.state !== 'total'}{@render mark(p.state)}{/if}{p.text}</span>{/each}{:else}{count}{/if}</span></span>{/snippet}
 		{#snippet rollup()}
-			<span class="lg-r t-meta text-fg-subtle" data-label-rollup>{#if parts}{#each parts as p, i (p.state)}{#if i}<span class="lg-d" aria-hidden="true">·</span>{/if}<span class="lg-p">{#if mark && p.state !== 'total'}{@render mark(p.state)}{/if}{p.text}</span>{/each}{:else}{count}{/if}</span>
-			<button type="button" class="lg-tog btn btn-secondary btn-xs btn-icon" aria-expanded={open} aria-controls="{id}-rows" aria-label="{open ? 'Fold' : 'Open'} {title}" onclick={() => (open = !open)}><ChevronDownOutline class="h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" /></button>
+			<span class="lg-togw"><button type="button" class="lg-tog btn btn-secondary btn-xs btn-icon" aria-expanded={open} aria-controls="{id}-rows" aria-label="{open ? 'Fold' : 'Open'} {title}" onclick={() => (open = !open)}><ChevronDownOutline class="h-4 w-4 transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true" /></button></span>
 		{/snippet}
 		{#if open}<div id="{id}-rows">{@render children()}</div>{/if}
 	</Card>
@@ -47,9 +46,13 @@
 	.lg-shut :global(.lg-card > header) { border-bottom: 0; }
 	.lg :global(.lg-card > header:hover) { background: var(--k-hover); cursor: pointer; }
 	.lg-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.lg-r { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+	/* title and rollup share one flex-wrap line: the rollup drops under the title when the card is too narrow, and the fold button never leaves the header (390: a 5-part rollup is wider than the room beside it) */
+	.lg-th { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; min-width: 0; padding-right: 36px; }
+	.lg-r { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; row-gap: 0; }
 	.lg-p { display: inline-flex; align-items: center; gap: 4px; }
-	.lg-tog { margin: -4px 0 -4px 8px; color: var(--k-fg-muted); }
+	/* the fold button sits at the header's right edge whatever the text does (it never wraps under it); its ::after stretches over the whole header */
+	.lg-togw { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 16px; pointer-events: none; }
+	.lg-tog { pointer-events: auto; color: var(--k-fg-muted); }
 	.lg-tog::after { content: ''; position: absolute; inset: 0; }
 	.lg-tog:focus-visible { outline: none; }
 	.lg-tog:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; border-radius: 8px; }
