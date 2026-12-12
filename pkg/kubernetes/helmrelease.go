@@ -346,7 +346,7 @@ func (c *Client) GetHelmReleaseManagedResources(ctx context.Context, namespace, 
 		out.Hint = HelmReleaseNoInventoryHint
 		return out, nil
 	}
-	resources, err := c.managedResourcesFromInventory(ctx, refs)
+	resources, err := c.managedResourcesFromInventory(ctx, refs, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -359,7 +359,7 @@ func (c *Client) GetHelmReleaseManagedResources(ctx context.Context, namespace, 
 // dashboard reads the HelmRelease from it) and the resources it manages
 // follow it, each stamped with HelmRelease "<ns>/<name>". Children that are
 // HelmReleases themselves are not expanded again.
-func (c *Client) expandHelmReleases(ctx context.Context, resources []ManagedResourceStatus) []ManagedResourceStatus {
+func (c *Client) expandHelmReleases(ctx context.Context, resources []ManagedResourceStatus, keep inventoryKindFilter) []ManagedResourceStatus {
 	any := false
 	for _, r := range resources {
 		if isHelmReleaseGVKString(r.GroupVersionKind) && r.Object != nil {
@@ -380,7 +380,7 @@ func (c *Client) expandHelmReleases(ctx context.Context, resources []ManagedReso
 		if !ok {
 			continue
 		}
-		children, err := c.managedResourcesFromInventory(ctx, refs)
+		children, err := c.managedResourcesFromInventory(ctx, refs, keep)
 		if err != nil {
 			continue
 		}

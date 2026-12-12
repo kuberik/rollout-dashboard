@@ -84,7 +84,7 @@ func (pd *PodDiscovery) discoverDeployments(ctx context.Context) ([]LogTarget, e
 	fmt.Printf("Found %d kustomizations for rollout %s\n", len(kustomizations.Items), pd.rolloutName)
 
 	for _, kustomization := range kustomizations.Items {
-		managedResources, err := pd.client.GetKustomizationManagedResources(ctx, kustomization.Namespace, kustomization.Name)
+		managedResources, err := pd.client.GetKustomizationDeployments(ctx, kustomization.Namespace, kustomization.Name)
 		if err != nil {
 			fmt.Printf("Error getting managed resources for kustomization %s: %v\n", kustomization.Name, err)
 			continue
