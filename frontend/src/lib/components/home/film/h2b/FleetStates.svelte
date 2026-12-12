@@ -43,7 +43,7 @@
 </script>
 
 <Card icon={GridOutline} title="Rollouts" titleHref="/rollouts" padded={false} class="h-full" bodyClass="flex flex-col">
-	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-fleet-rollup>{S.total} apps</span>{/snippet}
+	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle" data-fleet-rollup>{countWord(S.total, 'app')}</span>{/snippet}
 	{#if groupBy}
 		<!-- GROUPED (label-grouping 2026-12-12): no card of this shape exists, so it borrows the FleetLookRows row (44px link, mark + figure,
 		     hairline between) and the count line's marks. One line per label value: value, its four state counts on four shared tracks, "12 apps". -->

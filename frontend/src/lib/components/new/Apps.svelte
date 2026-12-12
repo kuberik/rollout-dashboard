@@ -307,7 +307,7 @@
 			<div class="ap-groups flex min-w-0 flex-col gap-4" data-apps-groups data-group-by={by.key}>
 				{#each G as g, gi (g.value || '∅')}
 					<LabelGroup title={g.title} labelKey={by.key} count={countWord(g.rows.length, 'app')} id="apg-{gi}">
-						<div class="ap-page ap-page-film min-w-0 p-4" data-apps-film="f3">{@render film(subOf(g.rows), true, gi === 0)}</div>
+						<div class="ap-page ap-page-film ap-in-group min-w-0 pb-4" data-apps-film="f3">{@render film(subOf(g.rows), true, gi === 0)}</div>
 					</LabelGroup>
 				{/each}
 			</div>
@@ -339,6 +339,9 @@
 		.ap-list > :global(.apt-row) { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 24px; }
 		.ap-list :global(.apt-row .apt-strip .env-row) { justify-content: flex-start; }
 	}
+	/* inside a group card the bands keep the page's own rhythm; the card supplies the 16px inset the page's px-4 gave them (cards, which have no inset of their own, take it here) */
+	.ap-in-group { gap: 24px; }
+	.ap-in-group :is(.ap-grid, .ap-lines, .ap-list) { padding: 0 16px; }
 	.ap-page { display: flex; flex-direction: column; gap: 32px; }
 	/* round 7: one-line lists (held apps; the failing apps). ONE column; from 640 the rows share one set of tracks (subgrid) so every
 	   column (name, build, cause, age) starts at one x, the at-rest list's pattern */

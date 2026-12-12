@@ -23,7 +23,7 @@
 
 {#if universe.length}
 	<div class="mb-4 flex min-w-0 items-center" data-label-row>
-		<LabelControl {universe} {clauses} {noun} chips groupBy={by?.key ?? ''} ongroup={by ? (k) => by.set(k) : undefined}
+		<LabelControl {universe} {clauses} {noun} chips phoneWord={!clauses.length} groupBy={by?.key ?? ''} ongroup={by ? (k) => by.set(k) : undefined}
 			ontoggle={(k, v) => go(toggleLabelParam(page.url.searchParams, k, v))} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} />
 	</div>
 {/if}
