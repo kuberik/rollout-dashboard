@@ -270,7 +270,7 @@
 	/* a label divider's words start where a state divider's do (its 16px mark + the 4px gap), its rollup is the one grammar of every page: "2 failing · 1 held · 25 rollouts" (R2 s1) */
 	.gmk { width: 16px; flex: none; }
 	.lgh .gw { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.gr { margin-left: 8px; min-width: 0; }
+	.gr { display: inline-flex; align-items: center; margin-left: 8px; min-width: 0; line-height: 16px; }
 	@media (max-width: 639.98px) { .gr { margin-left: 6px; } }
 	.gn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; margin-left: 4px; }
 	.rows :global(.gh + .r .in) { border-top: 0; }

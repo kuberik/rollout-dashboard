@@ -539,6 +539,8 @@
 	.qb-tok-x:hover { color: var(--k-fg); background: color-mix(in oklab, var(--k-fg) 8%, transparent); }
 	/* phone: ONE token stays on the input's line (the token's value clips with an ellipsis, the input keeps a thumb-sized slot) so a label filter never makes the bar taller (Rollouts shares its row with the Group/Label buttons); several tokens still wrap */
 	@media (max-width: 639px) {
+		/* the placeholder would show as a clipped "Searc" beside the token (R2-DES-6) */
+		.qb-in.has-toks::placeholder { color: transparent; }
 		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) { flex-wrap: nowrap; overflow: hidden; }
 		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-tok { flex: 0 1 auto; }
 		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-in.has-toks { flex: 1 1 3rem; min-width: 3rem; }
