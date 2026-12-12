@@ -151,6 +151,7 @@ func FilterEventsByVisibility(c *gin.Context, events []ChangeEvent) []ChangeEven
 	if auth.GetIdentityFromContext(c) == nil {
 		return events
 	}
+	events = filterEventsByKind(c, events)
 	out := make([]ChangeEvent, 0, len(events))
 	for _, ev := range events {
 		allowed, err := CanListRolloutsInNamespace(c, ev.Namespace)

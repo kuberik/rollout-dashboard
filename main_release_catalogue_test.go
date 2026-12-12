@@ -129,6 +129,7 @@ func TestRolloutsList_ReleaseCatalogueVisibilityDropsDeniedNamespace(t *testing.
 	hcIsolation(t)
 	withHCReadClient(t, nil, rolloutObj("team-a", "app"), rolloutObj("team-b", "app"),
 		relSource("team-a", "s"), relSlice("team-a", "s"), relSource("team-b", "s"), relSlice("team-b", "s"))
+	t.Cleanup(kubernetes.SetKindPermissionCheckForTest(func(_ *gin.Context, _ kubernetes.KindRef, _, _ string) (bool, error) { return true, nil }))
 	t.Cleanup(kubernetes.SetListRolloutsPermissionCheckForTest(func(_ *gin.Context, ns string) (bool, error) {
 		return ns == "team-a", nil
 	}))
