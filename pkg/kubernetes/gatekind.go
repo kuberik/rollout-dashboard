@@ -18,6 +18,7 @@ const (
 	GateKindSchedule   = "schedule"
 	GateKindDependency = "dependency"
 	GateKindPromotion  = "promotion"
+	GateKindCooldown   = "cooldown"
 	GateKindUnknown    = "unknown"
 )
 
@@ -31,6 +32,9 @@ const (
 	// rollout-controller ApprovalPolicy / ClusterApprovalPolicy gates
 	// (docs: APPROVALS-API.md section 8.2).
 	gateLabelApprovalPolicyName = "gate.kuberik.com/approval-policy-name"
+	// rollout-controller CooldownPolicy / ClusterCooldownPolicy gates
+	// (docs: COOLDOWN-API.md section 4).
+	gateLabelCooldownPolicyName = "gate.kuberik.com/cooldown-policy-name"
 )
 
 // GateKind classifies a RolloutGate. Signals, strongest first:
@@ -38,12 +42,15 @@ const (
 //  1. ownerReferences kind: RolloutSchedule / ClusterRolloutSchedule ->
 //     schedule (rollout-controller); RolloutDependency -> dependency
 //     (rollout-controller); ApprovalPolicy / ClusterApprovalPolicy -> approval
-//     (rollout-controller); Environment (environments.kuberik.com) ->
+//     (rollout-controller); CooldownPolicy / ClusterCooldownPolicy -> cooldown
+//     (rollout-controller; it holds through allowedVersions like an approval,
+//     so this check comes before the legacy shape rule); Environment (environments.kuberik.com) ->
 //     promotion (environment-controller's "ghd-" gate, "previous environment
 //     tier / previous wave"). Any other owner -> unknown.
 //  2. labels: gate.kuberik.com/schedule-name|schedule-kind -> schedule,
 //     gate.kuberik.com/dependency-name -> dependency,
-//     gate.kuberik.com/approval-policy-name -> approval.
+//     gate.kuberik.com/approval-policy-name -> approval,
+//     gate.kuberik.com/cooldown-policy-name -> cooldown.
 //  3. LEGACY shape rule: no owner, no schedule/dependency label, and spec.allowedVersions set
 //     (non-nil, possibly empty: the field the Approve action edits) ->
 //     approval. Anything else ownerless (kill-switch gates, custom-controller
@@ -74,6 +81,8 @@ func GateKind(gate *rolloutv1alpha1.RolloutGate) string {
 			return GateKindApproval
 		case "Environment":
 			return GateKindPromotion
+		case "CooldownPolicy", "ClusterCooldownPolicy":
+			return GateKindCooldown
 		}
 	}
 	if gate.Labels[gateLabelScheduleName] != "" || gate.Labels[gateLabelScheduleKind] != "" {
@@ -84,6 +93,9 @@ func GateKind(gate *rolloutv1alpha1.RolloutGate) string {
 	}
 	if gate.Labels[gateLabelApprovalPolicyName] != "" {
 		return GateKindApproval
+	}
+	if gate.Labels[gateLabelCooldownPolicyName] != "" {
+		return GateKindCooldown
 	}
 	// Legacy shape rule; remove in the cleanup PR (see GateKind doc).
 	if len(gate.OwnerReferences) == 0 && gate.Spec.AllowedVersions != nil {
@@ -99,6 +111,8 @@ const (
 	gateLabelScheduleNamespace       = "gate.kuberik.com/schedule-namespace"
 	gateLabelApprovalPolicyKind      = "gate.kuberik.com/approval-policy-kind"
 	gateLabelApprovalPolicyNamespace = "gate.kuberik.com/approval-policy-namespace"
+	gateLabelCooldownPolicyKind      = "gate.kuberik.com/cooldown-policy-kind"
+	gateLabelCooldownPolicyNamespace = "gate.kuberik.com/cooldown-policy-namespace"
 )
 
 // RuleKindGate is the rule kind of a gate no controller owns (hand-written).
@@ -115,7 +129,7 @@ type RuleRef struct {
 
 func ruleOwnerKindNamespaced(kind string) bool {
 	switch kind {
-	case "RolloutSchedule", "RolloutDependency", "ApprovalPolicy", "Environment":
+	case "RolloutSchedule", "RolloutDependency", "ApprovalPolicy", "CooldownPolicy", "Environment":
 		return true
 	}
 	return false
@@ -133,7 +147,7 @@ func GateRule(gate *rolloutv1alpha1.RolloutGate) RuleRef {
 	for _, o := range gate.OwnerReferences {
 		switch o.Kind {
 		case "RolloutSchedule", "ClusterRolloutSchedule", "RolloutDependency",
-			"ApprovalPolicy", "ClusterApprovalPolicy", "Environment":
+			"ApprovalPolicy", "ClusterApprovalPolicy", "CooldownPolicy", "ClusterCooldownPolicy", "Environment":
 			r := RuleRef{Kind: o.Kind, Name: o.Name}
 			if ruleOwnerKindNamespaced(o.Kind) {
 				r.Namespace = gate.Namespace
@@ -169,6 +183,20 @@ func GateRule(gate *rolloutv1alpha1.RolloutGate) RuleRef {
 			}
 		}
 		if kind == "ClusterApprovalPolicy" {
+			ns = ""
+		}
+		return RuleRef{Kind: kind, Name: n, Namespace: ns}
+	}
+	if n := l[gateLabelCooldownPolicyName]; n != "" {
+		ns := l[gateLabelCooldownPolicyNamespace]
+		kind := l[gateLabelCooldownPolicyKind]
+		if kind == "" {
+			kind = "ClusterCooldownPolicy"
+			if ns != "" {
+				kind = "CooldownPolicy"
+			}
+		}
+		if kind == "ClusterCooldownPolicy" {
 			ns = ""
 		}
 		return RuleRef{Kind: kind, Name: n, Namespace: ns}
