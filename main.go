@@ -66,6 +66,9 @@ func (k *dockerConfigKeychain) Resolve(resource authn.Resource) (authn.Authentic
 	return authn.Anonymous, nil
 }
 
+// identityVerifier checks user tokens when sign-in is configured.
+var identityVerifier auth.TokenVerifier
+
 func main() {
 	// Build the shared read-side informer cache in the background (PERF-2026-09-04
 	// slice 2) — non-blocking so the server below starts accepting connections
@@ -74,6 +77,23 @@ func main() {
 	// pkg/kubernetes/cache.go for the exact resource set and the missing-CRD
 	// degradation story.
 	go kubernetes.InitReadCache(context.Background(), 15*time.Second)
+
+	oidcConfig, err := auth.ConfigFromEnv()
+	if err != nil {
+		log.Fatalf("auth config: %v", err)
+	}
+	if oidcConfig != nil {
+		auth.SetEnabled(true)
+		identityVerifier = auth.NewVerifier(*oidcConfig)
+		log.Printf("auth: sign-in on, issuer %s, username claim %q, groups claim %q; Kubernetes calls impersonate the user", oidcConfig.IssuerURL, oidcConfig.UsernameClaim, oidcConfig.GroupsClaim)
+	} else {
+		auth.SetAnonymousWritesAllowed(auth.AnonymousWritesFromEnv())
+		if auth.AnonymousWritesAllowed() {
+			log.Printf("auth: no AUTH_OIDC_ISSUER_URL; every request runs as the dashboard service account, and %s=true lets anyone who reaches the dashboard change rollouts", auth.AnonymousWritesEnv)
+		} else {
+			log.Printf("auth: no AUTH_OIDC_ISSUER_URL; read-only, every request runs as the dashboard service account (set %s=true to allow actions without sign-in)", auth.AnonymousWritesEnv)
+		}
+	}
 
 	r := setupRouter()
 
@@ -122,6 +142,12 @@ func setupRouter() *gin.Engine {
 
 	// API routes under /api prefix
 	api := r.Group("/api")
+	// With sign-in configured, verify every /api caller's OIDC token here and
+	// refuse the rest, before the spoke proxy forwards anything. Spokes verify
+	// the forwarded token again themselves.
+	if auth.Enabled() {
+		api.Use(auth.RequireIdentityMiddleware(identityVerifier, "/api/health"))
+	}
 	// Spoke proxy middleware: any request carrying ?dashboard=<url> that points to
 	// a remote dashboard is transparently forwarded there. Local-only endpoints
 	// (no ?dashboard param) fall through unchanged. Covers all current and future
@@ -173,15 +199,16 @@ func setupRouter() *gin.Engine {
 				return
 			}
 			redirectURI := localDashboardURL(c) + "/api/auth/github/callback"
-			token, err := githubapp.ExchangeCode(c.Request.Context(), code, redirectURI)
+			tokens, err := githubapp.ExchangeCode(c.Request.Context(), code, redirectURI)
 			if err != nil {
 				log.Printf("GitHub code exchange failed: %v", err)
 				c.JSON(http.StatusBadGateway, gin.H{"error": "GitHub authorization failed", "details": err.Error()})
 				return
 			}
-			// Non-expiring user token (app has token expiry disabled). httpOnly so
-			// client JS can't read it; ~1yr maxAge as a client-side hint only.
-			c.SetCookie(githubTokenCookie, token, 365*24*3600, "/", "", true, true)
+			// httpOnly so client JS can't read them. Non-expiring tokens get a ~1yr
+			// maxAge as a client-side hint only; expiring ones also carry the
+			// refresh token and are renewed by githubUserToken.
+			setGitHubTokenCookies(c, tokens)
 			c.Redirect(http.StatusFound, returnTo)
 		})
 
@@ -191,7 +218,7 @@ func setupRouter() *gin.Engine {
 				c.JSON(http.StatusOK, gin.H{"configured": false, "connected": false})
 				return
 			}
-			token := readCookie(c, githubTokenCookie)
+			token := githubUserToken(c)
 			if token == "" {
 				c.JSON(http.StatusOK, gin.H{"configured": true, "connected": false})
 				return
@@ -199,7 +226,7 @@ func setupRouter() *gin.Engine {
 			user, err := githubapp.CurrentUser(c.Request.Context(), token)
 			if err != nil {
 				// Token invalid/revoked — drop it so the UI prompts to reconnect.
-				c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+				clearGitHubTokenCookies(c)
 				c.JSON(http.StatusOK, gin.H{"configured": true, "connected": false})
 				return
 			}
@@ -213,7 +240,7 @@ func setupRouter() *gin.Engine {
 
 		// POST /api/auth/github/logout — disconnect (clear the user token).
 		api.POST("/auth/github/logout", func(c *gin.Context) {
-			c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+			clearGitHubTokenCookies(c)
 			c.JSON(http.StatusOK, gin.H{"connected": false})
 		})
 
@@ -513,8 +540,7 @@ func setupRouter() *gin.Engine {
 			// read client (the dashboard's own service-account identity), which
 			// sees every namespace. Trim the results down to the namespaces the
 			// signed-in operator may themselves `list rollouts` in — a no-op when
-			// the request carries no OIDC token (service-account mode, or this
-			// being the leg of a fan-out call the hub already gated). See
+			// the request carries no verified identity (service-account mode). See
 			// pkg/kubernetes/context.go and visibility.go for the RBAC boundary.
 			{
 				nsSet := map[string]struct{}{}
@@ -1310,12 +1336,8 @@ func setupRouter() *gin.Engine {
 
 			var opts []crane.Option
 			if releaseImage.SecretName != "" {
-				secret, err := k8sClient.GetSecret(context.Background(), namespace, releaseImage.SecretName)
-				if err != nil {
-					log.Printf("Error fetching secret: %v", err)
-					c.JSON(http.StatusInternalServerError, gin.H{
-						"error": "Failed to fetch secret",
-					})
+				secret, ok := getRegistrySecret(c, k8sClient, namespace, releaseImage.SecretName)
+				if !ok {
 					return
 				}
 
@@ -1425,7 +1447,7 @@ func setupRouter() *gin.Engine {
 
 			// Act on behalf of the viewing user, not the app installation, so the
 			// commit range is scoped to what this user can see on GitHub.
-			token := readCookie(c, githubTokenCookie)
+			token := githubUserToken(c)
 			if token == "" {
 				c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 				return
@@ -1453,7 +1475,7 @@ func setupRouter() *gin.Engine {
 						return
 					case http.StatusUnauthorized:
 						// Token revoked — drop it so the UI reconnects.
-						c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+						clearGitHubTokenCookies(c)
 						c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 						return
 					}
@@ -1562,10 +1584,8 @@ func setupRouter() *gin.Engine {
 
 			var opts []crane.Option
 			if releaseImage.SecretName != "" {
-				secret, err := k8sClient.GetSecret(context.Background(), namespace, releaseImage.SecretName)
-				if err != nil {
-					log.Printf("Error fetching secret: %v", err)
-					c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch secret"})
+				secret, ok := getRegistrySecret(c, k8sClient, namespace, releaseImage.SecretName)
+				if !ok {
 					return
 				}
 
@@ -1624,10 +1644,8 @@ func setupRouter() *gin.Engine {
 
 			var opts []crane.Option
 			if releaseImage.SecretName != "" {
-				secret, err := k8sClient.GetSecret(context.Background(), namespace, releaseImage.SecretName)
-				if err != nil {
-					log.Printf("Error fetching secret: %v", err)
-					c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch secret"})
+				secret, ok := getRegistrySecret(c, k8sClient, namespace, releaseImage.SecretName)
+				if !ok {
 					return
 				}
 
@@ -1686,10 +1704,8 @@ func setupRouter() *gin.Engine {
 
 			var opts []crane.Option
 			if releaseImage.SecretName != "" {
-				secret, err := k8sClient.GetSecret(context.Background(), namespace, releaseImage.SecretName)
-				if err != nil {
-					log.Printf("Error fetching secret: %v", err)
-					c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch secret"})
+				secret, ok := getRegistrySecret(c, k8sClient, namespace, releaseImage.SecretName)
+				if !ok {
 					return
 				}
 
@@ -1739,7 +1755,7 @@ func setupRouter() *gin.Engine {
 			// kustomization exist" error case is still covered:
 			// GetKustomizationManagedResources returns the same
 			// "failed to get kustomization: %w" error, surfaced below.
-			managedResources, err := k8sClient.GetKustomizationManagedResources(context.Background(), namespace, name)
+			managedResources, err := inventoryClient(c, k8sClient).GetKustomizationManagedResources(context.Background(), namespace, name)
 			if err != nil {
 				log.Printf("Error fetching managed resources: %v", err)
 				writeUpstreamError(c, "Failed to fetch managed resources", err)
@@ -1781,7 +1797,7 @@ func setupRouter() *gin.Engine {
 			if !requireRolloutVisibility(c, namespace) {
 				return
 			}
-			res, err := k8sClient.GetHelmReleaseManagedResources(context.Background(), namespace, c.Param("name"))
+			res, err := inventoryClient(c, k8sClient).GetHelmReleaseManagedResources(context.Background(), namespace, c.Param("name"))
 			if err != nil {
 				log.Printf("Error fetching helmrelease managed resources: %v", err)
 				writeUpstreamError(c, "Failed to fetch helmrelease managed resources", err)
@@ -1854,14 +1870,28 @@ func setupRouter() *gin.Engine {
 		// New endpoint to fetch health checks for a rollout
 		// Check permissions for a rollout action
 		api.GET("/rollouts/:namespace/:name/permissions", func(c *gin.Context) {
-			k8sClient, ok := getK8sWriteClient(c)
-			if !ok {
-				return
-			}
-
 			namespace := c.Param("namespace")
 			name := c.Param("name")
 			verb := c.DefaultQuery("verb", "update") // Default to "update" for most actions
+
+			// Read-only dashboard (no sign-in, anonymous writes off): every
+			// action would be refused, so say so instead of asking the
+			// apiserver what the service account may do.
+			if auth.ReadOnly(auth.GetIdentityFromContext(c)) {
+				c.JSON(http.StatusOK, gin.H{
+					"allowed":  false,
+					"verb":     verb,
+					"readOnly": true,
+					"reason":   auth.ErrAnonymousWritesDisabled.Error(),
+					"resource": gin.H{"apiGroup": "kuberik.com", "kind": "Rollout", "name": name, "namespace": namespace},
+				})
+				return
+			}
+
+			k8sClient, ok := getK8sAccessReviewClient(c)
+			if !ok {
+				return
+			}
 
 			allowed, err := k8sClient.CheckRolloutPermission(context.Background(), verb, namespace, name)
 			if err != nil {
@@ -1884,13 +1914,25 @@ func setupRouter() *gin.Engine {
 
 		// Check permissions for all common rollout actions
 		api.GET("/rollouts/:namespace/:name/permissions/all", func(c *gin.Context) {
-			k8sClient, ok := getK8sWriteClient(c)
-			if !ok {
+			namespace := c.Param("namespace")
+			name := c.Param("name")
+
+			// Read-only dashboard: every action is off, so the frontend shows
+			// its buttons disabled instead of failing on press.
+			if auth.ReadOnly(auth.GetIdentityFromContext(c)) {
+				c.JSON(http.StatusOK, gin.H{
+					"permissions": gin.H{"update": false, "patch": false, "approve": false},
+					"readOnly":    true,
+					"reason":      auth.ErrAnonymousWritesDisabled.Error(),
+					"resource":    gin.H{"apiGroup": "kuberik.com", "kind": "Rollout", "name": name, "namespace": namespace},
+				})
 				return
 			}
 
-			namespace := c.Param("namespace")
-			name := c.Param("name")
+			k8sClient, ok := getK8sAccessReviewClient(c)
+			if !ok {
+				return
+			}
 
 			// Check permissions for all common actions
 			actions := map[string]string{

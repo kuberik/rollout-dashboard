@@ -133,6 +133,7 @@ func TestRolloutsList_ReleaseCatalogueVisibilityDropsDeniedNamespace(t *testing.
 		return ns == "team-a", nil
 	}))
 	req := httptest.NewRequest(http.MethodGet, "/api/rollouts", nil)
+	withSignIn(t)
 	req.Header.Set("Authorization", "Bearer tok-a")
 	w := httptest.NewRecorder()
 	setupRouter().ServeHTTP(w, req)

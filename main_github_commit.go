@@ -90,7 +90,7 @@ func handleGitHubCommit(c *gin.Context) {
 		return
 	}
 
-	token := readCookie(c, githubTokenCookie)
+	token := githubUserToken(c)
 	if token == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 		return

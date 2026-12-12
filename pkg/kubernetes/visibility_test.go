@@ -18,6 +18,7 @@ func newTestGinContext(t *testing.T, token string) *gin.Context {
 	c.Request = req
 	if token != "" {
 		c.Set(auth.TokenContextKey, token)
+		c.Set(auth.IdentityContextKey, &auth.Identity{Username: token})
 	}
 	return c
 }
@@ -124,8 +125,7 @@ func TestCanListRolloutsInNamespace_Denied(t *testing.T) {
 func TestCanListRolloutsInNamespace_DifferentUsersNotShared(t *testing.T) {
 	resetVisibilityCache()
 	withFakeChecker(t, func(c *gin.Context, ns string) (bool, error) {
-		token := auth.GetTokenFromContext(c)
-		return token == "trusted-user", nil
+		return auth.GetIdentityFromContext(c).Username == "trusted-user", nil
 	})
 
 	trusted := newTestGinContext(t, "trusted-user")

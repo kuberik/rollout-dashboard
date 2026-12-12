@@ -124,8 +124,8 @@ func handleFleetClusters(c *gin.Context) {
 		envs.Items = kubernetes.FilterByNamespace(envs.Items, func(e envv1alpha1.Environment) string { return e.Namespace }, allowedNS)
 	}
 	// Cluster facts are not namespaced; a signed-in caller who may list rollouts
-	// nowhere gets none. No token = the trusted service-account identity.
-	sees := auth.GetTokenFromContext(c) == ""
+	// nowhere gets none. No identity = the trusted service-account identity.
+	sees := auth.GetIdentityFromContext(c) == nil
 	for _, ok := range allowedNS {
 		sees = sees || ok
 	}

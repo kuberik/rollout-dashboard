@@ -55,6 +55,7 @@ func newApprovalEnv(t *testing.T, fc *kubernetes.Client, identity string) *appro
 	t.Cleanup(kubernetes.SetReadClientForTest(rc))
 	t.Cleanup(kubernetes.SetListRolloutsPermissionCheckForTest(func(*gin.Context, string) (bool, error) { return true, nil }))
 	prevW, prevI, prevL, prevV := writeClientFn, approverIdentityFn, approvalsListClientFn, approvalByVerified
+	allowAnonymousWritesForTest(t)
 	writeClientFn = func(*gin.Context) (*kubernetes.Client, error) { return fc, nil }
 	approverIdentityFn = func(context.Context, *kubernetes.Client) (string, bool, error) {
 		return identity, strings.HasPrefix(identity, "system:serviceaccount:"), nil

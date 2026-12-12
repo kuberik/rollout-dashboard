@@ -1,0 +1,196 @@
+# The dashboard service account's RBAC, the same as the kuberik chart's
+# (kuberik/kuberik chart/kuberik/templates/dashboard.yaml, release-0.10) with
+# dashboard.registrySecretNames=[github-registry-credentials]: every kind is
+# named, no */* and no Secrets except the registry pull Secret by name.
+#
+# This deployment has no sign-in, so the dashboard is read-only (mutating
+# routes answer 403 unless ALLOW_ANONYMOUS_WRITES=true) and needs no write
+# role. With sign-in, the chart adds impersonate on users and groups and
+# writes run as the signed-in user.
+#
+# Inventory kinds outside this list show as Unknown without sign-in; add
+# rules here if a demo app needs them.
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: rollout-dashboard-view
+rules:
+  - apiGroups:
+      - kuberik.com
+      - environments.kuberik.com
+      - rollout.kuberik.com
+      - source.toolkit.fluxcd.io
+      - kustomize.toolkit.fluxcd.io
+      - helm.toolkit.fluxcd.io
+      - image.toolkit.fluxcd.io
+    resources:
+      - '*'
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - rollouts.kruise.io
+    resources:
+      - rollouts
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+      - pods/log
+      - events
+      - namespaces
+      - nodes
+      - services
+      - endpoints
+      - configmaps
+      - serviceaccounts
+      - persistentvolumeclaims
+      - replicationcontrollers
+      - resourcequotas
+      - limitranges
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - events.k8s.io
+    resources:
+      - events
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - apps
+    resources:
+      - deployments
+      - replicasets
+      - statefulsets
+      - daemonsets
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - batch
+    resources:
+      - jobs
+      - cronjobs
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - autoscaling
+    resources:
+      - horizontalpodautoscalers
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - policy
+    resources:
+      - poddisruptionbudgets
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - networking.k8s.io
+    resources:
+      - ingresses
+      - networkpolicies
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - gateway.networking.k8s.io
+    resources:
+      - gateways
+      - httproutes
+      - grpcroutes
+      - referencegrants
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - rbac.authorization.k8s.io
+    resources:
+      - roles
+      - rolebindings
+      - clusterroles
+      - clusterrolebindings
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - apiextensions.k8s.io
+    resources:
+      - customresourcedefinitions
+    verbs:
+      - get
+      - list
+      - watch
+  # Startup check that approval.kuberik.com/by is enforced (see
+  # rollout-controller-admission.yaml); `by` is only shown when it exists.
+  - apiGroups:
+      - admissionregistration.k8s.io
+    resources:
+      - validatingadmissionpolicybindings
+    resourceNames:
+      - kuberik-rolloutapproval-by
+    verbs:
+      - get
+---
+# Registry pull Secrets of private release sources, by name in every
+# namespace, so the version picker can list private tags. get only: the
+# dashboard never lists or watches Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: rollout-dashboard-registry-secrets
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    resourceNames:
+      - github-registry-credentials
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: rollout-dashboard-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: rollout-dashboard-view
+subjects:
+  - kind: ServiceAccount
+    name: rollout-dashboard
+    namespace: kuberik-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: rollout-dashboard-registry-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: rollout-dashboard-registry-secrets
+subjects:
+  - kind: ServiceAccount
+    name: rollout-dashboard
+    namespace: kuberik-system

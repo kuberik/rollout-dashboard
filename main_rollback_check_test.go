@@ -172,6 +172,7 @@ func getRollbackCheckAs(t *testing.T, token string) (int, rbResponse, string) {
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/rollouts/shop/ledger-core/rollback-check?tag=v5", nil)
 	if token != "" {
+		withSignIn(t)
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	ClusterPathRewriteHandler(setupRouter()).ServeHTTP(w, req)
@@ -245,6 +246,7 @@ func TestRollbackCheck_HiddenAllowAndProviderRowsNotCounted(t *testing.T) {
 	} {
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, path, nil)
+		withSignIn(t)
 		req.Header.Set("Authorization", "Bearer tok-shop")
 		ClusterPathRewriteHandler(setupRouter()).ServeHTTP(w, req)
 		raw := w.Body.String()

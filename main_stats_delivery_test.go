@@ -186,6 +186,7 @@ func TestDeliveryStats_Visibility(t *testing.T) {
 			t.Cleanup(kubernetes.SetListRolloutsPermissionCheckForTest(func(_ *gin.Context, ns string) (bool, error) { return tc.allowed[ns], nil }))
 			hdr := map[string]string{}
 			if tc.token != "" {
+				withSignIn(t)
 				hdr["Authorization"] = "Bearer " + tc.token
 			}
 			code, st, _, body := getDelivery(t, "/api/stats/delivery?days=3", hdr)

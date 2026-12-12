@@ -190,6 +190,7 @@ func TestFleetHealthChecks_Visibility(t *testing.T) {
 			}))
 			hdr := map[string]string{}
 			if tc.token != "" {
+				withSignIn(t)
 				hdr["Authorization"] = "Bearer " + tc.token
 			}
 			code, body, raw := getHealthChecks(t, "/api/health-checks", hdr)
@@ -218,6 +219,7 @@ func TestFleetHealthChecks_VisibilityErrorIsNotEmpty(t *testing.T) {
 	t.Cleanup(kubernetes.SetListRolloutsPermissionCheckForTest(func(_ *gin.Context, _ string) (bool, error) {
 		return false, errors.New("ssar down")
 	}))
+	withSignIn(t)
 	code, _, raw := getHealthChecks(t, "/api/health-checks", map[string]string{"Authorization": "Bearer tok-err"})
 	if code < 500 {
 		t.Fatalf("status %d (%s), want a 5xx", code, raw)

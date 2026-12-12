@@ -16,6 +16,7 @@ import (
 	"github.com/fluxcd/cli-utils/pkg/kstatus/status"
 	"github.com/fluxcd/cli-utils/pkg/object"
 	"golang.org/x/sync/errgroup"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes"
@@ -32,6 +33,7 @@ import (
 	openkruisev1alpha1 "github.com/kuberik/openkruise-controller/api/v1alpha1"
 	rolloutv1alpha1 "github.com/kuberik/rollout-controller/api/v1alpha1"
 	releasev1alpha1 "github.com/kuberik/rollout-dashboard/pkg/apis/release/v1alpha1"
+	"github.com/kuberik/rollout-dashboard/pkg/auth"
 	kruiserolloutv1beta1 "github.com/openkruise/kruise-rollout-api/rollouts/v1beta1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -47,6 +49,34 @@ type Client struct {
 	client    client.Client
 	config    *rest.Config // Store REST config for SelfSubjectAccessReview
 	clientset kubernetes.Interface
+	// inventoryReader, when set, reads the arbitrary kinds a Flux inventory
+	// names (everything but the cached apps/v1 kinds). See
+	// WithInventoryReader.
+	inventoryReader client.Reader
+}
+
+// WithInventoryReader returns a copy of c whose reads of arbitrary Flux
+// inventory kinds go through reader's identity instead of c's. With sign-in
+// the managed-resources views pass the signed-in user's client here: the
+// dashboard's service account only reads a fixed set of kinds (the chart's
+// rollout-dashboard-view role), while an inventory can name any kind, and
+// the user's own RBAC is the right judge of which of those they may see.
+// Every other read keeps using c.
+func (c *Client) WithInventoryReader(reader *Client) *Client {
+	if reader == nil {
+		return c
+	}
+	cp := *c
+	cp.inventoryReader = reader.client
+	return &cp
+}
+
+// inventory is the reader for arbitrary inventory kinds.
+func (c *Client) inventory() client.Reader {
+	if c.inventoryReader != nil {
+		return c.inventoryReader
+	}
+	return c.client
 }
 
 // GetClientset returns the Kubernetes clientset for direct API access.
@@ -64,7 +94,7 @@ func (c *Client) GetClientset() kubernetes.Interface {
 
 // baseRestConfig returns the ambient REST config for this pod: in-cluster
 // service-account config first, falling back to a local kubeconfig (dev only).
-// This never carries a per-user bearer token — see restConfigWithToken.
+// This never carries a user identity — see restConfigImpersonating.
 func baseRestConfig() (*rest.Config, error) {
 	config, err := rest.InClusterConfig()
 	if err == nil {
@@ -101,29 +131,19 @@ func tuneRestConfig(config *rest.Config) *rest.Config {
 	return config
 }
 
-// restConfigWithToken returns baseRestConfig with the bearer token swapped for
-// the given OIDC token (host/CA/timeouts otherwise unchanged). Empty token
-// returns the base config unmodified (service-account/default auth).
-func restConfigWithToken(token string) (*rest.Config, error) {
+// restConfigImpersonating returns baseRestConfig (the dashboard's own service
+// account) with Impersonate-User/Impersonate-Group set to id, so the apiserver
+// authorizes every call as that user. id comes from a token the dashboard
+// verified itself (auth.RequireIdentityMiddleware); the user's token is never
+// sent to the apiserver.
+func restConfigImpersonating(id auth.Identity) (*rest.Config, error) {
 	base, err := baseRestConfig()
 	if err != nil {
 		return nil, err
 	}
-	if token == "" {
-		return base, nil
-	}
-	return &rest.Config{
-		Host:            base.Host,
-		APIPath:         base.APIPath,
-		ContentConfig:   base.ContentConfig,
-		BearerToken:     token,
-		BearerTokenFile: "", // Clear BearerTokenFile when using BearerToken
-		TLSClientConfig: base.TLSClientConfig,
-		UserAgent:       base.UserAgent,
-		QPS:             base.QPS,
-		Burst:           base.Burst,
-		Timeout:         base.Timeout,
-	}, nil
+	config := rest.CopyConfig(base)
+	config.Impersonate = rest.ImpersonationConfig{UserName: id.Username, Groups: id.Groups}
+	return config, nil
 }
 
 // buildScheme registers every group this dashboard reads or writes. Called
@@ -210,14 +230,18 @@ func sharedSchemeAndMapper() (*runtime.Scheme, meta.RESTMapper, error) {
 	return sharedScheme, sharedMapper, schemeMapperErr
 }
 
-// NewClient creates a Kubernetes client using service account credentials (in-cluster) or kubeconfig
+// NewClient creates a Kubernetes client using service account credentials
+// (in-cluster) or kubeconfig.
 func NewClient() (*Client, error) {
-	return NewClientWithToken("")
+	config, err := baseRestConfig()
+	if err != nil {
+		return nil, err
+	}
+	return newClientForConfig(config)
 }
 
-// NewClientWithToken creates a Kubernetes client using the provided OIDC token.
-// If token is empty, falls back to service account credentials (in-cluster) or
-// kubeconfig.
+// NewClientImpersonating creates a client that acts as id through the
+// dashboard service account's impersonate permission.
 //
 // Cheap to call per request: the Scheme and RESTMapper are built once
 // (sharedSchemeAndMapper) and reused here, so this only builds a fresh
@@ -225,11 +249,15 @@ func NewClient() (*Client, error) {
 // construction that does no discovery of its own. Callers needing a
 // long-lived, cache-backed reader should prefer GetReadClient/GetDefaultClient
 // instead of calling this directly — see context.go for the read/write split.
-func NewClientWithToken(token string) (*Client, error) {
-	config, err := restConfigWithToken(token)
+func NewClientImpersonating(id auth.Identity) (*Client, error) {
+	config, err := restConfigImpersonating(id)
 	if err != nil {
 		return nil, err
 	}
+	return newClientForConfig(config)
+}
+
+func newClientForConfig(config *rest.Config) (*Client, error) {
 
 	scheme, mapper, err := sharedSchemeAndMapper()
 	if err != nil {
@@ -1062,13 +1090,39 @@ func (c *Client) listInventoryGroup(ctx context.Context, key inventoryGroupKey) 
 	if key.Namespace != "" {
 		listOpts = append(listOpts, client.InNamespace(key.Namespace))
 	}
-	if err := c.client.List(ctx, list, listOpts...); err != nil {
+	if err := c.inventory().List(ctx, list, listOpts...); err != nil {
 		return nil, err
 	}
 	return list, nil
 }
 
 func (c *Client) GetKustomizationManagedResources(ctx context.Context, namespace, name string) ([]ManagedResourceStatus, error) {
+	return c.kustomizationManagedResources(ctx, namespace, name, nil)
+}
+
+// inventoryKindFilter reports whether an inventory entry of this kind is
+// resolved at all. nil keeps every kind.
+type inventoryKindFilter func(group, kind string) bool
+
+// deploymentsAndHelmReleases keeps what a caller that only wants Deployments
+// needs: the Deployments themselves, and HelmReleases so the Deployments they
+// manage are still expanded (expandHelmReleases).
+func deploymentsAndHelmReleases(group, kind string) bool {
+	return (group == "apps" && kind == "Deployment") || (group == helmReleaseGroup && kind == helmReleaseKind)
+}
+
+// GetKustomizationDeployments is GetKustomizationManagedResources for callers
+// that only use apps/v1 Deployments (rollout events, log pod discovery). Other
+// inventory kinds are never listed or fetched, so a service account with rules
+// for named kinds only is not asked about the rest (DatadogMonitor, ...).
+// HelmReleases are still read so the Deployments they manage are included (the
+// result carries those HelmRelease entries too); their other children are
+// filtered out the same way.
+func (c *Client) GetKustomizationDeployments(ctx context.Context, namespace, name string) ([]ManagedResourceStatus, error) {
+	return c.kustomizationManagedResources(ctx, namespace, name, deploymentsAndHelmReleases)
+}
+
+func (c *Client) kustomizationManagedResources(ctx context.Context, namespace, name string, keep inventoryKindFilter) ([]ManagedResourceStatus, error) {
 	// Get the Kustomization
 	kustomization := &kustomizev1.Kustomization{}
 	if err := c.client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, kustomization); err != nil {
@@ -1088,11 +1142,11 @@ func (c *Client) GetKustomizationManagedResources(ctx context.Context, namespace
 	for _, e := range entries {
 		refs = append(refs, inventoryRef{ID: e.ID, Version: e.Version})
 	}
-	managedResources, err := c.managedResourcesFromInventory(ctx, refs)
+	managedResources, err := c.managedResourcesFromInventory(ctx, refs, keep)
 	if err != nil {
 		return nil, err
 	}
-	return c.expandHelmReleases(ctx, managedResources), nil
+	return c.expandHelmReleases(ctx, managedResources, keep), nil
 }
 
 // inventoryRef is one Flux inventory entry (status.inventory.entries[]),
@@ -1105,8 +1159,9 @@ type inventoryRef struct {
 
 // managedResourcesFromInventory resolves Flux inventory entries to their live
 // objects with a status word each. It is the one implementation behind both
-// GetKustomizationManagedResources and GetHelmReleaseManagedResources.
-func (c *Client) managedResourcesFromInventory(ctx context.Context, entries []inventoryRef) ([]ManagedResourceStatus, error) {
+// GetKustomizationManagedResources and GetHelmReleaseManagedResources. keep,
+// when set, drops entries of other kinds before any LIST/GET.
+func (c *Client) managedResourcesFromInventory(ctx context.Context, entries []inventoryRef, keep inventoryKindFilter) ([]ManagedResourceStatus, error) {
 	// Fixed-size slot per entry — each goroutine writes its own index, no mutex needed.
 	// nil slot means parse failed and entry was skipped.
 	results := make([]*ManagedResourceStatus, len(entries))
@@ -1123,6 +1178,9 @@ func (c *Client) managedResourcesFromInventory(ctx context.Context, entries []in
 		objMetadata, err := object.ParseObjMetadata(entry.ID)
 		if err != nil {
 			fmt.Printf("Failed to parse inventory entry %s: %v\n", entry.ID, err)
+			continue
+		}
+		if keep != nil && !keep(objMetadata.GroupKind.Group, objMetadata.GroupKind.Kind) {
 			continue
 		}
 		key := inventoryGroupKey{
@@ -1149,13 +1207,19 @@ func (c *Client) managedResourcesFromInventory(ctx context.Context, entries []in
 				for _, entry := range group {
 					obj := &unstructured.Unstructured{}
 					obj.SetGroupVersionKind(schema.GroupVersionKind{Group: key.Group, Version: key.Version, Kind: key.Kind})
-					if getErr := c.client.Get(gctx, client.ObjectKey{Namespace: entry.objMeta.Namespace, Name: entry.objMeta.Name}, obj); getErr != nil {
+					if getErr := c.inventory().Get(gctx, client.ObjectKey{Namespace: entry.objMeta.Namespace, Name: entry.objMeta.Name}, obj); getErr != nil {
+						st, msg := "NotFound", fmt.Sprintf("Resource not found: %v", getErr)
+						if apierrors.IsForbidden(getErr) {
+							// Exists or not, we may not read it: say so
+							// rather than claim it is missing.
+							st, msg = "Unknown", fmt.Sprintf("Not readable with the dashboard's permissions: %v", getErr)
+						}
 						results[entry.idx] = &ManagedResourceStatus{
 							GroupVersionKind: gvkStr,
 							Name:             entry.objMeta.Name,
 							Namespace:        entry.objMeta.Namespace,
-							Status:           "NotFound",
-							Message:          fmt.Sprintf("Resource not found: %v", getErr),
+							Status:           st,
+							Message:          msg,
 							LastModified:     time.Time{},
 							Object:           nil,
 						}
@@ -1687,7 +1751,7 @@ func (c *Client) GetEventsForRollout(ctx context.Context, namespace, rolloutName
 	for _, kustomization := range kustomizations.Items {
 		kustomization := kustomization
 		g.Go(func() error {
-			resources, err := c.GetKustomizationManagedResources(gctx, kustomization.Namespace, kustomization.Name)
+			resources, err := c.GetKustomizationDeployments(gctx, kustomization.Namespace, kustomization.Name)
 			if err != nil {
 				fmt.Printf("Warning: failed to get managed resources for kustomization %s: %v\n", kustomization.Name, err)
 				return nil

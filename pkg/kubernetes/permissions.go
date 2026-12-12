@@ -11,9 +11,9 @@ import (
 
 // CheckPermission checks if the current user has permission to perform an action
 // using SelfSubjectAccessReview API
-// Uses the stored REST config which includes the user's OIDC token
+// Uses the stored REST config, which impersonates the signed-in user
 func (c *Client) CheckPermission(ctx context.Context, apiGroup, resource, verb, namespace, name string) (bool, error) {
-	// c.clientset is built from the same config (the user's OIDC token); it is
+	// c.clientset is built from the same config (the impersonated user); it is
 	// preferred so tests can substitute a fake clientset.
 	var clientset kubernetes.Interface = c.clientset
 	if clientset == nil {
