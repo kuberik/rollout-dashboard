@@ -667,6 +667,9 @@ lib/components/HowItsGoing.svelte	title	How it’s going
 lib/components/HowItsGoing.svelte	text	no measured trip yet
 lib/components/HowItsGoing.svelte	text	Typical deploy
 lib/components/HowItsGoing.svelte	text	Typical to prod
+lib/components/labels/GroupRollup.svelte	code	(max-width: 639.98px)
+lib/components/labels/LabelChip.svelte	text	&nbsp;is not
+lib/components/labels/LabelChip.svelte	aria-label	Remove … filter
 lib/components/labels/LabelControl.svelte	title	Filter by a label
 lib/components/labels/LabelControl.svelte	title	Group by a label
 lib/components/labels/LabelControl.svelte	code	Group: …

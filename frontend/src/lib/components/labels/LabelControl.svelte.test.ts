@@ -16,17 +16,17 @@ describe('LabelControl', () => {
 	});
 	it('Group is absent without ongroup, Label absent without ontoggle (filter-only / group-only)', () => {
 		const a = render(LabelControl, { universe, ontoggle: () => {} });
-		expect(a.container.querySelector('[data-label-group]')).toBeNull();
+		expect(a.container.querySelector('[data-label-group-menu]')).toBeNull();
 		expect(a.container.querySelector('[data-label-filter]')).not.toBeNull();
 		a.unmount();
 		const b = render(LabelControl, { universe, ongroup: () => {} });
 		expect(b.container.querySelector('[data-label-filter]')).toBeNull();
-		expect(b.container.querySelector('[data-label-group]')).not.toBeNull();
+		expect(b.container.querySelector('[data-label-group-menu]')).not.toBeNull();
 	});
 	it('Group: radios None + every key; picking one reports it and closes; Esc returns focus to the button', async () => {
 		const ongroup = vi.fn();
 		const { container } = render(LabelControl, { universe, ongroup, groupBy: 'team' });
-		const btn = container.querySelector<HTMLButtonElement>('[data-label-group] button')!;
+		const btn = container.querySelector<HTMLButtonElement>('[data-label-group-menu] button')!;
 		expect(btn.textContent).toContain('Group: team');
 		await fireEvent.click(btn);
 		const radios = [...document.querySelectorAll('[role="menuitemradio"]')];

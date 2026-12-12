@@ -180,8 +180,6 @@
 	});
 	/** a draft with a `key:value` that is not a filter (unknown key or value): say why, quietly */
 	const problem = $derived(mode === 'props' ? (parseText(draft, defs, known).tokens.find((t) => t.kind === 'qual' && t.problem)?.problem ?? '') : '');
-	/* R2-UX-9: after Enter the words `owner:alice` stay in the field as plain search text; the field keeps SAYING they are not a filter (wavy underline + title) instead of looking applied */
-	const unapplied = $derived(mode === 'props' && !showPanel && search ? (parseText(draft, defs, known).tokens.find((t) => t.kind === 'qual' && t.problem)?.problem ?? '') : '');
 	const vnote = $derived(mode === 'values' && !vitems.length ? (vq.trim() ? `No ${vdef?.label.toLowerCase()} named “${vq.trim()}”` : `No ${vdef?.label.toLowerCase()} to pick`) : '');
 	const defaultTip = $derived.by(() => {
 		const a = defs.find((d) => d.key !== 'state') ?? defs[0];
@@ -192,6 +190,8 @@
 		return `Tip: type ${a.key}:${top ? slugOf(a.key, top.value) : 'value'} or -${b!.key}:name`;
 	});
 	const showPanel = $derived(open && focused && (mode === 'values' || pitems.length > 0 || !!problem));
+	/* R2-UX-9: after Enter the words `owner:alice` stay in the field as plain search text; the field keeps SAYING they are not a filter (wavy underline + title) instead of looking applied */
+	const unapplied = $derived(mode === 'props' && !showPanel && search ? (parseText(draft, defs, known).tokens.find((t) => t.kind === 'qual' && t.problem)?.problem ?? '') : '');
 	const vcount = $derived(clauseOf(query, vkey)?.values.length ?? 0);
 	const vop = $derived<Op>(clauseOf(query, vkey)?.op ?? (vneg ? 'not' : 'is'));
 

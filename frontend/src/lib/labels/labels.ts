@@ -69,6 +69,17 @@ export function labelKeys<E>(rows: readonly E[], valuesOf: ValuesOf<E>, allKeys:
 export const labelUniverse = <E,>(rows: readonly E[], labelsOf: LabelsOf<E>): LabelKey[] =>
 	labelKeys(rows, valuesFromLabels(labelsOf), (e) => Object.keys(labelsOf(e) ?? {}));
 
+/**
+ * R3 s5 (R2-UX-1/3): the universe in the objects a PAGE DRAWS when those are not the rollouts themselves (Apps draw apps, Fleet draws clusters, Changes draw changes). Each
+ * drawn `row` carries the labels of the `items` (rollouts) that belong to it: a value is counted once per ROW that has it among its items, so a menu count is exactly
+ * the number of cards/rows the page shows after picking it. Rows the page does not draw are simply not passed.
+ */
+export function labelUniverseOver<R, I>(rows: readonly R[], itemsOf: (row: R) => readonly I[], labelsOf: LabelsOf<I>): LabelKey[] {
+	const read = valuesFromLabels(labelsOf);
+	const keysOf = (row: R) => [...new Set(itemsOf(row).flatMap((i) => Object.keys(labelsOf(i) ?? {})))];
+	return labelKeys(rows, (row, key) => [...new Set(itemsOf(row).flatMap((i) => read(i, key)))], keysOf);
+}
+
 /* ---------------------------------------------------------------- filter */
 
 const PREFIX = 'label.';

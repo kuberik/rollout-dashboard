@@ -21,10 +21,12 @@
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
-	import { parseLabelClauses, withLabelParams, withoutLabelClauses, labelClausesOf, labelFacetDefs, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { parseLabelClauses, withLabelParams, withoutLabelClauses, labelClausesOf, labelFacetDefs, labelUniverseOver, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 	import { applyQuery, toggleValue, clauseOf, parseQuery, queryParams, queryString, optionsOf, type FacetDef, type FilterQuery, type Option } from '$lib/components/filter/filter-model';
+	import { sourceClusterName } from '$lib/source-dashboard';
+	import type { Rollout } from '../../../../types';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { href as toHref } from '$lib/paths';
@@ -73,7 +75,18 @@
 	/* LABELS (label-grouping r2, R1-DES-3 / UX-11): the label filter is a BAR TOKEN (`team:payments`) like every bar page. It is not a property of a cluster: it SCOPES the
 	   rollouts these cards count (FleetGate reads the same `?label.*` and narrows the source), so the bar lists the label values from the unfiltered fleet (`options`), the
 	   cluster rows ignore the clause (applyQuery has no def for it), and a cluster with no matching app is not drawn while a label filter is on. */
-	const labelUniverse = $derived(liveSource()?.labelUniverse ?? []);
+	/* R3 s5 (R2-UX-3): the Label menu counts what THIS page draws, CLUSTER cards (the hub and rollouts on no listed cluster are never drawn), over the unfiltered rollouts:
+	   "payments, 2 clusters" = the two cards you get by picking it. Hence noun "cluster" below. */
+	const rolloutsOfCluster = $derived.by(() => {
+		const m = new Map<string, Rollout[]>();
+		for (const r of liveSource()?.unfiltered?.rollouts ?? liveSource()?.rollouts ?? []) {
+			const n = sourceClusterName(r as never);
+			const l = m.get(n);
+			if (l) l.push(r); else m.set(n, [r]);
+		}
+		return m;
+	});
+	const labelUniverse = $derived(labelUniverseOver(all, (row) => rolloutsOfCluster.get(row.name) ?? [], (r: Rollout) => r.metadata?.labels));
 	const labelDefs = $derived(labelFacetDefs<ClusterRow>(labelUniverse.map((k) => k.key), () => [], CLUSTER_KEYS));
 	const barDefs = $derived([...DEFS, ...labelDefs]);
 	const labelOptions = (key: string): Option[] => {
@@ -196,7 +209,7 @@
 		<div class="fce-tb">
 			<QueryBar defs={barDefs} rows={all} text={barText} options={barOptions} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />
 			<div class="fce-row"><QuickFilters items={chips} onpick={pickChip} label="Quick filters" />
-				<div class="fce-lc"><LabelControl universe={labelUniverse} taken={CLUSTER_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="rollout" phoneWord={false} /></div></div>
+				<div class="fce-lc"><LabelControl universe={labelUniverse} taken={CLUSTER_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="cluster" phoneWord={false} /></div></div>
 		</div>
 	{/if}
 

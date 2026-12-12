@@ -45,7 +45,7 @@
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
-	import { labelClausesOf, groupRollup, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { labelClausesOf, groupRollup, tokenKeyOf, toggleLabelValue, urlLabelKeys, isToolLabel } from '$lib/labels/labels';
 	import { groupByState } from './group-by.svelte';
 	import { toggleValue } from '$lib/components/filter/filter-model';
 	import { appLabelIndex, changeLabelDefs, changeLabelKeys, changeValuesOf, groupScope, CHANGE_KEYS } from './changes-labels';
@@ -61,7 +61,9 @@
 	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.landed.map(entryOfLanded)]);
 	const appLabels = $derived(appLabelIndex(liveSource()?.rollouts ?? []));
 	const universe = $derived(changeLabelKeys(rows, appLabels));
-	const defs = $derived([...changeDefsAuthor, ...changeLabelDefs(universe.map((k) => k.key), appLabels)]);
+	/* R2-QA-5: a label key the ADDRESS names is a facet from the first frame (the changes feed is still loading, or no change carries it), so its clause is neither dropped from
+	   the query nor from the URL; it applies as soon as the rows know the key */
+	const defs = $derived([...changeDefsAuthor, ...changeLabelDefs([...new Set([...universe.map((k) => k.key), ...urlLabelKeys(page.url.searchParams).filter((k) => !isToolLabel(k))])], appLabels)]);
 	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), defs));
 	/* Luka 2026-12-10: Landed opens the History tab with the same filter. Repo, author and words carry over; state and env presets describe
 	   in-flight rows and have no History meaning, and "Landed 24h" becomes History's 24h range. */
@@ -122,6 +124,7 @@
 	const groupKey = $derived(universe.some((k) => k.key === groupBy) ? groupBy : '');
 	const groups = $derived(groupKey ? groupScope(P.stops, P.landed, groupKey, entryOfRow, entryOfLanded, valuesOf) : []);
 	/* a group's header words (R2 s1): its in-flight changes that fail, are held, move or wait for an approval */
+	/* the group header's state marks: the same StatusMark every other group header draws (R2-DES-4) */
 	const rollupOf = (stops: { rows: ScopeRow[] }[]) => {
 		const c = { failing: 0, held: 0, moving: 0, waiting: 0 };
 		for (const r of stops.flatMap((s) => s.rows)) { const k = stateFacet(r); if (k in c) c[k as keyof typeof c]++; }
@@ -232,7 +235,7 @@
 			{#if groupKey && !pending && P.total}
 				<div class="plb-groups" data-label-groups>
 					{#each groups.filter((g) => g.total) as g (g.group.value || '\u0000none')}
-						<LabelGroup title={g.group.title} rollup={groupRollup(rollupOf(g.stops), g.total, 'change')} id="chg-{g.group.value || 'none'}">
+						<LabelGroup title={g.group.title} rollup={groupRollup(rollupOf(g.stops), g.total, 'change')} mark={gmark} id="chg-{g.group.value || 'none'}">
 							{@render route(g.stops.filter((s) => s.rows.length), `${g.group.value || '-'}:`)}
 						</LabelGroup>
 					{/each}
@@ -272,6 +275,8 @@
 		</section>
 	</div></div>
 </div>
+
+{#snippet gmark(state: 'failing' | 'held' | 'moving' | 'waiting' | 'total')}<StatusMark state={state === 'failing' ? 'failed' : state === 'moving' ? 'deploying' : state === 'waiting' ? 'approval' : 'held'} />{/snippet}
 
 <style>
 	/* the bar and the quick filters share one row when it fits (as rollouts r6), the chips wrap under it when not */

@@ -59,7 +59,7 @@
 {#if universe.length}
 	<div class="lc" data-label-control>
 		{#if ongroup}
-			<ToolbarMenu icon={LayersOutline} text={groupWord} ariaLabel={groupBy ? `Group by ${groupBy}` : 'Group by label'} title="Group by a label" menuLabel="Group by" active={!!groupBy} {phoneWord} data-label-group>
+			<ToolbarMenu icon={LayersOutline} text={groupWord} ariaLabel={groupBy ? `Group by ${groupBy}` : 'Group by label'} title="Group by a label" menuLabel="Group by" active={!!groupBy} {phoneWord} data-label-group-menu>
 				{#snippet children(close)}
 					<button type="button" role="menuitemradio" aria-checked={!groupBy} class="si" data-group-key="" onclick={() => { ongroup(''); close(); }}><span class="sc">{#if !groupBy}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>None</button>
 					{#each universe as k (k.key)}
