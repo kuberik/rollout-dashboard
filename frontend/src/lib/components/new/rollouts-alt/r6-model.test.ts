@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
-import { r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H } from './r6-model';
+import { r6Base, r6Filter, r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H } from './r6-model';
+import { labelUniverse } from '$lib/labels/labels';
 import { EMPTY_QUERY } from '$lib/components/filter/filter-model';
 import { NOW } from '../data';
 
@@ -324,4 +325,25 @@ it('listItems: label groups are string dividers, one before each run', () => {
 	const g: Record<string, string> = { a: 'l:x', b: 'l:x', c: 'l:' };
 	const items = listItems(rows, (i) => g[(i as { key: string }).key]!);
 	expect(items.map((x) => (x.kind === 'group' ? `#${x.group}` : (x.item as { key: string }).key))).toEqual(['#l:x', 'a', 'b', '#l:', 'c']);
+});
+
+/* R1-UX-1: "grouped Rollouts drops the smallest groups". The list is virtual (only the window around the viewer is in the DOM), so a reader who looked at the
+   DOM before scrolling saw only the biggest groups. Pinned here: grouping keeps EVERY row and EVERY group, and scrolling the virtual window to the end reaches the last group's divider. */
+it('grouped by a label: every group and every row is kept, and the window reaches the last group', () => {
+	const B0 = r6Base('incident', now);
+	const names = ['checkout', 'search', 'platform', 'payments'];
+	const labels = new Map(B0.all.map((i, n) => [i.href, n % 5 === 4 ? {} : { team: names[n % names.length]! }]));
+	const universe = labelUniverse(B0.all, (i) => labels.get(i.href));
+	const P = r6Filter({ ...B0, labels, universe }, EMPTY_QUERY, Infinity, null, 'team');
+	expect(P.groupKey).toBe('team');
+	expect(P.rows.length).toBe(B0.all.length);
+	expect(P.labelGroups.map((g) => g.count).reduce((a, b) => a + b, 0)).toBe(B0.all.length);
+	expect(P.labelGroups.at(-1)!.title).toBe('No team');
+	const items = listItems(P.rows, (i) => P.labelGroupOf.get(i)!);
+	expect(items.filter((x) => x.kind === 'group').map((x) => (x as { group: string }).group)).toEqual(P.labelGroups.map((g) => g.id));
+	const offsets = offsetsOf(items, 44);
+	const total = offsets[items.length]!;
+	const seen = new Set<number>();
+	for (let top = 0; top <= total; top += 300) { const r = virtualRange(offsets, top, 800, 1200); for (let k = r.from; k < r.to; k++) seen.add(k); }
+	expect(seen.size).toBe(items.length);
 });
