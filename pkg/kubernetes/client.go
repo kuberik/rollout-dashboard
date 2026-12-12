@@ -848,8 +848,12 @@ func (c *Client) GetOCIRepositoriesByRolloutAnnotation(ctx context.Context, name
 
 func (c *Client) GetRolloutTests(ctx context.Context, namespace string) (*openkruisev1alpha1.RolloutTestList, error) {
 	rolloutTests := &openkruisev1alpha1.RolloutTestList{}
-	if err := c.client.List(ctx, rolloutTests, client.InNamespace(namespace)); err != nil {
+	absent, err := c.listOptional("RolloutTest", func() error { return c.client.List(ctx, rolloutTests, client.InNamespace(namespace)) })
+	if err != nil {
 		return nil, fmt.Errorf("failed to list RolloutTests: %w", err)
+	}
+	if absent {
+		return &openkruisev1alpha1.RolloutTestList{}, nil
 	}
 	SortByNamespaceName(rolloutTests.Items)
 	return rolloutTests, nil
@@ -1430,8 +1434,12 @@ func (c *Client) GetKruiseRollout(ctx context.Context, namespace, name string) (
 // Kustomization's inventory entries) and render a real pipeline glyph.
 func (c *Client) GetKruiseRolloutsAllNamespaces(ctx context.Context) (*kruiserolloutv1beta1.RolloutList, error) {
 	rollouts := &kruiserolloutv1beta1.RolloutList{}
-	if err := c.client.List(ctx, rollouts); err != nil {
+	absent, err := c.listOptional("KruiseRollout", func() error { return c.client.List(ctx, rollouts) })
+	if err != nil {
 		return nil, fmt.Errorf("failed to list kruise rollouts across all namespaces: %w", err)
+	}
+	if absent {
+		return &kruiserolloutv1beta1.RolloutList{}, nil
 	}
 	SortByNamespaceName(rollouts.Items)
 	return rollouts, nil
@@ -1440,8 +1448,12 @@ func (c *Client) GetKruiseRolloutsAllNamespaces(ctx context.Context) (*kruiserol
 // GetKruiseRollouts lists KruiseRollouts in a single namespace.
 func (c *Client) GetKruiseRollouts(ctx context.Context, namespace string) (*kruiserolloutv1beta1.RolloutList, error) {
 	rollouts := &kruiserolloutv1beta1.RolloutList{}
-	if err := c.client.List(ctx, rollouts, client.InNamespace(namespace)); err != nil {
+	absent, err := c.listOptional("KruiseRollout", func() error { return c.client.List(ctx, rollouts, client.InNamespace(namespace)) })
+	if err != nil {
 		return nil, fmt.Errorf("failed to list kruise rollouts: %w", err)
+	}
+	if absent {
+		return &kruiserolloutv1beta1.RolloutList{}, nil
 	}
 	SortByNamespaceName(rollouts.Items)
 	return rollouts, nil
