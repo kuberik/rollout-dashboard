@@ -523,6 +523,12 @@
 	.qb-tok-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg); font-weight: 500; }
 	.qb-tok-x { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 2px; border-radius: 3px; color: var(--k-fg-subtle); cursor: pointer; }
 	.qb-tok-x:hover { color: var(--k-fg); background: color-mix(in oklab, var(--k-fg) 8%, transparent); }
+	/* phone: ONE token stays on the input's line (the token's value clips with an ellipsis, the input keeps a thumb-sized slot) so a label filter never makes the bar taller (Rollouts shares its row with the Group/Label buttons); several tokens still wrap */
+	@media (max-width: 639px) {
+		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) { flex-wrap: nowrap; overflow: hidden; }
+		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-tok { flex: 0 1 auto; }
+		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-in.has-toks { flex: 1 1 3rem; min-width: 3rem; }
+	}
 	@media (max-width: 639px), (pointer: coarse) {
 		.qb-tok { height: 28px; }
 		.qb-tok-btn { font-size: 13px; line-height: 28px; }
