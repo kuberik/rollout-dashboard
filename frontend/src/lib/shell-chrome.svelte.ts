@@ -45,3 +45,8 @@ export function getShellChrome(): ShellChrome {
 	}
 	return chrome;
 }
+
+/** like `getShellChrome`, but `null` outside the root layout (a page mounted alone, in a test): page actions are then simply not published */
+export function tryShellChrome(): ShellChrome | null {
+	return getContext<ShellChrome>(KEY) ?? null;
+}

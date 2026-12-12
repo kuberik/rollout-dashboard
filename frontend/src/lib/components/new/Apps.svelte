@@ -46,7 +46,7 @@
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
-	import { getShellChrome } from '$lib/shell-chrome.svelte';
+	import { tryShellChrome } from '$lib/shell-chrome.svelte';
 	import { goto } from '$app/navigation';
 	import { queryString } from '$lib/components/filter/filter-model';
 
@@ -212,8 +212,8 @@
 	const clauses = $derived(clausesOfParams(page.url.searchParams));
 	const go = (p: URLSearchParams) => goto(page.url.pathname + queryString(p), { replaceState: true, keepFocus: true, noScroll: true });
 	/* the page's own toolbar is the navbar's empty right side (shell-chrome `pageActions`): icon-only below 640 */
-	const chrome = getShellChrome();
-	$effect(() => { chrome.pageActions = actions; return () => { if (chrome.pageActions === actions) chrome.pageActions = null; }; });
+	const chrome = tryShellChrome();
+	$effect(() => { if (!chrome) return; chrome.pageActions = actions; return () => { if (chrome.pageActions === actions) chrome.pageActions = null; }; });
 	const G = $derived(gKey ? groupApps(A.items, (a) => a.app, liveSource()?.rollouts ?? [], gKey) : []);
 	/** the page's four bands narrowed to one group's apps (each band keeps its own order; the shared-check header is re-derived for the group) */
 	function subOf(apps: readonly TApp[]): Bands {

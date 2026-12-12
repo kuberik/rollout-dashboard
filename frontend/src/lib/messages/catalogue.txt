@@ -587,7 +587,6 @@ lib/components/home/film/h2b/ask-words.ts	code	… failing
 lib/components/home/film/h2b/ask-words.ts	code	… recovered
 lib/components/home/film/h2b/ask-words.ts	code	All clear
 lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
-lib/components/home/film/h2b/FleetStates.svelte	code	… failing
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
 lib/components/home/film/h2b/NeedsSpotlight.svelte	code	Window opens
@@ -673,6 +672,8 @@ lib/components/labels/LabelControl.svelte	title	Group by a label
 lib/components/labels/LabelControl.svelte	code	Group: …
 lib/components/labels/LabelControl.svelte	code	Label: …
 lib/components/labels/LabelControl.svelte	title	Remove …
+lib/components/labels/LabelEmpty.svelte	text	Clear filter
+lib/components/labels/LabelEmpty.svelte	text	No … match
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })} – ${formatClockTime(b.end, { seconds: true })}
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })}, …, …
 lib/components/LogHistogram.svelte	code	${formatClockTime(start, { seconds: true })}–${formatClockTime(stop, { seconds: true })}
@@ -1454,6 +1455,7 @@ lib/components/new/home-page.ts	code	… to approve
 lib/components/new/home-page.ts	code	Held by …
 lib/components/new/home-page.ts	code	Needs your approval
 lib/components/new/home-page.ts	code	Waiting for approval
+lib/components/new/LabelChips.svelte	title	Remove …
 lib/components/new/MiniPipeline.svelte	title	… more: …
 lib/components/new/MiniPipeline.svelte	code	not started
 lib/components/new/MiniPipeline.svelte	code	waiting for approval
