@@ -218,7 +218,7 @@ func TestApprove_CandidateFromCatalogueNewerThanDeployed(t *testing.T) {
 	slice := &releasev1alpha1.ReleaseSlice{
 		ObjectMeta: metav1.ObjectMeta{Namespace: approvalNS, Name: "src-o00000",
 			Labels: map[string]string{releasev1alpha1.ReleaseSourceKindLabel: "OCIReleaseSource"}},
-		Source:     "src",
+		Source: "src",
 		Releases: []releasev1alpha1.Release{
 			{Tag: "v1.0.0", Sequence: 1}, {Tag: "v1.1.0", Sequence: 2}, {Tag: "v0.9.0", Sequence: 0},
 		},

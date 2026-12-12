@@ -20,7 +20,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-func relSource(ns, name string) client.Object { return relSourceOfKind(kubernetes.SourceKindOCI, ns, name) }
+func relSource(ns, name string) client.Object {
+	return relSourceOfKind(kubernetes.SourceKindOCI, ns, name)
+}
 
 func relSourceOfKind(kind, ns, name string) client.Object {
 	u := kubernetes.NewSourceObject(kind)
