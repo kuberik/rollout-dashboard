@@ -82,3 +82,29 @@ describe('FacetDef.param (label facets spell their URL name apart from their tok
 		expect(queryParams(new URLSearchParams('label.team=old'), q, defs).toString().replace(/%2C/g, ',')).toBe('label.team=payments%2Csearch&env%21=dev'.replace(/%2C/g, ',').replace(/%21/g, '%21'));
 	});
 });
+
+describe('FacetDef.many (a row with several values of one property)', () => {
+	type Chg = { id: string; apps: string[] };
+	const chg: Chg[] = [{ id: 'a', apps: ['x', 'y'] }, { id: 'b', apps: ['y'] }, { id: 'c', apps: [] }];
+	const team: Record<string, string> = { x: 'payments', y: 'search' };
+	const defs: FacetDef<Chg>[] = [{ key: 'team', label: 'team', of: (c) => team[c.apps[0] ?? ''] ?? '', many: (c) => c.apps.map((a) => team[a]!) }];
+	const text = (c: Chg) => [c.id];
+	const ids = (q: ReturnType<typeof setValues>) => applyQuery(chg, q, defs, text).map((c) => c.id);
+	it('is = any of the row values is selected', () => {
+		expect(ids(setValues(EMPTY_QUERY, 'team', ['payments']))).toEqual(['a']);
+		expect(ids(setValues(EMPTY_QUERY, 'team', ['search']))).toEqual(['a', 'b']);
+		expect(ids(setValues(EMPTY_QUERY, 'team', ['payments', 'search']))).toEqual(['a', 'b']);
+	});
+	it('not = none of the row values is selected (a row with no value passes)', () => {
+		expect(ids(setValues(EMPTY_QUERY, 'team', ['payments'], 'not'))).toEqual(['b', 'c']);
+		expect(ids(setValues(EMPTY_QUERY, 'team', ['search'], 'not'))).toEqual(['c']);
+	});
+	it('options count a row under each of its values', () => {
+		const o = optionsOf(chg, EMPTY_QUERY, defs, text, 'team');
+		expect(o.map((x) => [x.value, x.total, x.count])).toEqual([['search', 2, 2], ['payments', 1, 1]]);
+	});
+	it('without many, of stays the one value (backward compatible)', () => {
+		const d: FacetDef<Chg>[] = [{ key: 'first', label: 'first', of: (c) => c.apps[0] ?? '' }];
+		expect(applyQuery(chg, setValues(EMPTY_QUERY, 'first', ['y']), d, text).map((c) => c.id)).toEqual(['b']);
+	});
+});
