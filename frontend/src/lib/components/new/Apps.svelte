@@ -377,9 +377,12 @@
 	.ap-div :global(.ap-map) { margin-left: auto; }
 	.ap-in-group .ap-col > section:first-child > .ap-div, .ap-in-group:not(:has(.ap-col > section)) .ap-rest > .ap-div { border-top: 0; }
 	/* In progress: the cells fill the group's width (auto-fit, not auto-fill) and are flat cells divided by hairlines, not cards in a card */
-	.ap-in-group .ap-grid-card { padding: 0; gap: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
-	.ap-in-group .ap-grid-card :global(.apt-box) { border: 0; border-radius: 0; background: transparent; box-shadow: inset -1px -1px 0 var(--k-line-subtle); }
-	.ap-in-group .ap-grid-card :global(.apt-box:hover) { background: var(--k-hover); box-shadow: inset -1px -1px 0 var(--k-line-subtle); }
+	.ap-in-group .ap-grid-card { padding: 0; gap: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+	/* the first cell's app glyph sits on the same track as the Failing/Held rows' glyph (past the band dot), so a group's bands read as one column */
+	.ap-in-group .ap-grid-card { padding-left: 32px; }
+	@media (min-width: 640px) { .ap-in-group .ap-grid-card { padding-left: 44px; } }
+	.ap-in-group .ap-grid-card :global(.apt-box) { border: 0; border-radius: 0; background: transparent; box-shadow: inset -1px 0 0 var(--k-line-subtle); }
+	.ap-in-group .ap-grid-card :global(.apt-box:hover) { background: var(--k-hover); box-shadow: inset -1px 0 0 var(--k-line-subtle); }
 	.ap-page { display: flex; flex-direction: column; gap: 32px; }
 	/* round 7: one-line lists (held apps; the failing apps). ONE column; from 640 the rows share one set of tracks (subgrid) so every
 	   column (name, build, cause, age) starts at one x, the at-rest list's pattern */
