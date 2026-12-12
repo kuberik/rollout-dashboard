@@ -83,7 +83,7 @@ func handleGitHubPullRequest(c *gin.Context) {
 		return
 	}
 
-	token := readCookie(c, githubTokenCookie)
+	token := githubUserToken(c)
 	if token == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 		return
@@ -113,7 +113,7 @@ func handleGitHubPullRequest(c *gin.Context) {
 			case http.StatusUnauthorized:
 				// Token revoked — drop it so the UI reconnects, same as the
 				// commits endpoint.
-				c.SetCookie(githubTokenCookie, "", -1, "/", "", true, true)
+				clearGitHubTokenCookies(c)
 				c.JSON(http.StatusUnauthorized, gin.H{"error": "github_not_connected"})
 				return
 			}
