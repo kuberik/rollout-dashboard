@@ -10,8 +10,10 @@
 	 */
 		import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import FilterChip from '$lib/components/FilterChip.svelte';
+	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import { labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, tokenKeyOf } from '$lib/labels/labels';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
-	import { applyQuery, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
+	import { applyQuery, toggleValue, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import { displayTimeZone } from '$lib/timezone.svelte';
 	import { formatClockTime } from '$lib/display-time';
@@ -347,7 +349,15 @@
 	// link, Back and a reload restore it; the old single-value links (?kind= ?tier= ?env= ?app= ?ns=) parse to the same clauses. The time window
 	// (SegmentedControl) and the chart-bucket selection are NOT properties: the window is a range, the bucket is an op-less pill beside the clauses.
 	const kindOf = (e: ActivityEntry): FeedKind | '' => (isFailed(e) ? 'failed' : isRolledBack(e) ? 'rolled_back' : isInFlight(e) ? 'in_flight' : '');
-	const facetDefs = activityFacets<ActivityEntry>(kindOf, (key) => knownEnvs.find((e) => e.key === key)?.label ?? key);
+	/* LABELS (label-grouping, 2026-12-12): an event's labels are its rollout's. One facet per visible label key of the fleet (`team:payments`, URL `?label.team=payments`),
+	   so the bar, the chart, the KPIs and the feed all follow the one filter; the Label menu writes the same tokens. Filter only: one feed stays one column (no Group). */
+	const entryLabels = (e: ActivityEntry) => e.rollout.metadata?.labels;
+	const ACTIVITY_KEYS: ReadonlySet<string> = new Set(['kind', 'tier', 'env', 'ns', 'app']);
+	const labelKeysAll = $derived(labelUniverse(allEntries, entryLabels));
+	const facetDefs = $derived([
+		...activityFacets<ActivityEntry>(kindOf, (key) => knownEnvs.find((e) => e.key === key)?.label ?? key),
+		...labelFacetDefs<ActivityEntry>(labelKeysAll.map((k) => k.key), valuesFromLabels(entryLabels), ACTIVITY_KEYS)
+	]);
 	const query = $derived<FilterQuery>(parseActivityQuery(page.url.searchParams, facetDefs, new Set(allEntries.map((e) => e.envKey))));
 	function setQuery(next: FilterQuery) {
 		// clearing everything also drops the bucket selection: it is an applied filter too
@@ -368,6 +378,9 @@
 		{ value: '30d', label: '30d' },
 		{ value: 'all', label: 'All' }
 	];
+
+	const labelClauses = $derived(labelClausesOf(query, ACTIVITY_KEYS));
+	const toggleLabel = (key: string, value: string) => setQuery(toggleValue(query, tokenKeyOf(key, ACTIVITY_KEYS), value));
 
 	/** every filter, no time window */
 	const scoped = $derived(applyQuery(allEntries, query, facetDefs, activityText));
@@ -1289,6 +1302,7 @@
 							{#if selectedBucket}
 								<FilterChip removable title="Stop showing only {selectedBucketLabel}" onclick={clearBucketSelection} label={selectedBucketLabel} />
 							{/if}
+							<div class="ml-auto flex-none"><LabelControl universe={labelKeysAll} taken={ACTIVITY_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="deploy" /></div>
 						</div>
 					</div>
 

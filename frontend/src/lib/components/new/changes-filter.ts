@@ -8,7 +8,8 @@ import { parseQuery, queryParams, matches, type FacetDef, type FilterQuery } fro
 import type { Plumb, PlumbKeep } from './changes-plumb';
 
 export type ChangeEntry = { repo: string; ref: string; title: string; /** ct-list (additive): 'me' for the viewer's own change, else the author's display name; absent on lists that carry no authors */ author?: string;
-	/** quick filters (additive): one state word, the env it is at, and for a landed change whether it landed today */ state?: string; env?: string; landed?: string };
+	/** quick filters (additive): one state word, the env it is at, and for a landed change whether it landed today */ state?: string; env?: string; landed?: string;
+	/** label-grouping (additive): every app the change touches (rollout names); its label values are the union over them (changes-labels.ts) */ apps?: string[] };
 export const changeText = (e: ChangeEntry): string[] => [e.title, e.repo, e.ref, ...(e.author && e.author !== 'me' ? [e.author] : [])];
 export const changeDefs: FacetDef<ChangeEntry>[] = [{ key: 'repo', label: 'Repo', of: (e) => e.repo }];
 /** the one list of everyone's changes (ChangesTeamList): Repo + Author (`author:me` = the viewer's own) */
@@ -30,4 +31,4 @@ export const changeParams = (params: URLSearchParams, f: FilterQuery, defs: Face
 /** the predicate plumbOf narrows with */
 export const keepChange = (f: FilterQuery): PlumbKeep => (c) => matches(c, f, changeDefs, changeText);
 /** the same, over rows that carry an author (the all-changes list) */
-export const keepChangeAuthor = (f: FilterQuery) => (c: ChangeEntry): boolean => matches(c, f, changeDefsAuthor, changeText);
+export const keepChangeAuthor = (f: FilterQuery, defs: FacetDef<ChangeEntry>[] = changeDefsAuthor) => (c: ChangeEntry): boolean => matches(c, f, defs, changeText);

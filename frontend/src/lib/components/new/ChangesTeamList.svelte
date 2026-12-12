@@ -31,16 +31,27 @@
 	import { viewerLogin } from '$lib/components/home/sketch/home-data';
 	import { ago, type HomeState } from './data';
 	import { serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
-	import { allChanges, legacyScope, withMineDefault, hasExplicitQuery, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, type ScopeRow, type ScopeLanded } from './changes-scope';
+	import { allChanges, legacyScope, withMineDefault, hasExplicitQuery, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, type ScopeRow, type ScopeLanded, type ScopeStop } from './changes-scope';
 	import type { Svc } from './change/service-spread';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import ChangeRowSkeleton from '$lib/components/skeleton/ChangeRowSkeleton.svelte';
 	import { changesLoading } from '$lib/components/home/film/loading';
+	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
+	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
+	import { loadGroupBy, saveGroupBy, labelClausesOf, withoutLabelClauses, countWord, tokenKeyOf } from '$lib/labels/labels';
+	import { toggleValue } from '$lib/components/filter/filter-model';
+	import { appLabelIndex, changeLabelDefs, changeLabelKeys, changeValuesOf, groupScope, CHANGE_KEYS } from './changes-labels';
 
 	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** plain /changes: the ONE list opens on `author:me` (Mine is a query, not a section) when the viewer is connected to GitHub. An explicit query wins; `?all` (written when the viewer clears Mine) shows everyone. Never persisted. */ mineByDefault?: boolean } = $props();
 	/* the query the list reads: the address, plus author:me when the list opens mine-first, the viewer has an identity and nothing says otherwise */
 	const effective = (q: URLSearchParams): URLSearchParams => (mineByDefault ? withMineDefault(q, !!viewerLogin()) : q);
-	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor));
+	/* LABELS: the bar's facets = the page's own + one multi-valued facet per visible label key of the fleet (a change matches when ANY app it touches carries the value).
+	   The key universe is FleetGate's (unfiltered); the values per app come from the live source's rollouts. */
+	const universe = $derived(liveSource()?.labelUniverse ?? []);
+	const appLabels = $derived(appLabelIndex(liveSource()?.rollouts ?? []));
+	const defs = $derived([...changeDefsAuthor, ...changeLabelDefs(universe.map((k) => k.key), appLabels)]);
+	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), defs));
 	/* Luka 2026-12-10: Landed opens the History tab with the same filter. Repo, author and words carry over; state and env presets describe
 	   in-flight rows and have no History meaning, and "Landed 24h" becomes History's 24h range. */
 	const historyHref = $derived.by(() => {
@@ -59,23 +70,23 @@
 	function setFilter(next: FilterQuery) {
 		touched = true;
 		f = next;
-		const p = changeParams(page.url.searchParams, next, changeDefsAuthor);
+		const p = changeParams(page.url.searchParams, next, defs);
 		if (mineByDefault) { p.delete('all'); if (!hasExplicitQuery(p)) p.set('all', '1'); }
 		go(p);
 	}
 	/* the viewer's identity can arrive after the list first draws (GitHub status answers late): until the viewer edits the query, the default follows it */
 	$effect(() => {
 		void viewerLogin();
-		if (!touched) f = parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor);
+		if (!touched) f = parseChangeFilter(effective(page.url.searchParams), defs);
 	});
 	$effect(() => {
 		/* an old ?scope= link: mine is author:me now, team / all are the whole list */
 		const legacy = legacyScope(page.url.searchParams);
-		if (legacy) { if (mineByDefault && !hasExplicitQuery(legacy)) legacy.set('all', '1'); f = parseChangeFilter(effective(legacy), changeDefsAuthor); go(legacy); return; }
+		if (legacy) { if (mineByDefault && !hasExplicitQuery(legacy)) legacy.set('all', '1'); f = parseChangeFilter(effective(legacy), defs); go(legacy); return; }
 		const cur = page.url.search;
 		if (cur === written) return;
 		written = cur;
-		f = parseChangeFilter(effective(page.url.searchParams), changeDefsAuthor);
+		f = parseChangeFilter(effective(page.url.searchParams), defs);
 	});
 	/* LOADING (2026-12-10): the changes feed lands seconds after the fleet list. Until it does, no count, no "No changes match" and no "Nothing has landed yet": the
 	   chips show a dash, the two cards keep their headers and draw rows of the same size. A failed or unconnected GitHub is not loading. */
@@ -87,13 +98,24 @@
 	/* the chips (Luka 18:37: "with icons like we did on rollouts"): the shared QuickFilters, rollouts r6's chip */
 	const LEAD: Record<string, QuickLead> = { mine: { icon: 'user' }, failing: { dot: 'failed' }, waiting: { dot: 'approval' }, prod: { env: 'prod' }, today: { icon: 'check' } };
 	const quick = $derived<QuickItem[]>(PRESETS.map((q) => ({ id: q.id, label: q.id === 'prod' ? '' : q.label, name: q.label, count: counts[q.id], pending, active: presetActive(f, q), lead: LEAD[q.id] })));
-	const counts = $derived(Object.fromEntries(PRESETS.map((q) => [q.id, rows.filter(keepChangeAuthor(presetActive(f, q) ? f : togglePreset(f, q))).length])) as Record<string, number>);
-	const P = $derived(allChanges(hs, keepChangeAuthor(f), { pinMine: merged }));
+	const counts = $derived(Object.fromEntries(PRESETS.map((q) => [q.id, rows.filter(keepChangeAuthor(presetActive(f, q) ? f : togglePreset(f, q), defs)).length])) as Record<string, number>);
+	const P = $derived(allChanges(hs, keepChangeAuthor(f, defs), { pinMine: merged }));
 	const filtered = $derived(isFiltered(f));
+	/* "N of M" speaks of the page's own filters; a label filter SCOPES the page (FleetGate narrows the fleet, so M is already the labelled changes) */
+	const ofWord = $derived(isFiltered(withoutLabelClauses(f, CHANGE_KEYS)));
+	/* LABELS: group-by is remembered per page (`kuberik.groupBy.changes`); the Label menu writes bar tokens, the bar stays the one filter source */
+	let groupBy = $state(loadGroupBy('changes'));
+	const setGroup = (key: string) => { groupBy = key; saveGroupBy('changes', key); };
+	const labelClauses = $derived(labelClausesOf(f, CHANGE_KEYS));
+	const toggleLabel = (key: string, value: string) => setFilter(toggleValue(f, tokenKeyOf(key, CHANGE_KEYS), value));
+	/* the unfiltered key universe counts ROLLOUTS (FleetGate); the changes' own values are what the bar lists */
+	const valuesOf = $derived(changeValuesOf(appLabels));
+	/* a key the fleet no longer carries groups nothing */
+	const groupKey = $derived(universe.some((k) => k.key === groupBy) ? groupBy : '');
+	const groups = $derived(groupKey ? groupScope(P.stops, P.landed, groupKey, entryOfRow, entryOfLanded, valuesOf) : []);
 	/* the fold rows (AD opts r1 #4): one press reveals the whole stop (or Landed); "Show less" in the same place folds it back */
 	let open = $state<Record<string, boolean>>({});
 	const ALL = 1e6;
-	const views = $derived(Object.fromEntries(P.stops.map((s) => [s.col, capRows(s.rows, open[s.col] ? ALL : 0)])));
 	const landedView = $derived(capLanded(P.landed, open['landed'] ? ALL : 0));
 	const more = (k: string) => (open[k] = !open[k]);
 	const foldable = (n: number, cap: number) => n > cap;
@@ -129,17 +151,17 @@
 </script>
 
 <!-- ONE snippet: the row of an in-flight change (ChangeRow: title over app · #PR · author, mark, word, age) and its per-service fold -->
-{#snippet row(it: ScopeRow)}
+{#snippet row(it: ScopeRow, ns: string)}
 	{@const w = word(it)}
 	{@const sv = it.services}
 	<ChangeRow app={it.app ?? repoName(it.repo)} title={it.title} href={it.href} ref={changeRef({ prNumber: it.prNumber, prHref: it.refHref, commitHref: it.refHref, ref: it.ref, repo: it.repo })} author={showWho(it) ? it.login ?? it.person : null} viewerAsYou={false}
 		word={w[0]} wordClass={w[1]} age={it.age} ageTitle="at this stop" class="plb-row" attrs={{ 'data-state': it.state, 'data-key': it.key }}>
 		{#snippet mark()}<StatusMark {...markOf(it.state, it.col, !!it.recovered)} />{/snippet}
-		{#snippet tail()}{#if it.noReleases}<span class="plb-norel" data-no-releases>{it.noReleases.toLowerCase()}</span>{/if}{#if sv}<span><button type="button" class="plb-svcs-n" data-services-count aria-expanded={!!opened[it.key]} aria-controls="svcs-{it.key}" onclick={() => (opened[it.key] = !opened[it.key])}>{sv.length} services<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button></span>{/if}{/snippet}
+		{#snippet tail()}{#if it.noReleases}<span class="plb-norel" data-no-releases>{it.noReleases.toLowerCase()}</span>{/if}{#if sv}<span><button type="button" class="plb-svcs-n" data-services-count aria-expanded={!!opened[ns + it.key]} aria-controls="svcs-{ns}{it.key}" onclick={() => (opened[ns + it.key] = !opened[ns + it.key])}>{sv.length} services<ChevronDownOutline class="plb-chev h-3.5 w-3.5" aria-hidden="true" /></button></span>{/if}{/snippet}
 	</ChangeRow>
-	{#if sv && opened[it.key]}
+	{#if sv && opened[ns + it.key]}
 		<li class="plb-svcs-li">
-		<ul class="plb-svcs" id="svcs-{it.key}" data-services={it.key}>
+		<ul class="plb-svcs" id="svcs-{ns}{it.key}" data-services={it.key}>
 			{#each servicesByUrgency(sv) as x (x.app)}
 				<li class="plb-svc" data-service={x.app}>
 					<span class="plb-mark"><StatusMark {...svcMark(x)} /></span>
@@ -157,16 +179,53 @@
 	<ChangeRow app={l.app ?? repoName(l.repo)} title={l.title} href={l.href} ref={changeRef({ prNumber: l.prNumber ?? null, prHref: l.refHref ?? null, commitHref: l.refHref ?? null, ref: l.ref, repo: l.repo })} author={showWho(l) ? l.login ?? l.person : null} viewerAsYou={false} age={l.age} class="plb-l" />
 {/snippet}
 
+{#snippet route(stops: ScopeStop[], ns: string)}
+<div class="plb-cq">
+	<ol class="plb-route change-rows">
+		{#each stops as s (s.col)}
+			{@const v = capRows(s.rows, open[ns + s.col] ? ALL : 0)}
+			<li class="plb-stop" class:empty={!s.rows.length} data-stop={s.col}>
+				<div class="plb-head">
+					<span class="plb-node" aria-hidden="true"></span>
+					{#if s.rows.length}
+						<span class="t-card-title text-fg">{s.col === 'merged' ? 'released' : s.col}</span>
+						<span class="t-meta tabular-nums text-fg-subtle">{s.rows.length}</span>
+					{:else}
+						<span class="t-ui-sm text-fg-subtle">{s.col === 'merged' ? 'released' : s.col}</span>
+					{/if}
+				</div>
+				<ul class="plb-rows">
+					{#each v.shown as it (it.key)}{@render row(it, ns)}{/each}
+					{#if v.more > 0 || (open[ns + s.col] && foldable(s.rows.length, STOP_CAP))}
+						<li class="plb-more-li"><button type="button" class="plb-more tap-link fold-ring" data-more={s.col} aria-expanded={!!open[ns + s.col]} onclick={() => more(ns + s.col)}>{#if open[ns + s.col]}Show less<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{v.more} more at {s.col === 'merged' ? 'released' : s.col}<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button></li>
+					{/if}
+				</ul>
+			</li>
+		{/each}
+	</ol>
+</div>
+{/snippet}
+
 <div class="plb-all" data-plumb>
 	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={pending ? [] : changesRollup(all)} />
 	<div class="plb-filter" data-repo-filter>
-		<QueryBar {rows} defs={changeDefsAuthor} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository', author: 'a person, or me' }} />
+		<QueryBar {rows} defs={defs} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository', author: 'a person, or me' }} />
 		<QuickFilters items={quick} onpick={(id) => setFilter(togglePreset(f, PRESETS.find((q) => q.id === id)!))} class="plb-qf" />
+		<div class="plb-lc"><LabelControl {universe} taken={CHANGE_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} noun="rollout" /></div>
 	</div>
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
+			{#if groupKey && !pending && P.total}
+				<div class="plb-groups" data-label-groups>
+					{#each groups.filter((g) => g.total) as g (g.group.value || '\u0000none')}
+						<LabelGroup title={g.group.title} labelKey={groupKey} count={countWord(g.total, 'change')} id="chg-{g.group.value || 'none'}">
+							{@render route(g.stops, `${g.group.value || '-'}:`)}
+						</LabelGroup>
+					{/each}
+				</div>
+			{:else}
 			<Card icon={RocketOutline} title="In flight" padded={false}>
-				{#snippet rollup()}{#if pending}<SkeletonBar width="w-16" height="h-3.5" />{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{filtered ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
+				{#snippet rollup()}{#if pending}<SkeletonBar width="w-16" height="h-3.5" />{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{ofWord ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
 				{#if pending}
 					<ul class="change-rows plb-skel" aria-busy="true" aria-label="Loading changes in flight">{#each [0, 1, 2] as i (i)}<ChangeRowSkeleton title={i === 1 ? 'w-64' : 'w-80'} inset={44} />{/each}</ul>
 				{:else if filtered && !P.total}
@@ -176,35 +235,14 @@
 					</div>
 				{/if}
 				{#if !pending && !(filtered && !P.total)}
-				<div class="plb-cq">
-					<ol class="plb-route change-rows">
-						{#each P.stops as s (s.col)}
-							<li class="plb-stop" class:empty={!s.rows.length} data-stop={s.col}>
-								<div class="plb-head">
-									<span class="plb-node" aria-hidden="true"></span>
-									{#if s.rows.length}
-										<span class="t-card-title text-fg">{s.col === 'merged' ? 'released' : s.col}</span>
-										<span class="t-meta tabular-nums text-fg-subtle">{s.rows.length}</span>
-									{:else}
-										<span class="t-ui-sm text-fg-subtle">{s.col === 'merged' ? 'released' : s.col}</span>
-									{/if}
-								</div>
-								<ul class="plb-rows">
-									{#each views[s.col].shown as it (it.key)}{@render row(it)}{/each}
-									{#if views[s.col].more > 0 || (open[s.col] && foldable(s.rows.length, STOP_CAP))}
-										<li class="plb-more-li"><button type="button" class="plb-more tap-link fold-ring" data-more={s.col} aria-expanded={!!open[s.col]} onclick={() => more(s.col)}>{#if open[s.col]}Show less<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{views[s.col].more} more at {s.col === 'merged' ? 'released' : s.col}<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button></li>
-									{/if}
-								</ul>
-							</li>
-						{/each}
-					</ol>
-				</div>
+				{@render route(P.stops, '')}
 				{/if}
 			</Card>
+			{/if}
 		</div>
 		<section class="plb-side" id="landed" data-group="Landed">
 			<Card icon={CheckOutline} title="Landed" padded={false}>
-				{#snippet rollup()}{#if pending}<SkeletonBar width="w-16" height="h-3.5" />{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-count>{filtered ? `${P.landed.length} of ${all.landed.length}` : `${P.landed.length} ${P.landed.length === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
+				{#snippet rollup()}{#if pending}<SkeletonBar width="w-16" height="h-3.5" />{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-landed-count>{ofWord ? `${P.landed.length} of ${all.landed.length}` : `${P.landed.length} ${P.landed.length === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
 				{#if pending}
 					<ul class="plb-landed change-rows" aria-busy="true" aria-label="Loading landed changes">{#each [0, 1, 2, 3, 4] as i (i)}<ChangeRowSkeleton title={i % 2 ? 'w-56' : 'w-72'} meta="w-40" />{/each}</ul>
 				{:else if P.landed.length}
@@ -226,6 +264,8 @@
 	.plb-filter { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 	.plb-filter > :global(.qb) { flex: 1 1 320px; min-width: 0; }
 	.plb-filter > :global(.plb-qf) { flex: 0 1 auto; }
+	.plb-lc { flex: none; margin-left: auto; }
+	.plb-groups { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 	/* the fold row: a quiet text button on the title's x (44) like the "N services" toggle, 40px tall, snaps to the row rhythm */
 	.plb-more-li { grid-column: 1 / -1; list-style: none; }
 	.plb-more { display: flex; align-items: center; gap: 4px; min-height: 40px; margin: 0; padding: 0 16px 0 76px; width: 100%; border: 0; background: transparent; color: var(--k-fg-muted); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
