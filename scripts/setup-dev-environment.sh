@@ -134,6 +134,16 @@ for repo in rollout-controller environment-controller openkruise-controller prom
   fi
 done
 
+# A github-backend reconcile makes dozens of GitHub API calls and takes 2-20s,
+# so with the default 4 workers a release of every example queues the others
+# (an s3 Environment waited 6s to report its bake). The calls wait on the
+# network: run 16 at once.
+ENVC_WORKERS="--max-concurrent-reconciles=16"
+if ! kubectl -n kuberik-system get deploy environment-controller -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q -- "${ENVC_WORKERS}"; then
+  kubectl -n kuberik-system patch deploy environment-controller --type=json \
+    -p "[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"${ENVC_WORKERS}\"}]"
+fi
+
 # release-controller: the one release path. Every example Rollout names a
 # ReleaseSource via spec.releaseSourceRef, so the controller and its CRD must be
 # in the cluster BEFORE the example manifests are applied below. It has no
