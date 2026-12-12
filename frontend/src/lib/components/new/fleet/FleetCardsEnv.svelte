@@ -20,6 +20,8 @@
 	import QuickFilters from '$lib/components/filter/QuickFilters.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
+	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import { parseLabelClauses, withLabelParams, tokenKeyOf } from '$lib/labels/labels';
 	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 	import { applyQuery, toggleValue, clauseOf, parseQuery, queryParams, queryString, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 	import { page } from '$app/state';
@@ -62,6 +64,14 @@
 	});
 	/* an outside navigation (Back, a pasted link) re-reads the URL */
 	$effect(() => { const cur = page.url.search; if (cur !== written) { written = cur; q = parseQuery(page.url.searchParams, DEFS); } });
+	/* LABELS (label-grouping, 2026-12-12): a label filter SCOPES the rollouts these cards count (createFleet / FleetGate read `?label.*`); it is not a property of a
+	   cluster, so it shows as the Label menu + removable chips beside the quick filters, never as a bar token (a `team:` token would claim to filter clusters). Label only: no Group. */
+	const CLUSTER_KEYS: ReadonlySet<string> = new Set(DEFS.map((d) => d.key));
+	const labelUniverse = $derived(liveSource()?.labelUniverse ?? []);
+	const labelQ = $derived<FilterQuery>({ q: '', clauses: parseLabelClauses(page.url.searchParams, CLUSTER_KEYS) });
+	const goLabels = (next: FilterQuery) => { const p = withLabelParams(page.url.searchParams, next, CLUSTER_KEYS); void goto(`${page.url.pathname}${queryString(p)}${page.url.hash}`, { replaceState: true, noScroll: true, keepFocus: true }); };
+	const toggleLabel = (key: string, value: string) => goLabels(toggleValue(labelQ, tokenKeyOf(key, CLUSTER_KEYS), value));
+	const clearLabel = (tokenKey: string) => goLabels({ ...labelQ, clauses: labelQ.clauses.filter((c) => c.key !== tokenKey) });
 	/* quick filters: presets of the bar (state problem / disconnected / behind, the three regions), drawn by the shared QuickFilters */
 	const QUICK: { key: string; value: string; label: string; dot?: 'failed' | 'held' }[] = [
 		{ key: 'state', value: 'problem', label: 'Problems', dot: 'failed' },
@@ -170,7 +180,8 @@
 	{#if searching}
 		<div class="flex flex-col gap-3">
 			<QueryBar defs={DEFS} rows={all} text={(r) => [r.name, r.region, r.tier, r.word]} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />
-			<QuickFilters items={chips} onpick={pickChip} label="Quick filters" />
+			<div class="fce-row"><QuickFilters items={chips} onpick={pickChip} label="Quick filters" />
+				<div class="fce-lc"><LabelControl universe={labelUniverse} taken={CLUSTER_KEYS} clauses={labelQ.clauses} ontoggle={toggleLabel} chips onclear={clearLabel} noun="rollout" /></div></div>
 		</div>
 	{/if}
 
@@ -198,6 +209,8 @@
 
 <style>
 	.fce { display: flex; flex-direction: column; gap: 32px; }
+	.fce-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+	.fce-lc { margin-left: auto; min-width: 0; }
 	.fce-sec { display: flex; flex-direction: column; gap: 12px; }
 	/* the section header: tag + meta on one 28px line, then a hairline to the edge (the film's env tag over its line) */
 	.fce-head { display: flex; align-items: center; gap: 12px; min-height: 28px; flex-wrap: wrap; }

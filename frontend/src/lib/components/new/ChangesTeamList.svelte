@@ -10,6 +10,12 @@
 	 * Composition lives in changes-scope.ts (unit-tested). The row is ONE snippet (`row`) so the identity row can replace it.
 	 * WHY NEW: no reference region lists everyone's changes by stop. It borrows: Card + 47px header + rollup (Home), the plumb rows of
 	 * ?opt=before, QueryBar (the shared search).
+ * LABELS (label-grouping, 2026-12-12): the bar also filters by the Kubernetes labels of the apps a change touches (`team:payments`, URL `?label.team=payments`; a change
+ *   matches when ANY of its apps carries the value: FacetDef.many, changes-labels.ts). ONE mechanism for the whole page: the route's FleetGate `labels` applies the same URL
+ *   filter to the fleet, so the failure banner, Attention, In flight and Landed all read the same narrowed fleet (a change none of whose apps remain is gone); the bar's
+ *   multi-valued facet states the same rule for the rows and lets the bar show, edit and remove the tokens. A label filter SCOPES the page, so rollups never say "N of M" for it.
+ *   Group (LabelControl): In flight falls into one LabelGroup per value (a change sits in each group it touches, the plumb-line stops inside, empty stops left out);
+ *   Landed stays ONE card (what finished is a different list). Remembered under `kuberik.groupBy.changes`. Default (no group, no label token) = the page as it was.
 	 */
 
 	import { RocketOutline, CheckOutline, ChevronDownOutline, ChevronUpOutline, ChevronRightOutline, CodeBranchOutline } from 'flowbite-svelte-icons';
@@ -219,7 +225,7 @@
 				<div class="plb-groups" data-label-groups>
 					{#each groups.filter((g) => g.total) as g (g.group.value || '\u0000none')}
 						<LabelGroup title={g.group.title} labelKey={groupKey} count={countWord(g.total, 'change')} id="chg-{g.group.value || 'none'}">
-							{@render route(g.stops, `${g.group.value || '-'}:`)}
+							{@render route(g.stops.filter((s) => s.rows.length), `${g.group.value || '-'}:`)}
 						</LabelGroup>
 					{/each}
 				</div>
