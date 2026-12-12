@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
 	isToolLabel, visibleLabels, labelUniverse, labelKeys, valuesFromLabels, groupByLabel, countWord, noWord, loadGroupBy, saveGroupBy,
-	parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf
+	groupRollup, rollupText, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf
 } from './labels';
 import { parseQuery, queryParams } from '$lib/components/filter/filter-model';
 
@@ -125,5 +125,19 @@ describe('remembered group-by', () => {
 		vi.stubGlobal('localStorage', undefined);
 		expect(loadGroupBy('x')).toBe('');
 		expect(() => saveGroupBy('x', 'team')).not.toThrow();
+	});
+});
+
+describe('groupRollup', () => {
+	it('lists the adverse states in words (non-zero only, fixed order) then the spelled-out total', () => {
+		const p = groupRollup({ held: 1, failing: 2, moving: 0 }, 25, 'rollout');
+		expect(p.map((x) => x.text)).toEqual(['2 failing', '1 held', '25 rollouts']);
+		expect(p.map((x) => x.state)).toEqual(['failing', 'held', 'total']);
+		expect(rollupText(p)).toBe('2 failing · 1 held · 25 rollouts');
+	});
+	it('a calm group is only its total; one is singular; the noun is the page\'s', () => {
+		expect(rollupText(groupRollup({}, 1, 'app'))).toBe('1 app');
+		expect(rollupText(groupRollup({ failing: 0, held: 0, moving: 0, waiting: 0 }, 3, 'change'))).toBe('3 changes');
+		expect(rollupText(groupRollup({ moving: 1200, waiting: 2 }, 1300, 'rollout'))).toBe('1,200 moving · 2 waiting · 1,300 rollouts');
 	});
 });
