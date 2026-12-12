@@ -224,11 +224,11 @@
 	     environment's hue made PROD's fuchsia the loudest hue on every prod
 	     rollout page. The environment is named by the neutral env chip in the
 	     breadcrumb and the page header. -->
-	<div class="flex min-h-[52px] w-full flex-wrap items-center justify-between px-2 py-2 sm:px-6">
+	<div class="flex min-h-[52px] w-full flex-wrap items-center justify-between px-2 py-2 sm:px-6 {shellChrome?.pageActions ? 'max-sm:flex-nowrap' : ''}">
 		<!-- ship-feeds 2026-11-30: below sm an ITEM crumb (app, env, namespace…) takes its own full-width second row, so a long name wraps
 		     at the bar's width, never squeezed beside the controls and never truncated: this group becomes `contents` there and the crumb
 		     row is ordered last at basis-full. -->
-		<div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 {isRolloutPage ? 'max-sm:min-w-fit' : shellChrome?.pageActions ? 'max-sm:min-w-[5.5rem]' : ''} {detailContext?.kind === 'item' ? 'max-sm:contents' : ''}">
+		<div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 {isRolloutPage ? 'max-sm:min-w-fit' : shellChrome?.pageActions ? 'max-sm:min-w-0' : ''} {detailContext?.kind === 'item' ? 'max-sm:contents' : ''}">
 			<a href={href('/')} class="flex shrink-0 items-center space-x-2 sm:hidden rtl:space-x-reverse">
 				<div class="flex h-7 w-7 items-center justify-center sm:h-8 sm:w-8">
 					<div
@@ -338,7 +338,7 @@
 			{/if}
 		</div>
 		<!-- page actions (shell-chrome.svelte.ts `pageActions`): the page's own small controls, right of the crumbs at every width -->
-		{#if shellChrome?.pageActions}<div class="flex shrink-0 items-center gap-1 max-sm:ml-auto" data-page-actions>{@render shellChrome?.pageActions()}</div>{/if}
+		{#if shellChrome?.pageActions}<div class="pa flex shrink-0 items-center gap-1 max-sm:ml-auto" data-page-actions>{@render shellChrome?.pageActions()}</div>{/if}
 		<!-- From `sm` up these live in the sidebar's footer; the phone keeps them here. -->
 		<div class="flex shrink-0 items-center gap-1 max-sm:ml-auto sm:hidden">
 
@@ -423,3 +423,13 @@
 	rolloutDependencies={allRolloutsQuery.data?.rolloutDependencies?.items ?? []}
 />
 
+
+<style>
+	/* R2-DES-2: the page's own small controls keep the bar its normal height on a phone: 32px icon buttons (the bar's 52px row holds 36), the 44px
+	   hit target comes from ::after, so the bar is the same height on every route at 320, 390 and 1440 */
+	@media (max-width: 639.98px) {
+		.pa :global(.tm-b) { position: relative; width: 32px; height: 32px; padding: 0; justify-content: center; }
+		.pa :global(.tm-b::after) { content: ''; position: absolute; inset: -6px -2px; }
+		.pa :global(.tm) { flex: none; }
+	}
+</style>
