@@ -26,9 +26,10 @@
 	import { groupByState } from '$lib/components/new/group-by.svelte';
 	import { queryString } from '$lib/components/filter/filter-model';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import GroupRollup from '$lib/components/labels/GroupRollup.svelte';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import LabelChips from '$lib/components/new/LabelChips.svelte';
-	import { countWord, groupRollup, rollupText, type RollupState } from '$lib/labels/labels';
+	import { countWord, groupRollup, rollupText, type RollupState, type RollupPart } from '$lib/labels/labels';
 	import FleetLookRows from './FleetLookRows.svelte';
 	import type { HomeState } from '$lib/components/new/data';
 	import type { HomeFilm } from '../home-film';
@@ -40,7 +41,7 @@
 	const scope = $derived(clauses.length ? appsMatching(rollouts, clauses) : null);
 	const looks = $derived(scope ? new Map([...looksAll].filter(([a]) => scope.has(a))) : looksAll);
 	const S = $derived(statesOfLooks(looks));
-	const U = $derived(appLabelUniverse(rollouts));
+	const U = $derived(appLabelUniverse(rollouts, new Set(looksAll.keys())));
 	const by = groupByState('home');
 	/* a remembered key no app carries is ignored (QA-4): the card is not grouped and the control still offers None */
 	const groupBy = $derived(liveGroupKey(by.key, U));
@@ -50,11 +51,13 @@
 	const GROUPS = $derived.by(() => {
 		if (!groupBy) return [];
 		const gs = groupApps([...looks.keys()], (a) => a, rollouts, groupBy);
+		/* R2-UX-8: "No team" drills in as `label.team!=<every known value>` (rollouts that carry none of them) */
+		const none = (U.find((k) => k.key === groupBy)?.values ?? []).map((v) => v.value);
 		const counts = lookCountsByGroup(looks, gs.map((g) => ({ apps: g.rows })));
 		return gs.map((g, i) => {
 			const c = counts[i]!;
 			const parts = groupRollup({ failing: c.failing, held: c.held, moving: c.moving }, c.total, 'app');
-			return { ...g, c, parts, href: g.value ? rolloutsHref(page.url.searchParams, { key: groupBy, value: g.value }) : null };
+			return { ...g, c, parts, href: g.value ? rolloutsHref(page.url.searchParams, { key: groupBy, value: g.value }) : none ? rolloutsHref(page.url.searchParams, { key: groupBy, value: '', not: none }) : null };
 		});
 	});
 	const mark: Record<RollupState, 'failed' | 'held' | 'deploying'> = { failing: 'failed', held: 'held', moving: 'deploying', waiting: 'held' };
@@ -63,6 +66,7 @@
 	const look = $derived(groupBy ? [] : lookRows(trouble));
 	/* "4 Failing" over three rows: the rest is one tap away (stress 18 -> "+15 more") */
 	const moreFailing = $derived(groupBy ? 0 : Math.max(0, S.failing - look.filter((t) => t.mark === 'failed').length));
+	const scopedParts = $derived(groupRollup({ failing: S.failing, held: S.held, moving: S.moving }, S.total, 'app'));
 	const cells = $derived([
 		{ k: 'failing', n: S.failing, word: 'Failing', href: to('failing'), color: SEG_COLOR.failing },
 		{ k: 'held', n: S.held, word: 'Held', href: to('held'), color: SEG_COLOR.held },
@@ -70,6 +74,8 @@
 		{ k: 'healthy', n: S.healthy, word: 'Healthy', href: to('at-rest'), color: SEG_COLOR.healthy }
 	]);
 </script>
+
+{#snippet gmark(state: RollupPart['state'])}{#if state !== 'total'}<StatusMark state={mark[state]} />{/if}{/snippet}
 
 <Card icon={GridOutline} title="Rollouts" titleHref={to()} padded={false} class="h-full" bodyClass="flex flex-col">
 	{#snippet rollup()}
@@ -80,7 +86,7 @@
 	{/snippet}
 	{#if clauses.length}<div class="px-4 pt-3" data-fleet-scope><LabelChips {clauses} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
 	{#if clauses.length && !S.total}
-		<div class="p-4"><LabelEmpty noun="app" onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} /></div>
+		<div><LabelEmpty inset noun="app" onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} /></div>
 	{:else if groupBy}
 		<!-- GROUPED (label-grouping r2, R2-DECISIONS section 1): one line per label value, in the one header grammar: value, then the adverse states in words
 		     (a mark only on a non-zero state, text neutral), then "N apps". Reference: the FleetLookRows row (44px link, hairline between). -->
@@ -88,10 +94,13 @@
 			{#each GROUPS as g (g.value || '∅')}
 				<li><svelte:element this={g.href ? 'a' : 'div'} class="fg-r" href={g.href ?? undefined} data-fleet-group={g.title} aria-label="{g.title}, {rollupText(g.parts)}">
 					<span class="fg-v" title={g.title}>{g.title}</span>
-					<span class="fg-c t-meta text-fg-subtle" data-fg-rollup>{#each g.parts as p, i (p.state)}{#if i}<span aria-hidden="true">·</span>{/if}<span class="fg-p">{#if p.state !== 'total'}<StatusMark state={mark[p.state]} />{/if}<span class="tabular-nums">{p.text}</span></span>{/each}</span>
+					<span class="fg-c t-meta text-fg-subtle tabular-nums" data-fg-rollup><GroupRollup parts={g.parts} mark={gmark} /></span>
 				</svelte:element></li>
 			{/each}
 		</ul>
+	{:else if clauses.length}
+		<!-- SCOPED (R2-DES-5, R3 section 2): the four counts shrink to the one rollup grammar, non-zero states only, so a filter never reads "0 Failing 1 Held 0 Moving". One link to the scoped Rollouts. -->
+		<a class="fs-r" href={to()} data-fleet-states data-fleet-scoped aria-label="Scoped rollouts, {rollupText(scopedParts)}"><span class="t-meta tabular-nums text-fg-subtle"><GroupRollup parts={scopedParts} mark={gmark} /></span></a>
 	{:else}
 	<div class="fx" class:fx--bare={!bar} data-fleet-states>
 		<!-- data-layout="canvas": four counts of one summary side by side (a stat row), not one list split into columns -->
@@ -134,6 +143,9 @@
 	.fx-n { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--k-fg); }
 	.fx-w { font-size: 13px; line-height: 20px; color: var(--k-fg-muted); }
 	.fx-zero .fx-n, .fx-zero .fx-w { color: var(--k-fg-subtle); }
+	.fs-r { display: flex; align-items: center; min-height: 44px; padding: 6px 16px; color: var(--k-fg); }
+	a.fs-r:hover { background: var(--k-hover); }
+	a.fs-r:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 	.fx-bar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; }
 	.fx-bar > span { min-width: 3px; }
 	/* grouped: value left, its rollup words right on one line; a narrow card (container < 400) drops the rollup under the value */

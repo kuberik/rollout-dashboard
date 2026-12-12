@@ -70,7 +70,7 @@ function appLabelMap(rollouts: readonly RolloutLike[]): Map<string, Map<string, 
 	return by;
 }
 /** the Label menu's universe in APPS (label-grouping r2 UX-2): every visible key with its values, each counted once per app, over ALL the rollouts given */
-export function appLabelUniverse(rollouts: readonly RolloutLike[], drawn?: ReadonlySet<string>): LabelKey[] {
+export function appLabelUniverse(rollouts: readonly RolloutLike[], drawn?: ReadonlySet<string> | null): LabelKey[] {
 	const by = appLabelMap(rollouts);
 	/* R3 s5: `drawn` = the app names the page actually draws (Apps' rows, Home's scope); apps it does not draw never inflate a count the page cannot show */
 	return labelKeys([...by.keys()].filter((a) => !drawn || drawn.has(a)), (app, key) => [...(by.get(app)?.get(key) ?? [])], (app) => [...(by.get(app)?.keys() ?? [])]);
@@ -85,11 +85,13 @@ export function appsMatching(rollouts: readonly RolloutLike[], clauses: readonly
 /** a remembered group-by key only counts while some app carries it (QA-4): a renamed or removed key must not group everything under "No <key>", and the control can still say None */
 export const liveGroupKey = (key: string, universe: readonly LabelKey[]): string => (key && universe.some((k) => k.key === key) ? key : '');
 /** `/rollouts` + the label params of `params` (a "View all" that keeps the page's label scope), optionally with one more `key=value` */
-export function rolloutsHref(params: URLSearchParams, extra?: { key: string; value: string }, state?: string): string {
+export function rolloutsHref(params: URLSearchParams, extra?: { key: string; value: string; not?: readonly string[] }, state?: string): string {
 	const q = new URLSearchParams();
 	if (state) q.set('state', state);
 	for (const [k, v] of params) if (k.startsWith(paramOf(''))) q.set(k, v);
-	if (extra) q.set(paramOf(extra.key), extra.value);
+	/* `not`: the group that has NO value for the key links to "every known value excluded" (R2-UX-8) */
+	if (extra?.not) q.set(paramOf(extra.key) + '!', extra.not.join(','));
+	else if (extra) q.set(paramOf(extra.key), extra.value);
 	const s = q.toString();
 	return '/rollouts' + (s ? '?' + s : '');
 }
