@@ -31,6 +31,7 @@
 		const counts = lookCountsByGroup(looks, gs.map((g) => ({ apps: g.rows })));
 		return gs.map((g, i) => ({ ...g, c: counts[i]!, href: g.value ? `/rollouts?${paramOf(groupBy)}=${encodeURIComponent(g.value)}` : null }));
 	});
+	const groupAria = (title: string, c: { total: number; failing: number }) => [title, countWord(c.total, 'app'), c.failing ? `${c.failing} failing` : ''].filter(Boolean).join(', ');
 	const look = $derived(lookRows(F.fleet.trouble));
 	/* "4 Failing" over three rows: the rest is one tap away (stress 18 -> "+15 more") */
 	const moreFailing = $derived(Math.max(0, S.failing - look.filter((t) => t.mark === 'failed').length));
@@ -49,7 +50,7 @@
 		     hairline between) and the count line's marks. One line per label value: value, its four state counts on four shared tracks, "12 apps". -->
 		<ul class="fg m-0 list-none p-0" data-fleet-groups data-group-by={groupBy} data-layout="list">
 			{#each GROUPS as g (g.value || '∅')}
-				<li><svelte:element this={g.href ? 'a' : 'div'} class="fg-r" href={g.href ?? undefined} data-fleet-group={g.title} aria-label="{g.title}: {countWord(g.c.total, 'app')}{g.c.failing ? `, ${g.c.failing} failing` : ''}">
+				<li><svelte:element this={g.href ? 'a' : 'div'} class="fg-r" href={g.href ?? undefined} data-fleet-group={g.title} aria-label={groupAria(g.title, g.c)}>
 					<span class="fg-v" title="{shortKey(groupBy)}: {g.title}">{g.title}</span>
 					<span class="fg-c" data-fg-marks>
 						<span class="fg-m" class:fg-zero={!g.c.failing}><StatusMark state="failed" /><span class="tabular-nums">{g.c.failing}</span></span>
