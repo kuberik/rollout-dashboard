@@ -28,16 +28,16 @@ describe('cooldown words', () => {
 });
 
 describe('classifyGate: a cooldown gate holds through allowedVersions but no person clears it', () => {
-	const gate = { name: 'cooldown-upstream-week-search-api-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [], nextChangeAt: '2026-12-27T10:01:00Z' };
+	const gate = { name: 'cooldown-upstream-week-pricing-api-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [], nextChangeAt: '2026-12-27T10:01:00Z' };
 	it('is a cooldown that clears with the clock, never an approval', () => {
-		const c = classifyGate(gate, 'search-api-prod', EMPTY_GATE_CONTEXT);
+		const c = classifyGate(gate, 'pricing-api-prod', EMPTY_GATE_CONTEXT);
 		expect(c.kind).toBe('cooldown');
 		expect(c.clears).toBe('clock');
 		expect(c.label).toBe('Cooldown');
 		expect(c.clearsAt).toBe('2026-12-27T10:01:00Z');
 	});
 	it('without a nextChangeAt it still reads as a cooldown', () => {
-		const c = classifyGate({ ...gate, nextChangeAt: undefined }, 'search-api-prod', EMPTY_GATE_CONTEXT);
+		const c = classifyGate({ ...gate, nextChangeAt: undefined }, 'pricing-api-prod', EMPTY_GATE_CONTEXT);
 		expect(c.kind).toBe('cooldown');
 		expect(c.clearsAt).toBeNull();
 	});

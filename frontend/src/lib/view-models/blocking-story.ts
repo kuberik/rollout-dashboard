@@ -1160,6 +1160,7 @@ function classifyGateInner(
 			kind: 'cooldown',
 			clears: 'clock',
 			label: COOLDOWN_WORD,
+			headline: 'Waiting for cooldown',
 			clause: 'the cooldown ends',
 			short: at ? 'In cooldown, ' + cooldownChipText(at).replace(COOLDOWN_WORD + ' · ', '') : 'In cooldown',
 			clearsAt: at,
@@ -2013,11 +2014,13 @@ export function blockingStory(
 	const person = gates.filter((g) => g.clears === 'person');
 	const unknown = gates.filter((g) => g.clears === 'unknown');
 	const upstream = gates.filter((g) => g.clears === 'upstream');
-	const clock = gates.filter((g) => g.clears === 'clock');
+	/* a cooldown clears with the clock but is NOT a deploy window: `story.clock` (read as "a deploy window" everywhere) leaves it out, its time still counts below */
+	const cooldowns = gates.filter((g) => g.kind === 'cooldown');
+	const clock = gates.filter((g) => g.clears === 'clock' && g.kind !== 'cooldown');
 	const checks = gates.filter((g) => g.clears === 'check');
 
 	let clearsAt: string | null = null;
-	for (const g of clock) {
+	for (const g of [...clock, ...cooldowns]) {
 		if (!g.clearsAt) continue;
 		if (!clearsAt || new Date(g.clearsAt) < new Date(clearsAt)) clearsAt = g.clearsAt;
 	}
@@ -2085,6 +2088,10 @@ export function blockingStory(
 	for (const g of unknown) parts.push(g.clause);
 	for (const g of orderedUpstream(upstream)) parts.push(g.clause);
 	for (const g of checks) parts.push(g.clause);
+	for (const g of cooldowns) {
+		const until = g.clearsAt ? formatTimeUntil(g.clearsAt, now) : null;
+		parts.push(until ? `${g.clause} in ${until}` : g.clause);
+	}
 	for (const g of clock) {
 		const until = g.clearsAt ? formatTimeUntil(g.clearsAt, now) : null;
 		// ⭐ P2, operator-walk finding — see `ClassifiedGate.timezone`'s own
@@ -2177,7 +2184,7 @@ export function blockingStory(
 					? upstream[0].kind === 'dependency'
 						? 'dependency'
 						: 'promotion'
-					: clock.length > 0
+					: clock.length > 0 || cooldowns.length > 0
 						? 'clock'
 						: 'check';
 
@@ -2604,6 +2611,7 @@ export function shortStory(story: BlockingStory): string | null {
 	if (story.unknown.length > 0) kinds.push('a rule this dashboard cannot attribute');
 	if (story.upstream.length > 0) kinds.push('another deploy');
 	if (story.clock.length > 0) kinds.push('a deploy window');
+	if (story.gates.some((g) => g.kind === 'cooldown')) kinds.push('a cooldown');
 	if (story.checks.length > 0) kinds.push('a check');
 	return `Held by ${story.gates.length} rules — waiting on ${joinClauses(kinds)}`;
 }

@@ -12,7 +12,7 @@
  *   billing-edge   staging  business-hours only, and the viewer may not patch it: its row is disabled in the list.
  *   billing-edge   prod     business-hours AND `Release approval` hold the SAME build as payout-api prod (typed confirm by BUILD).
  *   invoice-worker staging  a skip is ALREADY pending (annotations set), so the pending state is there on first load.
- *   search-api     prod     a COOLDOWN holds the 1-day-old release (the policy `upstream-week`, 7 days): the tile reads `Cooldown · opens <date>`,
+ *   pricing-api     prod     a COOLDOWN holds the 1-day-old release (the policy `upstream-week`, 7 days): the tile reads `Cooldown · opens <date>`,
  *                           and "Skip cooldown" writes bypass-gates-only to the cooldown gate (COOLDOWN-API.md section 6.3). The only rollout
  *                           here that business-hours does NOT hold.
  *   invoice-worker prod     a different build (typed confirm by RULE) and the one rollout whose POST answers 409, so partial failure shows.
@@ -89,7 +89,7 @@ const SPECS: Spec[] = [
 			}
 		]
 	},
-	{ app: 'search-api', env: 'prod', live: S44, next: S45, cooldown: true },
+	{ app: 'pricing-api', env: 'prod', live: S44, next: S45, cooldown: true },
 	{ app: 'invoice-worker', env: 'staging', live: W30, next: W31, pending: true },
 	{ app: 'invoice-worker', env: 'prod', live: W30, next: W31, history: [[6, 'Automatic deployment, with gate bypass']] }
 ];

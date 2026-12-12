@@ -938,7 +938,7 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 			return json({
 				rolloutSchedules: { items: mockSchedules(m[1]) },
 				// the closed `business-hours` ClusterRolloutSchedule holds the six bypass-demo rollouts
-				clusterRolloutSchedules: { items: isBypassRollout(m[1], m[2]) ? [bypassSchedule(m[1])] : [] }
+				clusterRolloutSchedules: { items: isBypassRollout(m[1], m[2]) && (bypassSchedule(m[1]).status as { managedGates: string[] }).managedGates.length > 0 ? [bypassSchedule(m[1])] : [] /* the cooldown rollout is held by no window */ }
 			});
 		}
 		if (reqPath === '/api/schedules') {
