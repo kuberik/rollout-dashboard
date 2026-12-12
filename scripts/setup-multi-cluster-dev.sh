@@ -74,6 +74,12 @@ if [ "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' sni-router)" !=
   exit 1
 fi
 
+# LocalStack backs the environment-controller's s3 backend (example/hello-s3):
+# one bucket for both clusters, one SQS queue per cluster. Started before the
+# clusters and again after the hub, which creates the "kind" network it joins.
+echo "==> Starting LocalStack (S3 + SQS)"
+"${SCRIPT_DIR}/setup-localstack.sh" rollout-prod rollout-dev
+
 echo "==> Creating HUB cluster (rollout-prod, port 8080, prod env)"
 CLUSTER_NAME="rollout-prod" \
 HOST_PORT="8080" \
@@ -83,6 +89,8 @@ APP_ENVS="prod" \
 INSECURE_SKIP_TLS_VERIFY="true" \
 SKIP_PROXY="true" \
   "${SCRIPT_DIR}/setup-dev-environment.sh"
+
+"${SCRIPT_DIR}/setup-localstack.sh" rollout-prod rollout-dev
 
 echo "==> Creating SPOKE cluster (rollout-dev, port 8081, dev+staging envs)"
 CLUSTER_NAME="rollout-dev" \
