@@ -12,11 +12,14 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"bytes"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/klog/v2"
+	ctrl "sigs.k8s.io/controller-runtime"
 
 	"sync"
 
@@ -70,6 +73,8 @@ func (k *dockerConfigKeychain) Resolve(resource authn.Resource) (authn.Authentic
 var identityVerifier auth.TokenVerifier
 
 func main() {
+	configureLogging()
+
 	// Build the shared read-side informer cache in the background (PERF-2026-09-04
 	// slice 2) — non-blocking so the server below starts accepting connections
 	// immediately; read routes 503 (kubernetes.ErrCacheWarming) until the initial
@@ -2640,8 +2645,25 @@ func setupRouter() *gin.Engine {
 	// Serve frontend
 	r.Use(static.Serve("/", static.LocalFile(os.Getenv("KO_DATA_PATH"), false)))
 	r.NoRoute(func(c *gin.Context) {
+		// Unknown API paths must not fall into the SPA shell: clients get a
+		// real 404 with the usual JSON error shape.
+		if p := c.Request.URL.Path; p == "/api" || strings.HasPrefix(p, "/api/") {
+			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+			return
+		}
 		c.File(filepath.Join(os.Getenv("KO_DATA_PATH"), "index.html"))
 	})
 
 	return r
+}
+
+// configureLogging quiets startup noise: controller-runtime prints a long
+// stack trace unless a logr backend is set, and Gin logs every route in debug
+// mode. klog is already a dependency; GIN_MODE overrides the release default.
+// The [GIN] access log stays on (gin.Default's Logger works in release mode).
+func configureLogging() {
+	ctrl.SetLogger(klog.NewKlogr())
+	if os.Getenv(gin.EnvGinMode) == "" {
+		gin.SetMode(gin.ReleaseMode)
+	}
 }
