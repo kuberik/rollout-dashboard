@@ -35,7 +35,7 @@
 	 * empty search steps back to the properties, Esc again closes; with the panel closed, Esc clears the search words and blurs.
 	 */
 	import { tick } from 'svelte';
-	import { SearchOutline, CloseOutline } from 'flowbite-svelte-icons';
+	import { SearchOutline, CloseOutline, TagOutline } from 'flowbite-svelte-icons';
 	import SegmentedControl from '../SegmentedControl.svelte';
 	import { optionsOf, valuesOfFacet, isFiltered, clauseOf, setValues, setOp, removeClause, type FacetDef, type FilterQuery, type Option, type Op } from './filter-model';
 	import { parseText, type Known } from './query-syntax';
@@ -113,7 +113,8 @@
 	function emitWords() { const q = wordsOf(draft); if (q !== query.q.trim()) onchange({ ...query, q }); }
 
 	/* ── tokens ── */
-	type Tok = { key: string; prop: string; not: boolean; vals: string; all: string; n: number };
+	type Tok = { key: string; prop: string; not: boolean; vals: string; all: string; n: number; /** a Kubernetes label (its key as written, with the tag), not one of the page's own properties */ label: boolean };
+	const isLabelDef = (d: { param?: string } | undefined) => !!d?.param?.startsWith('label.');
 	/* 2+ values are listed while they fit the token's room (the field, at most 360px); else "N values". Measured with the token's own font. */
 	let boxW = $state(0);
 	$effect(() => { if (!box) return; const el = box; const ro = new ResizeObserver(() => (boxW = el.clientWidth)); ro.observe(el); return () => ro.disconnect(); });
@@ -135,7 +136,7 @@
 		/* room = min(field content, 360) − padding 8+2, gap 4, × 22 */
 		const room = boxW ? Math.min(boxW - 72, 360) - 36 - textW(`${prop}${not ? ' is not' : ''}:`, 400) : 0;
 		const fits = boxW ? textW(all, 500) <= room : all.length <= 32;
-		return { key: c.key, prop, not, vals: n > 1 && !fits ? `${n} values` : all, all, n };
+		return { key: c.key, prop, not, vals: n > 1 && !fits ? `${n} values` : all, all, n, label: isLabelDef(defOf(c.key)) };
 	}));
 	const tokTitle = (t: Tok) => `${t.prop}${t.not ? ' is not' : ''}: ${t.all} — click to change`;
 	function removeTok(key: string, refocus = true) {
@@ -266,7 +267,8 @@
 	};
 
 	/* ── typed syntax: `key:` jumps into the values; a complete `key:value` (pasted, or typed past) becomes a token on space/Enter/blur ── */
-	const keyOf = (w: string) => { const x = w.toLowerCase(); return defs.find((d) => d.key.toLowerCase() === x || d.label.toLowerCase() === x)?.key; };
+	/* a property's KEY wins over another property's label (R1-UX-5: the label `environment` is not the built-in Environment, whose key is `env`) */
+	const keyOf = (w: string) => { const x = w.toLowerCase(); return (defs.find((d) => d.key === w) ?? defs.find((d) => !isLabelDef(d) && (d.key.toLowerCase() === x || d.label.toLowerCase() === x)) ?? defs.find((d) => d.key.toLowerCase() === x || d.label.toLowerCase() === x))?.key; };
 	function commitDraft() {
 		const p = parseText(draft, defs, known);
 		let q: FilterQuery = query;
@@ -421,9 +423,9 @@
 		<SearchOutline class="qb-glyph h-4 w-4" aria-hidden="true" />
 		{#each toks as t, i (t.key)}
 			<span class="qb-tok" class:armed={armed === t.key} class:editing={showPanel && mode === 'values' && vkey === t.key}>
-				<button type="button" class="qb-tok-btn" data-token={t.key} title={tokTitle(t)} aria-label="{t.prop}{t.not ? ' is not' : ''}: {t.all}. Change"
+				<button type="button" class="qb-tok-btn" data-token={t.key} title={tokTitle(t)} aria-label="{t.label ? 'Label ' : ''}{t.prop}{t.not ? ' is not' : ''}: {t.all}. Change"
 					onclick={() => (mode === 'values' && vkey === t.key && showPanel ? toProps() : toValues(t.key, 'click'))} onkeydown={(e) => ontokkey(e, i)}>
-					<span class="qb-tok-prop">{t.prop}{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}:</span>
+					<span class="qb-tok-prop">{#if t.label}<TagOutline class="qb-tok-tag" aria-hidden="true" />{/if}{t.prop}{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}:</span>
 					<span class="qb-tok-val">{t.vals}</span>
 				</button>
 				<button type="button" class="qb-tok-x" tabindex="-1" aria-label="Remove {t.prop} filter" title="Remove" onclick={() => removeTok(t.key)} data-token-remove={t.key}><CloseOutline class="h-3 w-3" aria-hidden="true" /></button>
@@ -516,6 +518,7 @@
 	.qb-tok-btn { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; height: 100%; padding: 0 2px 0 8px; font-size: 12px; line-height: 24px; border-radius: 4px 0 0 4px; cursor: pointer; }
 	.qb-tok-btn:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
 	.qb-tok-prop { flex: none; color: var(--k-fg-muted); font-weight: 400; }
+	.qb-tok-prop :global(.qb-tok-tag) { display: inline-block; width: 12px; height: 12px; margin: 0 3px 0 0; vertical-align: -1px; color: var(--k-fg-subtle); }
 	.qb-tok-op { color: var(--k-fg); font-weight: 500; }
 	.qb-tok-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg); font-weight: 500; }
 	.qb-tok-x { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 2px; border-radius: 3px; color: var(--k-fg-subtle); cursor: pointer; }

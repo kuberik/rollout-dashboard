@@ -449,6 +449,8 @@
 
 	/** the menus' value counts come from the WINDOWED feed (`optionsOf` leaves each property's own clause out of its counts, so picking Failed keeps Failed's count) */
 	const windowedAll = $derived(allEntries.filter((e) => inRange(e.timestamp)));
+	/* the Label menu counts DEPLOYS over the rows the page draws (the range, before any filter), the same rows the bar's suggestions count (R1-UX-2) */
+	const labelKeysShown = $derived(labelUniverse(windowedAll, entryLabels));
 
 	const feed = $derived(
 		windowed.filter((e) => inSelectedBucket(e.timestamp)).slice(0, 60)
@@ -1297,12 +1299,12 @@
 						data-activity-strip
 					>
 						<!-- the chart-bucket selection is a day/hour of the chart, not a property: QueryBar has no fixed-item slot, so it stays today's removable chip beside the bar -->
-						<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-							<div class="min-w-0 flex-1 basis-72"><QueryBar defs={facetDefs} rows={windowedAll} text={activityText} {query} onchange={setQuery} placeholder="Search deploys or filter" placeholderShort="Search or filter" label="Search deploys" /></div>
+						<div class="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
+							<div class="min-w-[12rem] flex-1 basis-0 sm:basis-72"><QueryBar defs={facetDefs} rows={windowedAll} text={activityText} {query} onchange={setQuery} placeholder="Search deploys or filter" placeholderShort="Search or filter" label="Search deploys" /></div>
 							{#if selectedBucket}
 								<FilterChip removable title="Stop showing only {selectedBucketLabel}" onclick={clearBucketSelection} label={selectedBucketLabel} />
 							{/if}
-							<div class="ml-auto flex-none"><LabelControl universe={labelKeysAll} taken={ACTIVITY_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="deploy" /></div>
+							<div class="ml-auto flex-none"><LabelControl universe={labelKeysShown} taken={ACTIVITY_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="deploy" phoneWord={false} /></div>
 						</div>
 					</div>
 

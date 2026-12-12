@@ -37,7 +37,7 @@
 	import { viewerLogin } from '$lib/components/home/sketch/home-data';
 	import { ago, type HomeState } from './data';
 	import { serviceWord, servicesByUrgency, type PlumbRow } from './changes-plumb';
-	import { allChanges, legacyScope, withMineDefault, hasExplicitQuery, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, type ScopeRow, type ScopeLanded, type ScopeStop } from './changes-scope';
+	import { stateFacet, allChanges, legacyScope, withMineDefault, hasExplicitQuery, capRows, capLanded, changesRollup, STOP_CAP, LANDED_CAP, entryOfRow, entryOfLanded, PRESETS, presetActive, togglePreset, type ScopeRow, type ScopeLanded, type ScopeStop } from './changes-scope';
 	import type { Svc } from './change/service-spread';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import ChangeRowSkeleton from '$lib/components/skeleton/ChangeRowSkeleton.svelte';
@@ -45,17 +45,22 @@
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
-	import { loadGroupBy, saveGroupBy, labelClausesOf, withoutLabelClauses, countWord, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { labelClausesOf, groupRollup, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { groupByState } from './group-by.svelte';
 	import { toggleValue } from '$lib/components/filter/filter-model';
 	import { appLabelIndex, changeLabelDefs, changeLabelKeys, changeValuesOf, groupScope, CHANGE_KEYS } from './changes-labels';
 
 	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** plain /changes: the ONE list opens on `author:me` (Mine is a query, not a section) when the viewer is connected to GitHub. An explicit query wins; `?all` (written when the viewer clears Mine) shows everyone. Never persisted. */ mineByDefault?: boolean } = $props();
 	/* the query the list reads: the address, plus author:me when the list opens mine-first, the viewer has an identity and nothing says otherwise */
 	const effective = (q: URLSearchParams): URLSearchParams => (mineByDefault ? withMineDefault(q, !!viewerLogin()) : q);
-	/* LABELS: the bar's facets = the page's own + one multi-valued facet per visible label key of the fleet (a change matches when ANY app it touches carries the value).
-	   The key universe is FleetGate's (unfiltered); the values per app come from the live source's rollouts. */
-	const universe = $derived(liveSource()?.labelUniverse ?? []);
+	/* LABELS (R1-QA-2 / QA-3, ONE mechanism): the QueryBar is the only label filter on this page, so the fleet source is NOT narrowed (the route mounts a plain FleetGate):
+	   the app -> labels index reads the UNFILTERED rollouts, a change matches `team:x` when ANY app it touches carries the value (`many`), and `-team:x` drops it only when NONE
+	   does. The key universe (what the Label and Group menus offer, and its counts) is read from the page's own rows, i.e. CHANGES (R1-UX-2: counts speak the page's noun). */
+	const all = $derived(allChanges(hs));
+	/* the bar's options and the quick filters' counts: every in-flight row and every landed one, unfiltered */
+	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.landed.map(entryOfLanded)]);
 	const appLabels = $derived(appLabelIndex(liveSource()?.rollouts ?? []));
+	const universe = $derived(changeLabelKeys(rows, appLabels));
 	const defs = $derived([...changeDefsAuthor, ...changeLabelDefs(universe.map((k) => k.key), appLabels)]);
 	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), defs));
 	/* Luka 2026-12-10: Landed opens the History tab with the same filter. Repo, author and words carry over; state and env presets describe
@@ -97,9 +102,6 @@
 	/* LOADING (2026-12-10): the changes feed lands seconds after the fleet list. Until it does, no count, no "No changes match" and no "Nothing has landed yet": the
 	   chips show a dash, the two cards keep their headers and draw rows of the same size. A failed or unconnected GitHub is not loading. */
 	const pending = $derived(changesLoading());
-	const all = $derived(allChanges(hs));
-	/* the bar's options and the quick filters' counts: every in-flight row and every landed one, unfiltered */
-	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.landed.map(entryOfLanded)]);
 	/* AD opts r2 #7: a preset counts what pressing it would leave (within the rest of the query) */
 	/* the chips (Luka 18:37: "with icons like we did on rollouts"): the shared QuickFilters, rollouts r6's chip */
 	const LEAD: Record<string, QuickLead> = { mine: { icon: 'user' }, failing: { dot: 'failed' }, waiting: { dot: 'approval' }, prod: { env: 'prod' }, today: { icon: 'check' } };
@@ -107,18 +109,24 @@
 	const counts = $derived(Object.fromEntries(PRESETS.map((q) => [q.id, rows.filter(keepChangeAuthor(presetActive(f, q) ? f : togglePreset(f, q), defs)).length])) as Record<string, number>);
 	const P = $derived(allChanges(hs, keepChangeAuthor(f, defs), { pinMine: merged }));
 	const filtered = $derived(isFiltered(f));
-	/* "N of M" speaks of the page's own filters; a label filter SCOPES the page (FleetGate narrows the fleet, so M is already the labelled changes) */
-	const ofWord = $derived(isFiltered(withoutLabelClauses(f, CHANGE_KEYS)));
+	/* "N of M": every filter, a label token included, is the bar's, and M is the unfiltered list */
+	const ofWord = $derived(isFiltered(f));
 	/* LABELS: group-by is remembered per page (`kuberik.groupBy.changes`); the Label menu writes bar tokens, the bar stays the one filter source */
-	let groupBy = $state(loadGroupBy('changes'));
-	const setGroup = (key: string) => { groupBy = key; saveGroupBy('changes', key); };
+	const gb = groupByState('changes');
+	const groupBy = $derived(gb.key);
+	const setGroup = (key: string) => gb.set(key);
 	const labelClauses = $derived(labelClausesOf(f, CHANGE_KEYS));
 	const toggleLabel = (key: string, value: string) => setFilter(toggleLabelValue(f, tokenKeyOf(key, CHANGE_KEYS), value));
-	/* the unfiltered key universe counts ROLLOUTS (FleetGate); the changes' own values are what the bar lists */
 	const valuesOf = $derived(changeValuesOf(appLabels));
 	/* a key the fleet no longer carries groups nothing */
 	const groupKey = $derived(universe.some((k) => k.key === groupBy) ? groupBy : '');
 	const groups = $derived(groupKey ? groupScope(P.stops, P.landed, groupKey, entryOfRow, entryOfLanded, valuesOf) : []);
+	/* a group's header words (R2 s1): its in-flight changes that fail, are held, move or wait for an approval */
+	const rollupOf = (stops: { rows: ScopeRow[] }[]) => {
+		const c = { failing: 0, held: 0, moving: 0, waiting: 0 };
+		for (const r of stops.flatMap((s) => s.rows)) { const k = stateFacet(r); if (k in c) c[k as keyof typeof c]++; }
+		return c;
+	};
 	/* the fold rows (AD opts r1 #4): one press reveals the whole stop (or Landed); "Show less" in the same place folds it back */
 	let open = $state<Record<string, boolean>>({});
 	const ALL = 1e6;
@@ -215,16 +223,16 @@
 <div class="plb-all" data-plumb>
 	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={pending ? [] : changesRollup(all)} />
 	<div class="plb-filter" data-repo-filter>
-		<QueryBar {rows} defs={defs} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository', author: 'a person, or me' }} />
+		<QueryBar strict {rows} defs={defs} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository', author: 'a person, or me' }} />
 		<QuickFilters items={quick} onpick={(id) => setFilter(togglePreset(f, PRESETS.find((q) => q.id === id)!))} class="plb-qf" />
-		<div class="plb-lc"><LabelControl {universe} taken={CHANGE_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} noun="rollout" /></div>
+		<div class="plb-lc"><LabelControl {universe} taken={CHANGE_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} noun="change" phoneWord={false} /></div>
 	</div>
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			{#if groupKey && !pending && P.total}
 				<div class="plb-groups" data-label-groups>
 					{#each groups.filter((g) => g.total) as g (g.group.value || '\u0000none')}
-						<LabelGroup title={g.group.title} labelKey={groupKey} count={countWord(g.total, 'change')} id="chg-{g.group.value || 'none'}">
+						<LabelGroup title={g.group.title} rollup={groupRollup(rollupOf(g.stops), g.total, 'change')} id="chg-{g.group.value || 'none'}">
 							{@render route(g.stops.filter((s) => s.rows.length), `${g.group.value || '-'}:`)}
 						</LabelGroup>
 					{/each}

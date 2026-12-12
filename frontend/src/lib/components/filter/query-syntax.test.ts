@@ -104,3 +104,20 @@ describe('R1-QA-1: the wide key form is read only for known properties', () => {
 		expect(parseText('app.kubernetes.io/part-of:shop', ldefs, lknown).query.clauses).toEqual([{ key: 'app.kubernetes.io/part-of', op: 'is', values: ['shop'] }]);
 	});
 });
+
+describe('R1-UX-5: a label that is spelt like a built-in word stays reachable and distinct', () => {
+	const ldefs: SyntaxDef[] = [...defs, { key: 'environment', label: 'environment', param: 'label.environment' }, { key: 'team', label: 'team', param: 'label.team' }];
+	const lknown: Known = { ...known, environment: ['prod', 'blue'], team: ['payments'] };
+	it('the label key is its own token; the built-in stays env', () => {
+		const p = parseText('environment:blue env:prod', ldefs, lknown);
+		expect(p.query.clauses).toEqual([{ key: 'environment', op: 'is', values: ['blue'] }, { key: 'env', op: 'is', values: ['prod'] }]);
+	});
+	it('a label key is case-sensitive: Team: is not team:', () => {
+		const p = parseText('Team:payments', ldefs, lknown);
+		expect(p.query.clauses).toEqual([]);
+		expect(p.tokens[0]!.problem).toMatch(/No filter/);
+	});
+	it('the built-ins stay case-insensitive', () => {
+		expect(parseText('ENV:prod', ldefs, lknown).query.clauses).toEqual([{ key: 'env', op: 'is', values: ['prod'] }]);
+	});
+});

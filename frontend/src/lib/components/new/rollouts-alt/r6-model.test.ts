@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H } from './r6-model';
+import { r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H, r6Defs } from './r6-model';
 import { labelUniverse } from '$lib/labels/labels';
 import { EMPTY_QUERY } from '$lib/components/filter/filter-model';
 import { NOW } from '../data';
@@ -346,4 +346,20 @@ it('grouped by a label: every group and every row is kept, and the window reache
 	const seen = new Set<number>();
 	for (let top = 0; top <= total; top += 300) { const r = virtualRange(offsets, top, 800, 1200); for (let k = r.from; k < r.to; k++) seen.add(k); }
 	expect(seen.size).toBe(items.length);
+});
+
+/* R1-UX-6: one typo among known values must not blank the list */
+it('an unknown label value keeps the known ones; only an all-unknown clause empties the list', () => {
+	const B0 = r6Base('incident', now);
+	const labels = new Map<string, Record<string, string>>(B0.all.map((i, n): [string, Record<string, string>] => [i.href, { team: n % 2 ? 'payments' : 'search' }]));
+	const universe = labelUniverse(B0.all, (i) => labels.get(i.href));
+	const B = { ...B0, labels, universe, defs: r6Defs(B0.all, { asks: B0.asks, mine: new Set(), labels, universe }) };
+	const only = r6Filter(B, parseR6(new URLSearchParams('label.team=payments')));
+	const mixed = r6Filter(B, parseR6(new URLSearchParams('label.team=payments,nomatch')));
+	expect(mixed.matched).toBe(only.matched);
+	expect(mixed.matched).toBeGreaterThan(0);
+	expect(mixed.unknown.map((u) => u.value)).toEqual(['nomatch']);
+	const bad = r6Filter(B, parseR6(new URLSearchParams('label.team=nomatch')));
+	expect(bad.matched).toBe(0);
+	expect(bad.unknown.map((u) => u.value)).toEqual(['nomatch']);
 });
