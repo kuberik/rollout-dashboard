@@ -9,18 +9,24 @@
 	 *   from its group's, and carries the facts the preview had: app glyph, "-> target" (current version at rest), the change moving, an inline Approve.
 	 *   Columns are sized by the list's CONTAINER (not the viewport): >= 800 one 44px line, below it the 3-line row (88px), so 1280 with the sidebar no longer squeezes.
 	 * NEW BY DESIGN: R6Row's carried facts (no existing row shows target version + change + Approve on one line). Reuses Card, QueryBar, QuickFilters, WaveMark, Chip, AppGlyph.
+	 * LABELS (label-grouping, 2026-12-12): the bar also filters by the rollouts' Kubernetes labels (`team:payments`, URL `?label.team=payments`); the
+	 *   Group menu (LabelControl) swaps the state dividers for dividers of one label's values ("payments  12 rollouts"), remembered under `kuberik.groupBy.rollouts`;
+	 *   the Label menu writes the same tokens into the bar. Default (no group, no label token) = the page as it was.
 	 * Scale: EVERY rollout is in the list (virtual window, fixed heights: rows 44 / 88 narrow, dividers 32); the scroller is <main> from sm up and the window below.
 	 */
 	import { untrack, tick, type Snippet } from 'svelte';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
-	import { ListOutline, SortOutline, CheckOutline, ChevronDownOutline } from 'flowbite-svelte-icons';
+	import { ListOutline, SortOutline, CheckOutline } from 'flowbite-svelte-icons';
+	import ToolbarMenu from '$lib/components/labels/ToolbarMenu.svelte';
+	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import { loadGroupBy, saveGroupBy, labelClausesOf, countWord, tokenKeyOf } from '$lib/labels/labels';
 	import Card from '$lib/components/Card.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { now } from '$lib/stores/time';
 	import { NOW } from '../data';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
-	import { EMPTY_QUERY, queryString, type FilterQuery } from '$lib/components/filter/filter-model';
+	import { EMPTY_QUERY, queryString, toggleValue, removeClause, type FilterQuery } from '$lib/components/filter/filter-model';
 	import R6Row from './R6Row.svelte';
 	import QuickFilters, { type QuickItem, type QuickLead } from '$lib/components/filter/QuickFilters.svelte';
 	import EnvFilterHeader from '../fleet/EnvFilterHeader.svelte';
@@ -30,7 +36,7 @@
 	import { waveMark } from '$lib/view-models/wave-mark';
 	import CardSkeleton from '$lib/components/skeleton/CardSkeleton.svelte';
 	import { setValues } from '$lib/components/filter/filter-model';
-	import { toggleView, fleetPending } from './r6-model';
+	import { toggleView, fleetPending, OWN_KEYS } from './r6-model';
 	import { r6Base, r6Filter, listItems, offsetsOf, virtualRange, type ListItem, viewQuery, parseR6, r6Params, r6Text, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId, type GroupId } from './r6-model';
 	import type { PageProps } from '../pages';
 	import { narrowHeightOf } from './r6-facts';
@@ -99,7 +105,13 @@
 		else fList = next;
 		return () => clearTimeout(listTimer);
 	});
-	const M = $derived(r6Filter(B, fList, Infinity, null));
+	/* GROUP BY A LABEL: the key is remembered per page; a key the fleet no longer carries groups nothing (r6Filter) */
+	let groupBy = $state(loadGroupBy('rollouts'));
+	const setGroup = (key: string) => { groupBy = key; saveGroupBy('rollouts', key); };
+	const M = $derived(r6Filter(B, fList, Infinity, null, groupBy));
+	const labelClauses = $derived(labelClausesOf(f, OWN_KEYS));
+	/* the Label menu writes bar tokens (`team:payments`), the bar stays the one filter source */
+	const toggleLabel = (key: string, value: string) => write(toggleValue(f, tokenKeyOf(key, OWN_KEYS), value));
 	const filtered = $derived(M.matched !== M.D.total);
 
 	/* the saved views as the shared QuickFilters chips (lib/components/filter, lifted from this page unchanged): Needs you = approval icon,
@@ -115,13 +127,15 @@
 	/* the bar's counts treat the sort token as matching every row (it orders, it never filters) */
 	const barDefs = $derived(M.defs.map((d) => (d.key === 'sort' ? { ...d, of: () => sortNow } : d)));
 	const GROUP = new Map(GROUPS.map((g) => [g.id, g]));
-	const grp = (it: Parameters<typeof groupOf>[0]) => (M.grouped ? (B.group.get(it) ?? groupOf(it, B.asks)) : null);
+	/* a row's divider id: its state group, or (grouped by a label) its label group; null = no dividers */
+	const grp = (it: Parameters<typeof groupOf>[0]): string | null => (M.groupKey ? (M.labelGroupOf.get(it) ?? null) : M.grouped ? (B.group.get(it) ?? groupOf(it, B.asks)) : null);
+	const LG = $derived(new Map(M.labelGroups.map((g) => [g.id, g])));
 
 	/* the virtual list: a flat run of items (dividers and rows) of fixed heights; the range follows the scroller */
 	let cw = $state(typeof innerWidth === 'number' ? Math.max(0, innerWidth - (innerWidth >= 640 ? 280 : 34)) : 1000);
 	/* the same 800 the row's @container rule uses: wide = one 44px line, narrow = 88px with a third line (change / Approve), 64px without (R2-DES-2) */
-	const rowH = $derived(cw < 800 ? (it: Parameters<typeof narrowHeightOf>[0]) => narrowHeightOf(it, M.grouped ? gword(grp(it)!) : '') : 44);
-	const items = $derived(listItems(M.rows, M.grouped ? (i) => grp(i)! : null));
+	const rowH = $derived(cw < 800 ? (it: Parameters<typeof narrowHeightOf>[0]) => narrowHeightOf(it, M.grouped ? gword(grp(it) as GroupId) : '') : 44);
+	const items = $derived(listItems(M.rows, M.grouped || M.groupKey ? (i) => grp(i)! : null));
 	const offsets = $derived(offsetsOf(items, rowH));
 	let listEl = $state<HTMLElement | null>(null);
 	let range = $state({ from: 0, to: 40 });
@@ -160,21 +174,18 @@
 	const botPad = $derived((offsets[items.length] ?? 0) - (offsets[Math.min(range.to, items.length)] ?? 0));
 	/* the divider of the group the window starts inside, when its own divider is above the window: kept in the DOM so the sticky divider never vanishes in a long group */
 	const pinned = $derived.by(() => {
-		if (!M.grouped || range.from <= 0 || items[range.from]?.kind === 'group') return null;
+		if (!(M.grouped || M.groupKey) || range.from <= 0 || items[range.from]?.kind === 'group') return null;
 		for (let i = Math.min(range.from, items.length) - 1; i >= 0; i--) { const x = items[i]!; if (x.kind === 'group') return x.group; }
 		return null;
 	});
 	const gword = (g: GroupId) => GROUP.get(g)!.label;
 	const itemKey = (x: ListItem) => (x.kind === 'group' ? `g:${x.group}` : x.item.key);
-	let sortOpen = $state(false);
-	$effect(() => {
-		if (!sortOpen) return;
-		const away = (e: Event) => { if (!(e.target as HTMLElement | null)?.closest('[data-r6-sort]')) sortOpen = false; };
-		const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { sortOpen = false; document.querySelector<HTMLElement>('[data-sort-btn]')?.focus(); } };
-		document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
-		return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
-	});
 </script>
+
+{#snippet divider(g: string, pin: boolean)}
+	{#if LG.has(g)}{@const lg = LG.get(g)!}<li class="gh lgh" class:gp={pin} data-r6-group={g} data-label-divider data-pinned={pin || undefined}><span class="gw">{lg.title}</span><span class="gn">{countWord(lg.count, 'rollout')}</span></li>
+	{:else}<li class="gh" class:gp={pin} data-r6-group={g} data-pinned={pin || undefined}><WaveMark mark={waveMark([{ state: GROUP.get(g as GroupId)!.mark }])} /><span class="gw">{gword(g as GroupId)}</span><span class="gn">{M.groupCounts[g as GroupId].toLocaleString('en-US')}</span></li>{/if}
+{/snippet}
 
 <div class="w-full px-4 py-6 sm:px-6" data-rollouts-page data-page="rollouts-r6">
 	<h1 class="sr-only">Rollouts</h1>
@@ -183,8 +194,11 @@
 	{:else}
 		<div class="qbw mb-4"><QueryBar strict rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
 		<div class="vr"><div class="vw" data-r6-views><QuickFilters items={quick} onpick={(id) => pick(id as ViewId)} role="group" label="Saved views" /></div>
-		<div class="sw" data-r6-sort><button type="button" class="vt vs" aria-haspopup="menu" aria-expanded={sortOpen} data-sort-btn title="Sort" aria-label="Sort: {SORT_LABEL[sortNow]}" onclick={() => (sortOpen = !sortOpen)}><SortOutline class="vi" size="sm" aria-hidden="true" /><span class="sl">{SORT_LABEL[sortNow]}<ChevronDownOutline class="vi" size="sm" aria-hidden="true" /></span></button>
-			{#if sortOpen}<div class="sm" role="menu" aria-label="Sort by">{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); sortOpen = false; }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}</div>{/if}
+		<div class="vc">
+			<LabelControl universe={B.universe} taken={OWN_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} />
+			<div class="sw" data-r6-sort><ToolbarMenu icon={SortOutline} text={SORT_LABEL[sortNow]} ariaLabel="Sort: {SORT_LABEL[sortNow]}" title="Sort" menuLabel="Sort by" data-sort-btn>
+				{#snippet children(close)}{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); close(); }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}{/snippet}
+			</ToolbarMenu></div>
 		</div></div>
 		<!-- the header slot: a caller's own, else the Fleet lane's slim strip when the query names exactly one env: or cluster: (exp/fleet filter-head) -->
 		{#if header}<div class="mb-4" data-r6-header-slot>{@render header()}</div>
@@ -198,9 +212,9 @@
 				<Card icon={ListOutline} title={filtered ? `${M.rows.length.toLocaleString('en-US')} of ${M.D.total.toLocaleString('en-US')} rollouts` : `${M.D.total.toLocaleString('en-US')} rollouts`} padded={false}>
 					<div class="cq" bind:clientWidth={cw}>
 					<ul class="rows" data-row-grid bind:this={listEl}>
-						{#if pinned}<li class="gh gp" data-r6-group={pinned} data-pinned><WaveMark mark={waveMark([{ state: GROUP.get(pinned)!.mark }])} /><span class="gw">{gword(pinned)}</span><span class="gn">{M.groupCounts[pinned].toLocaleString('en-US')}</span></li>{/if}
+						{#if pinned}{@render divider(pinned, true)}{/if}
 						{#if topPad}<li class="sp-h" style="height:{topPad}px" aria-hidden="true"></li>{/if}
-						{#each slice as x (itemKey(x))}{#if x.kind === 'group'}<li class="gh" data-r6-group={x.group}><WaveMark mark={waveMark([{ state: GROUP.get(x.group)!.mark }])} /><span class="gw">{gword(x.group)}</span><span class="gn">{M.groupCounts[x.group].toLocaleString('en-US')}</span></li>{:else}<R6Row item={x.item} {hs} groupWord={M.grouped ? gword(grp(x.item)!) : ''} />{/if}{/each}
+						{#each slice as x (itemKey(x))}{#if x.kind === 'group'}{@render divider(x.group, false)}{:else}<R6Row item={x.item} {hs} groupWord={M.grouped ? gword(grp(x.item) as GroupId) : ''} />{/if}{/each}
 						{#if botPad}<li class="sp-h" style="height:{botPad}px" aria-hidden="true"></li>{/if}
 					</ul>
 					</div>
@@ -238,27 +252,16 @@
 	.qbw :global(.qb) { max-width: none; }
 	.sp-h { grid-column: 1 / -1; padding: 0; }
 	.vr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
-	.sw { position: relative; }
-	.sm { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10rem; padding: 4px; border-radius: 8px; background: var(--k-surface); border: 1px solid var(--k-line-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); display: flex; flex-direction: column; }
-	.si { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 4px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; line-height: 20px; color: var(--k-fg); text-align: left; cursor: pointer; }
-	.si:hover, .si:focus-visible { background: var(--k-hover); outline: none; }
-	.sc { display: inline-flex; width: 16px; justify-content: center; flex: none; }
+	.vc { display: flex; align-items: center; gap: 4px; min-width: 0; }
 	.gh { grid-column: 1 / -1; position: sticky; top: var(--r6-top, 0px); z-index: 2; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 16px 0 12px; border-top: 1px solid var(--k-line-subtle); background: var(--k-surface); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.gh:first-child { border-top: 0; }
 	.gp { margin-bottom: -32px; }
 	.gn { font-weight: 400; color: var(--k-fg-subtle); font-variant-numeric: tabular-nums; margin-left: 4px; }
 	.rows :global(.gh + .r .in) { border-top: 0; }
 	.vw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; }
-	.vt { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent; background: transparent; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-muted); white-space: nowrap; cursor: pointer; }
-	.vt:hover { background: var(--k-hover); }
-	.vt[aria-selected='true'] { background: var(--k-surface); border-color: var(--k-line-strong); color: var(--k-fg); }
-	.vt :global(.vi) { width: 16px; height: 16px; color: var(--k-fg-subtle); flex: none; }
-	.vs[aria-expanded='true'] { background: var(--k-hover); }
-	.sl { display: inline-flex; align-items: center; gap: 6px; }
-	.vt:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 	/* phone: the views scroll sideways; the last one fades at the edge so the row reads as more than the screen (AD r2 M5) */
 	/* phone: the document scrolls under the fixed header group; the divider sits under it, and at 0 while the header is slid away (AppsRefined's lane head idiom) */
-	@media (max-width: 639.98px) { .rows { --r6-top: var(--header-h, 0px); } :global(html:has(.header-group[data-hidden='true'])) .rows { --r6-top: 0px; } .vt { height: 44px; } .si { height: 44px; } .vr { gap: 4px; justify-content: flex-start; } .vw, .vw :global(.qfs) { display: contents; } .sw { margin-left: auto; }
+	@media (max-width: 639.98px) { .rows { --r6-top: var(--header-h, 0px); } :global(html:has(.header-group[data-hidden='true'])) .rows { --r6-top: 0px; } .vr { gap: 4px; justify-content: flex-start; } .vw, .vw :global(.qfs) { display: contents; } .vc { margin-left: auto; }
 		/* R5-DES-12 / R5-UX-11: the four chips and the sort on ONE line at 390: tighter chip padding, the sort as its icon (its label stays for AT) */
-		.vr { flex-wrap: nowrap; gap: 0; } .vw :global(.qft) { padding: 0 6px; gap: 4px; } .sl { display: none; } .vs { padding: 0 12px; } }
+		.vr { flex-wrap: nowrap; gap: 0; } .vw :global(.qft) { padding: 0 6px; gap: 4px; } }
 </style>

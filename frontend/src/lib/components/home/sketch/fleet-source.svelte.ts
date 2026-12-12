@@ -16,6 +16,8 @@ import type { NetworkSchedules } from '$lib/api/schedules';
 export type GithubFacts = { configured: boolean | null; connected: boolean; login?: string; avatarUrl?: string };
 export type FleetSource = {
 	rollouts: Rollout[];
+	/** FleetGate `labels` only: every visible label key (+ values, counts) over ALL rollouts, before the URL `label.*` filter narrowed `rollouts`, so a menu never shrinks to the filtered set */
+	labelUniverse?: readonly import('$lib/labels/labels').LabelKey[];
 	environments: Environment[];
 	rolloutDependencies: { items: RolloutDependency[] } | null;
 	kustomizations: Kustomization[];

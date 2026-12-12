@@ -15,6 +15,10 @@
 	 * (home-data.ts `source()`); nothing here is new on the wire. Until the fleet list has answered it draws the page's skeleton (same
 	 * container, a section header and two card shells), so the page never flashes an empty fleet; an unconnected GitHub is carried as
 	 * `changesState`, which the pages that need changes state in a sentence.
+	 *
+	 * LABELS (label-grouping, 2026-12-12): `labels` is opt-in for list routes. The source's `rollouts` are then narrowed by the URL's `label.<key>=a,b`
+	 * filter (labels.ts), and `labelUniverse` carries every visible label key over the UNFILTERED list for the control's menus. Without the prop (bare
+	 * gates, detail pages, pages with a QueryBar that filters itself) nothing changes.
 	 */
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { Snippet } from 'svelte';
@@ -28,6 +32,8 @@
 	import CardSkeleton from '$lib/components/skeleton/CardSkeleton.svelte';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { filterByLabelParams, labelUniverse as universeOf, valuesFromLabels, type LabelsOf } from '$lib/labels/labels';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import { stickyList } from '$lib/view-models/sticky-supporting-lists';
 	import type { KruiseRollout, Kustomization } from '../../../types';
@@ -35,7 +41,7 @@
 	import StillTryingNotice from '$lib/components/StillTryingNotice.svelte';
 
 	/** `bare`: a page that owns its own loading and failure states (the rollout detail and its Gates tab) mounts the gate only to install the live source for the model helpers (`approvalAskAt`): no skeleton, no error card, children always render and are told whether the source is `ready`. */
-	let { subject = 'the fleet', bare = false, loading, children }: { subject?: string; bare?: boolean; /** the page's own loading frame (same geometry as its loaded state); without it the generic two-card skeleton */ loading?: Snippet; children: Snippet<[boolean]> } = $props();
+	let { subject = 'the fleet', bare = false, labels = false, loading, children }: { subject?: string; bare?: boolean; /** list routes: apply the URL `label.*` filter to `rollouts` and expose `labelUniverse` */ labels?: boolean; /** the page's own loading frame (same geometry as its loaded state); without it the generic two-card skeleton */ loading?: Snippet; children: Snippet<[boolean]> } = $props();
 	/* stream-aware like every fleet list: the change stream invalidates ['rollouts','all'], so a healthy stream backs the poll off */
 	const query = createQuery(() =>
 		rolloutsListQueryOptions({ options: { staleTime: staleTimeWhenHealthy(10000, 30000), refetchInterval: pollWhenHealthy(10000, 60000) } })
@@ -71,6 +77,11 @@
 	/* last populated supporting lists: an empty one after a populated one is a failed server read, never "no canaries" (see sticky-supporting-lists.ts) */
 	let lastKruise: readonly KruiseRollout[] | null = null;
 	let lastKust: readonly Kustomization[] | null = null;
+	const rolloutLabels: LabelsOf<{ metadata?: { labels?: Record<string, string> } }> = (r) => r.metadata?.labels;
+	const allRollouts = $derived(query.data?.rollouts?.items ?? []);
+	const universe = $derived(labels ? universeOf(allRollouts, rolloutLabels) : undefined);
+	const labelSearch = $derived(labels ? page.url.search : '');
+	const shownRollouts = $derived(labels ? filterByLabelParams(allRollouts, new URLSearchParams(labelSearch), valuesFromLabels(rolloutLabels)) : allRollouts);
 	const src = $derived.by<FleetSource | null>(() => {
 		const d = query.data;
 		if (!d) return null;
@@ -79,7 +90,8 @@
 		const kustomizations = stickyList(lastKust, d.kustomizations?.items ?? [], present) as Kustomization[];
 		lastKruise = kruiseRollouts; lastKust = kustomizations;
 		return {
-			rollouts: d.rollouts?.items ?? [],
+			rollouts: shownRollouts,
+			labelUniverse: universe,
 			environments: d.environments?.items ?? [],
 			rolloutDependencies: d.rolloutDependencies ?? null,
 			kustomizations,
