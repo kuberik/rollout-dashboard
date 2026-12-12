@@ -8,6 +8,7 @@ import { joinClauses } from './blocking-story';
 const inflect = (clause: string): string => {
 	if (clause === 'someone approves it') return 'an approval';
 	if (clause === 'the deploy window reopens') return 'the deploy window to reopen';
+	if (clause === 'the cooldown ends') return 'the cooldown to end';
 	if (clause === 'a check starts passing') return 'a check to start passing';
 	return clause.replace(/\bdeploys\b/g, 'to deploy').replace(/\bships\b/g, 'to ship').replace(/\ballows\b/g, 'to allow');
 };
