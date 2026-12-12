@@ -46,3 +46,28 @@ func requireRolloutVisibility(c *gin.Context, namespace string) bool {
 	}
 	return true
 }
+
+// requireKindRead is requireRolloutVisibility for one related kind: with a
+// signed-in identity, 403 unless that user may `verb` kind k in namespace.
+// Used by single-purpose endpoints whose whole answer is objects of that kind
+// (pages that merely include some fields omit them instead; see
+// kubernetes.ReadableKinds). Always true without an identity.
+func requireKindRead(c *gin.Context, k kubernetes.KindRef, verb, namespace string) bool {
+	allowed, err := kubernetes.CanReadKind(c, k, verb, namespace)
+	if err != nil {
+		log.Printf("Error checking %s %s access in %q: %v", verb, k.Resource, namespace, err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error":   "Failed to check read access",
+			"details": err.Error(),
+		})
+		return false
+	}
+	if !allowed {
+		c.JSON(http.StatusForbidden, gin.H{
+			"error":   "forbidden",
+			"details": fmt.Sprintf("not permitted to %s %s.%s in namespace %q", verb, k.Resource, k.Group, namespace),
+		})
+		return false
+	}
+	return true
+}

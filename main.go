@@ -616,6 +616,55 @@ func setupRouter() *gin.Engine {
 				if releaseSlices != nil {
 					releaseSlices.Items = kubernetes.FilterByNamespace(releaseSlices.Items, func(rs releasev1alpha1.ReleaseSlice) string { return rs.Namespace }, allowedNS)
 				}
+
+				// Seeing rollouts in a namespace does not entitle the caller to the
+				// related objects read next to them with the service account: each
+				// kind is also trimmed to the namespaces the caller may list it in
+				// (omitted, never a failed page). No-op without an identity.
+				var kg errgroup.Group
+				if kustomizations != nil {
+					kg.Go(func() error {
+						kustomizations.Items = kubernetes.FilterListByKind(c, kubernetes.KindKustomization, kustomizations.Items, func(k kustomizev1.Kustomization) string { return k.Namespace })
+						return nil
+					})
+				}
+				if environments != nil {
+					kg.Go(func() error {
+						environments.Items = kubernetes.FilterListByKind(c, kubernetes.KindEnvironment, environments.Items, func(e envv1alpha1.Environment) string { return e.Namespace })
+						return nil
+					})
+				}
+				if kruiseRollouts != nil {
+					kg.Go(func() error {
+						kruiseRollouts.Items = kubernetes.FilterListByKind(c, kubernetes.KindKruiseRollout, kruiseRollouts.Items, func(kr kruiserolloutv1beta1.Rollout) string { return kr.Namespace })
+						return nil
+					})
+				}
+				if rolloutTests != nil {
+					kg.Go(func() error {
+						rolloutTests.Items = kubernetes.FilterListByKind(c, kubernetes.KindRolloutTest, rolloutTests.Items, func(t openkruisev1alpha1.RolloutTest) string { return t.Namespace })
+						return nil
+					})
+				}
+				if rolloutDependencies != nil {
+					kg.Go(func() error {
+						rolloutDependencies.Items = kubernetes.FilterListByKind(c, kubernetes.KindRolloutDependency, rolloutDependencies.Items, func(d rolloutv1alpha1.RolloutDependency) string { return d.Namespace })
+						return nil
+					})
+				}
+				if releaseSources != nil {
+					kg.Go(func() error {
+						releaseSources.Items = kubernetes.FilterListByKind(c, kubernetes.KindReleaseSource, releaseSources.Items, func(rs releasev1alpha1.ReleaseSource) string { return rs.Namespace })
+						return nil
+					})
+				}
+				if releaseSlices != nil {
+					kg.Go(func() error {
+						releaseSlices.Items = kubernetes.FilterListByKind(c, kubernetes.KindReleaseSlice, releaseSlices.Items, func(rs releasev1alpha1.ReleaseSlice) string { return rs.Namespace })
+						return nil
+					})
+				}
+				_ = kg.Wait()
 			}
 
 			// If we're already serving a fan-out leg (header set by the calling hub),
@@ -714,6 +763,13 @@ func setupRouter() *gin.Engine {
 			}
 			name := c.Param("name")
 
+			// Related objects are read with the service account; the caller sees
+			// only the kinds they may list themselves (field stays null otherwise).
+			can := kubernetes.ReadableKinds(c, "list", namespace,
+				kubernetes.KindKustomization, kubernetes.KindOCIRepository, kubernetes.KindHelmRelease,
+				kubernetes.KindRolloutGate, kubernetes.KindEnvironment, kubernetes.KindKruiseRollout,
+				kubernetes.KindRolloutTest, kubernetes.KindReleaseSource)
+
 			var (
 				rollout           *rolloutv1alpha1.Rollout
 				rolloutErr        error
@@ -740,12 +796,17 @@ func setupRouter() *gin.Engine {
 					return nil
 				}
 				rollout = r
-				if ri, err := k8sClient.ResolveReleaseImage(gctx, r); err == nil {
-					imageRepoScanTime = ri.LastSync
+				if can[kubernetes.KindOCIRepository] && can[kubernetes.KindReleaseSource] {
+					if ri, err := k8sClient.ResolveReleaseImage(gctx, r); err == nil {
+						imageRepoScanTime = ri.LastSync
+					}
 				}
 				return nil
 			})
 			g.Go(func() error {
+				if !can[kubernetes.KindKustomization] {
+					return nil
+				}
 				res, err := k8sClient.GetKustomizations(gctx, namespace)
 				if err != nil {
 					log.Printf("Error fetching kustomizations: %v", err)
@@ -755,6 +816,9 @@ func setupRouter() *gin.Engine {
 				return nil
 			})
 			g.Go(func() error {
+				if !can[kubernetes.KindOCIRepository] {
+					return nil
+				}
 				res, err := k8sClient.GetOCIRepositoriesByRolloutAnnotation(gctx, namespace, name)
 				if err != nil {
 					log.Printf("Error fetching OCI repositories: %v", err)
@@ -764,6 +828,9 @@ func setupRouter() *gin.Engine {
 				return nil
 			})
 			g.Go(func() error {
+				if !can[kubernetes.KindHelmRelease] {
+					return nil
+				}
 				// A cluster without the HelmRelease CRD answers with an empty list.
 				res, err := k8sClient.ListHelmReleases(gctx, namespace)
 				if err != nil {
@@ -774,6 +841,9 @@ func setupRouter() *gin.Engine {
 				return nil
 			})
 			g.Go(func() error {
+				if !can[kubernetes.KindRolloutGate] {
+					return nil
+				}
 				res, err := k8sClient.GetRolloutGatesByRolloutReference(gctx, namespace, name)
 				if err != nil {
 					log.Printf("Error fetching rollout gates: %v", err)
@@ -783,6 +853,9 @@ func setupRouter() *gin.Engine {
 				return nil
 			})
 			g.Go(func() error {
+				if !can[kubernetes.KindEnvironment] {
+					return nil
+				}
 				res, err := k8sClient.GetEnvironmentByRolloutReference(gctx, namespace, name)
 				if err != nil {
 					log.Printf("Error fetching environment: %v", err)
@@ -792,6 +865,9 @@ func setupRouter() *gin.Engine {
 				return nil
 			})
 			g.Go(func() error {
+				if !can[kubernetes.KindKruiseRollout] {
+					return nil
+				}
 				res, err := k8sClient.GetKruiseRollout(gctx, namespace, name)
 				if err != nil {
 					// KruiseRollout might not exist, that's okay
@@ -801,6 +877,9 @@ func setupRouter() *gin.Engine {
 				return nil
 			})
 			g.Go(func() error {
+				if !can[kubernetes.KindRolloutTest] {
+					return nil
+				}
 				res, err := k8sClient.GetAllRolloutTests(gctx, namespace)
 				if err != nil {
 					log.Printf("Error fetching rollout tests: %v", err)
@@ -875,6 +954,10 @@ func setupRouter() *gin.Engine {
 				return
 			}
 
+			if !requireKindRead(c, kubernetes.KindEnvironment, "list", namespace) {
+				return
+			}
+
 			// Get all Environments in the namespace
 			environments, err := k8sClient.GetEnvironments(context.Background(), namespace)
 			if err != nil {
@@ -900,6 +983,11 @@ func setupRouter() *gin.Engine {
 				return
 			}
 			name := c.Param("name")
+
+			if !requireKindRead(c, kubernetes.KindRolloutTest, "list", namespace) ||
+				!requireKindRead(c, kubernetes.KindKruiseRollout, "get", namespace) {
+				return
+			}
 
 			// Get RolloutTests that reference this KruiseRollout
 			rolloutTests, err := k8sClient.GetRolloutTestsByRolloutName(context.Background(), namespace, name)
@@ -1745,6 +1833,9 @@ func setupRouter() *gin.Engine {
 				return
 			}
 			name := c.Param("name")
+			if !requireKindRead(c, kubernetes.KindKustomization, "get", namespace) {
+				return
+			}
 
 			// Get managed resources for the Kustomization. This used to be
 			// preceded by its own k8sClient.GetKustomization call, made only to
@@ -1797,6 +1888,9 @@ func setupRouter() *gin.Engine {
 			if !requireRolloutVisibility(c, namespace) {
 				return
 			}
+			if !requireKindRead(c, kubernetes.KindHelmRelease, "get", namespace) {
+				return
+			}
 			res, err := inventoryClient(c, k8sClient).GetHelmReleaseManagedResources(context.Background(), namespace, c.Param("name"))
 			if err != nil {
 				log.Printf("Error fetching helmrelease managed resources: %v", err)
@@ -1817,6 +1911,10 @@ func setupRouter() *gin.Engine {
 				return
 			}
 			name := c.Param("name")
+
+			if !requireKindRead(c, kubernetes.KindKustomization, "get", namespace) {
+				return
+			}
 
 			// Get the Kustomization
 			kustomization, err := k8sClient.GetKustomization(context.Background(), namespace, name)
@@ -1844,6 +1942,10 @@ func setupRouter() *gin.Engine {
 				return
 			}
 			name := c.Param("name")
+			if !requireKindRead(c, kubernetes.KindDeployment, "get", namespace) ||
+				!requireKindRead(c, kubernetes.KindReplicaSet, "list", namespace) {
+				return
+			}
 			ctx := context.Background()
 
 			// All the Deployment/ReplicaSet/Pod assembly logic lives in
@@ -1981,6 +2083,10 @@ func setupRouter() *gin.Engine {
 			}
 			name := c.Param("name")
 
+			if !requireKindRead(c, kubernetes.KindHealthCheck, "list", namespace) {
+				return
+			}
+
 			// Get Rollout to get the health check selector
 			rollout, err := k8sClient.GetRollout(context.Background(), namespace, name)
 			if err != nil {
@@ -2033,6 +2139,10 @@ func setupRouter() *gin.Engine {
 			}
 			name := c.Param("name")
 
+			if !requireKindRead(c, kubernetes.KindCoreEvent, "list", namespace) {
+				return
+			}
+
 			events, err := k8sClient.GetEventsForRollout(context.Background(), namespace, name)
 			if err != nil {
 				log.Printf("Error fetching events: %v", err)
@@ -2054,6 +2164,10 @@ func setupRouter() *gin.Engine {
 				return
 			}
 			name := c.Param("name")
+
+			if !requireKindRead(c, kubernetes.KindRolloutSchedule, "list", namespace) {
+				return
+			}
 
 			// Get the rollout to get its labels
 			rollout, err := k8sClient.GetRollout(context.Background(), namespace, name)
@@ -2081,6 +2195,9 @@ func setupRouter() *gin.Engine {
 			clusterSchedules, err := k8sClient.GetClusterRolloutSchedulesByRollout(context.Background(), namespace, name, rollout.Labels, namespaceObj.Labels)
 			if err != nil {
 				log.Printf("Error fetching cluster rollout schedules: %v", err)
+			}
+			if !kubernetes.ReadableKinds(c, "list", "", kubernetes.KindClusterSchedule)[kubernetes.KindClusterSchedule] {
+				clusterSchedules = nil
 			}
 
 			c.JSON(http.StatusOK, gin.H{
@@ -2140,12 +2257,18 @@ func setupRouter() *gin.Engine {
 					return
 				}
 				rolloutSchedules.Items = kubernetes.FilterByNamespace(rolloutSchedules.Items, func(s rolloutv1alpha1.RolloutSchedule) string { return s.Namespace }, allowedNS)
+				rolloutSchedules.Items = kubernetes.FilterListByKind(c, kubernetes.KindRolloutSchedule, rolloutSchedules.Items, func(s rolloutv1alpha1.RolloutSchedule) string { return s.Namespace })
+			} else if !requireKindRead(c, kubernetes.KindRolloutSchedule, "list", namespace) {
+				return
 			}
 
 			// Always get cluster schedules (they're cluster-scoped)
 			clusterSchedules, err := k8sClient.GetClusterRolloutSchedules(context.Background())
 			if err != nil {
 				log.Printf("Error fetching cluster schedules: %v", err)
+			}
+			if !kubernetes.ReadableKinds(c, "list", "", kubernetes.KindClusterSchedule)[kubernetes.KindClusterSchedule] {
+				clusterSchedules = nil
 			}
 
 			c.JSON(http.StatusOK, gin.H{

@@ -93,7 +93,12 @@ func handleFleetHealthChecks(c *gin.Context) {
 	rollouts.Items = kubernetes.FilterByNamespace(rollouts.Items, func(r rolloutv1alpha1.Rollout) string { return r.Namespace }, allowedNS)
 	if envs != nil {
 		envs.Items = kubernetes.FilterByNamespace(envs.Items, func(e envv1alpha1.Environment) string { return e.Namespace }, allowedNS)
+		envs.Items = kubernetes.FilterListByKind(c, kubernetes.KindEnvironment, envs.Items, func(e envv1alpha1.Environment) string { return e.Namespace })
 	}
+
+	// A rollout whose namespace the caller may not list HealthChecks in has no
+	// item (hidden), like one without a selector.
+	rollouts.Items = kubernetes.FilterListByKind(c, kubernetes.KindHealthCheck, rollouts.Items, func(r rolloutv1alpha1.Rollout) string { return r.Namespace })
 
 	items, failedNamespaces := k8sClient.RolloutHealthChecksFor(ctx, rollouts.Items)
 	list := gin.H{"items": items}
