@@ -300,7 +300,12 @@
 				{#if b.moving.length}
 					<section id={grouped ? undefined : 'in-progress'} data-section="in-progress" data-band="active" data-apps-band="moving">
 						{@render filmHead('In progress', 'active', grouped ? '' : plural(b.moving.length, 'app'), first && !b.failing.length, grouped)}
+						{#if grouped}
+							<!-- R2-DES-8: inside a group the band is full-width one-line rows like its siblings (the at-rest row: name, strip, build), not a grid cell -->
+							<ul class="ap-list" data-layout="list" data-moving-list>{#each b.moving as t (t.a.app)}{@render restRow(t)}{/each}</ul>
+						{:else}
 						<ul class="ap-grid ap-grid-card" data-layout="grid" data-layout-reason="cards: apps in motion, as many as fit a row">{#each b.moving as t (t.a.app)}{@render filmTile(t)}{/each}</ul>
+						{/if}
 					</section>
 				{/if}
 				{#if b.held.length}
@@ -372,19 +377,15 @@
 	}
 	/* inside a group card the bands keep the page's own rhythm; the card supplies the 16px inset the page's px-4 gave them (cards, which have no inset of their own, take it here) */
 		.ap-in-group :is(.ap-lines, .ap-list) { padding: 0 16px 8px; }
+	/* R2-DES-8: the In progress and At rest rows' glyph sits on the same x as the Failing/Held rows' glyph (past their band mark): 28px on a phone, 32px from 640 */
+	.ap-in-group .ap-list { padding-left: 44px; }
+	@media (min-width: 640px) { .ap-in-group .ap-list { padding-left: 48px; } }
 	/* the band word is a light divider, not a header: no second 47px bar under the group's own */
 	.ap-in-group .ap-col, .ap-in-group.ap-page { gap: 0; }
 	.ap-div { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 16px 0; border-top: 1px solid var(--k-line-subtle); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-subtle); }
 	.ap-div-x { font-family: var(--font-mono); font-weight: 400; color: var(--k-fg-muted); }
 	.ap-div :global(.ap-map) { margin-left: auto; }
 	.ap-in-group .ap-col > section:first-child > .ap-div, .ap-in-group:not(:has(.ap-col > section)) .ap-rest > .ap-div { border-top: 0; }
-	/* In progress: the cells fill the group's width (auto-fit, not auto-fill) and are flat cells divided by hairlines, not cards in a card */
-	.ap-in-group .ap-grid-card { padding: 0; gap: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
-	/* the first cell's app glyph sits on the same track as the Failing/Held rows' glyph (past the band dot), so a group's bands read as one column */
-	.ap-in-group .ap-grid-card { padding-left: 32px; }
-	@media (min-width: 640px) { .ap-in-group .ap-grid-card { padding-left: 44px; } }
-	.ap-in-group .ap-grid-card :global(.apt-box) { border: 0; border-radius: 0; background: transparent; box-shadow: inset -1px 0 0 var(--k-line-subtle); }
-	.ap-in-group .ap-grid-card :global(.apt-box:hover) { background: var(--k-hover); box-shadow: inset -1px 0 0 var(--k-line-subtle); }
 	.ap-page { display: flex; flex-direction: column; gap: 32px; }
 	/* round 7: one-line lists (held apps; the failing apps). ONE column; from 640 the rows share one set of tracks (subgrid) so every
 	   column (name, build, cause, age) starts at one x, the at-rest list's pattern */
