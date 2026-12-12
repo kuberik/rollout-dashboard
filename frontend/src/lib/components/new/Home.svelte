@@ -14,14 +14,11 @@
 	import HomeH3 from '$lib/components/home/film/h3/HomeH3.svelte';
 	import { page } from '$app/state';
 	import { homeFilm } from '$lib/components/home/film/home-film';
-	import LabelRow from './LabelRow.svelte';
-	import { groupByState } from './group-by.svelte';
 	import type { PageProps } from './pages';
 
 	let { state: hs }: PageProps = $props();
 	const F = $derived(homeFilm(hs));
-	/* label-grouping: Group breaks the Fleet card's counts down per label value; Label filters everything drawn from the live source (FleetGate `labels`) */
-	const by = groupByState('home');
+	/* label-grouping r2: Group and Label live in the Rollouts card's header and scope that card only (FleetStates); the page is app-wide */
 	/* exp/home-h3: three takes with new visual components around this base, behind ?opt=h3a|h3b|h3c (default stays h2b) */
 	/* Luka 2026-12-05: h3c (Landed beside Your changes) is the default; ?opt=before draws the previous Home (h2b) */
 	const opt = $derived(((o) => (o === 'before' ? null : o === 'h3a' || o === 'h3b' ? o : 'h3c'))(page.url.searchParams.get('opt')));
@@ -29,13 +26,12 @@
 
 <div class="w-full px-4 py-6 max-sm:pt-4 sm:px-6" data-page="home" data-truth-page="home">
 	<h1 class="sr-only">Home</h1>
-	<LabelRow {by} />
-	{#if opt}<HomeH3 {hs} {F} {opt} groupBy={by.key} />{:else}
+	{#if opt}<HomeH3 {hs} {F} {opt} />{:else}
 	<div class="hx">
 		{#if F.needs.length}<NeedsSpotlight {F} />{/if}
 		<div class="hx-split" data-layout="aside-fluid" data-layout-reason="your work beside the Fleet: different content, both fluid (Luka kept it 2026-12-03)">
 			<div class="hx-main" data-home-main><YourChanges {F} calmPrefix={!F.needs.length} fill /></div>
-			<aside class="hx-side" aria-label="Rollouts" data-home-side><FleetStates {hs} {F} groupBy={by.key} /></aside>
+			<aside class="hx-side" aria-label="Rollouts" data-home-side><FleetStates {hs} {F} /></aside>
 		</div>
 	</div>
 	{/if}

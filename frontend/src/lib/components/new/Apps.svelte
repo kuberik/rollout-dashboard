@@ -42,7 +42,9 @@
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
 	import { groupByState } from './group-by.svelte';
 	import { groupApps, appLabelUniverse, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam } from './label-page';
-	import { filterByLabelParams, valuesFromLabels, countWord } from '$lib/labels/labels';
+	import { filterByLabelParams, valuesFromLabels, groupRollup } from '$lib/labels/labels';
+	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
+	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import { getShellChrome } from '$lib/shell-chrome.svelte';
 	import { goto } from '$app/navigation';
@@ -244,6 +246,8 @@
 		ontoggle={(k, v) => go(toggleLabelParam(page.url.searchParams, k, v))} />
 {/snippet}
 
+{#snippet rollMark(state: 'failing' | 'held' | 'moving' | 'waiting' | 'total')}<StatusMark state={state === 'failing' ? 'failed' : state === 'moving' ? 'deploying' : 'held'} />{/snippet}
+
 {#snippet filmHead(title: string, tone: 'danger' | 'active' | 'held' | 'subtle', count: string, first: boolean, grouped = false)}
 	{#if grouped}
 		<!-- inside a group card the band is a LIGHT DIVIDER (the group's own header is the only header): mark + word, the shared check after it -->
@@ -318,7 +322,7 @@
 	<h1 class="sr-only">Apps</h1>
 	{#if clauses.length}<div class="mb-4"><LabelChips {clauses} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
 	{#if clauses.length && !A.items.length}
-		<!--EMPTY-->
+		<LabelEmpty noun="app" onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} />
 	{:else if refined}
 		<AppsRefined page={R} lanes={opt === 'f3c'} {nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
 	{:else}
@@ -330,8 +334,9 @@
 			     disagree sits in each of its groups (appLabelValues). Reference: GroupCard fold + the page's own bands. -->
 			<div class="ap-groups flex min-w-0 flex-col gap-4" data-apps-groups data-group-by={gKey}>
 				{#each G as g, gi (g.value || '∅')}
-					<LabelGroup title={g.title} labelKey={gKey} count={countWord(g.rows.length, 'app')} id="apg-{gi}">
-						<div class="ap-page ap-page-film ap-in-group min-w-0" data-apps-film="f3">{@render film(subOf(g.rows), true, gi === 0)}</div>
+					{@const sb = subOf(g.rows)}
+					<LabelGroup title={g.title} rollup={groupRollup({ failing: sb.failing.length, held: sb.held.length, moving: sb.moving.length }, g.rows.length, 'app')} mark={rollMark} id="apg-{gi}">
+						<div class="ap-page ap-page-film ap-in-group min-w-0" data-apps-film="f3">{@render film(sb, true, gi === 0)}</div>
 					</LabelGroup>
 				{/each}
 			</div>

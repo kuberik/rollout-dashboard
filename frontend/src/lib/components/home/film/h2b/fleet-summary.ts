@@ -17,8 +17,10 @@ export function looksByApp(P: Pipeline): Map<string, AppLine['look']> {
 	for (const l of P.stages.flatMap((s) => s.cols.flatMap((c) => [...c.look, ...c.healthy])).sort(byLook)) if (!by.has(l.app)) by.set(l.app, l);
 	return new Map([...by].map(([app, l]) => [app, l.look]));
 }
-export function fleetStates(P: Pipeline): FleetStates {
-	const ls = [...looksByApp(P).values()];
+export function fleetStates(P: Pipeline): FleetStates { return statesOfLooks(looksByApp(P)); }
+/** the four counts of any set of apps' looks (the Home Rollouts card counts only the apps its own label scope keeps) */
+export function statesOfLooks(looks: ReadonlyMap<string, AppLine['look']>): FleetStates {
+	const ls = [...looks.values()];
 	const n = (f: (l: string) => boolean) => ls.filter(f).length;
 	return { failing: n((l) => l === 'failing'), held: n((l) => l === 'held'), moving: n((l) => l === 'moving'), healthy: n((l) => l === 'healthy'), total: ls.length };
 }

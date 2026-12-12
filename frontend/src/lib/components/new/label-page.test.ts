@@ -64,6 +64,7 @@ describe('apps universe and scope (r2)', () => {
 	it('View all keeps the label scope and nothing else', () => {
 		expect(rolloutsHref(new URLSearchParams('label.team=pay&scenario=x&label.tier!=2'))).toBe('/rollouts?label.team=pay&label.tier%21=2');
 		expect(rolloutsHref(new URLSearchParams('scenario=x'))).toBe('/rollouts');
+		expect(rolloutsHref(new URLSearchParams('label.team=pay'), undefined, 'failing')).toBe('/rollouts?state=failing&label.team=pay');
 		expect(rolloutsHref(new URLSearchParams('label.team=pay'), { key: 'team', value: 'search' })).toBe('/rollouts?label.team=search');
 	});
 });
