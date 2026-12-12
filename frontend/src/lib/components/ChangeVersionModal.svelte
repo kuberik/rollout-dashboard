@@ -3,7 +3,8 @@
 <script lang="ts">
 	import { toneInk } from '$lib/view-models/state-tone';
 	import { autoRolledBackBuild } from '$lib/view-models/auto-rollback';
-	import { availableReleases } from '$lib/releases/registry.svelte';
+	import { availableReleases, releaseSourceOf } from '$lib/releases/registry.svelte';
+	import { sourceKindLabel } from '$lib/releases/catalogue';
 	import HeldGlyph from './HeldGlyph.svelte';
 	import Avatar from './Avatar.svelte';
 	import { formatWhen } from '$lib/display-time';
@@ -1135,6 +1136,12 @@
 			await getAnnotations(versionTag);
 		}
 	}
+
+	/** "HTTP feed: eks" when the releases come from an HTTP feed: it has no registry, so the "all repo tags" row gives way to this label. OCI sources: null. */
+	const feedLabel = $derived.by(() => {
+		const src = releaseSourceOf(rollout);
+		return src ? sourceKindLabel(src.kind, src.name) : null;
+	});
 
 	async function getAllRepositoryTags() {
 		if (!rollout) return;
@@ -2744,6 +2751,9 @@
 					     `cvm-showall-label` keeps the Toggle's accessible name
 					     (measured: the checkbox behind it was the first tab stop
 					     with no name at all). -->
+					{#if feedLabel}
+						<div class="flex h-8 items-center px-4"><span class="t-meta text-fg-subtle" data-source-kind>{feedLabel}</span></div>
+					{:else}
 					<div class="flex h-8 items-center justify-between px-4">
 						<span id="cvm-showall-label" class="t-meta text-fg-subtle">Show all repo tags</span>
 						<!-- ⛔ NOT BLUE. (operator walk, 2026-09-03) `src/lib/CLAUDE.md`'s
@@ -2770,6 +2780,7 @@
 							}}
 						/>
 					</div>
+					{/if}
 					<!-- The toggle answers. (operator walk, 2026-09-07: "toggles → zero
 					     change, no 'no additional tags'.") When every registry tag is
 					     already a release, flipping it changed nothing on screen and

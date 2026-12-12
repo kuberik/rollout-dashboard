@@ -73,7 +73,7 @@ describe('applyChangeEvents — ReleaseSlice / ReleaseSource', () => {
 	});
 	it('ReleaseSource patch and delete hit releaseSources by cluster', () => {
 		applyChangeEvents(qc, [
-			ev({ kind: 'ReleaseSource', name: 'src', object: { ...source('src'), status: { count: 5 } } })
+			ev({ kind: 'OCIReleaseSource', name: 'src', object: { ...source('src'), status: { count: 5 } } })
 		]);
 		expect(items('releaseSources')).toHaveLength(2);
 		expect(
@@ -81,9 +81,17 @@ describe('applyChangeEvents — ReleaseSlice / ReleaseSource', () => {
 				SOURCE_CLUSTER_ANNOTATION
 			]
 		).toBe('east');
-		applyChangeEvents(qc, [ev({ kind: 'ReleaseSource', name: 'src', type: 'delete' })]);
+		applyChangeEvents(qc, [ev({ kind: 'OCIReleaseSource', name: 'src', type: 'delete' })]);
 		expect(items('releaseSources')).toHaveLength(1);
 		expect(items('releaseSources')[0].metadata.annotations[SOURCE_CLUSTER_ANNOTATION]).toBe('west');
+	});
+	it('a same-named source of another kind is a different object: its event never replaces or deletes the OCI one', () => {
+		const http = { ...source('src', { kind: 'HTTPReleaseSource' }), status: { count: 9 } };
+		applyChangeEvents(qc, [ev({ kind: 'HTTPReleaseSource', type: 'add', name: 'src', object: http })]);
+		expect(items('releaseSources')).toHaveLength(3);
+		applyChangeEvents(qc, [ev({ kind: 'HTTPReleaseSource', name: 'src', type: 'delete' })]);
+		expect(items('releaseSources')).toHaveLength(2);
+		expect(items('releaseSources').every((s) => s.kind === 'OCIReleaseSource')).toBe(true);
 	});
 	it('no object: throttled invalidate of the list, no patch', () => {
 		const before = qc.getQueryData(rolloutsListQueryKey);
