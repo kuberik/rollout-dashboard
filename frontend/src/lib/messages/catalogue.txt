@@ -515,7 +515,7 @@ lib/components/filter/QueryBar.svelte	label	… match
 lib/components/filter/QueryBar.svelte	text	… selected
 lib/components/filter/QueryBar.svelte	code	… values
 lib/components/filter/QueryBar.svelte	code	……: … — click to change
-lib/components/filter/QueryBar.svelte	aria-label	……: …. Change
+lib/components/filter/QueryBar.svelte	aria-label	………: …. Change
 lib/components/filter/QueryBar.svelte	code	(max-width: 639px)
 lib/components/filter/QueryBar.svelte	code	(max-width: 639px), (pointer: coarse)
 lib/components/filter/QueryBar.svelte	code	[data-token], [data-filter-clear]
@@ -671,8 +671,9 @@ lib/components/HowItsGoing.svelte	text	Typical to prod
 lib/components/labels/LabelControl.svelte	title	Filter by a label
 lib/components/labels/LabelControl.svelte	title	Group by a label
 lib/components/labels/LabelControl.svelte	code	Group: …
-lib/components/labels/LabelControl.svelte	code	Label: …
 lib/components/labels/LabelControl.svelte	title	Remove …
+lib/components/labels/LabelEmpty.svelte	text	Clear filter
+lib/components/labels/LabelEmpty.svelte	text	No … match
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })} – ${formatClockTime(b.end, { seconds: true })}
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })}, …, …
 lib/components/LogHistogram.svelte	code	${formatClockTime(start, { seconds: true })}–${formatClockTime(stop, { seconds: true })}
