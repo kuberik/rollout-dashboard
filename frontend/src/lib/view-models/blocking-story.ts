@@ -772,7 +772,7 @@ export function withSchedules(
 	return next;
 }
 
-type GateSummary = { name?: string; kind?: string | null; passing?: boolean; allowedVersions?: string[] | null };
+type GateSummary = { name?: string; kind?: string | null; passing?: boolean; allowedVersions?: string[] | null; message?: string; nextChangeAt?: string };
 
 const shortRev = (rev: string | undefined): string => shortRevisionOrNull(rev) ?? '';
 
