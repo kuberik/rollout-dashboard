@@ -1097,6 +1097,32 @@ func (c *Client) listInventoryGroup(ctx context.Context, key inventoryGroupKey) 
 }
 
 func (c *Client) GetKustomizationManagedResources(ctx context.Context, namespace, name string) ([]ManagedResourceStatus, error) {
+	return c.kustomizationManagedResources(ctx, namespace, name, nil)
+}
+
+// inventoryKindFilter reports whether an inventory entry of this kind is
+// resolved at all. nil keeps every kind.
+type inventoryKindFilter func(group, kind string) bool
+
+// deploymentsAndHelmReleases keeps what a caller that only wants Deployments
+// needs: the Deployments themselves, and HelmReleases so the Deployments they
+// manage are still expanded (expandHelmReleases).
+func deploymentsAndHelmReleases(group, kind string) bool {
+	return (group == "apps" && kind == "Deployment") || (group == helmReleaseGroup && kind == helmReleaseKind)
+}
+
+// GetKustomizationDeployments is GetKustomizationManagedResources for callers
+// that only use apps/v1 Deployments (rollout events, log pod discovery). Other
+// inventory kinds are never listed or fetched, so a service account with rules
+// for named kinds only is not asked about the rest (DatadogMonitor, ...).
+// HelmReleases are still read so the Deployments they manage are included (the
+// result carries those HelmRelease entries too); their other children are
+// filtered out the same way.
+func (c *Client) GetKustomizationDeployments(ctx context.Context, namespace, name string) ([]ManagedResourceStatus, error) {
+	return c.kustomizationManagedResources(ctx, namespace, name, deploymentsAndHelmReleases)
+}
+
+func (c *Client) kustomizationManagedResources(ctx context.Context, namespace, name string, keep inventoryKindFilter) ([]ManagedResourceStatus, error) {
 	// Get the Kustomization
 	kustomization := &kustomizev1.Kustomization{}
 	if err := c.client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, kustomization); err != nil {
@@ -1116,11 +1142,11 @@ func (c *Client) GetKustomizationManagedResources(ctx context.Context, namespace
 	for _, e := range entries {
 		refs = append(refs, inventoryRef{ID: e.ID, Version: e.Version})
 	}
-	managedResources, err := c.managedResourcesFromInventory(ctx, refs)
+	managedResources, err := c.managedResourcesFromInventory(ctx, refs, keep)
 	if err != nil {
 		return nil, err
 	}
-	return c.expandHelmReleases(ctx, managedResources), nil
+	return c.expandHelmReleases(ctx, managedResources, keep), nil
 }
 
 // inventoryRef is one Flux inventory entry (status.inventory.entries[]),
@@ -1133,8 +1159,9 @@ type inventoryRef struct {
 
 // managedResourcesFromInventory resolves Flux inventory entries to their live
 // objects with a status word each. It is the one implementation behind both
-// GetKustomizationManagedResources and GetHelmReleaseManagedResources.
-func (c *Client) managedResourcesFromInventory(ctx context.Context, entries []inventoryRef) ([]ManagedResourceStatus, error) {
+// GetKustomizationManagedResources and GetHelmReleaseManagedResources. keep,
+// when set, drops entries of other kinds before any LIST/GET.
+func (c *Client) managedResourcesFromInventory(ctx context.Context, entries []inventoryRef, keep inventoryKindFilter) ([]ManagedResourceStatus, error) {
 	// Fixed-size slot per entry — each goroutine writes its own index, no mutex needed.
 	// nil slot means parse failed and entry was skipped.
 	results := make([]*ManagedResourceStatus, len(entries))
@@ -1151,6 +1178,9 @@ func (c *Client) managedResourcesFromInventory(ctx context.Context, entries []in
 		objMetadata, err := object.ParseObjMetadata(entry.ID)
 		if err != nil {
 			fmt.Printf("Failed to parse inventory entry %s: %v\n", entry.ID, err)
+			continue
+		}
+		if keep != nil && !keep(objMetadata.GroupKind.Group, objMetadata.GroupKind.Kind) {
 			continue
 		}
 		key := inventoryGroupKey{
@@ -1721,7 +1751,7 @@ func (c *Client) GetEventsForRollout(ctx context.Context, namespace, rolloutName
 	for _, kustomization := range kustomizations.Items {
 		kustomization := kustomization
 		g.Go(func() error {
-			resources, err := c.GetKustomizationManagedResources(gctx, kustomization.Namespace, kustomization.Name)
+			resources, err := c.GetKustomizationDeployments(gctx, kustomization.Namespace, kustomization.Name)
 			if err != nil {
 				fmt.Printf("Warning: failed to get managed resources for kustomization %s: %v\n", kustomization.Name, err)
 				return nil
