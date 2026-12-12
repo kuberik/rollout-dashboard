@@ -27,6 +27,8 @@ export type FacetDef<E> = {
 	label: string;
 	/** the row's value for this property ('' = none; such rows never match an `is` clause and always match a `not` clause) */
 	of: (e: E) => string;
+	/** a row with SEVERAL values of the property (a change touching several apps): `is` = any of them is selected, `not` = none is; options count a row under each value. Wins over `of` — additive */
+	many?: (e: E) => string[];
 	/** option order; default: rows carrying the value (busiest first), then name */
 	order?: (a: string, b: string) => number;
 	/** optional fixed vocabulary (e.g. state words), accepted from the URL even when no row carries it */
@@ -88,10 +90,12 @@ export const setOp = (query: FilterQuery, key: string, op: Op): FilterQuery => (
 export const removeClause = (query: FilterQuery, key: string): FilterQuery => ({ ...query, clauses: query.clauses.filter((c) => c.key !== key) });
 export const setText = (query: FilterQuery, q: string): FilterQuery => ({ ...query, q });
 
+/** the values a row carries for a property: `many`, else the single `of` ('' = none) */
+export const valuesOfFacet = <E>(def: Pick<FacetDef<E>, 'of' | 'many'>, e: E): string[] => (def.many ? [...new Set(def.many(e))].filter(Boolean) : [def.of(e)].filter(Boolean));
+
 function clauseKeeps<E>(e: E, c: Clause, def: FacetDef<E> | undefined): boolean {
 	if (!def || !c.values.length) return true;
-	const v = def.of(e);
-	const hit = c.values.includes(v);
+	const hit = valuesOfFacet(def, e).some((v) => c.values.includes(v));
 	return c.op === 'is' ? hit : !hit;
 }
 /** does the row pass the query; `skip` leaves one property out (for that property's own option counts) */
@@ -117,14 +121,15 @@ export function optionsOf<E>(rows: E[], query: FilterQuery, defs: FacetDef<E>[],
 	const def = defs.find((d) => d.key === key);
 	if (!def) return [];
 	const sel = clauseOf(query, key)?.values ?? [];
-	const present = new Set([...rows.map(def.of), ...sel].filter(Boolean));
+	const present = new Set([...rows.flatMap((e) => valuesOfFacet(def, e)), ...sel].filter(Boolean));
 	const totals = new Map<string, number>();
 	const counts = new Map<string, number>();
 	for (const e of rows) {
-		const v = def.of(e);
-		if (!v) continue;
-		totals.set(v, (totals.get(v) ?? 0) + 1);
-		if (matches(e, query, defs, text, key)) counts.set(v, (counts.get(v) ?? 0) + 1);
+		const ok = matches(e, query, defs, text, key);
+		for (const v of valuesOfFacet(def, e)) {
+			totals.set(v, (totals.get(v) ?? 0) + 1);
+			if (ok) counts.set(v, (counts.get(v) ?? 0) + 1);
+		}
 	}
 	const order = def.order ?? ((a: string, b: string) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0) || a.localeCompare(b));
 	return [...present].sort(order).map((value) => ({ value, word: def.word?.(value) ?? value, count: counts.get(value) ?? 0, total: totals.get(value) ?? 0, selected: sel.includes(value) }));

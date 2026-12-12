@@ -135,13 +135,14 @@ export function filterByLabels<E>(rows: readonly E[], clauses: readonly Clause[]
 export const filterByLabelParams = <E,>(rows: readonly E[], params: URLSearchParams, valuesOf: ValuesOf<E>, taken: ReadonlySet<string> = new Set()): E[] =>
 	filterByLabels(rows, parseLabelClauses(params, taken), valuesOf, taken);
 
-/** QueryBar facets for label keys: token `team:payments`, URL `label.team` (honoured through FacetDef.param) */
-export function labelFacetDefs<E>(keys: readonly string[], valuesOf: ValuesOf<E>, taken: ReadonlySet<string>): FacetDef<E>[] {
+/** QueryBar facets for label keys (`many`: a row carries several values of a key, e.g. a change touching several apps): token `team:payments`, URL `label.team` (honoured through FacetDef.param) */
+export function labelFacetDefs<E>(keys: readonly string[], valuesOf: ValuesOf<E>, taken: ReadonlySet<string>, many = false): FacetDef<E>[] {
 	return [...new Set(keys)].filter((k) => !isToolLabel(k)).map((key) => ({
 		key: tokenKeyOf(key, taken),
 		param: paramOf(key),
 		label: key,
-		of: (e: E) => valuesOf(e, key)[0] ?? ''
+		of: (e: E) => valuesOf(e, key)[0] ?? '',
+		...(many ? { many: (e: E) => valuesOf(e, key) } : {})
 	}));
 }
 

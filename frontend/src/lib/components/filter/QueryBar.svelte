@@ -37,7 +37,7 @@
 	import { tick } from 'svelte';
 	import { SearchOutline, CloseOutline } from 'flowbite-svelte-icons';
 	import SegmentedControl from '../SegmentedControl.svelte';
-	import { optionsOf, isFiltered, clauseOf, setValues, setOp, removeClause, type FacetDef, type FilterQuery, type Option, type Op } from './filter-model';
+	import { optionsOf, valuesOfFacet, isFiltered, clauseOf, setValues, setOp, removeClause, type FacetDef, type FilterQuery, type Option, type Op } from './filter-model';
 	import { parseText, type Known } from './query-syntax';
 
 	let {
@@ -102,7 +102,7 @@
 	/* ── the search words: the input shows query.q; an address that changes from outside (a pasted link, back/forward, Clear) rewrites it ── */
 	const known = $derived.by<Known>(() => {
 		const k: Known = {};
-		for (const d of defs) k[d.key] = [...new Set([...(options ? options(d.key).map((o) => o.value) : rows.map(d.of).filter(Boolean)), ...(clauseOf(query, d.key)?.values ?? [])])];
+		for (const d of defs) k[d.key] = [...new Set([...(options ? options(d.key).map((o) => o.value) : rows.flatMap((e) => valuesOfFacet(d, e))), ...(clauseOf(query, d.key)?.values ?? [])])];
 		return k;
 	});
 	const wordsOf = (s: string) => (search ? parseText(s, defs, known).query.q : '');

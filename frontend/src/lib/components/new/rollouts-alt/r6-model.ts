@@ -18,7 +18,7 @@ import { TIERS } from '$lib/view-models/sites-waves';
 import { dirPage, wordText, byName, byRecent, byTier, tierRank, type DirItem, type DirPage } from './dir-model';
 import { waveMark, type WaveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 import { rolloutDefs, type Entry } from '../rollouts-filter';
-import { EMPTY_QUERY, matches, parseQuery, queryParams, clauseOf, setValues, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
+import { EMPTY_QUERY, valuesOfFacet, matches, parseQuery, queryParams, clauseOf, setValues, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import type { StateKey } from '../rollouts-filter';
 import { labelUniverse, labelFacetDefs, valuesFromLabels, parseLabelClauses, withLabelParams, withoutLabelClauses, groupByLabel, type Labels, type LabelKey, type ValuesOf } from '$lib/labels/labels';
@@ -171,7 +171,7 @@ export function unknownOf(B: Pick<R6Base, 'all' | 'defs'>, f: FilterQuery): Unkn
 		if (c.op !== 'is' || !(CHECKED.includes(c.key) || !OWN_KEYS.has(c.key))) continue;
 		const d = B.defs.find((x) => x.key === c.key);
 		if (!d) continue;
-		const known = d.values ?? [...new Set(B.all.map(d.of).filter(Boolean))].sort((a, b) => (d.order ? d.order(a, b) : a.localeCompare(b)));
+		const known = d.values ?? [...new Set(B.all.flatMap((e) => valuesOfFacet(d, e)))].sort((a, b) => (d.order ? d.order(a, b) : a.localeCompare(b)));
 		for (const v of c.values) if (!known.includes(v)) out.push({ key: c.key, label: d.label, value: v, valid: known.slice(0, 8).map((x) => ({ value: x, word: d.word?.(x) ?? x })) });
 	}
 	return out;
