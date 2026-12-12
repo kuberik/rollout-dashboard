@@ -194,8 +194,8 @@
 	{:else}
 		<div class="qbw mb-4"><QueryBar strict rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
 		<div class="vr"><div class="vw" data-r6-views><QuickFilters items={quick} onpick={(id) => pick(id as ViewId)} role="group" label="Saved views" /></div>
+		{#if B.universe.length}<div class="vl"><LabelControl universe={B.universe} taken={OWN_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} /></div>{/if}
 		<div class="vc">
-			<LabelControl universe={B.universe} taken={OWN_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} />
 			<div class="sw" data-r6-sort><ToolbarMenu icon={SortOutline} text={SORT_LABEL[sortNow]} ariaLabel="Sort: {SORT_LABEL[sortNow]}" title="Sort" menuLabel="Sort by" data-sort-btn>
 				{#snippet children(close)}{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); close(); }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}{/snippet}
 			</ToolbarMenu></div>
@@ -252,7 +252,8 @@
 	.qbw :global(.qb) { max-width: none; }
 	.sp-h { grid-column: 1 / -1; padding: 0; }
 	.vr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
-	.vc { display: flex; align-items: center; gap: 4px; min-width: 0; }
+	.vl { margin-left: auto; min-width: 0; }
+	.vc { display: flex; align-items: center; min-width: 0; }
 	.gh { grid-column: 1 / -1; position: sticky; top: var(--r6-top, 0px); z-index: 2; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 16px 0 12px; border-top: 1px solid var(--k-line-subtle); background: var(--k-surface); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg); }
 	.gh:first-child { border-top: 0; }
 	.gp { margin-bottom: -32px; }
@@ -261,7 +262,7 @@
 	.vw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; }
 	/* phone: the views scroll sideways; the last one fades at the edge so the row reads as more than the screen (AD r2 M5) */
 	/* phone: the document scrolls under the fixed header group; the divider sits under it, and at 0 while the header is slid away (AppsRefined's lane head idiom) */
-	@media (max-width: 639.98px) { .rows { --r6-top: var(--header-h, 0px); } :global(html:has(.header-group[data-hidden='true'])) .rows { --r6-top: 0px; } .vr { gap: 4px; justify-content: flex-start; } .vw, .vw :global(.qfs) { display: contents; } .vc { margin-left: auto; }
+	@media (max-width: 639.98px) { .rows { --r6-top: var(--header-h, 0px); } :global(html:has(.header-group[data-hidden='true'])) .rows { --r6-top: 0px; } .vr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 0; align-items: center; } .vw { flex-wrap: nowrap; } .vw :global(.qfs) { flex-wrap: nowrap; } .vl { grid-column: 1 / -1; grid-row: 2; margin-left: 0; }
 		/* R5-DES-12 / R5-UX-11: the four chips and the sort on ONE line at 390: tighter chip padding, the sort as its icon (its label stays for AT) */
-		.vr { flex-wrap: nowrap; gap: 0; } .vw :global(.qft) { padding: 0 6px; gap: 4px; } }
+		.vw :global(.qfs) { gap: 2px; } .vw :global(.qft) { padding: 0 4px; gap: 4px; } }
 </style>

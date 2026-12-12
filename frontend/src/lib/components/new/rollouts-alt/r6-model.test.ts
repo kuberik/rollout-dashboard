@@ -302,3 +302,26 @@ it('an approvable row always prints a word the divider does not already say, or 
 	}
 	expect(seen).toBeGreaterThan(0);
 });
+
+it('label filters: a token key round-trips through ?label.<key>, and a colliding key keeps its own facet', () => {
+	const p = parseR6(new URLSearchParams('label.team=payments,search&label.tier!=data&env=prod&label.env=blue'));
+	expect(p.clauses).toEqual([
+		{ key: 'env', op: 'is', values: ['prod'] },
+		{ key: 'team', op: 'is', values: ['payments', 'search'] },
+		{ key: 'tier', op: 'not', values: ['data'] },
+		{ key: 'label.env', op: 'is', values: ['blue'] }
+	]);
+	const out = r6Params(new URLSearchParams('q=x'), p);
+	expect(out.get('label.team')).toBe('payments,search');
+	expect(out.get('label.tier!')).toBe('data');
+	expect(out.get('label.env')).toBe('blue');
+	expect(out.get('env')).toBe('prod');
+	expect(out.has('team')).toBe(false);
+	expect(parseR6(out)).toEqual(p);
+});
+it('listItems: label groups are string dividers, one before each run', () => {
+	const rows = [{ key: 'a' }, { key: 'b' }, { key: 'c' }] as never[];
+	const g: Record<string, string> = { a: 'l:x', b: 'l:x', c: 'l:' };
+	const items = listItems(rows, (i) => g[(i as { key: string }).key]!);
+	expect(items.map((x) => (x.kind === 'group' ? `#${x.group}` : (x.item as { key: string }).key))).toEqual(['#l:x', 'a', 'b', '#l:', 'c']);
+});

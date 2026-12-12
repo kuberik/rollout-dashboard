@@ -26,6 +26,8 @@
 		icon: Component<any>;
 		/** something other than the default is chosen: the button reads as set (the selected-chip look) */
 		active?: boolean;
+		/** keep the word on a phone (a control that has a row of its own); default: icon only */
+		phoneWord?: boolean;
 		/** the menu hangs from the button's right (default) or left edge */
 		align?: 'left' | 'right';
 		/** children get `close` */
@@ -33,7 +35,7 @@
 		class?: string;
 		[k: `data-${string}`]: string | boolean | undefined;
 	};
-	let { text = '', ariaLabel, title, menuLabel, icon: Icon, active = false, align = 'right', children, class: className = '', ...rest }: Props = $props();
+	let { text = '', ariaLabel, title, menuLabel, icon: Icon, active = false, phoneWord = false, align = 'right', children, class: className = '', ...rest }: Props = $props();
 	let open = $state(false);
 	let root = $state<HTMLElement | null>(null);
 	let btn = $state<HTMLButtonElement | null>(null);
@@ -65,7 +67,7 @@
 </script>
 
 <div class="tm {className}" bind:this={root} {...rest}>
-	<button bind:this={btn} type="button" class="tm-b" class:tm-on={active} aria-haspopup="menu" aria-expanded={open} {title} aria-label={ariaLabel} data-menu-btn onclick={toggle}>
+	<button bind:this={btn} type="button" class="tm-b" class:tm-on={active} class:tm-pw={phoneWord} aria-haspopup="menu" aria-expanded={open} {title} aria-label={ariaLabel} data-menu-btn onclick={toggle}>
 		<Icon class="vi" size="sm" aria-hidden="true" />{#if text}<span class="sl">{text}<ChevronDownOutline class="vi" size="sm" aria-hidden="true" /></span>{/if}
 	</button>
 	{#if open}<!-- svelte-ignore a11y_interactive_supports_focus --><div bind:this={menu} class="tm-m" class:tm-left={align === 'left'} role="menu" aria-label={menuLabel} onkeydown={onkey}>{@render children(close)}</div>{/if}
@@ -87,7 +89,7 @@
 	.tm-m :global(.sc) { display: inline-flex; width: 16px; justify-content: center; flex: none; }
 	@media (max-width: 639.98px) {
 		.tm-b { height: 44px; }
-		.tm-b .sl { display: none; }
+		.tm-b:not(.tm-pw) .sl { display: none; }
 		.tm-m :global(.si) { min-height: 44px; }
 	}
 </style>

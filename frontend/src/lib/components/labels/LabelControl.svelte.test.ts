@@ -1,0 +1,67 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, fireEvent } from '@testing-library/svelte';
+import LabelControl from './LabelControl.svelte';
+import type { LabelKey } from '$lib/labels/labels';
+
+const universe: LabelKey[] = [
+	{ key: 'team', rows: 5, values: [{ value: 'payments', rows: 3 }, { value: 'search', rows: 2 }] },
+	{ key: 'tier', rows: 5, values: [{ value: 'backend', rows: 5 }] }
+];
+const tick = () => new Promise((r) => setTimeout(r, 20));
+
+describe('LabelControl', () => {
+	it('draws nothing when no rollout carries a visible label', () => {
+		const { container } = render(LabelControl, { universe: [], ongroup: () => {}, ontoggle: () => {} });
+		expect(container.querySelector('[data-label-control]')).toBeNull();
+	});
+	it('Group is absent without ongroup, Label absent without ontoggle (filter-only / group-only)', () => {
+		const a = render(LabelControl, { universe, ontoggle: () => {} });
+		expect(a.container.querySelector('[data-label-group]')).toBeNull();
+		expect(a.container.querySelector('[data-label-filter]')).not.toBeNull();
+		a.unmount();
+		const b = render(LabelControl, { universe, ongroup: () => {} });
+		expect(b.container.querySelector('[data-label-filter]')).toBeNull();
+		expect(b.container.querySelector('[data-label-group]')).not.toBeNull();
+	});
+	it('Group: radios None + every key; picking one reports it and closes; Esc returns focus to the button', async () => {
+		const ongroup = vi.fn();
+		const { container } = render(LabelControl, { universe, ongroup, groupBy: 'team' });
+		const btn = container.querySelector<HTMLButtonElement>('[data-label-group] button')!;
+		expect(btn.textContent).toContain('Group: team');
+		await fireEvent.click(btn);
+		const radios = [...container.querySelectorAll('[role="menuitemradio"]')];
+		expect(radios.map((r) => r.textContent?.trim())).toEqual(['None', 'team', 'tier']);
+		expect(radios[1]!.getAttribute('aria-checked')).toBe('true');
+		await fireEvent.click(radios[2]!);
+		expect(ongroup).toHaveBeenCalledWith('tier');
+		expect(container.querySelector('[role="menu"]')).toBeNull();
+		await fireEvent.click(btn);
+		await fireEvent.keyDown(container.querySelector('[role="menu"]')!, { key: 'Escape' });
+		await fireEvent.keyDown(document, { key: 'Escape' });
+		await tick();
+		expect(container.querySelector('[role="menu"]')).toBeNull();
+		expect(document.activeElement).toBe(btn);
+	});
+	it('Label: checkboxes per value with counts; ticking reports (key, value); the button counts selections', async () => {
+		const ontoggle = vi.fn();
+		const { container } = render(LabelControl, { universe, ontoggle, clauses: [{ key: 'team', op: 'is', values: ['payments'] }] });
+		const btn = container.querySelector<HTMLButtonElement>('[data-label-filter] button')!;
+		expect(btn.textContent).toContain('Label: 1');
+		await fireEvent.click(btn);
+		const boxes = [...container.querySelectorAll('[role="menuitemcheckbox"]')];
+		expect(boxes).toHaveLength(3);
+		expect(boxes[0]!.getAttribute('aria-checked')).toBe('true');
+		expect(boxes[0]!.getAttribute('aria-label')).toBe('team payments, 3 rollouts');
+		await fireEvent.click(boxes[1]!);
+		expect(ontoggle).toHaveBeenCalledWith('team', 'search');
+		expect(container.querySelector('[role="menu"]')).not.toBeNull();
+	});
+	it('chips: a page without a bar shows removable chips and reports the token key', async () => {
+		const onclear = vi.fn();
+		const { container } = render(LabelControl, { universe, ontoggle: () => {}, chips: true, onclear, clauses: [{ key: 'team', op: 'is', values: ['payments', 'search'] }] });
+		const chip = container.querySelector<HTMLButtonElement>('[data-label-chips] button')!;
+		expect(chip.textContent).toContain('team: payments, search');
+		await fireEvent.click(chip);
+		expect(onclear).toHaveBeenCalledWith('team');
+	});
+});

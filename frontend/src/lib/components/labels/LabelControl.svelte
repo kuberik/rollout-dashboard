@@ -37,8 +37,10 @@
 		onclear?: (tokenKey: string) => void;
 		/** the noun a count speaks of in the Label menu ("rollout"), default "rollout" */
 		noun?: string;
+		/** keep the button words on a phone (the control has a row of its own there); false = icon only, for a crowded toolbar */
+		phoneWord?: boolean;
 	};
-	let { universe, taken = new Set<string>(), groupBy = '', ongroup, clauses = [], ontoggle, chips = false, onclear, noun = 'rollout' }: Props = $props();
+	let { universe, taken = new Set<string>(), groupBy = '', ongroup, clauses = [], ontoggle, chips = false, onclear, noun = 'rollout', phoneWord = true }: Props = $props();
 
 	const picked = (key: string): string[] => clauses.find((c) => c.key === tokenKeyOf(key, taken))?.values ?? [];
 	const nSel = $derived(clauses.reduce((n, c) => n + c.values.length, 0));
@@ -51,7 +53,7 @@
 {#if universe.length}
 	<div class="lc" data-label-control>
 		{#if ongroup}
-			<ToolbarMenu icon={LayersOutline} text={groupWord} ariaLabel={groupBy ? `Group by ${groupBy}` : 'Group by label'} title="Group by a label" menuLabel="Group by" active={!!groupBy} data-label-group>
+			<ToolbarMenu icon={LayersOutline} text={groupWord} ariaLabel={groupBy ? `Group by ${groupBy}` : 'Group by label'} title="Group by a label" menuLabel="Group by" active={!!groupBy} {phoneWord} data-label-group>
 				{#snippet children(close)}
 					<button type="button" role="menuitemradio" aria-checked={!groupBy} class="si" data-group-key="" onclick={() => { ongroup(''); close(); }}><span class="sc">{#if !groupBy}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>None</button>
 					{#each universe as k (k.key)}
@@ -61,7 +63,7 @@
 			</ToolbarMenu>
 		{/if}
 		{#if ontoggle}
-			<ToolbarMenu icon={TagOutline} text={labelWord} ariaLabel={nSel ? `Label filter, ${nSel} selected` : 'Filter by label'} title="Filter by a label" menuLabel="Filter by label" active={nSel > 0} align="left" data-label-filter>
+			<ToolbarMenu icon={TagOutline} text={labelWord} ariaLabel={nSel ? `Label filter, ${nSel} selected` : 'Filter by label'} title="Filter by a label" menuLabel="Filter by label" active={nSel > 0} {phoneWord} align="left" data-label-filter>
 				{#snippet children()}
 					{#each universe as k (k.key)}
 						<div role="group" aria-label={k.key} class="kg">
@@ -86,7 +88,7 @@
 {/if}
 
 <style>
-	.lc { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+	.lc { display: flex; align-items: center; gap: 4px; min-width: 0; }
 	.lch { display: flex; flex-wrap: wrap; gap: 4px; }
 	.kn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.kc { margin-left: auto; padding-left: 16px; color: var(--k-fg-subtle); font-size: 12px; font-variant-numeric: tabular-nums; }

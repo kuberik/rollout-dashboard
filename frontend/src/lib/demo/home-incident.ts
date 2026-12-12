@@ -34,6 +34,7 @@
 import { staleClusterErrors, type StaleMockMode } from './cluster-errors-mock';
 import type { MockResult } from './respond';
 import { applySlicesMode, sliceDetailRollout } from './mock-slices';
+import { withMockLabels } from './mock-labels';
 import { withEdgeCases } from './home-edge';
 import { approvalPolicyMeta, mockGateKind } from './gate-kind';
 import { CALM_APPROVAL_APP, CALM_APPROVERS } from '../view-models/calm-approvers';
@@ -620,7 +621,7 @@ export function respondHomeIncident(
 		// Same serve-time slices conversion as respond.ts's generic path (./mock-slices.ts); the pinned JSON fixture stays untouched.
 		const slicesMode = applySlicesMode(f.rollouts);
 		return json({
-			rollouts: { items: slicesMode.rollouts },
+			rollouts: { items: slicesMode.rollouts.map(withMockLabels) },
 			releaseSources: { items: slicesMode.sources },
 			releaseSlices: { items: slicesMode.slices },
 			environments: { items: f.environments },

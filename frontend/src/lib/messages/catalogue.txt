@@ -668,6 +668,11 @@ lib/components/HowItsGoing.svelte	title	How it’s going
 lib/components/HowItsGoing.svelte	text	no measured trip yet
 lib/components/HowItsGoing.svelte	text	Typical deploy
 lib/components/HowItsGoing.svelte	text	Typical to prod
+lib/components/labels/LabelControl.svelte	title	Filter by a label
+lib/components/labels/LabelControl.svelte	title	Group by a label
+lib/components/labels/LabelControl.svelte	code	Group: …
+lib/components/labels/LabelControl.svelte	code	Label: …
+lib/components/labels/LabelControl.svelte	title	Remove …
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })} – ${formatClockTime(b.end, { seconds: true })}
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })}, …, …
 lib/components/LogHistogram.svelte	code	${formatClockTime(start, { seconds: true })}–${formatClockTime(stop, { seconds: true })}
@@ -1561,8 +1566,6 @@ lib/components/new/rollouts-alt/RolloutsR6.svelte	text	Rollouts appear here as s
 lib/components/new/rollouts-alt/RolloutsR6.svelte	label	Saved views
 lib/components/new/rollouts-alt/RolloutsR6.svelte	label	Search and filter rollouts
 lib/components/new/rollouts-alt/RolloutsR6.svelte	placeholder	Search rollouts, or filter by state, env, needs:you, by:me
-lib/components/new/rollouts-alt/RolloutsR6.svelte	aria-label	Sort by
-lib/components/new/rollouts-alt/RolloutsR6.svelte	aria-label	Sort: …
 lib/components/new/rollouts-alt/RolloutsR6.svelte	code	State, Recent, Name, Env
 lib/components/new/rollouts-filter.ts	code	At rest
 lib/components/new/rollouts-filter.ts	code	In flight
