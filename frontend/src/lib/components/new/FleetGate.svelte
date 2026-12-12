@@ -89,11 +89,7 @@
 		const kruiseRollouts = stickyList(lastKruise, d.kruiseRollouts?.items ?? [], present) as KruiseRollout[];
 		const kustomizations = stickyList(lastKust, d.kustomizations?.items ?? [], present) as Kustomization[];
 		lastKruise = kruiseRollouts; lastKust = kustomizations;
-		return {
-			rollouts: shownRollouts,
-			labelUniverse: universe,
-			/* the URL narrows `rollouts`: app-wide counts (the nav's Home badge) keep their last unfiltered answer */
-			labelFiltered: labels && urlLabelKeys(new URLSearchParams(labelSearch)).length > 0,
+		const base = {
 			environments: d.environments?.items ?? [],
 			rolloutDependencies: d.rolloutDependencies ?? null,
 			kustomizations,
@@ -110,6 +106,9 @@
 			now: clock,
 			liveClock: true
 		};
+		/* the URL narrows `rollouts`: app-wide counts (the nav's Home badge) read `unfiltered`, the same source over every rollout */
+		const filtered = labels && urlLabelKeys(new URLSearchParams(labelSearch)).length > 0;
+		return { ...base, rollouts: shownRollouts, labelUniverse: universe, labelFiltered: filtered, ...(filtered ? { unfiltered: { ...base, rollouts: allRollouts } } : {}) };
 	});
 	/* installed BEFORE the children render, so their first derivation already reads the live source.
 	 * It also READS the installed source, so it re-runs whenever someone clears or replaces it: on a client-side navigation the previous

@@ -86,3 +86,38 @@ describe('label keys (team:payments, app.kubernetes.io/part-of:shop)', () => {
 		expect(contextAt('team:pa', 7, ldefs, lknown)).toMatchObject({ mode: 'value', key: 'team', fragment: 'pa' });
 	});
 });
+
+describe('R1-QA-1: the wide key form is read only for known properties', () => {
+	const ldefs: SyntaxDef[] = [...defs, { key: 'team', label: 'team' }, { key: 'app.kubernetes.io/part-of', label: 'part-of' }];
+	const lknown: Known = { ...known, team: ['payments'], 'app.kubernetes.io/part-of': ['shop'] };
+	it.each(['ghcr.io/acme/shop:v1.2', 'shop-v2:prod', 'payments v1.2:3', 'helm.sh/chart:x'])('free text with a colon stays a text search: %s', (t) => {
+		const p = parseText(t, ldefs, lknown);
+		expect(p.query.q).toBe(t);
+		expect(p.query.clauses).toEqual([]);
+	});
+	it('letters-only unknown keys keep the old behaviour (marked, not applied, dropped from the text)', () => {
+		const p = parseText('owner:alice', ldefs, lknown);
+		expect(p.query.q).toBe('');
+		expect(p.tokens[0]!.problem).toMatch(/No filter “owner”/);
+	});
+	it('a known wide key still tokenises', () => {
+		expect(parseText('app.kubernetes.io/part-of:shop', ldefs, lknown).query.clauses).toEqual([{ key: 'app.kubernetes.io/part-of', op: 'is', values: ['shop'] }]);
+	});
+});
+
+describe('R1-UX-5: a label that is spelt like a built-in word stays reachable and distinct', () => {
+	const ldefs: SyntaxDef[] = [...defs, { key: 'environment', label: 'environment', param: 'label.environment' }, { key: 'team', label: 'team', param: 'label.team' }];
+	const lknown: Known = { ...known, environment: ['prod', 'blue'], team: ['payments'] };
+	it('the label key is its own token; the built-in stays env', () => {
+		const p = parseText('environment:blue env:prod', ldefs, lknown);
+		expect(p.query.clauses).toEqual([{ key: 'environment', op: 'is', values: ['blue'] }, { key: 'env', op: 'is', values: ['prod'] }]);
+	});
+	it('a label key is case-sensitive: Team: is not team:', () => {
+		const p = parseText('Team:payments', ldefs, lknown);
+		expect(p.query.clauses).toEqual([]);
+		expect(p.tokens[0]!.problem).toMatch(/No filter/);
+	});
+	it('the built-ins stay case-insensitive', () => {
+		expect(parseText('ENV:prod', ldefs, lknown).query.clauses).toEqual([{ key: 'env', op: 'is', values: ['prod'] }]);
+	});
+});

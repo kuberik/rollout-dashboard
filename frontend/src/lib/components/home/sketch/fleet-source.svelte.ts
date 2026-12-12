@@ -19,6 +19,8 @@ export type FleetSource = {
 	/** FleetGate `labels` only: every visible label key (+ values, counts) over ALL rollouts, before the URL `label.*` filter narrowed `rollouts`, so a menu never shrinks to the filtered set */
 	/** `rollouts` is narrowed by a URL label filter (label-grouping): app-wide counts must not read it */
 	labelFiltered?: boolean;
+	/** present with `labelFiltered`: the SAME source over ALL rollouts (before the URL filter), for app-wide counts (the nav's Home badge reads it, so it is never frozen or missing on a filtered deep link) */
+	unfiltered?: Omit<FleetSource, 'unfiltered'>;
 	labelUniverse?: readonly import('$lib/labels/labels').LabelKey[];
 	environments: Environment[];
 	rolloutDependencies: { items: RolloutDependency[] } | null;

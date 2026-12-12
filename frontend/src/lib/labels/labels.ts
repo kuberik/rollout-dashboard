@@ -10,7 +10,7 @@
  * URL: `?label.team=payments,search` (is any of), `?label.team!=payments` (is none of). A label key that equals a page's own facet key
  * (`env`, `ns`, ...) spells its QueryBar token `label.<key>` (`label.env:prod`); otherwise the token is the key (`team:payments`).
  */
-import type { Clause, FacetDef, FilterQuery } from '$lib/components/filter/filter-model';
+import { clauseOf, setValues, toggleValue, type Clause, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 
 export type Labels = Record<string, string>;
 export type LabelsOf<E> = (e: E) => Labels | null | undefined;
@@ -118,6 +118,17 @@ export function withLabelParams(params: URLSearchParams, query: FilterQuery, own
 export const withoutLabelClauses = (q: FilterQuery, owned: ReadonlySet<string>): FilterQuery => ({ ...q, clauses: q.clauses.filter((c) => owned.has(c.key)) });
 export const labelClausesOf = (q: FilterQuery, owned: ReadonlySet<string>): Clause[] => q.clauses.filter((c) => isLabelClause(c, owned) && c.values.length);
 
+/**
+ * A tick in the Label menu (R1-QA-6). A key filtered with `is` toggles the value in or out. A key under a `not` clause (`-team:search`) shows its
+ * values as EXCLUDED: pressing an excluded value takes it out of the list (an emptied clause goes away); pressing any other value means "show me that
+ * one", so the clause becomes `is <value>`: a tick never silently adds to a NOT list.
+ */
+export function toggleLabelValue(query: FilterQuery, tokenKey: string, value: string): FilterQuery {
+	const c = clauseOf(query, tokenKey);
+	if (c?.op !== 'not') return toggleValue(query, tokenKey, value);
+	return c.values.includes(value) ? setValues(query, tokenKey, c.values.filter((v) => v !== value)) : setValues(query, tokenKey, [value], 'is');
+}
+
 /** does a row pass a label clause (`labelKey` = the label key, not the token key) */
 export function matchesLabel<E>(e: E, labelKey: string, c: Pick<Clause, 'op' | 'values'>, valuesOf: ValuesOf<E>): boolean {
 	if (!c.values.length) return true;
@@ -173,6 +184,28 @@ export const shortKey = (key: string): string => key.slice(key.lastIndexOf('/') 
 export function countWord(n: number, noun: string, plural: string = noun + 's'): string {
 	return `${n.toLocaleString('en-US')} ${n === 1 ? noun : plural}`;
 }
+
+/* ---------------------------------------------------------------- group rollup */
+
+export type RollupState = 'failing' | 'held' | 'moving' | 'waiting';
+export type RollupPart = { /** the state, or 'total' for the closing count */ state: RollupState | 'total'; n: number; /** "2 failing", "25 rollouts" */ text: string };
+const ROLLUP_ORDER: readonly RollupState[] = ['failing', 'held', 'moving', 'waiting'];
+/**
+ * The ONE header rollup of a label group on every page (R2-DECISIONS section 1): the group's adverse states in words, non-zero only, then the
+ * spelled-out total: `groupRollup({ failing: 2, held: 1 }, 25, 'rollout')` -> "2 failing", "1 held", "25 rollouts". Pages join the parts with " · "
+ * and may draw their state mark before a part (never colour on the words).
+ */
+export function groupRollup(counts: Partial<Record<RollupState, number>>, total: number, noun: string, plural: string = noun + 's'): RollupPart[] {
+	const parts: RollupPart[] = [];
+	for (const state of ROLLUP_ORDER) {
+		const n = counts[state] ?? 0;
+		if (n > 0) parts.push({ state, n, text: `${n.toLocaleString('en-US')} ${state}` });
+	}
+	parts.push({ state: 'total', n: total, text: countWord(total, noun, plural) });
+	return parts;
+}
+/** the parts as one line: "2 failing · 1 held · 25 rollouts" */
+export const rollupText = (parts: readonly RollupPart[]): string => parts.map((p) => p.text).join(' · ');
 
 /* ---------------------------------------------------------------- remembered group-by */
 

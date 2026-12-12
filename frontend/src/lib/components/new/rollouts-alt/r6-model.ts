@@ -21,7 +21,7 @@ import { rolloutDefs, type Entry } from '../rollouts-filter';
 import { EMPTY_QUERY, valuesOfFacet, matches, parseQuery, queryParams, clauseOf, setValues, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import type { StateKey } from '../rollouts-filter';
-import { labelUniverse, labelFacetDefs, valuesFromLabels, parseLabelClauses, withLabelParams, withoutLabelClauses, groupByLabel, type Labels, type LabelKey, type ValuesOf } from '$lib/labels/labels';
+import { labelUniverse, labelFacetDefs, valuesFromLabels, parseLabelClauses, withLabelParams, withoutLabelClauses, groupByLabel, groupRollup, type RollupPart, type Labels, type LabelKey, type ValuesOf } from '$lib/labels/labels';
 import { rolloutPath, sourceClusterName } from '$lib/source-dashboard';
 
 export type ViewId = 'all' | 'needs' | 'failing' | 'mine' | 'held';
@@ -176,6 +176,19 @@ export function unknownOf(B: Pick<R6Base, 'all' | 'defs'>, f: FilterQuery): Unkn
 	}
 	return out;
 }
+/** the query without its unknown values; `blank` when a clause is left with none (every value it names is unknown) */
+export function withoutUnknown(f: FilterQuery, unknown: readonly Unknown[]): { query: FilterQuery; blank: boolean } {
+	if (!unknown.length) return { query: f, blank: false };
+	let blank = false;
+	const clauses = f.clauses.map((c) => {
+		const bad = new Set(unknown.filter((u) => u.key === c.key).map((u) => u.value));
+		if (!bad.size) return c;
+		const values = c.values.filter((v) => !bad.has(v));
+		if (!values.length) blank = true;
+		return { ...c, values };
+	});
+	return { query: { ...f, clauses }, blank };
+}
 /** R4-UX-01 (2026-12-07): the viewer's GitHub identity and changes are still on their way: Needs you, Mine and every change title are not known yet,
  *  so the page draws them as pending instead of a first paint that rewrites itself */
 export const fleetPending = (): boolean => liveSource()?.changesState === 'loading';
@@ -183,8 +196,14 @@ export const fleetPending = (): boolean => liveSource()?.changesState === 'loadi
 /** `order`: the whole fleet pre-sorted ONCE per sort, so a keystroke filters a sorted array (filter keeps order) instead of sorting 1,000 items
  *  (stress: 227 ms on the first key -> a filter); `group`: each item's state group, once */
 export type R6Base = { labels: ReadonlyMap<string, Labels>; universe: LabelKey[]; D: DirPage; all: DirItem[]; defs: FacetDef<DirItem>[]; counts: Record<ViewId, number>; asks: Set<string>; order: Record<SortId, DirItem[]>; group: Map<DirItem, GroupId> };
+/** a label group's rollup in words (R2-DECISIONS s1): its failing / held / moving / waiting rollouts, then "N rollouts". A held place that also waits for an approval counts as waiting only (isHeldAsk), as the Held group does. */
+export function rollupOfItems(rows: readonly DirItem[]): RollupPart[] {
+	let failing = 0, held = 0, moving = 0, waiting = 0;
+	for (const i of rows) { if (i.state === 'failing') failing++; else if (i.state === 'waiting') waiting++; else if (i.state === 'held') held++; else if (i.state === 'progress') moving++; }
+	return groupRollup({ failing, held, moving, waiting }, rows.length, 'rollout');
+}
 /** one group of a list grouped by a label key (`value` '' = the "No <key>" group); `id` is the divider's identity in the virtual list */
-export type LabelGroupInfo = { id: string; value: string; title: string; count: number };
+export type LabelGroupInfo = { id: string; value: string; title: string; count: number; /** the divider's words (labels.ts groupRollup): adverse states, then the spelled-out total */ rollup: RollupPart[] };
 export type R6Page = R6Base & { unknown: Unknown[]; views: R6View[]; rows: DirItem[]; more: number; matched: number; sort: SortId; grouped: boolean; groupCounts: Record<GroupId, number>; /** the label key the list is grouped by ('' = by state, as before) */ groupKey: string; labelGroups: LabelGroupInfo[]; /** a row's label group id (label grouping only) */ labelGroupOf: ReadonlyMap<DirItem, string> };
 
 /** the fleet half (state only, NOT the query): derived once per data change, so a keystroke never rebuilds or re-sorts 1,000 items */
@@ -213,7 +232,10 @@ export function r6Filter(B: R6Base, f0: FilterQuery, limit = CAP, sel: string | 
 	const sort = sortOf(f);
 	const base = B.order[sort] ?? B.order.state;
 	const unknown = unknownOf(B, f);
-	let kept = unknown.length ? [] : isEmpty(f) ? base : base.filter((i) => r6Matches(i, f, B.defs));
+	/* R1-UX-6: an unknown value never blanks the known ones. `team:payments,nomatch` keeps payments' rows and the page marks "nomatch" (removable); only a clause whose
+	   values are ALL unknown empties the list (R4-UX-03: never the whole fleet) */
+	const { query: fk, blank } = withoutUnknown(f, unknown);
+	let kept = blank ? [] : isEmpty(fk) ? base : base.filter((i) => r6Matches(i, fk, B.defs));
 	const q = wordsOf(f.q)[0] ?? '';
 	if (sort === 'name' && q) {
 		const rank = (n: string) => (n === q ? 0 : n.startsWith(q) ? 1 : 2);
@@ -228,7 +250,7 @@ export function r6Filter(B: R6Base, f0: FilterQuery, limit = CAP, sel: string | 
 	let labelGroups: LabelGroupInfo[] = [];
 	if (groupKey) {
 		const gs = groupByLabel(kept, groupKey, labelValuesOf(B.labels));
-		labelGroups = gs.map((g) => ({ id: `l:${g.value}`, value: g.value, title: g.title, count: g.rows.length }));
+		labelGroups = gs.map((g) => ({ id: `l:${g.value}`, value: g.value, title: g.title, count: g.rows.length, rollup: rollupOfItems(g.rows) }));
 		kept = gs.flatMap((g) => g.rows);
 		for (const g of gs) for (const i of g.rows) labelGroupOf.set(i, `l:${g.value}`);
 	}
