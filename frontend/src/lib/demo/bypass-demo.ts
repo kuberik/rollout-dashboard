@@ -12,13 +12,16 @@
  *   billing-edge   staging  business-hours only, and the viewer may not patch it: its row is disabled in the list.
  *   billing-edge   prod     business-hours AND `Release approval` hold the SAME build as payout-api prod (typed confirm by BUILD).
  *   invoice-worker staging  a skip is ALREADY pending (annotations set), so the pending state is there on first load.
+ *   search-api     prod     a COOLDOWN holds the 1-day-old release (the policy `upstream-week`, 7 days): the tile reads `Cooldown · opens <date>`,
+ *                           and "Skip cooldown" writes bypass-gates-only to the cooldown gate (COOLDOWN-API.md section 6.3). The only rollout
+ *                           here that business-hours does NOT hold.
  *   invoice-worker prod     a different build (typed confirm by RULE) and the one rollout whose POST answers 409, so partial failure shows.
  *
  * `POST /api/rollouts/:ns/:name/bypass-gates` follows the BRIEF's accumulate semantics on this in-memory state. Everything lives here and
  * is reset by `resetBypassDemo()`; no other fixture is touched. Rollouts and environments are appended to the fleet list in `respond.ts`.
  */
 import { hcAgo, hcNow, expandSha, sitedByApp } from './mock-data';
-import { approvalPolicyMeta } from './gate-kind';
+import { approvalPolicyMeta, cooldownPolicyMeta } from './gate-kind';
 import { broadcastRolloutChange } from './state';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -39,6 +42,8 @@ type Spec = {
 	pending?: boolean;
 	/** older history entries that used a skip: [daysAgo, message] */
 	history?: [number, string][];
+	/** held by a CooldownPolicy's gate instead of business-hours */
+	cooldown?: boolean;
 };
 
 const M60 = { tag: 'm-60', version: '5.7.0-60' };
@@ -48,8 +53,13 @@ const W29 = { tag: 'w-29', version: '2.1.0-29' };
 const W30 = { tag: 'w-30', version: '2.2.0-30' };
 const W31 = { tag: 'w-31', version: '2.3.0-31' };
 
+const S44 = { tag: 's-44', version: '2.3.0-44' };
+const S45 = { tag: 's-45', version: '2.4.0-45' };
+
 const ns = (s: Spec) => `${s.app}-${s.env}`;
 export const bhGateName = (app: string) => `business-hours-${app}`;
+export const cooldownGateName = (app: string) => `cooldown-upstream-week-${app}-7f3a2`;
+const COOLDOWN_RULE = { kind: 'CooldownPolicy', name: 'upstream-week' };
 
 const SPECS: Spec[] = [
 	{
@@ -79,6 +89,7 @@ const SPECS: Spec[] = [
 			}
 		]
 	},
+	{ app: 'search-api', env: 'prod', live: S44, next: S45, cooldown: true },
 	{ app: 'invoice-worker', env: 'staging', live: W30, next: W31, pending: true },
 	{ app: 'invoice-worker', env: 'prod', live: W30, next: W31, history: [[6, 'Automatic deployment, with gate bypass']] }
 ];
@@ -116,15 +127,30 @@ function recompute(r: Obj): void {
 }
 
 function build(s: Spec): Obj {
+	// COOLDOWN-API.md section 4: passing is always true, the gate holds through `allowedVersions` (nothing old enough yet), and it carries the
+	// controller's own message and nextChangeAt (the day the release turns 7 days old).
+	const opens = new Date(hcNow.getTime() + 6 * 24 * 3600_000);
+	const opensText = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(opens).replace(',', '');
 	const gates: Obj[] = [
-		{
-			name: bhGateName(s.app),
-			kind: 'schedule',
-			displayName: BH_LABEL,
-			passing: false,
-			message: 'Outside the window',
-			rule: BH_RULE
-		},
+		s.cooldown
+			? {
+					name: cooldownGateName(s.app),
+					kind: 'cooldown',
+					displayName: 'Cooldown',
+					passing: true,
+					allowedVersions: [],
+					message: `${s.next.version} is 1 day old; cooldown needs 7 days (opens ${opensText} UTC)`,
+					nextChangeAt: opens.toISOString(),
+					rule: COOLDOWN_RULE
+				}
+			: {
+					name: bhGateName(s.app),
+					kind: 'schedule',
+					displayName: BH_LABEL,
+					passing: false,
+					message: 'Outside the window',
+					rule: BH_RULE
+				},
 		...(s.extra ?? []).map((g) => ({ ...g }))
 	];
 	const history = [
@@ -145,8 +171,8 @@ function build(s: Spec): Obj {
 			source: `github.com/exampleco/${s.app}`,
 			wantedVersion: s.live.tag,
 			currentVersion: s.live.tag,
-			availableReleases: [release(s.app, s.live.tag === 'm-61' ? M60 : W29, 4 * 24 * 60), release(s.app, s.live, 5 * 60), release(s.app, s.next, 60)],
-			releaseCandidates: [{ tag: s.next.tag, created: hcAgo(60) }],
+			availableReleases: [release(s.app, s.live.tag === 'm-61' ? M60 : s.live.tag === 's-44' ? { tag: 's-43', version: '2.2.0-43' } : W29, 4 * 24 * 60), release(s.app, s.live, 5 * 60), release(s.app, s.next, 60)],
+			releaseCandidates: [{ tag: s.next.tag, created: hcAgo(s.cooldown ? 24 * 60 : 60) }],
 			gatedReleaseCandidates: [],
 			history,
 			gates
@@ -193,7 +219,9 @@ export function bypassGateObjects(namespace: string, name: string): Obj[] {
 	if (!r) return [];
 	return (r.status.gates as Obj[]).map((g) => {
 		const bh = g.rule?.kind === 'ClusterRolloutSchedule';
-		const meta = bh
+		const meta = g.kind === 'cooldown'
+			? cooldownPolicyMeta(namespace, name, COOLDOWN_RULE.name)
+			: bh
 			? {
 					labels: { 'gate.kuberik.com/schedule-name': BH_RULE.name, 'gate.kuberik.com/schedule-kind': BH_RULE.kind, 'gate.kuberik.com/rollout-name': name },
 					annotations: { 'gate.kuberik.com/pretty-name': g.displayName },
@@ -206,7 +234,7 @@ export function bypassGateObjects(namespace: string, name: string): Obj[] {
 			apiVersion: 'kuberik.com/v1alpha1',
 			kind: 'RolloutGate',
 			metadata: { name: g.name, namespace, ...meta },
-			spec: { rolloutRef: { name }, passing: g.passing, ...(g.allowedVersions ? { allowedVersions: g.allowedVersions } : {}) }
+			spec: { rolloutRef: { name }, passing: g.passing, ...(g.allowedVersions ? { allowedVersions: g.allowedVersions } : {}), ...(g.message ? { message: g.message } : {}), ...(g.nextChangeAt ? { nextChangeAt: g.nextChangeAt } : {}) }
 		};
 	});
 }
@@ -241,8 +269,8 @@ export function bypassSchedule(namespace?: string): Obj {
 			nextTransition: nextBusinessOpen(hcNow),
 			// bare gate names, as the controller publishes them and every other fixture does: `withSchedules` joins them to the REQUESTING
 			// namespace (a `<ns>/<gate>` here joined to nothing, so Business hours read as `a check starts passing`)
-			managedGates: SPECS.filter((s) => !namespace || ns(s) === namespace).map((s) => bhGateName(s.app)),
-			matchingRollouts: SPECS.length
+			managedGates: SPECS.filter((s) => !s.cooldown && (!namespace || ns(s) === namespace)).map((s) => bhGateName(s.app)),
+			matchingRollouts: SPECS.filter((s) => !s.cooldown).length
 		}
 	};
 }

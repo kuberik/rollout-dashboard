@@ -79,6 +79,7 @@
  * clause, and none of them ever says "deployments are blocked".
  */
 
+import { COOLDOWN_WORD, cooldownChipText } from './cooldown';
 import type { Rollout, Environment, RolloutDependency, RolloutGate } from '$lib/../types';
 import { heldBuilds } from './held';
 import { promotionBlock, promotionCandidates, blockingGateNames, type PromotionBlock } from './promotion';
@@ -308,7 +309,7 @@ export type ClassifiedGate = {
 	/** The Kubernetes object name. A HANDLE — never a headline, never a label. */
 	id: string;
 	/** Which writer put it there, derived by join. `unknown` = no join matched. */
-	kind: 'schedule' | 'check' | 'promotion' | 'dependency' | 'approval' | 'unknown';
+	kind: 'schedule' | 'check' | 'promotion' | 'dependency' | 'approval' | 'cooldown' | 'unknown';
 	clears: GateClears;
 	/**
 	 * The gate in words an operator can act on. `Business Hours Only`,
@@ -1146,6 +1147,24 @@ function classifyGateInner(
 			contract: dep.contract,
 			have: dep.providedVersion,
 			need: dep.requiredVersion
+		};
+	}
+
+	// COOLDOWN (COOLDOWN-API.md section 4): a policy-owned gate that holds through `allowedVersions` like an approval, but no person clears it,
+	// time does. Decided by the backend's `kind` BEFORE the allow-list test, or it reads as "someone approves it". `clearsAt` is the
+	// controller's own `nextChangeAt` (the earliest held release opening); the dashboard never reimplements the age clock.
+	if (gate?.kind === 'cooldown') {
+		const at = gate.nextChangeAt ?? null;
+		return {
+			id,
+			kind: 'cooldown',
+			clears: 'clock',
+			label: COOLDOWN_WORD,
+			clause: 'the cooldown ends',
+			short: at ? 'In cooldown, ' + cooldownChipText(at).replace(COOLDOWN_WORD + ' · ', '') : 'In cooldown',
+			clearsAt: at,
+			timezone: null,
+			...NOTHING_TO_DRAW
 		};
 	}
 
