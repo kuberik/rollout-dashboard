@@ -70,10 +70,11 @@ function split(s: string, base: number, sep: (c: string) => boolean): { start: n
 export function tokenize(text: string, defs: SyntaxDef[], known: Known, caret: number | null = null): Token[] {
 	return split(text, 0, (c) => /\s/.test(c)).map((p) => {
 		const pending = caret !== null && p.start <= caret && caret <= p.end;
-		const m = /^(-?)([A-Za-z]+):/.exec(p.raw);
+		const m = /^(-?)([A-Za-z][A-Za-z0-9._/-]*):/.exec(p.raw);
 		if (!m) return { kind: 'word', start: p.start, end: p.end, raw: p.raw, text: unquote(p.raw), neg: false, key: '', keyKnown: false, valueStart: p.start, values: [], pending } as Token;
-		const key = m[2]!.toLowerCase();
-		const def = defs.find((d) => d.key === key);
+		/* a label key is case-sensitive (`Team` is not `team`), the page's own keys are typed in any case */
+		const def = defs.find((d) => d.key === m[2]) ?? defs.find((d) => d.key.toLowerCase() === m[2]!.toLowerCase());
+		const key = def ? def.key : m[2]!.toLowerCase();
 		const valueStart = p.start + m[0].length;
 		const rest = p.raw.slice(m[0].length);
 		const values: ValueTok[] = [];

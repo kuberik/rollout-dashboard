@@ -266,7 +266,7 @@
 	};
 
 	/* ── typed syntax: `key:` jumps into the values; a complete `key:value` (pasted, or typed past) becomes a token on space/Enter/blur ── */
-	const keyOf = (w: string) => { const x = w.toLowerCase(); return defs.find((d) => d.key === x || d.label.toLowerCase() === x)?.key; };
+	const keyOf = (w: string) => { const x = w.toLowerCase(); return defs.find((d) => d.key.toLowerCase() === x || d.label.toLowerCase() === x)?.key; };
 	function commitDraft() {
 		const p = parseText(draft, defs, known);
 		let q: FilterQuery = query;
@@ -297,7 +297,7 @@
 		const ie = e as unknown as InputEvent;
 		const at = e.currentTarget.selectionStart ?? draft.length;
 		/* `env:` / `-ns:` typed: the key leaves the text and its values open, ready for the value */
-		const m = ie.inputType === 'insertText' && ie.data === ':' ? /(^|\s)(-?)([A-Za-z]+):$/.exec(draft.slice(0, at)) : null;
+		const m = ie.inputType === 'insertText' && ie.data === ':' ? /(^|\s)(-?)([A-Za-z][A-Za-z0-9._/-]*):$/.exec(draft.slice(0, at)) : null;
 		const key = m ? keyOf(m[3]!) : undefined;
 		if (m && key) {
 			draft = draft.slice(0, at - m[0].length + m[1]!.length) + draft.slice(at);

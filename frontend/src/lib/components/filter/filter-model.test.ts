@@ -73,3 +73,12 @@ describe('filter-model', () => {
 		expect(pillParts({ key: 'ns', op: 'is', values: ['a', 'b', 'c'] }).value).toBe('3 values');
 	});
 });
+
+describe('FacetDef.param (label facets spell their URL name apart from their token key)', () => {
+	const defs = [{ key: 'team', param: 'label.team' }, { key: 'env' }];
+	it('parseQuery reads the param, queryParams writes it', () => {
+		const q = parseQuery(new URLSearchParams('label.team=payments,search&env!=dev'), defs);
+		expect(q.clauses).toEqual([{ key: 'team', op: 'is', values: ['payments', 'search'] }, { key: 'env', op: 'not', values: ['dev'] }]);
+		expect(queryParams(new URLSearchParams('label.team=old'), q, defs).toString().replace(/%2C/g, ',')).toBe('label.team=payments%2Csearch&env%21=dev'.replace(/%2C/g, ',').replace(/%21/g, '%21'));
+	});
+});

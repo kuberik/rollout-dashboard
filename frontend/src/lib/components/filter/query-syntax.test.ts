@@ -65,3 +65,24 @@ describe('contextAt + edits', () => {
 		expect(t.map((x) => [x.start, x.end, x.kind])).toEqual([[0, 7, 'qual'], [8, 9, 'word']]);
 	});
 });
+
+describe('label keys (team:payments, app.kubernetes.io/part-of:shop)', () => {
+	const ldefs: SyntaxDef[] = [...defs, { key: 'team', label: 'team' }, { key: 'app.kubernetes.io/part-of', label: 'app.kubernetes.io/part-of' }, { key: 'label.env', label: 'env' }];
+	const lknown: Known = { ...known, team: ['payments', 'search'], 'app.kubernetes.io/part-of': ['shop'], 'label.env': ['blue'] };
+	it('team:payments is a clause', () => {
+		expect(parseText('team:payments', ldefs, lknown).query.clauses).toEqual([{ key: 'team', op: 'is', values: ['payments'] }]);
+		expect(parseText('-team:search,payments', ldefs, lknown).query.clauses).toEqual([{ key: 'team', op: 'not', values: ['search', 'payments'] }]);
+	});
+	it('a key with dots and a slash', () => {
+		const p = parseText('app.kubernetes.io/part-of:shop env:prod', ldefs, lknown);
+		expect(p.query.clauses).toEqual([{ key: 'app.kubernetes.io/part-of', op: 'is', values: ['shop'] }, { key: 'env', op: 'is', values: ['prod'] }]);
+		expect(spell(p.query, ldefs)).toBe('app.kubernetes.io/part-of:shop env:prod');
+	});
+	it('the page-own key collision spells label.<key>', () => {
+		expect(parseText('label.env:blue env:prod', ldefs, lknown).query.clauses).toEqual([{ key: 'label.env', op: 'is', values: ['blue'] }, { key: 'env', op: 'is', values: ['prod'] }]);
+	});
+	it('an unknown label value is marked, completion sees the key', () => {
+		expect(parseText('team:nope', ldefs, lknown).tokens[0]!.problem).toMatch(/No team named/);
+		expect(contextAt('team:pa', 7, ldefs, lknown)).toMatchObject({ mode: 'value', key: 'team', fragment: 'pa' });
+	});
+});

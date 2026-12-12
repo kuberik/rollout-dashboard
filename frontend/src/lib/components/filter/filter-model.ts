@@ -21,6 +21,8 @@ export const EMPTY_QUERY: FilterQuery = { q: '', clauses: [] };
 /** one filterable property of a page's rows */
 export type FacetDef<E> = {
 	key: string;
+	/** the URL parameter that spells the property (default: `key`); label facets use `label.<key>` — additive */
+	param?: string;
 	/** the property's word in menus and pills, e.g. "Environment" */
 	label: string;
 	/** the row's value for this property ('' = none; such rows never match an `is` clause and always match a `not` clause) */
@@ -42,12 +44,12 @@ export type FacetDef<E> = {
 const listOf = (v: string | null): string[] => [...new Set((v ?? '').split(',').map((x) => x.trim()).filter(Boolean))];
 
 /** the query a URL spells, for the given properties (unknown keys are ignored; a `values` vocabulary drops unknown words) */
-export function parseQuery(params: URLSearchParams, defs: Pick<FacetDef<unknown>, 'key' | 'values'>[]): FilterQuery {
+export function parseQuery(params: URLSearchParams, defs: Pick<FacetDef<unknown>, 'key' | 'values' | 'param'>[]): FilterQuery {
 	const clauses: Clause[] = [];
 	for (const d of defs) {
 		const ok = (x: string) => !d.values || d.values.includes(x);
-		const isV = listOf(params.get(d.key)).filter(ok);
-		const notV = listOf(params.get(`${d.key}!`)).filter(ok);
+		const isV = listOf(params.get(d.param ?? d.key)).filter(ok);
+		const notV = listOf(params.get(`${d.param ?? d.key}!`)).filter(ok);
 		if (isV.length) clauses.push({ key: d.key, op: 'is', values: isV });
 		else if (notV.length) clauses.push({ key: d.key, op: 'not', values: notV });
 	}
@@ -55,12 +57,13 @@ export function parseQuery(params: URLSearchParams, defs: Pick<FacetDef<unknown>
 }
 
 /** `params` with the query's keys replaced; every other param (e.g. ?scenario=) is kept; an empty clause is absent, never `env=` */
-export function queryParams(params: URLSearchParams, query: FilterQuery, defs: Pick<FacetDef<unknown>, 'key'>[]): URLSearchParams {
+export function queryParams(params: URLSearchParams, query: FilterQuery, defs: Pick<FacetDef<unknown>, 'key' | 'param'>[]): URLSearchParams {
 	const out = new URLSearchParams(params);
 	out.delete('q');
-	for (const d of defs) { out.delete(d.key); out.delete(`${d.key}!`); }
+	for (const d of defs) { out.delete(d.param ?? d.key); out.delete(`${d.param ?? d.key}!`); }
 	if (query.q.trim()) out.set('q', query.q.trim());
-	for (const c of query.clauses) if (c.values.length) out.set(c.op === 'is' ? c.key : `${c.key}!`, c.values.join(','));
+	const paramOf = (key: string) => defs.find((d) => d.key === key)?.param ?? key;
+	for (const c of query.clauses) if (c.values.length) out.set(c.op === 'is' ? paramOf(c.key) : `${paramOf(c.key)}!`, c.values.join(','));
 	return out;
 }
 /** the URL search string (`?a=b` or '') — commas stay readable */
