@@ -9,4 +9,4 @@
 </script>
 
 <svelte:head><title>{pageTitle('Environments')}</title></svelte:head>
-<FleetGate><Environments {state} /></FleetGate>
+<FleetGate labels><Environments {state} /></FleetGate>
