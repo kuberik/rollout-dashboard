@@ -4,8 +4,8 @@
  * next param set, and turns "rollouts + their apps" into the per-app label values a group-by needs. Nothing here duplicates labels.ts: it only
  * composes `parseLabelClauses` / `toggleValue` / `withLabelParams` / `groupByLabel`.
  */
-import { toggleValue, removeClause, type Clause } from '$lib/components/filter/filter-model';
-import { parseLabelClauses, withLabelParams, tokenKeyOf, groupByLabel, valuesFromLabels, type Labels, type LabelGroupOf } from '$lib/labels/labels';
+import { removeClause, type Clause } from '$lib/components/filter/filter-model';
+import { toggleLabelValue, parseLabelClauses, withLabelParams, tokenKeyOf, groupByLabel, valuesFromLabels, type Labels, type LabelGroupOf } from '$lib/labels/labels';
 
 const NONE: ReadonlySet<string> = new Set();
 /** these pages own no facet keys, so a clause key IS the label key */
@@ -14,7 +14,7 @@ export const clausesOfParams = (params: URLSearchParams): Clause[] => parseLabel
 /** `params` with `key=value` ticked or unticked (any-of within a key); other params are kept */
 export function toggleLabelParam(params: URLSearchParams, key: string, value: string): URLSearchParams {
 	const q = { q: '', clauses: clausesOfParams(params) };
-	return withLabelParams(params, toggleValue(q, tokenKeyOf(key, NONE), value), NONE);
+	return withLabelParams(params, toggleLabelValue(q, tokenKeyOf(key, NONE), value), NONE);
 }
 /** `params` without the label clause `key` (a chip's x) */
 export function clearLabelParam(params: URLSearchParams, key: string): URLSearchParams {

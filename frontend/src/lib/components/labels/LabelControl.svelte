@@ -13,7 +13,7 @@
 	 * Why no existing component fits: QueryBar is free text with fixed facets; QuickFilters are fixed presets; nothing offers keys that only the
 	 * data knows. It reuses ToolbarMenu (the sort menu's look), FilterChip (the removable chip), spelled-out words. No colour for state.
 	 */
-	import { LayersOutline, TagOutline, CheckOutline } from 'flowbite-svelte-icons';
+	import { LayersOutline, TagOutline, CheckOutline, MinusOutline } from 'flowbite-svelte-icons';
 	import FilterChip from '$lib/components/FilterChip.svelte';
 	import ToolbarMenu from './ToolbarMenu.svelte';
 	import { shortKey, tokenKeyOf, countWord, type LabelKey } from '$lib/labels/labels';
@@ -42,11 +42,16 @@
 	};
 	let { universe, taken = new Set<string>(), groupBy = '', ongroup, clauses = [], ontoggle, chips = false, onclear, noun = 'rollout', phoneWord = true }: Props = $props();
 
-	const picked = (key: string): string[] => clauses.find((c) => c.key === tokenKeyOf(key, taken))?.values ?? [];
+	const clauseOfKey = (key: string) => clauses.find((c) => c.key === tokenKeyOf(key, taken));
+	/** the values the filter KEEPS (an `is` clause): ticked */
+	const picked = (key: string): string[] => { const c = clauseOfKey(key); return c && c.op === 'is' ? c.values : []; };
+	/** the values a `not` clause leaves out: drawn as excluded (minus), never as ticked (R1-QA-6) */
+	const excluded = (key: string): string[] => { const c = clauseOfKey(key); return c && c.op === 'not' ? c.values : []; };
 	const nSel = $derived(clauses.reduce((n, c) => n + c.values.length, 0));
 	const groupWord = $derived(groupBy ? `Group: ${shortKey(groupBy)}` : 'Group');
-	/* with chips the chips already say what is picked: the button stays one word */
-	const labelWord = $derived(nSel && !chips ? `Label: ${nSel}` : 'Label');
+	/* the Label button is ONE word, always: what is picked is already on screen (a bar token, or the chips beside it), so it never repeats it (R1-DES-4);
+	   a set filter only darkens its ink */
+	const labelWord = 'Label';
 	/** a clause key back to the label key the universe knows */
 	const keyOfClause = (tk: string) => universe.find((k) => tokenKeyOf(k.key, taken) === tk)?.key ?? tk;
 </script>
@@ -54,7 +59,7 @@
 {#if universe.length}
 	<div class="lc" data-label-control>
 		{#if ongroup}
-			<ToolbarMenu icon={LayersOutline} text={groupWord} ariaLabel={groupBy ? `Group by ${groupBy}` : 'Group by label'} title="Group by a label" menuLabel="Group by" active={!!groupBy} {phoneWord} data-label-group>
+			<ToolbarMenu icon={LayersOutline} text={groupWord} ariaLabel={groupBy ? `Group by ${groupBy}` : 'Group by label'} title="Group by a label" menuLabel="Group by" active={!!groupBy} fixedWidth {phoneWord} data-label-group>
 				{#snippet children(close)}
 					<button type="button" role="menuitemradio" aria-checked={!groupBy} class="si" data-group-key="" onclick={() => { ongroup(''); close(); }}><span class="sc">{#if !groupBy}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>None</button>
 					{#each universe as k (k.key)}
@@ -64,14 +69,15 @@
 			</ToolbarMenu>
 		{/if}
 		{#if ontoggle}
-			<ToolbarMenu icon={TagOutline} text={labelWord} ariaLabel={nSel ? `Label filter, ${nSel} selected` : 'Filter by label'} title="Filter by a label" menuLabel="Filter by label" active={nSel > 0} {phoneWord} align="left" data-label-filter>
+			<ToolbarMenu icon={TagOutline} text={labelWord} ariaLabel={nSel ? `Label filter, ${nSel} selected` : 'Filter by label'} title="Filter by a label" menuLabel="Filter by label" subtle={nSel > 0} {phoneWord} align="left" data-label-filter>
 				{#snippet children()}
 					{#each universe as k (k.key)}
 						<div role="group" aria-label={k.key} class="kg">
 							<div class="kh" aria-hidden="true">{k.key}</div>
 							{#each k.values as v (v.value)}
 								{@const on = picked(k.key).includes(v.value)}
-								<button type="button" role="menuitemcheckbox" aria-checked={on} class="si" data-label-value="{k.key}={v.value}" aria-label="{k.key} {v.value}, {countWord(v.rows, noun)}" onclick={() => ontoggle(k.key, v.value)}><span class="sc">{#if on}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span><span class="kn">{v.value}</span><span class="kc">{v.rows.toLocaleString('en-US')}</span></button>
+								{@const off = excluded(k.key).includes(v.value)}
+								<button type="button" role="menuitemcheckbox" aria-checked={on} class="si" data-label-value="{k.key}={v.value}" data-excluded={off || undefined} aria-label="{k.key} {v.value}, {off ? 'excluded, ' : ''}{countWord(v.rows, noun)}" onclick={() => ontoggle(k.key, v.value)}><span class="sc">{#if on}<CheckOutline class="vi" size="sm" aria-hidden="true" />{:else if off}<MinusOutline class="vi" size="sm" aria-hidden="true" />{/if}</span><span class="kn">{v.value}</span><span class="kc">{v.rows.toLocaleString('en-US')}</span></button>
 							{/each}
 						</div>
 					{/each}
@@ -92,7 +98,7 @@
 	.lc { display: flex; align-items: center; gap: 4px; min-width: 0; }
 	.lch { display: flex; flex-wrap: wrap; gap: 4px; }
 	.kn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.kc { margin-left: auto; padding-left: 16px; color: var(--k-fg-subtle); font-size: 12px; font-variant-numeric: tabular-nums; }
+	.kc { margin-left: auto; padding-left: 16px; min-width: 3.5ch; box-sizing: content-box; text-align: right; color: var(--k-fg-subtle); font-size: 12px; font-variant-numeric: tabular-nums; }
 	.kg + .kg { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--k-line-subtle); }
 	.kh { padding: 4px 12px 2px 4px; font-size: 11px; line-height: 16px; font-weight: 500; color: var(--k-fg-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

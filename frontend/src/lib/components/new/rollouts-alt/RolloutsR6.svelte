@@ -19,7 +19,7 @@
 	import { ListOutline, SortOutline, CheckOutline } from 'flowbite-svelte-icons';
 	import ToolbarMenu from '$lib/components/labels/ToolbarMenu.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
-	import { loadGroupBy, saveGroupBy, labelClausesOf, countWord, tokenKeyOf } from '$lib/labels/labels';
+	import { loadGroupBy, saveGroupBy, labelClausesOf, countWord, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import Card from '$lib/components/Card.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -111,7 +111,7 @@
 	const M = $derived(r6Filter(B, fList, Infinity, null, groupBy));
 	const labelClauses = $derived(labelClausesOf(f, OWN_KEYS));
 	/* the Label menu writes bar tokens (`team:payments`), the bar stays the one filter source */
-	const toggleLabel = (key: string, value: string) => write(toggleValue(f, tokenKeyOf(key, OWN_KEYS), value));
+	const toggleLabel = (key: string, value: string) => write(toggleLabelValue(f, tokenKeyOf(key, OWN_KEYS), value));
 	const filtered = $derived(M.matched !== M.D.total);
 
 	/* the saved views as the shared QuickFilters chips (lib/components/filter, lifted from this page unchanged): Needs you = approval icon,

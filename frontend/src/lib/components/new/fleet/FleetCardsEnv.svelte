@@ -21,7 +21,7 @@
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
-	import { parseLabelClauses, withLabelParams, tokenKeyOf } from '$lib/labels/labels';
+	import { parseLabelClauses, withLabelParams, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 	import { applyQuery, toggleValue, clauseOf, parseQuery, queryParams, queryString, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 	import { page } from '$app/state';
@@ -70,7 +70,7 @@
 	const labelUniverse = $derived(liveSource()?.labelUniverse ?? []);
 	const labelQ = $derived<FilterQuery>({ q: '', clauses: parseLabelClauses(page.url.searchParams, CLUSTER_KEYS) });
 	const goLabels = (next: FilterQuery) => { const p = withLabelParams(page.url.searchParams, next, CLUSTER_KEYS); void goto(`${page.url.pathname}${queryString(p)}${page.url.hash}`, { replaceState: true, noScroll: true, keepFocus: true }); };
-	const toggleLabel = (key: string, value: string) => goLabels(toggleValue(labelQ, tokenKeyOf(key, CLUSTER_KEYS), value));
+	const toggleLabel = (key: string, value: string) => goLabels(toggleLabelValue(labelQ, tokenKeyOf(key, CLUSTER_KEYS), value));
 	const clearLabel = (tokenKey: string) => goLabels({ ...labelQ, clauses: labelQ.clauses.filter((c) => c.key !== tokenKey) });
 	/* quick filters: presets of the bar (state problem / disconnected / behind, the three regions), drawn by the shared QuickFilters */
 	const QUICK: { key: string; value: string; label: string; dot?: 'failed' | 'held' }[] = [

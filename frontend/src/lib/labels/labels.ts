@@ -10,7 +10,7 @@
  * URL: `?label.team=payments,search` (is any of), `?label.team!=payments` (is none of). A label key that equals a page's own facet key
  * (`env`, `ns`, ...) spells its QueryBar token `label.<key>` (`label.env:prod`); otherwise the token is the key (`team:payments`).
  */
-import type { Clause, FacetDef, FilterQuery } from '$lib/components/filter/filter-model';
+import { clauseOf, setValues, toggleValue, type Clause, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 
 export type Labels = Record<string, string>;
 export type LabelsOf<E> = (e: E) => Labels | null | undefined;
@@ -117,6 +117,17 @@ export function withLabelParams(params: URLSearchParams, query: FilterQuery, own
 /** the query without its label clauses / only with them */
 export const withoutLabelClauses = (q: FilterQuery, owned: ReadonlySet<string>): FilterQuery => ({ ...q, clauses: q.clauses.filter((c) => owned.has(c.key)) });
 export const labelClausesOf = (q: FilterQuery, owned: ReadonlySet<string>): Clause[] => q.clauses.filter((c) => isLabelClause(c, owned) && c.values.length);
+
+/**
+ * A tick in the Label menu (R1-QA-6). A key filtered with `is` toggles the value in or out. A key under a `not` clause (`-team:search`) shows its
+ * values as EXCLUDED: pressing an excluded value takes it out of the list (an emptied clause goes away); pressing any other value means "show me that
+ * one", so the clause becomes `is <value>`: a tick never silently adds to a NOT list.
+ */
+export function toggleLabelValue(query: FilterQuery, tokenKey: string, value: string): FilterQuery {
+	const c = clauseOf(query, tokenKey);
+	if (c?.op !== 'not') return toggleValue(query, tokenKey, value);
+	return c.values.includes(value) ? setValues(query, tokenKey, c.values.filter((v) => v !== value)) : setValues(query, tokenKey, [value], 'is');
+}
 
 /** does a row pass a label clause (`labelKey` = the label key, not the token key) */
 export function matchesLabel<E>(e: E, labelKey: string, c: Pick<Clause, 'op' | 'values'>, valuesOf: ValuesOf<E>): boolean {

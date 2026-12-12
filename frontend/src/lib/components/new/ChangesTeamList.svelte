@@ -45,7 +45,7 @@
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
-	import { loadGroupBy, saveGroupBy, labelClausesOf, withoutLabelClauses, countWord, tokenKeyOf } from '$lib/labels/labels';
+	import { loadGroupBy, saveGroupBy, labelClausesOf, withoutLabelClauses, countWord, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { toggleValue } from '$lib/components/filter/filter-model';
 	import { appLabelIndex, changeLabelDefs, changeLabelKeys, changeValuesOf, groupScope, CHANGE_KEYS } from './changes-labels';
 
@@ -113,7 +113,7 @@
 	let groupBy = $state(loadGroupBy('changes'));
 	const setGroup = (key: string) => { groupBy = key; saveGroupBy('changes', key); };
 	const labelClauses = $derived(labelClausesOf(f, CHANGE_KEYS));
-	const toggleLabel = (key: string, value: string) => setFilter(toggleValue(f, tokenKeyOf(key, CHANGE_KEYS), value));
+	const toggleLabel = (key: string, value: string) => setFilter(toggleLabelValue(f, tokenKeyOf(key, CHANGE_KEYS), value));
 	/* the unfiltered key universe counts ROLLOUTS (FleetGate); the changes' own values are what the bar lists */
 	const valuesOf = $derived(changeValuesOf(appLabels));
 	/* a key the fleet no longer carries groups nothing */

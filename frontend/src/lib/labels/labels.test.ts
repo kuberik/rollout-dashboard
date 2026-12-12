@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
 	isToolLabel, visibleLabels, labelUniverse, labelKeys, valuesFromLabels, groupByLabel, countWord, noWord, loadGroupBy, saveGroupBy,
-	groupRollup, rollupText, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf
+	groupRollup, rollupText, toggleLabelValue, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf
 } from './labels';
 import { parseQuery, queryParams } from '$lib/components/filter/filter-model';
 
@@ -139,5 +139,23 @@ describe('groupRollup', () => {
 		expect(rollupText(groupRollup({}, 1, 'app'))).toBe('1 app');
 		expect(rollupText(groupRollup({ failing: 0, held: 0, moving: 0, waiting: 0 }, 3, 'change'))).toBe('3 changes');
 		expect(rollupText(groupRollup({ moving: 1200, waiting: 2 }, 1300, 'rollout'))).toBe('1,200 moving · 2 waiting · 1,300 rollouts');
+	});
+});
+
+describe('toggleLabelValue (R1-QA-6)', () => {
+	const q = (op: 'is' | 'not', values: string[]) => ({ q: '', clauses: [{ key: 'team', op, values }] });
+	it('an is clause toggles a value in and out', () => {
+		expect(toggleLabelValue(q('is', ['payments']), 'team', 'search').clauses[0]!.values).toEqual(['payments', 'search']);
+		expect(toggleLabelValue(q('is', ['payments']), 'team', 'payments').clauses).toEqual([]);
+	});
+	it('a not clause: an excluded value comes back out of the list', () => {
+		expect(toggleLabelValue(q('not', ['search', 'platform']), 'team', 'search').clauses).toEqual([{ key: 'team', op: 'not', values: ['platform'] }]);
+		expect(toggleLabelValue(q('not', ['search']), 'team', 'search').clauses).toEqual([]);
+	});
+	it('a not clause: another value is not added to the NOT list, it becomes the one value shown', () => {
+		expect(toggleLabelValue(q('not', ['search']), 'team', 'payments').clauses).toEqual([{ key: 'team', op: 'is', values: ['payments'] }]);
+	});
+	it('no clause yet: it adds an is clause', () => {
+		expect(toggleLabelValue({ q: '', clauses: [] }, 'team', 'payments').clauses).toEqual([{ key: 'team', op: 'is', values: ['payments'] }]);
 	});
 });

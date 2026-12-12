@@ -11,7 +11,7 @@
 		import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import FilterChip from '$lib/components/FilterChip.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
-	import { labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, tokenKeyOf } from '$lib/labels/labels';
+	import { labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
 	import { applyQuery, toggleValue, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
@@ -380,7 +380,7 @@
 	];
 
 	const labelClauses = $derived(labelClausesOf(query, ACTIVITY_KEYS));
-	const toggleLabel = (key: string, value: string) => setQuery(toggleValue(query, tokenKeyOf(key, ACTIVITY_KEYS), value));
+	const toggleLabel = (key: string, value: string) => setQuery(toggleLabelValue(query, tokenKeyOf(key, ACTIVITY_KEYS), value));
 
 	/** every filter, no time window */
 	const scoped = $derived(applyQuery(allEntries, query, facetDefs, activityText));
