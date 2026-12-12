@@ -22,6 +22,12 @@ const KEY = Symbol('shell-chrome');
  */
 export class ShellChrome {
 	tabStrip = $state<Snippet | null>(null);
+	/**
+	 * PAGE ACTIONS (label-grouping r2, additive): a page with no toolbar of its own (Apps) publishes its small controls (icon buttons / ghost
+	 * menus) here; Navbar draws them on the right of the crumb row, before the phone's own icons. A page that publishes nothing leaves it
+	 * `null` and the bar is exactly as before. Role: the navbar's empty right side from `sm` up; reference: the Rollouts toolbar row's ghost menus.
+	 */
+	pageActions = $state<Snippet | null>(null);
 }
 
 /** Called once, by the root layout, to create and provide the instance. */

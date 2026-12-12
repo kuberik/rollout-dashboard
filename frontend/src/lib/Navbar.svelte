@@ -26,6 +26,8 @@
 	import { placeKeyOf } from '$lib/view-models/sites-waves';
 	import type { GateContext } from '$lib/view-models/blocking-story';
 	import { cardContext } from '$lib/view-models/card-context';
+	import { getShellChrome } from '$lib/shell-chrome.svelte';
+	const shellChrome = getShellChrome();
 
 	let currentTheme = $state<'light' | 'dark'>('light');
 	const timeZoneTitle = $derived(
@@ -335,6 +337,8 @@
 			</div>
 			{/if}
 		</div>
+		<!-- page actions (shell-chrome.svelte.ts `pageActions`): the page's own small controls, right of the crumbs at every width -->
+		{#if shellChrome.pageActions}<div class="flex shrink-0 items-center gap-1 max-sm:ml-auto" data-page-actions>{@render shellChrome.pageActions()}</div>{/if}
 		<!-- From `sm` up these live in the sidebar's footer; the phone keeps them here. -->
 		<div class="flex shrink-0 items-center gap-1 max-sm:ml-auto sm:hidden">
 

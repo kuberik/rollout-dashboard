@@ -5,7 +5,7 @@
  * composes `parseLabelClauses` / `toggleValue` / `withLabelParams` / `groupByLabel`.
  */
 import { toggleValue, removeClause, type Clause } from '$lib/components/filter/filter-model';
-import { parseLabelClauses, withLabelParams, tokenKeyOf, groupByLabel, valuesFromLabels, type Labels, type LabelGroupOf } from '$lib/labels/labels';
+import { parseLabelClauses, withLabelParams, tokenKeyOf, groupByLabel, valuesFromLabels, labelKeys, filterByLabels, isToolLabel, paramOf, type Labels, type LabelGroupOf, type LabelKey } from '$lib/labels/labels';
 
 const NONE: ReadonlySet<string> = new Set();
 /** these pages own no facet keys, so a clause key IS the label key */
@@ -50,4 +50,44 @@ export function lookCountsByGroup(looks: ReadonlyMap<string, keyof Omit<LookCoun
 		for (const app of new Set(g.apps)) { const l = looks.get(app); if (!l) continue; c[l]++; c.total++; }
 		return c;
 	});
+}
+
+/** app -> label key -> values, the union over the app's rollouts (tool-written keys left out) */
+function appLabelMap(rollouts: readonly RolloutLike[]): Map<string, Map<string, Set<string>>> {
+	const by = new Map<string, Map<string, Set<string>>>();
+	for (const r of rollouts) {
+		const app = r.metadata?.name;
+		if (!app) continue;
+		const m = by.get(app) ?? new Map<string, Set<string>>();
+		for (const [k, v] of Object.entries(r.metadata?.labels ?? {})) {
+			if (isToolLabel(k) || v === '' || v == null) continue;
+			const set = m.get(k) ?? new Set<string>();
+			set.add(String(v));
+			m.set(k, set);
+		}
+		by.set(app, m);
+	}
+	return by;
+}
+/** the Label menu's universe in APPS (label-grouping r2 UX-2): every visible key with its values, each counted once per app, over ALL the rollouts given */
+export function appLabelUniverse(rollouts: readonly RolloutLike[]): LabelKey[] {
+	const by = appLabelMap(rollouts);
+	return labelKeys([...by.keys()], (app, key) => [...(by.get(app)?.get(key) ?? [])], (app) => [...(by.get(app)?.keys() ?? [])]);
+}
+/** the apps whose label values satisfy the clauses (an app whose rollouts disagree matches on any of its values); no clauses = every app */
+export function appsMatching(rollouts: readonly RolloutLike[], clauses: readonly Clause[]): Set<string> {
+	const by = appLabelMap(rollouts);
+	const apps = [...by.keys()];
+	if (!clauses.length) return new Set(apps);
+	return new Set(filterByLabels(apps, clauses, (app, key) => [...(by.get(app)?.get(key) ?? [])]));
+}
+/** a remembered group-by key only counts while some app carries it (QA-4): a renamed or removed key must not group everything under "No <key>", and the control can still say None */
+export const liveGroupKey = (key: string, universe: readonly LabelKey[]): string => (key && universe.some((k) => k.key === key) ? key : '');
+/** `/rollouts` + the label params of `params` (a "View all" that keeps the page's label scope), optionally with one more `key=value` */
+export function rolloutsHref(params: URLSearchParams, extra?: { key: string; value: string }): string {
+	const q = new URLSearchParams();
+	for (const [k, v] of params) if (k.startsWith(paramOf(''))) q.set(k, v);
+	if (extra) q.set(paramOf(extra.key), extra.value);
+	const s = q.toString();
+	return '/rollouts' + (s ? '?' + s : '');
 }
