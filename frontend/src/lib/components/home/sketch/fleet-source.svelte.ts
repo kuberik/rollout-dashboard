@@ -17,6 +17,8 @@ export type GithubFacts = { configured: boolean | null; connected: boolean; logi
 export type FleetSource = {
 	rollouts: Rollout[];
 	/** FleetGate `labels` only: every visible label key (+ values, counts) over ALL rollouts, before the URL `label.*` filter narrowed `rollouts`, so a menu never shrinks to the filtered set */
+	/** `rollouts` is narrowed by a URL label filter (label-grouping): app-wide counts must not read it */
+	labelFiltered?: boolean;
 	labelUniverse?: readonly import('$lib/labels/labels').LabelKey[];
 	environments: Environment[];
 	rolloutDependencies: { items: RolloutDependency[] } | null;

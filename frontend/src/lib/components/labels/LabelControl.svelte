@@ -45,7 +45,8 @@
 	const picked = (key: string): string[] => clauses.find((c) => c.key === tokenKeyOf(key, taken))?.values ?? [];
 	const nSel = $derived(clauses.reduce((n, c) => n + c.values.length, 0));
 	const groupWord = $derived(groupBy ? `Group: ${shortKey(groupBy)}` : 'Group');
-	const labelWord = $derived(nSel ? `Label: ${nSel}` : 'Label');
+	/* with chips the chips already say what is picked: the button stays one word */
+	const labelWord = $derived(nSel && !chips ? `Label: ${nSel}` : 'Label');
 	/** a clause key back to the label key the universe knows */
 	const keyOfClause = (tk: string) => universe.find((k) => tokenKeyOf(k.key, taken) === tk)?.key ?? tk;
 </script>

@@ -33,7 +33,7 @@
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { filterByLabelParams, labelUniverse as universeOf, valuesFromLabels, type LabelsOf } from '$lib/labels/labels';
+	import { filterByLabelParams, urlLabelKeys, labelUniverse as universeOf, valuesFromLabels, type LabelsOf } from '$lib/labels/labels';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import { stickyList } from '$lib/view-models/sticky-supporting-lists';
 	import type { KruiseRollout, Kustomization } from '../../../types';
@@ -92,6 +92,8 @@
 		return {
 			rollouts: shownRollouts,
 			labelUniverse: universe,
+			/* the URL narrows `rollouts`: app-wide counts (the nav's Home badge) keep their last unfiltered answer */
+			labelFiltered: labels && urlLabelKeys(new URLSearchParams(labelSearch)).length > 0,
 			environments: d.environments?.items ?? [],
 			rolloutDependencies: d.rolloutDependencies ?? null,
 			kustomizations,
