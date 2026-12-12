@@ -20,13 +20,16 @@
 	import { collectJourney } from './journey';
 	import NextLanded from './NextLanded.svelte';
 	import { page } from '$app/state';
+	import { urlLabelKeys } from '$lib/labels/labels';
 	import { nowMoving } from './now-moving';
 	import type { HomeFilm } from '../home-film';
 	import type { HomeState } from '$lib/components/new/data';
-	let { hs, F, opt }: { hs: HomeState; F: HomeFilm; opt: 'h3a' | 'h3b' | 'h3c' } = $props();
+	let { hs, F, opt, groupBy = '' }: { hs: HomeState; F: HomeFilm; opt: 'h3a' | 'h3b' | 'h3c'; /** label-grouping: the label key the Fleet card breaks its counts down by ('' = none) */ groupBy?: string } = $props();
 	/* h3c's side slot under the Fleet (Luka 18:27 on Up next: "not sure what it does or is it even useful. could we put anything else?"):
 	   ?next=landed | pulse | windows, the same slot and column, nothing else on the page moves. Default stays Up next. */
 	/* Luka 2026-12-05 21:08 picked Landed: it is h3c's default; pulse, windows and the old Up next stay reachable by ?next= */
+	/* the delivery stats are the hub's fleet-wide daily aggregate (no label on the wire): under a label filter they would count apps the page has filtered out, so those two cards are not drawn */
+	const labelFiltered = $derived(urlLabelKeys(page.url.searchParams).length > 0);
 	const NEXTS = ['landed', 'pulse', 'windows', 'upnext'] as const;
 	const next = $derived(NEXTS.find((n) => n === page.url.searchParams.get('next')) ?? 'landed');
 	/* one fact once: the change the Journey draws is not also a row under Your changes */
@@ -43,7 +46,7 @@
 		     main = live canvas, Your changes; side = Fleet, Up next. Phone order: Spotlight, live canvas, Fleet, Your changes, Up next -->
 		<div class="h3-split h3-cols" data-layout="aside-fluid" data-layout-reason="the live canvas and your changes beside the Fleet and what happens next: different content, both fluid">
 			<div class="h3-main"><div class="o1"><NowMoving {hs} {F} {moving} /></div><div class="o3"><YourChanges {F} calmPrefix={!F.needs.length} /></div></div>
-			<aside class="h3-side" aria-label="Rollouts and what happens next"><div class="o2"><FleetStates {hs} {F} /></div><div class="o4"><UpNext {hs} {F} drawn={moving?.pick?.app ?? null} /></div></aside>
+			<aside class="h3-side" aria-label="Rollouts and what happens next"><div class="o2"><FleetStates {hs} {F} {groupBy} /></div><div class="o4"><UpNext {hs} {F} drawn={moving?.pick?.app ?? null} /></div></aside>
 		</div>
 	{:else if opt === 'h3b'}
 		<ChangeJourney {hs} {F} />
@@ -55,8 +58,8 @@
 		<!-- r4 (AD r3: failures fell below the fold under a full-width deploys chart): two fluid columns, each stacking on its own (no stretched cards):
 		     main = deploys chart, Your changes; side = Fleet, Up next. Phone order: Spotlight, deploys chart, Fleet, Your changes, Up next -->
 		<div class="h3-split h3-cols" data-layout="aside-fluid" data-layout-reason="the deploys chart and your changes beside the Fleet and what happens next: different content, both fluid">
-			<div class="h3-main"><div class="o1"><EnvPulse /></div><div class="o3"><YourChanges {F} calmPrefix={!F.needs.length} landedApart={next === 'landed'} /></div></div>
-			<aside class="h3-side" aria-label={next === 'landed' ? 'Rollouts and what landed' : next === 'pulse' ? 'Rollouts and delivery pulse' : next === 'windows' ? 'Rollouts and deploy windows' : 'Rollouts and what happens next'}><div class="o2"><FleetStates {hs} {F} bar={false} /></div><div class="o4" data-home-next={next}>{#if next === 'landed'}<NextLanded {hs} {F} />{:else if next === 'pulse'}<DeliveryPulse days={7} line />{:else if next === 'windows'}<UpNext {hs} {F} only="window" cap={8} />{:else}<UpNext {hs} {F} />{/if}</div></aside>
+			<div class="h3-main">{#if !labelFiltered}<div class="o1"><EnvPulse /></div>{/if}<div class="o3"><YourChanges {F} calmPrefix={!F.needs.length} landedApart={next === 'landed'} /></div></div>
+			<aside class="h3-side" aria-label={next === 'landed' ? 'Rollouts and what landed' : next === 'pulse' ? 'Rollouts and delivery pulse' : next === 'windows' ? 'Rollouts and deploy windows' : 'Rollouts and what happens next'}><div class="o2"><FleetStates {hs} {F} bar={false} {groupBy} /></div><div class="o4" data-home-next={next}>{#if next === 'landed'}<NextLanded {hs} {F} />{:else if next === 'pulse'}{#if !labelFiltered}<DeliveryPulse days={7} line />{/if}{:else if next === 'windows'}<UpNext {hs} {F} only="window" cap={8} />{:else}<UpNext {hs} {F} />{/if}</div></aside>
 		</div>
 	{/if}
 </div>

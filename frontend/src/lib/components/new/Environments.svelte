@@ -29,6 +29,7 @@
 	import EnvsStageCanvas from './env/EnvsStageCanvas.svelte';
 	import EnvsStageRings from './env/EnvsStageRings.svelte';
 	import EnvsWhy from './env/EnvsWhy.svelte';
+	import LabelRow from './LabelRow.svelte';
 
 	let { state: hs }: PageProps = $props();
 	/** exp/envs-film: the film-bar options behind ?opt=film (the stage line + one list, the lead after AD r1), film2 (the matrix), film3 (stage cards),
@@ -81,6 +82,7 @@
 {:else}
 <div class="w-full px-4 py-6 sm:px-6" data-environments-page>
 	<h1 class="sr-only">Environments</h1>
+	<LabelRow />
 	{#if P.empty}
 		<div class="empty" data-list-empty>
 			<GridOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
