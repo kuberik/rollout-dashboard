@@ -514,6 +514,7 @@ lib/components/filter/QueryBar.svelte	code	… …px …
 lib/components/filter/QueryBar.svelte	label	… match
 lib/components/filter/QueryBar.svelte	text	… selected
 lib/components/filter/QueryBar.svelte	code	… values
+lib/components/filter/QueryBar.svelte	title	……: … - not applied, no rollout has this label
 lib/components/filter/QueryBar.svelte	code	……: … — click to change
 lib/components/filter/QueryBar.svelte	aria-label	………: …. Change
 lib/components/filter/QueryBar.svelte	code	(max-width: 639px)
@@ -525,8 +526,10 @@ lib/components/filter/QueryBar.svelte	aria-label	Clear search and filters
 lib/components/filter/QueryBar.svelte	aria-label	Filter …
 lib/components/filter/QueryBar.svelte	placeholder	Filter ……
 lib/components/filter/QueryBar.svelte	text	Filter by
+lib/components/filter/QueryBar.svelte	aria-label	Label ……: …, not applied
 lib/components/filter/QueryBar.svelte	code	No … named “…”
 lib/components/filter/QueryBar.svelte	code	No … to pick
+lib/components/filter/QueryBar.svelte	text	not applied
 lib/components/filter/QueryBar.svelte	aria-label	Remove … filter
 lib/components/filter/QueryBar.svelte	code	Search and filter
 lib/components/filter/QueryBar.svelte	code	Search or filter
@@ -587,6 +590,7 @@ lib/components/home/film/h2b/ask-words.ts	code	… failing
 lib/components/home/film/h2b/ask-words.ts	code	… recovered
 lib/components/home/film/h2b/ask-words.ts	code	All clear
 lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
+lib/components/home/film/h2b/FleetStates.svelte	code	All healthy
 lib/components/home/film/h2b/FleetStates.svelte	aria-label	Scoped rollouts, …
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
@@ -670,6 +674,7 @@ lib/components/HowItsGoing.svelte	text	Typical deploy
 lib/components/HowItsGoing.svelte	text	Typical to prod
 lib/components/labels/GroupRollup.svelte	code	(max-width: 639.98px)
 lib/components/labels/LabelChip.svelte	text	&nbsp;is not
+lib/components/labels/LabelChip.svelte	text	not applied
 lib/components/labels/LabelChip.svelte	aria-label	Remove … filter
 lib/components/labels/LabelControl.svelte	title	Filter by a label
 lib/components/labels/LabelControl.svelte	title	Group by a label

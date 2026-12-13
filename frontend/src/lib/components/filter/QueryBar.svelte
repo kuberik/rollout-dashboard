@@ -568,6 +568,9 @@
 		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) { flex-wrap: nowrap; overflow: hidden; }
 		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-tok { flex: 0 1 auto; }
 		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-in.has-toks { flex: 1 1 3rem; min-width: 3rem; }
+		/* a "not applied" token carries words ("squad: x  not applied"): it takes the line, the input wraps under it, nothing is clipped */
+		.qb-box:has(.qb-tok-un):has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) { flex-wrap: wrap; overflow: visible; }
+		.qb-box:has(.qb-tok-un):has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-in.has-toks { flex: 1 1 4rem; }
 	}
 	@media (max-width: 639px), (pointer: coarse) {
 		.qb-tok { height: 28px; }
