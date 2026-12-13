@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toggleLabelParam, clearLabelParam, appLabelValues, groupApps, lookCountsByGroup, appLabelUniverse, appsMatching, liveGroupKey, rolloutsHref, clausesOfParams } from './label-page';
+import { toggleLabelParam, clearLabelParam, appLabelValues, groupApps, lookCountsByGroup, appLabelUniverse, appsMatching, knownValues, liveGroupKey, rolloutsHref, clausesOfParams } from './label-page';
 
 const R = (name: string, labels: Record<string, string>) => ({ metadata: { name, labels } });
 describe('label params', () => {
@@ -82,5 +82,15 @@ describe('appLabelUniverse drawn (R2-QA-1)', () => {
 	});
 	it('no drawn set = every app', () => {
 		expect(appLabelUniverse(rs).find((k) => k.key === 'team')!.values.find((v) => v.value === 'payments')!.rows).toBe(2);
+	});
+});
+
+describe('knownValues (R3-QA-5)', () => {
+	it('lists every value on any rollout, drawn or not, so "No team" excludes them all', () => {
+		const rs = [R('a', { team: 'payments' }), R('b', { team: 'search' }), R('undrawn', { team: 'ghosts' }), R('c', { tier: '1' })];
+		expect(knownValues(rs, 'team').sort()).toEqual(['ghosts', 'payments', 'search']);
+		const href = rolloutsHref(new URLSearchParams(), { key: 'team', value: '', not: knownValues(rs, 'team') });
+		expect(decodeURIComponent(href)).toMatch(/^\/rollouts\?label\.team!=.*ghosts/);
+		expect(knownValues(rs, 'nope')).toEqual([]);
 	});
 });

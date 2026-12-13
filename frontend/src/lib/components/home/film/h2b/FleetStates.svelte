@@ -22,7 +22,7 @@
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { groupApps, lookCountsByGroup, appLabelUniverse, appsMatching, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam, rolloutsHref } from '$lib/components/new/label-page';
+	import { groupApps, lookCountsByGroup, appLabelUniverse, knownValues, appsMatching, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam, rolloutsHref } from '$lib/components/new/label-page';
 	import { groupByState } from '$lib/components/new/group-by.svelte';
 	import { queryString } from '$lib/components/filter/filter-model';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
@@ -52,7 +52,7 @@
 		if (!groupBy) return [];
 		const gs = groupApps([...looks.keys()], (a) => a, rollouts, groupBy);
 		/* R2-UX-8: "No team" drills in as `label.team!=<every known value>` (rollouts that carry none of them) */
-		const none = (U.find((k) => k.key === groupBy)?.values ?? []).map((v) => v.value);
+		const none = knownValues(rollouts, groupBy); /* R3-QA-5: from every rollout, not only the apps drawn */
 		const counts = lookCountsByGroup(looks, gs.map((g) => ({ apps: g.rows })));
 		return gs.map((g, i) => {
 			const c = counts[i]!;
@@ -66,7 +66,9 @@
 	const look = $derived(groupBy ? [] : lookRows(trouble));
 	/* "4 Failing" over three rows: the rest is one tap away (stress 18 -> "+15 more") */
 	const moreFailing = $derived(groupBy ? 0 : Math.max(0, S.failing - look.filter((t) => t.mark === 'failed').length));
-	const scopedParts = $derived(groupRollup({ failing: S.failing, held: S.held, moving: S.moving }, S.total, 'app'));
+	/* R3-DES-1: the card header already says "N apps"; the scoped row spends its words on states (the total returns only when no state is non-zero, so the row is never empty) */
+	const scopedAll = $derived(groupRollup({ failing: S.failing, held: S.held, moving: S.moving }, S.total, 'app'));
+	const scopedParts = $derived(scopedAll.length > 1 ? scopedAll.filter((p) => p.state !== 'total') : scopedAll);
 	const cells = $derived([
 		{ k: 'failing', n: S.failing, word: 'Failing', href: to('failing'), color: SEG_COLOR.failing },
 		{ k: 'held', n: S.held, word: 'Held', href: to('held'), color: SEG_COLOR.held },
@@ -156,7 +158,6 @@
 	a.fg-r:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 	.fg-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; font-weight: 600; }
 	.fg-c { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 6px; }
-	.fg-p { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 	@container (max-width: 399px) {
 		.fg-r { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 8px; padding-bottom: 8px; }
 		.fg-c { justify-content: flex-start; }
