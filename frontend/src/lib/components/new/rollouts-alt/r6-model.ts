@@ -228,6 +228,18 @@ export function r6Base(hs: HomeState, nowMs: number): R6Base {
 	const order = { state: [...all].sort(byState), recent: [...all].sort(byRecent), name: [...all].sort(byName), env: [...all].sort(byEnv) } as Record<SortId, DirItem[]>;
 	return { labels, universe, D, all, defs, counts, asks, order, group };
 }
+/**
+ * R4-UX-1: the Label menu's keys and counts. Counted over the rollouts the page keeps by EVERYTHING EXCEPT the label clauses (state, env, words, views...), so a menu number is
+ * what the list draws once that value is picked, the same number the bar's autocomplete shows. Label clauses are left out so the menu still offers the other values of a key
+ * already picked.
+ */
+export function r6LabelMenu(B: R6Base, f0: FilterQuery): LabelKey[] {
+	const f = withoutLabelClauses(canonQuery(f0), OWN_KEYS);
+	const { query: fk, blank } = withoutUnknown(f, unknownOf(B, f));
+	if (blank) return [];
+	const rows = isEmpty(fk) ? B.all : B.all.filter((i) => r6Matches(i, fk, B.defs));
+	return labelUniverse(rows, (i: DirItem) => B.labels.get(i.href));
+}
 /** the query half: what the bar keeps, in the chosen sort's pre-built order, the first `limit` shown ("Show 50 more" raises it by CAP) */
 export function r6Filter(B: R6Base, f0: FilterQuery, limit = CAP, sel: string | null = null, groupBy = ''): R6Page {
 	const f = canonQuery(f0);

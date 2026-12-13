@@ -195,7 +195,8 @@
 						{#if env.counts.failing}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'failed' }], 'failing')} /><span class="text-fg">{env.counts.failing}</span> failing</span>{/if}
 						{#if env.counts.held + env.counts.waiting}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'held' }], 'held')} /><span class="text-fg">{env.counts.held + env.counts.waiting}</span> held</span>{/if}
 						{#if env.counts.moving}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'deploying' }], 'in flight')} /><span class="text-fg">{env.counts.moving}</span> in flight</span>{/if}
-						<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'done' }], 'at rest')} /><span class="text-fg">{env.counts.rest}</span> at rest</span>
+						<!-- R4-UX-7: a label filter that empties a state never draws it as "0 at rest" (non-zero parts only, as every rollup); the unfiltered band is as it was -->
+						{#if env.counts.rest || !labelOn}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'done' }], 'at rest')} /><span class="text-fg">{env.counts.rest}</span> at rest</span>{/if}
 					</span>
 				{:else}
 					<span class="fce-meta t-card-rollup tabular-nums text-fg-muted"><span class="text-fg">{s.total}</span> cluster{s.total === 1 ? '' : 's'}{#if s.problems}<span aria-hidden="true">·</span><span class="fv-cell"><WaveMark mark={waveMark([{ state: s.subs.some((x) => x.rows.some((r) => r.rank === 0 && rowDot(r) === 'failed')) ? 'failed' : 'held' }], 'problems')} /><span class="text-fg">{s.problems}</span> to fix</span>{/if}</span>

@@ -13,7 +13,8 @@
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
 	import { unappliedTokens, clearUnapplied } from '$lib/components/new/label-unapplied';
 	import { appliedKeys } from '$lib/labels/fleet-labels.svelte';
-	import { labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
+	import { labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, withoutLabelClauses, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
 	import { applyQuery, toggleValue, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
@@ -1340,6 +1341,9 @@
 							isRetrying={rolloutsQuery.isFetching}
 							class="py-2"
 						/>
+					{:else if feed.length === 0 && labelClauses.length && scoped.length === 0}
+						<!-- R4-UX-5: a label filter that matches nothing in any window says so ONE way on every page (no "widen the window", it cannot help) -->
+						<LabelEmpty noun="deploy" onclear={() => setQuery(withoutLabelClauses(query, ACTIVITY_KEYS))} />
 					{:else if feed.length === 0}
 		<div class="flex flex-col items-center justify-center py-20 text-center">
 			<!-- `ClockOutline`, not `ClockSolid` (round 6 review): §3.15's

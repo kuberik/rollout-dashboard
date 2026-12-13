@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H, r6Defs } from './r6-model';
+import { r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H, r6Defs, r6LabelMenu } from './r6-model';
 import { labelUniverse } from '$lib/labels/labels';
 import { EMPTY_QUERY } from '$lib/components/filter/filter-model';
 import { NOW } from '../data';
@@ -366,4 +366,22 @@ it('an unknown label value keeps the known ones; only an all-unknown clause empt
 	const cnt = (r: typeof only) => r.views.map((v) => [v.id, v.count]);
 	expect(cnt(mixed)).toEqual(cnt(only));
 	expect(bad.views.every((v) => v.count === 0)).toBe(true);
+});
+
+/* R4-UX-1: the Label menu counts what the list draws once a value is picked (every clause but the label ones applies) */
+it('the label menu counts the rows kept by everything except the label clauses', () => {
+	const B0 = r6Base('incident', now);
+	const labels = new Map<string, Record<string, string>>(B0.all.map((i, n): [string, Record<string, string>] => [i.href, { team: n % 2 ? 'payments' : 'search' }]));
+	const universe = labelUniverse(B0.all, (i) => labels.get(i.href));
+	const B = { ...B0, labels, universe, defs: r6Defs(B0.all, { asks: B0.asks, mine: new Set(), labels, universe }) };
+	const count = (k: ReturnType<typeof r6LabelMenu>, v: string) => k.find((x) => x.key === 'team')!.values.find((x) => x.value === v)?.rows ?? 0;
+	const all = r6LabelMenu(B, EMPTY_QUERY);
+	expect(count(all, 'payments') + count(all, 'search')).toBe(B0.all.length);
+	const f = parseR6(new URLSearchParams('state=failing'));
+	const menu = r6LabelMenu(B, f);
+	const picked = r6Filter(B, parseR6(new URLSearchParams('state=failing&label.team=payments')));
+	expect(count(menu, 'payments')).toBe(picked.matched);
+	expect(count(menu, 'payments')).toBeLessThan(count(all, 'payments'));
+	/* a label clause itself does not shrink the menu: the other values of the picked key stay offered */
+	expect(count(r6LabelMenu(B, parseR6(new URLSearchParams('state=failing&label.team=payments'))), 'search')).toBe(count(menu, 'search'));
 });

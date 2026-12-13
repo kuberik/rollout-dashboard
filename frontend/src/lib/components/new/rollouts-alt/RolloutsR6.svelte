@@ -21,7 +21,8 @@
 	import GroupRollup from '$lib/components/labels/GroupRollup.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
 	import { unappliedTokens, clearUnapplied } from '../label-unapplied';
-	import { labelClausesOf, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { labelClausesOf, withoutLabelClauses, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import { groupByState } from '../group-by.svelte';
 	import Card from '$lib/components/Card.svelte';
 	import { page } from '$app/state';
@@ -40,7 +41,7 @@
 	import CardSkeleton from '$lib/components/skeleton/CardSkeleton.svelte';
 	import { setValues, clauseOf } from '$lib/components/filter/filter-model';
 	import { toggleView, fleetPending, OWN_KEYS } from './r6-model';
-	import { r6Base, r6Filter, listItems, offsetsOf, virtualRange, type ListItem, viewQuery, parseR6, r6Params, r6Text, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId, type GroupId } from './r6-model';
+	import { r6Base, r6Filter, r6LabelMenu, listItems, offsetsOf, virtualRange, type ListItem, viewQuery, parseR6, r6Params, r6Text, sortOf, withSort, GROUPS, groupOf, SORTS, type SortId, type ViewId, type GroupId } from './r6-model';
 	import type { PageProps } from '../pages';
 	import { narrowHeightOf } from './r6-facts';
 
@@ -114,6 +115,8 @@
 	const setGroup = (key: string) => gb.set(key);
 	const M = $derived(r6Filter(B, fList, Infinity, null, groupBy));
 	const labelClauses = $derived(labelClausesOf(f, OWN_KEYS));
+	/* R4-UX-1: menu counts = the rows the list keeps by everything but the label clauses (the autocomplete's numbers) */
+	const menuKeys = $derived(r6LabelMenu(B, fList));
 	/* the Label menu writes bar tokens (`team:payments`), the bar stays the one filter source */
 	const toggleLabel = (key: string, value: string) => write(toggleLabelValue(f, tokenKeyOf(key, OWN_KEYS), value));
 	const filtered = $derived(M.matched !== M.D.total);
@@ -202,7 +205,7 @@
 	{:else}
 		<div class="tb"><div class="qbw"><QueryBar strict notApplied={unappliedTokens(page.url.searchParams, OWN_KEYS)} onclearnotapplied={(k) => clearUnapplied(k, OWN_KEYS)} rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
 		<div class="vr"><div class="vw" data-r6-views><QuickFilters items={quick} onpick={(id) => pick(id as ViewId)} role="group" label="Saved views" /></div>
-		{#if B.universe.length}<div class="vl"><LabelControl universe={B.universe} taken={OWN_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} phoneWord={false} /></div>{/if}
+		{#if B.universe.length}<div class="vl"><LabelControl universe={menuKeys} taken={OWN_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} phoneWord={false} /></div>{/if}
 		<div class="vc">
 			<div class="sw" data-r6-sort><ToolbarMenu icon={SortOutline} text={SORT_LABEL[sortNow]} ariaLabel="Sort: {SORT_LABEL[sortNow]}" title="Sort" menuLabel="Sort by" data-sort-btn>
 				{#snippet children(close)}{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); close(); }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}{/snippet}
@@ -229,6 +232,10 @@
 					</div>
 				</Card>
 			{:else}
+				{#if labelClauses.length}
+					<!-- R4-UX-5: a label filter that matches nothing is the ONE LabelEmpty every page uses -->
+					<div data-list-empty data-filter-empty><LabelEmpty noun="rollout" onclear={() => write(withoutLabelClauses(f, OWN_KEYS))} /></div>
+				{:else}
 				<div class="empty" data-list-empty data-filter-empty>
 					<ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
 					{#if M.unknown.length}{@const u = M.unknown[0]!}
@@ -237,6 +244,7 @@
 					{:else}<p class="t-ui text-fg">No rollouts match</p>{/if}
 					<button type="button" class="btn btn-secondary btn-sm mt-3" onclick={() => write(EMPTY_QUERY)}>Clear filters</button>
 				</div>
+				{/if}
 			{/if}
 		</section>
 	{/if}
@@ -270,7 +278,9 @@
 	.gp { margin-bottom: -32px; }
 	/* a label divider's words start where a state divider's do (its 16px mark + the 4px gap), its rollup is the one grammar of every page: "2 failing · 1 held · 25 rollouts" (R2 s1) */
 	/* R3-DES-2: 24px (the mark column 16 + 8) so the value starts exactly where the row names below it start */
-	.gmk { width: 24px; flex: none; }
+	.gmk { width: 28px; flex: none; }
+	/* R4-DES-5: tie the divider to the ROW NAME column, not to the title: the row's gap is 12px at container 800-1299 and 16px below/above it, so the name sits 4px further right there */
+	@container rl (min-width: 800px) and (max-width: 1299.98px) { .gmk { width: 24px; } }
 	.lgh .gw { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.gr { display: inline-flex; align-items: center; margin-left: 8px; min-width: 0; line-height: 16px; }
 	@media (max-width: 639.98px) { .gr { margin-left: 6px; } }

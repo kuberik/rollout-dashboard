@@ -44,10 +44,11 @@
 	import { changesLoading } from '$lib/components/home/film/loading';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import { unappliedTokens, clearUnapplied } from './label-unapplied';
 	import { appliedKeys } from '$lib/labels/fleet-labels.svelte';
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
-	import { labelClausesOf, appliedClauses, groupRollup, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { labelClausesOf, withoutLabelClauses, appliedClauses, groupRollup, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { groupByState } from './group-by.svelte';
 	import { toggleValue } from '$lib/components/filter/filter-model';
 	import { appLabelIndex, changeLabelDefs, changeLabelKeys, changeValuesOf, groupScope, CHANGE_KEYS } from './changes-labels';
@@ -112,6 +113,9 @@
 	const LEAD: Record<string, QuickLead> = { mine: { icon: 'user' }, failing: { dot: 'failed' }, waiting: { dot: 'approval' }, prod: { env: 'prod' }, today: { icon: 'check' } };
 	const quick = $derived<QuickItem[]>(PRESETS.map((q) => ({ id: q.id, label: q.id === 'prod' ? '' : q.label, name: q.label, count: counts[q.id], pending, active: presetActive(f, q), lead: LEAD[q.id] })));
 	const counts = $derived(Object.fromEntries(PRESETS.map((q) => [q.id, rows.filter(keepChangeAuthor(presetActive(f, q) ? f : togglePreset(f, q), defs)).length])) as Record<string, number>);
+	/* R4-UX-1: the Label menu's counts are the changes this page keeps by everything EXCEPT the label clauses (the default Author: Me included), the autocomplete's numbers.
+	   Label clauses stay out so the other values of a key already picked are still offered. */
+	const menuUniverse = $derived(changeLabelKeys(rows.filter(keepChangeAuthor(withoutLabelClauses(f, CHANGE_KEYS), defs)), appLabels));
 	const P = $derived(allChanges(hs, keepChangeAuthor(f, defs), { pinMine: merged }));
 	const filtered = $derived(isFiltered(f));
 	/* "N of M": every filter, a label token included, is the bar's, and M is the unfiltered list */
@@ -227,17 +231,17 @@
 {/snippet}
 
 <div class="plb-all" data-plumb>
-	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={pending ? [] : changesRollup(all)} />
+	<!-- R4-UX-4: while a label filter is on, the header counts what the lists draw (by everything), not the unfiltered fleet -->
+	<SectionHeader film title="Changes" icon={CodeBranchOutline} rollup={pending ? [] : changesRollup(labelClauses.length ? P : all)} />
 	<div class="plb-filter" data-repo-filter>
 		<QueryBar strict notApplied={unappliedTokens(page.url.searchParams, CHANGE_KEYS)} onclearnotapplied={(k) => clearUnapplied(k, CHANGE_KEYS)} {rows} defs={defs} text={changeText} query={f} onchange={setFilter} placeholder="Search or filter changes" placeholderShort="Search or filter" label="Search and filter changes" hints={{ repo: 'a repository', author: 'a person, or me' }} />
 		<QuickFilters items={quick} onpick={(id) => setFilter(togglePreset(f, PRESETS.find((q) => q.id === id)!))} class="plb-qf" />
-		<div class="plb-lc"><LabelControl {universe} taken={CHANGE_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} noun="change" phoneWord={false} /></div>
+		<div class="plb-lc"><LabelControl universe={menuUniverse} taken={CHANGE_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} noun="change" phoneWord={false} /></div>
 	</div>
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			{#if groupKey && !pending && P.total}
-				<!-- R3-UX-5: a change that touches several teams sits in each group, so the groups cannot add up; the in-flight total stays above them (the Card header's title + count, without the card) -->
-				<div class="mb-2 flex items-baseline gap-2 px-1" data-inflight-total><span class="t-card-title text-fg">In flight</span><span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{ofWord ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span></div>
+				<!-- R3-UX-5: a change that touches several teams sits in each group, so the groups cannot add up; the in-flight total stays with them. R4-DES-2: it sits UNDER the groups, on the card edge, so the first cards of both columns share one top edge -->
 				<div class="plb-groups" data-label-groups>
 					{#each groups.filter((g) => g.total) as g (g.group.value || '\u0000none')}
 						<LabelGroup title={g.group.title} rollup={groupRollup(rollupOf(g.stops), g.total, 'change')} mark={gmark} id="chg-{g.group.value || 'none'}">
@@ -245,18 +249,21 @@
 						</LabelGroup>
 					{/each}
 				</div>
+				<div class="mt-3 flex items-baseline gap-2" data-inflight-total><span class="t-card-title text-fg">In flight</span><span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{ofWord ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span></div>
 			{:else}
 			<Card icon={RocketOutline} title="In flight" padded={false}>
 				{#snippet rollup()}{#if pending}<SkeletonBar width="w-16" height="h-3.5" />{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{ofWord ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
 				{#if pending}
 					<ul class="change-rows plb-skel" aria-busy="true" aria-label="Loading changes in flight">{#each [0, 1, 2] as i (i)}<ChangeRowSkeleton title={i === 1 ? 'w-64' : 'w-80'} inset={44} />{/each}</ul>
+				{:else if labelClauses.length && !P.total}
+					<LabelEmpty inset noun="change" onclear={() => setFilter(withoutLabelClauses(f, CHANGE_KEYS))} />
 				{:else if filtered && !P.total}
 					<div class="flex items-center justify-between gap-3 px-4 py-3" data-filter-empty>
 						<p class="t-meta text-fg-subtle">No changes match this filter.</p>
 						<button type="button" class="btn btn-secondary" onclick={() => setFilter(EMPTY_QUERY)} data-filter-clear>Clear filters</button>
 					</div>
 				{/if}
-				{#if !pending && !(filtered && !P.total)}
+				{#if !pending && !(filtered && !P.total) && !(labelClauses.length && !P.total)}
 				{@render route(P.stops, '')}
 				{/if}
 			</Card>
@@ -272,6 +279,8 @@
 						{#each landedView.shown as l (l.key)}{@render lrow(l)}{/each}
 					</ul>
 					{#if landedView.more > 0 || (open['landed'] && foldable(P.landed.length, LANDED_CAP))}<button type="button" class="plb-more plb-more-l tap-link fold-ring" data-more="landed" aria-expanded={!!open['landed']} onclick={() => more('landed')}>{#if open['landed']}Show less<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{landedView.more} more landed<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button>{/if}
+				{:else if labelClauses.length}
+					<LabelEmpty inset noun="change" onclear={() => setFilter(withoutLabelClauses(f, CHANGE_KEYS))} />
 				{:else}
 					<p class="t-meta px-4 py-3 text-fg-subtle" data-filter-empty>{filtered ? 'No changes match this filter.' : 'Nothing has landed yet.'}</p>
 				{/if}
