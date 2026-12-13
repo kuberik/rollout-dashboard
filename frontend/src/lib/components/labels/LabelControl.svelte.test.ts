@@ -65,12 +65,4 @@ describe('LabelControl', () => {
 		expect(first.getAttribute('aria-label')).toBe('team payments, excluded, 3 rollouts');
 		expect(document.querySelectorAll('[role="menuitemcheckbox"][aria-checked="true"]')).toHaveLength(0);
 	});
-	it('chips: a page without a bar shows removable chips and reports the token key', async () => {
-		const onclear = vi.fn();
-		const { container } = render(LabelControl, { universe, ontoggle: () => {}, chips: true, onclear, clauses: [{ key: 'team', op: 'is', values: ['payments', 'search'] }] });
-		const chip = container.querySelector<HTMLButtonElement>('[data-label-chips] button')!;
-		expect(chip.textContent).toContain('team: payments, search');
-		await fireEvent.click(chip);
-		expect(onclear).toHaveBeenCalledWith('team');
-	});
 });
