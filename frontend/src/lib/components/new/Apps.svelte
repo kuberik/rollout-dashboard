@@ -41,7 +41,7 @@
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
 	import { groupByState } from './group-by.svelte';
-	import { groupApps, appLabelUniverse, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam } from './label-page';
+	import { groupApps, appLabelUniverse, appLabelMenu, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam } from './label-page';
 	import { clearWord as clearWordOf, urlLabelKeys, filterByLabelParams, valuesFromLabels, groupRollup, unappliedClauses } from '$lib/labels/labels';
 	import { appliedKeys, fleetReady } from '$lib/labels/fleet-labels.svelte';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
@@ -217,6 +217,8 @@
 	/* applied = the key exists on ANY rollout (the list filters over every rollout, drawn app or not), not only on the drawn apps' universe */
 	const unapplied = $derived(unappliedClauses(urlClauses, appliedKeys(), new Set(), fleetReady()));
 	const clauses = $derived(urlClauses.filter((c) => !unapplied.includes(c)));
+	/* the Label menu counts like every page: rows kept by every clause but the menu key's own */
+	const menuU = $derived(appLabelMenu(listQuery.data?.rollouts?.items ?? [], clauses, drawn, appliedKeys()));
 	const go = (p: URLSearchParams) => goto(page.url.pathname + queryString(p), { replaceState: true, keepFocus: true, noScroll: true });
 	/* the page's own toolbar is the navbar's empty right side (shell-chrome `pageActions`): icon-only below 640 */
 	const chrome = tryShellChrome();
@@ -249,7 +251,7 @@
 {#snippet mapLink()}<a href="/dependencies" class="nav-link ap-map" data-service-map-link aria-label="Service map"><span class="sm:hidden">Map</span><span class="hidden sm:inline">Service map</span> ›</a>{/snippet}
 
 {#snippet actions()}
-	<LabelControl universe={U} {clauses} noun="app" groupBy={gKey} ongroup={(k) => by.set(k)} phoneWord={false}
+	<LabelControl universe={menuU} {clauses} noun="app" groupBy={gKey} ongroup={(k) => by.set(k)} phoneWord={false}
 		ontoggle={(k, v) => go(toggleLabelParam(page.url.searchParams, k, v))} />
 {/snippet}
 

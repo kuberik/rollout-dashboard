@@ -22,7 +22,7 @@
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { groupApps, lookCountsByGroup, appLabelUniverse, knownValues, appsMatching, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam, rolloutsHref } from '$lib/components/new/label-page';
+	import { groupApps, lookCountsByGroup, appLabelUniverse, appLabelMenu, knownValues, appsMatching, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam, rolloutsHref } from '$lib/components/new/label-page';
 	import { groupByState } from '$lib/components/new/group-by.svelte';
 	import { queryString } from '$lib/components/filter/filter-model';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
@@ -43,6 +43,8 @@
 	/* R3-UX-3: a clause for a key no app carries filters nothing; it stays a chip marked "not applied" */
 	const unapplied = $derived(unappliedClauses(urlClauses, appliedKeys(), new Set(), fleetReady()));
 	const clauses = $derived(urlClauses.filter((c) => !unapplied.includes(c)));
+	/* the Label menu counts like every page: rows kept by every clause but the menu key's own */
+	const menuU = $derived(appLabelMenu(rollouts, clauses, new Set(looksAll.keys()), appliedKeys()));
 	const scope = $derived(clauses.length ? appsMatching(rollouts, clauses, appliedKeys()) : null);
 	const looks = $derived(scope ? new Map([...looksAll].filter(([a]) => scope.has(a))) : looksAll);
 	const S = $derived(statesOfLooks(looks));
@@ -89,7 +91,7 @@
 <Card icon={GridOutline} title="Rollouts" titleHref={to()} padded={false} class="h-full" bodyClass="flex flex-col">
 	{#snippet rollup()}
 		<!-- the card's own Group + Label (raised above the header's stretched link); icon-only on a phone -->
-		<span class="fq-c relative z-10"><LabelControl universe={U} {clauses} noun="app" {groupBy} ongroup={(k) => by.set(k)} phoneWord={false}
+		<span class="fq-c relative z-10"><LabelControl universe={menuU} {clauses} noun="app" {groupBy} ongroup={(k) => by.set(k)} phoneWord={false}
 			ontoggle={(k, v) => go(toggleLabelParam(page.url.searchParams, k, v))} /></span>
 		<span class="t-meta tabular-nums text-fg-subtle" data-fleet-rollup>{countWord(S.total, 'app')}</span>
 	{/snippet}

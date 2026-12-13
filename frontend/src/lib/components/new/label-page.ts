@@ -5,7 +5,7 @@
  * composes `parseLabelClauses` / `toggleValue` / `withLabelParams` / `groupByLabel`.
  */
 import { removeClause, type Clause } from '$lib/components/filter/filter-model';
-import { toggleLabelValue, parseLabelClauses, withLabelParams, tokenKeyOf, groupByLabel, valuesFromLabels, labelKeys, filterByLabels, isToolLabel, paramOf, type Labels, type LabelGroupOf, type LabelKey } from '$lib/labels/labels';
+import { labelMenu, toggleLabelValue, parseLabelClauses, withLabelParams, tokenKeyOf, groupByLabel, valuesFromLabels, labelKeys, filterByLabels, isToolLabel, paramOf, type Labels, type LabelGroupOf, type LabelKey } from '$lib/labels/labels';
 
 const NONE: ReadonlySet<string> = new Set();
 /** these pages own no facet keys, so a clause key IS the label key */
@@ -83,6 +83,17 @@ export function appsMatching(rollouts: readonly RolloutLike[], clauses: readonly
 	const apps = [...by.keys()];
 	if (!clauses.length) return new Set(apps);
 	return new Set(filterByLabels(apps, clauses, (app, key) => [...(by.get(app)?.get(key) ?? [])], new Set(), applied));
+}
+/**
+ * The Apps / Home Label menu: the SAME count rule as every other page (labels.ts `labelMenu`): a value's count = the drawn apps kept by every clause
+ * EXCEPT the clause of the menu key itself, so the other values of a key already picked stay offered with their own counts. `drawn` = the apps the page draws.
+ */
+export function appLabelMenu(rollouts: readonly RolloutLike[], clauses: readonly Clause[], drawn?: ReadonlySet<string> | null, applied?: ReadonlySet<string>): LabelKey[] {
+	const universe = appLabelUniverse(rollouts, drawn);
+	return labelMenu(universe, (tk) => {
+		const keep = appsMatching(rollouts, clauses.filter((c) => c.key !== tk), applied);
+		return appLabelUniverse(rollouts, new Set([...keep].filter((a) => !drawn || drawn.has(a))));
+	});
 }
 /** a remembered group-by key only counts while some app carries it (QA-4): a renamed or removed key must not group everything under "No <key>", and the control can still say None */
 export const liveGroupKey = (key: string, universe: readonly LabelKey[]): string => (key && universe.some((k) => k.key === key) ? key : '');

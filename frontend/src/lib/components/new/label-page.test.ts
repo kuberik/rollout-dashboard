@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toggleLabelParam, clearLabelParam, appLabelValues, groupApps, lookCountsByGroup, appLabelUniverse, appsMatching, knownValues, liveGroupKey, rolloutsHref, clausesOfParams } from './label-page';
+import { toggleLabelParam, clearLabelParam, appLabelValues, groupApps, lookCountsByGroup, appLabelUniverse, appLabelMenu, appsMatching, knownValues, liveGroupKey, rolloutsHref, clausesOfParams } from './label-page';
 
 const R = (name: string, labels: Record<string, string>) => ({ metadata: { name, labels } });
 describe('label params', () => {
@@ -92,5 +92,27 @@ describe('knownValues (R3-QA-5)', () => {
 		const href = rolloutsHref(new URLSearchParams(), { key: 'team', value: '', not: knownValues(rs, 'team') });
 		expect(decodeURIComponent(href)).toMatch(/^\/rollouts\?label\.team!=.*ghosts/);
 		expect(knownValues(rs, 'nope')).toEqual([]);
+	});
+});
+
+describe('appLabelMenu: the one count rule (rows kept by every clause but the menu key\'s own)', () => {
+	const rs = [R('a', { team: 'pay', tier: '1' }), R('b', { team: 'pay', tier: '2' }), R('c', { team: 'search', tier: '1' }), R('d', { team: 'search' })];
+	const val = (m: ReturnType<typeof appLabelMenu>, k: string) => Object.fromEntries(m.find((x) => x.key === k)!.values.map((v) => [v.value, v.rows]));
+	it('no clause = the plain universe', () => {
+		expect(appLabelMenu(rs, [])).toEqual(appLabelUniverse(rs));
+	});
+	it('the picked key keeps its other values, the other keys narrow to the kept apps', () => {
+		const m = appLabelMenu(rs, clausesOfParams(new URLSearchParams('label.team=pay')));
+		expect(val(m, 'team')).toEqual({ pay: 2, search: 2 });
+		expect(val(m, 'tier')).toEqual({ '1': 1, '2': 1 });
+	});
+	it('two clauses: each key counts under the other one only; a value no kept app carries is 0', () => {
+		const m = appLabelMenu(rs, clausesOfParams(new URLSearchParams('label.team=search&label.tier=1')));
+		expect(val(m, 'team')).toEqual({ pay: 1, search: 1 });
+		expect(val(m, 'tier')).toEqual({ '1': 1, '2': 0 });
+	});
+	it('apps the page does not draw never count', () => {
+		const m = appLabelMenu(rs, clausesOfParams(new URLSearchParams('label.tier=1')), new Set(['a', 'b', 'd']));
+		expect(val(m, 'team')).toEqual({ pay: 1, search: 0 });
 	});
 });
