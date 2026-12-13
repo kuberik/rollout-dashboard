@@ -30,4 +30,38 @@ describe('QueryBar label facets', () => {
 		expect(container.querySelector('[data-token="env"] .qb-tok-tag')).toBeNull();
 		expect(container.querySelector('[data-token="team"]')!.getAttribute('aria-label')).toMatch(/^Label team: payments/);
 	});
+
+	describe('R5-QA-3: not-applied token keyboard path', () => {
+		const na = [{ key: 'tier', prop: 'tier', not: false, vals: 'gold' }];
+		const setup = () => {
+			const onclearnotapplied = vi.fn();
+			const r = render(QueryBar<R>, { defs, rows, query: { q: '', clauses: [] }, onchange: vi.fn(), notApplied: na, onclearnotapplied } as never);
+			const input = r.container.querySelector<HTMLInputElement>('[data-query-input]')!;
+			input.focus();
+			input.setSelectionRange(0, 0);
+			return { ...r, input, onclearnotapplied };
+		};
+		it('Backspace at caret start arms it, a second removes it', async () => {
+			const { input, onclearnotapplied } = setup();
+			await fireEvent.keyDown(input, { key: 'Backspace' });
+			expect(onclearnotapplied).not.toHaveBeenCalled();
+			await fireEvent.keyDown(input, { key: 'Backspace' });
+			expect(onclearnotapplied).toHaveBeenCalledWith('tier');
+		});
+		it('ArrowLeft lands on its focusable x, which Backspace removes', async () => {
+			const { input, container, onclearnotapplied } = setup();
+			await fireEvent.keyDown(input, { key: 'ArrowLeft' });
+			const x = container.querySelector<HTMLElement>('[data-token-na="tier"]')!;
+			expect(x.tabIndex).toBeGreaterThanOrEqual(0);
+			expect(document.activeElement).toBe(x);
+			await fireEvent.keyDown(x, { key: 'Backspace' });
+			expect(onclearnotapplied).toHaveBeenCalledWith('tier');
+		});
+		it('ArrowRight from the x returns to the input', async () => {
+			const { input, container } = setup();
+			await fireEvent.keyDown(input, { key: 'ArrowLeft' });
+			await fireEvent.keyDown(container.querySelector<HTMLElement>('[data-token-na="tier"]')!, { key: 'ArrowRight' });
+			expect(document.activeElement).toBe(input);
+		});
+	});
 });
