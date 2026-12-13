@@ -42,7 +42,7 @@
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
 	import { groupByState } from './group-by.svelte';
 	import { groupApps, appLabelUniverse, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam } from './label-page';
-	import { filterByLabelParams, valuesFromLabels, groupRollup, unappliedClauses } from '$lib/labels/labels';
+	import { filterByLabelParams, valuesFromLabels, groupRollup, unappliedClauses, labelUniverse } from '$lib/labels/labels';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
@@ -213,7 +213,9 @@
 	const gKey = $derived(liveGroupKey(by.key, U));
 	const urlClauses = $derived(clausesOfParams(page.url.searchParams));
 	/* R3-UX-3: a clause for a key no app carries filters nothing; it stays a chip marked "not applied" */
-	const unapplied = $derived(unappliedClauses(urlClauses, U, new Set(), (listQuery.data?.rollouts?.items ?? []).length > 0));
+	/* applied = the key exists on ANY rollout (the list filters over every rollout, drawn app or not), not only on the drawn apps' universe */
+	const keysAll = $derived(labelUniverse((listQuery.data?.rollouts?.items ?? []) as Rollout[], (r: Rollout) => r.metadata?.labels));
+	const unapplied = $derived(unappliedClauses(urlClauses, keysAll, new Set(), (listQuery.data?.rollouts?.items ?? []).length > 0));
 	const clauses = $derived(urlClauses.filter((c) => !unapplied.includes(c)));
 	const go = (p: URLSearchParams) => goto(page.url.pathname + queryString(p), { replaceState: true, keepFocus: true, noScroll: true });
 	/* the page's own toolbar is the navbar's empty right side (shell-chrome `pageActions`): icon-only below 640 */
