@@ -164,9 +164,19 @@ export function matchesLabel<E>(e: E, labelKey: string, c: Pick<Clause, 'op' | '
 }
 /** the rows that pass every label clause (AND across keys, OR within a key); pages with a QueryBar filter through the bar instead */
 export function filterByLabels<E>(rows: readonly E[], clauses: readonly Clause[], valuesOf: ValuesOf<E>, taken: ReadonlySet<string> = new Set()): E[] {
-	const live = clauses.filter((c) => c.values.length);
+	/* R3-UX-3: a clause naming a key NO row carries (a typo, a stale shared link) filters nothing; pages draw it as a "not applied" chip (`unappliedClauses`) */
+	const live = clauses.filter((c) => c.values.length && rows.some((e) => valuesOf(e, labelKeyOf(c.key, taken)).length));
 	if (!live.length) return rows as E[];
 	return rows.filter((e) => live.every((c) => matchesLabel(e, labelKeyOf(c.key, taken), c, valuesOf)));
+}
+/**
+ * R3-UX-3: the clauses that name a key the page's rows do not carry (`known` = the page's UNFILTERED key universe). They are not applied anywhere; every page draws them
+ * the same way, a chip marked "not applied" with its x. `ready` false (rows still loading) = none, so a real key never flashes as unapplied.
+ */
+export function unappliedClauses(clauses: readonly Clause[], known: readonly { key: string }[], taken: ReadonlySet<string> = new Set(), ready = true): Clause[] {
+	if (!ready) return [];
+	const have = new Set(known.map((k) => k.key));
+	return clauses.filter((c) => c.values.length && !have.has(labelKeyOf(c.key, taken)));
 }
 /** `filterByLabels` straight from the URL */
 export const filterByLabelParams = <E,>(rows: readonly E[], params: URLSearchParams, valuesOf: ValuesOf<E>, taken: ReadonlySet<string> = new Set()): E[] =>

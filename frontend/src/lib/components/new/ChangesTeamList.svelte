@@ -44,6 +44,7 @@
 	import { changesLoading } from '$lib/components/home/film/loading';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import LabelUnapplied from './LabelUnapplied.svelte';
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
 	import { labelClausesOf, groupRollup, tokenKeyOf, toggleLabelValue, urlLabelKeys, isToolLabel } from '$lib/labels/labels';
 	import { groupByState } from './group-by.svelte';
@@ -62,8 +63,9 @@
 	const appLabels = $derived(appLabelIndex(liveSource()?.rollouts ?? []));
 	const universe = $derived(changeLabelKeys(rows, appLabels));
 	/* R2-QA-5: a label key the ADDRESS names is a facet from the first frame (the changes feed is still loading, or no change carries it), so its clause is neither dropped from
-	   the query nor from the URL; it applies as soon as the rows know the key */
-	const defs = $derived([...changeDefsAuthor, ...changeLabelDefs([...new Set([...universe.map((k) => k.key), ...urlLabelKeys(page.url.searchParams).filter((k) => !isToolLabel(k))])], appLabels)]);
+	   the query nor from the URL; it applies as soon as the rows know the key. R3-UX-3: once the feed HAS loaded, a key no change carries is no facet: it filters nothing and
+	   LabelUnapplied draws it as a "not applied" chip */
+	const defs = $derived([...changeDefsAuthor, ...changeLabelDefs([...new Set([...universe.map((k) => k.key), ...(changesLoading() ? urlLabelKeys(page.url.searchParams).filter((k) => !isToolLabel(k)) : [])])], appLabels)]);
 	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), defs));
 	/* Luka 2026-12-10: Landed opens the History tab with the same filter. Repo, author and words carry over; state and env presets describe
 	   in-flight rows and have no History meaning, and "Landed 24h" becomes History's 24h range. */
@@ -117,7 +119,7 @@
 	const gb = groupByState('changes');
 	const groupBy = $derived(gb.key);
 	const setGroup = (key: string) => gb.set(key);
-	const labelClauses = $derived(labelClausesOf(f, CHANGE_KEYS));
+	const labelClauses = $derived(labelClausesOf(f, CHANGE_KEYS).filter((c) => pending || universe.some((k) => tokenKeyOf(k.key, CHANGE_KEYS) === c.key)));
 	const toggleLabel = (key: string, value: string) => setFilter(toggleLabelValue(f, tokenKeyOf(key, CHANGE_KEYS), value));
 	const valuesOf = $derived(changeValuesOf(appLabels));
 	/* a key the fleet no longer carries groups nothing */
@@ -230,9 +232,12 @@
 		<QuickFilters items={quick} onpick={(id) => setFilter(togglePreset(f, PRESETS.find((q) => q.id === id)!))} class="plb-qf" />
 		<div class="plb-lc"><LabelControl {universe} taken={CHANGE_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} noun="change" phoneWord={false} /></div>
 	</div>
+	<LabelUnapplied {universe} taken={CHANGE_KEYS} ready={!pending && rows.length > 0} class="mb-3" />
 	<div class="plb-wrap"><div class="plb" data-layout="aside-fluid" data-layout-reason="Landed is a different list from In flight: what finished, beside what moves">
 		<div class="plb-main" id="in-flight" data-group="In flight">
 			{#if groupKey && !pending && P.total}
+				<!-- R3-UX-5: a change that touches several teams sits in each group, so the groups cannot add up; the in-flight total stays above them (the Card header's title + count, without the card) -->
+				<div class="mb-2 flex items-baseline gap-2 px-1" data-inflight-total><span class="t-card-title text-fg">In flight</span><span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{ofWord ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span></div>
 				<div class="plb-groups" data-label-groups>
 					{#each groups.filter((g) => g.total) as g (g.group.value || '\u0000none')}
 						<LabelGroup title={g.group.title} rollup={groupRollup(rollupOf(g.stops), g.total, 'change')} mark={gmark} id="chg-{g.group.value || 'none'}">

@@ -20,6 +20,7 @@
 	import ToolbarMenu from '$lib/components/labels/ToolbarMenu.svelte';
 	import GroupRollup from '$lib/components/labels/GroupRollup.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import LabelUnapplied from '../LabelUnapplied.svelte';
 	import { labelClausesOf, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { groupByState } from '../group-by.svelte';
 	import Card from '$lib/components/Card.svelte';
@@ -207,6 +208,7 @@
 				{#snippet children(close)}{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); close(); }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}{/snippet}
 			</ToolbarMenu></div>
 		</div></div></div>
+		<LabelUnapplied universe={B.universe} taken={OWN_KEYS} ready={M.all.length > 0} class="mb-3" />
 		<!-- the header slot: a caller's own, else the Fleet lane's slim strip when the query names exactly one env: or cluster: (exp/fleet filter-head) -->
 		{#if header}<div class="mb-4" data-r6-header-slot>{@render header()}</div>
 		{:else if soleValue(f, 'env') && !soleValue(f, 'cluster')}<div class="mb-4" data-r6-header-slot><EnvFilterHeader {f} now={nowMs} /></div>

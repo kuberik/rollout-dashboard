@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
 	isToolLabel, visibleLabels, labelUniverse, labelKeys, valuesFromLabels, groupByLabel, countWord, noWord, loadGroupBy, saveGroupBy,
-	groupRollup, rollupText, toggleLabelValue, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf, rememberKeyOrder, orderKeys
+	groupRollup, rollupText, toggleLabelValue, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf, rememberKeyOrder, orderKeys, unappliedClauses
 } from './labels';
 import { parseQuery, queryParams } from '$lib/components/filter/filter-model';
 
@@ -182,5 +182,19 @@ describe('orderKeys (R3-DES-3)', () => {
 	it('a key the rollouts do not know sorts after, by the page coverage then name', () => {
 		rememberKeyOrder([k('tier', 60)]);
 		expect(orderKeys([k('zeta', 2), k('alpha', 2), k('big', 9), k('tier', 1)]).map((x) => x.key)).toEqual(['tier', 'big', 'alpha', 'zeta']);
+	});
+});
+
+describe('unknown label keys (R3-UX-3)', () => {
+	const rows = [r('a', { team: 'payments' }), r('b', { team: 'search' })];
+	it('a clause for a key no row carries filters nothing', () => {
+		expect(filterByLabels(rows, [{ key: 'squad', op: 'is', values: ['x'] }], vOf)).toHaveLength(2);
+		expect(filterByLabels(rows, [{ key: 'squad', op: 'is', values: ['x'] }, { key: 'team', op: 'is', values: ['search'] }], vOf).map((x) => x.n)).toEqual(['b']);
+		expect(filterByLabels(rows, [{ key: 'team', op: 'is', values: ['zzz'] }], vOf)).toHaveLength(0);
+	});
+	it('unappliedClauses names them, only once the rows are ready', () => {
+		const cs = [{ key: 'squad', op: 'is' as const, values: ['x'] }, { key: 'team', op: 'is' as const, values: ['zzz'] }];
+		expect(unappliedClauses(cs, labelUniverse(rows, labelsOf)).map((c) => c.key)).toEqual(['squad']);
+		expect(unappliedClauses(cs, [], new Set(), false)).toEqual([]);
 	});
 });

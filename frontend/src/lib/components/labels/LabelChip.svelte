@@ -9,18 +9,20 @@
 	 * The key part shrinks with an ellipsis first; the value keeps ~6ch and the x is always visible (R3 s4).
 	 */
 	import { TagOutline, CloseOutline } from 'flowbite-svelte-icons';
-	let { prop, not = false, value, title, onclear }: {
+	let { prop, not = false, value, title, unapplied = false, onclear }: {
 		/** the label key as written ("team", "app.kubernetes.io/part-of") */
 		prop: string;
 		not?: boolean;
 		/** the values, already joined ("payments, search") */
 		value: string;
 		title?: string;
+		/** R3-UX-3: the key is on no rollout, so nothing is filtered: the value is marked the way the bar marks an unapplied word (wavy underline) */
+		unapplied?: boolean;
 		onclear: () => void;
 	} = $props();
 </script>
 
-<span class="lchip" data-label-chip title={title ?? `${prop}${not ? ' is not' : ''}: ${value}`}>
+<span class="lchip" data-label-chip data-unapplied={unapplied || undefined} title={unapplied ? `${prop}: not applied, no rollout has this label` : (title ?? `${prop}${not ? ' is not' : ''}: ${value}`)}>
 	<span class="lchip-b"><TagOutline class="lchip-tag" aria-hidden="true" /><span class="lchip-k">{prop}{#if not}<span class="lchip-op">&nbsp;is not</span>{/if}:</span><span class="lchip-v">{value}</span></span>
 	<button type="button" class="lchip-x" aria-label="Remove {prop} filter" onclick={onclear}><CloseOutline class="h-3 w-3" aria-hidden="true" /></button>
 </span>
@@ -31,6 +33,8 @@
 	.lchip-b { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; padding: 0 2px 0 8px; }
 	.lchip :global(.lchip-tag) { display: inline-block; flex: none; width: 12px; height: 12px; margin: 0 -1px 0 0; align-self: center; color: var(--k-fg-subtle); }
 	.lchip-k { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg-muted); font-weight: 400; }
+	/* reference: QueryBar `.qb-in.unapplied` */
+	.lchip[data-unapplied] .lchip-v { text-decoration: underline wavy var(--k-fg-subtle); text-underline-offset: 4px; text-decoration-thickness: 1px; font-weight: 400; color: var(--k-fg-muted); }
 	.lchip-op { color: var(--k-fg); font-weight: 500; }
 	.lchip-v { flex: 1 0 6ch; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg); font-weight: 500; }
 	.lchip-x { position: relative; display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 2px; border-radius: 3px; color: var(--k-fg-subtle); cursor: pointer; }

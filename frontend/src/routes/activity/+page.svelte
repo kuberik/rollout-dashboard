@@ -11,6 +11,7 @@
 		import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import FilterChip from '$lib/components/FilterChip.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import LabelUnapplied from '$lib/components/new/LabelUnapplied.svelte';
 	import { labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
 	import { applyQuery, toggleValue, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
@@ -1306,6 +1307,7 @@
 							{/if}
 							<div class="ml-auto flex-none"><LabelControl universe={labelKeysShown} taken={ACTIVITY_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="deploy" phoneWord={false} /></div>
 						</div>
+						<LabelUnapplied universe={labelKeysAll} taken={ACTIVITY_KEYS} ready={allEntries.length > 0} class="mt-2" />
 					</div>
 
 					<!-- The hub fails soft: a spoke that did not answer is absent from every count here, and absent is not healthy. -->

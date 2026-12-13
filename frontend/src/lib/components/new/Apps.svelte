@@ -42,7 +42,7 @@
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
 	import { groupByState } from './group-by.svelte';
 	import { groupApps, appLabelUniverse, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam } from './label-page';
-	import { filterByLabelParams, valuesFromLabels, groupRollup } from '$lib/labels/labels';
+	import { filterByLabelParams, valuesFromLabels, groupRollup, unappliedClauses } from '$lib/labels/labels';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
 	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
@@ -211,7 +211,10 @@
 	const drawn = $derived.by(() => { const s = liveSource(); return s ? new Set(withSource(s.unfiltered ?? s, () => homeModel(scenario).apps.map((a) => a.app))) : null; });
 	const U = $derived(appLabelUniverse(listQuery.data?.rollouts?.items ?? [], drawn));
 	const gKey = $derived(liveGroupKey(by.key, U));
-	const clauses = $derived(clausesOfParams(page.url.searchParams));
+	const urlClauses = $derived(clausesOfParams(page.url.searchParams));
+	/* R3-UX-3: a clause for a key no app carries filters nothing; it stays a chip marked "not applied" */
+	const unapplied = $derived(unappliedClauses(urlClauses, U, new Set(), (listQuery.data?.rollouts?.items ?? []).length > 0));
+	const clauses = $derived(urlClauses.filter((c) => !unapplied.includes(c)));
 	const go = (p: URLSearchParams) => goto(page.url.pathname + queryString(p), { replaceState: true, keepFocus: true, noScroll: true });
 	/* the page's own toolbar is the navbar's empty right side (shell-chrome `pageActions`): icon-only below 640 */
 	const chrome = tryShellChrome();
@@ -327,7 +330,7 @@
 
 <div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" data-page="apps" data-truth-page="apps" data-apps-opt={refined ? opt : 'f3'}>
 	<h1 class="sr-only">Apps</h1>
-	{#if clauses.length}<div class="mb-4"><LabelChips {clauses} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
+	{#if urlClauses.length}<div class="mb-4"><LabelChips {clauses} {unapplied} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
 	{#if clauses.length && !A.items.length}
 		<LabelEmpty noun="app" onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} />
 	{:else if refined}

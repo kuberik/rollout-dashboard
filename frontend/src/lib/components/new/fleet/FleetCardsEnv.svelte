@@ -21,6 +21,7 @@
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import LabelUnapplied from '../LabelUnapplied.svelte';
 	import { parseLabelClauses, withLabelParams, withoutLabelClauses, labelClausesOf, labelFacetDefs, labelUniverseOver, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
@@ -77,10 +78,19 @@
 	   cluster rows ignore the clause (applyQuery has no def for it), and a cluster with no matching app is not drawn while a label filter is on. */
 	/* R3 s5 (R2-UX-3): the Label menu counts what THIS page draws, CLUSTER cards (the hub and rollouts on no listed cluster are never drawn), over the unfiltered rollouts:
 	   "payments, 2 clusters" = the two cards you get by picking it. Hence noun "cluster" below. */
+	/* R3-QA-1: a card draws only the apps that sit in an Environment (cluster / namespace / rolloutRef, as fleet-model's siteIndex keys them), so only those rollouts count
+	   toward their cluster; a rollout on no Environment (identity-svc on dev + staging) is on no card and never inflates "payments, N clusters" */
 	const rolloutsOfCluster = $derived.by(() => {
+		const src = liveSource();
+		const drawn = new Set<string>();
+		for (const e of src?.unfiltered?.environments ?? src?.environments ?? []) {
+			const rn = e.spec?.rolloutRef?.name;
+			if (rn) drawn.add(`${sourceClusterName(e as never)}/${e.metadata?.namespace}/${rn}`);
+		}
 		const m = new Map<string, Rollout[]>();
-		for (const r of liveSource()?.unfiltered?.rollouts ?? liveSource()?.rollouts ?? []) {
+		for (const r of src?.unfiltered?.rollouts ?? src?.rollouts ?? []) {
 			const n = sourceClusterName(r as never);
+			if (!drawn.has(`${n}/${r.metadata?.namespace}/${r.metadata?.name}`)) continue;
 			const l = m.get(n);
 			if (l) l.push(r); else m.set(n, [r]);
 		}
@@ -96,7 +106,8 @@
 	};
 	const barOptions = (key: string): Option[] => (labelDefs.some((d) => d.key === key) ? labelOptions(key) : optionsOf(all, q, DEFS, barText, key));
 	const barText = (r: ClusterRow) => [r.name, r.region, r.tier, r.word];
-	const labelClauses = $derived(labelClausesOf(q, CLUSTER_KEYS));
+	/* R3-UX-3: only clauses for a key some cluster carries apply; the others are drawn by LabelUnapplied */
+	const labelClauses = $derived(labelClausesOf(q, CLUSTER_KEYS).filter((c) => labelUniverse.some((k) => tokenKeyOf(k.key, CLUSTER_KEYS) === c.key)));
 	const labelOn = $derived(labelClauses.length > 0);
 	const toggleLabel = (key: string, value: string) => (q = toggleLabelValue(q, tokenKeyOf(key, CLUSTER_KEYS), value));
 	const clearLabels = () => (q = withoutLabelClauses(q, CLUSTER_KEYS));
@@ -109,7 +120,8 @@
 	];
 	const isOn = (k: string, v: string) => !!clauseOf(q, k)?.values.includes(v);
 	/* the shared chip (filter/QuickFilters.svelte, r6 + /changes): a chip whose count is 0 would only filter to nothing, so it is not drawn */
-	const countOf = (f: (typeof QUICK)[number]) => all.filter((r) => (f.key === 'state' ? (f.value === 'problem' ? r.rank === 0 : STATE_OF(r) === f.value) : r.group === f.value)).length;
+	/* R3-UX-4: the counts follow the label filter: a cluster with no matching app is not drawn, so it is not counted either */
+	const countOf = (f: (typeof QUICK)[number]) => all.filter((r) => !labelOn || r.apps > 0).filter((r) => (f.key === 'state' ? (f.value === 'problem' ? r.rank === 0 : STATE_OF(r) === f.value) : r.group === f.value)).length;
 	const chips = $derived(QUICK.map((f) => ({ id: `${f.key}:${f.value}`, label: f.label, count: countOf(f), active: isOn(f.key, f.value), ...(f.dot ? { lead: { dot: f.dot } } : {}) })).filter((c) => c.count > 0 || c.active));
 	const pickChip = (id: string) => { const [k, v] = id.split(':'); q = toggleValue(q, k!, v!); };
 	const rows = $derived((searching ? applyQuery(all, q, DEFS, barText) : all).filter((r) => !labelOn || r.apps > 0));
@@ -210,6 +222,7 @@
 			<QueryBar defs={barDefs} rows={all} text={barText} options={barOptions} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />
 			<div class="fce-row"><QuickFilters items={chips} onpick={pickChip} label="Quick filters" />
 				<div class="fce-lc"><LabelControl universe={labelUniverse} taken={CLUSTER_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="cluster" phoneWord={false} /></div></div>
+			<LabelUnapplied universe={labelUniverse} taken={CLUSTER_KEYS} ready={all.length > 0} class="mt-2" />
 		</div>
 	{/if}
 

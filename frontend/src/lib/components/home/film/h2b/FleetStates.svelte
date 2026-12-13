@@ -29,7 +29,7 @@
 	import GroupRollup from '$lib/components/labels/GroupRollup.svelte';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import LabelChips from '$lib/components/new/LabelChips.svelte';
-	import { countWord, groupRollup, rollupText, type RollupState, type RollupPart } from '$lib/labels/labels';
+	import { countWord, groupRollup, unappliedClauses, rollupText, type RollupState, type RollupPart } from '$lib/labels/labels';
 	import FleetLookRows from './FleetLookRows.svelte';
 	import type { HomeState } from '$lib/components/new/data';
 	import type { HomeFilm } from '../home-film';
@@ -37,11 +37,14 @@
 	/* every app once on its worst state, then only the apps this card's own label scope keeps (no scope = all) */
 	const rollouts = $derived(liveSource()?.rollouts ?? []);
 	const looksAll = $derived(looksByApp(environmentsPipeline(hs)));
-	const clauses = $derived(clausesOfParams(page.url.searchParams));
+	const urlClauses = $derived(clausesOfParams(page.url.searchParams));
 	const scope = $derived(clauses.length ? appsMatching(rollouts, clauses) : null);
 	const looks = $derived(scope ? new Map([...looksAll].filter(([a]) => scope.has(a))) : looksAll);
 	const S = $derived(statesOfLooks(looks));
 	const U = $derived(appLabelUniverse(rollouts, new Set(looksAll.keys())));
+	/* R3-UX-3: a clause for a key no app carries filters nothing; it stays a chip marked "not applied" */
+	const unapplied = $derived(unappliedClauses(urlClauses, U, new Set(), rollouts.length > 0));
+	const clauses = $derived(urlClauses.filter((c) => !unapplied.includes(c)));
 	const by = groupByState('home');
 	/* a remembered key no app carries is ignored (QA-4): the card is not grouped and the control still offers None */
 	const groupBy = $derived(liveGroupKey(by.key, U));
@@ -86,7 +89,7 @@
 			ontoggle={(k, v) => go(toggleLabelParam(page.url.searchParams, k, v))} /></span>
 		<span class="t-meta tabular-nums text-fg-subtle" data-fleet-rollup>{countWord(S.total, 'app')}</span>
 	{/snippet}
-	{#if clauses.length}<div class="px-4 pt-3" data-fleet-scope><LabelChips {clauses} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
+	{#if urlClauses.length}<div class="px-4 pt-3" data-fleet-scope><LabelChips {clauses} {unapplied} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
 	{#if clauses.length && !S.total}
 		<div><LabelEmpty inset noun="app" onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} /></div>
 	{:else if groupBy}
