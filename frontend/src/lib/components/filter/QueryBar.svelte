@@ -338,15 +338,23 @@
 			input?.blur();
 			return;
 		}
+		/* R5-QA-3: the not-applied tokens sit after the applied ones, so Backspace reaches them first, the same arm-then-remove walk */
+		if (e.key === 'Backspace' && atStart && notApplied.length) {
+			e.preventDefault();
+			const last = notApplied[notApplied.length - 1]!.key;
+			if (armed === last) { armed = null; onclearnotapplied?.(last); } else armed = last;
+			return;
+		}
 		if (e.key === 'Backspace' && atStart && toks.length) {
 			e.preventDefault();
 			const last = toks[toks.length - 1]!.key;
 			if (armed === last) removeTok(last); else armed = last;
 			return;
 		}
-		if (e.key === 'ArrowLeft' && atStart && toks.length) {
+		if (e.key === 'ArrowLeft' && atStart && (toks.length || notApplied.length)) {
 			e.preventDefault();
-			box?.querySelector<HTMLElement>(`[data-token="${toks[toks.length - 1]!.key}"]`)?.focus();
+			const all = box?.querySelectorAll<HTMLElement>('[data-token], [data-token-na]');
+			all?.[all.length - 1]?.focus();
 			return;
 		}
 		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -413,14 +421,17 @@
 		if (mode === 'values') toProps(); else open = true;
 		input?.focus();
 	}
-	function ontokkey(e: KeyboardEvent, i: number) {
-		const els = () => [...(box?.querySelectorAll<HTMLElement>('[data-token]') ?? [])];
+	function ontokkey(e: KeyboardEvent) {
+		const els = () => [...(box?.querySelectorAll<HTMLElement>('[data-token], [data-token-na]') ?? [])];
+		const me = e.currentTarget as HTMLElement;
+		const i = els().indexOf(me);
 		if (e.key === 'ArrowLeft') { e.preventDefault(); els()[Math.max(0, i - 1)]?.focus(); }
 		else if (e.key === 'ArrowRight') { e.preventDefault(); (els()[i + 1] ?? input)?.focus(); }
 		else if (e.key === 'Backspace' || e.key === 'Delete') {
 			e.preventDefault();
 			const prev = els()[i - 1];
-			removeTok(toks[i]!.key, false);
+			const na = me.dataset.tokenNa;
+			if (na !== undefined) onclearnotapplied?.(na); else removeTok(me.dataset.token!, false);
 			void tick().then(() => (prev ?? input)?.focus());
 		}
 	}
@@ -438,10 +449,10 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the field's own input owns the keyboard) -->
 	<div class="qb-box" class:on={focused} bind:this={box} onclick={onfieldclick}>
 		<SearchOutline class="qb-glyph h-4 w-4" aria-hidden="true" />
-		{#each toks as t, i (t.key)}
+		{#each toks as t (t.key)}
 			<span class="qb-tok" class:armed={armed === t.key} class:editing={showPanel && mode === 'values' && vkey === t.key}>
 				<button type="button" class="qb-tok-btn" data-token={t.key} title={tokTitle(t)} aria-label="{t.label ? 'Label ' : ''}{t.prop}{t.not ? ' is not' : ''}: {t.all}. Change"
-					onclick={() => (mode === 'values' && vkey === t.key && showPanel ? toProps() : toValues(t.key, 'click'))} onkeydown={(e) => ontokkey(e, i)}>
+					onclick={() => (mode === 'values' && vkey === t.key && showPanel ? toProps() : toValues(t.key, 'click'))} onkeydown={ontokkey}>
 					<span class="qb-tok-prop">{#if t.label}<TagOutline class="qb-tok-tag" aria-hidden="true" />{/if}<span class="qb-tok-key">{t.prop}</span>{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}<span class="qb-tok-colon">:</span></span>
 					<span class="qb-tok-val">{t.vals}</span>
 				</button>
@@ -449,13 +460,13 @@
 			</span>
 		{/each}
 		{#each notApplied as t (t.key)}
-			<span class="qb-tok qb-tok-un" data-token-unapplied={t.key} title="{t.prop}{t.not ? ' is not' : ''}: {t.vals} - not applied, no rollout has this label">
+			<span class="qb-tok qb-tok-un" class:armed={armed === t.key} data-token-unapplied={t.key} title="{t.prop}{t.not ? ' is not' : ''}: {t.vals} - not applied">
 				<span class="qb-tok-btn qb-tok-static" role="group" aria-label="Label {t.prop}{t.not ? ' is not' : ''}: {t.vals}, not applied">
 					<span class="qb-tok-prop"><TagOutline class="qb-tok-tag" aria-hidden="true" /><span class="qb-tok-key">{t.prop}</span>{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}<span class="qb-tok-colon">:</span></span>
 					<span class="qb-tok-val">{t.vals}</span>
 					<span class="qb-tok-na">not applied</span>
 				</span>
-				<button type="button" class="qb-tok-x" tabindex="-1" aria-label="Remove {t.prop} filter" title="Remove" onclick={() => onclearnotapplied?.(t.key)}><CloseOutline class="h-3 w-3" aria-hidden="true" /></button>
+				<button type="button" class="qb-tok-x" data-token-na={t.key} onkeydown={ontokkey} aria-label="Remove {t.prop} filter" title="Remove" onclick={() => onclearnotapplied?.(t.key)}><CloseOutline class="h-3 w-3" aria-hidden="true" /></button>
 			</span>
 		{/each}
 		<input bind:this={input} value={draft} {oninput} onkeydown={onkey} onfocus={() => { if (quiet) return; open = true; if (matchMedia?.('(max-width: 639px)')?.matches) root?.scrollIntoView({ block: 'start' }); }}

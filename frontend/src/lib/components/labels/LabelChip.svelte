@@ -22,7 +22,7 @@
 	} = $props();
 </script>
 
-<span class="lchip" data-label-chip data-unapplied={unapplied || undefined} title={unapplied ? `${prop}: not applied, no rollout has this label` : (title ?? `${prop}${not ? ' is not' : ''}: ${value}`)}>
+<span class="lchip" data-label-chip data-unapplied={unapplied || undefined} title={unapplied ? `${prop}: not applied` : (title ?? `${prop}${not ? ' is not' : ''}: ${value}`)}>
 	<span class="lchip-b"><TagOutline class="lchip-tag" aria-hidden="true" /><span class="lchip-k"><span class="lchip-key">{prop}</span>{#if not}<span class="lchip-op">&nbsp;is not</span>{/if}<span class="lchip-colon">:</span></span><span class="lchip-v">{value}</span>{#if unapplied}<span class="lchip-na">not applied</span>{/if}</span>
 	<button type="button" class="lchip-x" aria-label="Remove {prop} filter" onclick={onclear}><CloseOutline class="h-3 w-3" aria-hidden="true" /></button>
 </span>
