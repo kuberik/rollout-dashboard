@@ -18,10 +18,10 @@ import { TIERS } from '$lib/view-models/sites-waves';
 import { dirPage, wordText, byName, byRecent, byTier, tierRank, type DirItem, type DirPage } from './dir-model';
 import { waveMark, type WaveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 import { rolloutDefs, type Entry } from '../rollouts-filter';
-import { EMPTY_QUERY, valuesOfFacet, matches, parseQuery, queryParams, clauseOf, setValues, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
+import { EMPTY_QUERY, valuesOfFacet, matches, parseQuery, queryParams, clauseOf, setValues, removeClause, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
 import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
 import type { StateKey } from '../rollouts-filter';
-import { labelUniverse, labelFacetDefs, valuesFromLabels, parseLabelClauses, withLabelParams, withoutLabelClauses, groupByLabel, groupRollup, type RollupPart, type Labels, type LabelKey, type ValuesOf } from '$lib/labels/labels';
+import { tokenKeyOf, labelMenu, labelUniverse, labelFacetDefs, valuesFromLabels, parseLabelClauses, withLabelParams, withoutLabelClauses, groupByLabel, groupRollup, type RollupPart, type Labels, type LabelKey, type ValuesOf } from '$lib/labels/labels';
 import { rolloutPath, sourceClusterName } from '$lib/source-dashboard';
 
 export type ViewId = 'all' | 'needs' | 'failing' | 'mine' | 'held';
@@ -234,11 +234,14 @@ export function r6Base(hs: HomeState, nowMs: number): R6Base {
  * already picked.
  */
 export function r6LabelMenu(B: R6Base, f0: FilterQuery): LabelKey[] {
-	const f = withoutLabelClauses(canonQuery(f0), OWN_KEYS);
-	const { query: fk, blank } = withoutUnknown(f, unknownOf(B, f));
-	if (blank) return [];
-	const rows = isEmpty(fk) ? B.all : B.all.filter((i) => r6Matches(i, fk, B.defs));
-	return labelUniverse(rows, (i: DirItem) => B.labels.get(i.href));
+	const f = canonQuery(f0);
+	/* R5-QA-1/2: keys and values from the unfiltered universe (never empty because other filters keep nothing), counts over the rows kept by every clause but the key's own */
+	return labelMenu(B.universe, (tk) => {
+		const { query: fk, blank } = withoutUnknown(removeClause(f, tk), unknownOf(B, removeClause(f, tk)));
+		if (blank) return [];
+		const rows = isEmpty(fk) ? B.all : B.all.filter((i) => r6Matches(i, fk, B.defs));
+		return labelUniverse(rows, (i: DirItem) => B.labels.get(i.href));
+	}, OWN_KEYS);
 }
 /** the query half: what the bar keeps, in the chosen sort's pre-built order, the first `limit` shown ("Show 50 more" raises it by CAP) */
 export function r6Filter(B: R6Base, f0: FilterQuery, limit = CAP, sel: string | null = null, groupBy = ''): R6Page {
@@ -262,9 +265,14 @@ export function r6Filter(B: R6Base, f0: FilterQuery, limit = CAP, sel: string | 
 	for (const i of kept) groupCounts[B.group.get(i) ?? groupOf(i, B.asks)]++;
 	/* GROUP BY A LABEL (label-grouping): the kept rows, still in the chosen sort's order, fall into groups of one label's values (size, then name; "No <key>" last);
 	   the state dividers give way to the label dividers. A key no rollout carries groups nothing (the list stays as it was). */
-	const groupKey = groupBy && B.universe.some((k) => k.key === groupBy) ? groupBy : '';
+	let groupKey = groupBy && B.universe.some((k) => k.key === groupBy) ? groupBy : '';
 	const labelGroupOf = new Map<DirItem, string>();
 	let labelGroups: LabelGroupInfo[] = [];
+	if (groupKey) {
+		const gs = groupByLabel(kept, groupKey, labelValuesOf(B.labels));
+		/* R5-UX-1: ONE group that is the filter itself ("payments" under team:payments, "No team" under -team:...) adds nothing: no divider, the list reads as the scoped list (Home's R4-UX-6 rule) */
+		if (gs.length === 1 && f.clauses.some((c) => c.key === tokenKeyOf(groupKey, OWN_KEYS) && c.values.length)) groupKey = '';
+	}
 	if (groupKey) {
 		const gs = groupByLabel(kept, groupKey, labelValuesOf(B.labels));
 		labelGroups = gs.map((g) => ({ id: `l:${g.value}`, value: g.value, title: g.title, count: g.rows.length, rollup: rollupOfItems(g.rows) }));

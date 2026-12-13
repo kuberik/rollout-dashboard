@@ -1,4 +1,4 @@
-import { it, expect } from 'vitest';
+import { it, expect, describe } from 'vitest';
 import { r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H, r6Defs, r6LabelMenu } from './r6-model';
 import { labelUniverse } from '$lib/labels/labels';
 import { EMPTY_QUERY } from '$lib/components/filter/filter-model';
@@ -384,4 +384,29 @@ it('the label menu counts the rows kept by everything except the label clauses',
 	expect(count(menu, 'payments')).toBeLessThan(count(all, 'payments'));
 	/* a label clause itself does not shrink the menu: the other values of the picked key stay offered */
 	expect(count(r6LabelMenu(B, parseR6(new URLSearchParams('state=failing&label.team=payments'))), 'search')).toBe(count(menu, 'search'));
+});
+
+/* R5-QA-1 / R5-QA-2 / R5-UX-1 */
+describe('label menu on Rollouts (R5)', () => {
+	const B0 = r6Base('incident', now);
+	const labels = new Map<string, Record<string, string>>(B0.all.map((i, n): [string, Record<string, string>] => [i.href, { team: n % 2 ? 'payments' : 'search', tier: n % 3 ? 'backend' : 'frontend' }]));
+	const universe = labelUniverse(B0.all, (i) => labels.get(i.href));
+	const B = { ...B0, labels, universe, defs: r6Defs(B0.all, { asks: B0.asks, mine: new Set(), labels, universe }) };
+	const row = (k: ReturnType<typeof r6LabelMenu>, key: string, v: string) => k.find((x) => x.key === key)!.values.find((x) => x.value === v)!.rows;
+	it('keys and values never vanish when the other filters keep zero rows; counts are 0', () => {
+		const m = r6LabelMenu(B, parseR6(new URLSearchParams('q=zzznomatchzzz')));
+		expect(m.map((k) => k.key).sort()).toEqual(universe.map((k) => k.key).sort());
+		expect(row(m, 'team', 'payments')).toBe(0);
+	});
+	it('a label clause of ANOTHER key narrows the counts, its own key does not', () => {
+		const all = r6LabelMenu(B, EMPTY_QUERY);
+		const m = r6LabelMenu(B, parseR6(new URLSearchParams('label.team=payments')));
+		expect(row(m, 'team', 'search')).toBe(row(all, 'team', 'search'));
+		expect(row(m, 'tier', 'frontend')).toBe(r6Filter(B, parseR6(new URLSearchParams('label.team=payments&label.tier=frontend'))).matched);
+		expect(row(m, 'tier', 'frontend')).toBeLessThan(row(all, 'tier', 'frontend'));
+	});
+	it('one group equal to the filter draws no label divider', () => {
+		expect(r6Filter(B, parseR6(new URLSearchParams('label.team=payments')), 100, null, 'team').groupKey).toBe('');
+		expect(r6Filter(B, EMPTY_QUERY, 100, null, 'team').groupKey).toBe('team');
+	});
 });

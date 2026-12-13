@@ -81,6 +81,20 @@ export function labelUniverseOver<R, I>(rows: readonly R[], itemsOf: (row: R) =>
 }
 
 /**
+ * R5-QA-1 / R5-QA-2: THE ONE menu rule, for every page's Label (and Group) menu. Keys and values come from the UNFILTERED `universe` (a menu never shrinks or vanishes
+ * because other filters leave no rows) and keep its order (busiest first, then name: the bar's suggestions sort the same way, R5-UX-4). Each COUNT is what picking the
+ * value would draw: `countsWithout(tokenKey)` returns the keys of the rows kept by every clause EXCEPT the clause of that key (the autocomplete's rule), so the other values
+ * of a key already picked are still offered. A value no kept row carries counts 0.
+ */
+export function labelMenu(universe: readonly LabelKey[], countsWithout: (tokenKey: string) => readonly LabelKey[], taken: ReadonlySet<string> = new Set()): LabelKey[] {
+	return universe.map((k) => {
+		const c = countsWithout(tokenKeyOf(k.key, taken)).find((x) => x.key === k.key);
+		const by = new Map((c?.values ?? []).map((v) => [v.value, v.rows]));
+		return { key: k.key, rows: c?.rows ?? 0, values: k.values.map((v) => ({ value: v.value, rows: by.get(v.value) ?? 0 })) };
+	});
+}
+
+/**
  * R3-DES-3: ONE key order for every Group and Label menu. Each page counts coverage in its own rows (apps, changes, clusters, deploys), so sorting by
  * those counts gave a different order per page. The order is the fleet's: keys by the number of ROLLOUTS carrying them, then name. The always-mounted
  * layout FleetGate calls `rememberKeyOrder` with the rollout universe; `orderKeys` sorts any page's keys by it (a key the rollouts do not know sorts after,
@@ -221,6 +235,8 @@ export function groupByLabel<E>(rows: readonly E[], key: string, valuesOf: Value
 export const noWord = (key: string): string => `No ${shortKey(key)}`;
 /** a key as a person says it: the name after the last slash */
 export const shortKey = (key: string): string => key.slice(key.lastIndexOf('/') + 1);
+/** R5-UX-3: the empty state's button names what it clears: the one label key ("Clear team filter"), "Clear label filters" for several, "Clear filters" when other filters or words are on too (then it clears them all) */
+export const clearWord = (labelKeys: readonly string[], mixed: boolean): string => (mixed ? 'Clear filters' : labelKeys.length === 1 ? `Clear ${shortKey(labelKeys[0]!)} filter` : 'Clear label filters');
 
 /* ---------------------------------------------------------------- words */
 

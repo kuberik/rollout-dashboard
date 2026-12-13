@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
+	labelMenu, clearWord,
 	isToolLabel, visibleLabels, labelUniverse, labelKeys, valuesFromLabels, groupByLabel, countWord, noWord, loadGroupBy, saveGroupBy,
 	groupRollup, rollupText, toggleLabelValue, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf, rememberKeyOrder, orderKeys, unappliedClauses, appliedClauses
 } from './labels';
@@ -215,5 +216,37 @@ describe('unknown label keys (R3-UX-3)', () => {
 		const cs = [{ key: 'squad', op: 'is' as const, values: ['x'] }];
 		expect(filterByLabels(pageRows, cs, vOf, new Set(), fleetApplied)).toHaveLength(0);
 		expect(unappliedClauses(cs, fleetApplied)).toEqual([]);
+	});
+});
+
+/* R5-QA-1 / R5-QA-2 / R5-UX-3: the one menu rule */
+describe('labelMenu', () => {
+	const U = [
+		{ key: 'team', rows: 5, values: [{ value: 'search', rows: 3 }, { value: 'payments', rows: 2 }] },
+		{ key: 'tier', rows: 5, values: [{ value: 'backend', rows: 4 }, { value: 'frontend', rows: 1 }] }
+	];
+	it('keeps every key and value of the universe, counts 0 when nothing is kept', () => {
+		const m = labelMenu(U, () => []);
+		expect(m.map((k) => k.key)).toEqual(['team', 'tier']);
+		expect(m[0]!.values.map((v) => [v.value, v.rows])).toEqual([['search', 0], ['payments', 0]]);
+	});
+	it('counts each key over the rows kept by every clause but its own, in the universe order', () => {
+		const seen: string[] = [];
+		const m = labelMenu(U, (tk) => { seen.push(tk); return tk === 'team' ? [{ key: 'team', rows: 2, values: [{ value: 'payments', rows: 2 }] }] : [{ key: 'tier', rows: 1, values: [{ value: 'frontend', rows: 1 }] }]; });
+		expect(seen).toEqual(['team', 'tier']);
+		expect(m[0]!.values).toEqual([{ value: 'search', rows: 0 }, { value: 'payments', rows: 2 }]);
+		expect(m[1]!.values).toEqual([{ value: 'backend', rows: 0 }, { value: 'frontend', rows: 1 }]);
+	});
+	it('a key that collides with a facet is asked for as label.<key>', () => {
+		const seen: string[] = [];
+		labelMenu([{ key: 'env', rows: 1, values: [{ value: 'a', rows: 1 }] }], (tk) => { seen.push(tk); return []; }, new Set(['env']));
+		expect(seen).toEqual(['label.env']);
+	});
+});
+describe('clearWord', () => {
+	it('names the label, or clears all when other filters are on', () => {
+		expect(clearWord(['team'], false)).toBe('Clear team filter');
+		expect(clearWord(['team', 'tier'], false)).toBe('Clear label filters');
+		expect(clearWord(['team'], true)).toBe('Clear filters');
 	});
 });

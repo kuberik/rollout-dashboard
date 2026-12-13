@@ -14,9 +14,9 @@
 	import { unappliedTokens, clearUnapplied } from '$lib/components/new/label-unapplied';
 	import { appliedKeys } from '$lib/labels/fleet-labels.svelte';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
-	import { labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, withoutLabelClauses, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { labelMenu, labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, withoutLabelClauses, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
-	import { applyQuery, toggleValue, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
+	import { applyQuery, matches, toggleValue, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import { displayTimeZone } from '$lib/timezone.svelte';
 	import { formatClockTime } from '$lib/display-time';
@@ -453,7 +453,7 @@
 	/** the menus' value counts come from the WINDOWED feed (`optionsOf` leaves each property's own clause out of its counts, so picking Failed keeps Failed's count) */
 	const windowedAll = $derived(allEntries.filter((e) => inRange(e.timestamp)));
 	/* the Label menu counts DEPLOYS over the rows the page draws (the range, before any filter), the same rows the bar's suggestions count (R1-UX-2) */
-	const labelKeysShown = $derived(labelUniverse(windowedAll, entryLabels));
+	const labelKeysShown = $derived(labelMenu(labelUniverse(windowedAll, entryLabels), (tk) => labelUniverse(windowedAll.filter((e) => matches(e, query, facetDefs, activityText, tk)), entryLabels), ACTIVITY_KEYS));
 
 	const feed = $derived(
 		windowed.filter((e) => inSelectedBucket(e.timestamp)).slice(0, 60)
