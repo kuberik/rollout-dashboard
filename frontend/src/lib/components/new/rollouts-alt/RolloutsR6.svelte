@@ -20,7 +20,7 @@
 	import ToolbarMenu from '$lib/components/labels/ToolbarMenu.svelte';
 	import GroupRollup from '$lib/components/labels/GroupRollup.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
-	import LabelUnapplied from '../LabelUnapplied.svelte';
+	import { unappliedTokens, clearUnapplied } from '../label-unapplied';
 	import { labelClausesOf, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { groupByState } from '../group-by.svelte';
 	import Card from '$lib/components/Card.svelte';
@@ -200,7 +200,7 @@
 	{#if M.D.empty}
 		<div class="empty" data-list-empty><ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" /><p class="t-ui text-fg">No rollouts yet</p><p class="t-meta text-fg-subtle">Rollouts appear here as soon as one is deployed.</p></div>
 	{:else}
-		<div class="tb"><div class="qbw"><QueryBar strict rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
+		<div class="tb"><div class="qbw"><QueryBar strict notApplied={unappliedTokens(page.url.searchParams, OWN_KEYS)} onclearnotapplied={(k) => clearUnapplied(k, OWN_KEYS)} rows={M.all} defs={barDefs} text={r6Text} query={f} onchange={(n) => write(n)} hints={HINTS} placeholder="Search rollouts, or filter by state, env, needs:you, by:me" placeholderShort="Search or filter" label="Search and filter rollouts" /></div>
 		<div class="vr"><div class="vw" data-r6-views><QuickFilters items={quick} onpick={(id) => pick(id as ViewId)} role="group" label="Saved views" /></div>
 		{#if B.universe.length}<div class="vl"><LabelControl universe={B.universe} taken={OWN_KEYS} {groupBy} ongroup={setGroup} clauses={labelClauses} ontoggle={toggleLabel} phoneWord={false} /></div>{/if}
 		<div class="vc">
@@ -208,7 +208,6 @@
 				{#snippet children(close)}{#each SORTS as id (id)}<button type="button" role="menuitemradio" aria-checked={sortNow === id} class="si" data-sort={id} onclick={() => { setSort(id); close(); }}><span class="sc">{#if sortNow === id}<CheckOutline class="vi" size="sm" aria-hidden="true" />{/if}</span>{SORT_LABEL[id]}</button>{/each}{/snippet}
 			</ToolbarMenu></div>
 		</div></div></div>
-		<LabelUnapplied universe={B.universe} taken={OWN_KEYS} ready={M.all.length > 0} class="mb-3" />
 		<!-- the header slot: a caller's own, else the Fleet lane's slim strip when the query names exactly one env: or cluster: (exp/fleet filter-head) -->
 		{#if header}<div class="mb-4" data-r6-header-slot>{@render header()}</div>
 		{:else if soleValue(f, 'env') && !soleValue(f, 'cluster')}<div class="mb-4" data-r6-header-slot><EnvFilterHeader {f} now={nowMs} /></div>

@@ -11,6 +11,7 @@ import { apiJson, ApiError, pollWhenHealthy, staleTimeWhenHealthy } from '$lib/a
 import { rolloutsList } from '../rollouts-page';
 import { scenarioOf } from '../scenario';
 import { filterByLabelParams, valuesFromLabels } from '$lib/labels/labels';
+import { appliedKeys } from '$lib/labels/fleet-labels.svelte';
 import { fleetModel, type Fleet, type FleetFacts } from './fleet-model';
 
 export const fleetClustersQueryKey = ['fleet-clusters'] as const;
@@ -57,7 +58,7 @@ export function createFleet() {
 		return fleetModel({
 			page: rolloutsList(scenarioOf(page.url)),
 			/* the URL's `label.*` filter scopes the counts (FleetGate `labels` does the same for the page model above) */
-			rollouts: filterByLabelParams(d.rollouts?.items ?? [], new URLSearchParams(page.url.search), valuesFromLabels((r) => r.metadata?.labels)),
+			rollouts: filterByLabelParams(d.rollouts?.items ?? [], new URLSearchParams(page.url.search), valuesFromLabels((r) => r.metadata?.labels), new Set(), appliedKeys()),
 			environments: d.environments?.items ?? [],
 			clusters: d.clusters ?? [],
 			clusterErrors: d.clusterErrors,

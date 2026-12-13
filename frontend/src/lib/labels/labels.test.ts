@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
 	isToolLabel, visibleLabels, labelUniverse, labelKeys, valuesFromLabels, groupByLabel, countWord, noWord, loadGroupBy, saveGroupBy,
-	groupRollup, rollupText, toggleLabelValue, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf, rememberKeyOrder, orderKeys, unappliedClauses
+	groupRollup, rollupText, toggleLabelValue, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf, rememberKeyOrder, orderKeys, unappliedClauses, appliedClauses
 } from './labels';
 import { parseQuery, queryParams } from '$lib/components/filter/filter-model';
 
@@ -194,7 +194,26 @@ describe('unknown label keys (R3-UX-3)', () => {
 	});
 	it('unappliedClauses names them, only once the rows are ready', () => {
 		const cs = [{ key: 'squad', op: 'is' as const, values: ['x'] }, { key: 'team', op: 'is' as const, values: ['zzz'] }];
-		expect(unappliedClauses(cs, labelUniverse(rows, labelsOf)).map((c) => c.key)).toEqual(['squad']);
-		expect(unappliedClauses(cs, [], new Set(), false)).toEqual([]);
+		const applied = new Set(labelUniverse(rows, labelsOf).map((k) => k.key));
+		expect(unappliedClauses(cs, applied).map((c) => c.key)).toEqual(['squad']);
+		expect(unappliedClauses(cs, new Set(), new Set(), false)).toEqual([]);
+	});
+	/* R4-QA-1 / R4-QA-2: ONE rule over the unfiltered fleet's visible keys, the same for the filter and the "not applied" mark */
+	it('a tool key is never applied: it does not filter and it is marked, on every page', () => {
+		const fleet = [r('a', { team: 'payments', 'helm.sh/chart': 'edge-1' }), r('b', { team: 'search', 'helm.sh/chart': 'edge-2' })];
+		const applied = new Set(labelUniverse(fleet, labelsOf).map((k) => k.key));
+		const cs = [{ key: 'helm.sh/chart', op: 'is' as const, values: ['edge-1'] }];
+		expect(applied.has('helm.sh/chart')).toBe(false);
+		expect(filterByLabels(fleet, cs, vOf, new Set(), applied)).toHaveLength(2);
+		expect(filterByLabels(fleet, cs, vOf)).toHaveLength(2);
+		expect(unappliedClauses(cs, applied).map((c) => c.key)).toEqual(['helm.sh/chart']);
+		expect(appliedClauses(cs, applied)).toEqual([]);
+	});
+	it('a key the fleet carries applies on a page whose own rows lack it (it empties the page, never "not applied")', () => {
+		const fleetApplied = new Set(['team', 'squad']);
+		const pageRows = [r('a', { team: 'payments' })];
+		const cs = [{ key: 'squad', op: 'is' as const, values: ['x'] }];
+		expect(filterByLabels(pageRows, cs, vOf, new Set(), fleetApplied)).toHaveLength(0);
+		expect(unappliedClauses(cs, fleetApplied)).toEqual([]);
 	});
 });

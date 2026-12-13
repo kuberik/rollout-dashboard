@@ -11,7 +11,8 @@
 		import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import FilterChip from '$lib/components/FilterChip.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
-	import LabelUnapplied from '$lib/components/new/LabelUnapplied.svelte';
+	import { unappliedTokens, clearUnapplied } from '$lib/components/new/label-unapplied';
+	import { appliedKeys } from '$lib/labels/fleet-labels.svelte';
 	import { labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
 	import { applyQuery, toggleValue, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
@@ -357,7 +358,7 @@
 	const labelKeysAll = $derived(labelUniverse(allEntries, entryLabels));
 	const facetDefs = $derived([
 		...activityFacets<ActivityEntry>(kindOf, (key) => knownEnvs.find((e) => e.key === key)?.label ?? key),
-		...labelFacetDefs<ActivityEntry>(labelKeysAll.map((k) => k.key), valuesFromLabels(entryLabels), ACTIVITY_KEYS)
+		...labelFacetDefs<ActivityEntry>([...new Set([...labelKeysAll.map((k) => k.key), ...appliedKeys()])], valuesFromLabels(entryLabels), ACTIVITY_KEYS)
 	]);
 	const query = $derived<FilterQuery>(parseActivityQuery(page.url.searchParams, facetDefs, new Set(allEntries.map((e) => e.envKey))));
 	function setQuery(next: FilterQuery) {
@@ -1301,13 +1302,12 @@
 					>
 						<!-- the chart-bucket selection is a day/hour of the chart, not a property: QueryBar has no fixed-item slot, so it stays today's removable chip beside the bar -->
 						<div class="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
-							<div class="min-w-[12rem] flex-1 basis-0 sm:basis-72"><QueryBar defs={facetDefs} rows={windowedAll} text={activityText} {query} onchange={setQuery} placeholder="Search deploys or filter" placeholderShort="Search or filter" label="Search deploys" /></div>
+							<div class="min-w-[12rem] flex-1 basis-0 sm:basis-72"><QueryBar notApplied={unappliedTokens(page.url.searchParams, ACTIVITY_KEYS)} onclearnotapplied={(k) => clearUnapplied(k, ACTIVITY_KEYS)} defs={facetDefs} rows={windowedAll} text={activityText} {query} onchange={setQuery} placeholder="Search deploys or filter" placeholderShort="Search or filter" label="Search deploys" /></div>
 							{#if selectedBucket}
 								<FilterChip removable title="Stop showing only {selectedBucketLabel}" onclick={clearBucketSelection} label={selectedBucketLabel} />
 							{/if}
 							<div class="ml-auto flex-none"><LabelControl universe={labelKeysShown} taken={ACTIVITY_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="deploy" phoneWord={false} /></div>
 						</div>
-						<LabelUnapplied universe={labelKeysAll} taken={ACTIVITY_KEYS} ready={allEntries.length > 0} class="mt-2" />
 					</div>
 
 					<!-- The hub fails soft: a spoke that did not answer is absent from every count here, and absent is not healthy. -->

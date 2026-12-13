@@ -162,25 +162,33 @@ export function matchesLabel<E>(e: E, labelKey: string, c: Pick<Clause, 'op' | '
 	const hit = have.some((v) => c.values.includes(v));
 	return c.op === 'is' ? hit : !hit;
 }
+/**
+ * THE ONE "APPLIED" RULE (R4-QA-1 / R4-QA-2): a label clause is applied iff its label key is in `applied`, the visible (non-tool) keys carried by at least one
+ * rollout of the UNFILTERED fleet (`fleet-labels.svelte.ts` publishes it; pages pass `appliedKeys()`). Unapplied clauses never filter and every page marks them
+ * "not applied" with `unappliedClauses`. Without `applied` (pure callers, tests) the keys the given rows carry stand in, tool keys excluded.
+ */
+export function appliedClauses(clauses: readonly Clause[], applied: ReadonlySet<string>, taken: ReadonlySet<string> = new Set()): Clause[] {
+	return clauses.filter((c) => c.values.length && applied.has(labelKeyOf(c.key, taken)));
+}
 /** the rows that pass every label clause (AND across keys, OR within a key); pages with a QueryBar filter through the bar instead */
-export function filterByLabels<E>(rows: readonly E[], clauses: readonly Clause[], valuesOf: ValuesOf<E>, taken: ReadonlySet<string> = new Set()): E[] {
-	/* R3-UX-3: a clause naming a key NO row carries (a typo, a stale shared link) filters nothing; pages draw it as a "not applied" chip (`unappliedClauses`) */
-	const live = clauses.filter((c) => c.values.length && rows.some((e) => valuesOf(e, labelKeyOf(c.key, taken)).length));
+export function filterByLabels<E>(rows: readonly E[], clauses: readonly Clause[], valuesOf: ValuesOf<E>, taken: ReadonlySet<string> = new Set(), applied?: ReadonlySet<string>): E[] {
+	const live = applied
+		? appliedClauses(clauses, applied, taken)
+		: clauses.filter((c) => c.values.length && !isToolLabel(labelKeyOf(c.key, taken)) && rows.some((e) => valuesOf(e, labelKeyOf(c.key, taken)).length));
 	if (!live.length) return rows as E[];
 	return rows.filter((e) => live.every((c) => matchesLabel(e, labelKeyOf(c.key, taken), c, valuesOf)));
 }
 /**
- * R3-UX-3: the clauses that name a key the page's rows do not carry (`known` = the page's UNFILTERED key universe). They are not applied anywhere; every page draws them
- * the same way, a chip marked "not applied" with its x. `ready` false (rows still loading) = none, so a real key never flashes as unapplied.
+ * The clauses the rule above does NOT apply (a typo, a stale shared link, a tool key). Every page draws them the same way, marked "not applied" with an x.
+ * `ready` false (the fleet is still loading) = none, so a real key never flashes as unapplied.
  */
-export function unappliedClauses(clauses: readonly Clause[], known: readonly { key: string }[], taken: ReadonlySet<string> = new Set(), ready = true): Clause[] {
+export function unappliedClauses(clauses: readonly Clause[], applied: ReadonlySet<string>, taken: ReadonlySet<string> = new Set(), ready = true): Clause[] {
 	if (!ready) return [];
-	const have = new Set(known.map((k) => k.key));
-	return clauses.filter((c) => c.values.length && !have.has(labelKeyOf(c.key, taken)));
+	return clauses.filter((c) => c.values.length && !applied.has(labelKeyOf(c.key, taken)));
 }
 /** `filterByLabels` straight from the URL */
-export const filterByLabelParams = <E,>(rows: readonly E[], params: URLSearchParams, valuesOf: ValuesOf<E>, taken: ReadonlySet<string> = new Set()): E[] =>
-	filterByLabels(rows, parseLabelClauses(params, taken), valuesOf, taken);
+export const filterByLabelParams = <E,>(rows: readonly E[], params: URLSearchParams, valuesOf: ValuesOf<E>, taken: ReadonlySet<string> = new Set(), applied?: ReadonlySet<string>): E[] =>
+	filterByLabels(rows, parseLabelClauses(params, taken), valuesOf, taken, applied);
 
 /** QueryBar facets for label keys (`many`: a row carries several values of a key, e.g. a change touching several apps): token `team:payments`, URL `label.team` (honoured through FacetDef.param) */
 export function labelFacetDefs<E>(keys: readonly string[], valuesOf: ValuesOf<E>, taken: ReadonlySet<string>, many = false): FacetDef<E>[] {

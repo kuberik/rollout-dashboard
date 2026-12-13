@@ -53,9 +53,14 @@
 		placeholder = 'Search or filter',
 		placeholderShort = 'Search or filter',
 		label = 'Search and filter',
-		strict = false
+		strict = false,
+		notApplied = [],
+		onclearnotapplied
 	}: {
 		defs: FacetDef<E>[];
+		/** R4-DES-3 / R4-UX-2: label clauses the address names that the ONE applied rule does not apply (a key no rollout carries): drawn as bar tokens marked "not applied", struck value, with their x; they never filter */
+		notApplied?: { key: string; prop: string; not: boolean; vals: string }[];
+		onclearnotapplied?: (key: string) => void;
 		rows?: E[];
 		text?: (e: E) => string[];
 		options?: (key: string) => Option[];
@@ -437,10 +442,20 @@
 			<span class="qb-tok" class:armed={armed === t.key} class:editing={showPanel && mode === 'values' && vkey === t.key}>
 				<button type="button" class="qb-tok-btn" data-token={t.key} title={tokTitle(t)} aria-label="{t.label ? 'Label ' : ''}{t.prop}{t.not ? ' is not' : ''}: {t.all}. Change"
 					onclick={() => (mode === 'values' && vkey === t.key && showPanel ? toProps() : toValues(t.key, 'click'))} onkeydown={(e) => ontokkey(e, i)}>
-					<span class="qb-tok-prop">{#if t.label}<TagOutline class="qb-tok-tag" aria-hidden="true" />{/if}{t.prop}{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}:</span>
+					<span class="qb-tok-prop">{#if t.label}<TagOutline class="qb-tok-tag" aria-hidden="true" />{/if}<span class="qb-tok-key">{t.prop}</span>{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}<span class="qb-tok-colon">:</span></span>
 					<span class="qb-tok-val">{t.vals}</span>
 				</button>
 				<button type="button" class="qb-tok-x" tabindex="-1" aria-label="Remove {t.prop} filter" title="Remove" onclick={() => removeTok(t.key)} data-token-remove={t.key}><CloseOutline class="h-3 w-3" aria-hidden="true" /></button>
+			</span>
+		{/each}
+		{#each notApplied as t (t.key)}
+			<span class="qb-tok qb-tok-un" data-token-unapplied={t.key} title="{t.prop}{t.not ? ' is not' : ''}: {t.vals} - not applied, no rollout has this label">
+				<span class="qb-tok-btn qb-tok-static" role="group" aria-label="Label {t.prop}{t.not ? ' is not' : ''}: {t.vals}, not applied">
+					<span class="qb-tok-prop"><TagOutline class="qb-tok-tag" aria-hidden="true" /><span class="qb-tok-key">{t.prop}</span>{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}<span class="qb-tok-colon">:</span></span>
+					<span class="qb-tok-val">{t.vals}</span>
+					<span class="qb-tok-na">not applied</span>
+				</span>
+				<button type="button" class="qb-tok-x" tabindex="-1" aria-label="Remove {t.prop} filter" title="Remove" onclick={() => onclearnotapplied?.(t.key)}><CloseOutline class="h-3 w-3" aria-hidden="true" /></button>
 			</span>
 		{/each}
 		<input bind:this={input} value={draft} {oninput} onkeydown={onkey} onfocus={() => { if (quiet) return; open = true; if (matchMedia?.('(max-width: 639px)')?.matches) root?.scrollIntoView({ block: 'start' }); }}
@@ -531,10 +546,19 @@
 	.qb-tok.armed { background: var(--qb-wash-2); box-shadow: inset 0 0 0 1px var(--k-line-strong); }
 	.qb-tok-btn { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; height: 100%; padding: 0 2px 0 8px; font-size: 12px; line-height: 24px; border-radius: 4px 0 0 4px; cursor: pointer; }
 	.qb-tok-btn:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
-	.qb-tok-prop { flex: 0 100 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg-muted); font-weight: 400; }
-	.qb-tok-prop :global(.qb-tok-tag) { display: inline-block; width: 12px; height: 12px; margin: 0 3px 0 0; vertical-align: -1px; color: var(--k-fg-subtle); }
+	.qb-tok-prop { display: inline-flex; align-items: baseline; flex: 0 100 auto; min-width: 0; color: var(--k-fg-muted); font-weight: 400; white-space: nowrap; }
+	/* R4-UX-3: the KEY gives way first (ellipsis); the operator word and the colon never truncate */
+	.qb-tok-key { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+	.qb-tok-op, .qb-tok-colon { flex: none; }
+	.qb-tok-prop :global(.qb-tok-tag) { display: inline-block; flex: none; width: 12px; height: 12px; margin: 0 3px 0 0; vertical-align: -1px; color: var(--k-fg-subtle); }
 	.qb-tok-op { color: var(--k-fg); font-weight: 500; }
-	.qb-tok-val { flex: 0 1 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg); font-weight: 500; }
+	/* R4-DES-1: the value is as wide as its text and left-aligned ("Author: Me" stays the 95px it was); it only shrinks (ellipsis) when the key has already given way */
+	.qb-tok-val { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--k-fg); font-weight: 500; }
+	/* a clause the applied rule does not apply: struck value + the words, never only a wavy underline */
+	.qb-tok-un .qb-tok-val { color: var(--k-fg-muted); font-weight: 400; text-decoration: line-through; text-decoration-thickness: 1px; }
+	.qb-tok-na { flex: none; color: var(--k-fg-muted); font-weight: 500; }
+	.qb-tok-static { cursor: default; }
+	.qb-tok-un:hover { background: var(--qb-wash); }
 	.qb-tok-x { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 2px; border-radius: 3px; color: var(--k-fg-subtle); cursor: pointer; }
 	.qb-tok-x:hover { color: var(--k-fg); background: color-mix(in oklab, var(--k-fg) 8%, transparent); }
 	/* phone: ONE token stays on the input's line (the token's value clips with an ellipsis, the input keeps a thumb-sized slot) so a label filter never makes the bar taller (Rollouts shares its row with the Group/Label buttons); several tokens still wrap */

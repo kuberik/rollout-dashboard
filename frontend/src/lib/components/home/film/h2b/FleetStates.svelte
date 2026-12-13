@@ -29,6 +29,7 @@
 	import GroupRollup from '$lib/components/labels/GroupRollup.svelte';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import LabelChips from '$lib/components/new/LabelChips.svelte';
+	import { appliedKeys, fleetReady } from '$lib/labels/fleet-labels.svelte';
 	import { countWord, groupRollup, unappliedClauses, rollupText, type RollupState, type RollupPart } from '$lib/labels/labels';
 	import FleetLookRows from './FleetLookRows.svelte';
 	import type { HomeState } from '$lib/components/new/data';
@@ -40,9 +41,9 @@
 	const urlClauses = $derived(clausesOfParams(page.url.searchParams));
 	const U = $derived(appLabelUniverse(rollouts, new Set(looksAll.keys())));
 	/* R3-UX-3: a clause for a key no app carries filters nothing; it stays a chip marked "not applied" */
-	const unapplied = $derived(unappliedClauses(urlClauses, U, new Set(), rollouts.length > 0));
+	const unapplied = $derived(unappliedClauses(urlClauses, appliedKeys(), new Set(), fleetReady()));
 	const clauses = $derived(urlClauses.filter((c) => !unapplied.includes(c)));
-	const scope = $derived(clauses.length ? appsMatching(rollouts, clauses) : null);
+	const scope = $derived(clauses.length ? appsMatching(rollouts, clauses, appliedKeys()) : null);
 	const looks = $derived(scope ? new Map([...looksAll].filter(([a]) => scope.has(a))) : looksAll);
 	const S = $derived(statesOfLooks(looks));
 	const by = groupByState('home');
@@ -66,12 +67,15 @@
 	const mark: Record<RollupState, 'failed' | 'held' | 'deploying'> = { failing: 'failed', held: 'held', moving: 'deploying', waiting: 'held' };
 	/* the look rows and "+N more" belong to the scope too; a grouped card lists no rows (the group lines already say which team is adverse) */
 	const trouble = $derived(scope ? F.fleet.trouble.filter((t) => scope.has(t.app)) : F.fleet.trouble);
-	const look = $derived(groupBy ? [] : lookRows(trouble));
+	/* R4-UX-6: ONE group that is the filter itself ("payments" under team:payments) adds nothing: the card reads as the scoped summary, not the same word and count twice */
+	const grouped = $derived(!!groupBy && !(GROUPS.length === 1 && clauses.some((c) => c.key === groupBy && c.op === 'is')));
+	const look = $derived(grouped ? [] : lookRows(trouble));
 	/* "4 Failing" over three rows: the rest is one tap away (stress 18 -> "+15 more") */
-	const moreFailing = $derived(groupBy ? 0 : Math.max(0, S.failing - look.filter((t) => t.mark === 'failed').length));
+	const moreFailing = $derived(grouped ? 0 : Math.max(0, S.failing - look.filter((t) => t.mark === 'failed').length));
 	/* R3-DES-1: the card header already says "N apps"; the scoped row spends its words on states (the total returns only when no state is non-zero, so the row is never empty) */
 	const scopedAll = $derived(groupRollup({ failing: S.failing, held: S.held, moving: S.moving }, S.total, 'app'));
-	const scopedParts = $derived(scopedAll.length > 1 ? scopedAll.filter((p) => p.state !== 'total') : scopedAll);
+	/* R4-QA-4: with nothing adverse the row says ONE word instead of repeating the header's "N apps" */
+	const scopedParts = $derived<RollupPart[]>(scopedAll.length > 1 ? scopedAll.filter((p) => p.state !== 'total') : [{ state: 'total', n: S.total, text: 'All healthy' }]);
 	const cells = $derived([
 		{ k: 'failing', n: S.failing, word: 'Failing', href: to('failing'), color: SEG_COLOR.failing },
 		{ k: 'held', n: S.held, word: 'Held', href: to('held'), color: SEG_COLOR.held },
@@ -92,7 +96,7 @@
 	{#if urlClauses.length}<div class="px-4 pt-3" data-fleet-scope><LabelChips {clauses} {unapplied} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
 	{#if clauses.length && !S.total}
 		<div><LabelEmpty inset noun="app" onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} /></div>
-	{:else if groupBy}
+	{:else if grouped}
 		<!-- GROUPED (label-grouping r2, R2-DECISIONS section 1): one line per label value, in the one header grammar: value, then the adverse states in words
 		     (a mark only on a non-zero state, text neutral), then "N apps". Reference: the FleetLookRows row (44px link, hairline between). -->
 		<ul class="fg m-0 list-none p-0" data-fleet-groups data-group-by={groupBy} data-layout="list">
@@ -130,6 +134,11 @@
 <style>
 	/* the 32px menu buttons must not grow the 47px header: the wrapper gives back the card header's own padding */
 	.fq-c { margin: -8px 0; }
+	/* R4-DES-4: on a phone the Group/Label buttons are 32px like the desktop ones (the 47px header stays 47px); the 44px hit target is an ::after, as LabelChip does it */
+	@media (max-width: 639.98px) {
+		.fq-c :global(.tm-b) { height: 32px; position: relative; }
+		.fq-c :global(.tm-b)::after { content: ''; position: absolute; inset: -6px -2px; }
+	}
 	.fx { display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 20px; }
 	/* h3c (no bar): the count band is one 48 row, the film's row rhythm (AD h3c r4: 72 tall once the bar was cut) */
 	.fx--bare { padding: 6px 16px; }

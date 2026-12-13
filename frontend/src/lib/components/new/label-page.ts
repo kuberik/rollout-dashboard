@@ -78,11 +78,11 @@ export function appLabelUniverse(rollouts: readonly RolloutLike[], drawn?: Reado
 /** R3-QA-5: every value of `key` on ANY rollout given (drawn app or not): what a "No <key>" link must exclude, so it never lists a rollout that carries a value Home does not draw */
 export const knownValues = (rollouts: readonly RolloutLike[], key: string): string[] => (appLabelUniverse(rollouts).find((k) => k.key === key)?.values ?? []).map((v) => v.value);
 /** the apps whose label values satisfy the clauses (an app whose rollouts disagree matches on any of its values); no clauses = every app */
-export function appsMatching(rollouts: readonly RolloutLike[], clauses: readonly Clause[]): Set<string> {
+export function appsMatching(rollouts: readonly RolloutLike[], clauses: readonly Clause[], applied?: ReadonlySet<string>): Set<string> {
 	const by = appLabelMap(rollouts);
 	const apps = [...by.keys()];
 	if (!clauses.length) return new Set(apps);
-	return new Set(filterByLabels(apps, clauses, (app, key) => [...(by.get(app)?.get(key) ?? [])]));
+	return new Set(filterByLabels(apps, clauses, (app, key) => [...(by.get(app)?.get(key) ?? [])], new Set(), applied));
 }
 /** a remembered group-by key only counts while some app carries it (QA-4): a renamed or removed key must not group everything under "No <key>", and the control can still say None */
 export const liveGroupKey = (key: string, universe: readonly LabelKey[]): string => (key && universe.some((k) => k.key === key) ? key : '');

@@ -21,8 +21,9 @@
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
-	import LabelUnapplied from '../LabelUnapplied.svelte';
-	import { parseLabelClauses, withLabelParams, withoutLabelClauses, labelClausesOf, labelFacetDefs, labelUniverseOver, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { appliedKeys } from '$lib/labels/fleet-labels.svelte';
+	import { unappliedTokens, clearUnapplied } from '../label-unapplied';
+	import { appliedClauses, parseLabelClauses, withLabelParams, withoutLabelClauses, labelClausesOf, labelFacetDefs, labelUniverseOver, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
 	import { applyQuery, toggleValue, clauseOf, parseQuery, queryParams, queryString, optionsOf, type FacetDef, type FilterQuery, type Option } from '$lib/components/filter/filter-model';
@@ -97,7 +98,8 @@
 		return m;
 	});
 	const labelUniverse = $derived(labelUniverseOver(all, (row) => rolloutsOfCluster.get(row.name) ?? [], (r: Rollout) => r.metadata?.labels));
-	const labelDefs = $derived(labelFacetDefs<ClusterRow>(labelUniverse.map((k) => k.key), () => [], CLUSTER_KEYS));
+	/* R4-QA-2: a key an applied clause names is a facet even when no DRAWN cluster carries it (the source filters by it, so the bar must hold the clause) */
+	const labelDefs = $derived(labelFacetDefs<ClusterRow>([...new Set([...labelUniverse.map((k) => k.key), ...appliedKeys()])], () => [], CLUSTER_KEYS));
 	const barDefs = $derived([...DEFS, ...labelDefs]);
 	const labelOptions = (key: string): Option[] => {
 		const k = labelUniverse.find((x) => tokenKeyOf(x.key, CLUSTER_KEYS) === key);
@@ -106,8 +108,8 @@
 	};
 	const barOptions = (key: string): Option[] => (labelDefs.some((d) => d.key === key) ? labelOptions(key) : optionsOf(all, q, DEFS, barText, key));
 	const barText = (r: ClusterRow) => [r.name, r.region, r.tier, r.word];
-	/* R3-UX-3: only clauses for a key some cluster carries apply; the others are drawn by LabelUnapplied */
-	const labelClauses = $derived(labelClausesOf(q, CLUSTER_KEYS).filter((c) => labelUniverse.some((k) => tokenKeyOf(k.key, CLUSTER_KEYS) === c.key)));
+	/* R4-QA-2: the ONE applied rule (fleet-labels): a clause applies iff the unfiltered fleet carries its key; the others are drawn as "not applied" tokens in the bar */
+	const labelClauses = $derived(appliedClauses(labelClausesOf(q, CLUSTER_KEYS), appliedKeys(), CLUSTER_KEYS));
 	const labelOn = $derived(labelClauses.length > 0);
 	const toggleLabel = (key: string, value: string) => (q = toggleLabelValue(q, tokenKeyOf(key, CLUSTER_KEYS), value));
 	const clearLabels = () => (q = withoutLabelClauses(q, CLUSTER_KEYS));
@@ -219,10 +221,9 @@
 <div class="fce" data-fleet-variant="cards-env-{mode}">
 	{#if searching}
 		<div class="fce-tb">
-			<QueryBar defs={barDefs} rows={all} text={barText} options={barOptions} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />
+			<QueryBar notApplied={unappliedTokens(page.url.searchParams, CLUSTER_KEYS)} onclearnotapplied={(k) => clearUnapplied(k, CLUSTER_KEYS)} defs={barDefs} rows={all} text={barText} options={barOptions} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />
 			<div class="fce-row"><QuickFilters items={chips} onpick={pickChip} label="Quick filters" />
 				<div class="fce-lc"><LabelControl universe={labelUniverse} taken={CLUSTER_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="cluster" phoneWord={false} /></div></div>
-			<LabelUnapplied universe={labelUniverse} taken={CLUSTER_KEYS} ready={all.length > 0} class="mt-2" />
 		</div>
 	{/if}
 

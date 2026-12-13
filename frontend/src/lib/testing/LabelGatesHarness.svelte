@@ -9,6 +9,6 @@
 </script>
 
 <QueryClientProvider {client}>
-	<FleetGate bare>{#snippet children()}{/snippet}</FleetGate>
+	<FleetGate bare keyOrder>{#snippet children()}{/snippet}</FleetGate>
 	{#if withPage}<FleetGate labels>{#snippet children()}<p data-testid="page">page</p>{/snippet}</FleetGate>{/if}
 </QueryClientProvider>

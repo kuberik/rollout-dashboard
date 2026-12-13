@@ -33,7 +33,8 @@
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { filterByLabelParams, urlLabelKeys, labelUniverse as universeOf, rememberKeyOrder, valuesFromLabels, type LabelsOf } from '$lib/labels/labels';
+	import { filterByLabelParams, parseLabelClauses, appliedClauses, labelUniverse as universeOf, valuesFromLabels, type LabelsOf } from '$lib/labels/labels';
+	import { publishFleet, appliedKeys, fleetUniverse } from '$lib/labels/fleet-labels.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import { stickyList } from '$lib/view-models/sticky-supporting-lists';
 	import type { KruiseRollout, Kustomization } from '../../../types';
@@ -79,10 +80,11 @@
 	let lastKust: readonly Kustomization[] | null = null;
 	const rolloutLabels: LabelsOf<{ metadata?: { labels?: Record<string, string> } }> = (r) => r.metadata?.labels;
 	const allRollouts = $derived(query.data?.rollouts?.items ?? []);
-	$effect.pre(() => { if (keyOrder || labels) rememberKeyOrder(universeOf(allRollouts, rolloutLabels)); });
-	const universe = $derived(labels ? universeOf(allRollouts, rolloutLabels) : undefined);
+	/* R4-QA-5: ONLY the shell gate (`keyOrder`) works the universe out and publishes it (applied keys + menu order), and only when it changed; a `labels` gate reads it */
+	$effect.pre(() => { if (keyOrder) publishFleet(universeOf(allRollouts, rolloutLabels), allRollouts.length > 0); });
+	const universe = $derived(labels ? fleetUniverse() : undefined);
 	const labelSearch = $derived(labels ? page.url.search : '');
-	const shownRollouts = $derived(labels ? filterByLabelParams(allRollouts, new URLSearchParams(labelSearch), valuesFromLabels(rolloutLabels)) : allRollouts);
+	const shownRollouts = $derived(labels ? filterByLabelParams(allRollouts, new URLSearchParams(labelSearch), valuesFromLabels(rolloutLabels), new Set(), appliedKeys()) : allRollouts);
 	const src = $derived.by<FleetSource | null>(() => {
 		const d = query.data;
 		if (!d) return null;
@@ -108,7 +110,7 @@
 			liveClock: true
 		};
 		/* the URL narrows `rollouts`: app-wide counts (the nav's Home badge) read `unfiltered`, the same source over every rollout */
-		const filtered = labels && urlLabelKeys(new URLSearchParams(labelSearch)).length > 0;
+		const filtered = labels && appliedClauses(parseLabelClauses(new URLSearchParams(labelSearch), new Set()), appliedKeys()).length > 0;
 		return { ...base, rollouts: shownRollouts, labelUniverse: universe, labelFiltered: filtered, ...(filtered ? { unfiltered: { ...base, rollouts: allRollouts } } : {}) };
 	});
 	/* installed BEFORE the children render, so their first derivation already reads the live source.
