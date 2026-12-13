@@ -46,11 +46,11 @@
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import { unappliedTokens, clearUnapplied } from './label-unapplied';
-	import { appliedKeys } from '$lib/labels/fleet-labels.svelte';
+	import { appliedKeys, fleetReady } from '$lib/labels/fleet-labels.svelte';
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
-	import { labelClausesOf, withoutLabelClauses, appliedClauses, groupRollup, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { urlLabelKeys, labelMenu, clearWord as clearWordOf, labelKeyOf, labelClausesOf, withoutLabelClauses, appliedClauses, groupRollup, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { groupByState } from './group-by.svelte';
-	import { toggleValue } from '$lib/components/filter/filter-model';
+	import { toggleValue, removeClause } from '$lib/components/filter/filter-model';
 	import { appLabelIndex, changeLabelDefs, changeLabelKeys, changeValuesOf, groupScope, CHANGE_KEYS } from './changes-labels';
 
 	let { state: hs, merged = false, mineByDefault = false }: { state: HomeState; merged?: boolean; /** plain /changes: the ONE list opens on `author:me` (Mine is a query, not a section) when the viewer is connected to GitHub. An explicit query wins; `?all` (written when the viewer clears Mine) shows everyone. Never persisted. */ mineByDefault?: boolean } = $props();
@@ -64,10 +64,9 @@
 	const rows = $derived([...all.stops.flatMap((s) => s.rows.map(entryOfRow)), ...all.landed.map(entryOfLanded)]);
 	const appLabels = $derived(appLabelIndex(liveSource()?.rollouts ?? []));
 	const universe = $derived(changeLabelKeys(rows, appLabels));
-	/* R2-QA-5: a label key the ADDRESS names is a facet from the first frame (the changes feed is still loading, or no change carries it), so its clause is neither dropped from
-	   the query nor from the URL; it applies as soon as the rows know the key. R3-UX-3: once the feed HAS loaded, a key no change carries is no facet: it filters nothing and
-	   LabelUnapplied draws it as a "not applied" chip */
-	const defs = $derived([...changeDefsAuthor, ...changeLabelDefs([...new Set([...universe.map((k) => k.key), ...appliedKeys()])], appLabels)]);
+	/* R2-QA-5 / R5-QA-6: until the fleet list has answered (`fleetReady`), a label key the ADDRESS names is a facet, so an edit of the bar in that window neither drops the clause
+	   from the query nor leaves it in the URL unfiltered; once the fleet is known, the one applied rule decides (a key no rollout carries is a "not applied" bar token) */
+	const defs = $derived([...changeDefsAuthor, ...changeLabelDefs([...new Set([...universe.map((k) => k.key), ...appliedKeys(), ...(fleetReady() ? [] : urlLabelKeys(page.url.searchParams))])], appLabels)]);
 	let f = $state<FilterQuery>(parseChangeFilter(effective(page.url.searchParams), defs));
 	/* Luka 2026-12-10: Landed opens the History tab with the same filter. Repo, author and words carry over; state and env presets describe
 	   in-flight rows and have no History meaning, and "Landed 24h" becomes History's 24h range. */
@@ -113,9 +112,9 @@
 	const LEAD: Record<string, QuickLead> = { mine: { icon: 'user' }, failing: { dot: 'failed' }, waiting: { dot: 'approval' }, prod: { env: 'prod' }, today: { icon: 'check' } };
 	const quick = $derived<QuickItem[]>(PRESETS.map((q) => ({ id: q.id, label: q.id === 'prod' ? '' : q.label, name: q.label, count: counts[q.id], pending, active: presetActive(f, q), lead: LEAD[q.id] })));
 	const counts = $derived(Object.fromEntries(PRESETS.map((q) => [q.id, rows.filter(keepChangeAuthor(presetActive(f, q) ? f : togglePreset(f, q), defs)).length])) as Record<string, number>);
-	/* R4-UX-1: the Label menu's counts are the changes this page keeps by everything EXCEPT the label clauses (the default Author: Me included), the autocomplete's numbers.
-	   Label clauses stay out so the other values of a key already picked are still offered. */
-	const menuUniverse = $derived(changeLabelKeys(rows.filter(keepChangeAuthor(withoutLabelClauses(f, CHANGE_KEYS), defs)), appLabels));
+	/* R5-QA-1/2: keys and values from ALL the changes (the control never vanishes when Author: Me keeps none); each count = the changes kept by every clause but the key's own
+	   (Author: Me included), the autocomplete's numbers, so the other values of a key already picked are still offered. */
+	const menuUniverse = $derived(labelMenu(changeLabelKeys(rows, appLabels), (tk) => changeLabelKeys(rows.filter(keepChangeAuthor(removeClause(f, tk), defs)), appLabels), CHANGE_KEYS));
 	const P = $derived(allChanges(hs, keepChangeAuthor(f, defs), { pinMine: merged }));
 	const filtered = $derived(isFiltered(f));
 	/* "N of M": every filter, a label token included, is the bar's, and M is the unfiltered list */
@@ -125,6 +124,9 @@
 	const groupBy = $derived(gb.key);
 	const setGroup = (key: string) => gb.set(key);
 	const labelClauses = $derived(appliedClauses(labelClausesOf(f, CHANGE_KEYS), appliedKeys(), CHANGE_KEYS));
+	/* R5-UX-3: another filter or words on too (Author: Me included) = the empty state's button clears them all and says so; label-only it names the label */
+	const mixedFilter = $derived(!!f.q.trim() || f.clauses.some((c) => CHANGE_KEYS.has(c.key)));
+	const clearWord = $derived(clearWordOf(labelClauses.map((c) => labelKeyOf(c.key, CHANGE_KEYS)), mixedFilter));
 	const toggleLabel = (key: string, value: string) => setFilter(toggleLabelValue(f, tokenKeyOf(key, CHANGE_KEYS), value));
 	const valuesOf = $derived(changeValuesOf(appLabels));
 	/* a key the fleet no longer carries groups nothing */
@@ -249,14 +251,14 @@
 						</LabelGroup>
 					{/each}
 				</div>
-				<div class="mt-3 flex items-baseline gap-2" data-inflight-total><span class="t-card-title text-fg">In flight</span><span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{ofWord ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span></div>
+				<div class="mt-1 flex items-baseline gap-2" data-inflight-total><span class="t-card-title text-fg">In flight</span><span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{ofWord ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span></div>
 			{:else}
 			<Card icon={RocketOutline} title="In flight" padded={false}>
 				{#snippet rollup()}{#if pending}<SkeletonBar width="w-16" height="h-3.5" />{:else}<span class="t-card-rollup tabular-nums text-fg-subtle" data-inflight-count>{ofWord ? `${P.total} of ${all.total}` : `${P.total} ${P.total === 1 ? 'change' : 'changes'}`}</span>{/if}{/snippet}
 				{#if pending}
 					<ul class="change-rows plb-skel" aria-busy="true" aria-label="Loading changes in flight">{#each [0, 1, 2] as i (i)}<ChangeRowSkeleton title={i === 1 ? 'w-64' : 'w-80'} inset={44} />{/each}</ul>
 				{:else if labelClauses.length && !P.total}
-					<LabelEmpty inset noun="change" onclear={() => setFilter(withoutLabelClauses(f, CHANGE_KEYS))} />
+					<LabelEmpty inset noun="change" {clearWord} onclear={() => setFilter(mixedFilter ? EMPTY_QUERY : withoutLabelClauses(f, CHANGE_KEYS))} />
 				{:else if filtered && !P.total}
 					<div class="flex items-center justify-between gap-3 px-4 py-3" data-filter-empty>
 						<p class="t-meta text-fg-subtle">No changes match this filter.</p>
@@ -280,7 +282,7 @@
 					</ul>
 					{#if landedView.more > 0 || (open['landed'] && foldable(P.landed.length, LANDED_CAP))}<button type="button" class="plb-more plb-more-l tap-link fold-ring" data-more="landed" aria-expanded={!!open['landed']} onclick={() => more('landed')}>{#if open['landed']}Show less<ChevronUpOutline class="h-3.5 w-3.5" aria-hidden="true" />{:else}{landedView.more} more landed<ChevronDownOutline class="h-3.5 w-3.5" aria-hidden="true" />{/if}</button>{/if}
 				{:else if labelClauses.length}
-					<LabelEmpty inset noun="change" onclear={() => setFilter(withoutLabelClauses(f, CHANGE_KEYS))} />
+					<LabelEmpty inset noun="change" {clearWord} onclear={() => setFilter(mixedFilter ? EMPTY_QUERY : withoutLabelClauses(f, CHANGE_KEYS))} />
 				{:else}
 					<p class="t-meta px-4 py-3 text-fg-subtle" data-filter-empty>{filtered ? 'No changes match this filter.' : 'Nothing has landed yet.'}</p>
 				{/if}

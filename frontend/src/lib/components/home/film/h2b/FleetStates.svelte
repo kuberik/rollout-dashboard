@@ -30,7 +30,7 @@
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import LabelChips from '$lib/components/new/LabelChips.svelte';
 	import { appliedKeys, fleetReady } from '$lib/labels/fleet-labels.svelte';
-	import { countWord, groupRollup, unappliedClauses, rollupText, type RollupState, type RollupPart } from '$lib/labels/labels';
+	import { clearWord as clearWordOf, urlLabelKeys, countWord, groupRollup, unappliedClauses, rollupText, type RollupState, type RollupPart } from '$lib/labels/labels';
 	import FleetLookRows from './FleetLookRows.svelte';
 	import type { HomeState } from '$lib/components/new/data';
 	import type { HomeFilm } from '../home-film';
@@ -95,7 +95,7 @@
 	{/snippet}
 	{#if urlClauses.length}<div class="px-4 pt-3" data-fleet-scope><LabelChips {clauses} {unapplied} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
 	{#if clauses.length && !S.total}
-		<div><LabelEmpty inset noun="app" onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} /></div>
+		<div><LabelEmpty inset noun="app" clearWord={clearWordOf(urlLabelKeys(page.url.searchParams), false)} onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} /></div>
 	{:else if grouped}
 		<!-- GROUPED (label-grouping r2, R2-DECISIONS section 1): one line per label value, in the one header grammar: value, then the adverse states in words
 		     (a mark only on a non-zero state, text neutral), then "N apps". Reference: the FleetLookRows row (44px link, hairline between). -->

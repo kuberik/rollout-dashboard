@@ -21,7 +21,7 @@
 	import GroupRollup from '$lib/components/labels/GroupRollup.svelte';
 	import LabelControl from '$lib/components/labels/LabelControl.svelte';
 	import { unappliedTokens, clearUnapplied } from '../label-unapplied';
-	import { labelClausesOf, withoutLabelClauses, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import { labelClausesOf, clearWord as clearWordOf, labelKeyOf, withoutLabelClauses, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import { groupByState } from '../group-by.svelte';
 	import Card from '$lib/components/Card.svelte';
@@ -115,6 +115,9 @@
 	const setGroup = (key: string) => gb.set(key);
 	const M = $derived(r6Filter(B, fList, Infinity, null, groupBy));
 	const labelClauses = $derived(labelClausesOf(f, OWN_KEYS));
+	/* R5-UX-3: with words or another filter on too, the empty state's button clears them all and says so; label-only it names the label */
+	const mixedFilter = $derived(!!f.q.trim() || f.clauses.some((c) => OWN_KEYS.has(c.key)));
+	const clearWord = $derived(clearWordOf(labelClauses.map((c) => labelKeyOf(c.key, OWN_KEYS)), mixedFilter));
 	/* R4-UX-1: menu counts = the rows the list keeps by everything but the label clauses (the autocomplete's numbers) */
 	const menuKeys = $derived(r6LabelMenu(B, fList));
 	/* the Label menu writes bar tokens (`team:payments`), the bar stays the one filter source */
@@ -232,9 +235,9 @@
 					</div>
 				</Card>
 			{:else}
-				{#if labelClauses.length}
+				{#if labelClauses.length && !M.unknown.length}
 					<!-- R4-UX-5: a label filter that matches nothing is the ONE LabelEmpty every page uses -->
-					<div data-list-empty data-filter-empty><LabelEmpty noun="rollout" onclear={() => write(withoutLabelClauses(f, OWN_KEYS))} /></div>
+					<div data-list-empty data-filter-empty><LabelEmpty noun="rollout" {clearWord} onclear={() => write(mixedFilter ? EMPTY_QUERY : withoutLabelClauses(f, OWN_KEYS))} /></div>
 				{:else}
 				<div class="empty" data-list-empty data-filter-empty>
 					<ListOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />

@@ -8,7 +8,9 @@
 	 * same way. Without it a filter to nothing leaves a blank body or an "all clear" lookalike (R1-UX-4).
 	 */
 	import { TagOutline } from 'flowbite-svelte-icons';
-	let { noun, plural = noun + 's', onclear, inset = false }: {
+	let { noun, plural = noun + 's', onclear, inset = false, clearWord = 'Clear filter' }: {
+		/** the button's word (labels.ts clearWord): it names what it clears (R5-UX-3) */
+		clearWord?: string;
 		/** inside a card (Home's Rollouts card): borderless, no radius, so it is not a card in a card (R2-DES-9) */
 		inset?: boolean;
 		/** what the page lists, singular: "app", "rollout", "environment" */
@@ -22,7 +24,7 @@
 <div class="le" class:le-in={inset} data-label-empty role="status">
 	<TagOutline class="h-5 w-5 text-fg-disabled" aria-hidden="true" />
 	<p class="t-ui text-fg">No {plural} match</p>
-	<button type="button" class="btn btn-secondary btn-sm" onclick={onclear}>Clear filter</button>
+	<button type="button" class="btn btn-secondary btn-sm" onclick={onclear}>{clearWord}</button>
 </div>
 
 <style>

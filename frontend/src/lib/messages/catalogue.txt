@@ -514,12 +514,13 @@ lib/components/filter/QueryBar.svelte	code	… …px …
 lib/components/filter/QueryBar.svelte	label	… match
 lib/components/filter/QueryBar.svelte	text	… selected
 lib/components/filter/QueryBar.svelte	code	… values
-lib/components/filter/QueryBar.svelte	title	……: … - not applied, no rollout has this label
+lib/components/filter/QueryBar.svelte	title	……: … - not applied
 lib/components/filter/QueryBar.svelte	code	……: … — click to change
 lib/components/filter/QueryBar.svelte	aria-label	………: …. Change
 lib/components/filter/QueryBar.svelte	code	(max-width: 639px)
 lib/components/filter/QueryBar.svelte	code	(max-width: 639px), (pointer: coarse)
 lib/components/filter/QueryBar.svelte	code	[data-token], [data-filter-clear]
+lib/components/filter/QueryBar.svelte	code	[data-token], [data-token-na]
 lib/components/filter/QueryBar.svelte	text	&nbsp;is not
 lib/components/filter/QueryBar.svelte	title	Clear all
 lib/components/filter/QueryBar.svelte	aria-label	Clear search and filters
@@ -679,7 +680,7 @@ lib/components/labels/LabelChip.svelte	aria-label	Remove … filter
 lib/components/labels/LabelControl.svelte	title	Filter by a label
 lib/components/labels/LabelControl.svelte	title	Group by a label
 lib/components/labels/LabelControl.svelte	code	Group: …
-lib/components/labels/LabelEmpty.svelte	text	Clear filter
+lib/components/labels/LabelEmpty.svelte	code	Clear filter
 lib/components/labels/LabelEmpty.svelte	text	No … match
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })} – ${formatClockTime(b.end, { seconds: true })}
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })}, …, …
@@ -1927,6 +1928,9 @@ lib/history-marks.ts	code	Rolled back
 lib/history-marks.ts	code	Rolled back … release…: … → ….
 lib/history-marks.ts	code	What … replaced is unknown — it is the oldest deploy the retained history (last …) still holds.
 lib/history-marks.ts	code	What … replaced is unknown — this entry is kept past the retention limit because automatic deploys still skip this build.
+lib/labels/labels.ts	code	Clear … filter
+lib/labels/labels.ts	code	Clear filters
+lib/labels/labels.ts	code	Clear label filters
 lib/MobileTabBar.svelte	aria-label	Main navigation
 lib/Navbar.svelte	title	Open app …
 lib/Navbar.svelte	code	Times shown in local time (…). Switch to UTC

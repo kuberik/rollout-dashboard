@@ -42,7 +42,7 @@
 	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
 	import { groupByState } from './group-by.svelte';
 	import { groupApps, appLabelUniverse, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam } from './label-page';
-	import { filterByLabelParams, valuesFromLabels, groupRollup, unappliedClauses } from '$lib/labels/labels';
+	import { clearWord as clearWordOf, urlLabelKeys, filterByLabelParams, valuesFromLabels, groupRollup, unappliedClauses } from '$lib/labels/labels';
 	import { appliedKeys, fleetReady } from '$lib/labels/fleet-labels.svelte';
 	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import StatusMark from '$lib/components/StatusMark.svelte';
@@ -334,7 +334,7 @@
 	<h1 class="sr-only">Apps</h1>
 	{#if urlClauses.length}<div class="mb-4"><LabelChips {clauses} {unapplied} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
 	{#if clauses.length && !A.items.length}
-		<LabelEmpty noun="app" onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} />
+		<LabelEmpty noun="app" clearWord={clearWordOf(urlLabelKeys(page.url.searchParams), false)} onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} />
 	{:else if refined}
 		<AppsRefined page={R} lanes={opt === 'f3c'} {nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
 	{:else}
