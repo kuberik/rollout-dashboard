@@ -80,6 +80,21 @@ export function labelUniverseOver<R, I>(rows: readonly R[], itemsOf: (row: R) =>
 	return labelKeys(rows, (row, key) => [...new Set(itemsOf(row).flatMap((i) => read(i, key)))], keysOf);
 }
 
+/**
+ * R3-DES-3: ONE key order for every Group and Label menu. Each page counts coverage in its own rows (apps, changes, clusters, deploys), so sorting by
+ * those counts gave a different order per page. The order is the fleet's: keys by the number of ROLLOUTS carrying them, then name. The always-mounted
+ * layout FleetGate calls `rememberKeyOrder` with the rollout universe; `orderKeys` sorts any page's keys by it (a key the rollouts do not know sorts after,
+ * by the page's own coverage, then name).
+ */
+let keyRank = new Map<string, number>();
+export function rememberKeyOrder(rolloutUniverse: readonly LabelKey[]): void {
+	keyRank = new Map([...rolloutUniverse].sort((a, b) => b.rows - a.rows || a.key.localeCompare(b.key)).map((k, i) => [k.key, i]));
+}
+export function orderKeys<K extends { key: string; rows: number }>(keys: readonly K[]): K[] {
+	const r = (k: string) => keyRank.get(k) ?? Infinity;
+	return [...keys].sort((a, b) => (r(a.key) === r(b.key) ? b.rows - a.rows || a.key.localeCompare(b.key) : r(a.key) < r(b.key) ? -1 : 1));
+}
+
 /* ---------------------------------------------------------------- filter */
 
 const PREFIX = 'label.';

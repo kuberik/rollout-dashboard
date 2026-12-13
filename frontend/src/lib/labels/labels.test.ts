@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
 	isToolLabel, visibleLabels, labelUniverse, labelKeys, valuesFromLabels, groupByLabel, countWord, noWord, loadGroupBy, saveGroupBy,
-	groupRollup, rollupText, toggleLabelValue, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf
+	groupRollup, rollupText, toggleLabelValue, parseLabelClauses, withLabelParams, filterByLabels, filterByLabelParams, labelFacetDefs, tokenKeyOf, labelKeyOf, rememberKeyOrder, orderKeys
 } from './labels';
 import { parseQuery, queryParams } from '$lib/components/filter/filter-model';
 
@@ -169,5 +169,18 @@ describe('labelUniverseOver (R3 s5)', () => {
 		expect(team.rows).toBe(2);
 		expect(team.values).toEqual([{ value: 'pay', rows: 2 }, { value: 'search', rows: 1 }]);
 		expect(u.find((k) => k.key === 'tier')!.values).toEqual([{ value: 'x', rows: 1 }]);
+	});
+});
+
+describe('orderKeys (R3-DES-3)', () => {
+	const k = (key: string, rows: number) => ({ key, rows, values: [] });
+	it('sorts by the fleet rollout coverage on every page, whatever the page counted', () => {
+		rememberKeyOrder([k('team', 40), k('tier', 60), k('environment', 20)]);
+		expect(orderKeys([k('environment', 15), k('tier', 17), k('team', 3)]).map((x) => x.key)).toEqual(['tier', 'team', 'environment']);
+		expect(orderKeys([k('team', 9), k('environment', 5), k('tier', 1)]).map((x) => x.key)).toEqual(['tier', 'team', 'environment']);
+	});
+	it('a key the rollouts do not know sorts after, by the page coverage then name', () => {
+		rememberKeyOrder([k('tier', 60)]);
+		expect(orderKeys([k('zeta', 2), k('alpha', 2), k('big', 9), k('tier', 1)]).map((x) => x.key)).toEqual(['tier', 'big', 'alpha', 'zeta']);
 	});
 });

@@ -15,7 +15,7 @@
 	 */
 	import { LayersOutline, TagOutline, CheckOutline, MinusOutline } from 'flowbite-svelte-icons';
 	import ToolbarMenu from './ToolbarMenu.svelte';
-	import { shortKey, tokenKeyOf, countWord, type LabelKey } from '$lib/labels/labels';
+	import { shortKey, tokenKeyOf, countWord, orderKeys, type LabelKey } from '$lib/labels/labels';
 	import type { Clause } from '$lib/components/filter/filter-model';
 
 	type Props = {
@@ -35,8 +35,10 @@
 		/** keep the button words on a phone (the control has a row of its own there); false = icon only, for a crowded toolbar */
 		phoneWord?: boolean;
 	};
-	let { universe, taken = new Set<string>(), groupBy = '', ongroup, clauses = [], ontoggle, noun = 'rollout', phoneWord = true }: Props = $props();
+	let { universe: unordered, taken = new Set<string>(), groupBy = '', ongroup, clauses = [], ontoggle, noun = 'rollout', phoneWord = true }: Props = $props();
 
+	/* R3-DES-3: one key order on every page */
+	const universe = $derived(orderKeys(unordered));
 	const clauseOfKey = (key: string) => clauses.find((c) => c.key === tokenKeyOf(key, taken));
 	/** the values the filter KEEPS (an `is` clause): ticked */
 	const picked = (key: string): string[] => { const c = clauseOfKey(key); return c && c.op === 'is' ? c.values : []; };

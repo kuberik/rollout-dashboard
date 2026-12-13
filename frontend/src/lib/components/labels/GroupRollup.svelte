@@ -32,6 +32,8 @@
 
 <style>
 	.gr { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+	/* R3-DES-4: the separator keeps its own air, so its dot never touches the next state's mark */
+	.gd { margin-inline: 4px; }
 	.gp { display: inline-flex; align-items: center; gap: 4px; }
 	@media (max-width: 639.98px) { .gr { gap: 4px; } }
 </style>

@@ -71,7 +71,8 @@
 		const natural = menu.scrollHeight + 2;
 		const below = vh - reserve - r.bottom - 4 - 8;
 		const above = r.top - 4 - 8;
-		const up = natural > below && above > below;
+		/* R3-DES-5: flip up only when the room below is really short (under 280px, or the menu's own height if smaller) and above has more; otherwise open down and let max-height shrink the menu */
+		const up = below < Math.min(natural, 280) && above > below;
 		const room = Math.max(120, up ? above : below);
 		const maxH = Math.min(448, room);
 		const h = Math.min(natural, maxH);
@@ -100,7 +101,7 @@
 		else if (e.key === 'ArrowUp') { e.preventDefault(); i[(at - 1 + i.length) % i.length]?.focus(); }
 		else if (e.key === 'Home') { e.preventDefault(); i[0]?.focus(); }
 		else if (e.key === 'End') { e.preventDefault(); i[i.length - 1]?.focus(); }
-		else if (e.key === 'Tab') open = false;
+		else if (e.key === 'Tab') { /* R3-QA-2: the panel lives at the end of <body>; hand focus back to the button first so the default Tab/Shift+Tab continues from it, not from the document end */ btn?.focus({ preventScroll: true }); open = false; }
 	}
 </script>
 

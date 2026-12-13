@@ -65,4 +65,15 @@ describe('LabelControl', () => {
 		expect(first.getAttribute('aria-label')).toBe('team payments, excluded, 3 rollouts');
 		expect(document.querySelectorAll('[role="menuitemcheckbox"][aria-checked="true"]')).toHaveLength(0);
 	});
+	it('Tab in an open menu returns focus to the button before it closes (R3-QA-2)', async () => {
+		const { container } = render(LabelControl, { universe, ontoggle: () => {} });
+		const btn = container.querySelector<HTMLButtonElement>('[data-label-filter] button')!;
+		await fireEvent.click(btn);
+		const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+		menu.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!.focus();
+		await fireEvent.keyDown(menu, { key: 'Tab' });
+		await tick();
+		expect(document.querySelector('[role="menu"]')).toBeNull();
+		expect(document.activeElement).toBe(btn);
+	});
 });
