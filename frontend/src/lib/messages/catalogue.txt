@@ -674,7 +674,6 @@ lib/components/labels/LabelChip.svelte	aria-label	Remove … filter
 lib/components/labels/LabelControl.svelte	title	Filter by a label
 lib/components/labels/LabelControl.svelte	title	Group by a label
 lib/components/labels/LabelControl.svelte	code	Group: …
-lib/components/labels/LabelControl.svelte	title	Remove …
 lib/components/labels/LabelEmpty.svelte	text	Clear filter
 lib/components/labels/LabelEmpty.svelte	text	No … match
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })} – ${formatClockTime(b.end, { seconds: true })}
@@ -1084,6 +1083,7 @@ lib/components/new/ChangesTeamList.svelte	text	… services
 lib/components/new/ChangesTeamList.svelte	text	… Show less
 lib/components/new/ChangesTeamList.svelte	text	All landed changes in History
 lib/components/new/ChangesTeamList.svelte	text	Clear filters
+lib/components/new/ChangesTeamList.svelte	text	In flight
 lib/components/new/ChangesTeamList.svelte	title	In flight
 lib/components/new/ChangesTeamList.svelte	aria-label	Loading changes in flight
 lib/components/new/ChangesTeamList.svelte	aria-label	Loading landed changes
