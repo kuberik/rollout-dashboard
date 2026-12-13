@@ -270,7 +270,8 @@
 	.gh:first-child { border-top: 0; }
 	.gp { margin-bottom: -32px; }
 	/* a label divider's words start where a state divider's do (its 16px mark + the 4px gap), its rollup is the one grammar of every page: "2 failing · 1 held · 25 rollouts" (R2 s1) */
-	.gmk { width: 16px; flex: none; }
+	/* R3-DES-2: 24px (the mark column 16 + 8) so the value starts exactly where the row names below it start */
+	.gmk { width: 24px; flex: none; }
 	.lgh .gw { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.gr { display: inline-flex; align-items: center; margin-left: 8px; min-width: 0; line-height: 16px; }
 	@media (max-width: 639.98px) { .gr { margin-left: 6px; } }
