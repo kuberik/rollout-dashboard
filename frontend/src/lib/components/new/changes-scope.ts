@@ -38,8 +38,9 @@ const whoOf = (login: string | null | undefined): Who => {
 	return { author: mine ? 'me' : person ?? '', mine, person, src: person ? avatarSrc(login) ?? null : null, login: login ?? null };
 };
 
-/** the address carries a query of its own (a search, or any filter token) or says `?all`: the default never overrides it */
-export const hasExplicitQuery = (q: URLSearchParams): boolean => q.has('all') || q.has('q') || changeDefsAuthor.some((d) => q.has(d.key) || q.has(`${d.key}!`)) || [...q.keys()].some((k) => k.startsWith('label.')); /* a label filter is a query too: it never opens on author:me */
+/** the address carries a query of its own (a search, or a Changes filter token) or says `?all`: the default never overrides it */
+export const hasExplicitQuery = (q: URLSearchParams): boolean => q.has('all') || q.has('q') || changeDefsAuthor.some((d) => q.has(d.key) || q.has(`${d.key}!`));
+/* a label param is NOT an explicit query: it narrows the default scope (Author: Me), it never replaces it (R5 Changes bug) */
 /** plain /changes opens on Mine: `author:me` joins the address when the viewer has a GitHub identity and the address says nothing else. Not persisted. */
 export function withMineDefault(q: URLSearchParams, hasIdentity: boolean): URLSearchParams {
 	if (!hasIdentity || hasExplicitQuery(q)) return q;
