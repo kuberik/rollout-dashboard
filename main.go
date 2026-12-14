@@ -1455,7 +1455,16 @@ func setupRouter() *gin.Engine {
 				version,
 				opts...,
 			)
-			if err != nil {
+			switch {
+			case errors.Is(err, oci.ErrNotManifestArtifact):
+				// A container image, not manifests: nothing to diff. 404 so the
+				// frontend reads it as "no manifests" and offers no diff.
+				c.JSON(http.StatusNotFound, gin.H{"error": "This build is not a manifests artifact"})
+				return
+			case errors.Is(err, oci.ErrManifestTooLarge):
+				c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "This build's manifests are too large to show"})
+				return
+			case err != nil:
 				log.Printf("Error fetching image contents: %v", err)
 				writeUpstreamError(c, "Failed to fetch image contents", err)
 				return
