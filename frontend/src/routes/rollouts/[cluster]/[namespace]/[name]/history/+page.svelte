@@ -2329,6 +2329,7 @@
 																			history={diffWindow}
 																			index={i}
 																			{atLimit}
+																			artifactType={rollout?.status?.artifactType}
 																			compact
 																		/>
 																	</div>
@@ -2999,6 +3000,7 @@
 																	history={diffWindow}
 																	index={i}
 																	{atLimit}
+																	artifactType={rollout?.status?.artifactType}
 																/>
 																{#if datadogTestInfo}
 																	<a

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffLinkNeeds, diffResolves } from './diff-link';
+import { FLUX_MANIFESTS_ARTIFACT_TYPE, diffLinkNeeds, diffResolves } from './diff-link';
 import { respond } from '$lib/demo/respond';
 import { historyAtLimit } from '$lib/history-marks';
 import type { Rollout } from '../../types';
@@ -17,6 +17,15 @@ describe('diffLinkNeeds', () => {
 		expect(diffLinkNeeds({ history: h('b', 'a'), index: 1, atLimit: true })).toBeNull();
 		expect(diffLinkNeeds({ history: h('a', 'a'), index: 0, atLimit: false })).toBeNull();
 		expect(diffLinkNeeds({ history: h('a'), index: 3, atLimit: false })).toBeNull();
+	});
+	it('has nothing to diff, and looks nothing up, for a container image', () => {
+		const artifactType = 'application/vnd.oci.image.config.v1+json';
+		expect(diffLinkNeeds({ history: h('b', 'a'), index: 0, atLimit: false, artifactType })).toBeNull();
+	});
+	it('diffs a manifests artifact, and an unknown artifact type is left to the lookups', () => {
+		const artifactType = FLUX_MANIFESTS_ARTIFACT_TYPE;
+		expect(diffLinkNeeds({ history: h('b', 'a'), index: 0, atLimit: false, artifactType })).toEqual(['a', 'b']);
+		expect(diffLinkNeeds({ history: h('b', 'a'), index: 0, atLimit: false, artifactType: undefined })).toEqual(['a', 'b']);
 	});
 });
 
