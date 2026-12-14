@@ -102,6 +102,19 @@ const (
 	// swrMaxEntries caps the payload cache so a stream of distinct tokens
 	// cannot grow it without bound.
 	swrMaxEntries = 512
+
+	// swrIdleEvict drops an entry nobody has read for this long, at any size.
+	// Payloads are keyed per token and ID tokens rotate, so most entries are
+	// never read again; waiting for swrMaxEntries kept up to 512 full spoke
+	// payloads per cache (~0.5 MB each on the kind hub, heap 15 → 127 MB over
+	// 200 tokens). An idle entry is already past spokeMaxStale, so it is only
+	// a slow-spoke fallback for a reader who comes back. An hour keeps that
+	// fallback for any reader still on the same token, and holds roughly one
+	// token's worth of entries per signed-in user.
+	swrIdleEvict = time.Hour
+
+	// swrSweepEvery rate-limits the idle sweep, which walks the whole map.
+	swrSweepEvery = time.Minute
 )
 
 // errSpokeColdTimeout means nothing was cached and the fetch did not finish
@@ -207,6 +220,8 @@ type swrCache[T any] struct {
 	maxStale  time.Duration
 	staleWait time.Duration
 	skipWait  time.Duration
+
+	lastSweep time.Time
 }
 
 func newSWRCache[T any](ttl, coldGrace, refreshTimeout time.Duration) *swrCache[T] {
@@ -259,6 +274,7 @@ type swrMeta struct {
 func (c *swrCache[T]) loadMeta(ctx context.Context, key string, fetch func(context.Context) (T, error)) (T, swrMeta, error) {
 	c.mu.Lock()
 	now := c.now()
+	c.sweepIdleLocked(now)
 	e := c.m[key]
 	if e == nil {
 		e = &swrEntry[T]{}
@@ -436,6 +452,22 @@ func (c *swrCache[T]) evictLocked() {
 	cutoff := c.now().Add(-4 * c.ttl)
 	for k, e := range c.m {
 		if e.done == nil && e.lastAccess.Before(cutoff) {
+			delete(c.m, k)
+		}
+	}
+}
+
+// sweepIdleLocked drops entries unread for swrIdleEvict (or 4×ttl when that is
+// longer, so a long-TTL cache keeps its entries for their whole TTL), at most
+// once per swrSweepEvery. Called with c.mu held.
+func (c *swrCache[T]) sweepIdleLocked(now time.Time) {
+	if now.Sub(c.lastSweep) < swrSweepEvery {
+		return
+	}
+	c.lastSweep = now
+	idle := max(swrIdleEvict, 4*c.ttl)
+	for k, e := range c.m {
+		if e.done == nil && now.Sub(e.lastAccess) > idle {
 			delete(c.m, k)
 		}
 	}
