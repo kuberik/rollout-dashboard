@@ -7,6 +7,7 @@ import { install as autoRollback } from './auto-rollback-fixtures';
 import { install as overviewFilm } from './overview-film-fixtures';
 import { install as filmApp } from './film-app-fixtures';
 import { install as stress, NAMES, stressSchedules } from './stress-fixtures';
+import { isEksRollout } from './eks-mock';
 
 const items = (): any[] => JSON.parse(respond('GET', '/api/rollouts', {}).body ?? '{}').rollouts.items;
 /* A FIXED CLOCK (a Wednesday midday). The served history is stamped relative to the clock and "today" is the local day SO FAR, so the estate's
@@ -84,7 +85,8 @@ describe('delivery stats contract (default fixtures)', () => {
 describe('stress estate', () => {
 	stress(true);
 	resetDemoState();
-	const all = items();
+	// the HTTP-feed demo (eks-mock.ts) is not part of the stress estate; its name and count would reseed the estate's jitter
+	const all = items().filter((r) => !isEksRollout(r.metadata.namespace, r.metadata.name));
 	const mine = all.filter((r) => NAMES.includes(r.metadata.name));
 	const s = computeDeliveryStats(all, NOW, 14);
 	const appsOf = (f: (r: any) => boolean) => new Set(mine.filter(f).map((r) => r.metadata.name)).size;
