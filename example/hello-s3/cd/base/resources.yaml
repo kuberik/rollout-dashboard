@@ -1,0 +1,97 @@
+# hello-s3: the hello-world releases promoted dev -> staging -> prod through the
+# environment-controller's s3 backend instead of GitHub Deployments. Every
+# cluster reads and writes one bucket in LocalStack (scripts/setup-localstack.sh)
+# and gets change events from its own SQS queue. Gate-only: the Rollout bakes
+# each release and the Environment gates the next tier; nothing is deployed.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hello-s3
+---
+# LocalStack accepts any keys; on AWS use spec.s3.serviceAccountName instead.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: s3-credentials
+stringData:
+  accessKeyID: test
+  secretAccessKey: test
+---
+apiVersion: environments.kuberik.com/v1alpha1
+kind: EnvironmentStore
+metadata:
+  name: shared
+spec:
+  s3:
+    bucket: kuberik-environments
+    region: us-east-1
+    endpoint: http://localstack:4566
+    secretRef:
+      name: s3-credentials
+    # Per cluster, set by the overlay.
+    eventsQueueURL: http://localstack:4566/000000000000/kuberik-environments-__CLUSTER__
+---
+apiVersion: kuberik.com/v1alpha1
+kind: Rollout
+metadata:
+  name: hello-s3-app
+  annotations:
+    dashboard.rollout.kuberik.com/description: "Hello S3 app / __ENVIRONMENT__"
+    dashboard.rollout.kuberik.com/theme: "__ENVIRONMENT__"
+spec:
+  releaseSourceRef:
+    name: hello-s3-app
+  versionHistoryLimit: 5
+  bakeTime: 15s
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: hello-s3-app
+spec:
+  image: ghcr.io/littlechimera/hello-world/app
+  interval: 60s
+  secretRef:
+    name: github-registry-credentials
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: hello-s3-app
+spec:
+  imageRepositoryRef:
+    name: hello-s3-app
+  filterTags:
+    pattern: "^main-(?P<timestamp>[0-9]+)-[a-f0-9]+$"
+    extract: "$timestamp"
+  policy:
+    alphabetical:
+      order: asc
+---
+apiVersion: kuberik.com/v1alpha1
+kind: ReleaseSource
+metadata:
+  name: hello-s3-app
+spec:
+  interval: 1m
+  retention:
+    days: 7
+    minCount: 30
+  oci:
+    imagePolicyRef:
+      name: hello-s3-app
+---
+apiVersion: environments.kuberik.com/v1alpha1
+kind: Environment
+metadata:
+  name: hello-s3-app
+spec:
+  rolloutRef:
+    name: hello-s3-app
+  backend:
+    type: s3
+    project: "LittleChimera/kuberik-testing"
+    storeRef:
+      name: shared
+  name: "hello-s3-app"

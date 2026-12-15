@@ -20,6 +20,10 @@ rm -f "${PROJECT_ROOT}"/../.work/release-controller/resolved-rollout-{prod,dev}.
 docker compose -f "${PROJECT_ROOT}/docker-compose.sni-proxy.yaml" down
 rm -f "${HOME}/.local/state/kuberik-dev/haproxy.cfg" /tmp/kuberik-haproxy.cfg
 
+# LocalStack holds the s3 backend's deployments (example/hello-s3), like the
+# test repositories below hold the github backend's.
+docker rm -f kuberik-localstack 2>/dev/null || true
+
 # delete the test repositories
 gh repo delete LittleChimera/kuberik-testing --yes || true
 gh repo delete LittleChimera/kuberik-testing-second --yes || true

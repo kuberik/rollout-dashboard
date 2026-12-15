@@ -83,9 +83,7 @@ func cachedByObject() map[client.Object]cache.ByObject {
 		&rolloutv1alpha1.RolloutSchedule{}:        {},
 		&rolloutv1alpha1.ClusterRolloutSchedule{}: {},
 		&rolloutv1alpha1.HealthCheck{}:            {},
-		&openkruisev1alpha1.RolloutTest{}:         {},
 		&envv1alpha1.Environment{}:                {},
-		&kruiserolloutv1beta1.Rollout{}:           {},
 		&kustomizev1.Kustomization{}:              {},
 		&sourcev1.OCIRepository{}:                 {},
 		&appsv1.Deployment{}:                      {},
@@ -94,7 +92,9 @@ func cachedByObject() map[client.Object]cache.ByObject {
 }
 
 // optionalCachedObjects are informer-cached kinds whose CRDs may be absent
-// (release-controller's catalogue). They MUST stay out of cachedByObject():
+// (release-controller's catalogue; OpenKruise's Rollout and the
+// openkruise-controller's RolloutTest, which only exist with that
+// integration). They MUST stay out of cachedByObject():
 // cache.New resolves every ByObject type through the RESTMapper up front
 // (IsObjectNamespaced) and fails for the whole cache when one has no mapping,
 // which would take every other kind and the SSE stream down on any cluster
@@ -106,6 +106,8 @@ func optionalCachedObjects() []client.Object {
 	return []client.Object{
 		&releasev1alpha1.ReleaseSource{},
 		&releasev1alpha1.ReleaseSlice{},
+		&kruiserolloutv1beta1.Rollout{},
+		&openkruisev1alpha1.RolloutTest{},
 	}
 }
 

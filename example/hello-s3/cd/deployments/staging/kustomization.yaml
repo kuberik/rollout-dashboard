@@ -1,0 +1,46 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+namespace: hello-s3-staging
+
+labels:
+  - pairs:
+      environment: staging
+    includeSelectors: true
+    includeTemplates: true
+
+replacements:
+  - sourceValue: staging
+    targets:
+      - select:
+          kind: Rollout
+          name: hello-s3-app
+        fieldPaths:
+          - metadata.annotations.[dashboard.rollout.kuberik.com/description]
+        options:
+          delimiter: " "
+          index: 4
+      - select:
+          kind: Rollout
+          name: hello-s3-app
+        fieldPaths:
+          - metadata.annotations.[dashboard.rollout.kuberik.com/theme]
+      - select:
+          kind: Environment
+        fieldPaths:
+          - spec.environment
+        options:
+          create: true
+  # The SQS queue of the cluster this tier runs in.
+  - sourceValue: rollout-dev
+    targets:
+      - select:
+          kind: EnvironmentStore
+        fieldPaths:
+          - spec.s3.eventsQueueURL
+        options:
+          delimiter: "-"
+          index: 2

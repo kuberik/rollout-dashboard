@@ -134,6 +134,16 @@ for repo in rollout-controller environment-controller openkruise-controller prom
   fi
 done
 
+# A github-backend reconcile makes dozens of GitHub API calls and takes 2-20s,
+# so with the default 4 workers a release of every example queues the others
+# (an s3 Environment waited 6s to report its bake). The calls wait on the
+# network: run 16 at once.
+ENVC_WORKERS="--max-concurrent-reconciles=16"
+if ! kubectl -n kuberik-system get deploy environment-controller -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q -- "${ENVC_WORKERS}"; then
+  kubectl -n kuberik-system patch deploy environment-controller --type=json \
+    -p "[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"${ENVC_WORKERS}\"}]"
+fi
+
 # release-controller: the one release path. Every example Rollout names a
 # ReleaseSource via spec.releaseSourceRef, so the controller and its CRD must be
 # in the cluster BEFORE the example manifests are applied below. It has no
@@ -337,8 +347,14 @@ KIND_CLUSTER_NAME="${CLUSTER_NAME}" "${SCRIPT_DIR}"/build-and-push.sh 3
 KIND_CLUSTER_NAME="${CLUSTER_NAME}" "${SCRIPT_DIR}"/build-and-push.sh 4 kuberik-testing-second
 GITHUB_USER=$(gh api user --jq .login | tr '[:upper:]' '[:lower:]')
 SCRIPT_DIR=$(dirname "$0")
+# hello-s3 uses the environment-controller's s3 backend (LocalStack, see
+# setup-localstack.sh); only where the controller serves EnvironmentStore.
+S3_APPS=""
+if kubectl get crd environmentstores.environments.kuberik.com >/dev/null 2>&1; then
+  S3_APPS="hello-s3"
+fi
 for env in ${APP_ENVS}; do
-  for app in hello-world hello-multi hello-dep hello-second; do
+  for app in hello-world hello-multi hello-dep hello-second ${S3_APPS}; do
     # kustomize build "example/${app}/app/deployments/${env}" | kubectl apply -f -
     # An overlay may produce several namespaces (e.g. prod sites: ${app}-prod-eu-west,
     # ...), so take the namespaces from what was actually applied instead of

@@ -29,7 +29,8 @@ func withFakeChecker(t *testing.T, fn func(c *gin.Context, ns string) (bool, err
 	t.Helper()
 	original := checkListRolloutsPermission
 	checkListRolloutsPermission = fn
-	t.Cleanup(func() { checkListRolloutsPermission = original })
+	restoreKinds := SetKindPermissionCheckForTest(func(*gin.Context, KindRef, string, string) (bool, error) { return true, nil })
+	t.Cleanup(func() { checkListRolloutsPermission = original; restoreKinds() })
 }
 
 func resetVisibilityCache() {

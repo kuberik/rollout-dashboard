@@ -185,6 +185,7 @@ func TestFleetHealthChecks_Visibility(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			hcIsolation(t)
 			withHCReadClient(t, nil, objs...)
+			t.Cleanup(kubernetes.SetKindPermissionCheckForTest(func(_ *gin.Context, _ kubernetes.KindRef, _, _ string) (bool, error) { return true, nil }))
 			t.Cleanup(kubernetes.SetListRolloutsPermissionCheckForTest(func(_ *gin.Context, ns string) (bool, error) {
 				return tc.allowed[ns], nil
 			}))
@@ -216,6 +217,7 @@ func TestFleetHealthChecks_Visibility(t *testing.T) {
 func TestFleetHealthChecks_VisibilityErrorIsNotEmpty(t *testing.T) {
 	hcIsolation(t)
 	withHCReadClient(t, nil, hcRollout("team-a", "web", &rolloutv1alpha1.HealthCheckSelectorConfig{}))
+	t.Cleanup(kubernetes.SetKindPermissionCheckForTest(func(_ *gin.Context, _ kubernetes.KindRef, _, _ string) (bool, error) { return true, nil }))
 	t.Cleanup(kubernetes.SetListRolloutsPermissionCheckForTest(func(_ *gin.Context, _ string) (bool, error) {
 		return false, errors.New("ssar down")
 	}))

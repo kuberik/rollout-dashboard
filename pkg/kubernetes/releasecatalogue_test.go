@@ -14,7 +14,9 @@ import (
 	"sync"
 	"testing"
 
+	openkruisev1alpha1 "github.com/kuberik/openkruise-controller/api/v1alpha1"
 	releasev1alpha1 "github.com/kuberik/rollout-dashboard/pkg/apis/release/v1alpha1"
+	kruiserolloutv1beta1 "github.com/openkruise/kruise-rollout-api/rollouts/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -33,6 +35,12 @@ func TestReleaseKindsAreCachedAndCarryObjects(t *testing.T) {
 	for o := range cachedByObject() {
 		if optional[kindOf(o)] {
 			t.Errorf("%s must not be in cachedByObject (cache.New fails without its CRD)", kindOf(o))
+		}
+	}
+	// OpenKruise's kinds only exist with that integration.
+	for _, o := range []client.Object{&kruiserolloutv1beta1.Rollout{}, &openkruisev1alpha1.RolloutTest{}} {
+		if !optional[kindOf(o)] {
+			t.Errorf("%s not in optionalCachedObjects", kindOf(o))
 		}
 	}
 	for _, k := range []string{"ReleaseSource", "ReleaseSlice"} {
@@ -107,6 +115,12 @@ func mapperFor(t *testing.T, objs ...client.Object) *meta.DefaultRESTMapper {
 	return m
 }
 
+// releaseObjs are the release-controller's optional kinds, the ones the
+// late-registration tests install.
+func releaseObjs() []client.Object {
+	return []client.Object{&releasev1alpha1.ReleaseSource{}, &releasev1alpha1.ReleaseSlice{}}
+}
+
 func requiredObjs() []client.Object {
 	var out []client.Object
 	for o := range cachedByObject() {
@@ -156,7 +170,7 @@ func TestOptionalInformersRegisterLate(t *testing.T) {
 	var attached []string
 	attach := func(kind string, _ cache.Informer) { attached = append(attached, kind) }
 
-	pending := registerOptionalInformers(context.Background(), g, m, scheme, optionalCachedObjects(), attach)
+	pending := registerOptionalInformers(context.Background(), g, m, scheme, releaseObjs(), attach)
 	if len(pending) != 2 || len(g.got) != 0 {
 		t.Fatalf("pending=%d informers=%v, want 2 pending and none started", len(pending), g.got)
 	}
@@ -205,7 +219,7 @@ func TestOptionalInformersStartWhenCRDsAppearAfterStartup(t *testing.T) {
 	defer cancel()
 	done := make(chan struct{})
 	go func() {
-		retryOptionalInformers(ctx, 5*time.Millisecond, g, m, scheme, optionalCachedObjects(), func(string, cache.Informer) {})
+		retryOptionalInformers(ctx, 5*time.Millisecond, g, m, scheme, releaseObjs(), func(string, cache.Informer) {})
 		close(done)
 	}()
 	time.Sleep(30 * time.Millisecond)

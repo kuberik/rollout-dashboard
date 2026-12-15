@@ -29,6 +29,7 @@
 		history,
 		index,
 		atLimit = false,
+		artifactType,
 		compact = false
 	}: {
 		cluster: string | undefined;
@@ -37,11 +38,13 @@
 		history: EntryLike[];
 		index: number;
 		atLimit?: boolean;
+		/** the rollout's `status.artifactType`: a container image gets no diff and no lookups */
+		artifactType?: string | null;
 		/** icon only (name and tooltip carry the words): a hover column too narrow for a second labelled button */
 		compact?: boolean;
 	} = $props();
 
-	const needs = $derived(diffLinkNeeds({ history, index, atLimit }));
+	const needs = $derived(diffLinkNeeds({ history, index, atLimit, artifactType }));
 	const tag = $derived(history[index]?.version.tag ?? '');
 
 	const manifests = createQueries(() => ({
