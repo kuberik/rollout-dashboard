@@ -56,6 +56,8 @@ describe('home-incident re-basing (clock-rot rule)', () => {
 	});
 });
 
+import { withMockLabels } from './mock-labels';
+
 describe('respondHomeIncident', () => {
 	it('serves the list as the fixture, re-based, under any cluster prefix', () => {
 		for (const url of ['/api/rollouts', '/api/clusters/prod/rollouts']) {
@@ -64,8 +66,8 @@ describe('respondHomeIncident', () => {
 			/* r39: the served list also carries the failing checks' observations on the head history entry (withObservationSnapshots) */
 			const served = rebasedHomeFixture(withObservationSnapshots(withPromotionHolds(fixture)), now);
 			const plain = (items: { metadata: { name: string } }[]) => items.filter((r) => !/^(invoice-api|hello-frontend-app)/.test(r.metadata.name));
-			/* the served list is the fixture with the serve-time slices conversion applied (./mock-slices.ts) */
-			expect(plain(body.rollouts.items)).toEqual(plain(applySlicesMode(served.rollouts).rollouts));
+			/* the served list is the fixture with the serve-time slices conversion applied (./mock-slices.ts) and the mock labels (./mock-labels.ts) */
+			expect(plain(body.rollouts.items)).toEqual(plain(applySlicesMode(served.rollouts).rollouts.map(withMockLabels)));
 			expect(body.rollouts.items.map((r: { metadata: { name: string } }) => r.metadata.name)).toEqual(rebasedHomeFixture(fixture, now).rollouts.map((r) => r.metadata.name));
 			expect(body.environments.items).toHaveLength(fixture.environments.length);
 			expect(body.rolloutDependencies.items).toHaveLength(fixture.rolloutDependencies.length);

@@ -15,6 +15,10 @@
 	 * (home-data.ts `source()`); nothing here is new on the wire. Until the fleet list has answered it draws the page's skeleton (same
 	 * container, a section header and two card shells), so the page never flashes an empty fleet; an unconnected GitHub is carried as
 	 * `changesState`, which the pages that need changes state in a sentence.
+	 *
+	 * LABELS (label-grouping, 2026-12-12): `labels` is opt-in for list routes. The source's `rollouts` are then narrowed by the URL's `label.<key>=a,b`
+	 * filter (labels.ts), and `labelUniverse` carries every visible label key over the UNFILTERED list for the control's menus. Without the prop (bare
+	 * gates, detail pages, pages with a QueryBar that filters itself) nothing changes.
 	 */
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { Snippet } from 'svelte';
@@ -28,6 +32,9 @@
 	import CardSkeleton from '$lib/components/skeleton/CardSkeleton.svelte';
 	import SkeletonBar from '$lib/components/skeleton/SkeletonBar.svelte';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { filterByLabelParams, parseLabelClauses, appliedClauses, labelUniverse as universeOf, valuesFromLabels, type LabelsOf } from '$lib/labels/labels';
+	import { publishFleet, appliedKeys, fleetUniverse } from '$lib/labels/fleet-labels.svelte';
 	import ErrorState from '$lib/components/ErrorState.svelte';
 	import { stickyList } from '$lib/view-models/sticky-supporting-lists';
 	import type { KruiseRollout, Kustomization } from '../../../types';
@@ -35,7 +42,7 @@
 	import StillTryingNotice from '$lib/components/StillTryingNotice.svelte';
 
 	/** `bare`: a page that owns its own loading and failure states (the rollout detail and its Gates tab) mounts the gate only to install the live source for the model helpers (`approvalAskAt`): no skeleton, no error card, children always render and are told whether the source is `ready`. */
-	let { subject = 'the fleet', bare = false, loading, children }: { subject?: string; bare?: boolean; /** the page's own loading frame (same geometry as its loaded state); without it the generic two-card skeleton */ loading?: Snippet; children: Snippet<[boolean]> } = $props();
+	let { subject = 'the fleet', bare = false, labels = false, keyOrder = false, loading, children }: { subject?: string; /** the app shell's gate: publish the fleet's label-key order (rollouts per key) for every Group/Label menu */ keyOrder?: boolean; bare?: boolean; /** list routes: apply the URL `label.*` filter to `rollouts` and expose `labelUniverse` */ labels?: boolean; /** the page's own loading frame (same geometry as its loaded state); without it the generic two-card skeleton */ loading?: Snippet; children: Snippet<[boolean]> } = $props();
 	/* stream-aware like every fleet list: the change stream invalidates ['rollouts','all'], so a healthy stream backs the poll off */
 	const query = createQuery(() =>
 		rolloutsListQueryOptions({ options: { staleTime: staleTimeWhenHealthy(10000, 30000), refetchInterval: pollWhenHealthy(10000, 60000) } })
@@ -71,6 +78,13 @@
 	/* last populated supporting lists: an empty one after a populated one is a failed server read, never "no canaries" (see sticky-supporting-lists.ts) */
 	let lastKruise: readonly KruiseRollout[] | null = null;
 	let lastKust: readonly Kustomization[] | null = null;
+	const rolloutLabels: LabelsOf<{ metadata?: { labels?: Record<string, string> } }> = (r) => r.metadata?.labels;
+	const allRollouts = $derived(query.data?.rollouts?.items ?? []);
+	/* R4-QA-5: ONLY the shell gate (`keyOrder`) works the universe out and publishes it (applied keys + menu order), and only when it changed; a `labels` gate reads it */
+	$effect.pre(() => { if (keyOrder) publishFleet(universeOf(allRollouts, rolloutLabels), allRollouts.length > 0); });
+	const universe = $derived(labels ? fleetUniverse() : undefined);
+	const labelSearch = $derived(labels ? page.url.search : '');
+	const shownRollouts = $derived(labels ? filterByLabelParams(allRollouts, new URLSearchParams(labelSearch), valuesFromLabels(rolloutLabels), new Set(), appliedKeys()) : allRollouts);
 	const src = $derived.by<FleetSource | null>(() => {
 		const d = query.data;
 		if (!d) return null;
@@ -78,8 +92,7 @@
 		const kruiseRollouts = stickyList(lastKruise, d.kruiseRollouts?.items ?? [], present) as KruiseRollout[];
 		const kustomizations = stickyList(lastKust, d.kustomizations?.items ?? [], present) as Kustomization[];
 		lastKruise = kruiseRollouts; lastKust = kustomizations;
-		return {
-			rollouts: d.rollouts?.items ?? [],
+		const base = {
 			environments: d.environments?.items ?? [],
 			rolloutDependencies: d.rolloutDependencies ?? null,
 			kustomizations,
@@ -96,6 +109,9 @@
 			now: clock,
 			liveClock: true
 		};
+		/* the URL narrows `rollouts`: app-wide counts (the nav's Home badge) read `unfiltered`, the same source over every rollout */
+		const filtered = labels && appliedClauses(parseLabelClauses(new URLSearchParams(labelSearch), new Set()), appliedKeys()).length > 0;
+		return { ...base, rollouts: shownRollouts, labelUniverse: universe, labelFiltered: filtered, ...(filtered ? { unfiltered: { ...base, rollouts: allRollouts } } : {}) };
 	});
 	/* installed BEFORE the children render, so their first derivation already reads the live source.
 	 * It also READS the installed source, so it re-runs whenever someone clears or replaces it: on a client-side navigation the previous
@@ -108,7 +124,9 @@
 	$effect.pre(() => {
 		if (!src) return;
 		const cur = liveSource();
-		if (!cur || cur === mine) { if (cur !== src) installLiveSource(src); mine = src; }
+		/* a list route's `labels` gate TAKES the slot from the layout's bare gate (which is always mounted and installs first, so without this the URL filter never reached the page);
+		   the bare gate only installs into an empty slot or its own, so it does not fight back, and reinstalls when this gate tears down */
+		if (!cur || cur === mine || (labels && !bare)) { if (cur !== src) installLiveSource(src); mine = src; }
 	});
 	/* the live source never outlives its gate: a stale snapshot must not shadow the route that mounts next (batch4 #3b M1); a gate only clears a slot it owns */
 	$effect(() => () => { if (mine && liveSource() === mine) installLiveSource(null); mine = null; });

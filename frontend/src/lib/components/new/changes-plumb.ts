@@ -28,7 +28,7 @@ const SEV = (s: string): number => beadRank(s);
 export type PlumbRow = {
 	key: string; repo: string; ref: string; title: string; href: string; state: string; col: string; age: string; since: number;
 	/** identity (exp/identity): the service the meta line names (the one app, or the repo for a change that ships several) and the PR/commit URL */
-	app?: string; /** the other services the change ships ("+N") */ more?: number; prNumber?: number | null; refHref?: string | null;
+	apps?: string[]; app?: string; /** the other services the change ships ("+N") */ more?: number; prNumber?: number | null; refHref?: string | null;
 	/** the service named under the state word (a multi-service change whose worst service is not every service) */
 	worst: string | null; services: Svc[] | null;
 	/** a failed change whose checks are all OK again: the row's mark is the ring */
@@ -43,7 +43,7 @@ export type PlumbRow = {
 	ask: boolean;
 };
 export type PlumbStop = { col: string; rows: PlumbRow[] };
-export type PlumbLanded = { key: string; repo: string; ref: string; title: string; href: string; age: string; at: number; app?: string; prNumber?: number | null; refHref?: string | null };
+export type PlumbLanded = { key: string; /** every app the change touches (label filter / group) */ apps?: string[]; repo: string; ref: string; title: string; href: string; age: string; at: number; app?: string; prNumber?: number | null; refHref?: string | null };
 export type PlumbChip = { repo: string; count: number };
 export type PlumbCounts = { inFlight: number; toApprove: number; atRest: number };
 export type Plumb = { stops: PlumbStop[]; total: number; chips: PlumbChip[]; landed: PlumbLanded[]; counts: PlumbCounts; /** landed rows from the last 24 hours (Home's rule); the rest of `landed` is older at-rest repos */ landedToday: number;
@@ -69,7 +69,7 @@ export const countsWords = (c: PlumbCounts): string => [c.inFlight && `${c.inFli
 export { withinDay };
 
 /** identity (exp/identity, r1): the service whose state the row shows (+N for the others it ships, never the repo) and its PR/commit link */
-const idOf = (p: PChange) => ({ ...serviceOf(p), prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null });
+const idOf = (p: PChange) => ({ ...serviceOf(p), apps: p.c.apps, prNumber: p.c.prNumber ?? null, refHref: p.c.prHref ?? p.c.commitHref ?? null });
 const appOfRest = (ps: PChange[], repo: string, ref: string): string => { const p = ps.find((x) => x.c.repo === repo && x.ref === ref); return p ? idOf(p).app : (repo.split('/').pop() ?? repo); };
 const sinceOf = (p: PChange) => p.ride.since ?? p.c.since ?? p.c.mergedAt;
 

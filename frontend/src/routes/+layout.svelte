@@ -382,7 +382,7 @@
 	<FleetAppNames />
 	<!-- The command palette (in the shell) reads the live fleet source for its Needs-you list: failure ages and which failures have
 	     recovered. The source is installed here, once, for every page; a page's own FleetGate reads this one (same queries, same cache). -->
-	<FleetGate bare>
+	<FleetGate bare keyOrder>
 		{#snippet children()}{/snippet}
 	</FleetGate>
 	<!-- ⭐ TWO SCROLL MODELS, ONE BREAKPOINT. (2026-09-04, from the human: "we

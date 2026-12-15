@@ -10,8 +10,13 @@
 	 */
 		import QueryBar from '$lib/components/filter/QueryBar.svelte';
 	import FilterChip from '$lib/components/FilterChip.svelte';
+	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import { unappliedTokens, clearUnapplied } from '$lib/components/new/label-unapplied';
+	import { appliedKeys } from '$lib/labels/fleet-labels.svelte';
+	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
+	import { labelMenu, labelUniverse, labelFacetDefs, valuesFromLabels, labelClausesOf, withoutLabelClauses, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
 	import { activityFacets, activityText, parseActivityQuery, type ActivityKind as FeedKind } from '$lib/components/activity-filter';
-	import { applyQuery, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
+	import { applyQuery, matches, toggleValue, queryParams, queryString, isFiltered, EMPTY_QUERY, removeClause, clauseOf, type FilterQuery } from '$lib/components/filter/filter-model';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 	import { displayTimeZone } from '$lib/timezone.svelte';
 	import { formatClockTime } from '$lib/display-time';
@@ -347,7 +352,15 @@
 	// link, Back and a reload restore it; the old single-value links (?kind= ?tier= ?env= ?app= ?ns=) parse to the same clauses. The time window
 	// (SegmentedControl) and the chart-bucket selection are NOT properties: the window is a range, the bucket is an op-less pill beside the clauses.
 	const kindOf = (e: ActivityEntry): FeedKind | '' => (isFailed(e) ? 'failed' : isRolledBack(e) ? 'rolled_back' : isInFlight(e) ? 'in_flight' : '');
-	const facetDefs = activityFacets<ActivityEntry>(kindOf, (key) => knownEnvs.find((e) => e.key === key)?.label ?? key);
+	/* LABELS (label-grouping, 2026-12-12): an event's labels are its rollout's. One facet per visible label key of the fleet (`team:payments`, URL `?label.team=payments`),
+	   so the bar, the chart, the KPIs and the feed all follow the one filter; the Label menu writes the same tokens. Filter only: one feed stays one column (no Group). */
+	const entryLabels = (e: ActivityEntry) => e.rollout.metadata?.labels;
+	const ACTIVITY_KEYS: ReadonlySet<string> = new Set(['kind', 'tier', 'env', 'ns', 'app']);
+	const labelKeysAll = $derived(labelUniverse(allEntries, entryLabels));
+	const facetDefs = $derived([
+		...activityFacets<ActivityEntry>(kindOf, (key) => knownEnvs.find((e) => e.key === key)?.label ?? key),
+		...labelFacetDefs<ActivityEntry>([...new Set([...labelKeysAll.map((k) => k.key), ...appliedKeys()])], valuesFromLabels(entryLabels), ACTIVITY_KEYS)
+	]);
 	const query = $derived<FilterQuery>(parseActivityQuery(page.url.searchParams, facetDefs, new Set(allEntries.map((e) => e.envKey))));
 	function setQuery(next: FilterQuery) {
 		// clearing everything also drops the bucket selection: it is an applied filter too
@@ -368,6 +381,9 @@
 		{ value: '30d', label: '30d' },
 		{ value: 'all', label: 'All' }
 	];
+
+	const labelClauses = $derived(labelClausesOf(query, ACTIVITY_KEYS));
+	const toggleLabel = (key: string, value: string) => setQuery(toggleLabelValue(query, tokenKeyOf(key, ACTIVITY_KEYS), value));
 
 	/** every filter, no time window */
 	const scoped = $derived(applyQuery(allEntries, query, facetDefs, activityText));
@@ -436,6 +452,8 @@
 
 	/** the menus' value counts come from the WINDOWED feed (`optionsOf` leaves each property's own clause out of its counts, so picking Failed keeps Failed's count) */
 	const windowedAll = $derived(allEntries.filter((e) => inRange(e.timestamp)));
+	/* the Label menu counts DEPLOYS over the rows the page draws (the range, before any filter), the same rows the bar's suggestions count (R1-UX-2) */
+	const labelKeysShown = $derived(labelMenu(labelUniverse(windowedAll, entryLabels), (tk) => labelUniverse(windowedAll.filter((e) => matches(e, query, facetDefs, activityText, tk)), entryLabels), ACTIVITY_KEYS));
 
 	const feed = $derived(
 		windowed.filter((e) => inSelectedBucket(e.timestamp)).slice(0, 60)
@@ -1284,11 +1302,12 @@
 						data-activity-strip
 					>
 						<!-- the chart-bucket selection is a day/hour of the chart, not a property: QueryBar has no fixed-item slot, so it stays today's removable chip beside the bar -->
-						<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-							<div class="min-w-0 flex-1 basis-72"><QueryBar defs={facetDefs} rows={windowedAll} text={activityText} {query} onchange={setQuery} placeholder="Search deploys or filter" placeholderShort="Search or filter" label="Search deploys" /></div>
+						<div class="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
+							<div class="min-w-[12rem] flex-1 basis-0 sm:basis-72"><QueryBar notApplied={unappliedTokens(page.url.searchParams, ACTIVITY_KEYS)} onclearnotapplied={(k) => clearUnapplied(k, ACTIVITY_KEYS)} defs={facetDefs} rows={windowedAll} text={activityText} {query} onchange={setQuery} placeholder="Search deploys or filter" placeholderShort="Search or filter" label="Search deploys" /></div>
 							{#if selectedBucket}
 								<FilterChip removable title="Stop showing only {selectedBucketLabel}" onclick={clearBucketSelection} label={selectedBucketLabel} />
 							{/if}
+							<div class="ml-auto flex-none"><LabelControl universe={labelKeysShown} taken={ACTIVITY_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="deploy" phoneWord={false} /></div>
 						</div>
 					</div>
 
@@ -1322,6 +1341,9 @@
 							isRetrying={rolloutsQuery.isFetching}
 							class="py-2"
 						/>
+					{:else if feed.length === 0 && labelClauses.length && scoped.length === 0}
+						<!-- R4-UX-5: a label filter that matches nothing in any window says so ONE way on every page (no "widen the window", it cannot help) -->
+						<LabelEmpty noun="deploy" onclear={() => setQuery(withoutLabelClauses(query, ACTIVITY_KEYS))} />
 					{:else if feed.length === 0}
 		<div class="flex flex-col items-center justify-center py-20 text-center">
 			<!-- `ClockOutline`, not `ClockSolid` (round 6 review): §3.15's

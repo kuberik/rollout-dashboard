@@ -14,7 +14,8 @@ import { attentionRank } from '$lib/view-models/failure-actions';
 import { inScope } from './derivation-scope';
 import { withinDay } from './landed-window';
 import { oldestFirst, newestFirst, earliest, latest as latestInstant } from '$lib/instant';
-import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import { liveSource, type FleetSource } from '$lib/components/home/sketch/fleet-source.svelte';
+import { withSource } from '$lib/components/home/sketch/home-data';
 import { approvalIdentity,
 	inbox, rollouts, pinOnlyPlaces, waveOfHref, heldRegionsPhrase, type PinOnlyPlace, fleet24hEvents, ago, isViewer, personOf, waitClock, gateName, regionStates, pretty, buildIdentity, NOW, type HomeState, type TRow
 } from './data';
@@ -238,6 +239,10 @@ export { plural as _plural, TIERS as _TIERS };
  * source only. Null until a page has installed the live FleetSource (FleetGate), so the badge never counts the built-in fixture.
  */
 export function homeAskCount(): number | null {
-	if (!liveSource()) return null;
+	const s = liveSource();
+	if (!s) return null;
+	/* label-grouping: a page whose own source is narrowed by a URL label filter still shows the app-wide count: it is taken over the unfiltered source (FleetGate carries it),
+	   so it is right on a deep link and follows every poll (R1-QA-5) */
+	if (s.labelFiltered && s.unfiltered) return withSource(s.unfiltered as FleetSource, () => inbox('incident').items.length);
 	return inbox('incident').items.length;
 }

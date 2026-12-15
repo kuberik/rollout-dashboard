@@ -11,12 +11,18 @@ import type { FleetTrouble } from '$lib/components/new/home-page';
 import type { HomeState } from '$lib/components/new/data';
 
 export type FleetStates = { failing: number; held: number; moving: number; healthy: number; total: number };
-export function fleetStates(P: Pipeline): FleetStates {
+/** every app once on its worst state (the one rule behind the four counts and, per label group, behind the grouped Fleet card) */
+export function looksByApp(P: Pipeline): Map<string, AppLine['look']> {
 	const by = new Map<string, AppLine>();
 	for (const l of P.stages.flatMap((s) => s.cols.flatMap((c) => [...c.look, ...c.healthy])).sort(byLook)) if (!by.has(l.app)) by.set(l.app, l);
-	const ls = [...by.values()];
-	const n = (f: (l: AppLine) => boolean) => ls.filter(f).length;
-	return { failing: n((l) => l.look === 'failing'), held: n((l) => l.look === 'held'), moving: n((l) => l.look === 'moving'), healthy: n((l) => l.look === 'healthy'), total: ls.length };
+	return new Map([...by].map(([app, l]) => [app, l.look]));
+}
+export function fleetStates(P: Pipeline): FleetStates { return statesOfLooks(looksByApp(P)); }
+/** the four counts of any set of apps' looks (the Home Rollouts card counts only the apps its own label scope keeps) */
+export function statesOfLooks(looks: ReadonlyMap<string, AppLine['look']>): FleetStates {
+	const ls = [...looks.values()];
+	const n = (f: (l: string) => boolean) => ls.filter(f).length;
+	return { failing: n((l) => l === 'failing'), held: n((l) => l === 'held'), moving: n((l) => l === 'moving'), healthy: n((l) => l === 'healthy'), total: ls.length };
 }
 export const fleetStatesOf = (hs: HomeState): FleetStates => fleetStates(environmentsPipeline(hs));
 

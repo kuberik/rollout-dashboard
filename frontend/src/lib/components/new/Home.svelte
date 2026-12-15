@@ -18,6 +18,7 @@
 
 	let { state: hs }: PageProps = $props();
 	const F = $derived(homeFilm(hs));
+	/* label-grouping r2: Group and Label live in the Rollouts card's header and scope that card only (FleetStates); the page is app-wide */
 	/* exp/home-h3: three takes with new visual components around this base, behind ?opt=h3a|h3b|h3c (default stays h2b) */
 	/* Luka 2026-12-05: h3c (Landed beside Your changes) is the default; ?opt=before draws the previous Home (h2b) */
 	const opt = $derived(((o) => (o === 'before' ? null : o === 'h3a' || o === 'h3b' ? o : 'h3c'))(page.url.searchParams.get('opt')));

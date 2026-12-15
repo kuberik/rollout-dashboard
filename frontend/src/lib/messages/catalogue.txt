@@ -514,19 +514,23 @@ lib/components/filter/QueryBar.svelte	code	… …px …
 lib/components/filter/QueryBar.svelte	label	… match
 lib/components/filter/QueryBar.svelte	text	… selected
 lib/components/filter/QueryBar.svelte	code	… values
+lib/components/filter/QueryBar.svelte	title	……: … - not applied
 lib/components/filter/QueryBar.svelte	code	……: … — click to change
-lib/components/filter/QueryBar.svelte	aria-label	……: …. Change
+lib/components/filter/QueryBar.svelte	aria-label	………: …. Change
 lib/components/filter/QueryBar.svelte	code	(max-width: 639px)
 lib/components/filter/QueryBar.svelte	code	(max-width: 639px), (pointer: coarse)
 lib/components/filter/QueryBar.svelte	code	[data-token], [data-filter-clear]
+lib/components/filter/QueryBar.svelte	code	[data-token], [data-token-na]
 lib/components/filter/QueryBar.svelte	text	&nbsp;is not
 lib/components/filter/QueryBar.svelte	title	Clear all
 lib/components/filter/QueryBar.svelte	aria-label	Clear search and filters
 lib/components/filter/QueryBar.svelte	aria-label	Filter …
 lib/components/filter/QueryBar.svelte	placeholder	Filter ……
 lib/components/filter/QueryBar.svelte	text	Filter by
+lib/components/filter/QueryBar.svelte	aria-label	Label ……: …, not applied
 lib/components/filter/QueryBar.svelte	code	No … named “…”
 lib/components/filter/QueryBar.svelte	code	No … to pick
+lib/components/filter/QueryBar.svelte	text	not applied
 lib/components/filter/QueryBar.svelte	aria-label	Remove … filter
 lib/components/filter/QueryBar.svelte	code	Search and filter
 lib/components/filter/QueryBar.svelte	code	Search or filter
@@ -587,7 +591,8 @@ lib/components/home/film/h2b/ask-words.ts	code	… failing
 lib/components/home/film/h2b/ask-words.ts	code	… recovered
 lib/components/home/film/h2b/ask-words.ts	code	All clear
 lib/components/home/film/h2b/FleetLookRows.svelte	text	+ … more ›
-lib/components/home/film/h2b/FleetStates.svelte	text	… apps
+lib/components/home/film/h2b/FleetStates.svelte	code	All healthy
+lib/components/home/film/h2b/FleetStates.svelte	aria-label	Scoped rollouts, …
 lib/components/home/film/h2b/NeedsSpotlight.svelte	title	Needs you
 lib/components/home/film/h2b/NeedsSpotlight.svelte	text	Roll back
 lib/components/home/film/h2b/NeedsSpotlight.svelte	code	Window opens
@@ -668,6 +673,15 @@ lib/components/HowItsGoing.svelte	title	How it’s going
 lib/components/HowItsGoing.svelte	text	no measured trip yet
 lib/components/HowItsGoing.svelte	text	Typical deploy
 lib/components/HowItsGoing.svelte	text	Typical to prod
+lib/components/labels/GroupRollup.svelte	code	(max-width: 639.98px)
+lib/components/labels/LabelChip.svelte	text	&nbsp;is not
+lib/components/labels/LabelChip.svelte	text	not applied
+lib/components/labels/LabelChip.svelte	aria-label	Remove … filter
+lib/components/labels/LabelControl.svelte	title	Filter by a label
+lib/components/labels/LabelControl.svelte	title	Group by a label
+lib/components/labels/LabelControl.svelte	code	Group: …
+lib/components/labels/LabelEmpty.svelte	code	Clear filter
+lib/components/labels/LabelEmpty.svelte	text	No … match
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })} – ${formatClockTime(b.end, { seconds: true })}
 lib/components/LogHistogram.svelte	code	${formatClockTime(b.start, { seconds: true })}, …, …
 lib/components/LogHistogram.svelte	code	${formatClockTime(start, { seconds: true })}–${formatClockTime(stop, { seconds: true })}
@@ -1075,6 +1089,7 @@ lib/components/new/ChangesTeamList.svelte	text	… services
 lib/components/new/ChangesTeamList.svelte	text	… Show less
 lib/components/new/ChangesTeamList.svelte	text	All landed changes in History
 lib/components/new/ChangesTeamList.svelte	text	Clear filters
+lib/components/new/ChangesTeamList.svelte	text	In flight
 lib/components/new/ChangesTeamList.svelte	title	In flight
 lib/components/new/ChangesTeamList.svelte	aria-label	Loading changes in flight
 lib/components/new/ChangesTeamList.svelte	aria-label	Loading landed changes
@@ -1561,8 +1576,6 @@ lib/components/new/rollouts-alt/RolloutsR6.svelte	text	Rollouts appear here as s
 lib/components/new/rollouts-alt/RolloutsR6.svelte	label	Saved views
 lib/components/new/rollouts-alt/RolloutsR6.svelte	label	Search and filter rollouts
 lib/components/new/rollouts-alt/RolloutsR6.svelte	placeholder	Search rollouts, or filter by state, env, needs:you, by:me
-lib/components/new/rollouts-alt/RolloutsR6.svelte	aria-label	Sort by
-lib/components/new/rollouts-alt/RolloutsR6.svelte	aria-label	Sort: …
 lib/components/new/rollouts-alt/RolloutsR6.svelte	code	State, Recent, Name, Env
 lib/components/new/rollouts-filter.ts	code	At rest
 lib/components/new/rollouts-filter.ts	code	In flight
@@ -1915,6 +1928,9 @@ lib/history-marks.ts	code	Rolled back
 lib/history-marks.ts	code	Rolled back … release…: … → ….
 lib/history-marks.ts	code	What … replaced is unknown — it is the oldest deploy the retained history (last …) still holds.
 lib/history-marks.ts	code	What … replaced is unknown — this entry is kept past the retention limit because automatic deploys still skip this build.
+lib/labels/labels.ts	code	Clear … filter
+lib/labels/labels.ts	code	Clear filters
+lib/labels/labels.ts	code	Clear label filters
 lib/MobileTabBar.svelte	aria-label	Main navigation
 lib/Navbar.svelte	title	Open app …
 lib/Navbar.svelte	code	Times shown in local time (…). Switch to UTC

@@ -80,6 +80,13 @@ describe('plain /changes opens on Mine', () => {
 			expect(withMineDefault(qs(s), true).toString()).toBe(s.replace('!', '%21'));
 		}
 	});
+	it('a label param never replaces the default scope (R5)', () => {
+		for (const s of ['label.squad=x', 'label.team!=a', 'label.team=a,b&label.tier=1']) {
+			expect(hasExplicitQuery(qs(s))).toBe(false);
+			expect(withMineDefault(qs(s), true).get('author')).toBe('me');
+			expect(withMineDefault(qs(s), true).toString()).toContain(s.split('=')[0]!.replace('!', '%21'));
+		}
+	});
 	it('no GitHub identity: opens on everyone', () => {
 		expect(withMineDefault(qs(''), false).toString()).toBe('');
 	});
