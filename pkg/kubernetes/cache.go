@@ -460,8 +460,7 @@ func InitReadCache(ctx context.Context, syncTimeout time.Duration) {
 			Reader: c,
 			// Secrets are always a live GET, never an informer: the only
 			// Secret read is a release source's registry pull Secret, and the
-			// service account may get those by name only (chart value
-			// dashboard.registrySecretNames), never list or watch Secrets.
+			// service account may only get Secrets, never list or watch them.
 			// Without this the first read would start a cluster-wide Secret
 			// informer, caching every Secret in memory.
 			DisableFor: []client.Object{&corev1.Secret{}},

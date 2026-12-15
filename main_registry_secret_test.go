@@ -49,8 +49,8 @@ func TestRegistrySecret_ForbiddenSaysWhatToGrant(t *testing.T) {
 	if _, ok := getRegistrySecret(c, saWithoutSecrets(t), "team-a", "pull"); ok {
 		t.Fatal("got a secret the service account may not read")
 	}
-	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "dashboard.registrySecretNames") {
-		t.Errorf("got %d %s, want 403 naming dashboard.registrySecretNames", w.Code, w.Body.String())
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "rollout-dashboard-registry-secrets") {
+		t.Errorf("got %d %s, want 403 naming rollout-dashboard-registry-secrets", w.Code, w.Body.String())
 	}
 }
 
