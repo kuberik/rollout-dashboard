@@ -35,10 +35,10 @@
 	 * empty search steps back to the properties, Esc again closes; with the panel closed, Esc clears the search words and blurs.
 	 */
 	import { tick } from 'svelte';
-	import { SearchOutline, CloseOutline } from 'flowbite-svelte-icons';
+	import { SearchOutline, CloseOutline, TagOutline } from 'flowbite-svelte-icons';
 	import SegmentedControl from '../SegmentedControl.svelte';
-	import { optionsOf, isFiltered, clauseOf, setValues, setOp, removeClause, type FacetDef, type FilterQuery, type Option, type Op } from './filter-model';
-	import { parseText, type Known } from './query-syntax';
+	import { optionsOf, valuesOfFacet, isFiltered, clauseOf, setValues, setOp, removeClause, type FacetDef, type FilterQuery, type Option, type Op } from './filter-model';
+	import { parseText, routeEarlyKeys, type Known } from './query-syntax';
 
 	let {
 		defs,
@@ -53,9 +53,14 @@
 		placeholder = 'Search or filter',
 		placeholderShort = 'Search or filter',
 		label = 'Search and filter',
-		strict = false
+		strict = false,
+		notApplied = [],
+		onclearnotapplied
 	}: {
 		defs: FacetDef<E>[];
+		/** R4-DES-3 / R4-UX-2: label clauses the address names that the ONE applied rule does not apply (a key no rollout carries): drawn as bar tokens marked "not applied", struck value, with their x; they never filter */
+		notApplied?: { key: string; prop: string; not: boolean; vals: string }[];
+		onclearnotapplied?: (key: string) => void;
 		rows?: E[];
 		text?: (e: E) => string[];
 		options?: (key: string) => Option[];
@@ -102,7 +107,7 @@
 	/* ── the search words: the input shows query.q; an address that changes from outside (a pasted link, back/forward, Clear) rewrites it ── */
 	const known = $derived.by<Known>(() => {
 		const k: Known = {};
-		for (const d of defs) k[d.key] = [...new Set([...(options ? options(d.key).map((o) => o.value) : rows.map(d.of).filter(Boolean)), ...(clauseOf(query, d.key)?.values ?? [])])];
+		for (const d of defs) k[d.key] = [...new Set([...(options ? options(d.key).map((o) => o.value) : rows.flatMap((e) => valuesOfFacet(d, e))), ...(clauseOf(query, d.key)?.values ?? [])])];
 		return k;
 	});
 	const wordsOf = (s: string) => (search ? parseText(s, defs, known).query.q : '');
@@ -113,7 +118,8 @@
 	function emitWords() { const q = wordsOf(draft); if (q !== query.q.trim()) onchange({ ...query, q }); }
 
 	/* ── tokens ── */
-	type Tok = { key: string; prop: string; not: boolean; vals: string; all: string; n: number };
+	type Tok = { key: string; prop: string; not: boolean; vals: string; all: string; n: number; /** a Kubernetes label (its key as written, with the tag), not one of the page's own properties */ label: boolean };
+	const isLabelDef = (d: { param?: string } | undefined) => !!d?.param?.startsWith('label.');
 	/* 2+ values are listed while they fit the token's room (the field, at most 360px); else "N values". Measured with the token's own font. */
 	let boxW = $state(0);
 	$effect(() => { if (!box) return; const el = box; const ro = new ResizeObserver(() => (boxW = el.clientWidth)); ro.observe(el); return () => ro.disconnect(); });
@@ -135,7 +141,7 @@
 		/* room = min(field content, 360) − padding 8+2, gap 4, × 22 */
 		const room = boxW ? Math.min(boxW - 72, 360) - 36 - textW(`${prop}${not ? ' is not' : ''}:`, 400) : 0;
 		const fits = boxW ? textW(all, 500) <= room : all.length <= 32;
-		return { key: c.key, prop, not, vals: n > 1 && !fits ? `${n} values` : all, all, n };
+		return { key: c.key, prop, not, vals: n > 1 && !fits ? `${n} values` : all, all, n, label: isLabelDef(defOf(c.key)) };
 	}));
 	const tokTitle = (t: Tok) => `${t.prop}${t.not ? ' is not' : ''}: ${t.all} — click to change`;
 	function removeTok(key: string, refocus = true) {
@@ -189,6 +195,8 @@
 		return `Tip: type ${a.key}:${top ? slugOf(a.key, top.value) : 'value'} or -${b!.key}:name`;
 	});
 	const showPanel = $derived(open && focused && (mode === 'values' || pitems.length > 0 || !!problem));
+	/* R2-UX-9: after Enter the words `owner:alice` stay in the field as plain search text; the field keeps SAYING they are not a filter (wavy underline + title) instead of looking applied */
+	const unapplied = $derived(mode === 'props' && !showPanel && search ? (parseText(draft, defs, known).tokens.find((t) => t.kind === 'qual' && t.problem)?.problem ?? '') : '');
 	const vcount = $derived(clauseOf(query, vkey)?.values.length ?? 0);
 	const vop = $derived<Op>(clauseOf(query, vkey)?.op ?? (vneg ? 'not' : 'is'));
 
@@ -217,6 +225,7 @@
 		if (c && how === 'type' && (c.op === 'not') !== neg) onchange(setOp(query, key, neg ? 'not' : 'is'));
 		await tick();
 		vinput?.focus();
+		early = null;
 	}
 	function toggle(v: string) {
 		const c = clauseOf(query, vkey);
@@ -266,7 +275,8 @@
 	};
 
 	/* ── typed syntax: `key:` jumps into the values; a complete `key:value` (pasted, or typed past) becomes a token on space/Enter/blur ── */
-	const keyOf = (w: string) => { const x = w.toLowerCase(); return defs.find((d) => d.key === x || d.label.toLowerCase() === x)?.key; };
+	/* a property's KEY wins over another property's label (R1-UX-5: the label `environment` is not the built-in Environment, whose key is `env`) */
+	const keyOf = (w: string) => { const x = w.toLowerCase(); return (defs.find((d) => d.key === w) ?? defs.find((d) => !isLabelDef(d) && (d.key.toLowerCase() === x || d.label.toLowerCase() === x)) ?? defs.find((d) => d.key.toLowerCase() === x || d.label.toLowerCase() === x))?.key; };
 	function commitDraft() {
 		const p = parseText(draft, defs, known);
 		let q: FilterQuery = query;
@@ -290,18 +300,27 @@
 	function onwin(e: KeyboardEvent) {
 		if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !inField(e.target)) { e.preventDefault(); input?.focus(); }
 	}
+	/** the draft as it stood when a typed `key:` jumped into the values: while set, the values list has not taken focus yet */
+	let early: string | null = null;
 	function oninput(e: Event & { currentTarget: HTMLInputElement }) {
+		/* R2-UX-7: letters typed right after `key:` but before the values list got focus belong to the values search */
+		if (early !== null && mode === 'values') {
+			const r = routeEarlyKeys(early, e.currentTarget.value);
+			if (r) { draft = r.draft; e.currentTarget.value = r.draft; vq += r.vq; return; }
+		}
+		early = null;
 		draft = e.currentTarget.value;
 		armed = null; open = true;
 		if (mode !== 'props') toProps(false);
 		const ie = e as unknown as InputEvent;
 		const at = e.currentTarget.selectionStart ?? draft.length;
 		/* `env:` / `-ns:` typed: the key leaves the text and its values open, ready for the value */
-		const m = ie.inputType === 'insertText' && ie.data === ':' ? /(^|\s)(-?)([A-Za-z]+):$/.exec(draft.slice(0, at)) : null;
+		const m = ie.inputType === 'insertText' && ie.data === ':' ? /(^|\s)(-?)([A-Za-z][A-Za-z0-9._/-]*):$/.exec(draft.slice(0, at)) : null;
 		const key = m ? keyOf(m[3]!) : undefined;
 		if (m && key) {
 			draft = draft.slice(0, at - m[0].length + m[1]!.length) + draft.slice(at);
 			emitWords();
+			early = draft;
 			void toValues(key, 'type', m[2] === '-');
 			return;
 		}
@@ -319,15 +338,23 @@
 			input?.blur();
 			return;
 		}
+		/* R5-QA-3: the not-applied tokens sit after the applied ones, so Backspace reaches them first, the same arm-then-remove walk */
+		if (e.key === 'Backspace' && atStart && notApplied.length) {
+			e.preventDefault();
+			const last = notApplied[notApplied.length - 1]!.key;
+			if (armed === last) { armed = null; onclearnotapplied?.(last); } else armed = last;
+			return;
+		}
 		if (e.key === 'Backspace' && atStart && toks.length) {
 			e.preventDefault();
 			const last = toks[toks.length - 1]!.key;
 			if (armed === last) removeTok(last); else armed = last;
 			return;
 		}
-		if (e.key === 'ArrowLeft' && atStart && toks.length) {
+		if (e.key === 'ArrowLeft' && atStart && (toks.length || notApplied.length)) {
 			e.preventDefault();
-			box?.querySelector<HTMLElement>(`[data-token="${toks[toks.length - 1]!.key}"]`)?.focus();
+			const all = box?.querySelectorAll<HTMLElement>('[data-token], [data-token-na]');
+			all?.[all.length - 1]?.focus();
 			return;
 		}
 		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -394,14 +421,17 @@
 		if (mode === 'values') toProps(); else open = true;
 		input?.focus();
 	}
-	function ontokkey(e: KeyboardEvent, i: number) {
-		const els = () => [...(box?.querySelectorAll<HTMLElement>('[data-token]') ?? [])];
+	function ontokkey(e: KeyboardEvent) {
+		const els = () => [...(box?.querySelectorAll<HTMLElement>('[data-token], [data-token-na]') ?? [])];
+		const me = e.currentTarget as HTMLElement;
+		const i = els().indexOf(me);
 		if (e.key === 'ArrowLeft') { e.preventDefault(); els()[Math.max(0, i - 1)]?.focus(); }
 		else if (e.key === 'ArrowRight') { e.preventDefault(); (els()[i + 1] ?? input)?.focus(); }
 		else if (e.key === 'Backspace' || e.key === 'Delete') {
 			e.preventDefault();
 			const prev = els()[i - 1];
-			removeTok(toks[i]!.key, false);
+			const na = me.dataset.tokenNa;
+			if (na !== undefined) onclearnotapplied?.(na); else removeTok(me.dataset.token!, false);
 			void tick().then(() => (prev ?? input)?.focus());
 		}
 	}
@@ -419,18 +449,28 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the field's own input owns the keyboard) -->
 	<div class="qb-box" class:on={focused} bind:this={box} onclick={onfieldclick}>
 		<SearchOutline class="qb-glyph h-4 w-4" aria-hidden="true" />
-		{#each toks as t, i (t.key)}
+		{#each toks as t (t.key)}
 			<span class="qb-tok" class:armed={armed === t.key} class:editing={showPanel && mode === 'values' && vkey === t.key}>
-				<button type="button" class="qb-tok-btn" data-token={t.key} title={tokTitle(t)} aria-label="{t.prop}{t.not ? ' is not' : ''}: {t.all}. Change"
-					onclick={() => (mode === 'values' && vkey === t.key && showPanel ? toProps() : toValues(t.key, 'click'))} onkeydown={(e) => ontokkey(e, i)}>
-					<span class="qb-tok-prop">{t.prop}{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}:</span>
+				<button type="button" class="qb-tok-btn" data-token={t.key} title={tokTitle(t)} aria-label="{t.label ? 'Label ' : ''}{t.prop}{t.not ? ' is not' : ''}: {t.all}. Change"
+					onclick={() => (mode === 'values' && vkey === t.key && showPanel ? toProps() : toValues(t.key, 'click'))} onkeydown={ontokkey}>
+					<span class="qb-tok-prop">{#if t.label}<TagOutline class="qb-tok-tag" aria-hidden="true" />{/if}<span class="qb-tok-key">{t.prop}</span>{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}<span class="qb-tok-colon">:</span></span>
 					<span class="qb-tok-val">{t.vals}</span>
 				</button>
 				<button type="button" class="qb-tok-x" tabindex="-1" aria-label="Remove {t.prop} filter" title="Remove" onclick={() => removeTok(t.key)} data-token-remove={t.key}><CloseOutline class="h-3 w-3" aria-hidden="true" /></button>
 			</span>
 		{/each}
+		{#each notApplied as t (t.key)}
+			<span class="qb-tok qb-tok-un" class:armed={armed === t.key} data-token-unapplied={t.key} title="{t.prop}{t.not ? ' is not' : ''}: {t.vals} - not applied">
+				<span class="qb-tok-btn qb-tok-static" role="group" aria-label="Label {t.prop}{t.not ? ' is not' : ''}: {t.vals}, not applied">
+					<span class="qb-tok-prop"><TagOutline class="qb-tok-tag" aria-hidden="true" /><span class="qb-tok-key">{t.prop}</span>{#if t.not}<span class="qb-tok-op">&nbsp;is not</span>{/if}<span class="qb-tok-colon">:</span></span>
+					<span class="qb-tok-val">{t.vals}</span>
+					<span class="qb-tok-na">not applied</span>
+				</span>
+				<button type="button" class="qb-tok-x" data-token-na={t.key} onkeydown={ontokkey} aria-label="Remove {t.prop} filter" title="Remove" onclick={() => onclearnotapplied?.(t.key)}><CloseOutline class="h-3 w-3" aria-hidden="true" /></button>
+			</span>
+		{/each}
 		<input bind:this={input} value={draft} {oninput} onkeydown={onkey} onfocus={() => { if (quiet) return; open = true; if (matchMedia?.('(max-width: 639px)')?.matches) root?.scrollIntoView({ block: 'start' }); }}
-			class="qb-in" class:has-toks={toks.length > 0} class:bare={!search && toks.length > 0} placeholder={!search && toks.length ? '' : phonePh ? placeholderShort : placeholder} data-ph-short={placeholderShort}
+			class="qb-in" class:unapplied={!!unapplied} title={unapplied ? `${unapplied} - not applied as a filter` : undefined} aria-invalid={unapplied ? true : undefined} class:has-toks={toks.length > 0} class:bare={!search && toks.length > 0} placeholder={!search && toks.length ? '' : phonePh ? placeholderShort : placeholder} data-ph-short={placeholderShort}
 			aria-label={label} autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded={showPanel && mode === 'props'} aria-controls="{uid}-panel" aria-autocomplete="list" data-query-input />
 		<!-- one token and no words: the token's own × is the clear, so the field draws one × (R7-DES-8) -->
 		{#if filtered && !(toks.length === 1 && !draft.trim() && !query.q)}
@@ -501,6 +541,7 @@
 	/* a bar with no free text and a token already in it: the input is only a click target after the token, not a second line */
 	.qb-in.bare { flex: 1 1 0; min-width: 0; padding: 0; }
 	.qb-in:focus, .qb-in:focus-visible { outline: none; box-shadow: none; }
+	.qb-in.unapplied { text-decoration: underline wavy var(--k-fg-subtle); text-underline-offset: 4px; text-decoration-thickness: 1px; }
 	.qb-in::placeholder { color: var(--k-fg-subtle); opacity: 1; }
 	/* 16px below sm and on touch: the iOS no-zoom floor (unlayered like the global rule, and more specific) */
 	@media (max-width: 639px), (pointer: coarse) { .qb-in, .qb-vin { font-size: 16px; } }
@@ -510,16 +551,38 @@
 	   too long for the field truncates INSIDE the token. */
 	.qb { --qb-wash: color-mix(in oklab, var(--k-fg) 7%, var(--k-surface)); --qb-wash-2: color-mix(in oklab, var(--k-fg) 12%, var(--k-surface)); }
 	:global(.dark) .qb { --qb-wash: color-mix(in oklab, var(--k-fg) 11%, var(--k-surface)); --qb-wash-2: color-mix(in oklab, var(--k-fg) 17%, var(--k-surface)); }
+	/* R3 s4: a long key gives way first (ellipsis), the value keeps ~6ch, the x is always visible */
 	.qb-tok { display: inline-flex; align-items: center; max-width: min(100%, 360px); min-width: 0; height: 24px; border-radius: 4px; background: var(--qb-wash); white-space: nowrap; transition: background-color var(--k-dur-fast) var(--ease-out); }
 	.qb-tok:hover, .qb-tok.editing, .qb-tok:focus-within { background: var(--qb-wash-2); }
 	.qb-tok.armed { background: var(--qb-wash-2); box-shadow: inset 0 0 0 1px var(--k-line-strong); }
-	.qb-tok-btn { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; height: 100%; padding: 0 2px 0 8px; font-size: 12px; line-height: 24px; border-radius: 4px 0 0 4px; cursor: pointer; }
+	.qb-tok-btn { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; height: 100%; padding: 0 2px 0 8px; font-size: 12px; line-height: 24px; border-radius: 4px 0 0 4px; cursor: pointer; }
 	.qb-tok-btn:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
-	.qb-tok-prop { flex: none; color: var(--k-fg-muted); font-weight: 400; }
+	.qb-tok-prop { display: inline-flex; align-items: baseline; flex: 0 100 auto; min-width: 0; color: var(--k-fg-muted); font-weight: 400; white-space: nowrap; }
+	/* R4-UX-3: the KEY gives way first (ellipsis); the operator word and the colon never truncate */
+	.qb-tok-key { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+	.qb-tok-op, .qb-tok-colon { flex: none; }
+	.qb-tok-prop :global(.qb-tok-tag) { display: inline-block; flex: none; width: 12px; height: 12px; margin: 0 3px 0 0; vertical-align: -1px; color: var(--k-fg-subtle); }
 	.qb-tok-op { color: var(--k-fg); font-weight: 500; }
-	.qb-tok-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--k-fg); font-weight: 500; }
+	/* R4-DES-1: the value is as wide as its text and left-aligned ("Author: Me" stays the 95px it was); it only shrinks (ellipsis) when the key has already given way */
+	.qb-tok-val { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--k-fg); font-weight: 500; }
+	/* a clause the applied rule does not apply: struck value + the words, never only a wavy underline */
+	.qb-tok-un .qb-tok-val { color: var(--k-fg-muted); font-weight: 400; text-decoration: line-through; text-decoration-thickness: 1px; }
+	.qb-tok-na { flex: none; color: var(--k-fg-muted); font-weight: 500; }
+	.qb-tok-static { cursor: default; }
+	.qb-tok-un:hover { background: var(--qb-wash); }
 	.qb-tok-x { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 2px; border-radius: 3px; color: var(--k-fg-subtle); cursor: pointer; }
 	.qb-tok-x:hover { color: var(--k-fg); background: color-mix(in oklab, var(--k-fg) 8%, transparent); }
+	/* phone: ONE token stays on the input's line (the token's value clips with an ellipsis, the input keeps a thumb-sized slot) so a label filter never makes the bar taller (Rollouts shares its row with the Group/Label buttons); several tokens still wrap */
+	@media (max-width: 639px) {
+		/* the placeholder would show as a clipped "Searc" beside the token (R2-DES-6) */
+		.qb-in.has-toks::placeholder { color: transparent; }
+		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) { flex-wrap: nowrap; overflow: hidden; }
+		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-tok { flex: 0 1 auto; }
+		.qb-box:has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-in.has-toks { flex: 1 1 3rem; min-width: 3rem; }
+		/* a "not applied" token carries words ("squad: x  not applied"): it takes the line, the input wraps under it, nothing is clipped */
+		.qb-box:has(.qb-tok-un):has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) { flex-wrap: wrap; overflow: visible; }
+		.qb-box:has(.qb-tok-un):has(.qb-tok):not(:has(.qb-tok ~ .qb-tok)) .qb-in.has-toks { flex: 1 1 4rem; }
+	}
 	@media (max-width: 639px), (pointer: coarse) {
 		.qb-tok { height: 28px; }
 		.qb-tok-btn { font-size: 13px; line-height: 28px; }

@@ -10,7 +10,9 @@
  */
 import type { Clause, FacetDef, FilterQuery } from './filter-model';
 
-export type SyntaxDef = Pick<FacetDef<never>, 'key' | 'label' | 'slug' | 'aliases' | 'values' | 'word'>;
+export type SyntaxDef = Pick<FacetDef<never>, 'key' | 'label' | 'slug' | 'aliases' | 'values' | 'word'> & { param?: string };
+/** a label key is case-sensitive (`Team` is not `team`); only the page's own properties are typed in any case */
+const anyCase = (d: SyntaxDef) => !d.param?.startsWith('label.');
 /** values the rows carry, per property key (for resolving `ns:payments` and for the panel) */
 export type Known = Record<string, string[]>;
 
@@ -70,10 +72,15 @@ function split(s: string, base: number, sep: (c: string) => boolean): { start: n
 export function tokenize(text: string, defs: SyntaxDef[], known: Known, caret: number | null = null): Token[] {
 	return split(text, 0, (c) => /\s/.test(c)).map((p) => {
 		const pending = caret !== null && p.start <= caret && caret <= p.end;
-		const m = /^(-?)([A-Za-z]+):/.exec(p.raw);
+		/* the wide key form (`app.kubernetes.io/part-of:x`, `team-a:x`) is read only when it names a known property (R1-QA-1); every other word before a colon follows the
+		   original rule (letters only), so free text like `ghcr.io/acme/shop:v1.2` or `shop-v2:prod` stays a text search */
+		const wide = /^(-?)([A-Za-z][A-Za-z0-9._/-]*):/.exec(p.raw);
+		const wideKnown = wide && (defs.some((d) => d.key === wide[2]) || defs.some((d) => anyCase(d) && d.key.toLowerCase() === wide[2]!.toLowerCase()));
+		const m = wideKnown ? wide : /^(-?)([A-Za-z]+):/.exec(p.raw);
 		if (!m) return { kind: 'word', start: p.start, end: p.end, raw: p.raw, text: unquote(p.raw), neg: false, key: '', keyKnown: false, valueStart: p.start, values: [], pending } as Token;
-		const key = m[2]!.toLowerCase();
-		const def = defs.find((d) => d.key === key);
+		/* a label key is case-sensitive (`Team` is not `team`), the page's own keys are typed in any case */
+		const def = defs.find((d) => d.key === m[2]) ?? defs.find((d) => anyCase(d) && d.key.toLowerCase() === m[2]!.toLowerCase());
+		const key = def ? def.key : m[2]!.toLowerCase();
 		const valueStart = p.start + m[0].length;
 		const rest = p.raw.slice(m[0].length);
 		const values: ValueTok[] = [];
@@ -175,4 +182,15 @@ export function applyValue(text: string, c: Extract<Context, { mode: 'value' }>,
 		caret += 1;
 	}
 	return { text: out, caret };
+}
+
+/**
+ * R2-UX-7 (r3): `team:` typed, then letters typed BEFORE the values list has taken focus (a slow frame under load). The jump to the values list
+ * is async (a tick + focus), so those letters land in the main input. They belong to the values search, not to the free-text box: the old code
+ * reset to the property list and dropped the key (`?q=pay`). `base` is the draft as it stood when the key left it; returns the draft to put back
+ * and the letters to hand to the values search, or null when the input no longer extends `base` (the person edited the text: not ours).
+ */
+export function routeEarlyKeys(base: string, value: string): { draft: string; vq: string } | null {
+	if (!value.startsWith(base) || value.length === base.length) return null;
+	return { draft: base, vq: value.slice(base.length) };
 }

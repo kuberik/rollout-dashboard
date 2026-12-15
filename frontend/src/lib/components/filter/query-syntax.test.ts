@@ -65,3 +65,72 @@ describe('contextAt + edits', () => {
 		expect(t.map((x) => [x.start, x.end, x.kind])).toEqual([[0, 7, 'qual'], [8, 9, 'word']]);
 	});
 });
+
+describe('label keys (team:payments, app.kubernetes.io/part-of:shop)', () => {
+	const ldefs: SyntaxDef[] = [...defs, { key: 'team', label: 'team' }, { key: 'app.kubernetes.io/part-of', label: 'app.kubernetes.io/part-of' }, { key: 'label.env', label: 'env' }];
+	const lknown: Known = { ...known, team: ['payments', 'search'], 'app.kubernetes.io/part-of': ['shop'], 'label.env': ['blue'] };
+	it('team:payments is a clause', () => {
+		expect(parseText('team:payments', ldefs, lknown).query.clauses).toEqual([{ key: 'team', op: 'is', values: ['payments'] }]);
+		expect(parseText('-team:search,payments', ldefs, lknown).query.clauses).toEqual([{ key: 'team', op: 'not', values: ['search', 'payments'] }]);
+	});
+	it('a key with dots and a slash', () => {
+		const p = parseText('app.kubernetes.io/part-of:shop env:prod', ldefs, lknown);
+		expect(p.query.clauses).toEqual([{ key: 'app.kubernetes.io/part-of', op: 'is', values: ['shop'] }, { key: 'env', op: 'is', values: ['prod'] }]);
+		expect(spell(p.query, ldefs)).toBe('app.kubernetes.io/part-of:shop env:prod');
+	});
+	it('the page-own key collision spells label.<key>', () => {
+		expect(parseText('label.env:blue env:prod', ldefs, lknown).query.clauses).toEqual([{ key: 'label.env', op: 'is', values: ['blue'] }, { key: 'env', op: 'is', values: ['prod'] }]);
+	});
+	it('an unknown label value is marked, completion sees the key', () => {
+		expect(parseText('team:nope', ldefs, lknown).tokens[0]!.problem).toMatch(/No team named/);
+		expect(contextAt('team:pa', 7, ldefs, lknown)).toMatchObject({ mode: 'value', key: 'team', fragment: 'pa' });
+	});
+});
+
+describe('R1-QA-1: the wide key form is read only for known properties', () => {
+	const ldefs: SyntaxDef[] = [...defs, { key: 'team', label: 'team' }, { key: 'app.kubernetes.io/part-of', label: 'part-of' }];
+	const lknown: Known = { ...known, team: ['payments'], 'app.kubernetes.io/part-of': ['shop'] };
+	it.each(['ghcr.io/acme/shop:v1.2', 'shop-v2:prod', 'payments v1.2:3', 'helm.sh/chart:x'])('free text with a colon stays a text search: %s', (t) => {
+		const p = parseText(t, ldefs, lknown);
+		expect(p.query.q).toBe(t);
+		expect(p.query.clauses).toEqual([]);
+	});
+	it('letters-only unknown keys keep the old behaviour (marked, not applied, dropped from the text)', () => {
+		const p = parseText('owner:alice', ldefs, lknown);
+		expect(p.query.q).toBe('');
+		expect(p.tokens[0]!.problem).toMatch(/No filter “owner”/);
+	});
+	it('a known wide key still tokenises', () => {
+		expect(parseText('app.kubernetes.io/part-of:shop', ldefs, lknown).query.clauses).toEqual([{ key: 'app.kubernetes.io/part-of', op: 'is', values: ['shop'] }]);
+	});
+});
+
+describe('R1-UX-5: a label that is spelt like a built-in word stays reachable and distinct', () => {
+	const ldefs: SyntaxDef[] = [...defs, { key: 'environment', label: 'environment', param: 'label.environment' }, { key: 'team', label: 'team', param: 'label.team' }];
+	const lknown: Known = { ...known, environment: ['prod', 'blue'], team: ['payments'] };
+	it('the label key is its own token; the built-in stays env', () => {
+		const p = parseText('environment:blue env:prod', ldefs, lknown);
+		expect(p.query.clauses).toEqual([{ key: 'environment', op: 'is', values: ['blue'] }, { key: 'env', op: 'is', values: ['prod'] }]);
+	});
+	it('a label key is case-sensitive: Team: is not team:', () => {
+		const p = parseText('Team:payments', ldefs, lknown);
+		expect(p.query.clauses).toEqual([]);
+		expect(p.tokens[0]!.problem).toMatch(/No filter/);
+	});
+	it('the built-ins stay case-insensitive', () => {
+		expect(parseText('ENV:prod', ldefs, lknown).query.clauses).toEqual([{ key: 'env', op: 'is', values: ['prod'] }]);
+	});
+});
+
+describe('routeEarlyKeys (R2-UX-7)', () => {
+	it('hands letters typed before the values list took focus to the values search', async () => {
+		const { routeEarlyKeys } = await import('./query-syntax');
+		expect(routeEarlyKeys('', 'p')).toEqual({ draft: '', vq: 'p' });
+		expect(routeEarlyKeys('foo ', 'foo pay')).toEqual({ draft: 'foo ', vq: 'pay' });
+	});
+	it('is not ours when the text no longer extends the base (an edit)', async () => {
+		const { routeEarlyKeys } = await import('./query-syntax');
+		expect(routeEarlyKeys('foo ', 'fo')).toBeNull();
+		expect(routeEarlyKeys('foo ', 'foo ')).toBeNull();
+	});
+});

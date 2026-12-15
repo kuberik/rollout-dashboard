@@ -92,6 +92,8 @@ import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthCheck
 import { WAVES_STEPS, wavesStoryStep, type WavesStep } from './waves-story';
 import { fleetClustersOn, fleetClustersBody } from './fleet-clusters-mock';
 
+import { withMockLabels } from './mock-labels';
+
 /** the detail response, in the served shape and stamped with its source cluster like the list items */
 const sliceDetailRollout2 = <B>(body: B): B => sliceDetailRollout(body, stampSourceCluster as never);
 
@@ -520,7 +522,7 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 		const only = extraExclusive() ? new Set(extraRollouts().map((r) => (r as { metadata?: { namespace?: string } }).metadata?.namespace)) : null;
 		const inOnly = (o: unknown) => !only || only.has((o as { metadata?: { namespace?: string } }).metadata?.namespace);
 		return json({
-			rollouts: { items: slicesMode.rollouts.filter(inOnly).map(stampSourceCluster) },
+			rollouts: { items: slicesMode.rollouts.filter(inOnly).map(stampSourceCluster).map(withMockLabels) },
 			releaseSources: { items: slicesMode.sources.map((x) => stampSourceCluster(x as never)) },
 			releaseSlices: { items: slicesMode.slices.map((x) => stampSourceCluster(x as never)) },
 			environments: {

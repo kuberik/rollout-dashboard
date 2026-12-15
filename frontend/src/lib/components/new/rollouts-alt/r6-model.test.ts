@@ -1,5 +1,6 @@
-import { it, expect } from 'vitest';
-import { r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H } from './r6-model';
+import { it, expect, describe } from 'vitest';
+import { r6Page, activeView, viewQuery, toggleView, CHIPS, r6Text, selectedKey, moveSel, previewTrack, parseR6, r6Params, CAP, listItems, offsetsOf, virtualRange, GROUP_H, r6Defs, r6LabelMenu } from './r6-model';
+import { labelUniverse } from '$lib/labels/labels';
 import { EMPTY_QUERY } from '$lib/components/filter/filter-model';
 import { NOW } from '../data';
 
@@ -301,4 +302,111 @@ it('an approvable row always prints a word the divider does not already say, or 
 		}
 	}
 	expect(seen).toBeGreaterThan(0);
+});
+
+it('label filters: a token key round-trips through ?label.<key>, and a colliding key keeps its own facet', () => {
+	const p = parseR6(new URLSearchParams('label.team=payments,search&label.tier!=data&env=prod&label.env=blue'));
+	expect(p.clauses).toEqual([
+		{ key: 'env', op: 'is', values: ['prod'] },
+		{ key: 'team', op: 'is', values: ['payments', 'search'] },
+		{ key: 'tier', op: 'not', values: ['data'] },
+		{ key: 'label.env', op: 'is', values: ['blue'] }
+	]);
+	const out = r6Params(new URLSearchParams('q=x'), p);
+	expect(out.get('label.team')).toBe('payments,search');
+	expect(out.get('label.tier!')).toBe('data');
+	expect(out.get('label.env')).toBe('blue');
+	expect(out.get('env')).toBe('prod');
+	expect(out.has('team')).toBe(false);
+	expect(parseR6(out)).toEqual(p);
+});
+it('listItems: label groups are string dividers, one before each run', () => {
+	const rows = [{ key: 'a' }, { key: 'b' }, { key: 'c' }] as never[];
+	const g: Record<string, string> = { a: 'l:x', b: 'l:x', c: 'l:' };
+	const items = listItems(rows, (i) => g[(i as { key: string }).key]!);
+	expect(items.map((x) => (x.kind === 'group' ? `#${x.group}` : (x.item as { key: string }).key))).toEqual(['#l:x', 'a', 'b', '#l:', 'c']);
+});
+
+/* R1-UX-1: "grouped Rollouts drops the smallest groups". The list is virtual (only the window around the viewer is in the DOM), so a reader who looked at the
+   DOM before scrolling saw only the biggest groups. Pinned here: grouping keeps EVERY row and EVERY group, and scrolling the virtual window to the end reaches the last group's divider. */
+it('grouped by a label: every group and every row is kept, and the window reaches the last group', () => {
+	const B0 = r6Base('incident', now);
+	const names = ['checkout', 'search', 'platform', 'payments'];
+	const labels = new Map<string, Record<string, string>>(B0.all.map((i, n): [string, Record<string, string>] => [i.href, n % 5 === 4 ? {} : { team: names[n % names.length]! }]));
+	const universe = labelUniverse(B0.all, (i) => labels.get(i.href));
+	const P = r6Filter({ ...B0, labels, universe }, EMPTY_QUERY, Infinity, null, 'team');
+	expect(P.groupKey).toBe('team');
+	expect(P.rows.length).toBe(B0.all.length);
+	expect(P.labelGroups.map((g) => g.count).reduce((a, b) => a + b, 0)).toBe(B0.all.length);
+	expect(P.labelGroups.at(-1)!.title).toBe('No team');
+	const items = listItems(P.rows, (i) => P.labelGroupOf.get(i)!);
+	expect(items.filter((x) => x.kind === 'group').map((x) => (x as { group: string }).group)).toEqual(P.labelGroups.map((g) => g.id));
+	const offsets = offsetsOf(items, 44);
+	const total = offsets[items.length]!;
+	const seen = new Set<number>();
+	for (let top = 0; top <= total; top += 300) { const r = virtualRange(offsets, top, 800, 1200); for (let k = r.from; k < r.to; k++) seen.add(k); }
+	expect(seen.size).toBe(items.length);
+});
+
+/* R1-UX-6: one typo among known values must not blank the list */
+it('an unknown label value keeps the known ones; only an all-unknown clause empties the list', () => {
+	const B0 = r6Base('incident', now);
+	const labels = new Map<string, Record<string, string>>(B0.all.map((i, n): [string, Record<string, string>] => [i.href, { team: n % 2 ? 'payments' : 'search' }]));
+	const universe = labelUniverse(B0.all, (i) => labels.get(i.href));
+	const B = { ...B0, labels, universe, defs: r6Defs(B0.all, { asks: B0.asks, mine: new Set(), labels, universe }) };
+	const only = r6Filter(B, parseR6(new URLSearchParams('label.team=payments')));
+	const mixed = r6Filter(B, parseR6(new URLSearchParams('label.team=payments,nomatch')));
+	expect(mixed.matched).toBe(only.matched);
+	expect(mixed.matched).toBeGreaterThan(0);
+	expect(mixed.unknown.map((u) => u.value)).toEqual(['nomatch']);
+	const bad = r6Filter(B, parseR6(new URLSearchParams('label.team=nomatch')));
+	expect(bad.matched).toBe(0);
+	expect(bad.unknown.map((u) => u.value)).toEqual(['nomatch']);
+	/* R2-UX-6: the chips count by the same rule as the list */
+	const cnt = (r: typeof only) => r.views.map((v) => [v.id, v.count]);
+	expect(cnt(mixed)).toEqual(cnt(only));
+	expect(bad.views.every((v) => v.count === 0)).toBe(true);
+});
+
+/* R4-UX-1: the Label menu counts what the list draws once a value is picked (every clause but the label ones applies) */
+it('the label menu counts the rows kept by everything except the label clauses', () => {
+	const B0 = r6Base('incident', now);
+	const labels = new Map<string, Record<string, string>>(B0.all.map((i, n): [string, Record<string, string>] => [i.href, { team: n % 2 ? 'payments' : 'search' }]));
+	const universe = labelUniverse(B0.all, (i) => labels.get(i.href));
+	const B = { ...B0, labels, universe, defs: r6Defs(B0.all, { asks: B0.asks, mine: new Set(), labels, universe }) };
+	const count = (k: ReturnType<typeof r6LabelMenu>, v: string) => k.find((x) => x.key === 'team')!.values.find((x) => x.value === v)?.rows ?? 0;
+	const all = r6LabelMenu(B, EMPTY_QUERY);
+	expect(count(all, 'payments') + count(all, 'search')).toBe(B0.all.length);
+	const f = parseR6(new URLSearchParams('state=failing'));
+	const menu = r6LabelMenu(B, f);
+	const picked = r6Filter(B, parseR6(new URLSearchParams('state=failing&label.team=payments')));
+	expect(count(menu, 'payments')).toBe(picked.matched);
+	expect(count(menu, 'payments')).toBeLessThan(count(all, 'payments'));
+	/* a label clause itself does not shrink the menu: the other values of the picked key stay offered */
+	expect(count(r6LabelMenu(B, parseR6(new URLSearchParams('state=failing&label.team=payments'))), 'search')).toBe(count(menu, 'search'));
+});
+
+/* R5-QA-1 / R5-QA-2 / R5-UX-1 */
+describe('label menu on Rollouts (R5)', () => {
+	const B0 = r6Base('incident', now);
+	const labels = new Map<string, Record<string, string>>(B0.all.map((i, n): [string, Record<string, string>] => [i.href, { team: n % 2 ? 'payments' : 'search', tier: n % 3 ? 'backend' : 'frontend' }]));
+	const universe = labelUniverse(B0.all, (i) => labels.get(i.href));
+	const B = { ...B0, labels, universe, defs: r6Defs(B0.all, { asks: B0.asks, mine: new Set(), labels, universe }) };
+	const row = (k: ReturnType<typeof r6LabelMenu>, key: string, v: string) => k.find((x) => x.key === key)!.values.find((x) => x.value === v)!.rows;
+	it('keys and values never vanish when the other filters keep zero rows; counts are 0', () => {
+		const m = r6LabelMenu(B, parseR6(new URLSearchParams('q=zzznomatchzzz')));
+		expect(m.map((k) => k.key).sort()).toEqual(universe.map((k) => k.key).sort());
+		expect(row(m, 'team', 'payments')).toBe(0);
+	});
+	it('a label clause of ANOTHER key narrows the counts, its own key does not', () => {
+		const all = r6LabelMenu(B, EMPTY_QUERY);
+		const m = r6LabelMenu(B, parseR6(new URLSearchParams('label.team=payments')));
+		expect(row(m, 'team', 'search')).toBe(row(all, 'team', 'search'));
+		expect(row(m, 'tier', 'frontend')).toBe(r6Filter(B, parseR6(new URLSearchParams('label.team=payments&label.tier=frontend'))).matched);
+		expect(row(m, 'tier', 'frontend')).toBeLessThan(row(all, 'tier', 'frontend'));
+	});
+	it('one group equal to the filter draws no label divider', () => {
+		expect(r6Filter(B, parseR6(new URLSearchParams('label.team=payments')), 100, null, 'team').groupKey).toBe('');
+		expect(r6Filter(B, EMPTY_QUERY, 100, null, 'team').groupKey).toBe('team');
+	});
 });

@@ -21,10 +21,14 @@ export const EMPTY_QUERY: FilterQuery = { q: '', clauses: [] };
 /** one filterable property of a page's rows */
 export type FacetDef<E> = {
 	key: string;
+	/** the URL parameter that spells the property (default: `key`); label facets use `label.<key>` — additive */
+	param?: string;
 	/** the property's word in menus and pills, e.g. "Environment" */
 	label: string;
 	/** the row's value for this property ('' = none; such rows never match an `is` clause and always match a `not` clause) */
 	of: (e: E) => string;
+	/** a row with SEVERAL values of the property (a change touching several apps): `is` = any of them is selected, `not` = none is; options count a row under each value. Wins over `of` — additive */
+	many?: (e: E) => string[];
 	/** option order; default: rows carrying the value (busiest first), then name */
 	order?: (a: string, b: string) => number;
 	/** optional fixed vocabulary (e.g. state words), accepted from the URL even when no row carries it */
@@ -42,12 +46,12 @@ export type FacetDef<E> = {
 const listOf = (v: string | null): string[] => [...new Set((v ?? '').split(',').map((x) => x.trim()).filter(Boolean))];
 
 /** the query a URL spells, for the given properties (unknown keys are ignored; a `values` vocabulary drops unknown words) */
-export function parseQuery(params: URLSearchParams, defs: Pick<FacetDef<unknown>, 'key' | 'values'>[]): FilterQuery {
+export function parseQuery(params: URLSearchParams, defs: Pick<FacetDef<unknown>, 'key' | 'values' | 'param'>[]): FilterQuery {
 	const clauses: Clause[] = [];
 	for (const d of defs) {
 		const ok = (x: string) => !d.values || d.values.includes(x);
-		const isV = listOf(params.get(d.key)).filter(ok);
-		const notV = listOf(params.get(`${d.key}!`)).filter(ok);
+		const isV = listOf(params.get(d.param ?? d.key)).filter(ok);
+		const notV = listOf(params.get(`${d.param ?? d.key}!`)).filter(ok);
 		if (isV.length) clauses.push({ key: d.key, op: 'is', values: isV });
 		else if (notV.length) clauses.push({ key: d.key, op: 'not', values: notV });
 	}
@@ -55,12 +59,13 @@ export function parseQuery(params: URLSearchParams, defs: Pick<FacetDef<unknown>
 }
 
 /** `params` with the query's keys replaced; every other param (e.g. ?scenario=) is kept; an empty clause is absent, never `env=` */
-export function queryParams(params: URLSearchParams, query: FilterQuery, defs: Pick<FacetDef<unknown>, 'key'>[]): URLSearchParams {
+export function queryParams(params: URLSearchParams, query: FilterQuery, defs: Pick<FacetDef<unknown>, 'key' | 'param'>[]): URLSearchParams {
 	const out = new URLSearchParams(params);
 	out.delete('q');
-	for (const d of defs) { out.delete(d.key); out.delete(`${d.key}!`); }
+	for (const d of defs) { out.delete(d.param ?? d.key); out.delete(`${d.param ?? d.key}!`); }
 	if (query.q.trim()) out.set('q', query.q.trim());
-	for (const c of query.clauses) if (c.values.length) out.set(c.op === 'is' ? c.key : `${c.key}!`, c.values.join(','));
+	const paramOf = (key: string) => defs.find((d) => d.key === key)?.param ?? key;
+	for (const c of query.clauses) if (c.values.length) out.set(c.op === 'is' ? paramOf(c.key) : `${paramOf(c.key)}!`, c.values.join(','));
 	return out;
 }
 /** the URL search string (`?a=b` or '') — commas stay readable */
@@ -85,10 +90,12 @@ export const setOp = (query: FilterQuery, key: string, op: Op): FilterQuery => (
 export const removeClause = (query: FilterQuery, key: string): FilterQuery => ({ ...query, clauses: query.clauses.filter((c) => c.key !== key) });
 export const setText = (query: FilterQuery, q: string): FilterQuery => ({ ...query, q });
 
+/** the values a row carries for a property: `many`, else the single `of` ('' = none) */
+export const valuesOfFacet = <E>(def: Pick<FacetDef<E>, 'of' | 'many'>, e: E): string[] => (def.many ? [...new Set(def.many(e))].filter(Boolean) : [def.of(e)].filter(Boolean));
+
 function clauseKeeps<E>(e: E, c: Clause, def: FacetDef<E> | undefined): boolean {
 	if (!def || !c.values.length) return true;
-	const v = def.of(e);
-	const hit = c.values.includes(v);
+	const hit = valuesOfFacet(def, e).some((v) => c.values.includes(v));
 	return c.op === 'is' ? hit : !hit;
 }
 /** does the row pass the query; `skip` leaves one property out (for that property's own option counts) */
@@ -114,14 +121,15 @@ export function optionsOf<E>(rows: E[], query: FilterQuery, defs: FacetDef<E>[],
 	const def = defs.find((d) => d.key === key);
 	if (!def) return [];
 	const sel = clauseOf(query, key)?.values ?? [];
-	const present = new Set([...rows.map(def.of), ...sel].filter(Boolean));
+	const present = new Set([...rows.flatMap((e) => valuesOfFacet(def, e)), ...sel].filter(Boolean));
 	const totals = new Map<string, number>();
 	const counts = new Map<string, number>();
 	for (const e of rows) {
-		const v = def.of(e);
-		if (!v) continue;
-		totals.set(v, (totals.get(v) ?? 0) + 1);
-		if (matches(e, query, defs, text, key)) counts.set(v, (counts.get(v) ?? 0) + 1);
+		const ok = matches(e, query, defs, text, key);
+		for (const v of valuesOfFacet(def, e)) {
+			totals.set(v, (totals.get(v) ?? 0) + 1);
+			if (ok) counts.set(v, (counts.get(v) ?? 0) + 1);
+		}
 	}
 	const order = def.order ?? ((a: string, b: string) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0) || a.localeCompare(b));
 	return [...present].sort(order).map((value) => ({ value, word: def.word?.(value) ?? value, count: counts.get(value) ?? 0, total: totals.get(value) ?? 0, selected: sel.includes(value) }));

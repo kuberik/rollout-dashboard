@@ -20,8 +20,15 @@
 	import QuickFilters from '$lib/components/filter/QuickFilters.svelte';
 	import WaveMark from '$lib/components/WaveMark.svelte';
 	import QueryBar from '$lib/components/filter/QueryBar.svelte';
+	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import { appliedKeys } from '$lib/labels/fleet-labels.svelte';
+	import { unappliedTokens, clearUnapplied } from '../label-unapplied';
+	import { clearWord as clearWordOf, appliedClauses, parseLabelClauses, withLabelParams, withoutLabelClauses, labelClausesOf, labelFacetDefs, labelUniverseOver, labelMenu, matchesLabel, labelKeyOf, valuesFromLabels, tokenKeyOf, toggleLabelValue } from '$lib/labels/labels';
+	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
 	import { waveMark, type MarkSiteState } from '$lib/view-models/wave-mark';
-	import { applyQuery, toggleValue, clauseOf, parseQuery, queryParams, queryString, type FacetDef, type FilterQuery } from '$lib/components/filter/filter-model';
+	import { EMPTY_QUERY, applyQuery, toggleValue, clauseOf, parseQuery, queryParams, queryString, optionsOf, type FacetDef, type FilterQuery, type Option } from '$lib/components/filter/filter-model';
+	import { sourceClusterName } from '$lib/source-dashboard';
+	import type { Rollout } from '../../../../types';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { href as toHref } from '$lib/paths';
@@ -49,19 +56,73 @@
 		{ key: 'region', label: 'Region', of: (r) => r.group, values: [...REGION_GROUPS] },
 		{ key: 'env', label: 'Environment', of: (r) => r.tier }
 	];
+	const CLUSTER_KEYS: ReadonlySet<string> = new Set(DEFS.map((d) => d.key));
+	/* the label clauses of the address join the bar's query (token key = the label key; `label.<key>` where it spells a cluster property) */
+	const withLabels = (base: FilterQuery): FilterQuery => ({ ...base, clauses: [...base.clauses, ...parseLabelClauses(page.url.searchParams, CLUSTER_KEYS)] });
+	/* the address of a query: the cluster properties, then the label params */
+	const paramsOf = (query: FilterQuery) => withLabelParams(queryParams(page.url.searchParams, withoutLabelClauses(query, CLUSTER_KEYS), DEFS), query, CLUSTER_KEYS);
 	/* the query lives in the URL (?q=&state=&region=&env=), as on rollouts r6 and /changes: a filtered view can be shared and Back undoes it */
-	let q = $state<FilterQuery>(parseQuery(page.url.searchParams, DEFS));
+	let q = $state<FilterQuery>(withLabels(parseQuery(page.url.searchParams, DEFS)));
 	let written = '';
 	$effect(() => {
 		if (!searching) return;
-		const next = queryString(queryParams(page.url.searchParams, q, DEFS));
+		const next = queryString(paramsOf(q));
 		const cur = page.url.search;
 		if (next === cur || next === written) return;
 		written = next;
 		goto(`${page.url.pathname}${next}`, { replaceState: true, noScroll: true, keepFocus: true });
 	});
 	/* an outside navigation (Back, a pasted link) re-reads the URL */
-	$effect(() => { const cur = page.url.search; if (cur !== written) { written = cur; q = parseQuery(page.url.searchParams, DEFS); } });
+	$effect(() => { const cur = page.url.search; if (cur !== written) { written = cur; q = withLabels(parseQuery(page.url.searchParams, DEFS)); } });
+	/* LABELS (label-grouping r2, R1-DES-3 / UX-11): the label filter is a BAR TOKEN (`team:payments`) like every bar page. It is not a property of a cluster: it SCOPES the
+	   rollouts these cards count (FleetGate reads the same `?label.*` and narrows the source), so the bar lists the label values from the unfiltered fleet (`options`), the
+	   cluster rows ignore the clause (applyQuery has no def for it), and a cluster with no matching app is not drawn while a label filter is on. */
+	/* R3 s5 (R2-UX-3): the Label menu counts what THIS page draws, CLUSTER cards (the hub and rollouts on no listed cluster are never drawn), over the unfiltered rollouts:
+	   "payments, 2 clusters" = the two cards you get by picking it. Hence noun "cluster" below. */
+	/* R3-QA-1: a card draws only the apps that sit in an Environment (cluster / namespace / rolloutRef, as fleet-model's siteIndex keys them), so only those rollouts count
+	   toward their cluster; a rollout on no Environment (identity-svc on dev + staging) is on no card and never inflates "payments, N clusters" */
+	const rolloutsOfCluster = $derived.by(() => {
+		const src = liveSource();
+		const drawn = new Set<string>();
+		for (const e of src?.unfiltered?.environments ?? src?.environments ?? []) {
+			const rn = e.spec?.rolloutRef?.name;
+			if (rn) drawn.add(`${sourceClusterName(e as never)}/${e.metadata?.namespace}/${rn}`);
+		}
+		const m = new Map<string, Rollout[]>();
+		for (const r of src?.unfiltered?.rollouts ?? src?.rollouts ?? []) {
+			const n = sourceClusterName(r as never);
+			if (!drawn.has(`${n}/${r.metadata?.namespace}/${r.metadata?.name}`)) continue;
+			const l = m.get(n);
+			if (l) l.push(r); else m.set(n, [r]);
+		}
+		return m;
+	});
+	const labelUniverse = $derived(labelUniverseOver(all, (row) => rolloutsOfCluster.get(row.name) ?? [], (r: Rollout) => r.metadata?.labels));
+	/* R4-QA-2: a key an applied clause names is a facet even when no DRAWN cluster carries it (the source filters by it, so the bar must hold the clause) */
+	const labelDefs = $derived(labelFacetDefs<ClusterRow>([...new Set([...labelUniverse.map((k) => k.key), ...appliedKeys()])], () => [], CLUSTER_KEYS));
+	const barDefs = $derived([...DEFS, ...labelDefs]);
+	/* R5-QA-2: the Label menu and the bar's suggestions are ONE list: keys and values from every drawn cluster, each count = the cluster cards kept by every other clause
+	   (state / region / env / words, and the other label clauses at the rollout level, as the source narrows them) */
+	const labelMenuKeys = $derived(labelMenu(labelUniverse, (tk) => {
+		const read = valuesFromLabels((r: Rollout) => r.metadata?.labels);
+		const others = labelClauses.filter((c) => c.key !== tk);
+		const keep = (r: Rollout) => others.every((c) => matchesLabel(r, labelKeyOf(c.key, CLUSTER_KEYS), c, read));
+		const base = searching ? applyQuery(all, withoutLabelClauses(q, CLUSTER_KEYS), DEFS, barText) : all;
+		return labelUniverseOver(base, (row) => (rolloutsOfCluster.get(row.name) ?? []).filter(keep), (r: Rollout) => r.metadata?.labels);
+	}, CLUSTER_KEYS));
+	const labelOptions = (key: string): Option[] => {
+		const k = labelMenuKeys.find((x) => tokenKeyOf(x.key, CLUSTER_KEYS) === key);
+		const sel = clauseOf(q, key)?.values ?? [];
+		return (k?.values ?? []).map((v) => ({ value: v.value, word: v.value, count: v.rows, total: v.rows, selected: sel.includes(v.value) }));
+	};
+	const barOptions = (key: string): Option[] => (labelDefs.some((d) => d.key === key) ? labelOptions(key) : optionsOf(all, q, DEFS, barText, key));
+	const barText = (r: ClusterRow) => [r.name, r.region, r.tier, r.word];
+	/* R4-QA-2: the ONE applied rule (fleet-labels): a clause applies iff the unfiltered fleet carries its key; the others are drawn as "not applied" tokens in the bar */
+	const labelClauses = $derived(appliedClauses(labelClausesOf(q, CLUSTER_KEYS), appliedKeys(), CLUSTER_KEYS));
+	const labelOn = $derived(labelClauses.length > 0);
+	const mixedFilter = $derived(!!q.q.trim() || q.clauses.some((c) => CLUSTER_KEYS.has(c.key)));
+	const toggleLabel = (key: string, value: string) => (q = toggleLabelValue(q, tokenKeyOf(key, CLUSTER_KEYS), value));
+	const clearLabels = () => (q = withoutLabelClauses(q, CLUSTER_KEYS));
 	/* quick filters: presets of the bar (state problem / disconnected / behind, the three regions), drawn by the shared QuickFilters */
 	const QUICK: { key: string; value: string; label: string; dot?: 'failed' | 'held' }[] = [
 		{ key: 'state', value: 'problem', label: 'Problems', dot: 'failed' },
@@ -71,10 +132,11 @@
 	];
 	const isOn = (k: string, v: string) => !!clauseOf(q, k)?.values.includes(v);
 	/* the shared chip (filter/QuickFilters.svelte, r6 + /changes): a chip whose count is 0 would only filter to nothing, so it is not drawn */
-	const countOf = (f: (typeof QUICK)[number]) => all.filter((r) => (f.key === 'state' ? (f.value === 'problem' ? r.rank === 0 : STATE_OF(r) === f.value) : r.group === f.value)).length;
+	/* R3-UX-4: the counts follow the label filter: a cluster with no matching app is not drawn, so it is not counted either */
+	const countOf = (f: (typeof QUICK)[number]) => all.filter((r) => !labelOn || r.apps > 0).filter((r) => (f.key === 'state' ? (f.value === 'problem' ? r.rank === 0 : STATE_OF(r) === f.value) : r.group === f.value)).length;
 	const chips = $derived(QUICK.map((f) => ({ id: `${f.key}:${f.value}`, label: f.label, count: countOf(f), active: isOn(f.key, f.value), ...(f.dot ? { lead: { dot: f.dot } } : {}) })).filter((c) => c.count > 0 || c.active));
 	const pickChip = (id: string) => { const [k, v] = id.split(':'); q = toggleValue(q, k!, v!); };
-	const rows = $derived(searching ? applyQuery(all, q, DEFS, (r) => [r.name, r.region, r.tier, r.word]) : all);
+	const rows = $derived((searching ? applyQuery(all, q, DEFS, barText) : all).filter((r) => !labelOn || r.apps > 0));
 
 	/* SECTIONS: the envs in promotion order; PROD splits into its region groups */
 	type Sub = { label: string | null; rows: ClusterRow[] };
@@ -143,7 +205,8 @@
 						{#if env.counts.failing}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'failed' }], 'failing')} /><span class="text-fg">{env.counts.failing}</span> failing</span>{/if}
 						{#if env.counts.held + env.counts.waiting}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'held' }], 'held')} /><span class="text-fg">{env.counts.held + env.counts.waiting}</span> held</span>{/if}
 						{#if env.counts.moving}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'deploying' }], 'in flight')} /><span class="text-fg">{env.counts.moving}</span> in flight</span>{/if}
-						<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'done' }], 'at rest')} /><span class="text-fg">{env.counts.rest}</span> at rest</span>
+						<!-- R4-UX-7: a label filter that empties a state never draws it as "0 at rest" (non-zero parts only, as every rollup); the unfiltered band is as it was -->
+						{#if env.counts.rest || !labelOn}<span class="fv-cell"><WaveMark mark={waveMark([{ state: 'done' }], 'at rest')} /><span class="text-fg">{env.counts.rest}</span> at rest</span>{/if}
 					</span>
 				{:else}
 					<span class="fce-meta t-card-rollup tabular-nums text-fg-muted"><span class="text-fg">{s.total}</span> cluster{s.total === 1 ? '' : 's'}{#if s.problems}<span aria-hidden="true">·</span><span class="fv-cell"><WaveMark mark={waveMark([{ state: s.subs.some((x) => x.rows.some((r) => r.rank === 0 && rowDot(r) === 'failed')) ? 'failed' : 'held' }], 'problems')} /><span class="text-fg">{s.problems}</span> to fix</span>{/if}</span>
@@ -168,9 +231,10 @@
 
 <div class="fce" data-fleet-variant="cards-env-{mode}">
 	{#if searching}
-		<div class="flex flex-col gap-3">
-			<QueryBar defs={DEFS} rows={all} text={(r) => [r.name, r.region, r.tier, r.word]} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />
-			<QuickFilters items={chips} onpick={pickChip} label="Quick filters" />
+		<div class="fce-tb">
+			<QueryBar notApplied={unappliedTokens(page.url.searchParams, CLUSTER_KEYS)} onclearnotapplied={(k) => clearUnapplied(k, CLUSTER_KEYS)} defs={barDefs} rows={all} text={barText} options={barOptions} query={q} onchange={(n) => (q = n)} placeholder="Search clusters, or filter by state, region, env" placeholderShort="Search or filter" label="Search and filter clusters" />
+			<div class="fce-row"><QuickFilters items={chips} onpick={pickChip} label="Quick filters" />
+				<div class="fce-lc"><LabelControl universe={labelMenuKeys} taken={CLUSTER_KEYS} clauses={labelClauses} ontoggle={toggleLabel} noun="cluster" phoneWord={false} /></div></div>
 		</div>
 	{/if}
 
@@ -192,12 +256,23 @@
 	{#each sections as s (s.key)}
 		{@render sectionView(s)}
 	{:else}
-		<p class="t-card-rollup text-fg-muted">No cluster matches.</p>
+		{#if labelOn}<LabelEmpty noun="cluster" clearWord={clearWordOf(labelClauses.map((c) => labelKeyOf(c.key, CLUSTER_KEYS)), mixedFilter)} onclear={() => (mixedFilter ? (q = EMPTY_QUERY) : clearLabels())} />{:else}<p class="t-card-rollup text-fg-muted">No cluster matches.</p>{/if}
 	{/each}
 </div>
 
 <style>
 	.fce { display: flex; flex-direction: column; gap: 32px; }
+	.fce-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+	.fce-tb { display: flex; flex-direction: column; gap: 12px; }
+	.fce-lc { margin-left: auto; min-width: 0; }
+	/* phone (R1-DES-8): Label is an icon-only button at the right of the SEARCH row, never a row of its own */
+	@media (max-width: 639.98px) {
+		.fce-tb { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 4px; }
+		.fce-row { display: contents; }
+		.fce-tb > :global(.qb) { grid-column: 1; grid-row: 1; }
+		.fce-lc { grid-column: 2; grid-row: 1; align-self: start; margin-left: 0; }
+		.fce-row > :global(.qfs) { grid-column: 1 / -1; grid-row: 2; }
+	}
 	.fce-sec { display: flex; flex-direction: column; gap: 12px; }
 	/* the section header: tag + meta on one 28px line, then a hairline to the edge (the film's env tag over its line) */
 	.fce-head { display: flex; align-items: center; gap: 12px; min-height: 28px; flex-wrap: wrap; }

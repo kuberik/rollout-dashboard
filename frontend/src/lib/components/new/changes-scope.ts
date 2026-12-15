@@ -21,8 +21,8 @@ export type AuthorKeep = (c: ChangeEntry) => boolean;
 /** a row's facet values (changes-filter.ts): who, what state in one word, where, and for Landed whether it landed today */
 export const stateFacet = (r: { state: string; recovered?: boolean; ask?: boolean; col: string }): string =>
 	r.state === 'failed' ? (r.recovered ? 'failed' : 'failing') : r.ask || r.state === 'approval' || r.state === 'approval-yours' ? 'waiting' : r.state === 'held' ? 'held' : r.state === 'healthy' ? 'deployed' : r.col === 'merged' ? 'queued' : 'moving';
-export const entryOfRow = (r: ScopeRow): ChangeEntry => ({ repo: r.repo, ref: r.ref, title: r.title, author: r.author, state: stateFacet(r), env: r.col === 'merged' ? 'released' : r.col });
-export const entryOfLanded = (l: ScopeLanded): ChangeEntry => ({ repo: l.repo, ref: l.ref, title: l.title, author: l.author, state: 'landed', landed: withinDay(new Date(l.at).toISOString()) ? 'today' : 'earlier' });
+export const entryOfRow = (r: ScopeRow): ChangeEntry => ({ repo: r.repo, ref: r.ref, title: r.title, author: r.author, apps: r.apps, state: stateFacet(r), env: r.col === 'merged' ? 'released' : r.col });
+export const entryOfLanded = (l: ScopeLanded): ChangeEntry => ({ repo: l.repo, ref: l.ref, title: l.title, author: l.author, apps: l.apps ?? (l.app ? [l.app] : undefined), state: 'landed', landed: withinDay(new Date(l.at).toISOString()) ? 'today' : 'earlier' });
 /** the author of a row: `mine` for the viewer's own change; `person`/`src` the display name and picture (also for the viewer: the page decides to draw it) */
 export type Who = { author: string; mine: boolean; person: string | null; src: string | null; /** the GitHub login (ChangeIdentity looks the avatar up by it) */ login: string | null };
 export type ScopeRow = PlumbRow & Who;
@@ -38,8 +38,9 @@ const whoOf = (login: string | null | undefined): Who => {
 	return { author: mine ? 'me' : person ?? '', mine, person, src: person ? avatarSrc(login) ?? null : null, login: login ?? null };
 };
 
-/** the address carries a query of its own (a search, or any filter token) or says `?all`: the default never overrides it */
+/** the address carries a query of its own (a search, or a Changes filter token) or says `?all`: the default never overrides it */
 export const hasExplicitQuery = (q: URLSearchParams): boolean => q.has('all') || q.has('q') || changeDefsAuthor.some((d) => q.has(d.key) || q.has(`${d.key}!`));
+/* a label param is NOT an explicit query: it narrows the default scope (Author: Me), it never replaces it (R5 Changes bug) */
 /** plain /changes opens on Mine: `author:me` joins the address when the viewer has a GitHub identity and the address says nothing else. Not persisted. */
 export function withMineDefault(q: URLSearchParams, hasIdentity: boolean): URLSearchParams {
 	if (!hasIdentity || hasExplicitQuery(q)) return q;
@@ -65,7 +66,7 @@ function teamRows(hs: HomeState): ScopeRow[] {
 		const pw = p.state === 'healthy' && p.col !== 'merged' ? placeWordOf(places, p.c.apps.length ? p.c.apps : [p.c.repo], p.col) : null;
 		return {
 			key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, state: p.state, col: p.col, age: ago(sinceOf(p)), since: Date.parse(sinceOf(p)),
-			worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null,
+			apps: p.c.apps, worst: p.services && p.worst && p.services.some((s) => s.app !== p.worst) ? p.worst : null, services: p.services ?? null,
 			...(p.state === 'failed' && p.c.failure?.recovered ? { recovered: true } : {}),
 			rest: p.state === 'healthy' && !pw, ask: false, ...(pw ? { place: pw.key } : {}),
 			...(p.c.apps.length > 0 && p.c.apps.every((a) => !!noReleasesApp(a)) ? { noReleases: noReleasesApp(p.c.apps[0])!.label } : {}),
@@ -75,7 +76,7 @@ function teamRows(hs: HomeState): ScopeRow[] {
 }
 function teamLanded(hs: HomeState): ScopeLanded[] {
 	return othersP(hs).filter((p) => p.state === 'landed' && withinDay(sinceOf(p)))
-		.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), ...whoOf(p.c.who) }));
+		.map((p) => ({ key: p.c.key, repo: p.c.repo, ref: p.ref, title: p.c.title, href: p.c.changeHref ?? p.c.href, age: ago(sinceOf(p)), at: Date.parse(sinceOf(p)), apps: p.c.apps, ...whoOf(p.c.who) }));
 }
 const chipsOf = (rows: readonly { repo: string }[]): PlumbChip[] => {
 	const m = new Map<string, number>();

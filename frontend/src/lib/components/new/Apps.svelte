@@ -37,6 +37,20 @@
 	import { compareEnvironmentNames } from '$lib/env-order';
 	import { now } from '$lib/stores/time';
 	import type { Rollout, Environment, RolloutDependency } from '../../../types';
+	import LabelChips from './LabelChips.svelte';
+	import LabelControl from '$lib/components/labels/LabelControl.svelte';
+	import LabelGroup from '$lib/components/labels/LabelGroup.svelte';
+	import { groupByState } from './group-by.svelte';
+	import { groupApps, appLabelUniverse, appLabelMenu, liveGroupKey, clausesOfParams, toggleLabelParam, clearLabelParam } from './label-page';
+	import { clearWord as clearWordOf, urlLabelKeys, filterByLabelParams, valuesFromLabels, groupRollup, unappliedClauses } from '$lib/labels/labels';
+	import { appliedKeys, fleetReady } from '$lib/labels/fleet-labels.svelte';
+	import LabelEmpty from '$lib/components/labels/LabelEmpty.svelte';
+	import StatusMark from '$lib/components/StatusMark.svelte';
+	import { liveSource } from '$lib/components/home/sketch/fleet-source.svelte';
+	import { withSource, homeModel } from '$lib/components/home/sketch/home-data';
+	import { tryShellChrome } from '$lib/shell-chrome.svelte';
+	import { goto } from '$app/navigation';
+	import { queryString } from '$lib/components/filter/filter-model';
 
 	let { state: scenario }: PageProps = $props();
 
@@ -86,7 +100,8 @@
 	const realLanes = $derived.by(() => {
 		const d = listQuery.data;
 		if (!d?.rollouts?.items?.length) return new Map<string, Lane>();
-		const rollouts = d.rollouts.items as Rollout[];
+		/* the page's own list answers unfiltered: the URL's label filter (FleetGate `labels`) narrows it here too, same labels.ts helper */
+		const rollouts = filterByLabelParams(d.rollouts.items as Rollout[], new URLSearchParams(page.url.search), valuesFromLabels((r: Rollout) => r.metadata?.labels), new Set(), appliedKeys());
 		const envs = (d.environments?.items ?? []) as Environment[];
 		const gates = buildGateContext({ environments: d.environments ? { items: envs } : null, rolloutDependencies: d.rolloutDependencies ?? null, rollouts, rolloutGates: null });
 		const net = buildRolloutGraph({
@@ -190,6 +205,34 @@
 		const sharedCheck = failing.length > 1 && checks.size === 1 ? ([...checks][0] || null) : null;
 		return { sharedCheck, failing: failing.map((t) => ({ ...t, age: age(t.a) })), moving: b.moving.map((a) => ({ ...mk(a), age: age(a) })), held: b.held.map((a) => ({ ...mk(a), age: age(a) })), rest: b.rest.map(mk) };
 	});
+	type Bands = { sharedCheck: string | null; failing: (Tile & { age?: string | null })[]; moving: (Tile & { age?: string | null })[]; held: (Tile & { age?: string | null })[]; rest: Tile[] };
+	/* GROUP BY A LABEL: remembered under `kuberik.groupBy.apps`; the filter is the URL's label.* (FleetGate `labels`, the control's chips) */
+	const by = groupByState('apps');
+	/* the control's menus count APPS over the unfiltered list (UX-2: the page's noun, the rows it draws); a remembered key no app carries is ignored (QA-4) */
+	const drawn = $derived.by(() => { const s = liveSource(); return s ? new Set(withSource(s.unfiltered ?? s, () => homeModel(scenario).apps.map((a) => a.app))) : null; });
+	const U = $derived(appLabelUniverse(listQuery.data?.rollouts?.items ?? [], drawn));
+	const gKey = $derived(liveGroupKey(by.key, U));
+	const urlClauses = $derived(clausesOfParams(page.url.searchParams));
+	/* R3-UX-3: a clause for a key no app carries filters nothing; it stays a chip marked "not applied" */
+	/* applied = the key exists on ANY rollout (the list filters over every rollout, drawn app or not), not only on the drawn apps' universe */
+	const unapplied = $derived(unappliedClauses(urlClauses, appliedKeys(), new Set(), fleetReady()));
+	const clauses = $derived(urlClauses.filter((c) => !unapplied.includes(c)));
+	/* the Label menu counts like every page: rows kept by every clause but the menu key's own */
+	const menuU = $derived(appLabelMenu(listQuery.data?.rollouts?.items ?? [], clauses, drawn, appliedKeys()));
+	const go = (p: URLSearchParams) => goto(page.url.pathname + queryString(p), { replaceState: true, keepFocus: true, noScroll: true });
+	/* the page's own toolbar is the navbar's empty right side (shell-chrome `pageActions`): icon-only below 640 */
+	const chrome = tryShellChrome();
+	$effect(() => { if (!chrome) return; chrome.pageActions = actions; return () => { if (chrome.pageActions === actions) chrome.pageActions = null; }; });
+	const G = $derived(gKey ? groupApps(A.items, (a) => a.app, liveSource()?.rollouts ?? [], gKey) : []);
+	/** the page's four bands narrowed to one group's apps (each band keeps its own order; the shared-check header is re-derived for the group) */
+	function subOf(apps: readonly TApp[]): Bands {
+		const mine = new Set(apps.map((a) => a.app));
+		const keep = <T extends Tile>(ts: T[]) => ts.filter((t) => mine.has(t.a.app));
+		const failing = keep(F.failing);
+		const bare = (t: Tile) => { const c = t.failure?.check ?? ''; return c.startsWith(t.a.app + '-') ? c.slice(t.a.app.length + 1) : c; };
+		const checks = new Set(failing.map(bare));
+		return { sharedCheck: failing.length > 1 && checks.size === 1 ? ([...checks][0] || null) : null, failing, moving: keep(F.moving), held: keep(F.held), rest: keep(F.rest) };
+	}
 	/* ── ?opt=f3b (round 8): the same bands as F, drawn by AppsRefined. Extra facts it draws: the target's env and site, and the held cause groups ── */
 	const flat = (t: Tile & { age?: string | null }): RefinedApp => ({ app: t.a.app, word: t.word, lane: t.lane, line: t.line, failure: t.failure, action: t.action, build: t.build, age: t.age ?? null });
 	const targetOf = (a: TApp) => targetWords(a.placeList.find((x) => x.href === a.row?.href), placeWord(a.row?.where) ?? null);
@@ -207,7 +250,18 @@
 
 {#snippet mapLink()}<a href="/dependencies" class="nav-link ap-map" data-service-map-link aria-label="Service map"><span class="sm:hidden">Map</span><span class="hidden sm:inline">Service map</span> ›</a>{/snippet}
 
-{#snippet filmHead(title: string, tone: 'danger' | 'active' | 'held' | 'subtle', count: string, first: boolean)}
+{#snippet actions()}
+	<LabelControl universe={menuU} {clauses} noun="app" groupBy={gKey} ongroup={(k) => by.set(k)} phoneWord={false}
+		ontoggle={(k, v) => go(toggleLabelParam(page.url.searchParams, k, v))} />
+{/snippet}
+
+{#snippet rollMark(state: 'failing' | 'held' | 'moving' | 'waiting' | 'total')}<StatusMark state={state === 'failing' ? 'failed' : state === 'moving' ? 'deploying' : 'held'} />{/snippet}
+
+{#snippet filmHead(title: string, tone: 'danger' | 'active' | 'held' | 'subtle', count: string, first: boolean, grouped = false)}
+	{#if grouped}
+		<!-- inside a group card the band is a LIGHT DIVIDER (the group's own header is the only header): mark + word, the shared check after it -->
+		<div class="ap-div" data-film-head data-band-divider><MarkDot {tone} /><span>{title}</span>{#if count}<span class="ap-div-x">{count}</span>{/if}{#if first}{@render mapLink()}{/if}</div>
+	{:else}
 	<!-- AD r7 R7-AD-7: ONE header form on the page, the Card header's grammar on the page surface: 47 tall, the mark in the icon's 16px
 	     slot, 14/600 title, the rollup right at 12px (the Failing Card's own header is the same three things in a box) -->
 	<div class="ap-fhead" data-film-head>
@@ -216,6 +270,7 @@
 		<span class="ap-fhead-rollup ap-count">{count}</span>
 		{#if first}{@render mapLink()}{/if}
 	</div>
+	{/if}
 {/snippet}
 
 {#snippet filmTile(t: Tile)}
@@ -230,47 +285,81 @@
 	<AppLine kind="fail" {showCheck} app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} failure={t.failure} action={t.action} age={t.age ?? null} lane={t.lane} hrefFor={nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
 {/snippet}
 
-<div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" data-page="apps" data-truth-page="apps" data-apps-opt={refined ? opt : 'f3'}>
-	<h1 class="sr-only">Apps</h1>
-	{#if refined}
-		<AppsRefined page={R} lanes={opt === 'f3c'} {nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
-	{:else}
-		<!-- f3: Failing → In progress → Held → At rest. Every word neutral; hue only on marks, env badges, app glyphs -->
-		<div class="ap-page ap-page-film min-w-0" data-apps-page data-apps-film="f3">
-			<div class="ap-col flex min-w-0 flex-col gap-8">
-				{#if F.failing.length}
-					<section id="attention" data-section="failing" data-band="needs" data-apps-band="failing">
+{#snippet film(b: Bands, grouped: boolean, first: boolean)}
+			<div class="ap-col flex min-w-0 flex-col {grouped ? 'gap-0' : 'gap-8'}">
+				{#if b.failing.length}
+					<section id={grouped ? undefined : 'attention'} data-section="failing" data-band="needs" data-apps-band="failing">
+						{#if grouped}
+							<!-- inside a group card: the band header + one-line rows, never a card in a card -->
+							{@render filmHead('Failing', 'danger', b.sharedCheck ?? '', first, true)}
+							<ul class="ap-lines ap-lines-fail" data-layout="list">{#each b.failing as t (t.a.app)}{@render failLine(t, !b.sharedCheck)}{/each}</ul>
+						{:else}
 						<!-- ONE Failing card, the apps as rows inside it; red only on the header mark and each strip's place mark -->
 						<Card title="Failing" icon={MarkDot} padded={false}>
-							{#snippet rollup()}<span class="ap-count" data-apps-fail-count>{F.failing.length} failing{#if F.sharedCheck}<span class="ap-count-check">{F.sharedCheck}</span>{/if}</span>{/snippet}
-							<ul class="ap-lines ap-lines-fail ap-lines-boxed" data-layout="list">{#each F.failing as t (t.a.app)}{@render failLine(t, !F.sharedCheck)}{/each}</ul>
+							{#snippet rollup()}<span class="ap-count" data-apps-fail-count>{b.failing.length} failing{#if b.sharedCheck}<span class="ap-count-check">{b.sharedCheck}</span>{/if}</span>{/snippet}
+							<ul class="ap-lines ap-lines-fail ap-lines-boxed" data-layout="list">{#each b.failing as t (t.a.app)}{@render failLine(t, !b.sharedCheck)}{/each}</ul>
 						</Card>
+						{/if}
 					</section>
-				{:else}
+				{:else if !grouped}
 					<p class="t-meta text-fg-subtle" data-band="calm">Nothing is failing.</p>
 				{/if}
-				{#if F.moving.length}
-					<section id="in-progress" data-section="in-progress" data-band="active" data-apps-band="moving">
-						{@render filmHead('In progress', 'active', plural(F.moving.length, 'app'), !F.failing.length)}
-						<ul class="ap-grid ap-grid-card" data-layout="grid" data-layout-reason="cards: apps in motion, as many as fit a row">{#each F.moving as t (t.a.app)}{@render filmTile(t)}{/each}</ul>
+				{#if b.moving.length}
+					<section id={grouped ? undefined : 'in-progress'} data-section="in-progress" data-band="active" data-apps-band="moving">
+						{@render filmHead('In progress', 'active', grouped ? '' : plural(b.moving.length, 'app'), first && !b.failing.length, grouped)}
+						{#if grouped}
+							<!-- R2-DES-8: inside a group the band is full-width one-line rows like its siblings (the at-rest row: name, strip, build), not a grid cell -->
+							<ul class="ap-list" data-layout="list" data-moving-list>{#each b.moving as t (t.a.app)}{@render restRow(t)}{/each}</ul>
+						{:else}
+						<ul class="ap-grid ap-grid-card" data-layout="grid" data-layout-reason="cards: apps in motion, as many as fit a row">{#each b.moving as t (t.a.app)}{@render filmTile(t)}{/each}</ul>
+						{/if}
 					</section>
 				{/if}
-				{#if F.held.length}
-					<section id="held" data-section="held" data-band="held" data-apps-band="held">
-						{@render filmHead('Held', 'held', plural(F.held.length, 'app'), !F.failing.length && !F.moving.length)}
+				{#if b.held.length}
+					<section id={grouped ? undefined : 'held'} data-section="held" data-band="held" data-apps-band="held">
+						{@render filmHead('Held', 'held', grouped ? '' : plural(b.held.length, 'app'), first && !b.failing.length && !b.moving.length, grouped)}
 						<ul class="ap-lines ap-lines-held" data-layout="list" data-held-list>
-							{#each F.held as t (t.a.app)}<AppLine kind="held" app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} line={t.line} age={t.age} />{/each}
+							{#each b.held as t (t.a.app)}<AppLine kind="held" app={t.a.app} href="/apps/{encodeURIComponent(t.a.app)}" word={t.word} line={t.line} age={t.age} />{/each}
 						</ul>
 					</section>
 				{/if}
 			</div>
-			{#if F.rest.length}
-				<section id="at-rest" class="ap-rest min-w-0" data-section="at-rest" data-band="at-rest" data-apps-band="rest">
-					{@render filmHead('At rest', 'subtle', plural(F.rest.length, 'app'), false)}
-					<ul class="ap-list" data-layout="list" data-at-rest-list>{#each F.rest as t (t.a.app)}{@render restRow(t)}{/each}</ul>
+			{#if b.rest.length}
+				<section id={grouped ? undefined : 'at-rest'} class="ap-rest min-w-0" data-section="at-rest" data-band="at-rest" data-apps-band="rest">
+					{@render filmHead('At rest', 'subtle', grouped ? '' : plural(b.rest.length, 'app'), false, grouped)}
+					<ul class="ap-list" data-layout="list" data-at-rest-list>{#each b.rest as t (t.a.app)}{@render restRow(t)}{/each}</ul>
 				</section>
 			{/if}
+{/snippet}
+
+<div class="w-full px-4 py-6 sm:px-6" style="container-type:inline-size" data-page="apps" data-truth-page="apps" data-apps-opt={refined ? opt : 'f3'}>
+	<h1 class="sr-only">Apps</h1>
+	{#if urlClauses.length}<div class="mb-4"><LabelChips {clauses} {unapplied} onclear={(k) => go(clearLabelParam(page.url.searchParams, k))} /></div>{/if}
+	{#if clauses.length && !A.items.length}
+		<LabelEmpty noun="app" clearWord={clearWordOf(urlLabelKeys(page.url.searchParams), false)} onclear={() => go(new URLSearchParams([...page.url.searchParams].filter(([k]) => !k.startsWith('label.'))))} />
+	{:else if refined}
+		<AppsRefined page={R} lanes={opt === 'f3c'} {nodeHref} recovered={(n) => failureRecovered(nodeHref(n))} rolledBack={(n) => rolledBackAt(nodeHref(n))} />
+	{:else}
+		{#if gKey}
+			<!-- GROUPED BY A LABEL (label-grouping 2026-12-12). Arrangement: one LabelGroup card per value, and the page's own four bands drawn INSIDE it for
+			     that group's apps (Failing, In progress, Held, At rest), because "which app needs me first" must still read top-down within a team, and a team
+			     is the unit an operator owns. The alternative (bands outside, group tags inside) would repeat every team four times. Inside a card the Failing
+			     Card would nest a card in a card, so a group draws Failing as a band header + one-line rows (the Held grammar). An app whose rollouts
+			     disagree sits in each of its groups (appLabelValues). Reference: GroupCard fold + the page's own bands. -->
+			<div class="ap-groups flex min-w-0 flex-col gap-4" data-apps-groups data-group-by={gKey}>
+				{#each G as g, gi (g.value || '∅')}
+					{@const sb = subOf(g.rows)}
+					<LabelGroup title={g.title} rollup={groupRollup({ failing: sb.failing.length, held: sb.held.length, moving: sb.moving.length }, g.rows.length, 'app')} mark={rollMark} id="apg-{gi}">
+						<div class="ap-page ap-page-film ap-in-group min-w-0" data-apps-film="f3">{@render film(sb, true, gi === 0)}</div>
+					</LabelGroup>
+				{/each}
+			</div>
+		{:else}
+		<!-- f3: Failing → In progress → Held → At rest. Every word neutral; hue only on marks, env badges, app glyphs -->
+		<div class="ap-page ap-page-film min-w-0" data-apps-page data-apps-film="f3">
+			{@render film(F, false, true)}
 		</div>
+		{/if}
 	{/if}
 </div>
 
@@ -293,6 +382,17 @@
 		.ap-list > :global(.apt-row) { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 24px; }
 		.ap-list :global(.apt-row .apt-strip .env-row) { justify-content: flex-start; }
 	}
+	/* inside a group card the bands keep the page's own rhythm; the card supplies the 16px inset the page's px-4 gave them (cards, which have no inset of their own, take it here) */
+		.ap-in-group :is(.ap-lines, .ap-list) { padding: 0 16px 8px; }
+	/* R2-DES-8: the In progress and At rest rows' glyph sits on the same x as the Failing/Held rows' glyph (past their band mark): 28px on a phone, 32px from 640 */
+	.ap-in-group .ap-list { padding-left: 44px; }
+	@media (min-width: 640px) { .ap-in-group .ap-list { padding-left: 48px; } }
+	/* the band word is a light divider, not a header: no second 47px bar under the group's own */
+	.ap-in-group .ap-col, .ap-in-group.ap-page { gap: 0; }
+	.ap-div { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 16px 0; border-top: 1px solid var(--k-line-subtle); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--k-fg-subtle); }
+	.ap-div-x { font-family: var(--font-mono); font-weight: 400; color: var(--k-fg-muted); }
+	.ap-div :global(.ap-map) { margin-left: auto; }
+	.ap-in-group .ap-col > section:first-child > .ap-div, .ap-in-group:not(:has(.ap-col > section)) .ap-rest > .ap-div { border-top: 0; }
 	.ap-page { display: flex; flex-direction: column; gap: 32px; }
 	/* round 7: one-line lists (held apps; the failing apps). ONE column; from 640 the rows share one set of tracks (subgrid) so every
 	   column (name, build, cause, age) starts at one x, the at-rest list's pattern */

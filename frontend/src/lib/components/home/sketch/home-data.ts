@@ -73,8 +73,15 @@ export function fixtureSource(): FleetSource {
 		github: { configured: true, connected: true, login: FIXTURE_ME }, me: FIXTURE_ME, now: FIXTURE_NOW
 	});
 }
-/** what the pages read from: the live source when a provider installed one, else the fixture */
-export const source = (): FleetSource => liveSource() ?? fixtureSource();
+let override: FleetSource | null = null;
+/** what the pages read from: an override while `withSource` runs, else the live source when a provider installed one, else the fixture */
+export const source = (): FleetSource => override ?? liveSource() ?? fixtureSource();
+/** run `fn` (synchronously) with every model read answered by `s`: how an app-wide count is taken from the UNFILTERED source while a page's own is narrowed (label filter) */
+export function withSource<T>(s: FleetSource, fn: () => T): T {
+	const prev = override;
+	override = s;
+	try { return fn(); } finally { override = prev; }
+}
 export const isLive = (): boolean => liveSource() !== null;
 
 const built = new WeakMap<FleetSource, HomeModel>();
