@@ -63,6 +63,15 @@ spec:
                   name: github-app-credentials
                   key: clientSecret
                   optional: true
+          # Same as the kuberik chart's dashboard.resources default
+          # (chart/kuberik/values.yaml, release-0.10). Raise the memory limit
+          # for large fleets.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
 ---
 apiVersion: v1
 kind: Service
