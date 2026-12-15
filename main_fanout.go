@@ -151,13 +151,46 @@ func clusterErrorReason(err error) string {
 	return clusterReasonUnreachable
 }
 
-// dashboardBaseURL extracts scheme+host from a URL string.
+// dashboardBaseURL extracts a normalized http/https scheme+host from a URL string.
 func dashboardBaseURL(rawURL string) string {
-	u, err := url.Parse(rawURL)
-	if err != nil || u.Host == "" {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
 		return ""
 	}
-	return u.Scheme + "://" + u.Host
+	u, err := url.Parse(rawURL)
+	if err != nil || u.User != nil {
+		return ""
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if (scheme != "http" && scheme != "https") || u.Host == "" || u.Hostname() == "" {
+		return ""
+	}
+	return scheme + "://" + strings.ToLower(u.Host)
+}
+
+// parseSpokeURLs parses a comma-separated list of base spoke dashboard URLs
+// (the format of the SPOKE_URLS environment variable), trimming whitespace,
+// ignoring empty or invalid entries, normalizing via dashboardBaseURL, and
+// deduplicating in order.
+func parseSpokeURLs(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	seen := make(map[string]bool)
+	var result []string
+	for _, entry := range strings.Split(raw, ",") {
+		base := dashboardBaseURL(entry)
+		if base == "" || seen[base] {
+			continue
+		}
+		seen[base] = true
+		result = append(result, base)
+	}
+	return result
+}
+
+func configuredSpokeURLs() []string {
+	return parseSpokeURLs(os.Getenv("SPOKE_URLS"))
 }
 
 // ClusterNameFromURL derives a short cluster name from a dashboard URL.
@@ -267,11 +300,16 @@ func localDashboardURLsFromEnvironments(envs *parsedEnvironments) []string {
 }
 
 // extractSpokeURLs finds unique base URLs from environment environmentUrl values
-// that are NOT in the provided set of self URLs.
+// merged with any statically configured SPOKE_URLS, excluding the provided set
+// of self URLs (and DASHBOARD_URL when set).
 func extractSpokeURLs(envs *parsedEnvironments, selfURLs []string) []string {
-	if envs == nil {
-		return nil
+	if envURL := os.Getenv("DASHBOARD_URL"); envURL != "" {
+		selfURLs = append(append([]string(nil), selfURLs...), envURL)
 	}
+	return mergeSpokeURLs(envs, configuredSpokeURLs(), selfURLs)
+}
+
+func mergeSpokeURLs(envs *parsedEnvironments, staticURLs, selfURLs []string) []string {
 	selfSet := make(map[string]bool)
 	for _, u := range selfURLs {
 		if b := dashboardBaseURL(u); b != "" {
@@ -280,18 +318,26 @@ func extractSpokeURLs(envs *parsedEnvironments, selfURLs []string) []string {
 	}
 	seen := make(map[string]bool)
 	var result []string
-	for _, env := range envs.Items {
-		for _, info := range env.Status.EnvironmentInfos {
-			if info.EnvironmentURL == "" {
-				continue
-			}
-			base := dashboardBaseURL(info.EnvironmentURL)
-			if base == "" || seen[base] || selfSet[base] {
-				continue
-			}
-			seen[base] = true
-			result = append(result, base)
+	add := func(raw string) {
+		base := dashboardBaseURL(raw)
+		if base == "" || seen[base] || selfSet[base] {
+			return
 		}
+		seen[base] = true
+		result = append(result, base)
+	}
+	if envs != nil {
+		for _, env := range envs.Items {
+			for _, info := range env.Status.EnvironmentInfos {
+				if info.EnvironmentURL == "" {
+					continue
+				}
+				add(info.EnvironmentURL)
+			}
+		}
+	}
+	for _, u := range staticURLs {
+		add(u)
 	}
 	return result
 }

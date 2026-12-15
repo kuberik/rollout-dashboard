@@ -515,20 +515,23 @@ func visibleGitHubSourcesWithErrors(c *gin.Context, k8sClient *kubernetes.Client
 		return sources, nil, nil
 	}
 
+	var envsJSON json.RawMessage
 	envs, err := k8sClient.GetEnvironmentsAllNamespaces(ctx)
 	if err != nil {
 		// Spoke discovery is best-effort — a cluster that can't list
-		// Environments still answers for its own local rollouts.
+		// Environments still answers for its own local rollouts and any
+		// statically configured SPOKE_URLS.
 		log.Printf("Error fetching environments for PR-endpoint spoke discovery: %v", err)
-		return sources, nil, nil
+	} else {
+		envs.Items = kubernetes.FilterByNamespace(envs.Items, func(e envv1alpha1.Environment) string { return e.Namespace }, allowedNS)
+		envsJSON = marshalToRaw(envs)
 	}
-	envs.Items = kubernetes.FilterByNamespace(envs.Items, func(e envv1alpha1.Environment) string { return e.Namespace }, allowedNS)
 
 	localURL := localDashboardURL(c)
 	token := auth.GetTokenFromContext(c)
 	localData := map[string]json.RawMessage{
 		"rollouts":     marshalToRaw(rollouts),
-		"environments": marshalToRaw(envs),
+		"environments": envsJSON,
 	}
 	merged, _, clusterErrors := fanOutRollouts(ctx, localData, localURL, token)
 
