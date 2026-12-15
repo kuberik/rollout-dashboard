@@ -31,6 +31,12 @@ import type {
 /** Apps (rollout names) served WITHOUT a releaseSourceRef: the controller reports `ReleaseSourceRequired` for them. */
 export const UNSOURCED_APPS: ReadonlySet<string> = new Set(['recommender-svc']);
 
+/**
+ * Apps whose source is an HTTPReleaseSource (a JSON feed, no image) instead of the default OCIReleaseSource:
+ * app (rollout name) → source name. One EKS feed (eks-mock.ts) so mock mode shows the kind ("HTTP feed: eks").
+ */
+export const HTTP_FEED_APPS: ReadonlyMap<string, string> = new Map([['eks-prod', 'eks']]);
+
 /** The controller's exact message (rollout-controller `messageSourceRequired`). */
 export const RELEASE_SOURCE_REQUIRED_MESSAGE =
 	'spec.releaseSourceRef is not set, so this Rollout has no releases. Create a ReleaseSource for the app ' +
@@ -45,7 +51,11 @@ const hash = (s: string): string => {
 	return String(h >>> 0);
 };
 
-export const sourceNameFor = (rollout: Obj): string => `${rollout.metadata.name}-releases`;
+export const sourceNameFor = (rollout: Obj): string =>
+	HTTP_FEED_APPS.get(rollout.metadata.name) ?? `${rollout.metadata.name}-releases`;
+
+export const sourceKindFor = (rollout: Obj): 'OCIReleaseSource' | 'HTTPReleaseSource' =>
+	HTTP_FEED_APPS.has(rollout.metadata.name) ? 'HTTPReleaseSource' : 'OCIReleaseSource';
 
 export function canConvert(r: Obj): boolean {
 	return !!r?.metadata?.name && !UNSOURCED_APPS.has(r.metadata.name);
@@ -59,6 +69,8 @@ export function convertRollout(r: Obj): {
 } {
 	const ns: string = r.metadata.namespace;
 	const sourceName = sourceNameFor(r);
+	const kind = sourceKindFor(r);
+	const letter = kind === 'HTTPReleaseSource' ? 'h' : 'o';
 	const available: Obj[] = r.status?.availableReleases ?? [];
 	const gatedTags = new Set(((r.status?.gatedReleaseCandidates ?? []) as Obj[]).map((g) => g.tag));
 	// Release objects keep their key order (the accessor preserves it), `sequence` goes last.
@@ -81,9 +93,9 @@ export function convertRollout(r: Obj): {
 	const annotations = cluster ? { [SOURCE_CLUSTER_ANNOTATION]: cluster } : undefined;
 	const mk = (suffix: string, rels: SliceRelease[], sealed: boolean): ReleaseSliceObject => ({
 		metadata: {
-			name: `${sourceName}-${suffix}`,
+			name: `${sourceName}-${letter}${suffix}`,
 			namespace: ns,
-			labels: { 'kuberik.com/release-source': sourceName },
+			labels: { 'kuberik.com/release-source': sourceName, 'kuberik.com/release-source-kind': kind },
 			...(annotations ? { annotations } : {}),
 			resourceVersion: hash(JSON.stringify(rels))
 		},
@@ -96,8 +108,12 @@ export function convertRollout(r: Obj): {
 		: [mk('0001', [], false)];
 	const newest: Obj | undefined = available[available.length - 1];
 	const source: ReleaseSourceObject = {
+		kind,
 		metadata: { name: sourceName, namespace: ns, ...(annotations ? { annotations } : {}) },
-		spec: { oci: { image: `registry.example.com/${ns}/${r.metadata.name}` } },
+		spec:
+			kind === 'HTTPReleaseSource'
+				? { url: `https://feeds.example.com/${sourceName}/versions.json` }
+				: { image: `registry.example.com/${ns}/${r.metadata.name}` },
 		status: {
 			count: available.length,
 			...(newest
@@ -125,10 +141,11 @@ export function convertRollout(r: Obj): {
 	return {
 		rollout: {
 			...r,
-			spec: { ...r.spec, releaseSourceRef: { name: sourceName } },
+			spec: { ...r.spec, releaseSourceRef: { kind, name: sourceName } },
 			status: {
 				...status,
 				releaseSource: {
+					kind,
 					name: sourceName,
 					ready: true,
 					count: available.length,

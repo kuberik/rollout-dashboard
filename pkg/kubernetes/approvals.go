@@ -138,8 +138,9 @@ func (c *Client) RolloutCatalogueTags(ctx context.Context, r *rolloutv1alpha1.Ro
 		tag string
 	}
 	var all []seqTag
+	wantKind := RolloutSourceKind(r)
 	for _, s := range slices.Items {
-		if s.Source != r.Spec.ReleaseSourceRef.Name {
+		if s.Source != r.Spec.ReleaseSourceRef.Name || SliceSourceKind(&s) != wantKind {
 			continue
 		}
 		for _, rel := range s.Releases {

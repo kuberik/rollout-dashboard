@@ -1965,6 +1965,7 @@ lib/pr-cell-copy.ts	code	usually … min
 lib/pr-cell-copy.ts	code	usually … min once it starts
 lib/pr-cell-copy.ts	code	waiting for … to deploy it first
 lib/pr-cell-copy.ts	code	waiting on …
+lib/releases/catalogue.ts	code	HTTP feed: …
 lib/releases/catalogue.ts	code	No release source
 lib/releases/catalogue.ts	code	No releases yet
 lib/releases/notice-copy.ts	code	… sets spec.releasesImagePolicy, which is ignored.

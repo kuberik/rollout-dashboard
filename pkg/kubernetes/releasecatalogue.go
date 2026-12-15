@@ -13,8 +13,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// ReleaseSource and ReleaseSlice are release-controller's catalogue kinds.
-// Like RolloutDependency they are optional: a cluster without
+// The release source kinds (releasesources.go) and ReleaseSlice are
+// release-controller's catalogue kinds. Like RolloutDependency they are optional: a cluster without
 // release-controller has no CRDs, and the list fails with a RESTMapper "no
 // matches for kind" error. Callers distinguish that (IsCRDNotInstalled) from a
 // real read failure.
@@ -28,30 +28,6 @@ func IsCRDNotInstalled(err error) bool {
 	return meta.IsNoMatchError(err) ||
 		apierrors.IsNotFound(err) ||
 		discovery.IsGroupDiscoveryFailedError(err)
-}
-
-// GetReleaseSources lists ReleaseSources in a namespace.
-func (c *Client) GetReleaseSources(ctx context.Context, namespace string) (*releasev1alpha1.ReleaseSourceList, error) {
-	list := &releasev1alpha1.ReleaseSourceList{}
-	if err := c.client.List(ctx, list, client.InNamespace(namespace)); err != nil {
-		return nil, fmt.Errorf("failed to list release sources: %w", err)
-	}
-	for i := range list.Items {
-		stripManagedFields(&list.Items[i].ObjectMeta)
-	}
-	return list, nil
-}
-
-// GetReleaseSourcesAllNamespaces lists ReleaseSources across all namespaces.
-func (c *Client) GetReleaseSourcesAllNamespaces(ctx context.Context) (*releasev1alpha1.ReleaseSourceList, error) {
-	list := &releasev1alpha1.ReleaseSourceList{}
-	if err := c.client.List(ctx, list); err != nil {
-		return nil, fmt.Errorf("failed to list release sources across all namespaces: %w", err)
-	}
-	for i := range list.Items {
-		stripManagedFields(&list.Items[i].ObjectMeta)
-	}
-	return list, nil
 }
 
 // GetReleaseSlices lists ReleaseSlices in a namespace.
@@ -82,16 +58,14 @@ func (c *Client) GetReleaseSlicesAllNamespaces(ctx context.Context) (*releasev1a
 // for reads that bypass the cache (uncached fallback client).
 func stripManagedFields(m *metav1.ObjectMeta) { m.ManagedFields = nil }
 
-// GetRolloutReleaseSource returns the ReleaseSource a rollout names in
-// spec.releaseSourceRef, read from the rollout's namespace.
-func (c *Client) GetRolloutReleaseSource(ctx context.Context, rollout *rolloutv1alpha1.Rollout) (*releasev1alpha1.ReleaseSource, error) {
+// GetRolloutReleaseSource returns the release source a rollout reads its
+// catalogue from, read from the rollout's namespace by kind and name: the kind
+// is status.releaseSource.kind when reported (it reflects the deprecated-kind
+// fallback), else the kind spec.releaseSourceRef names (default
+// OCIReleaseSource).
+func (c *Client) GetRolloutReleaseSource(ctx context.Context, rollout *rolloutv1alpha1.Rollout) (*ReleaseSourceView, error) {
 	if rollout == nil || rollout.Spec.ReleaseSourceRef == nil || rollout.Spec.ReleaseSourceRef.Name == "" {
 		return nil, ErrNoReleaseImage
 	}
-	src := &releasev1alpha1.ReleaseSource{}
-	if err := c.client.Get(ctx, client.ObjectKey{Namespace: rollout.Namespace, Name: rollout.Spec.ReleaseSourceRef.Name}, src); err != nil {
-		return nil, fmt.Errorf("failed to get release source: %w", err)
-	}
-	stripManagedFields(&src.ObjectMeta)
-	return src, nil
+	return c.GetReleaseSource(ctx, RolloutSourceKind(rollout), rollout.Namespace, rollout.Spec.ReleaseSourceRef.Name)
 }

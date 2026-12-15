@@ -20,9 +20,8 @@
  * initial pass; `setQueryData` / `applyChangeEvents` ingest synchronously.
  */
 import type { QueryClient } from '@tanstack/svelte-query';
-import { catalogueKey, type ReleaseSliceObject, type ReleaseSourceObject } from './catalogue';
+import { sourceCatalogueKey, type ReleaseSliceObject, type ReleaseSourceObject } from './catalogue';
 import { ingestReleaseSlices, ingestReleaseSources } from './registry.svelte';
-import { SOURCE_CLUSTER_ANNOTATION } from '../source-dashboard';
 
 type ListLike = {
 	releaseSources?: { items?: ReleaseSourceObject[] | null } | null;
@@ -55,13 +54,7 @@ export function ingestListResponse(data: unknown, opts: { fleetWide?: boolean } 
 		return;
 	}
 	if (Array.isArray(sources)) ingestReleaseSources(sources, { replaceAll: complete });
-	const known = (Array.isArray(sources) ? sources : []).map((s) =>
-		catalogueKey(
-			s.metadata.annotations?.[SOURCE_CLUSTER_ANNOTATION] ?? '',
-			s.metadata.namespace ?? '',
-			s.metadata.name
-		)
-	);
+	const known = (Array.isArray(sources) ? sources : []).map(sourceCatalogueKey);
 	ingestReleaseSlices(Array.isArray(slices) ? slices : [], known, { dropUnnamed: complete });
 }
 

@@ -26,12 +26,19 @@ export const slice = (
 		gen?: number;
 		uid?: string;
 		created?: string;
+		/** the owning source's kind; default OCIReleaseSource. 'ReleaseSource' (deprecated) writes no kind label, like release-controller. */
+		kind?: string;
 	} = {}
 ): ReleaseSliceObject => ({
 	metadata: {
 		name,
 		namespace: o.ns ?? 'ns',
-		labels: { 'kuberik.com/release-source': source },
+		labels: {
+			'kuberik.com/release-source': source,
+			...((o.kind ?? 'OCIReleaseSource') === 'ReleaseSource'
+				? {}
+				: { 'kuberik.com/release-source-kind': o.kind ?? 'OCIReleaseSource' })
+		},
 		annotations: o.cluster === undefined ? null : { [SOURCE_CLUSTER_ANNOTATION]: o.cluster },
 		resourceVersion: o.rv,
 		generation: o.gen,
@@ -45,8 +52,9 @@ export const slice = (
 
 export const source = (
 	name: string,
-	o: { ns?: string; cluster?: string } = {}
+	o: { ns?: string; cluster?: string; kind?: string } = {}
 ): ReleaseSourceObject => ({
+	kind: o.kind ?? 'OCIReleaseSource',
 	metadata: {
 		name,
 		namespace: o.ns ?? 'ns',
@@ -59,6 +67,8 @@ export const rollout = (
 		ns?: string;
 		cluster?: string;
 		ref?: string;
+		/** `spec.releaseSourceRef.kind`; omitted = the API default (OCIReleaseSource) */
+		kind?: string;
 		status?: Record<string, unknown>;
 	} = {}
 ): Rollout =>
@@ -68,6 +78,6 @@ export const rollout = (
 			namespace: o.ns ?? 'ns',
 			annotations: o.cluster === undefined ? undefined : { [SOURCE_CLUSTER_ANNOTATION]: o.cluster }
 		},
-		spec: o.ref ? { releaseSourceRef: { name: o.ref } } : {},
+		spec: o.ref ? { releaseSourceRef: { ...(o.kind ? { kind: o.kind } : {}), name: o.ref } } : {},
 		status: o.status ?? {}
 	}) as unknown as Rollout;

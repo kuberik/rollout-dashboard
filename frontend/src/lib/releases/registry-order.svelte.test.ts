@@ -9,7 +9,7 @@ import {
 import { catalogueKey } from './catalogue';
 import { rel, rollout, slice } from './fixtures';
 
-const K = catalogueKey('', 'ns', 'src');
+const K = catalogueKey('', 'ns', 'src', 'OCIReleaseSource');
 const tags = (l: { tag: string }[] | undefined) => l?.map((v) => v.tag);
 const r = () => rollout({ ref: 'src' });
 
@@ -142,16 +142,18 @@ describe('release source image', () => {
 		const { ingestReleaseSources, releaseSourceImage } = await import('./registry.svelte');
 		ingestReleaseSources([
 			{
+				kind: 'OCIReleaseSource',
 				metadata: { name: 'src', namespace: 'ns' },
-				spec: { oci: { image: 'registry.example/app' } }
+				spec: { image: 'registry.example/app' }
 			},
 			{
+				kind: 'OCIReleaseSource',
 				metadata: {
 					name: 'src',
 					namespace: 'ns',
 					annotations: { 'rollout-dashboard.kuberik.com/source-cluster': 'east' }
 				},
-				spec: { oci: { image: 'registry.example/east' } }
+				spec: { image: 'registry.example/east' }
 			}
 		]);
 		expect(releaseSourceImage(rollout({ ref: 'src' }))).toBe('registry.example/app');
@@ -160,5 +162,23 @@ describe('release source image', () => {
 		);
 		expect(releaseSourceImage(rollout({}))).toBeUndefined();
 		expect(releaseSourceImage(rollout({ ref: 'other' }))).toBeUndefined();
+	});
+
+	it('same name, two kinds: each Rollout reads its own kind; HTTP has no image; the deprecated kind keeps spec.oci', async () => {
+		const { ingestReleaseSources, releaseSourceImage, resetReleaseCatalogue } = await import('./registry.svelte');
+		resetReleaseCatalogue();
+		ingestReleaseSources([
+			{ kind: 'OCIReleaseSource', metadata: { name: 'api', namespace: 'ns' }, spec: { image: 'ghcr.io/o/api' } },
+			{ kind: 'HTTPReleaseSource', metadata: { name: 'api', namespace: 'ns' }, spec: { url: 'https://feed.example/api.json' } },
+			{ kind: 'ReleaseSource', metadata: { name: 'old', namespace: 'ns' }, spec: { oci: { image: 'ghcr.io/o/old' } } }
+		]);
+		expect(releaseSourceImage(rollout({ ref: 'api' }))).toBe('ghcr.io/o/api');
+		expect(releaseSourceImage(rollout({ ref: 'api', kind: 'OCIReleaseSource' }))).toBe('ghcr.io/o/api');
+		expect(releaseSourceImage(rollout({ ref: 'api', kind: 'HTTPReleaseSource' }))).toBeUndefined();
+		// a Rollout naming an OCIReleaseSource that falls back to the deprecated kind (status.releaseSource.kind)
+		expect(
+			releaseSourceImage(rollout({ ref: 'old', status: { releaseSource: { kind: 'ReleaseSource', name: 'old' } } }))
+		).toBe('ghcr.io/o/old');
+		expect(releaseSourceImage(rollout({ ref: 'old' }))).toBeUndefined();
 	});
 });

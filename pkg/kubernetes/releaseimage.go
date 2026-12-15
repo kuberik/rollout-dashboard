@@ -9,13 +9,14 @@ import (
 	rolloutv1alpha1 "github.com/kuberik/rollout-controller/api/v1alpha1"
 	releasev1alpha1 "github.com/kuberik/rollout-dashboard/pkg/apis/release/v1alpha1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 )
 
 // ErrNoReleaseImage means a rollout names no release source.
 var ErrNoReleaseImage = errors.New("rollout has no releaseSourceRef")
 
-// ErrReleaseSourceNotUsable means the rollout's ReleaseSource exists but cannot
-// give an image: it is not Ready or its oci spec is missing or incomplete.
+// ErrReleaseSourceNotUsable means the rollout's release source exists but cannot
+// give an image: it is not Ready, names no image, or is an HTTPReleaseSource.
 var ErrReleaseSourceNotUsable = errors.New("release source is not usable")
 
 // ReleaseImage is the OCI repository a rollout's releases come from.
@@ -29,8 +30,9 @@ type ReleaseImage struct {
 }
 
 // ResolveReleaseImage resolves the image repository of a rollout from the
-// ReleaseSource named by spec.releaseSourceRef: oci.image directly, or
-// oci.imagePolicyRef through its Flux ImagePolicy and ImageRepository (the
+// source named by spec.releaseSourceRef (read by kind and name): its image
+// directly (spec.image, or spec.oci.image on the deprecated kind), or its
+// imagePolicyRef through its Flux ImagePolicy and ImageRepository (the
 // source names the image only through them). A rollout with no source returns
 // ErrNoReleaseImage; a source that is not Ready or has no usable oci spec
 // returns ErrReleaseSourceNotUsable with the reason; a missing object is a
@@ -40,29 +42,26 @@ func (c *Client) ResolveReleaseImage(ctx context.Context, rollout *rolloutv1alph
 	if err != nil {
 		return nil, err
 	}
-	for _, cond := range src.Status.Conditions {
+	for _, cond := range src.Conditions {
 		if cond.Type == releasev1alpha1.ReadyCondition && cond.Status == "False" {
 			return nil, fmt.Errorf("%w: %s is not Ready: %s %s", ErrReleaseSourceNotUsable, src.Name, cond.Reason, cond.Message)
 		}
 	}
 	ri := &ReleaseImage{}
-	if src.Status.LastSyncTime != nil {
-		ri.LastSync = src.Status.LastSyncTime.Format(time.RFC3339)
+	if src.LastSyncTime != nil {
+		ri.LastSync = src.LastSyncTime.Format(time.RFC3339)
 	}
-	oci := src.Spec.OCI
 	switch {
-	case oci == nil:
-		return nil, fmt.Errorf("%w: %s has no oci source", ErrReleaseSourceNotUsable, src.Name)
-	case oci.Image != "":
-		ri.Image = oci.Image
-		if oci.SecretRef != nil {
-			ri.SecretName = oci.SecretRef.Name
-		}
+	case src.Kind == SourceKindHTTP:
+		return nil, fmt.Errorf("%w: %s is an %s and has no image", ErrReleaseSourceNotUsable, src.Name, src.Kind)
+	case src.Image != "":
+		ri.Image = src.Image
+		ri.SecretName = src.SecretName
 		return ri, nil
-	case oci.ImagePolicyRef != nil && oci.ImagePolicyRef.Name != "":
-		return c.releaseImageFromPolicy(ctx, rollout.Namespace, oci.ImagePolicyRef.Name, ri)
+	case src.ImagePolicyName != "":
+		return c.releaseImageFromPolicy(ctx, rollout.Namespace, src.ImagePolicyName, ri)
 	default:
-		return nil, fmt.Errorf("%w: %s sets neither oci.image nor oci.imagePolicyRef", ErrReleaseSourceNotUsable, src.Name)
+		return nil, fmt.Errorf("%w: %s sets neither an image nor imagePolicyRef", ErrReleaseSourceNotUsable, src.Name)
 	}
 }
 
@@ -94,7 +93,7 @@ func IsReleaseImageUnresolvable(err error) (status int, ok bool) {
 		return 0, false
 	case errors.Is(err, ErrNoReleaseImage), errors.Is(err, ErrReleaseSourceNotUsable):
 		return 422, true
-	case apierrors.IsNotFound(err):
+	case apierrors.IsNotFound(err), meta.IsNoMatchError(err):
 		return 404, true
 	}
 	return 0, false

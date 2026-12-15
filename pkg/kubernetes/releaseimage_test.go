@@ -3,21 +3,15 @@ package kubernetes
 import (
 	"context"
 	"testing"
-	"time"
 
 	imagereflectorv1 "github.com/fluxcd/image-reflector-controller/api/v1"
 	meta "github.com/fluxcd/pkg/apis/meta"
-	releasev1alpha1 "github.com/kuberik/rollout-dashboard/pkg/apis/release/v1alpha1"
 	"github.com/stretchr/testify/require"
-	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
-
-func source(spec releasev1alpha1.ReleaseSourceSpec, status releasev1alpha1.ReleaseSourceStatus) *releasev1alpha1.ReleaseSource {
-	return &releasev1alpha1.ReleaseSource{ObjectMeta: metav1.ObjectMeta{Name: "src", Namespace: "ns"}, Spec: spec, Status: status}
-}
 
 func resolve(t *testing.T, ref string, objs ...client.Object) (*ReleaseImage, error) {
 	t.Helper()
@@ -27,20 +21,38 @@ func resolve(t *testing.T, ref string, objs ...client.Object) (*ReleaseImage, er
 }
 
 func TestResolveReleaseImage_OCIImageAndSecretAndLastSync(t *testing.T) {
-	synced := metav1.NewTime(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
-	got, err := resolve(t, "src", source(
-		releasev1alpha1.ReleaseSourceSpec{OCI: &releasev1alpha1.OCISource{Image: "ghcr.io/o/app", SecretRef: &corev1.LocalObjectReference{Name: "pull"}}},
-		releasev1alpha1.ReleaseSourceStatus{LastSyncTime: &synced},
-	))
+	got, err := resolve(t, "src", srcObj(SourceKindOCI, "src",
+		map[string]interface{}{"image": "ghcr.io/o/app", "secretRef": map[string]interface{}{"name": "pull"}},
+		map[string]interface{}{"lastSyncTime": "2026-11-01T12:00:00Z"}))
 	require.NoError(t, err)
 	require.Equal(t, "ghcr.io/o/app", got.Image)
 	require.Equal(t, "pull", got.SecretName)
 	require.Equal(t, "2026-11-01T12:00:00Z", got.LastSync)
 }
 
+func TestResolveReleaseImage_DeprecatedKindReadsSpecOCI(t *testing.T) {
+	c, err := NewTestClient(srcObj(SourceKindDeprecated, "src",
+		map[string]interface{}{"oci": map[string]interface{}{"image": "ghcr.io/o/old", "secretRef": map[string]interface{}{"name": "pull"}}}, nil))
+	require.NoError(t, err)
+	got, err := c.ResolveReleaseImage(context.Background(), rolloutWithKindedSource("", "src", SourceKindDeprecated))
+	require.NoError(t, err)
+	require.Equal(t, "ghcr.io/o/old", got.Image)
+	require.Equal(t, "pull", got.SecretName)
+}
+
+func TestResolveReleaseImage_HTTPSourceHasNoImage(t *testing.T) {
+	c, err := NewTestClient(srcObj(SourceKindHTTP, "eks", map[string]interface{}{"url": "https://feed.example/eks.json"}, nil))
+	require.NoError(t, err)
+	_, err = c.ResolveReleaseImage(context.Background(), rolloutWithKindedSource(SourceKindHTTP, "eks", ""))
+	require.ErrorIs(t, err, ErrReleaseSourceNotUsable)
+	status, ok := IsReleaseImageUnresolvable(err)
+	require.True(t, ok)
+	require.Equal(t, 422, status)
+}
+
 func TestResolveReleaseImage_ImagePolicyRefThroughImageRepository(t *testing.T) {
 	got, err := resolve(t, "src",
-		source(releasev1alpha1.ReleaseSourceSpec{OCI: &releasev1alpha1.OCISource{ImagePolicyRef: &corev1.LocalObjectReference{Name: "pol"}}}, releasev1alpha1.ReleaseSourceStatus{}),
+		srcObj(SourceKindOCI, "src", map[string]interface{}{"imagePolicyRef": map[string]interface{}{"name": "pol"}}, nil),
 		&imagereflectorv1.ImagePolicy{
 			ObjectMeta: metav1.ObjectMeta{Name: "pol", Namespace: "ns"},
 			Spec:       imagereflectorv1.ImagePolicySpec{ImageRepositoryRef: meta.NamespacedObjectReference{Name: "repo"}},
@@ -75,20 +87,34 @@ func TestResolveReleaseImage_MissingSourceIs404(t *testing.T) {
 }
 
 func TestResolveReleaseImage_BrokenSourceIs422WithTheReason(t *testing.T) {
-	notReady := source(
-		releasev1alpha1.ReleaseSourceSpec{OCI: &releasev1alpha1.OCISource{Image: "ghcr.io/o/app"}},
-		releasev1alpha1.ReleaseSourceStatus{Conditions: []metav1.Condition{{Type: releasev1alpha1.ReadyCondition, Status: metav1.ConditionFalse, Reason: "SourceUnreachable", Message: "registry refused the credentials"}}},
-	)
-	noOCI := source(releasev1alpha1.ReleaseSourceSpec{}, releasev1alpha1.ReleaseSourceStatus{})
-	neither := source(releasev1alpha1.ReleaseSourceSpec{OCI: &releasev1alpha1.OCISource{}}, releasev1alpha1.ReleaseSourceStatus{})
-	for name, src := range map[string]*releasev1alpha1.ReleaseSource{"not ready": notReady, "no oci": noOCI, "neither image nor policy": neither} {
+	notReady := srcObj(SourceKindOCI, "src",
+		map[string]interface{}{"image": "ghcr.io/o/app"},
+		map[string]interface{}{"conditions": []interface{}{map[string]interface{}{
+			"type": "Ready", "status": "False", "reason": "SourceUnreachable", "message": "registry refused the credentials"}}})
+	noImage := srcObj(SourceKindOCI, "src", map[string]interface{}{}, nil)
+	oldNoOCI := srcObj(SourceKindDeprecated, "src", map[string]interface{}{}, nil)
+	for name, src := range map[string]*unstructured.Unstructured{"not ready": notReady, "no image": noImage} {
 		_, err := resolve(t, "src", src)
 		require.ErrorIs(t, err, ErrReleaseSourceNotUsable, name)
 		status, ok := IsReleaseImageUnresolvable(err)
 		require.True(t, ok, name)
 		require.Equal(t, 422, status, name)
 	}
-	_, err := resolve(t, "src", notReady)
+	c, err := NewTestClient(oldNoOCI)
+	require.NoError(t, err)
+	_, err = c.ResolveReleaseImage(context.Background(), rolloutWithKindedSource("", "src", SourceKindDeprecated))
+	require.ErrorIs(t, err, ErrReleaseSourceNotUsable)
+	_, err = resolve(t, "src", notReady)
 	require.Contains(t, err.Error(), "SourceUnreachable")
 	require.Contains(t, err.Error(), "registry refused the credentials")
+}
+
+func TestResolveReleaseImage_MissingCRDIs404(t *testing.T) {
+	c, err := NewTestClient()
+	require.NoError(t, err)
+	c.sourceCache = c.client
+	_, err = c.ResolveReleaseImage(context.Background(), rolloutWithKindedSource(SourceKindHTTP, "eks", ""))
+	status, ok := IsReleaseImageUnresolvable(err)
+	require.True(t, ok, "%v", err)
+	require.Equal(t, 404, status)
 }
