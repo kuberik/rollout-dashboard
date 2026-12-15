@@ -173,8 +173,8 @@ github.com/kuberik/environment-controller v0.2.0-rc.0.0.20261109131018-e596aabd2
 github.com/kuberik/environment-controller v0.2.0-rc.0.0.20261109131018-e596aabd24bd/go.mod h1:zspF0vX+/dYnu5u5DaF0rxd95ABRwboYptk5590POTs=
 github.com/kuberik/openkruise-controller v0.3.1-0.20260427061036-696fddeeb5bd h1:KI5Drf1YnZ2uNMDVLF3GY8CdMZ4WARPOS1lXOicojh0=
 github.com/kuberik/openkruise-controller v0.3.1-0.20260427061036-696fddeeb5bd/go.mod h1:03WmZ9qq4oNkSD8A5zGKlG29kVsJ3ofhHuNyKjNoVfw=
-github.com/kuberik/rollout-controller v0.11.1-0.20261127122335-63a64a14a157 h1:SaFUxpOsEhWDOr2aixZK8VyvA2jM0Gfeb/SUXrOpr/s=
-github.com/kuberik/rollout-controller v0.11.1-0.20261127122335-63a64a14a157/go.mod h1:dCjvl2y6jc2B3wsG3rdenmnxlNVmVl2yBKSY9XnkXvU=
+github.com/kuberik/rollout-controller v0.11.1-0.20261215104005-0ac53ad802c5 h1:6e+O5CVd7sDNTxGqPlvzbm+N6AaD6StMdpD5ZMpl48k=
+github.com/kuberik/rollout-controller v0.11.1-0.20261215104005-0ac53ad802c5/go.mod h1:dCjvl2y6jc2B3wsG3rdenmnxlNVmVl2yBKSY9XnkXvU=
 github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0SNc=
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
 github.com/leodido/go-urn v1.2.0/go.mod h1:+8+nEpDfqqsY+g338gtMEUOtuK+4dEMhiQEgxpxOKII=
