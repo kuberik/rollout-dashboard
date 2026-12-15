@@ -15,6 +15,7 @@ import (
 	rolloutv1alpha1 "github.com/kuberik/rollout-controller/api/v1alpha1"
 	kruiserolloutv1beta1 "github.com/openkruise/kruise-rollout-api/rollouts/v1beta1"
 	appsv1 "k8s.io/api/apps/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -392,7 +393,9 @@ var objectCarryingKinds = map[string]func() client.Object{
 	"RolloutDependency":      func() client.Object { return &rolloutv1alpha1.RolloutDependency{} },
 	"RolloutSchedule":        func() client.Object { return &rolloutv1alpha1.RolloutSchedule{} },
 	"ClusterRolloutSchedule": func() client.Object { return &rolloutv1alpha1.ClusterRolloutSchedule{} },
-	"ReleaseSource":          func() client.Object { return &releasev1alpha1.ReleaseSource{} },
+	SourceKindOCI:            func() client.Object { return NewSourceObject(SourceKindOCI) },
+	SourceKindHTTP:           func() client.Object { return NewSourceObject(SourceKindHTTP) },
+	SourceKindDeprecated:     func() client.Object { return NewSourceObject(SourceKindDeprecated) },
 	"ReleaseSlice":           func() client.Object { return &releasev1alpha1.ReleaseSlice{} },
 	"Deployment":             func() client.Object { return &appsv1.Deployment{} },
 	"ReplicaSet":             func() client.Object { return &appsv1.ReplicaSet{} },
@@ -461,7 +464,11 @@ func AttachObjects(ctx context.Context, k8sClient *Client, events []ChangeEvent)
 		}
 		obj := newObj()
 		key := client.ObjectKey{Namespace: ev.Namespace, Name: ev.Name}
-		if err := k8sClient.client.Get(ctx, key, obj); err != nil {
+		var reader client.Reader = k8sClient.client
+		if _, isSource := obj.(*unstructured.Unstructured); isSource {
+			reader = k8sClient.sourceReader()
+		}
+		if err := reader.Get(ctx, key, obj); err != nil {
 			// Most commonly a NotFound from a delete that raced this Get —
 			// the frontend's invalidate-and-refetch fallback handles it the
 			// same as any other omitted Object.

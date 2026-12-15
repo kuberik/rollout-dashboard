@@ -28,6 +28,12 @@ const (
 	// the owning ReleaseSource.
 	ReleaseSourceLabel = "kuberik.com/release-source"
 
+	// ReleaseSourceKindLabel is set by OCIReleaseSource and HTTPReleaseSource on
+	// every slice they create and holds the owning source's kind. Slices of the
+	// deprecated ReleaseSource have no such label; readers treat a missing label
+	// as ReleaseSource.
+	ReleaseSourceKindLabel = "kuberik.com/release-source-kind"
+
 	// ReadyCondition: the catalogue is usable by readers.
 	ReadyCondition = "Ready"
 	// SourceReachableCondition: the upstream (registry) answered the last sync.

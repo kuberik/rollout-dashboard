@@ -53,6 +53,9 @@ type Client struct {
 	// names (everything but the cached apps/v1 kinds). See
 	// WithInventoryReader.
 	inventoryReader client.Reader
+	// sourceCache, when set, serves the unstructured release source reads
+	// from the informer cache (the client's own unstructured reads are live).
+	sourceCache client.Reader
 }
 
 // WithInventoryReader returns a copy of c whose reads of arbitrary Flux
@@ -1344,18 +1347,19 @@ func (c *Client) ReconcileAllFluxResources(ctx context.Context, namespace, rollo
 		return "", fmt.Errorf("failed to get rollout: %w", err)
 	}
 
-	// Ask the rollout's ReleaseSource to sync now: release-controller reconciles on any annotation change.
+	// Ask the rollout's release source (of whichever kind it names) to sync
+	// now: release-controller reconciles on any annotation change.
 	if src, err := c.GetRolloutReleaseSource(ctx, rollout); err == nil {
-		if src.Status.LastSyncTime != nil {
-			previousScanTime = src.Status.LastSyncTime.Format(time.RFC3339)
+		if src.LastSyncTime != nil {
+			previousScanTime = src.LastSyncTime.Format(time.RFC3339)
 		}
-		if src.Annotations == nil {
-			src.Annotations = make(map[string]string)
-		}
-		src.Annotations["reconcile.fluxcd.io/requestedAt"] = fmt.Sprintf("%d", time.Now().Unix())
-		if err := c.client.Update(ctx, src); err != nil {
+		patch := fmt.Sprintf(`{"metadata":{"annotations":{"reconcile.fluxcd.io/requestedAt":"%d"}}}`, time.Now().Unix())
+		target := NewSourceObject(src.Kind)
+		target.SetNamespace(src.Namespace)
+		target.SetName(src.Name)
+		if err := c.client.Patch(ctx, target, client.RawPatch(types.MergePatchType, []byte(patch))); err != nil {
 			// Log but don't fail - other resources can still be reconciled
-			fmt.Printf("Warning: failed to reconcile release source %s: %v\n", src.Name, err)
+			fmt.Printf("Warning: failed to reconcile %s %s: %v\n", src.Kind, src.Name, err)
 		}
 	}
 

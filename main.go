@@ -336,7 +336,7 @@ func setupRouter() *gin.Engine {
 				kruiseRollouts      *kruiserolloutv1beta1.RolloutList
 				rolloutTests        *openkruisev1alpha1.RolloutTestList
 				rolloutDependencies *rolloutv1alpha1.RolloutDependencyList
-				releaseSources      *releasev1alpha1.ReleaseSourceList
+				releaseSources      *unstructured.UnstructuredList
 				releaseSlices       *releasev1alpha1.ReleaseSliceList
 				// Set only when the list failed for a reason other than the CRD
 				// being absent; reported in partialReads below. Each is written
@@ -451,9 +451,9 @@ func setupRouter() *gin.Engine {
 			g.Go(func() error {
 				var err error
 				if allNamespaces {
-					releaseSources, err = k8sClient.GetReleaseSourcesAllNamespaces(gctx)
+					releaseSources, err = k8sClient.ListReleaseSources(gctx, "")
 				} else {
-					releaseSources, err = k8sClient.GetReleaseSources(gctx, namespace)
+					releaseSources, err = k8sClient.ListReleaseSources(gctx, namespace)
 				}
 				if err != nil {
 					releaseSources = nil
@@ -461,8 +461,6 @@ func setupRouter() *gin.Engine {
 						log.Printf("Error fetching release sources: %v", err)
 						releaseSourcesFailed = true
 					}
-				} else {
-					kubernetes.SortByNamespaceName(releaseSources.Items)
 				}
 				return nil
 			})
@@ -579,7 +577,7 @@ func setupRouter() *gin.Engine {
 				}
 				if releaseSources != nil {
 					for _, rs := range releaseSources.Items {
-						nsSet[rs.Namespace] = struct{}{}
+						nsSet[rs.GetNamespace()] = struct{}{}
 					}
 				}
 				if releaseSlices != nil {
@@ -616,7 +614,7 @@ func setupRouter() *gin.Engine {
 					rolloutDependencies.Items = kubernetes.FilterByNamespace(rolloutDependencies.Items, func(d rolloutv1alpha1.RolloutDependency) string { return d.Namespace }, allowedNS)
 				}
 				if releaseSources != nil {
-					releaseSources.Items = kubernetes.FilterByNamespace(releaseSources.Items, func(rs releasev1alpha1.ReleaseSource) string { return rs.Namespace }, allowedNS)
+					releaseSources.Items = kubernetes.FilterByNamespace(releaseSources.Items, func(rs unstructured.Unstructured) string { return rs.GetNamespace() }, allowedNS)
 				}
 				if releaseSlices != nil {
 					releaseSlices.Items = kubernetes.FilterByNamespace(releaseSlices.Items, func(rs releasev1alpha1.ReleaseSlice) string { return rs.Namespace }, allowedNS)
@@ -659,7 +657,7 @@ func setupRouter() *gin.Engine {
 				}
 				if releaseSources != nil {
 					kg.Go(func() error {
-						releaseSources.Items = kubernetes.FilterListByKind(c, kubernetes.KindReleaseSource, releaseSources.Items, func(rs releasev1alpha1.ReleaseSource) string { return rs.Namespace })
+						releaseSources.Items = kubernetes.FilterSourcesByKindAccess(c, releaseSources.Items)
 						return nil
 					})
 				}
@@ -773,7 +771,7 @@ func setupRouter() *gin.Engine {
 			can := kubernetes.ReadableKinds(c, "list", namespace,
 				kubernetes.KindKustomization, kubernetes.KindOCIRepository, kubernetes.KindHelmRelease,
 				kubernetes.KindRolloutGate, kubernetes.KindEnvironment, kubernetes.KindKruiseRollout,
-				kubernetes.KindRolloutTest, kubernetes.KindReleaseSource)
+				kubernetes.KindRolloutTest, kubernetes.KindOCIReleaseSource, kubernetes.KindHTTPReleaseSource, kubernetes.KindReleaseSource)
 
 			var (
 				rollout           *rolloutv1alpha1.Rollout
@@ -801,7 +799,7 @@ func setupRouter() *gin.Engine {
 					return nil
 				}
 				rollout = r
-				if can[kubernetes.KindOCIRepository] && can[kubernetes.KindReleaseSource] {
+				if can[kubernetes.KindOCIRepository] && can[kubernetes.KindRefForSource(kubernetes.RolloutSourceKind(r))] {
 					if ri, err := k8sClient.ResolveReleaseImage(gctx, r); err == nil {
 						imageRepoScanTime = ri.LastSync
 					}

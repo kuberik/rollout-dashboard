@@ -10,15 +10,17 @@
  */
 /* eslint-disable svelte/prefer-svelte-reactivity -- the reactive store is the SvelteMap `catalogues` (and `sources`); the plain Maps below are bookkeeping read only inside these functions, or per-key slice maps replaced wholesale through `catalogues.set` */
 import { SvelteMap } from 'svelte/reactivity';
-import { SOURCE_CLUSTER_ANNOTATION } from '../source-dashboard';
 import {
-	catalogueKey,
+	DEPRECATED_SOURCE_KIND,
 	mergeSlices,
 	noReleasesFrom,
 	type NoReleases,
 	rolloutCatalogueKey,
 	rolloutReleases,
+	rolloutSourceKind,
+	rolloutSourceName,
 	sliceCatalogueKey,
+	sourceCatalogueKey,
 	type ReleaseSliceObject,
 	type ReleaseSourceObject,
 	type RolloutReleases,
@@ -172,21 +174,29 @@ export function ingestReleaseSources(
 	opts: { replaceAll?: boolean } = {}
 ): void {
 	if (opts.replaceAll) sources.clear();
-	for (const s of list) {
-		const k = catalogueKey(
-			s.metadata.annotations?.[SOURCE_CLUSTER_ANNOTATION] ?? '',
-			s.metadata.namespace ?? '',
-			s.metadata.name
-		);
-		sources.set(k, s);
-	}
+	for (const s of list) sources.set(sourceCatalogueKey(s), s);
 }
 
-/** The registry image a Rollout's ReleaseSource reads from (`spec.oci.image`), when that source is known. */
+/**
+ * The registry image a Rollout's source reads from, when that source is known:
+ * `spec.image` (OCIReleaseSource) or `spec.oci.image` (deprecated ReleaseSource).
+ * An HTTPReleaseSource has no image: undefined, so callers hide the line.
+ */
 export function releaseSourceImage(r: Rollout | null | undefined): string | undefined {
 	const key = rolloutCatalogueKey(r);
-	const img = (key ? sources.get(key) : undefined)?.spec?.oci as { image?: string } | undefined;
-	return img?.image || undefined;
+	const src = key ? sources.get(key) : undefined;
+	if (!src) return undefined;
+	const spec = src.spec as { image?: string; oci?: { image?: string } } | undefined;
+	const img = src.kind === DEPRECATED_SOURCE_KIND ? spec?.oci?.image : spec?.image;
+	return img || undefined;
+}
+
+/** The kind and name of the source a Rollout reads (from the Rollout itself, no list needed), or undefined without a ref. */
+export function releaseSourceOf(
+	r: Rollout | null | undefined
+): { kind: string; name: string } | undefined {
+	const name = rolloutSourceName(r);
+	return name ? { kind: rolloutSourceKind(r), name } : undefined;
 }
 
 /** Tests only. */

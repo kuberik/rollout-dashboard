@@ -18,6 +18,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	toolscache "k8s.io/client-go/tools/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
@@ -104,7 +105,11 @@ func cachedByObject() map[client.Object]cache.ByObject {
 // no-match error, which handlers treat as "CRD not installed" (null).
 func optionalCachedObjects() []client.Object {
 	return []client.Object{
-		&releasev1alpha1.ReleaseSource{},
+		// One informer per release source kind, unstructured: consumers read the
+		// source contract (status fields) and never import a kind's types.
+		NewSourceObject(SourceKindOCI),
+		NewSourceObject(SourceKindHTTP),
+		NewSourceObject(SourceKindDeprecated),
 		&releasev1alpha1.ReleaseSlice{},
 		&kruiserolloutv1beta1.Rollout{},
 		&openkruisev1alpha1.RolloutTest{},
@@ -169,7 +174,7 @@ func registerOptionalInformers(ctx context.Context, g informerGetter, mapper met
 // same as the doc comment above cachedByObject already promises to be kept in
 // sync with the handlers in main.go.
 func kindOf(obj client.Object) string {
-	switch obj.(type) {
+	switch o := obj.(type) {
 	case *rolloutv1alpha1.Rollout:
 		return "Rollout"
 	case *rolloutv1alpha1.RolloutDependency:
@@ -182,8 +187,8 @@ func kindOf(obj client.Object) string {
 		return "ClusterRolloutSchedule"
 	case *rolloutv1alpha1.HealthCheck:
 		return "HealthCheck"
-	case *releasev1alpha1.ReleaseSource:
-		return "ReleaseSource"
+	case *unstructured.Unstructured:
+		return o.GetKind()
 	case *releasev1alpha1.ReleaseSlice:
 		return "ReleaseSlice"
 	case *openkruisev1alpha1.RolloutTest:
@@ -266,7 +271,7 @@ func shouldPublishUpdate(kind string, oldObj, newObj interface{}) bool {
 	switch kind {
 	case "ReplicaSet":
 		return replicaSetMeaningfullyChanged(oldObj, newObj)
-	case "ReleaseSource":
+	case SourceKindOCI, SourceKindHTTP, SourceKindDeprecated:
 		return releaseSourceMeaningfullyChanged(oldObj, newObj)
 	default:
 		return true
@@ -276,23 +281,24 @@ func shouldPublishUpdate(kind string, oldObj, newObj interface{}) bool {
 // releaseSourceMeaningfullyChanged ignores updates where only
 // status.lastSyncTime (bumped every sync interval), resourceVersion or
 // managedFields changed: those would otherwise stream a no-op event per
-// source per minute. Non-ReleaseSource values publish (safe default).
+// source per minute. Non-unstructured values publish (safe default).
 func releaseSourceMeaningfullyChanged(oldObj, newObj interface{}) bool {
-	o, ok := oldObj.(*releasev1alpha1.ReleaseSource)
+	o, ok := oldObj.(*unstructured.Unstructured)
 	if !ok {
 		return true
 	}
-	n, ok := newObj.(*releasev1alpha1.ReleaseSource)
+	n, ok := newObj.(*unstructured.Unstructured)
 	if !ok {
 		return true
 	}
-	o, n = o.DeepCopy(), n.DeepCopy()
-	for _, x := range []*releasev1alpha1.ReleaseSource{o, n} {
-		x.Status.LastSyncTime = nil
-		x.ResourceVersion = ""
-		x.ManagedFields = nil
+	strip := func(u *unstructured.Unstructured) map[string]interface{} {
+		u = u.DeepCopy()
+		unstructured.RemoveNestedField(u.Object, "status", "lastSyncTime")
+		unstructured.RemoveNestedField(u.Object, "metadata", "resourceVersion")
+		unstructured.RemoveNestedField(u.Object, "metadata", "managedFields")
+		return u.Object
 	}
-	return !apiequality.Semantic.DeepEqual(o, n)
+	return !apiequality.Semantic.DeepEqual(strip(o), strip(n))
 }
 
 const podTemplateHashLabel = "pod-template-hash"
@@ -449,8 +455,14 @@ func InitReadCache(ctx context.Context, syncTimeout time.Duration) {
 	// Optional kinds (absent CRDs): register what resolves now, retry the rest
 	// in the background so a release-controller installed after this process
 	// started streams without a restart.
-	if pending := registerOptionalInformers(ctx, c, mapper, scheme, optionalCachedObjects(), attachChangeHandlers); len(pending) > 0 {
-		go retryOptionalInformers(ctx, optionalRetryInterval, c, mapper, scheme, pending, attachChangeHandlers)
+	attach := func(kind string, inf cache.Informer) {
+		if IsSourceKind(kind) {
+			markSourceKindCached(kind)
+		}
+		attachChangeHandlers(kind, inf)
+	}
+	if pending := registerOptionalInformers(ctx, c, mapper, scheme, optionalCachedObjects(), attach); len(pending) > 0 {
+		go retryOptionalInformers(ctx, optionalRetryInterval, c, mapper, scheme, pending, attach)
 	}
 
 	cl, err := client.New(cfg, client.Options{
@@ -475,7 +487,7 @@ func InitReadCache(ctx context.Context, syncTimeout time.Duration) {
 		log.Printf("[read-cache] failed to build clientset for cache-backed client, reads stay uncached: %v", err)
 		return
 	}
-	readCacheClient = &Client{client: cl, config: cfg, clientset: clientset}
+	readCacheClient = &Client{client: cl, config: cfg, clientset: clientset, sourceCache: c}
 
 	syncCtx, cancel := context.WithTimeout(ctx, syncTimeout)
 	defer cancel()

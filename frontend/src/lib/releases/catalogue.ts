@@ -2,8 +2,12 @@
  * THE ONE PLACE A ROLLOUT'S RELEASES COME FROM.
  *
  * The release catalogue lives in ReleaseSlices (release-controller,
- * `kuberik.com/v1alpha1`), selected by the label `kuberik.com/release-source`.
- * A Rollout names its catalogue in `spec.releaseSourceRef`; its working set
+ * `kuberik.com/v1alpha1`), selected by the label `kuberik.com/release-source`
+ * plus `kuberik.com/release-source-kind` (a missing kind label means the
+ * deprecated `ReleaseSource`). One name can exist in two kinds, so every
+ * catalogue is keyed by kind AND name. A Rollout names its catalogue in
+ * `spec.releaseSourceRef` (`{kind, name}`, kind defaults to OCIReleaseSource;
+ * `status.releaseSource.kind` wins when present, it reflects the deprecated fallback); its working set
  * lives in `status.candidates` (tag + gated + blockedBy, newest first).
  * rollout-controller no longer writes `status.availableReleases`,
  * `releaseCandidates` or `gatedReleaseCandidates`, so NOTHING reads them: every
@@ -75,8 +79,17 @@ export type ReleaseSliceObject = {
 	releases?: SliceRelease[] | null;
 };
 
-/** release-controller `ReleaseSource` (only what the dashboard reads). */
+/** The source kinds (release-controller, `kuberik.com/v1alpha1`). */
+export type ReleaseSourceKind = 'OCIReleaseSource' | 'HTTPReleaseSource' | 'ReleaseSource';
+export const OCI_SOURCE_KIND: ReleaseSourceKind = 'OCIReleaseSource';
+export const HTTP_SOURCE_KIND: ReleaseSourceKind = 'HTTPReleaseSource';
+/** The deprecated kind; also what a slice without a kind label belongs to. */
+export const DEPRECATED_SOURCE_KIND: ReleaseSourceKind = 'ReleaseSource';
+
+/** A release source of any kind (only what the dashboard reads of the source contract). */
 export type ReleaseSourceObject = {
+	/** Set by the API on every source; a missing kind reads as the deprecated `ReleaseSource`. */
+	kind?: string;
 	metadata: {
 		name: string;
 		namespace?: string;
@@ -102,6 +115,7 @@ export type ReleaseCandidate = {
 };
 
 export const RELEASE_SOURCE_LABEL = 'kuberik.com/release-source';
+export const RELEASE_SOURCE_KIND_LABEL = 'kuberik.com/release-source-kind';
 
 type Annotated =
 	| { metadata?: { annotations?: Record<string, string> | null } | null }
@@ -110,23 +124,65 @@ type Annotated =
 const clusterOf = (o: Annotated): string =>
 	o?.metadata?.annotations?.[SOURCE_CLUSTER_ANNOTATION] ?? '';
 
-/** Registry key for one catalogue: (cluster, namespace, source name). */
-export function catalogueKey(cluster: string, namespace: string, source: string): string {
-	return `${cluster}\u0000${namespace}\u0000${source}`;
+/** Registry key for one catalogue: (cluster, namespace, source kind, source name). */
+export function catalogueKey(
+	cluster: string,
+	namespace: string,
+	source: string,
+	kind: string
+): string {
+	return `${cluster}\u0000${namespace}\u0000${kind}\u0000${source}`;
 }
 
-/** The catalogue key a slice belongs to (label first, `.source` as the fallback). */
+/** The catalogue key a slice belongs to (labels first, `.source` as the name fallback; no kind label = ReleaseSource). */
 export function sliceCatalogueKey(slice: ReleaseSliceObject): string {
 	const source = slice.metadata.labels?.[RELEASE_SOURCE_LABEL] ?? slice.source;
-	return catalogueKey(clusterOf(slice), slice.metadata.namespace ?? '', source);
+	const kind = slice.metadata.labels?.[RELEASE_SOURCE_KIND_LABEL] || DEPRECATED_SOURCE_KIND;
+	return catalogueKey(clusterOf(slice), slice.metadata.namespace ?? '', source, kind);
+}
+
+/** The catalogue key a source object owns (a source without `kind` is a deprecated `ReleaseSource`). */
+export function sourceCatalogueKey(s: ReleaseSourceObject): string {
+	return catalogueKey(
+		clusterOf(s),
+		s.metadata.namespace ?? '',
+		s.metadata.name,
+		s.kind || DEPRECATED_SOURCE_KIND
+	);
+}
+
+type SourceRefLike = { kind?: string; name?: string };
+
+/**
+ * The kind a Rollout reads its catalogue from: `status.releaseSource.kind` when
+ * the controller reported it for the same name (it reflects the deprecated
+ * `ReleaseSource` fallback), else the ref's kind, which defaults to OCIReleaseSource.
+ */
+export function rolloutSourceKind(r: Rollout | null | undefined): string {
+	const ref = (r?.spec as { releaseSourceRef?: SourceRefLike } | undefined)?.releaseSourceRef;
+	const st = (r?.status as { releaseSource?: SourceRefLike } | undefined)?.releaseSource;
+	if (st?.kind && (!ref?.name || st.name === ref.name)) return st.kind;
+	return ref?.kind || OCI_SOURCE_KIND;
+}
+
+/** The source name `spec.releaseSourceRef` gives, or undefined when the Rollout has none. */
+export function rolloutSourceName(r: Rollout | null | undefined): string | undefined {
+	return (
+		(r?.spec as { releaseSourceRef?: SourceRefLike } | undefined)?.releaseSourceRef?.name ||
+		undefined
+	);
 }
 
 /** The catalogue key a Rollout reads, or null when it has no `spec.releaseSourceRef`. */
 export function rolloutCatalogueKey(r: Rollout | null | undefined): string | null {
-	const ref = (r?.spec as { releaseSourceRef?: { name?: string } } | undefined)?.releaseSourceRef
-		?.name;
+	const ref = rolloutSourceName(r);
 	if (!r || !ref) return null;
-	return catalogueKey(clusterOf(r as Annotated), r.metadata?.namespace ?? '', ref);
+	return catalogueKey(clusterOf(r as Annotated), r.metadata?.namespace ?? '', ref, rolloutSourceKind(r));
+}
+
+/** "HTTP feed: eks" for a source of an HTTP kind; null for OCI sources (they read as before). */
+export function sourceKindLabel(kind: string, name: string): string | null {
+	return kind === HTTP_SOURCE_KIND ? `HTTP feed: ${name}` : null;
 }
 
 /** One slice release in the old VersionInfo shape (field for field, §2 of the design doc). */

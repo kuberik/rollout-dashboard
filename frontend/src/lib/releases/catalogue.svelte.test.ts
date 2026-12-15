@@ -9,10 +9,18 @@ import {
 	resetReleaseCatalogue,
 	upsertReleaseSlice
 } from './registry.svelte';
-import { catalogueKey, mergeSlices, releaseSourceRequiredMessage } from './catalogue';
+import {
+	catalogueKey,
+	mergeSlices,
+	releaseSourceRequiredMessage,
+	rolloutCatalogueKey,
+	rolloutSourceKind,
+	sliceCatalogueKey,
+	sourceKindLabel
+} from './catalogue';
 import { rel, rollout, slice } from './fixtures';
 
-const K = catalogueKey('', 'ns', 'src');
+const K = catalogueKey('', 'ns', 'src', 'OCIReleaseSource');
 const tags = (l: { tag: string }[] | undefined) => l?.map((v) => v.tag);
 
 beforeEach(() => resetReleaseCatalogue());
@@ -193,7 +201,7 @@ describe('cluster isolation', () => {
 				slice('s', 'src', [rel('a1', 1)], { cluster: 'east' }),
 				slice('s', 'src', [rel('b1', 1), rel('b2', 2)], { cluster: 'west' })
 			],
-			[catalogueKey('east', 'ns', 'src'), catalogueKey('west', 'ns', 'src')]
+			[catalogueKey('east', 'ns', 'src', 'OCIReleaseSource'), catalogueKey('west', 'ns', 'src', 'OCIReleaseSource')]
 		);
 		expect(tags(availableReleases(rollout({ ref: 'src', cluster: 'east' })))).toEqual(['a1']);
 		expect(tags(availableReleases(rollout({ ref: 'src', cluster: 'west' })))).toEqual(['b1', 'b2']);
@@ -244,5 +252,48 @@ describe('registry', () => {
 		flushSync();
 		cleanup();
 		expect(seen.at(-1)).toEqual(['v1']);
+	});
+});
+
+describe('catalogues are keyed by source kind and name', () => {
+	const HK = catalogueKey('', 'ns', 'api', 'HTTPReleaseSource');
+	const OK = catalogueKey('', 'ns', 'api', 'OCIReleaseSource');
+
+	it('two sources of one name in two kinds are two catalogues, each Rollout reads its own', () => {
+		ingestReleaseSlices(
+			[
+				slice('api-o00000', 'api', [rel('o1', 1), rel('o2', 2)], { kind: 'OCIReleaseSource' }),
+				slice('api-h00000', 'api', [rel('h1', 1)], { kind: 'HTTPReleaseSource' })
+			],
+			[OK, HK]
+		);
+		expect(tags(availableReleases(rollout({ ref: 'api' })))).toEqual(['o1', 'o2']);
+		expect(tags(availableReleases(rollout({ ref: 'api', kind: 'OCIReleaseSource' })))).toEqual(['o1', 'o2']);
+		expect(tags(availableReleases(rollout({ ref: 'api', kind: 'HTTPReleaseSource' })))).toEqual(['h1']);
+	});
+
+	it('a slice without a kind label belongs to the deprecated ReleaseSource', () => {
+		const old = slice('api-00000', 'api', [rel('d1', 1)], { kind: 'ReleaseSource' });
+		expect(old.metadata.labels?.['kuberik.com/release-source-kind']).toBeUndefined();
+		expect(sliceCatalogueKey(old)).toBe(catalogueKey('', 'ns', 'api', 'ReleaseSource'));
+		ingestReleaseSlices([old], []);
+		// an OCI-defaulting Rollout does not see it ...
+		expect(releasesOf(rollout({ ref: 'api' })).state).toBe('loading');
+		// ... until the controller reports the fallback kind in status.releaseSource.kind
+		const fallback = rollout({ ref: 'api', status: { releaseSource: { kind: 'ReleaseSource', name: 'api' } } });
+		expect(rolloutSourceKind(fallback)).toBe('ReleaseSource');
+		expect(rolloutCatalogueKey(fallback)).toBe(catalogueKey('', 'ns', 'api', 'ReleaseSource'));
+		expect(tags(availableReleases(fallback))).toEqual(['d1']);
+	});
+
+	it('status.releaseSource.kind only counts for the source the ref names', () => {
+		const r = rollout({ ref: 'api', kind: 'HTTPReleaseSource', status: { releaseSource: { kind: 'ReleaseSource', name: 'other' } } });
+		expect(rolloutSourceKind(r)).toBe('HTTPReleaseSource');
+	});
+
+	it('only HTTP sources get a kind label', () => {
+		expect(sourceKindLabel('HTTPReleaseSource', 'eks')).toBe('HTTP feed: eks');
+		expect(sourceKindLabel('OCIReleaseSource', 'api')).toBeNull();
+		expect(sourceKindLabel('ReleaseSource', 'api')).toBeNull();
 	});
 });
