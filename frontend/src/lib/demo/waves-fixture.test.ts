@@ -1,3 +1,4 @@
+import { isEksRollout } from './eks-mock';
 import { afterEach, describe, expect, it } from 'vitest';
 import raw from '$lib/view-models/home/fixtures/incident-input.json';
 import { respond } from './respond';
@@ -134,6 +135,7 @@ describe.each(LISTS)('%s', (_name, build) => {
 		const l = build();
 		for (const e of l.environments.filter((x) => !isDup(x))) {
 			const ns = e.metadata?.namespace ?? '';
+			if (isEksRollout(ns, e.metadata?.name ?? '')) continue; // the HTTP-feed demo (eks-mock.ts) lives in `platform`, outside the story fleet
 			const key = placeKeyOf(e, l.environments);
 			const multi = !!e.spec?.site && e.spec.environment === 'prod' && key !== 'prod';
 			if (multi) expect(key).toBe(`prod-${e.spec!.site}`);

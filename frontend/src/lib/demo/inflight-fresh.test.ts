@@ -1,3 +1,4 @@
+import { isEksRollout } from './eks-mock';
 import { isBypassRollout } from './bypass-demo';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { respond } from './respond';
@@ -159,7 +160,7 @@ describe.each(['calm', 'incident', 'wide'] as const)('scenario %s', (scenario) =
 
 			const body = JSON.parse(respond('GET', '/api/rollouts').body ?? '{}');
 			// the skip-once demo fleet (bypass-demo.ts) is held by a schedule and an approval ON PURPOSE; these invariants are about the story fleet
-			const demo = (o: { metadata?: { namespace?: string; name?: string } }) => isBypassRollout(o.metadata?.namespace ?? '', o.metadata?.name ?? '');
+			const demo = (o: { metadata?: { namespace?: string; name?: string } }) => isBypassRollout(o.metadata?.namespace ?? '', o.metadata?.name ?? '') || isEksRollout(o.metadata?.namespace ?? '', o.metadata?.name ?? '');
 			const rollouts = (body.rollouts.items as Rollout[]).filter((r) => !demo(r));
 			const environments = (body.environments.items as Environment[]).filter((e) => !demo(e));
 			const gateContext = buildGateContext({

@@ -211,8 +211,9 @@ export interface components {
                     };
                 };
                 /**
-                 * @description ReleaseSourceRef names a ReleaseSource (kuberik.com, served by release-controller)
-                 *     in the same namespace that provides this Rollout's releases. When set (and the
+                 * @description ReleaseSourceRef names a release source (OCIReleaseSource or
+                 *     HTTPReleaseSource, kuberik.com, served by release-controller) in the same
+                 *     namespace that provides this Rollout's releases. When set (and the
                  *     release-controller CRDs are installed) the Rollout reads its releases from the
                  *     source's ReleaseSlice catalogue. This is the only release path: a Rollout
                  *     without it gets no releases and reports ReleasesUpdated=False and Ready=False
@@ -220,13 +221,13 @@ export interface components {
                  */
                 releaseSourceRef?: {
                     /**
-                     * @description Name of the referent.
-                     *     This field is effectively required, but due to backwards compatibility is
-                     *     allowed to be empty. Instances of this type with an empty value here are
-                     *     almost certainly wrong.
-                     *     More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                     * @default
+                     * @description Kind of the source. Defaults to OCIReleaseSource, only so that Rollouts
+                     *     written before this field existed keep working; the default is removed
+                     *     together with the deprecated ReleaseSource kind.
+                     * @enum {string}
                      */
+                    kind?: "OCIReleaseSource" | "HTTPReleaseSource";
+                    /** @description Name of the source. */
                     name: string;
                 };
                 /**
@@ -706,7 +707,13 @@ export interface components {
                      * @description Count is the number of releases in the catalogue.
                      */
                     count?: number;
-                    /** @description Name of the ReleaseSource. */
+                    /**
+                     * @description Kind of the source the releases were read from: the kind actually
+                     *     resolved. It is ReleaseSource while a Rollout naming an OCIReleaseSource
+                     *     still reads the deprecated kind of the same name.
+                     */
+                    kind?: string;
+                    /** @description Name of the source. */
                     name: string;
                     /** @description Newest is the tag of the newest release in the catalogue. */
                     newest?: string;

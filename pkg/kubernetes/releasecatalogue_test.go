@@ -6,6 +6,7 @@ import (
 
 	"encoding/json"
 	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/rest"
 	"reflect"
@@ -21,9 +22,11 @@ import (
 )
 
 func TestReleaseKindsAreCachedAndCarryObjects(t *testing.T) {
-	src, slice := &releasev1alpha1.ReleaseSource{}, &releasev1alpha1.ReleaseSlice{}
-	if got := kindOf(src); got != "ReleaseSource" {
-		t.Errorf("kindOf(source) = %q", got)
+	slice := &releasev1alpha1.ReleaseSlice{}
+	for _, k := range ReleaseSourceKinds {
+		if got := kindOf(NewSourceObject(k)); got != k {
+			t.Errorf("kindOf(%s source) = %q", k, got)
+		}
 	}
 	if got := kindOf(slice); got != "ReleaseSlice" {
 		t.Errorf("kindOf(slice) = %q", got)
@@ -43,7 +46,7 @@ func TestReleaseKindsAreCachedAndCarryObjects(t *testing.T) {
 			t.Errorf("%s not in optionalCachedObjects", kindOf(o))
 		}
 	}
-	for _, k := range []string{"ReleaseSource", "ReleaseSlice"} {
+	for _, k := range []string{SourceKindOCI, SourceKindHTTP, SourceKindDeprecated, "ReleaseSlice"} {
 		if !optional[k] {
 			t.Errorf("%s not in optionalCachedObjects", k)
 		}
@@ -118,7 +121,7 @@ func mapperFor(t *testing.T, objs ...client.Object) *meta.DefaultRESTMapper {
 // releaseObjs are the release-controller's optional kinds, the ones the
 // late-registration tests install.
 func releaseObjs() []client.Object {
-	return []client.Object{&releasev1alpha1.ReleaseSource{}, &releasev1alpha1.ReleaseSlice{}}
+	return []client.Object{NewSourceObject(SourceKindOCI), NewSourceObject(SourceKindHTTP), NewSourceObject(SourceKindDeprecated), &releasev1alpha1.ReleaseSlice{}}
 }
 
 func requiredObjs() []client.Object {
@@ -171,41 +174,48 @@ func TestOptionalInformersRegisterLate(t *testing.T) {
 	attach := func(kind string, _ cache.Informer) { attached = append(attached, kind) }
 
 	pending := registerOptionalInformers(context.Background(), g, m, scheme, releaseObjs(), attach)
-	if len(pending) != 2 || len(g.got) != 0 {
-		t.Fatalf("pending=%d informers=%v, want 2 pending and none started", len(pending), g.got)
+	if len(pending) != 4 || len(g.got) != 0 {
+		t.Fatalf("pending=%d informers=%v, want 4 pending and none started", len(pending), g.got)
 	}
-	// release-controller installed later: only the source resolves first.
-	m.Add(releasev1alpha1.GroupVersion.WithKind("ReleaseSource"), meta.RESTScopeNamespace)
+	// release-controller installed later: the CRDs resolve one kind at a time,
+	// so an OCI-only cluster never waits for the HTTP kind.
+	m.Add(releasev1alpha1.GroupVersion.WithKind(SourceKindOCI), meta.RESTScopeNamespace)
 	pending = registerOptionalInformers(context.Background(), g, m, scheme, pending, attach)
-	if len(pending) != 1 || len(attached) != 1 || attached[0] != "ReleaseSource" {
+	if len(pending) != 3 || len(attached) != 1 || attached[0] != SourceKindOCI {
 		t.Fatalf("after source: pending=%d attached=%v", len(pending), attached)
 	}
+	m.Add(releasev1alpha1.GroupVersion.WithKind(SourceKindHTTP), meta.RESTScopeNamespace)
+	m.Add(releasev1alpha1.GroupVersion.WithKind(SourceKindDeprecated), meta.RESTScopeNamespace)
 	m.Add(releasev1alpha1.GroupVersion.WithKind("ReleaseSlice"), meta.RESTScopeNamespace)
 	pending = registerOptionalInformers(context.Background(), g, m, scheme, pending, attach)
-	if len(pending) != 0 || len(attached) != 2 {
+	if len(pending) != 0 || len(attached) != 4 {
 		t.Fatalf("after slice: pending=%d attached=%v", len(pending), attached)
 	}
 }
 
 func TestReleaseSourceLastSyncTimeOnlyUpdateIsNotPublished(t *testing.T) {
-	t1, t2 := metav1.NewTime(time.Unix(100, 0)), metav1.NewTime(time.Unix(160, 0))
-	a := &releasev1alpha1.ReleaseSource{ObjectMeta: metav1.ObjectMeta{Name: "s", ResourceVersion: "1"},
-		Status: releasev1alpha1.ReleaseSourceStatus{Count: 3, LastSyncTime: &t1}}
-	b := a.DeepCopy()
-	b.ResourceVersion = "2"
-	b.Status.LastSyncTime = &t2
-	b.ManagedFields = []metav1.ManagedFieldsEntry{{Manager: "x"}}
-	if shouldPublishUpdate("ReleaseSource", a, b) {
-		t.Fatal("lastSyncTime-only update must not publish")
-	}
-	b.Status.Count = 4
-	if !shouldPublishUpdate("ReleaseSource", a, b) {
-		t.Fatal("count change must publish")
-	}
-	c := a.DeepCopy()
-	c.Labels = map[string]string{"x": "y"}
-	if !shouldPublishUpdate("ReleaseSource", a, c) {
-		t.Fatal("metadata change must publish")
+	for _, kind := range ReleaseSourceKinds {
+		a := NewSourceObject(kind)
+		a.SetName("s")
+		a.SetResourceVersion("1")
+		_ = unstructured.SetNestedField(a.Object, int64(3), "status", "count")
+		_ = unstructured.SetNestedField(a.Object, "2026-12-01T10:00:00Z", "status", "lastSyncTime")
+		b := a.DeepCopy()
+		b.SetResourceVersion("2")
+		_ = unstructured.SetNestedField(b.Object, "2026-12-01T10:01:00Z", "status", "lastSyncTime")
+		b.SetManagedFields([]metav1.ManagedFieldsEntry{{Manager: "x"}})
+		if shouldPublishUpdate(kind, a, b) {
+			t.Fatalf("%s: lastSyncTime-only update must not publish", kind)
+		}
+		_ = unstructured.SetNestedField(b.Object, int64(4), "status", "count")
+		if !shouldPublishUpdate(kind, a, b) {
+			t.Fatalf("%s: count change must publish", kind)
+		}
+		c := a.DeepCopy()
+		c.SetLabels(map[string]string{"x": "y"})
+		if !shouldPublishUpdate(kind, a, c) {
+			t.Fatalf("%s: metadata change must publish", kind)
+		}
 	}
 }
 
@@ -226,15 +236,16 @@ func TestOptionalInformersStartWhenCRDsAppearAfterStartup(t *testing.T) {
 	if n := g.count(); n != 0 {
 		t.Fatalf("informers started before the CRDs existed: %d", n)
 	}
-	m.add(releasev1alpha1.GroupVersion.WithKind("ReleaseSource"))
-	m.add(releasev1alpha1.GroupVersion.WithKind("ReleaseSlice"))
+	for _, k := range append(append([]string{}, ReleaseSourceKinds...), "ReleaseSlice") {
+		m.add(releasev1alpha1.GroupVersion.WithKind(k))
+	}
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("the poll never picked up the CRDs")
 	}
-	if n := g.count(); n != 2 {
-		t.Fatalf("informers started = %d, want 2", n)
+	if n := g.count(); n != 4 {
+		t.Fatalf("informers started = %d, want 4", n)
 	}
 }
 

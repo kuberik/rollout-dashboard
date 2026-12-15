@@ -84,14 +84,14 @@ describe('one rule for "no releases": no source, and a source that published not
 		resetReleaseCatalogue();
 		const r = fixtureRollout({ ref: 'src' });
 		expect(noReleasesOf(r)).toBeNull(); // loading
-		ingestReleaseSlices([], [catalogueKey('', 'ns', 'src')]);
+		ingestReleaseSlices([], [catalogueKey('', 'ns', 'src', 'OCIReleaseSource')]);
 		expect(noReleasesOf(r)?.label).toBe('No releases yet');
-		ingestReleaseSlices([slice('s1', 'src', [rel('v1', 1)])], [catalogueKey('', 'ns', 'src')]);
+		ingestReleaseSlices([slice('s1', 'src', [rel('v1', 1)])], [catalogueKey('', 'ns', 'src', 'OCIReleaseSource')]);
 		expect(noReleasesOf(r)).toBeNull();
 	});
 	it('the same state word reaches the shared view-models: behind counts, rank, rollup and standing words', () => {
 		resetReleaseCatalogue();
-		ingestReleaseSlices([], [catalogueKey('', 'ns', 'src')]);
+		ingestReleaseSlices([], [catalogueKey('', 'ns', 'src', 'OCIReleaseSource')]);
 		const r = fixtureRollout({
 			ref: 'src',
 			status: { currentVersion: 'v1', history: [{ version: { tag: 'v1' } }] }

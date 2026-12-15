@@ -67,7 +67,7 @@ var eventKinds = func() map[string]KindRef {
 	m := map[string]KindRef{}
 	for _, k := range []KindRef{KindKustomization, KindHelmRelease, KindOCIRepository, KindEnvironment,
 		KindRolloutGate, KindHealthCheck, KindRolloutDependency, KindRolloutSchedule, KindClusterSchedule,
-		KindReleaseSource, KindReleaseSlice, KindRolloutTest, KindKruiseRollout, KindDeployment, KindReplicaSet} {
+		KindReleaseSource, KindOCIReleaseSource, KindHTTPReleaseSource, KindReleaseSlice, KindRolloutTest, KindKruiseRollout, KindDeployment, KindReplicaSet} {
 		m[k.Kind] = k
 	}
 	return m

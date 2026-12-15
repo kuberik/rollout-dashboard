@@ -232,12 +232,21 @@ const FLEET_LIST_KINDS = new Set([
 	'KruiseRollout',
 	'RolloutDependency',
 	'ReleaseSource',
+	'OCIReleaseSource',
+	'HTTPReleaseSource',
 	'ReleaseSlice'
 ]);
 
 /** release-controller kinds: they ride in the fleet list as
  * `releaseSources` / `releaseSlices` and feed the release-catalogue registry. */
-const RELEASE_CATALOGUE_KINDS = new Set(['ReleaseSource', 'ReleaseSlice']);
+const RELEASE_CATALOGUE_KINDS = new Set([
+	'ReleaseSource',
+	'OCIReleaseSource',
+	'HTTPReleaseSource',
+	'ReleaseSlice'
+]);
+/** The source kinds among them: one name can exist in two kinds, so identity includes the kind. */
+const RELEASE_SOURCE_KINDS = new Set(['ReleaseSource', 'OCIReleaseSource', 'HTTPReleaseSource']);
 
 /** Each has its OWN endpoint/key and nothing else should invalidate it. */
 const HEALTH_CHECK_KINDS = new Set(['HealthCheck']);
@@ -357,6 +366,8 @@ const KNOWN_KINDS = new Set([
 	'Rollout',
 	'RolloutDependency',
 	'ReleaseSource',
+	'OCIReleaseSource',
+	'HTTPReleaseSource',
 	'ReleaseSlice',
 	'RolloutGate',
 	'RolloutSchedule',
@@ -403,6 +414,8 @@ const FLEET_LIST_FIELD: Partial<Record<string, keyof RolloutsListResponse>> = {
 	KruiseRollout: 'kruiseRollouts',
 	RolloutDependency: 'rolloutDependencies',
 	ReleaseSource: 'releaseSources',
+	OCIReleaseSource: 'releaseSources',
+	HTTPReleaseSource: 'releaseSources',
 	ReleaseSlice: 'releaseSlices'
 };
 
@@ -423,7 +436,12 @@ function patchFleetListResponse(resp: RolloutsListResponse, ev: ChangeEvent): Ro
 		| undefined;
 	const items = container?.items ?? [];
 	const idx = items.findIndex(
-		(it) => sameIdentity(it, ev) && sourceClusterName(it) === ev.cluster
+		(it) =>
+			sameIdentity(it, ev) &&
+			sourceClusterName(it) === ev.cluster &&
+			// two source kinds can share a name; a source without `kind` is a deprecated ReleaseSource
+			(!RELEASE_SOURCE_KINDS.has(ev.kind) ||
+				((it as { kind?: string }).kind || 'ReleaseSource') === ev.kind)
 	);
 	if (ev.type === 'delete') {
 		if (idx === -1) return resp;

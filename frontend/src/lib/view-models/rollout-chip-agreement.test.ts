@@ -16,6 +16,7 @@ import { rolloutStateChip } from './rollout-state-chip';
  * the word table is app-state-word.ts. Checked over every rollout of the demo fixtures (auto-rollback, film-app, change-stress)
  * and the 200-service stress fleet.
  */
+import { EKS_ROLLOUT } from '$lib/demo/eks-mock';
 beforeAll(() => {
 	installRb(true); installFilm(true); installStress(true); installFleet(true);
 	resetDemoState();
@@ -32,6 +33,7 @@ describe('the rollout chip says the app page\'s word for the place', () => {
 		const seen = new Set<string>();
 		const byApp = new Map<string, ReturnType<typeof placeHolds>>();
 		for (const r of rows) {
+			if (r.app === EKS_ROLLOUT) continue; // the HTTP-feed demo (eks-mock.ts) is a plain waiting candidate, not part of this story fleet
 			if (!byApp.has(r.app)) byApp.set(r.app, placeHolds(r.app, 'incident'));
 			const p = byApp.get(r.app)!.find((x) => x.href === r.href);
 			if (!p) continue;

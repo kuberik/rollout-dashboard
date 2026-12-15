@@ -87,6 +87,7 @@ import {
 	type DepsStep
 } from './deps-story';
 import { mkHwEnvironment } from './mock-promote';
+import { getEksRollouts, getEksEnvironments } from './eks-mock';
 import { extraExclusive, extraRollouts, extraHealthChecks, extraFleetHealthChecks, extraRollbackCheck, extraHelmDetail, extraHelmResources, extraHelmChildren, extraHelmHealthChecks, extraManaged, extraListKustomizations, extraListKruise, extraOverviewHealthChecks, runningCheck, setRunningCheck } from './extra-fixtures';
 import { WAVES_STEPS, wavesStoryStep, type WavesStep } from './waves-story';
 import { fleetClustersOn, fleetClustersBody } from './fleet-clusters-mock';
@@ -453,7 +454,7 @@ function withLiveOverrides(rollouts: unknown[]): Stampable[] {
  * one underneath it.
  */
 function findListRollout(namespace: string, name: string): Record<string, unknown> | undefined {
-	const all = [...getScenarioFleetRollouts(), ...getScenarioDepRollouts(), ...getBypassRollouts()] as {
+	const all = [...getScenarioFleetRollouts(), ...getScenarioDepRollouts(), ...getBypassRollouts(), ...getEksRollouts()] as {
 		metadata?: { namespace?: string; name?: string };
 	}[];
 	return all.find((r) => r.metadata?.namespace === namespace && r.metadata?.name === name) as
@@ -465,7 +466,7 @@ function findListRollout(namespace: string, name: string): Record<string, unknow
  * every `mk*Environment` helper in `mock-data.ts` keys its `metadata.name`/
  * `metadata.namespace` identically to the rollout it belongs to. */
 function findListEnvironment(namespace: string): Record<string, unknown> | undefined {
-	const all = [...mockFleetEnvironments, ...getStoryDepEnvironments(), ...getBypassEnvironments()] as {
+	const all = [...mockFleetEnvironments, ...getStoryDepEnvironments(), ...getBypassEnvironments(), ...getEksEnvironments()] as {
 		metadata?: { namespace?: string };
 	}[];
 	return all.find((e) => e.metadata?.namespace === namespace) as Record<string, unknown> | undefined;
@@ -511,7 +512,9 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 					// override; these ARE the live fixtures already.
 					...getHwEnvRollouts(),
 					// the "skip one rule once" demo (bypass-demo.ts)
-					...getBypassRollouts()
+					...getBypassRollouts(),
+					// the HTTPReleaseSource demo (eks-mock.ts)
+					...getEksRollouts()
 				]));
 		// EXCLUSIVE fixtures (deps-calm, mock only): serve only the opted-in estate's namespaces (extra-fixtures.ts setExtraExclusive)
 		const only = extraExclusive() ? new Set(extraRollouts().map((r) => (r as { metadata?: { namespace?: string } }).metadata?.namespace)) : null;
@@ -530,7 +533,8 @@ export function respond(method: string, rawUrl: string, opts: MockOptions = {}):
 					mkHwEnvironment('dev'),
 					mkHwEnvironment('staging'),
 					mkHwEnvironment('prod'),
-					...getBypassEnvironments()
+					...getBypassEnvironments(),
+					...getEksEnvironments()
 				].filter(inOnly).map(stampSourceCluster)
 			},
 			// The `rolloutDependencies` sibling collection, exactly as the
