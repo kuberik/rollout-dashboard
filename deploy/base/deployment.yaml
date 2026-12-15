@@ -30,6 +30,14 @@ spec:
                   name: kuberik-cluster-info
                   key: url
                   optional: true
+            # Optional comma-separated list of base spoke dashboard URLs to fan out to
+            # in addition to spokes discovered from Environment statuses. Keep unset on spokes.
+            - name: SPOKE_URLS
+              valueFrom:
+                configMapKeyRef:
+                  name: kuberik-cluster-info
+                  key: spokes
+                  optional: true
             # Dev-only: skip TLS verification when calling spoke dashboards.
             # Use only in kind/dev where each cluster has its own self-signed cert.
             - name: INSECURE_SKIP_TLS_VERIFY

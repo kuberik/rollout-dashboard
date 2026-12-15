@@ -271,20 +271,20 @@ func setupRouter() *gin.Engine {
 				return
 			}
 			localURL := localDashboardURL(c)
-			localName := os.Getenv("CLUSTER_NAME")
-			if localName == "" {
-				localName = ClusterNameFromURL(localURL)
-			}
-			clusters := []ClusterInfo{{URL: localURL, Name: localName}}
 
 			// Discovering spokes is best-effort — a single-cluster dashboard just
-			// returns itself.
-			if envs, err := k8sClient.GetEnvironmentsAllNamespaces(c.Request.Context()); err == nil {
-				spokes := discoverClusters(c.Request.Context(), marshalToRaw(envs), localURL, auth.GetTokenFromContext(c))
-				registry.put(spokes)
-				clusters = append(clusters, spokes...)
+			// returns itself. Static SPOKE_URLS still apply even if listing
+			// Environments fails.
+			var envsJSON json.RawMessage
+			envs, err := k8sClient.GetEnvironmentsAllNamespaces(c.Request.Context())
+			if err == nil {
+				envsJSON = marshalToRaw(envs)
 			}
-			c.JSON(http.StatusOK, gin.H{"clusters": clusters})
+			spokes := discoverClusters(c.Request.Context(), envsJSON, localURL, auth.GetTokenFromContext(c))
+			if err == nil || len(spokes) > 0 {
+				registry.put(spokes)
+			}
+			c.JSON(http.StatusOK, gin.H{"clusters": withLocalCluster(spokes, localURL)})
 		})
 
 		// GET /api/github/pulls/:owner/:repo/:number — see
@@ -2341,18 +2341,26 @@ func setupRouter() *gin.Engine {
 			}
 
 			var spokes []kubernetes.ClusterSpec
-			if c.GetHeader(fanoutHeader) == "" && readClientErr == nil {
-				if envs, err := localReadClient.GetEnvironmentsAllNamespaces(c.Request.Context()); err != nil {
-					log.Printf("events/stream: spoke discovery failed, streaming local-only: %v", err)
-				} else {
-					// Non-blocking on purpose — discovery must not gate
-					// the first SSE byte (PERF-2026-09-10).
-					discovered := discoverClustersNonBlocking(c.Request.Context(), marshalToRaw(envs), localDashboardURL(c), token)
-					registry.put(discovered)
-					spokes = make([]kubernetes.ClusterSpec, len(discovered))
-					for i, d := range discovered {
-						spokes[i] = kubernetes.ClusterSpec{Name: d.Name, URL: d.URL}
+			if c.GetHeader(fanoutHeader) == "" {
+				var envsJSON json.RawMessage
+				var envReadErr error
+				if readClientErr == nil {
+					if envs, err := localReadClient.GetEnvironmentsAllNamespaces(c.Request.Context()); err != nil {
+						envReadErr = err
+						log.Printf("events/stream: spoke discovery failed, continuing without environment-discovered spokes: %v", err)
+					} else {
+						envsJSON = marshalToRaw(envs)
 					}
+				}
+				// Non-blocking on purpose — discovery must not gate
+				// the first SSE byte (PERF-2026-09-10).
+				discovered := discoverClustersNonBlocking(c.Request.Context(), envsJSON, localDashboardURL(c), token)
+				if (readClientErr == nil && envReadErr == nil) || len(discovered) > 0 {
+					registry.put(discovered)
+				}
+				spokes = make([]kubernetes.ClusterSpec, len(discovered))
+				for i, d := range discovered {
+					spokes[i] = kubernetes.ClusterSpec{Name: d.Name, URL: d.URL}
 				}
 			}
 

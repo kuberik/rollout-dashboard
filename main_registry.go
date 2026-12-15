@@ -111,24 +111,30 @@ func resolveClusterURL(c *gin.Context, name string) (baseURL string, isLocal boo
 		return u, false, nil
 	}
 
-	k8sClient, err := kubernetes.GetReadClient(c)
-	if err != nil {
-		return "", false, err
-	}
-	envs, err := k8sClient.GetEnvironmentsAllNamespaces(c.Request.Context())
-	if err != nil {
-		return "", false, err
+	var envsJSON json.RawMessage
+	var readErr error
+	if k8sClient, err := kubernetes.GetReadClient(c); err != nil {
+		readErr = err
+	} else if envs, err := k8sClient.GetEnvironmentsAllNamespaces(c.Request.Context()); err != nil {
+		readErr = err
+	} else {
+		envsJSON = marshalToRaw(envs)
 	}
 	clusters := discoverClusters(
 		c.Request.Context(),
-		marshalToRaw(envs),
+		envsJSON,
 		localDashboardURL(c),
 		auth.GetTokenFromContext(c),
 	)
-	registry.put(clusters)
+	if readErr == nil || len(clusters) > 0 {
+		registry.put(clusters)
+	}
 
 	if u, ok, _ := registry.lookup(name); ok {
 		return u, false, nil
+	}
+	if readErr != nil {
+		return "", false, readErr
 	}
 	return "", false, fmt.Errorf("unknown cluster %q", name)
 }
