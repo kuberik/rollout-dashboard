@@ -123,10 +123,10 @@ func inventoryClient(c *gin.Context, rc *kubernetes.Client) *kubernetes.Client {
 var registrySecretClientFn = kubernetes.NewClientImpersonating
 
 // getRegistrySecret reads a release source's registry pull Secret. The
-// service account reads Secrets only by the names the chart grants
-// (dashboard.registrySecretNames). When it may not and a user is signed in,
-// the Secret is read as that user, so whoever may read it in their own
-// namespace still sees private tags. Otherwise the answer is a 403 that says
+// service account may get any Secret (chart ClusterRole
+// rollout-dashboard-registry-secrets). If an install narrows that and a user
+// is signed in, the Secret is read as that user, so whoever may read it in
+// their own namespace still sees private tags. Otherwise the answer is a 403 that says
 // what to grant.
 func getRegistrySecret(c *gin.Context, rc *kubernetes.Client, namespace, name string) (*corev1.Secret, bool) {
 	secret, err := rc.GetSecret(c.Request.Context(), namespace, name)
@@ -141,7 +141,7 @@ func getRegistrySecret(c *gin.Context, rc *kubernetes.Client, namespace, name st
 		log.Printf("Error fetching registry secret %s/%s: %v", namespace, name, err)
 		msg := "Failed to read the registry pull secret"
 		if apierrors.IsForbidden(err) {
-			msg = fmt.Sprintf("The dashboard may not read the registry pull secret %q: add it to the chart value dashboard.registrySecretNames", name)
+			msg = fmt.Sprintf("The dashboard may not read the registry pull secret %q: grant its service account get on it (chart ClusterRole rollout-dashboard-registry-secrets)", name)
 		}
 		writeUpstreamError(c, msg, err)
 		return nil, false

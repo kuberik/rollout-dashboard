@@ -132,11 +132,12 @@ allowed, unless `ALLOW_ANONYMOUS_WRITES=true` (chart
 `main_readonly_test.go`.
 
 The service account reads a fixed set of kinds (chart ClusterRole
-`rollout-dashboard-view`, never Secrets). So: arbitrary kinds a Flux
+`rollout-dashboard-view`; of Secrets only get, in
+`rollout-dashboard-registry-secrets`). So: arbitrary kinds a Flux
 inventory names are read as the signed-in user when there is one
 (`inventoryClient`); a registry pull Secret is a live GET (never cached),
-allowed by name via `dashboard.registrySecretNames`, falling back to the
-signed-in user (`getRegistrySecret`). A typed read of a kind that is not in
+allowed by `rollout-dashboard-registry-secrets`, falling back to the
+signed-in user if an install narrows it (`getRegistrySecret`). A typed read of a kind that is not in
 `cachedByObject()` starts a cluster-wide informer on first use, so it needs
 list/watch on that kind cluster-wide in the chart.
 

@@ -1,7 +1,7 @@
 # The dashboard service account's RBAC, the same as the kuberik chart's
-# (kuberik/kuberik chart/kuberik/templates/dashboard.yaml, release-0.10) with
-# dashboard.registrySecretNames=[github-registry-credentials]: every kind is
-# named, no */* and no Secrets except the registry pull Secret by name.
+# (kuberik/kuberik chart/kuberik/templates/dashboard.yaml, release-0.10): every
+# kind is named, no */*, and Secrets get-only (never list or watch), for the
+# registry pull Secret a release source names.
 #
 # This deployment has no sign-in, so the dashboard is read-only (mutating
 # routes answer 403 unless ALLOW_ANONYMOUS_WRITES=true) and needs no write
@@ -152,9 +152,9 @@ rules:
     verbs:
       - get
 ---
-# Registry pull Secrets of private release sources, by name in every
-# namespace, so the version picker can list private tags. get only: the
-# dashboard never lists or watches Secrets.
+# Registry pull Secrets of private release sources: the dashboard gets the
+# Secret a release source names, in its namespace, so the version picker can
+# list private tags. get only: it never lists or watches Secrets.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -164,8 +164,6 @@ rules:
       - ""
     resources:
       - secrets
-    resourceNames:
-      - github-registry-credentials
     verbs:
       - get
 ---
