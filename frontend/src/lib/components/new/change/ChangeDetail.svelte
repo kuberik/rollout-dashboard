@@ -69,7 +69,10 @@
 	import { heldAnatomy, holdOfCause, openGatesAct, whereOfRows, withApps } from '../app/banner-kind';
 	import { whereWords } from './where-words';
 	import { tierRank } from '$lib/view-models/sites-waves';
-	import { changeCommits } from '../data';
+	import { changeCommits, NOW } from '../data';
+	import TimeToProd from '../TimeToProd.svelte';
+	import { ttpInputOf, readyOf } from './ttp-input';
+	import { buildTtp, fmtSpan, TTP_PHRASE } from '$lib/view-models/time-to-prod';
 	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, statOf, type Place, type Ev } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false, better = false, side: sideOpt = null, prInfo = null }: { change: TChange; /** ?side=c: GitHub's pulls/{n} for this PR (opened, base, size, checks), null for a direct commit or until it answers */ prInfo?: import('$lib/api/pulls').PullRequestInfo | null; /** ?side=a|b (Luka 2026-12-04 "the sidebar just looks too plain", needs his pick): the Summary drawn (ChangeSide), the Change card on the identity line; ?opt=better only */ side?: 'a' | 'b' | 'c' | null; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean; /** change-page-rich `?opt=better` (needs Luka's OK): the DEFAULT page, improved: the strip is ChangeWhere's grammar unboxed, one-line History capped at 6, the Change card carries the PR's own diffstat and checks, the Summary counts read the strip's model */ better?: boolean } = $props();
@@ -127,7 +130,11 @@
 	const checkText = $derived(checks && !checks.href && !failed.length ? checks.text : null);
 	/* r5 sidebars (Luka 2026-11-30: "change page the same" - the side cards were good): the Summary card's facts, restored from before da72c4d5b */
 	const noReleases = $derived(c.apps.length > 0 && c.apps.every((a) => !!noReleasesApp(a)) ? noReleasesApp(c.apps[0]) : undefined);
+	const nowMs = NOW.getTime();
 	const how = $derived(howFacts(c, places, cl.all, events));
+	/* TIME TO PROD (rail card under Pull request, R1-DES-7): ready to merge -> healthy in the first prod region, drawn as stages; see
+	   TimeToProd.svelte. Ready is the PR's own readyAt (merge queue, auto-merge or approval), from the record this page already read. */
+	const ttp = $derived(c.mergedAt ? buildTtp(ttpInputOf({ mergedAt: c.mergedAt, ready: readyOf(c, prInfo), places, events, now: nowMs })) : null);
 	const stg = $derived(stagesOf({ kind: 'change', change: c }, scenario));
 	const reach = $derived(stg.rollup);
 	/* production counts a FINISHED deploy (checking / deploying has not reached it yet) */
@@ -422,6 +429,7 @@
 			<!-- ?side=c (Luka 18:25): the PR's own facts, timing as labelled figures, links; where it runs is the main column's alone -->
 			{#if better ? showHoldB : showHold}<HoldingCard {holds} class="cd-hold" />{/if}
 			<ChangeFacts isPr={c.prNumber != null} author={c.author} {mine} mergedBy={mergedByB} opened={prInfo?.openedAt ? ago(prInfo.openedAt) : null} openFor={prInfo?.openedAt && c.mergedAt ? how.span(prInfo.openedAt, c.mergedAt) : null} sha={(prInfo?.mergeCommitSha ?? cardCommits.find((k) => /^[0-9a-f]{7,40}$/.test(k.sha))?.sha ?? null)?.slice(0, 7) ?? null} base={prInfo?.base ?? null} add={prInfo?.additions ?? whyStat?.add ?? null} del={prInfo?.deletions ?? whyStat?.del ?? null} files={prInfo?.changedFiles ?? whyStat?.files ?? null} commits={Math.max(1, cm.commits.length)} checks={prInfo?.checks ? { total: prInfo.checks.total, failed: prInfo.checks.failed, state: prInfo.checks.state as never, href: prInfo.checks.url ?? null } : null} toFirst={sTiming.toFirst} prod={sProd} builds={carrying} appHref={c.apps.length === 1 ? `/apps/${c.apps[0]}` : null} appName={c.apps.length === 1 ? c.apps[0] : null} />
+			{#if ttp}<TimeToProd vm={ttp} rollupKey={ttp.toProdMs != null ? TTP_PHRASE : 'Since ready'} rollupValue={fmtSpan(ttp.toProdMs ?? ttp.sinceMs)} class="cd-ttp" />{/if}
 			{:else}
 			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
 			     its file count and the checks line live (da72c4d5b dropped them with the card) -->

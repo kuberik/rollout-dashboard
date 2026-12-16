@@ -99,6 +99,14 @@ export type PullRequestInfo = {
 	 * runtime error on a missing property.
 	 */
 	checks?: PrChecks;
+	/**
+	 * When the author was READY TO MERGE (Time to prod's start): the latest merge-queue enqueue or auto-merge enable before the merge,
+	 * else the later of the last approval and the last commit, else the merge itself (no approval). The backend reads GitHub's issue
+	 * timeline once per merged PR and keeps it. Null when unmerged or the timeline did not answer; absent from an older backend.
+	 */
+	readyAt?: string | null;
+	/** where `readyAt` came from; null when it is the merge itself */
+	readySource?: 'merge_queue' | 'auto_merge' | 'approval' | null;
 };
 
 /** Distinguishable failure reasons, same shape as `github.ts`'s `CommitsError`. */

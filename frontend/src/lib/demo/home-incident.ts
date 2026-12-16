@@ -38,7 +38,7 @@ import { withMockLabels } from './mock-labels';
 import { withEdgeCases } from './home-edge';
 import { approvalPolicyMeta, mockGateKind } from './gate-kind';
 import { CALM_APPROVAL_APP, CALM_APPROVERS } from '../view-models/calm-approvers';
-import { respondGithub as respondGithubRange, avatarFor as avatarForLogin, prDiffStat } from './github-data';
+import { respondGithub as respondGithubRange, avatarFor as avatarForLogin, prDiffStat, mockReady } from './github-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type K8sObject = { metadata: { name: string; namespace: string; labels?: Record<string, string>; annotations?: Record<string, string> }; [k: string]: any };
@@ -535,6 +535,7 @@ function fixturePull(c: HomeFixtureChange): Record<string, unknown> {
 		headSha: c.headSha,
 		changedFiles: c.changedFiles,
 		...prDiffStat(String(c.htmlUrl), c.changedFiles as number | null),
+		...mockReady(String(c.owner), String(c.repo), Number(c.number), Date.parse(c.mergedAt)),
 		checks: { state: 'success', total: 1, failed: 0, url: `${c.htmlUrl}/checks` }
 	};
 }

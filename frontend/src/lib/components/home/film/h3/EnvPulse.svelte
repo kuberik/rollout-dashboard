@@ -14,16 +14,36 @@
 	import { onMount } from 'svelte';
 	import Card from '$lib/components/Card.svelte';
 	import ActivityChart from '$lib/components/charts/ActivityChart.svelte';
-	import { ChartOutline } from 'flowbite-svelte-icons';
+	import { ChartOutline, ClockOutline } from 'flowbite-svelte-icons';
 	import { deploysToday, dayBuckets } from './pulse';
+	import { median, fmtSpan, TTP_PHRASE, TTP_COUNTS } from '$lib/view-models/time-to-prod';
+	import { changes as allChangesOf, NOW, type HomeState } from '$lib/components/new/data';
+	import { ttpOfChange } from '$lib/components/new/change/ttp-input';
 	import type { DeliveryStats } from '$lib/api/delivery-stats';
 	import { fetchDeliveryStats } from '$lib/api/delivery-stats';
 
-	let { stats = undefined }: { stats?: DeliveryStats | null } = $props();
+	let { stats = undefined, hs = undefined }: { stats?: DeliveryStats | null; /** the Home scenario: the fleet's Ready -> prod line reads its changes */ hs?: HomeState } = $props();
 	let loaded = $state<DeliveryStats | null | undefined>(undefined);
 	onMount(async () => { if (stats === undefined) loaded = await fetchDeliveryStats(14); });
 	const S = $derived(stats !== undefined ? stats : loaded);
 	const buckets = $derived(S ? dayBuckets(S) : []);
+	/* the fleet's Ready -> prod: the change page's own figure (ttpOfChange: ready to merge -> healthy in the first prod region) for the
+	   fleet's most recent changes merged in the last 14 days that reached prod, at most FLEET_N (constant size, and one cached PR read each).
+	   Three or more: their median; fewer: the last one, the app card's rule (R1-DES-9). */
+	const FLEET_N = 12;
+	const fleet = $derived.by(() => {
+		if (!hs) return null;
+		const now = NOW.getTime();
+		const recent = allChangesOf(hs).items.filter((c) => c.mergedAt && now - Date.parse(c.mergedAt) <= 14 * 86_400_000).sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt));
+		const totals: number[] = [];
+		for (const c of recent) {
+			if (totals.length >= FLEET_N) break;
+			const t = ttpOfChange(c, hs, now)?.toProdMs;
+			if (t != null) totals.push(t);
+		}
+		if (!totals.length) return null;
+		return totals.length >= 3 ? { ms: median(totals) as number, q: `median of ${totals.length}` } : { ms: totals[0], q: 'last change' };
+	});
 </script>
 
 <Card icon={ChartOutline} title="Deploys" padded={false} id="env-pulse">
@@ -31,6 +51,10 @@
 	<div class="ep" data-env-pulse data-state={S === undefined ? 'loading' : S ? 'ready' : 'empty'}>
 		{#if S}
 			<ActivityChart {buckets} plotMax={140} yLabels={false} tickCount={1} ariaLabel="Deploys, one bar per day for the last {buckets.length} days, today last" />
+			{#if fleet}
+			<!-- R1-DES-10: one fact per rollup; the fleet's lead time is its own line in the body, the metric's one name (TTP_PHRASE) and its qualifier -->
+			<p class="ep-lead t-meta text-fg-subtle" data-env-pulse-lead title={TTP_COUNTS}><ClockOutline class="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{TTP_PHRASE} · {fleet.q}</span> <b class="ttp-rv">{fmtSpan(fleet.ms)}</b></p>
+			{/if}
 		{:else if S === undefined}
 			<div class="ep-sk" aria-hidden="true"></div>
 		{:else}
@@ -40,6 +64,8 @@
 </Card>
 
 <style>
+	.ep-lead { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; min-width: 0; }
+	.ttp-rv { color: var(--k-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 	.ep { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 	.ep-sk { height: 156px; /* = the drawn chart (card 237 - header 47 - padding 32): nothing moves when it lands (r5) */ background: var(--k-line-subtle); border-radius: 4px; opacity: 0.5; }
 	.ep-empty { display: flex; align-items: center; justify-content: center; margin: 0; min-height: 176px; }

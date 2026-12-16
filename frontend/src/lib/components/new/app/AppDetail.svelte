@@ -69,6 +69,10 @@
 	import { ledgerPlace } from './ledger-word';
 	import AppGates from './AppGates.svelte';
 	import AppPulse from './AppPulse.svelte';
+	import TimeToProd from '../TimeToProd.svelte';
+	import { changes as allChangesOf, NOW as clockNow } from '../data';
+	import { ttpOfChange } from '../change/ttp-input';
+	import { appTtp, fmtSpan, TTP_PHRASE } from '$lib/view-models/time-to-prod';
 	import Shipped from '../Shipped.svelte';
 	import AppActivity from './AppActivity.svelte';
 	import Stages from '../stages/Stages.svelte';
@@ -106,6 +110,14 @@
 
 	/* ── one row per PLACE: the model's row where the place has one (unfolded per region), else a closed healthy place ── */
 	const places = $derived(placeHolds(name, scenario));
+	/* TIME TO PROD (rail card after the holds): this app's last 7 merged changes, each read exactly as its change page reads it (ttpOfChange:
+	   ready -> healthy in the first prod region); from three that reached prod the MEDIAN change, below three the last one ("last change",
+	   never a median of one, R1-DES-9). Constant size: at most 7 changes however many deploys a day. */
+	const ttpMedian = $derived.by(() => {
+		if (pipeline) return null;
+		const mine = allChangesOf(scenario).items.filter((c) => c.apps.includes(name) && c.mergedAt).sort((a, b) => Date.parse(a.mergedAt) - Date.parse(b.mergedAt)).slice(-7);
+		return appTtp(mine.flatMap((c) => { const vm = ttpOfChange(c, scenario, clockNow.getTime()); return vm ? [vm] : []; }));
+	});
 	/* round 2 B4: the held places' gate objects (the Gates tab's own source, same query key) give the pretty names the fleet list lacks */
 	const heldPlaces = $derived(places.filter((p) => p.holdReason === 'approval' || p.holdReason === 'rule'));
 	const gateQueries = createQueries(() => ({
@@ -543,6 +555,8 @@
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
 					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} approveOf={holdApprove} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
+					<!-- TIME TO PROD in the rail after the live holds (R3-DES-8): a look-back figure never pushes the live state down, the change page's place -->
+					{#if ttpMedian}<TimeToProd vm={ttpMedian.vm} rollupKey={TTP_PHRASE} qualifier={ttpMedian.qualifier} rollupValue={fmtSpan(ttpMedian.vm.toProdMs ?? 0)} trend={ttpMedian.trend} />{/if}
 					{#if film || deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
 					<!-- ?opt=film (Luka 2026-12-04, "improve, don't redesign"): Recent activity is back in film too; its removal (AD r2) was never OK'd -->
 					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} {film} allHref={film ? href(`/activity?app=${encodeURIComponent([...new Set(live.map((r) => r.metadata?.name).filter(Boolean))].join(','))}`) : undefined} />
