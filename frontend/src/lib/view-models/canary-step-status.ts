@@ -73,13 +73,9 @@ export function stepRows(f: StepFacts): { stage: StepRow; test: StepRow | null }
 	return { stage, test };
 }
 
-/** the quiet suffix of a Test step in the list: one test keeps its name; several say how many passed, and any failure wins ("2 failed") */
-export function testsDetail(tests: { status?: { phase?: string } }[], names: string[]): string | undefined {
-	if (names.length <= 1) return names[0];
-	const failed = tests.filter((t) => t.status?.phase === 'Failed').length;
-	if (failed > 0) return `${failed} failed`;
-	const passed = tests.filter((t) => t.status?.phase === 'Succeeded').length;
-	return `${passed} of ${names.length} passed`;
+/** the quiet suffix of a Tests step in the list: how many tests the step runs (Luka 2026-12-16: never a test's name beside "Tests"; the step's mark already says how they went, the pane names them) */
+export function testsDetail(tests: unknown[]): string {
+	return String(tests.length);
 }
 
 const TEST_RANK: Record<string, number> = { Failed: 0, Running: 1 };

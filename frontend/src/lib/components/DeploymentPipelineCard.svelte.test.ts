@@ -90,7 +90,7 @@ describe('DeploymentPipelineCard step list', () => {
 		expect(rows(container)).toEqual([
 			{ label: 'Started', state: 'done', mark: 'done' },
 			{ label: 'Stage 1 · 10%', state: 'done', mark: 'done' },
-			{ label: 'Test · smoke-test', state: 'done', mark: 'done' },
+			{ label: 'Tests · 1', state: 'done', mark: 'done' },
 			{ label: 'Stage 2 · 50%', state: 'running', mark: 'deploying' },
 			{ label: 'Stage 3 · 100%', state: 'pending', mark: 'pending' },
 			{ label: 'Check', state: 'pending', mark: 'pending' }
@@ -243,14 +243,13 @@ describe('DeploymentPipelineCard several tests in one step', () => {
 		} as any });
 	};
 	const label = (c: HTMLElement) => c.querySelector('.dpc-desktop [data-step="test"] [data-step-label]')?.textContent?.replace(/\s+/g, ' ').trim();
-	test('the step label counts what passed, in words', () => {
-		expect(label(go([t('a', 'Succeeded'), t('b', 'Running'), t('c', 'Running')]).container)).toBe('Tests · 1 of 3 passed');
+	/* Luka 2026-12-16: the list says how many tests the step runs, never a test's name; the mark says how they went */
+	test('the step label is the count of its tests, whatever their phases', () => {
+		expect(label(go([t('a', 'Succeeded'), t('b', 'Running'), t('c', 'Running')]).container)).toBe('Tests · 3');
+		expect(label(go([t('a', 'Succeeded'), t('b', 'Failed'), t('c', 'Running')]).container)).toBe('Tests · 3');
 	});
-	test('a failure wins the label', () => {
-		expect(label(go([t('a', 'Succeeded'), t('b', 'Failed'), t('c', 'Running')]).container)).toBe('Tests · 1 failed');
-	});
-	test('one test keeps its name', () => {
-		expect(label(go([t('smoke-test', 'Running')]).container)).toBe('Test · smoke-test');
+	test('one test is counted too, never named', () => {
+		expect(label(go([t('smoke-test', 'Running')]).container)).toBe('Tests · 1');
 	});
 	test('the pane lists failed, then running, then pending, then passed', async () => {
 		const { container } = go([t('s', 'Succeeded'), t('p', 'Pending'), t('r', 'Running'), t('f', 'Failed')]);

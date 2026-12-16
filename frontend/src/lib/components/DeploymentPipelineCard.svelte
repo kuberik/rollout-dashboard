@@ -336,16 +336,15 @@
 							stageAllDone
 						}
 					});
-					/* film pipeline: a stage's tests are their own step right after it ("Test · smoke-test"), never inside the stage row */
+					/* film pipeline: a stage's tests are their own step right after it ("Tests · 1"), never inside the stage row */
 					if (hasTests && !isLastStep) {
 						const ts = rows.test!;
-						const names = stepTests.map((t) => t.metadata?.name ?? '').filter(Boolean);
 						result.push({
 							id: `test-${krIdx}-${stepIdx}`,
 							kind: 'test',
-							shortLabel: names.length > 1 ? 'Tests' : 'Test',
-							longLabel: names.length > 1 ? 'Tests' : 'Test',
-							detail: testsDetail(stepTests, names),
+							shortLabel: 'Tests',
+							longLabel: 'Tests',
+							detail: testsDetail(stepTests),
 							status: ts.status,
 							statusLabel: ts.label,
 							krName,
