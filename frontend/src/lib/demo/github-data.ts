@@ -1554,6 +1554,24 @@ export function prDiffStat(seed: string, files: number | null | undefined): { ad
 	return { additions: f * (4 + (hashStr(seed + 'add') % 28)), deletions: f * (hashStr(seed + 'del') % 11) };
 }
 
+/**
+ * Time to prod's READY instant for a fixture PR, as the backend derives it from GitHub's issue timeline (main_github_pulls_ready.go):
+ * deterministic per PR. Half the PRs went through the merge queue (ready 8-45m before the merge), some enabled auto-merge (10-90m), some
+ * were merged by hand after an approval (30m-6h: the approval waited for its author), one in ten had no approval (ready = the merge).
+ * READY_PINNED fixes the review cases: shipping-api has a merge-queue PR and an approval-only PR on the page.
+ */
+export const READY_PINNED: Record<string, { source: 'merge_queue' | 'auto_merge' | 'approval' | null; lagMin: number }> = {
+	'exampleco/shipping-api#38': { source: 'merge_queue', lagMin: 34 },
+	'exampleco/shipping-api#37': { source: 'approval', lagMin: 205 }
+};
+export function mockReady(owner: string, repo: string, number: number, mergedAtMs: number): { readyAt: string; readySource: 'merge_queue' | 'auto_merge' | 'approval' | null } {
+	const pin = READY_PINNED[`${owner}/${repo}#${number}`];
+	const h = hashStr(`${owner}/${repo}#${number}ready`);
+	const kind = pin ? pin.source : (['merge_queue', 'merge_queue', 'merge_queue', 'merge_queue', 'merge_queue', 'auto_merge', 'auto_merge', 'approval', 'approval', null] as const)[h % 10];
+	const lag = pin ? pin.lagMin : kind === 'merge_queue' ? 8 + (h % 38) : kind === 'auto_merge' ? 10 + (h % 81) : kind === 'approval' ? 30 + (h % 331) : 0;
+	return { readyAt: new Date(mergedAtMs - lag * 60_000).toISOString(), readySource: kind };
+}
+
 function respondPull(owner: string, repo: string, number: number): GithubMockResult {
 	const match = ALL_CHANGES.find(
 		(c) => c.kind === 'pr' && c.owner === owner && c.repo === repo && c.number === number
@@ -1589,6 +1607,7 @@ function respondPull(owner: string, repo: string, number: number): GithubMockRes
 		changedFiles: match.changedFiles,
 		/* seeded by the merge commit, not the PR number: numbers shift when a fixture app joins the feed, a PR's diff does not (change-page-rich truth fix) */
 		...prDiffStat(`${owner}/${repo}@${match.mergeCommitSha}`, match.changedFiles),
+		...mockReady(owner, repo, number, match.mergedAtMs),
 		checks: {
 			state: checksState,
 			total: 1 + (hashStr(`${repo}${number}checks`) % 4),

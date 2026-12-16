@@ -71,7 +71,7 @@
 	import { tierRank } from '$lib/view-models/sites-waves';
 	import { changeCommits, NOW } from '../data';
 	import TimeToProd from '../TimeToProd.svelte';
-	import { ttpInputOf } from './ttp-input';
+	import { ttpInputOf, readyOf } from './ttp-input';
 	import { buildTtp, fmtSpan, TTP_PHRASE } from '$lib/view-models/time-to-prod';
 	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, statOf, type Place, type Ev } from './detail-model';
 
@@ -132,9 +132,9 @@
 	const noReleases = $derived(c.apps.length > 0 && c.apps.every((a) => !!noReleasesApp(a)) ? noReleasesApp(c.apps[0]) : undefined);
 	const nowMs = NOW.getTime();
 	const how = $derived(howFacts(c, places, cl.all, events));
-	/* TIME TO PROD (rail card under Pull request, R1-DES-7): the same instants the Summary read, drawn as stages; see TimeToProd.svelte.
-	   Merge -> prod only, the app card's row set (R2-DES-9): the review time is the Pull request card's "merged 20h later", once on the page. */
-	const ttp = $derived(c.mergedAt ? buildTtp(ttpInputOf({ mergedAt: c.mergedAt, places, all: cl.all, events, prodAt: how.prodAt, now: nowMs })) : null);
+	/* TIME TO PROD (rail card under Pull request, R1-DES-7): ready to merge -> healthy in the first prod region, drawn as stages; see
+	   TimeToProd.svelte. Ready is the PR's own readyAt (merge queue, auto-merge or approval), from the record this page already read. */
+	const ttp = $derived(c.mergedAt ? buildTtp(ttpInputOf({ mergedAt: c.mergedAt, ready: readyOf(c, prInfo), places, events, now: nowMs })) : null);
 	const stg = $derived(stagesOf({ kind: 'change', change: c }, scenario));
 	const reach = $derived(stg.rollup);
 	/* production counts a FINISHED deploy (checking / deploying has not reached it yet) */
@@ -429,7 +429,7 @@
 			<!-- ?side=c (Luka 18:25): the PR's own facts, timing as labelled figures, links; where it runs is the main column's alone -->
 			{#if better ? showHoldB : showHold}<HoldingCard {holds} class="cd-hold" />{/if}
 			<ChangeFacts isPr={c.prNumber != null} author={c.author} {mine} mergedBy={mergedByB} opened={prInfo?.openedAt ? ago(prInfo.openedAt) : null} openFor={prInfo?.openedAt && c.mergedAt ? how.span(prInfo.openedAt, c.mergedAt) : null} sha={(prInfo?.mergeCommitSha ?? cardCommits.find((k) => /^[0-9a-f]{7,40}$/.test(k.sha))?.sha ?? null)?.slice(0, 7) ?? null} base={prInfo?.base ?? null} add={prInfo?.additions ?? whyStat?.add ?? null} del={prInfo?.deletions ?? whyStat?.del ?? null} files={prInfo?.changedFiles ?? whyStat?.files ?? null} commits={Math.max(1, cm.commits.length)} checks={prInfo?.checks ? { total: prInfo.checks.total, failed: prInfo.checks.failed, state: prInfo.checks.state as never, href: prInfo.checks.url ?? null } : null} toFirst={sTiming.toFirst} prod={sProd} builds={carrying} appHref={c.apps.length === 1 ? `/apps/${c.apps[0]}` : null} appName={c.apps.length === 1 ? c.apps[0] : null} />
-			{#if ttp}<TimeToProd vm={ttp} rollupKey={ttp.toProdMs != null ? TTP_PHRASE : 'Since merge'} rollupValue={fmtSpan(ttp.toProdMs ?? ttp.sinceMergeMs)} class="cd-ttp" />{/if}
+			{#if ttp}<TimeToProd vm={ttp} rollupKey={ttp.toProdMs != null ? TTP_PHRASE : 'Since ready'} rollupValue={fmtSpan(ttp.toProdMs ?? ttp.sinceMs)} class="cd-ttp" />{/if}
 			{:else}
 			<!-- changes-r6 (Luka 2026-12-03 "missing stuff"): the Change card is back for a one-commit change too: it is the only place the commit's sha,
 			     its file count and the checks line live (da72c4d5b dropped them with the card) -->

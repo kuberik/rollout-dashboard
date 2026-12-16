@@ -71,9 +71,8 @@
 	import AppPulse from './AppPulse.svelte';
 	import TimeToProd from '../TimeToProd.svelte';
 	import { changes as allChangesOf, NOW as clockNow } from '../data';
-	import { classified as classifiedChange, spineOf as spineOfChange, howFacts as howFactsOf } from '../change/detail-model';
-	import { ttpInputOf } from '../change/ttp-input';
-	import { buildTtp, appTtp, fmtSpan, TTP_PHRASE } from '$lib/view-models/time-to-prod';
+	import { ttpOfChange } from '../change/ttp-input';
+	import { appTtp, fmtSpan, TTP_PHRASE } from '$lib/view-models/time-to-prod';
 	import Shipped from '../Shipped.svelte';
 	import AppActivity from './AppActivity.svelte';
 	import Stages from '../stages/Stages.svelte';
@@ -111,20 +110,13 @@
 
 	/* ── one row per PLACE: the model's row where the place has one (unfolded per region), else a closed healthy place ── */
 	const places = $derived(placeHolds(name, scenario));
-	/* TIME TO PROD (rail card after the holds): this app's last 7 merged changes, each read exactly as its change page reads it; from three that reached
-	   prod the per-stage MEDIAN, below three the last one ("last change", never a median of one, R1-DES-9). Constant size: at most 7 changes
-	   however many deploys a day. The app page holds no PR record, so Review is not part of this card. */
+	/* TIME TO PROD (rail card after the holds): this app's last 7 merged changes, each read exactly as its change page reads it (ttpOfChange:
+	   ready -> healthy in the first prod region); from three that reached prod the MEDIAN change, below three the last one ("last change",
+	   never a median of one, R1-DES-9). Constant size: at most 7 changes however many deploys a day. */
 	const ttpMedian = $derived.by(() => {
 		if (pipeline) return null;
 		const mine = allChangesOf(scenario).items.filter((c) => c.apps.includes(name) && c.mergedAt).sort((a, b) => Date.parse(a.mergedAt) - Date.parse(b.mergedAt)).slice(-7);
-		const vms = mine.flatMap((c) => {
-			const cl = classifiedChange(c, scenario);
-			const ev = spineOfChange(c, scenario, cl.places);
-			const how = howFactsOf(c, cl.places, cl.all, ev);
-			const vm = buildTtp(ttpInputOf({ mergedAt: c.mergedAt, places: cl.places, all: cl.all, events: ev, prodAt: how.prodAt, now: clockNow.getTime() }));
-			return vm ? [vm] : [];
-		});
-		return appTtp(vms);
+		return appTtp(mine.flatMap((c) => { const vm = ttpOfChange(c, scenario, clockNow.getTime()); return vm ? [vm] : []; }));
 	});
 	/* round 2 B4: the held places' gate objects (the Gates tab's own source, same query key) give the pretty names the fleet list lacks */
 	const heldPlaces = $derived(places.filter((p) => p.holdReason === 'approval' || p.holdReason === 'rule'));

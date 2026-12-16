@@ -1854,7 +1854,7 @@ export function changeCommits(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 't
 	return { commits, builds: [...by.values()] };
 }
 /** (ii) Every deploy that carried the change, one row per place and deploy, rollbacks and redeploys included, with the tab's own timestamps, oldest first. */
-type HistoryOfChange = { app: string; place: string; build: string; at: string; /** the entry's position in its rollout's `status.history` (newest first): the identity two entries of one second do not share */ idx: number; /** `status.history[].id`, unique per rollout, when the controller wrote one */ id?: number; kind: 'deploy' | 'rollback' | 'redeploy'; who: string; outcome: string; href: string }[];
+type HistoryOfChange = { app: string; place: string; build: string; at: string; /** the entry's position in its rollout's `status.history` (newest first): the identity two entries of one second do not share */ idx: number; /** `status.history[].id`, unique per rollout, when the controller wrote one */ id?: number; kind: 'deploy' | 'rollback' | 'redeploy'; who: string; outcome: string; href: string; /** the entry's bakeStartTime (every health check healthy) and bakeEndTime (the bake finished), when the controller wrote them: Time to prod's stage ends */ bakeStart?: string | null; bakeEnd?: string | null }[];
 export function historyOfChange(c: Pick<TChange, 'repo' | 'apps' | 'mergedAt' | 'title'>, state: HomeState = 'incident'): HistoryOfChange {
 	return scoped(`hoc|${state}|${c.repo}|${c.mergedAt}|${c.title}|${c.apps.join(',')}`, () => historyOfChangeRaw(c, state));
 }
@@ -1873,7 +1873,7 @@ function historyBases(state: HomeState, app: string) {
 			   CURRENT build can be a Custom build the place still runs (the ledger's word, R8-DES-3). */
 			(raw.status.history ?? []).forEach((h, i) => {
 				const k = acts[i]?.kind;
-				out.push({ rev: shortRevision(h.version.revision ?? h.version.tag ?? ''), ms: instantMs(h.timestamp), onLine: i > 0 || onLine(h.version.version ?? h.version.tag ?? h.version.revision), row: { app, place, build: shortBuild(h.version.version ?? h.version.tag ?? h.version.revision) ?? '', at: h.timestamp, idx: i, ...(h.id != null ? { id: h.id } : {}), kind: k === 'rollback' ? 'rollback' : k === 'redeploy' ? 'redeploy' : 'deploy', who: h.triggeredBy?.kind === 'User' && h.triggeredBy.name ? RD.pretty(h.triggeredBy.name) ?? 'Automatic' : 'Automatic', outcome: h.bakeStatus ?? 'Succeeded', href: e.href } });
+				out.push({ rev: shortRevision(h.version.revision ?? h.version.tag ?? ''), ms: instantMs(h.timestamp), onLine: i > 0 || onLine(h.version.version ?? h.version.tag ?? h.version.revision), row: { app, place, build: shortBuild(h.version.version ?? h.version.tag ?? h.version.revision) ?? '', at: h.timestamp, idx: i, ...(h.id != null ? { id: h.id } : {}), kind: k === 'rollback' ? 'rollback' : k === 'redeploy' ? 'redeploy' : 'deploy', who: h.triggeredBy?.kind === 'User' && h.triggeredBy.name ? RD.pretty(h.triggeredBy.name) ?? 'Automatic' : 'Automatic', outcome: h.bakeStatus ?? 'Succeeded', href: e.href, bakeStart: h.bakeStartTime ?? null, bakeEnd: h.bakeEndTime ?? null } });
 			});
 		}
 		return out;
