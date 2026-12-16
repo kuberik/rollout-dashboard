@@ -21,8 +21,11 @@ describe('buildTtp', () => {
 		expect(vm.rows.map((r) => r.key)).toEqual(['review', 'release', 'env:dev', 'env:staging', 'prod']);
 		expect(vm.toProdMs).toBe(412 * 60_000);
 		const dev = vm.rows.find((r) => r.key === 'env:dev')!;
-		expect(dev.startMs).toBe(20 * 60_000);
-		expect(dev.durMs).toBe(62 * 60_000); // until staging starts
+		expect(dev.startMs).toBe(12 * 60_000); // the hand-off from the release is the first stage's
+		expect(dev.durMs).toBe(70 * 60_000); // until staging starts
+		const sum = vm.rows.filter((r) => r.kind === 'release' || r.kind === 'env').reduce((n, r) => (r.kind === 'release' ? n + r.durMs : n + r.durMs), 0);
+		expect(sum).toBe(vm.toProdMs);
+		expect(vm.rows.find((r) => r.key === 'prod')!.durMs).toBe(0);
 		expect(vm.rows.find((r) => r.key === 'prod')!.regions).toEqual({ done: 3, of: 5 });
 	});
 	it('a waiting approval is the hatched tail of the stage the build sits in, never its own row', () => {
@@ -66,7 +69,7 @@ describe('buildTtp', () => {
 
 describe('medianTtp', () => {
 	const mk = (dev: number, total: number) => buildTtp(base({ tiers: [{ tier: 'dev', at: at(5) }, { tier: 'prod', at: at(5 + dev) }], prodAt: at(total), releasedAt: at(5) }))!;
-	it('takes the median per stage and counts only changes that reached prod', () => {
+	it('draws the median change and counts only changes that reached prod', () => {
 		const m = medianTtp([mk(60, 100), mk(120, 200), mk(90, 150), buildTtp(base({ tiers: [{ tier: 'dev', at: at(5) }] }))!])!;
 		expect(m.n).toBe(3);
 		expect(m.vm.toProdMs).toBe(150 * 60_000);

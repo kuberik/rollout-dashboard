@@ -3,12 +3,14 @@
 <script lang="ts">
 	/**
 	 * TIME TO PROD: one card, one drawing, for "how long from merge to first prod, and where the time went".
-	 * ROLE: a RAIL card on the change page (under Pull request: the grammar's "rail of small complete answers"; a look-back figure never outranks
+	 * ROLE: a RAIL card on both pages, after the live-state cards (R3-DES-8): on the change page under Pull request ( the grammar's "rail of small complete answers"; a look-back figure never outranks
 	 * the live banner and History, R1-DES-7), and the app page's card under Builds (last change, or the median of N from three changes).
 	 * WHY NEW: PipeMark draws order, not duration; the /changes attention bar draws a count; the 47px Card, the dot rows and the chip family
 	 * have no bar-on-a-time-axis. REFERENCES: Card (47px header + rollup), RolloutGrid/PipeMark row height (32px), the film's 8px bar
 	 * (radius 3), the env Chip (colour is the env name's, never the word's), the held hatch (`--k-held-*`, a small mark, never text).
-	 * ONE x for every row: a bar starts where its stage started. Merge -> prod only, the same row set on the change and app pages (R2-DES-9):
+	 * ONE x for every row: a bar starts where the stage before it ended (the hand-off is the next stage's, R3-DES-5), so the bars tile merge ->
+	 * first prod with no gap and the values add up to the rollup. No merge rail: the Release bar starts at x=0 (R3-DES-7). First prod is a tick
+	 * with no track after it on both pages (R3-DES-6). Merge -> prod only, the same row set on the change and app pages (R2-DES-9):
  * review is the Pull request card's "merged 20h later", so the value column adds up to the rollup.
  * ONE label column for the component (R2-DES-8): the widest chip plus 12px (a subgrid), the plot takes the rest; on a card under 400px
  * (phone, change rail) a row is two lines, chip and value over a full-width track (R2-DES-7), so the bars keep their proportions.
@@ -77,9 +79,7 @@
 						{:else}<Chip role="env" theme={envTheme(r.tier ?? 'dev')} label={r.label} />{/if}
 					</span>
 					<span class="wf2-t">
-						<span class="wf2-merge" aria-hidden="true"></span>
 						{#if r.kind === 'prod'}
-							{#if r.durMs > 0}<span class="wf2-bar wf2-tail" style="left:{pct(r.startMs)};width:{wpct(r.durMs)}" aria-hidden="true"></span>{/if}
 							<span class="wf2-tick" style="left:{pct(r.startMs)}" aria-hidden="true"></span>
 							<span class="wf2-pin" style="left:{pct(r.startMs)}" aria-hidden="true"></span>
 						{:else}
@@ -133,12 +133,8 @@
 	.wf2-r { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; height: 32px; }
 	.wf2-l { display: inline-flex; align-items: center; min-width: 0; }
 	.wf2-t { position: relative; height: 32px; }
-	.wf2-merge { position: absolute; left: -6px; top: 0; bottom: 0; width: 1px; background: var(--k-line); }
-	.wf2-r:first-child .wf2-merge { top: 8px; }
-	.wf2-r:last-child .wf2-merge { bottom: 8px; }
 	.wf2-bar { position: absolute; top: 12px; height: 8px; border-radius: 3px; background: var(--k-fg-subtle); min-width: 4px; display: flex; overflow: hidden; }
 	.wf2-bar.split { background: none; gap: 0; }
-	.wf2-tail { background: none; border: 1px dashed var(--k-line-strong); box-sizing: border-box; }
 	/* first prod: a line through the row with a pin on it, the one moment of the card (R1-DES-8: a mark, not a hairline); the pin is the
 	   env strip's round dot, so prod has one mark shape on the page (R2-DES-1) */
 	.wf2-tick { position: absolute; top: 6px; width: 2px; height: 20px; margin-left: -1px; background: var(--k-fg); }
@@ -172,8 +168,7 @@
 		.wf2-r { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'l d' 't t'; height: auto; row-gap: 2px; }
 		.wf2-l { grid-area: l; }
 		.wf2-d { grid-area: d; }
-		.wf2-t { grid-area: t; height: 20px; margin-left: 6px; }
-		.wf2-r .wf2-merge, .wf2-r:first-child .wf2-merge, .wf2-r:last-child .wf2-merge { top: 2px; bottom: 2px; }
+		.wf2-t { grid-area: t; height: 20px; }
 		.wf2-bar { top: 6px; }
 		.wf2-tick { top: 0; }
 		.wf2-pin { top: 6px; }

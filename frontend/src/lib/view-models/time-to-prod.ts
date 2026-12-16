@@ -114,6 +114,9 @@ export function buildTtp(i: TtpInput): TtpVM | null {
 
 	// release: merged -> released (open until the first deploy when the release is not known to exist yet)
 	const released = i.releasedAt ? rel(i.releasedAt) : null;
+	/* the hand-off (release exists -> first deploy picked it up) belongs to the first stage: its bar starts where Release ends, so the rows add
+	   up to the rollup with no unlabelled gap between them (R3-DES-5) */
+	if (released != null && envs.length && envs[0][1] > released) envs[0] = [envs[0][0], released];
 	const firstDeploy = envs.length ? envs[0][1] : prodArr;
 	if (released != null) rows.push({ key: 'release', kind: 'release', label: 'Release', startMs: 0, durMs: Math.max(released, 0), waitMs: 0, waitWhat: null, open: false });
 
@@ -156,10 +159,8 @@ export function buildTtp(i: TtpInput): TtpVM | null {
 		rows.push({ key: `env:${tier}`, kind: 'env', label: tier, tier, startMs: h.at, durMs: Math.max(end - h.at, 0), waitMs: Math.max(end - h.at, 0), waitWhat: h.what, waitKind: h.kind, open: end === nowRel });
 	}
 
-	if (prodArr != null) {
-		const tail = i.prod && i.prod.of > 1 && i.prod.done < i.prod.of ? Math.max(nowRel - prodArr, 0) : 0;
-		rows.push({ key: 'prod', kind: 'prod', label: 'prod', tier: 'prod', startMs: prodArr, durMs: tail, waitMs: 0, waitWhat: null, open: tail > 0, ...(i.prod && i.prod.of > 1 ? { regions: i.prod } : {}) });
-	}
+	/* first prod is a tick and nothing after it, on every page (R3-DES-6): the fan-out to more regions is the strip's, not this card's */
+	if (prodArr != null) rows.push({ key: 'prod', kind: 'prod', label: 'prod', tier: 'prod', startMs: prodArr, durMs: 0, waitMs: 0, waitWhat: null, open: false, ...(i.prod && i.prod.of > 1 ? { regions: i.prod } : {}) });
 
 	const scaled = rows.filter((r) => r.kind !== 'review');
 	if (!scaled.length && !rows.length) return null;
@@ -167,28 +168,16 @@ export function buildTtp(i: TtpInput): TtpVM | null {
 	return { rows, spanMs, toProdMs: prodArr, sinceMergeMs: nowRel };
 }
 
-/** The median of several changes' stages: the card an app shows. Rows are matched by key; a stage keeps the median of the changes that lived it. */
+/** The app card from three changes: the MEDIAN CHANGE (the lower middle by merge -> prod), drawn as it was. Its stages are measured and add up
+ *  to its own total, which is the rollup; per-stage medians would not add up to the median total (R3-DES-5). */
 export function medianTtp(vms: readonly TtpVM[]): { vm: TtpVM; n: number; trend: { values: number[]; latest: number; median: number } | null } | null {
-	if (!vms.length) return null;
-	const keys: string[] = [];
-	for (const v of vms) for (const r of v.rows) if (!keys.includes(r.key)) keys.push(r.key);
-	const ORDER = (k: string) => (k === 'review' ? -1 : k === 'release' ? 0 : k.startsWith('env:') ? 1 + rank(k.slice(4)) : 9);
-	keys.sort((a, b) => ORDER(a) - ORDER(b));
-	const rows: TtpRow[] = [];
-	for (const k of keys) {
-		const rs = vms.flatMap((v) => v.rows.filter((r) => r.key === k));
-		const base = rs[0];
-		const m = (f: (r: TtpRow) => number) => median(rs.map(f)) ?? 0;
-		rows.push({ ...base, startMs: m((r) => r.startMs), durMs: base.kind === 'prod' ? 0 : m((r) => r.durMs), /* a median draws the first-prod tick only: the open fan-out tail is one change's */ waitMs: m((r) => r.waitMs), waitWhat: null, waitKind: rs.find((r) => r.waitKind)?.waitKind, open: false, regions: undefined });
-	}
-	// keep the median bars in the order they start, so a stage never begins before the one it follows
 	const reached = vms.filter((v) => v.toProdMs != null);
+	if (!reached.length) return null;
 	const totals = reached.map((v) => v.toProdMs as number);
-	const med = median(totals);
-	const scaled = rows.filter((r) => r.kind !== 'review');
-	const spanMs = Math.max(1, ...scaled.map((r) => r.startMs + r.durMs));
-	const trend = totals.length >= 3 && med != null ? { values: totals, latest: totals[totals.length - 1], median: med } : null;
-	return { vm: { rows, spanMs, toProdMs: med, sinceMergeMs: 0 }, n: totals.length, trend };
+	const mid = [...reached].sort((a, b) => (a.toProdMs as number) - (b.toProdMs as number))[(reached.length - 1) >> 1];
+	const med = mid.toProdMs as number;
+	const trend = totals.length >= 3 ? { values: totals, latest: totals[totals.length - 1], median: med } : null;
+	return { vm: { ...mid, rows: mid.rows.map((r) => (r.kind === 'prod' ? { ...r, regions: undefined } : r)) }, n: totals.length, trend };
 }
 
 /**

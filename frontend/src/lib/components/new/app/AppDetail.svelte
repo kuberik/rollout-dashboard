@@ -111,7 +111,7 @@
 
 	/* ── one row per PLACE: the model's row where the place has one (unfolded per region), else a closed healthy place ── */
 	const places = $derived(placeHolds(name, scenario));
-	/* TIME TO PROD (card under Builds): this app's last 7 merged changes, each read exactly as its change page reads it; from three that reached
+	/* TIME TO PROD (rail card after the holds): this app's last 7 merged changes, each read exactly as its change page reads it; from three that reached
 	   prod the per-stage MEDIAN, below three the last one ("last change", never a median of one, R1-DES-9). Constant size: at most 7 changes
 	   however many deploys a day. The app page holds no PR record, so Review is not part of this card. */
 	const ttpMedian = $derived.by(() => {
@@ -559,11 +559,12 @@
 			<div class="app-body"><div class="app-split" data-layout="aside-fluid" data-layout-reason="app context: holds, the week, recent events beside the ledger">
 				<div id="regions" class="app-places min-w-0 scroll-mt-16" class:app-owned={!!failRow}>
 					<AppBuilds {film} buildOpen={filmBuildOpen} {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
-					{#if ttpMedian}<TimeToProd class="mt-4" vm={ttpMedian.vm} rollupKey={TTP_PHRASE} qualifier={ttpMedian.qualifier} rollupValue={fmtSpan(ttpMedian.vm.toProdMs ?? 0)} trend={ttpMedian.trend} />{/if}
 				</div>
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->
 					{#if film}{#if filmHolds.length}<AppGates rows={filmHolds} {film} approveOf={holdApprove} />{/if}{:else if gateRows.length > 1 || (gateRows.length === 1 && !(lean && waitBanner))}<AppGates rows={gateRows} {film} />{/if}
+					<!-- TIME TO PROD in the rail after the live holds (R3-DES-8): a look-back figure never pushes the live state down, the change page's place -->
+					{#if ttpMedian}<TimeToProd vm={ttpMedian.vm} rollupKey={TTP_PHRASE} qualifier={ttpMedian.qualifier} rollupValue={fmtSpan(ttpMedian.vm.toProdMs ?? 0)} trend={ttpMedian.trend} />{/if}
 					{#if film || deploys7d > 0}<AppPulse {film} deploys={deploys7d} days={SPARK_DAYS} rollouts={live} recoveredOf={rolloutRecovered} sinceOf={rolloutFailureSince} />{/if}
 					<!-- ?opt=film (Luka 2026-12-04, "improve, don't redesign"): Recent activity is back in film too; its removal (AD r2) was never OK'd -->
 					<AppActivity rollouts={live} {environments} recoveredOf={rolloutRecovered} limit={6} {film} allHref={film ? href(`/activity?app=${encodeURIComponent([...new Set(live.map((r) => r.metadata?.name).filter(Boolean))].join(','))}`) : undefined} />
