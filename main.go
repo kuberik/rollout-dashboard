@@ -100,6 +100,7 @@ func main() {
 		}
 	}
 
+	configureGithubCache()
 	r := setupRouter()
 
 	// Start server. PORT overrides the default so the binary can be run locally
