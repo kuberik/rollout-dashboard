@@ -18,7 +18,7 @@ require (
 	github.com/go-jose/go-jose/v4 v4.1.3
 	github.com/google/go-containerregistry v0.20.6
 	github.com/google/go-github/v88 v88.0.0
-	github.com/kuberik/environment-controller v0.2.0-rc.0.0.20261216154951-a910e58d1049
+	github.com/kuberik/environment-controller v0.2.0-rc.0.0.20261216155253-ead231672efa
 	github.com/kuberik/openkruise-controller v0.3.1-0.20260427061036-696fddeeb5bd
 	github.com/kuberik/rollout-controller v0.11.1-0.20261215104005-0ac53ad802c5
 	github.com/openkruise/kruise-rollout-api v0.6.0
