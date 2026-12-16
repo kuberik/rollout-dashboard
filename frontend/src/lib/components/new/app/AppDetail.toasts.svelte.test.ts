@@ -36,14 +36,11 @@ if (!HTMLDialogElement.prototype.showModal) {
 	HTMLDialogElement.prototype.show = function () { this.open = true; };
 	HTMLDialogElement.prototype.close = function () { this.open = false; };
 }
-const cancel = (_m: ReturnType<typeof mountApp>) => fireEvent.click([...[...document.querySelectorAll('dialog[open]')].pop()!.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Cancel') as HTMLButtonElement);
-const typedRetry = async (m: ReturnType<typeof mountApp>) => {
+/** Retry never asks: one press posts it. */
+const pressRetry = async (m: ReturnType<typeof mountApp>) => {
 	const opener = await m.findByRole('button', { name: /^Retry$/ });
 	opener.focus();
 	await fireEvent.click(opener);
-	const input = (await m.findByLabelText(/to confirm/)) as HTMLInputElement;
-	await fireEvent.input(input, { target: { value: input.labels?.[0]?.querySelector('span')?.textContent ?? '' } });
-	await fireEvent.click([...m.getByRole('dialog').querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Retry') as HTMLButtonElement);
 };
 
 describe('AppDetail toasts', { timeout: 20_000 }, () => {
@@ -77,24 +74,15 @@ describe('AppDetail toasts', { timeout: 20_000 }, () => {
 	it('an error toast waits to be dismissed', async () => {
 		retryStatus = 500;
 		const m = mountApp('search-indexer');
-		await typedRetry(m);
-		await cancel(m);
-		// closing a confirm in flight hands focus back to its opener at once, not when the late answer arrives
-		await new Promise((r) => setTimeout(r, 60));
-		expect(retryStatus).toBe(500);
-		expect((document.activeElement as HTMLElement | null)?.getAttribute('data-action'), 'focus is on Retry while the request still runs').toBe('retry');
+		await pressRetry(m);
 		await waitFor(() => expect(failureToasts.items.length).toBe(1), { timeout: 4000 });
 		await new Promise((r) => setTimeout(r, 3600));
 		expect(failureToasts.items.length, 'still open past the success lifetime').toBe(1);
 	});
 
-	it('closing the confirm in flight with nothing focused, then a success: focus ends on Retry, not <body>', async () => {
+	it('a press with focus lost while in flight, then a success: focus ends on Retry, not <body>', async () => {
 		const m = mountApp('search-indexer');
-		await fireEvent.click(await m.findByRole('button', { name: /^Retry$/ }));
-		const input = (await m.findByLabelText(/to confirm/)) as HTMLInputElement;
-		await fireEvent.input(input, { target: { value: input.labels?.[0]?.querySelector('span')?.textContent ?? '' } });
-		await fireEvent.click([...m.getByRole('dialog').querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Retry') as HTMLButtonElement);
-		await cancel(m);
+		await pressRetry(m);
 		(document.activeElement as HTMLElement | null)?.blur();
 		await waitFor(() => expect(toastVisibility.count).toBe(1), { timeout: 4000 });
 		await waitFor(() => expect((document.activeElement as HTMLElement | null)?.getAttribute('data-action')).toBe('retry'), { timeout: 2000 });
@@ -102,7 +90,7 @@ describe('AppDetail toasts', { timeout: 20_000 }, () => {
 
 	it('a success toast does not follow the reader to another app', async () => {
 		const m = mountApp('search-indexer');
-		await typedRetry(m);
+		await pressRetry(m);
 		await waitFor(() => expect(toastVisibility.count).toBe(1), { timeout: 4000 });
 		await m.rerender({ name: 'orders-hub' } as never);
 		await waitFor(() => expect(toastVisibility.count, 'the success toast is gone').toBe(0), { timeout: 2000 });
@@ -110,7 +98,7 @@ describe('AppDetail toasts', { timeout: 20_000 }, () => {
 
 	it('a success toast hides by itself', async () => {
 		const m = mountApp('search-indexer');
-		await typedRetry(m);
+		await pressRetry(m);
 		await waitFor(() => expect(toastVisibility.count).toBe(1), { timeout: 4000 });
 		await waitFor(() => expect(toastVisibility.count, 'closed itself').toBe(0), { timeout: 5000 });
 	});

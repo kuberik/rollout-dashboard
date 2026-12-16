@@ -1792,18 +1792,12 @@ describe('deploy-risk: the confirmation table, every row', () => {
 		);
 		expect(confirmLevel(base({ direction: 'rollback', production: true }))).toBe('typed');
 		expect(confirmLevel(base({ direction: 'rollback', production: false }))).toBe('notice');
-		expect(confirmLevel(base({ direction: 'retry', production: true, vouched: false }))).toBe(
-			'typed'
-		);
-		expect(confirmLevel(base({ direction: 'retry', production: true, vouched: true }))).toBe(
-			'typed'
-		);
-		expect(confirmLevel(base({ direction: 'retry', production: false, vouched: false }))).toBe(
-			'notice'
-		);
-		expect(confirmLevel(base({ direction: 'retry', production: false, vouched: true }))).toBe(
-			'none'
-		);
+		// a retry never asks (2026-12-16): it re-runs the checks of the build already here
+		for (const production of [true, false]) {
+			for (const vouched of [true, false]) {
+				expect(confirmLevel(base({ direction: 'retry', production, vouched }))).toBe('none');
+			}
+		}
 		expect(confirmLevel(base({ custom: true }))).toBe('typed');
 		expect(confirmLevel(base({ direction: 'same' }))).toBe('none');
 	});
@@ -1863,12 +1857,6 @@ describe('deploy-risk: every notice, in the state that produces it', () => {
 
 	test('none -- no sentence at all, so a dialog is never taught to be ignored', () => {
 		expect(confirmNotice(intent())).toBeNull();
-		expect(
-			retryConsequences(intent({ direction: 'retry' }), {
-				failingChecks: [],
-				clearsFailureDetail: true
-			})
-		).toEqual([]);
 	});
 
 	test('a custom tag -- says no rule vouched and the commit list may be incomplete', () => {
@@ -1993,10 +1981,6 @@ describe('deploy-risk: every notice, in the state that produces it', () => {
 		says(deployActionLabel(intent({ direction: 'retry', environment: '' })), 'Retry');
 		says(retryTitle(intent({ direction: 'retry', production: true, environment: 'prod' }), '1.4.0'), 'Retry 1.4.0 in prod');
 		says(retryTitle(intent({ direction: 'retry', environment: 'staging' })), 'Retry in staging');
-		says(
-			typedPrompt(intent({ direction: 'retry', production: true, environment: 'prod' })),
-			'This deploys to prod again, so it asks you to confirm. Type'
-		);
 		says(deployActionLabel(intent({ environment: 'staging' })), 'Deploy to staging');
 		says(deployActionLabel(intent({ environment: '' })), 'Deploy Now');
 	});

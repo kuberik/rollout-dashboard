@@ -4,12 +4,10 @@
 	import { reportFailure } from '$lib/stores/failure-toasts.svelte';
 	import { rolloutFailureTarget } from '$lib/view-models/failure-target';
 	import { siteOf } from '$lib/view-models/sites-waves';
-	import RetryConfirmModal from '$lib/components/RetryConfirmModal.svelte';
 	import Toast from '$lib/components/Toast.svelte';
-	import { failureText, retryOutcome, RETRY_FAILED } from '$lib/view-models/failure-text';
+	import { failureText, retryFailureText, RETRY_FAILED } from '$lib/view-models/failure-text';
 	import { toastHideTimer } from '$lib/view-models/toast-timer';
 	import RolloutHeaderFlows from '$lib/components/RolloutHeaderFlows.svelte';
-	import { retryConfirm } from '$lib/view-models/retry-confirm';
 	import { rolloutMatchesEnvironment } from '$lib/source-dashboard';
 	import { newestFirst } from '$lib/instant';
 	import ReleaseSourceNotice from '$lib/components/ReleaseSourceNotice.svelte';
@@ -76,12 +74,12 @@
 	import Stages from '../stages/Stages.svelte';
 	import { stagesOf, releaseLine, releasesInFlight } from '../stages/stages-model';
 	import { laneOf, approvalOf } from '../Footprint.svelte';
-	import { rollbackOwnedReason, liveHealthChecks, failureRecovered, failureSinceAt, apps, heldHere, ago, approvalTarget, appHolds, heldBanner, avatarSrc, deployedBuild, tabPill, heldCauses, waitClock, shortBuild, urgencyClass, checkClock, placeHolds, pinSinceOfHref, legacyPolicyAt, gatesOf, rowsOf, stepsOf, type HomeState, type TRow, type PlaceHold } from '../data';
+	import { rollbackOwnedReason, failureRecovered, failureSinceAt, apps, heldHere, ago, approvalTarget, appHolds, heldBanner, avatarSrc, deployedBuild, tabPill, heldCauses, waitClock, shortBuild, urgencyClass, checkClock, placeHolds, pinSinceOfHref, legacyPolicyAt, gatesOf, rowsOf, stepsOf, type HomeState, type TRow, type PlaceHold } from '../data';
 	import { rowAction, plural, actionHref, VIEWER, tabEnv, envTheme, byFailRank } from '../rollout-view';
 	import FailureDetails from '$lib/components/FailureDetails.svelte';
 	import { bannerEvidence, measuredOf } from '$lib/view-models/health-failures';
 	import { failingNowAt } from '$lib/components/new/data';
-	import { formatTimeAgoCompact } from '$lib/utils';
+	import { formatTimeAgoCompact, getDisplayVersion } from '$lib/utils';
 	import { approvalIn, failedWord, rowPlaceName } from '../state-words';
 	import { bannerAnatomy } from '$lib/view-models/banner-anatomy';
 	import { heldAnatomy, holdOfCause, holdOfPin, openGatesAct, whereOfRows } from './banner-kind';
@@ -395,25 +393,20 @@
 	async function restoreRetryFocus() {
 		await tick();
 		const a = document.activeElement;
-		if (!a || a === document.body || (!showRetryConfirm && a.closest('dialog'))) document.querySelector<HTMLElement>('[data-action="retry"]')?.focus();
+		if (!a || a === document.body || a.closest('dialog')) document.querySelector<HTMLElement>('[data-action="retry"]')?.focus();
 	}
-	/** Posts the retry. Rejects with the reason (the typed confirm prints it inside itself); the toast follows either way once the dialog is gone. */
-	async function postRetry(r: TRow, rethrow = false) {
+	/** Posts the retry and reports the result in a toast (Retry never asks first). */
+	async function postRetry(r: TRow) {
 		const p = r.href.split('/').filter(Boolean);
 		retry = 'busy';
 		try {
 			const res = await fetch(apiPath(p[1], `/rollouts/${p[2]}/${p[3]}/retry`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kruiseRolloutName: '', testAction: '' }) });
 			if (!res.ok) throw new Error(await failureText(RETRY_FAILED, res));
 			retry = 'done';
-			announceRetry({ tone: 'success', message: 'Retry started', description: `${retryDecision.displayTag ?? r.app} · Check restarted`, logsHref: `${r.href.replace(/\/$/, '')}/logs` });
+			announceRetry({ tone: 'success', message: 'Retry started', description: `${retriedVersion ?? r.app} · Check restarted`, logsHref: `${r.href.replace(/\/$/, '')}/logs` });
 		} catch (e) {
 			retry = 'error';
-			const { message: failure, toast } = retryOutcome(e, rethrow);
-			if (!toast) {
-				setTimeout(() => (retry = 'idle'), 3000);
-				throw new Error(failure);
-			}
-			announceRetry({ tone: 'danger', message: failure, description: '', logsHref: '' });
+			announceRetry({ tone: 'danger', message: retryFailureText(e), description: '', logsHref: '' });
 		}
 		await restoreRetryFocus();
 		setTimeout(() => (retry = 'idle'), 3000);
@@ -428,20 +421,20 @@
 		rolloutsAtPaths(query.data?.rollouts?.items ?? [], (item?.placeList ?? []).map((p) => p.href))
 	);
 	const environments = $derived(query.data?.environments?.items ?? []);
-	/* Retry asks exactly as the rollout Overview's failure panel does: the one shared rule (view-models/retry-confirm.ts), `none` fires on click, otherwise RetryConfirmModal */
-	let confirmRetryFor = $state<TRow | null>(null);
-	let showRetryConfirm = $state(false);
+	/* Retry never asks, as on the rollout Overview: it re-runs the checks of the build already here, so a press posts at once */
+	let retryFor = $state<TRow | null>(null);
 	const retryRollout = $derived.by(() => {
-		const r = confirmRetryFor;
+		const r = retryFor;
 		if (!r) return null;
 		return findRolloutByPath(live, r.href);
 	});
-	const retryCluster = $derived(retryRollout ? environments.find((e) => rolloutMatchesEnvironment(retryRollout, e)) : undefined);
-	const retryDecision = $derived(retryConfirm(retryRollout, retryCluster?.spec?.environment ?? null, confirmRetryFor ? liveHealthChecks(confirmRetryFor.href) : [], (retryRollout?.status?.history?.[0]?.failedHealthChecks ?? []) as { name: string; namespace?: string }[], retryCluster ? siteOf(retryCluster) : null));
+	const retriedVersion = $derived.by(() => {
+		const v = retryRollout?.status?.history?.[0]?.version;
+		return v ? getDisplayVersion(v) : null;
+	});
 	function retryDeploy(r: TRow) {
-		confirmRetryFor = r;
-		if (retryDecision.level === 'none') { void postRetry(r); return; }
-		showRetryConfirm = true;
+		retryFor = r;
+		void postRetry(r);
 	}
 
 	/* ── Deploy (ChangeVersionModal, as the product offers it) ── */
@@ -559,7 +552,6 @@
 		</div>
 	</div>
 
-	<RetryConfirmModal bind:open={showRetryConfirm} intent={retryDecision.intent} consequences={retryDecision.consequences} tag={retryDecision.displayTag} onConfirm={async () => { if (confirmRetryFor) await postRetry(confirmRetryFor, true); }} onClosedFailure={(m) => { announceRetry({ tone: 'danger', message: m, description: '', logsHref: '' }); void restoreRetryFocus(); }} />
 	{#snippet retryLogs()}<a href={retryToast?.logsHref} class="nav-link shrink-0">View logs</a>{/snippet}
 	<Toast bind:open={retryToastOpen} tone={retryToast?.tone ?? 'info'} message={retryToast?.message ?? ''} description={retryToast?.description ?? ''} action={retryToast?.tone === 'success' ? retryLogs : undefined} />
 	{#if rollbackRequest > 0}

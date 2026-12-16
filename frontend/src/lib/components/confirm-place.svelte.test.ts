@@ -26,13 +26,13 @@ const regional = (envLabel: string) => ({
 		]
 	}
 });
-const panel = (envLabel: string, site: string | null = null) =>
+const panel = (envLabel: string, site: string | null = null, extra: Record<string, unknown> = {}) =>
 	render(WithQueryClient, {
 		props: {
 			component: FailurePanel as never,
 			props: {
 				rollout: regional(envLabel), healthChecks: [], failedHCList: [], failedStepTests: [], stalledKruiseRollout: null,
-				canUpdate: true, canModify: true, isDashboardManagingWantedVersion: true, onRetry: () => {}, cluster: 'prod', environmentName: 'prod', site
+				canUpdate: true, canModify: true, isDashboardManagingWantedVersion: true, onRetry: () => {}, cluster: 'prod', environmentName: 'prod', site, ...extra
 			} as never
 		}
 	});
@@ -44,15 +44,14 @@ describe('confirm titles name the place of a regional rollout', () => {
 		await waitFor(() => expect(screen.getByText(/a11c101 to prod · eu-west|Roll back prod · eu-west to a11c101/)).toBeInTheDocument());
 		expect(screen.queryByText(/prod-eu-west/)).toBeNull();
 	});
-	test('Retry: "Retry a11c202 in prod · eu-west?"', async () => {
-		const { container } = panel('prod-eu-west');
-		await fireEvent.click(container.querySelector('#failure-retry-btn, [data-action="retry"], #failure-retry') as HTMLElement);
+	/* a pressed Retry never asks; only a Retry link opened cold (`requestRetry`, not pressed) shows the plain confirm */
+	test('Retry (link opened cold): "Retry a11c202 in prod · eu-west?"', async () => {
+		panel('prod-eu-west', null, { requestRetry: true });
 		await waitFor(() => expect(document.querySelector('#rcm-title')).not.toBeNull());
 		expect(document.querySelector('#rcm-title')!.textContent).toBe('Retry a11c202 in prod · eu-west?');
 	});
 	test('the Environment\'s site names the place even when the rollout is labelled plain prod', async () => {
-		const { container } = panel('prod', 'eu-west');
-		await fireEvent.click(container.querySelector('#failure-retry-btn') as HTMLElement);
+		panel('prod', 'eu-west', { requestRetry: true });
 		await waitFor(() => expect(document.querySelector('#rcm-title')).not.toBeNull());
 		expect(document.querySelector('#rcm-title')!.textContent).toBe('Retry a11c202 in prod · eu-west?');
 	});

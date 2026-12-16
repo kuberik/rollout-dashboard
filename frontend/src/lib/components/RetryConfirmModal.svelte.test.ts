@@ -69,7 +69,7 @@ describe('the dialog has role="dialog" and aria-modal', () => {
 	});
 });
 
-/** One verb, neutral ink: `Retry <build> in <env>?` over a `Retry` button, no danger disc, no danger-tinted confirm, plain copy for the typed version. */
+/** One verb, neutral ink: `Retry <build> in <env>?` over a `Retry` button, no danger disc, no danger-tinted confirm, no typed version. */
 describe('the Retry dialog says one verb in neutral ink', () => {
 	const open = () => {
 		render(RetryConfirmModal, { open: true, intent: intent({ direction: 'retry' }), consequences: ['Redeploys 1.4.0 to prod.'], tag: '1.4.0', onConfirm: () => {} });
@@ -88,11 +88,11 @@ describe('the Retry dialog says one verb in neutral ink', () => {
 		expect(d.querySelector('.btn-danger')).toBeNull();
 		expect(d.innerHTML).not.toContain('bg-danger-tint');
 	});
-	test('the typed prompt says plainly why, without the vouching claim', () => {
+	test('never asks to type the version, even in production: Retry is enabled at once', () => {
 		const d = open();
-		const label = d.querySelector('label[for="rcm-confirm"]')!.textContent!.replace(/\s+/g, ' ');
-		expect(label).toContain('This deploys to prod again, so it asks you to confirm. Type 1.4.0 to confirm');
-		expect(d.textContent).not.toMatch(/vouched/);
+		expect(d.querySelector('input')).toBeNull();
+		const confirm = [...d.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Retry') as HTMLButtonElement;
+		expect(confirm.disabled).toBe(false);
 	});
 });
 

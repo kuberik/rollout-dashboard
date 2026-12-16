@@ -122,4 +122,18 @@ describe('?action=retry arriving by client-side navigation on a page that stays 
 		expect(document.querySelector('#rcm-title')!.textContent).toMatch(/^Retry .* in /);
 		await waitFor(() => expect(state.page.url.searchParams.get('action')).toBeNull());
 	});
+	test('a Retry link pressed in the app retries on arrival, with no confirm', async () => {
+		state.page.params = { cluster: 'rollout-a', namespace: 'alpha-dev', name: 'alpha-app' };
+		state.page.url = new URL('http://localhost/rollouts/rollout-a/alpha-dev/alpha-app');
+		const f = vi.fn(detailFetch());
+		vi.stubGlobal('fetch', f);
+		render(WithQueryClient, { props: { component: RolloutDetail as any } });
+		await waitFor(() => expect(document.querySelector('#failure-retry-btn')).not.toBeNull(), { timeout: 5000 });
+
+		state.page.url = new URL('http://localhost/rollouts/rollout-a/alpha-dev/alpha-app?action=retry');
+		(nav.afterNavigateCb as ((n: unknown) => void) | null)?.({ type: 'link' });
+		await waitFor(() => expect(f.mock.calls.some(([u, init]: any[]) => init?.method === 'POST' && /\/retry$/.test(String(u)))).toBe(true), { timeout: 5000 });
+		expect(document.querySelector('#rcm-title')).toBeNull();
+		await waitFor(() => expect(state.page.url.searchParams.get('action')).toBeNull());
+	});
 });

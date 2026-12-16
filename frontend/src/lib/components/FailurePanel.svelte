@@ -55,8 +55,10 @@
 		onRetry: (kruiseRolloutName?: string, testAction?: string, rethrow?: boolean) => Promise<void>;
 		onSuccess?: (message: string) => void;
 		onError?: (message: string) => void;
-		/** arrived by a Retry link (`?action=retry`, the way `?action=rollback` opens Roll back): open the typed confirm once permissions are known; `onRequestHandled` clears the request */
+		/** arrived by a Retry link (`?action=retry`, the way `?action=rollback` opens Roll back): retry (or ask, when not pressed in the app) once permissions are known; `onRequestHandled` clears the request */
 		requestRetry?: boolean;
+		/** the Retry link was pressed inside the app (not a cold load or Back), so the request is a press: retry without asking */
+		requestRetryPressed?: boolean;
 		onRequestHandled?: () => void;
 	}
 
@@ -80,6 +82,7 @@
 		/** See `AlertPanel`'s `open`: the panel collapses out instead of vanishing. */
 		open = true,
 		requestRetry = false,
+		requestRetryPressed = false,
 		onRequestHandled = () => {}
 	}: Props = $props();
 
@@ -129,15 +132,9 @@
 	}
 
 	/**
-	 * ⭐ THE RETRY RISK, DECIDED BY THE SAME RULE AS A MANUAL DEPLOY.
-	 *
-	 * `Retry` used to fire on the first click into ANY environment — while
-	 * `Change Version` demanded a typed sha to send that identical build. This
-	 * is the one line that closes that gap, and it deliberately delegates:
-	 * `deploy-risk` weighs direction, whether the target is production, and
-	 * whether the gates allow this build right now, and it returns `none` for a
-	 * retry in a non-production environment whose rules already allow the build.
-	 * That case still fires on one click, which is the point.
+	 * Retry never asks for a version: it re-runs the checks of the build already
+	 * here, so `retryConfirm` returns `none` in every environment and a press
+	 * fires on one click. Only a Retry link opened cold (no press) asks first.
 	 */
 	/** "still failing" is read off the check's status now, not the history record */
 	const failingNow = $derived(healthChecks.filter((h) => h?.status?.status === 'Unhealthy'));
@@ -151,7 +148,7 @@
 
 	let showRetryConfirm = $state(false);
 
-	/** `arrived`: opened by a Retry link (`?action=retry`), not a press here, so it always asks first (a URL never fires a deploy) */
+	/** `arrived`: opened by a Retry link (`?action=retry`) on a cold load or Back, not a press, so it asks first (a URL alone never fires a retry) */
 	function handleRetry(arrived = false) {
 		if (failedStepTests.length > 0) {
 			// The failed-tests path already asks, and asks a BETTER question —
@@ -170,7 +167,7 @@
 
 	$effect(() => {
 		if (!requestRetry || actionsPending) return;
-		if (open && canUpdate) handleRetry(true);
+		if (open && canUpdate) handleRetry(!requestRetryPressed);
 		onRequestHandled();
 	});
 
