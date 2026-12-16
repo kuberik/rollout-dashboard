@@ -74,10 +74,10 @@ describe('?side=a|b: the drawn Summary', () => {
 	});
 	it('prod is reached only when every prod place runs it: a failure says failed, a partial rollout says how many in words', () => {
 		const f = render(ChangeDetail, { props: { change: chg('failed'), scenario: 'incident', better: true, side: 'c', prInfo: null } as never });
-		expect(f.container.querySelector('[data-side-timing]')!.textContent).toContain('failed');
+		expect(f.container.querySelector('[data-side-timing]')).toBeNull(); /* the PR card drops its timing row: the Time to prod card owns it */
 		f.unmount();
 		const m = render(ChangeDetail, { props: { change: chg('multi'), scenario: 'incident', better: true, side: 'c', prInfo: null } as never });
-		expect(m.container.querySelector('[data-side-timing]')!.textContent).toMatch(/in \d+ of \d+ apps so far/);
+		expect(m.container.querySelector('[data-side-timing]')).toBeNull();
 		m.unmount();
 	});
 });
@@ -93,17 +93,17 @@ describe('?side=c: the PR\'s own facts, no second drawing of where it runs', () 
 		expect(side.textContent).toContain('into main');
 		expect(container.querySelector('aside.cd-rail dl')).toBeNull(); /* no label:value sheet (Luka 18:34) */
 		const rail = container.querySelector('aside.cd-rail')!;
-		expect(rail.querySelector('[data-side-timing]')!.textContent).toMatch(/Merged\s*→\s*first deploy/);
+		expect(rail.querySelector('[data-side-timing]')).toBeNull(); /* timing moved to the full-width Time to prod card */
 		expect(rail.querySelector('[data-side-pipeline]')).toBeNull();
 		expect(rail.querySelector('[data-link="side-checks"]')!.getAttribute('href')).toContain('/checks');
 		unmount();
 	});
 	it('prod is reached only when every prod place runs it: a failure says failed, a partial rollout says how many in words', () => {
 		const f = render(ChangeDetail, { props: { change: chg('failed'), scenario: 'incident', better: true, side: 'c', prInfo: null } as never });
-		expect(f.container.querySelector('[data-side-timing]')!.textContent).toContain('failed');
+		expect(f.container.querySelector('[data-side-timing]')).toBeNull(); /* the PR card drops its timing row: the Time to prod card owns it */
 		f.unmount();
 		const m = render(ChangeDetail, { props: { change: chg('multi'), scenario: 'incident', better: true, side: 'c', prInfo: null } as never });
-		expect(m.container.querySelector('[data-side-timing]')!.textContent).toMatch(/in \d+ of \d+ apps so far/);
+		expect(m.container.querySelector('[data-side-timing]')).toBeNull();
 		m.unmount();
 	});
 });

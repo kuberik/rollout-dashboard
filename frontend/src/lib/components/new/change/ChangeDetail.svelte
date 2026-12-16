@@ -69,7 +69,10 @@
 	import { heldAnatomy, holdOfCause, openGatesAct, whereOfRows, withApps } from '../app/banner-kind';
 	import { whereWords } from './where-words';
 	import { tierRank } from '$lib/view-models/sites-waves';
-	import { changeCommits } from '../data';
+	import { changeCommits, NOW } from '../data';
+	import TimeToProd from '../TimeToProd.svelte';
+	import { ttpInputOf } from './ttp-input';
+	import { buildTtp, fmtSpan } from '$lib/view-models/time-to-prod';
 	import { classified, statementOf, holdsOf, failureBannerOf, rollbackTo, commitsOf, spineOf, headFacts, howFacts, summaryInk, statOf, type Place, type Ev } from './detail-model';
 
 	let { change: c, scenario = 'incident', checks = null, lean: leanOpt = false, why = false, better = false, side: sideOpt = null, prInfo = null }: { change: TChange; /** ?side=c: GitHub's pulls/{n} for this PR (opened, base, size, checks), null for a direct commit or until it answers */ prInfo?: import('$lib/api/pulls').PullRequestInfo | null; /** ?side=a|b (Luka 2026-12-04 "the sidebar just looks too plain", needs his pick): the Summary drawn (ChangeSide), the Change card on the identity line; ?opt=better only */ side?: 'a' | 'b' | 'c' | null; scenario?: HomeState; checks?: { text: string; href: string | null } | null; /** r5 `?opt=lean` (AD r5 trim, needs Luka's OK): the Summary drops the two counts the strip already draws */ lean?: boolean; /** change-page-why `?opt=why` (needs Luka's OK): the page rebuilt from CHANGE-PAGE-WHY.md: "Where it runs" is the focal card, Journey / Change / Holding beside it; the strip, History and Summary are not drawn (REMOVALS, shown before/after) */ why?: boolean; /** change-page-rich `?opt=better` (needs Luka's OK): the DEFAULT page, improved: the strip is ChangeWhere's grammar unboxed, one-line History capped at 6, the Change card carries the PR's own diffstat and checks, the Summary counts read the strip's model */ better?: boolean } = $props();
@@ -127,7 +130,10 @@
 	const checkText = $derived(checks && !checks.href && !failed.length ? checks.text : null);
 	/* r5 sidebars (Luka 2026-11-30: "change page the same" - the side cards were good): the Summary card's facts, restored from before da72c4d5b */
 	const noReleases = $derived(c.apps.length > 0 && c.apps.every((a) => !!noReleasesApp(a)) ? noReleasesApp(c.apps[0]) : undefined);
+	const nowMs = NOW.getTime();
 	const how = $derived(howFacts(c, places, cl.all, events));
+	/* TIME TO PROD (full-width card under the banner): the same instants the Summary read, drawn as stages; see TimeToProd.svelte */
+	const ttp = $derived(c.mergedAt ? buildTtp(ttpInputOf({ mergedAt: c.mergedAt, openedAt: prInfo?.openedAt ?? null, places, all: cl.all, events, prodAt: how.prodAt, now: nowMs })) : null);
 	const stg = $derived(stagesOf({ kind: 'change', change: c }, scenario));
 	const reach = $derived(stg.rollup);
 	/* production counts a FINISHED deploy (checking / deploying has not reached it yet) */
@@ -402,6 +408,10 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if ttp}
+	<TimeToProd vm={ttp} rollupKey={ttp.toProdMs != null ? 'merge → first prod' : 'since merge'} rollupValue={fmtSpan(ttp.toProdMs ?? ttp.sinceMergeMs)} class="mt-4" />
+	{/if}
 
 	<!-- r5 sidebars (Luka 2026-11-30): History is the page's object; beside it a FLUID side column (3fr / 2fr, grows with the screen) holds what
 	     is different: the change's commits (only when more than one), what holds it (only when not the banner's own subject) and the Summary timings. Below a

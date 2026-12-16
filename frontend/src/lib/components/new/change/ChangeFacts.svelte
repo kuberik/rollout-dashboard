@@ -70,6 +70,8 @@
 		appName: string | null;
 	} = $props();
 
+	/* the timing row moved to the Time to prod card: a card with no row left (a bare commit, no checks, no builds) is not drawn */
+	const hasRows = $derived((isPr && !!opened) || add != null || !!checks || builds > 0);
 	const total = $derived((add ?? 0) + (del ?? 0));
 	const addPct = $derived(total ? Math.max(add ? 4 : 0, Math.min(add && del ? 96 : 100, Math.round(((add ?? 0) / total) * 100))) : 0);
 	const MAX_CHECK_DOTS = 12;
@@ -87,13 +89,14 @@
 	const buildWords = $derived(builds === 1 ? '1 build carries it' : `${builds} builds carry it`);
 </script>
 
+{#if hasRows}
 <Card icon={isPr ? CodePullRequestOutline : CodeBranchOutline} title={isPr ? 'Pull request' : 'Commit'} padded={false} class="cf-card" verdict={[plural(commits, 'commit'), files != null ? plural(files, 'file') : ''].filter(Boolean).join(' · ')}>
 	<ul class="cf" data-side="c" data-change-list>
 		<!-- who and how long it was open: a sentence beside a face -->
 		{#if isPr && opened}
 		<li class="cf-r" data-side-who>
 			<span class="cf-m">{#if author}<Avatar name={personName(author) ?? author} src={avatarSrc(author)} size={16} />{/if}</span>
-			<span class="cf-t"><span class="cf-s">{who}</span>{' '}<span class="cf-meta">opened it {opened} ago{#if openFor}, merged {openFor} later{/if}{#if merger} by {merger}{/if}</span></span>
+			<span class="cf-t"><span class="cf-s">{who}</span>{' '}<span class="cf-meta">opened it {opened} ago{#if merger}, merged by {merger}{/if}</span></span>
 		</li>
 		{/if}
 		<!-- size: the figure beside its bar, the files and the commit into its base as meta -->
@@ -113,13 +116,6 @@
 			{#if checks.href}<span class="cf-go" aria-hidden="true">↗</span>{/if}
 		</li>
 		{/if}
-		<!-- delivery: an inline flow of figures -->
-		<li class="cf-r" data-side-timing>
-			<span class="cf-m"><ClockOutline class="h-4 w-4 text-fg-subtle" aria-hidden="true" /></span>
-			<span class="cf-t cf-flow">
-				<span class="cf-meta">Merged</span><span class="cf-ar" aria-hidden="true">→</span><span class="cf-meta">first deploy&nbsp;</span>{#if toFirst}<span class="cf-s cf-num" data-summary-first>{toFirst}</span>{:else}<span class="cf-pend" data-pending>not yet</span>{/if}<span class="cf-ar" aria-hidden="true">→</span><span class="cf-meta">prod&nbsp;</span>{#if prod.kind === 'done'}{#if prod.lead}<span class="cf-s cf-num" data-summary-lead>{prod.lead}</span>{:else}<span class="cf-s">reached</span>{/if}{:else if prod.kind === 'failed'}<span class="cf-fail"><WaveMark mark={dot('failed', 'Prod failed')} /><span class="cf-s">failed</span></span>{:else if prod.kind === 'partial'}<span class="cf-s" data-side-prod>{prod.text}</span>{:else}<span class="cf-pend" data-pending>{prod.text}</span>{/if}
-			</span>
-		</li>
 		<!-- builds: the way to the app's builds -->
 		{#if builds && appHref && appName}
 		<li class="cf-r tap-zone" data-summary-builds>
@@ -132,6 +128,7 @@
 		{/if}
 	</ul>
 </Card>
+{/if}
 
 <style>
 	.cf { margin: 0; padding: 0; list-style: none; }
