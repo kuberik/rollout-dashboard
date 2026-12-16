@@ -78,6 +78,7 @@ import (
 	"time"
 
 	"github.com/cjwagner/httpcache"
+	ghstore "github.com/kuberik/environment-controller/pkg/githubcache"
 )
 
 // Options tunes the shared transport. The zero value is filled in by New.
@@ -90,6 +91,10 @@ type Options struct {
 	// Freshness window granted to an immutable sha-to-sha compare. Zero means
 	// "no window" — revalidate everything, always.
 	ImmutableTTL time.Duration
+	// Store, when set, holds the partitions instead of a private in-memory LRU
+	// each: the shared environment-controller store, memory or Valkey (so the
+	// cache survives restarts). See SetStore.
+	Store *ghstore.Store
 }
 
 const (
@@ -120,13 +125,21 @@ func New(base http.RoundTripper, opts Options) http.RoundTripper {
 		base = http.DefaultTransport
 	}
 	opts = opts.withDefaults()
-	policy := &policyTransport{base: base, immutableTTL: opts.ImmutableTTL}
+	/* Authorization leaves Vary before httpcache sees the response: otherwise every stored entry carries the token
+	   (X-Varied-Authorization), which matters once entries can live in Valkey. The partition already keeps identities apart. */
+	policy := &policyTransport{base: ghstore.DropAuthVary(base), immutableTTL: opts.ImmutableTTL}
 	return &partitionedTransport{
 		max:   opts.MaxPartitions,
 		lru:   list.New(),
 		byKey: map[string]*list.Element{},
-		newPartition: func() http.RoundTripper {
-			t := httpcache.NewTransport(newLRUCache(opts.MaxBytesPerPartition))
+		newPartition: func(key string) http.RoundTripper {
+			var c httpcache.Cache
+			if opts.Store != nil {
+				c = opts.Store.Partition(key)
+			} else {
+				c = newLRUCache(opts.MaxBytesPerPartition)
+			}
+			t := httpcache.NewTransport(c)
 			t.Transport = policy
 			return t
 		},
@@ -134,14 +147,19 @@ func New(base http.RoundTripper, opts Options) http.RoundTripper {
 }
 
 var (
-	sharedOnce sync.Once
-	shared     http.RoundTripper
+	sharedOnce  sync.Once
+	shared      http.RoundTripper
+	sharedStore *ghstore.Store
 )
+
+// SetStore makes Shared keep its partitions in store (memory or Valkey). Call it
+// once at startup, before the first GitHub request.
+func SetStore(store *ghstore.Store) { sharedStore = store }
 
 // Shared is the process-wide transport. One cache for the whole dashboard means
 // two browser tabs asking the same question spend one conditional request.
 func Shared() http.RoundTripper {
-	sharedOnce.Do(func() { shared = New(nil, Options{}) })
+	sharedOnce.Do(func() { shared = New(nil, Options{Store: sharedStore}) })
 	return shared
 }
 
@@ -153,7 +171,7 @@ type partitionedTransport struct {
 	lru          *list.List // front = most recently used; values are string keys
 	byKey        map[string]*list.Element
 	partitions   map[string]http.RoundTripper
-	newPartition func() http.RoundTripper
+	newPartition func(key string) http.RoundTripper
 }
 
 // PartitionKey is the cache partition a request belongs to: a hash of its
@@ -172,7 +190,7 @@ func (p *partitionedTransport) partitionFor(key string) http.RoundTripper {
 		p.lru.MoveToFront(el)
 		return p.partitions[key]
 	}
-	rt := p.newPartition()
+	rt := p.newPartition(key)
 	p.partitions[key] = rt
 	p.byKey[key] = p.lru.PushFront(key)
 	for p.lru.Len() > p.max {
