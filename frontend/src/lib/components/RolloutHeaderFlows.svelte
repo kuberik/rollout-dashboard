@@ -3,15 +3,14 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	/**
-	 * ROLL BACK AND RETRY, PRESSED IN A ROLLOUT TAB'S HEADER (History, Gates, Logs), OPEN THEIR CONFIRM WHERE YOU ARE.
+	 * ROLL BACK AND RETRY, PRESSED IN A ROLLOUT TAB'S HEADER (History, Gates, Logs), ACT WHERE YOU ARE.
 	 *
-	 * ROLE: the rollout Overview's failure panel owns Retry (FailurePanel: `retryConfirm()` decides whether to ask, `RetryConfirmModal`
-	 * asks, `POST .../retry` fires). The tab header's Retry used to be a link to the Overview, so a Cancel left the operator on a page
-	 * they had not been on, with their logs or gates gone. This is the same decision, the same modal and the same request, hosted by the
-	 * tab header, so Cancel leaves you where you were. Roll back is the same: it mounts `ChangeVersionFlow` (the recovery warning, then the picker pinned to the rollback target), as the Overview's panel does.
+	 * Retry never asks (it re-runs the checks of the build already here), so a press posts `.../retry` at once and reports the result
+	 * in a toast, without leaving the tab. Roll back mounts `ChangeVersionFlow` (the recovery warning, then the picker pinned to the
+	 * rollback target), as the Overview's panel does, so Cancel leaves you where you were.
 	 *
 	 * WHY A COMPONENT AND NOT PAGE CODE: three tabs share one header; the header mounts this on the first press, so a tab nobody
-	 * presses either button on never runs its queries. Mounted, it reads what the Overview reads (the rollout, its health checks, its managed
+	 * presses either button on never runs its queries. Mounted, it reads what the Overview reads (the rollout, its managed
 	 * resources), settles them, then acts once per `request`.
 	 *
 	 * The one case it hands back to the Overview: a failed Kruise step test (that retry asks "retry or skip the tests", a different
@@ -19,18 +18,15 @@
 	 */
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { goto } from '$app/navigation';
-	import RetryConfirmModal from './RetryConfirmModal.svelte';
 	import ChangeVersionFlow from './ChangeVersionFlow.svelte';
 	import { rollbackTarget } from '$lib/view-models/deploy-risk';
 	import { dashboardManagesWantedVersion } from '$lib/view-models/pin-hold';
 	import { siteOf } from '$lib/view-models/sites-waves';
 	import Toast from './Toast.svelte';
 	import { rolloutQueryOptions } from '$lib/api/rollouts';
-	import { healthChecksQueryOptions } from '$lib/api/health-checks';
 	import { apiPath } from '$lib/api/urls';
 	import { href } from '$lib/paths';
-	import { retryConfirm } from '$lib/view-models/retry-confirm';
-	import { visibleHealthChecksFor } from '$lib/view-models/change-version-entry';
+	import { getDisplayVersion } from '$lib/utils';
 	import { stalledKruiseName, hasFailedStepTests } from '$lib/view-models/retry-context';
 	import { failureText, RETRY_FAILED } from '$lib/view-models/failure-text';
 	import { reportFailure } from '$lib/stores/failure-toasts.svelte';
@@ -55,10 +51,6 @@
 	const site = $derived(rolloutQuery.data?.environment ? siteOf(rolloutQuery.data.environment) : null);
 	const kustomizations = $derived(rolloutQuery.data?.kustomizations?.items ?? []);
 
-	const checksQuery = createQuery(() => ({
-		...healthChecksQueryOptions(namespace, name, cluster),
-		enabled: Boolean(rollout?.spec?.healthCheckSelector)
-	}));
 	// The Overview's own key and fetch, so a visit to it shares the cache.
 	const managedQuery = createQuery(() => ({
 		queryKey: ['managed-resources', namespace, name, cluster, kustomizations.map((k) => k.metadata?.name)],
@@ -79,26 +71,23 @@
 
 	const settled = $derived(
 		!!rollout &&
-			(!rollout.spec?.healthCheckSelector || checksQuery.isSuccess || checksQuery.isError) &&
 			(kustomizations.length === 0 || managedQuery.isSuccess || managedQuery.isError)
 	);
-	const checks = $derived(rollout ? visibleHealthChecksFor(rollout, checksQuery.data?.healthChecks ?? []) : []);
 	const managed = $derived(managedQuery.data ?? {});
-	const failedHCList = $derived(rollout?.status?.history?.[0]?.failedHealthChecks ?? []);
-	const confirm = $derived(retryConfirm(rollout, environmentName, checks, failedHCList, site));
+	const retriedVersion = $derived.by(() => {
+		const v = rollout?.status?.history?.[0]?.version;
+		return v ? getDisplayVersion(v) : null;
+	});
 
-	let open = $state(false);
 	let handled = 0;
 	$effect(() => {
 		if (request <= handled || !settled) return;
 		handled = request;
 		if (hasFailedStepTests(managed)) {
 			goto(retryActionHref(href(`/rollouts/${cluster}/${namespace}/${name}`)));
-		} else if (confirm.level === 'none') {
-			/* no confirm is open, so the failure has nowhere to print but the toast */
-			retry().catch((e) => announce({ tone: 'danger', message: e instanceof Error ? e.message : 'Failed to retry', description: '' }));
 		} else {
-			open = true;
+			/* Retry never asks, so the failure has nowhere to print but the toast */
+			retry().catch((e) => announce({ tone: 'danger', message: e instanceof Error ? e.message : 'Failed to retry', description: '' }));
 		}
 	});
 
@@ -130,7 +119,7 @@
 		toastOpen = true;
 		hideToast(next.tone);
 	}
-	/** Rejects with the reason so the confirm prints it inside the open dialog; resolving closes the dialog and the success toast follows. */
+	/** Rejects with the reason (the caller toasts it); resolving shows the success toast. */
 	async function retry() {
 		const res = await fetch(apiPath(cluster, `/rollouts/${namespace}/${name}/retry`), {
 			method: 'POST',
@@ -138,12 +127,10 @@
 			body: JSON.stringify({ kruiseRolloutName: stalledKruiseName(managed) || '', testAction: '' })
 		});
 		if (!res.ok) throw new Error(await failureText(RETRY_FAILED, res));
-		announce({ tone: 'success', message: 'Retry started', description: `${confirm.displayTag ?? name} · Check restarted`, logs: true });
+		announce({ tone: 'success', message: 'Retry started', description: `${retriedVersion ?? name} · Check restarted`, logs: true });
 		await client.invalidateQueries({ queryKey: rolloutQueryOptions({ namespace, name, cluster }).queryKey });
 	}
 </script>
-
-<RetryConfirmModal bind:open intent={confirm.intent} consequences={confirm.consequences} tag={confirm.displayTag} onConfirm={retry} onClosedFailure={(m) => announce({ tone: 'danger', message: m, description: '' })} />
 
 {#if rollout}
 	<ChangeVersionFlow

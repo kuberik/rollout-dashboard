@@ -408,58 +408,35 @@ describe('⚠️ retry risk — the rule decides, and it is the SAME rule', () =
 		expect(retryIntent(rollout()).custom).toBe(false);
 	});
 
-	it('⭐ THE LIVE CASE: retrying a failed production deploy is `typed`', () => {
-		// prod + the gates do not allow the running build (the schedule gate is
-		// not passing) → the same row `forward` uses for an unvouched production
-		// deploy. At least as dangerous as the manual deploy that demands typing,
-		// and now priced the same.
+	it('a retry never asks, in any environment, whatever the gates say (2026-12-16)', () => {
+		// A retry re-runs the checks of the build already here: it picks no
+		// version and bypasses no gate, so there is nothing to type back.
+		const prodVouched = rollout() as unknown as Record<string, any>;
+		prodVouched.status = {
+			...prodVouched.status,
+			gates: [{ name: 'ghd-cmppc', passing: true, allowedVersions: [RUNNING] }]
+		};
+		const cases: Array<[Rollout, boolean, boolean]> = [
+			[rollout(), true, false],
+			[prodVouched as unknown as Rollout, true, true],
+			[devRollout(), false, false],
+			[devRolloutVouched(), false, true]
+		];
+		for (const [r, production, vouched] of cases) {
+			const intent = retryIntent(r);
+			expect(intent.production).toBe(production);
+			expect(intent.vouched).toBe(vouched);
+			expect(confirmLevel(intent)).toBe('none');
+		}
 		const intent = retryIntent(rollout());
-		expect(intent.production).toBe(true);
-		expect(intent.vouched).toBe(false);
-		expect(confirmLevel(intent)).toBe('typed');
 		expect(deployActionLabel(intent)).toBe('Retry');
 		expect(retryTitle(intent, '1.4.0')).toBe('Retry 1.4.0 in prod');
 		expect(retryTitle(intent)).toBe('Retry in prod');
-		expect(typedPrompt(intent)).toBe('This deploys to prod again, so it asks you to confirm. Type');
-		expect(typedPrompt(intent)).not.toMatch(/vouched/);
 	});
 
-	it('⛔ SUPERSEDED 2026-09-03 (B3): a vouched retry in production is `typed` too now', () => {
-		// Was `notice` — "every rule allows it, so this is the move the
-		// controller would make on its own". Production is a ceiling now
-		// regardless of vouching or direction (see `confirmLevel`'s own doc
-		// comment); a retry that lands production traffic is not exempt just
-		// because it resends a build already running.
-		const r = rollout() as unknown as Record<string, any>;
-		r.status = {
-			...r.status,
-			gates: [{ name: 'ghd-cmppc', passing: true, allowedVersions: [RUNNING] }]
-		};
-		const intent = retryIntent(r as unknown as Rollout);
-		expect(confirmLevel(intent)).toBe('typed');
-	});
-
-	it('⭐ retrying a transient failure in dev STAYS ONE CLICK', () => {
-		// `none` means the caller fires immediately and never opens a dialog.
-		// Friction that fires on every action stops being read.
-		const intent = retryIntent(devRolloutVouched());
-		expect(intent.production).toBe(false);
-		expect(intent.vouched).toBe(true);
-		expect(confirmLevel(intent)).toBe('none');
-		expect(retryConsequences(intent, { failingChecks: [], clearsFailureDetail: false })).toEqual([]);
-	});
-
-	it('dev with the rules refusing the build is a notice — a sentence, not a barrier', () => {
-		expect(confirmLevel(retryIntent(devRollout()))).toBe('notice');
-	});
-
-	it('⛔ `retry` never reaches the `same` short-circuit that used to wave it through', () => {
-		// The build a retry sends IS the running build, so `deployDirection`
-		// calls it `same` and `confirmLevel` returns `none`. That is right for
-		// `Change Version` and was the whole defect for `Retry`.
+	it('the `same` short-circuit still covers re-picking the running build in Change Version', () => {
 		expect(deployDirection(rollout(), RUNNING)).toBe('same');
 		expect(confirmLevel(deployIntent(rollout(), RUNNING))).toBe('none');
-		expect(confirmLevel(retryIntent(rollout()))).toBe('typed');
 	});
 
 	it('`deployDirection` never invents a retry — only `retryIntent` sets it', () => {
@@ -532,10 +509,6 @@ describe('⚠️ retry consequences — it says production, and it says what it 
 		expect(lines[2]).toContain('4 health checks are still failing');
 		expect(lines[2]).toContain('a, b, c, …');
 		expect(lines[3]).toContain('resets those checks');
-	});
-
-	it('says nothing at all when the rule says one click', () => {
-		expect(retryConsequences(retryIntent(devRolloutVouched()), facts, RUNNING)).toEqual([]);
 	});
 });
 

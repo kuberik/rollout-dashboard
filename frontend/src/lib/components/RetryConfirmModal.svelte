@@ -2,6 +2,10 @@
 
 <script lang="ts">
 	/**
+	 * ⛔ SUPERSEDED 2026-12-16: a pressed Retry never opens this dialog and never asks for a version (`confirmLevel` is `none` for every
+	 * retry; a retry re-runs the checks of the build already here, it picks no version and bypasses no gate). This dialog now only opens
+	 * when a Retry link lands without a press (a cold load or Back), as a plain Cancel/Retry. The history below is kept for context.
+	 *
 	 * ⭐ THE CONFIRMATION THE `Retry` BUTTON DID NOT HAVE.
 	 *
 	 * ── THE DEFECT ───────────────────────────────────────────────────────────
@@ -47,20 +51,14 @@
 	import { CloseOutline, ExclamationCircleSolid, RefreshOutline } from 'flowbite-svelte-icons';
 	import { DIALOG_ERROR_CLASS, retryFailureText } from '$lib/view-models/failure-text';
 	import { modalFocusReturn } from '$lib/a11y.svelte';
-	import {
-		confirmLevel,
-		deployActionLabel,
-		retryTitle,
-		typedPrompt,
-		type DeployIntent
-	} from '$lib/view-models/deploy-risk';
+	import { deployActionLabel, retryTitle, type DeployIntent } from '$lib/view-models/deploy-risk';
 
 	interface Props {
 		open: boolean;
 		intent: DeployIntent;
 		/** `retryConsequences`' output, verbatim. */
 		consequences: string[];
-		/** The build being resent, for the header and the typed box. */
+		/** The build being resent, for the header. */
 		tag: string | null;
 		/** Runs the retry. The dialog stays open while a returned promise is pending; if it rejects, the reason prints inside the dialog (a toast would sit under the backdrop). */
 		onConfirm: () => void | Promise<void>;
@@ -73,11 +71,9 @@
 	// See `a11y.svelte.ts`: the dialog traps focus natively but cannot return it.
 	modalFocusReturn(() => open);
 
-	const level = $derived(confirmLevel(intent));
 	const label = $derived(deployActionLabel(intent));
 	const title = $derived(retryTitle(intent, tag));
 
-	let typed = $state('');
 	let pending = $state(false);
 	let failure = $state('');
 	let confirmBtnEl = $state<HTMLButtonElement | null>(null);
@@ -102,16 +98,12 @@
 			pending = false;
 		}
 	}
-	// Re-arm on every open. A dialog that remembers the sha you typed last time
-	// is a typed confirm you only have to satisfy once.
+	// Re-arm on every open: a failure from the last attempt is not this one's.
 	$effect(() => {
-		if (open) {
-			typed = '';
-			failure = '';
-		}
+		if (open) failure = '';
 	});
 
-	const blocked = $derived(pending || (level === 'typed' && typed.trim() !== (tag ?? '')));
+	const blocked = $derived(pending);
 </script>
 
 <!-- role="dialog" aria-modal="true": flowbite's `Dialog` sets neither on the
@@ -135,7 +127,7 @@
 >
 	<div class="border-b border-line px-5 py-4">
 		<div class="flex items-start gap-3">
-			<!-- a neutral disc: Retry resends a build this place already ran, which is not the dangerous act a solid danger disc says; the typed version is the care -->
+			<!-- a neutral disc: Retry resends a build this place already ran, which is not the dangerous act a solid danger disc says -->
 			<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-subtle ring-1 ring-line" data-retry-icon>
 				<RefreshOutline class="h-5 w-5 text-fg-muted" />
 			</div>
@@ -170,21 +162,6 @@
 			</ul>
 		{/if}
 
-		{#if level === 'typed' && tag}
-			<div>
-				<label for="rcm-confirm" class="mb-1 block t-meta text-fg-subtle">
-					{typedPrompt(intent)}
-					<span class="font-mono text-fg">{tag}</span> to confirm
-				</label>
-				<input
-					id="rcm-confirm"
-					type="text"
-					bind:value={typed}
-					autocomplete="off"
-					class="input w-full"
-				/>
-			</div>
-		{/if}
 	</div>
 
 	{#if failure}

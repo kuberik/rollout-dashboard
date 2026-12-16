@@ -22,14 +22,20 @@
  * | forward   | other  | no                             | `notice` |
  * | forward   | other  | yes                            | `none`   |
  * | rollback  | any    | —                              | `notice` |
- * | **retry** | prod   | **no**                         | `typed`  |
- * | **retry** | prod   | yes                            | `notice` |
- * | **retry** | other  | no                             | `notice` |
- * | **retry** | other  | yes                            | `none`   |
+ * | retry     | any    | —                              | `none`   |
  * | custom tag (not in `availableReleases`) — any direction | `typed` |
  * | same version                                            | `none`  |
  *
- * ── ⛔ WHY `retry` IS A DIRECTION AND NOT A SPECIAL CASE (2026-08-31) ─────
+ * ── ⛔ SUPERSEDED 2026-12-16: RETRY NEVER ASKS ──────────────────────────────
+ *
+ * A retry sets the `rollout.kuberik.com/retry` annotation: the controller re-runs
+ * the checks of the build already at the head of history. It picks no version
+ * and bypasses no gate, so typing that version back proved nothing, and the
+ * dialog only appeared on some retries (prod, or a gate holding), which read as
+ * random. `confirmLevel` now returns `none` for every retry. The note below is
+ * the earlier ruling, kept for context.
+ *
+ * ── WHY `retry` IS A DIRECTION AND NOT A SPECIAL CASE (2026-08-31) ─────
  *
  * The `Retry` button in the red failure banner was **one click, unconfirmed,
  * straight into production**, at the same moment that deploying that identical
@@ -452,9 +458,11 @@ export function retryIntent(
  * fires first and is unchanged). Every non-production row is untouched.
  */
 export function confirmLevel(intent: DeployIntent): ConfirmLevel {
-	// ⛔ `retry` DELIBERATELY DOES NOT REACH THIS LINE. A retry sends the
-	// version that is already running, so a `same`-style short-circuit would
-	// wave through the exact act this module exists to slow down.
+	// A retry never asks (2026-12-16). It picks no version and bypasses no
+	// gate: it only re-runs the checks of the build already deployed here, so
+	// typing that build's name back proves nothing. Every place offering Retry
+	// is one click, in every environment.
+	if (intent.direction === 'retry') return 'none';
 	if (intent.direction === 'same') return 'none';
 	if (intent.custom) return 'typed';
 	// ⭐ A BUILD'S OWN FAILURE OUTRANKS THE TARGET'S TIER. (U-4, ledger,
@@ -554,11 +562,11 @@ export type RetryFacts = {
  * it destroys. Returned as a list because a retry into production has four
  * facts and `message: string` can only print those as a run-on line.
  *
- * Returns `[]` when `confirmLevel` is `none` — a dialog that explains a
- * one-click retry in dev teaches the reader to stop reading dialogs.
+ * A pressed Retry never opens a dialog (`confirmLevel` is `none` for every
+ * retry); these lines are read only by the dialog a Retry LINK opens when it
+ * was not an in-app press (a cold load or Back), where nothing was pressed yet.
  */
 export function retryConsequences(intent: DeployIntent, facts: RetryFacts, tag?: string | null): string[] {
-	if (confirmLevel(intent) === 'none') return [];
 	const where = targetPhrase(intent);
 	const out: string[] = [];
 
@@ -749,9 +757,6 @@ export function typedPrompt(intent: DeployIntent): string {
 	if (intent.direction === 'rollback') {
 		return `This changes ${targetPhrase(intent)}. Type`;
 	}
-	// A retry resends the build already at the head. Say plainly why the version is asked for: not a claim about vouching, just that it lands in
-	// the environment again and the typed version makes sure that is on purpose.
-	if (intent.direction === 'retry') return `This deploys to ${targetPhrase(intent)} again, so it asks you to confirm. Type`;
 	return `Nothing has vouched for this build in ${targetPhrase(intent)}. Type`;
 }
 

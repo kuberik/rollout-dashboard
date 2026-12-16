@@ -15,7 +15,7 @@ if (!HTMLDialogElement.prototype.showModal) {
 }
 
 /**
- * Roll back and Retry in a rollout tab's header open their confirm IN PLACE: on Logs (and Gates, History) the page stays, the URL stays,
+ * Roll back and Retry in a rollout tab's header act IN PLACE (Retry with no confirm at all): on Logs (and Gates, History) the page stays, the URL stays,
  * nothing navigates, and Cancel leaves you where you were. (They used to link to the Overview with ?action=.)
  */
 const state = vi.hoisted(() => ({
@@ -67,12 +67,12 @@ const press = async (container: HTMLElement, action: 'retry' | 'rollback') =>
 	fireEvent.click(container.querySelector(`button[data-desktop-only]${action === 'retry' ? '[data-action="retry"]' : ':not([data-action])'}`) as HTMLElement);
 
 describe('the tab header Roll back / Retry act in place', () => {
-	test('Logs: Retry opens its confirm on the page; Cancel leaves the URL and the page alone', async () => {
+	test('Logs: Retry posts on the page with no confirm, even in prod; the URL and the page stay', async () => {
 		const { container } = mount();
 		await press(container, 'retry');
-		await waitFor(() => expect(document.querySelector('#rcm-title')).not.toBeNull(), { timeout: 5000 });
-		expect(document.querySelector('#rcm-title')!.textContent).toMatch(/^Retry 1\.4\.0 in prod/);
-		await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		const f = fetch as unknown as ReturnType<typeof vi.fn>;
+		await waitFor(() => expect(f.mock.calls.some(([u, init]: any[]) => init?.method === 'POST' && /\/retry$/.test(String(u)))).toBe(true), { timeout: 5000 });
+		expect(document.querySelector('#rcm-title')).toBeNull();
 		expect(gotoSpy).not.toHaveBeenCalled();
 		expect(state.page.url.pathname).toMatch(/\/logs$/);
 		expect(state.page.url.search).toBe('');

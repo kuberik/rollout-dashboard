@@ -103,8 +103,8 @@ export function actionHref(a: NonNullable<TRow['action']>): string {
 }
 
 /**
- * Retry is a link to the rollout, where its typed confirmation lives; `?action=retry` makes the rollout page open that confirmation on
- * arrival, the way `?action=rollback` opens Roll back (a plain link would land on a page that still says "failed" with another Retry).
+ * Retry is a link to the rollout; `?action=retry` makes the rollout page retry on arrival (or ask first when the link was not pressed
+ * in the app), the way `?action=rollback` opens Roll back (a plain link would land on a page that still says "failed" with another Retry).
  */
 export const retryActionHref = (href: string): string => (href.includes('action=') ? href : `${href}${href.includes('?') ? '&' : '?'}action=retry`);
 

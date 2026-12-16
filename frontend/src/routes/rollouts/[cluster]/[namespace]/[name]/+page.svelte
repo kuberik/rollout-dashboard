@@ -1829,17 +1829,22 @@
 	// status row's own Roll back button opens, pre-selected on `rollbackNow`.
 	let changeVersionPending = $state(page.url.searchParams.get('action') === 'change-version');
 	let rollbackPending = $state(page.url.searchParams.get('action') === 'rollback');
-	/* `?action=retry` (a card's or the palette's Retry): the failure panel opens its typed confirm, then the param goes */
+	/* `?action=retry` (a card's or the palette's Retry): an in-app press retries on arrival; a cold load or Back only opens the confirm (a URL alone never fires a retry). Then the param goes */
 	let retryPending = $state(page.url.searchParams.get('action') === 'retry');
+	let retryPressed = $state(false);
 	function retryHandled() {
 		retryPending = false;
+		retryPressed = false;
 		const url = new URL(page.url);
 		url.searchParams.delete('action');
 		replaceState(url, {});
 	}
-	afterNavigate(() => {
+	afterNavigate((nav) => {
 		const action = page.url.searchParams.get('action');
-		if (action === 'retry') retryPending = true;
+		if (action === 'retry') {
+			retryPending = true;
+			retryPressed = nav?.type === 'link' || nav?.type === 'goto';
+		}
 		if (action === 'change-version') changeVersionPending = true;
 		if (action === 'rollback') rollbackPending = true;
 	});
@@ -3504,6 +3509,7 @@
 						site={environment ? siteOf(environment) : null}
 						onRetry={retryDeployment}
 						requestRetry={retryPending}
+						requestRetryPressed={retryPressed}
 						onRequestHandled={retryHandled}
 						onSuccess={(m) => {
 							toastType = 'success';
