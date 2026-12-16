@@ -96,7 +96,7 @@
 		{#if isPr && opened}
 		<li class="cf-r" data-side-who>
 			<span class="cf-m">{#if author}<Avatar name={personName(author) ?? author} src={avatarSrc(author)} size={16} />{/if}</span>
-			<span class="cf-t"><span class="cf-s">{who}</span>{' '}<span class="cf-meta">opened it {opened} ago{#if merger}, merged by {merger}{/if}</span></span>
+			<span class="cf-t"><span class="cf-s">{who}</span>{' '}<span class="cf-meta">opened it {opened} ago{#if openFor}, merged {openFor} later{/if}{#if merger} by {merger}{/if}</span></span>
 		</li>
 		{/if}
 		<!-- size: the figure beside its bar, the files and the commit into its base as meta -->

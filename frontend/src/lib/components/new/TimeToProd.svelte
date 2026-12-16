@@ -8,7 +8,10 @@
 	 * WHY NEW: PipeMark draws order, not duration; the /changes attention bar draws a count; the 47px Card, the dot rows and the chip family
 	 * have no bar-on-a-time-axis. REFERENCES: Card (47px header + rollup), RolloutGrid/PipeMark row height (32px), the film's 8px bar
 	 * (radius 3), the env Chip (colour is the env name's, never the word's), the held hatch (`--k-held-*`, a small mark, never text).
-	 * ONE x for every row: a bar starts where its stage started. Review is left of the merge line and not to scale (days against hours).
+	 * ONE x for every row: a bar starts where its stage started. Merge -> prod only, the same row set on the change and app pages (R2-DES-9):
+ * review is the Pull request card's "merged 20h later", so the value column adds up to the rollup.
+ * ONE label column for the component (R2-DES-8): the widest chip plus 12px (a subgrid), the plot takes the rest; on a card under 400px
+ * (phone, change rail) a row is two lines, chip and value over a full-width track (R2-DES-7), so the bars keep their proportions.
 	 * Every wait (a person or a rule) is the hatched tail of the stage it kept the build in: every row is a place, one label shape (a chip).
 	 * Constant size: one row per stage, never per deploy. Every figure names what it counts in the rollup, one phrase everywhere
 	 * (TTP_PHRASE "Merge → prod": the tick is the first prod region), only the qualifier after it changing ("last change", "median of N").
@@ -43,10 +46,12 @@
 		class?: string;
 	} = $props();
 
+	/* review (opened -> merged) is not a stage of merge -> prod: never a row here (R2-DES-9) */
+	const rows = $derived(vm.rows.filter((r) => r.kind !== 'review'));
 	const pct = (m: number) => `${(Math.min(Math.max(m, 0), vm.spanMs) / vm.spanMs) * 100}%`;
 	const wpct = (m: number) => `${(Math.min(Math.max(m, 0), vm.spanMs) / vm.spanMs) * 100}%`;
 	const waitWord = (r: TtpRow) => (r.waitKind === 'approval' ? 'approval' : 'held');
-	const aria = (r: TtpRow) => (r.kind === 'prod' ? `first prod${r.regions ? `, ${r.regions.done} of ${r.regions.of} regions` : ''}` : `${r.label} ${fmtSpan(r.durMs)}${r.waitMs && r.kind === 'env' ? `, ${fmtSpan(r.waitMs)} of it ${r.waitKind === 'approval' ? 'waiting for approval' : 'held'}` : ''}`);
+	const aria = (r: TtpRow) => (r.kind === 'prod' ? 'first prod reached' : `${r.label} ${fmtSpan(r.durMs)}${r.waitMs && r.kind === 'env' ? `, ${fmtSpan(r.waitMs)} of it ${r.waitKind === 'approval' ? 'waiting for approval' : 'held'}` : ''}`);
 	/* the wait's note sits right of the bar; a bar that ends past 62% of the track carries it on its left, before the hatch */
 	const noteLeft = (r: TtpRow) => (r.startMs + r.durMs) / vm.spanMs > 0.62;
 
@@ -65,17 +70,15 @@
 	{#snippet rollup()}<span class="t-meta tabular-nums text-fg-subtle shrink-0 whitespace-nowrap" data-ttp-rollup><span class="ttp-rk">{#if qualifier}<span class="ttp-ph">{rollupKey}{" · "}</span><span class="ttp-q">{qualifier}</span>{:else}{rollupKey}{/if}</span> <b class="ttp-rv">{rollupValue}</b></span>{/snippet}
 	<div class="ttp-body" data-ttp>
 		<ol class="wf2" role="list">
-			{#each vm.rows as r (r.key)}
+			{#each rows as r (r.key)}
 				<li class="wf2-r" data-k={r.key} aria-label={aria(r)}>
 					<span class="wf2-l">
-						{#if r.kind === 'review' || r.kind === 'release'}<Chip role="count" label={r.label} />
+						{#if r.kind === 'release'}<Chip role="count" label={r.label} />
 						{:else}<Chip role="env" theme={envTheme(r.tier ?? 'dev')} label={r.label} />{/if}
 					</span>
 					<span class="wf2-t">
 						<span class="wf2-merge" aria-hidden="true"></span>
-						{#if r.kind === 'review'}
-							<span class="wf2-rev" aria-hidden="true"><span class="wf2-revbar"></span><span class="ttp-break"></span></span>
-						{:else if r.kind === 'prod'}
+						{#if r.kind === 'prod'}
 							{#if r.durMs > 0}<span class="wf2-bar wf2-tail" style="left:{pct(r.startMs)};width:{wpct(r.durMs)}" aria-hidden="true"></span>{/if}
 							<span class="wf2-tick" style="left:{pct(r.startMs)}" aria-hidden="true"></span>
 							<span class="wf2-pin" style="left:{pct(r.startMs)}" aria-hidden="true"></span>
@@ -90,10 +93,7 @@
 						{/if}
 					</span>
 					<span class="wf2-d">
-						{#if r.kind === 'prod'}
-							{#if r.regions}<span class="wf2-regions" role="img" aria-label="{r.regions.done} of {r.regions.of} prod regions">{#each Array.from({ length: Math.min(r.regions.of, 8) }, (_, i) => i) as i (i)}<span class:on={i < r.regions.done}></span>{/each}</span><span class="wf2-of">{r.regions.done}/{r.regions.of}</span>
-							{:else}<span class="wf2-of">Reached</span>{/if}
-						{:else}{fmtSpan(r.durMs)}{/if}
+						{#if r.kind === 'prod'}<span class="wf2-of">Reached</span>{:else}{fmtSpan(r.durMs)}{/if}
 					</span>
 				</li>
 			{/each}
@@ -123,38 +123,31 @@
 		.ttp-q { display: inline-block; }
 		.ttp-q::first-letter { text-transform: uppercase; }
 	}
-	.ttp-break { flex: 0 0 8px; height: 12px; position: relative; }
-	.ttp-break::before, .ttp-break::after { content: ''; position: absolute; top: 0; width: 1.5px; height: 12px; background: var(--k-fg-subtle); transform: skewX(-20deg); }
-	.ttp-break::before { left: 1px; }
-	.ttp-break::after { left: 5px; }
 	.ttp-seg-move { background: var(--k-fg-subtle); height: 8px; flex-basis: 0; min-width: 2px; }
 	.ttp-seg-wait, .ttp-wait, .sw-wait { background: repeating-linear-gradient(135deg, var(--k-held-solid) 0 2px, var(--k-held-tint) 2px 4.5px); }
 	.ttp-seg-wait { height: 8px; flex-basis: 0; min-width: 2px; }
-	.ttp-sw { flex: 0 0 auto; width: 10px; height: 6px; border-radius: 2px; }
+	.ttp-sw { flex: 0 0 auto; width: 10px; height: 6px; border-radius: 3px; }
 
-	.wf2 { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-	.wf2-r { display: grid; grid-template-columns: 112px 1fr 76px; align-items: center; column-gap: 12px; height: 32px; }
-	.wf2-l { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
-	.wf2-t { position: relative; height: 32px; margin-left: 40px; }
-	.wf2-merge { position: absolute; left: -5px; top: 0; bottom: 0; width: 1px; background: var(--k-line); }
+	/* one label column for every row (subgrid): the widest chip, then 12px, then the plot, then the value */
+	.wf2 { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; column-gap: 12px; }
+	.wf2-r { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; height: 32px; }
+	.wf2-l { display: inline-flex; align-items: center; min-width: 0; }
+	.wf2-t { position: relative; height: 32px; }
+	.wf2-merge { position: absolute; left: -6px; top: 0; bottom: 0; width: 1px; background: var(--k-line); }
 	.wf2-r:first-child .wf2-merge { top: 8px; }
 	.wf2-r:last-child .wf2-merge { bottom: 8px; }
 	.wf2-bar { position: absolute; top: 12px; height: 8px; border-radius: 3px; background: var(--k-fg-subtle); min-width: 4px; display: flex; overflow: hidden; }
 	.wf2-bar.split { background: none; gap: 0; }
 	.wf2-tail { background: none; border: 1px dashed var(--k-line-strong); box-sizing: border-box; }
-	/* first prod: a line through the row with a pin on it, the one moment of the card (R1-DES-8: a mark, not a hairline) */
-	.wf2-tick { position: absolute; top: 6px; width: 2px; height: 20px; margin-left: -1px; border-radius: 1px; background: var(--k-fg); }
+	/* first prod: a line through the row with a pin on it, the one moment of the card (R1-DES-8: a mark, not a hairline); the pin is the
+	   env strip's round dot, so prod has one mark shape on the page (R2-DES-1) */
+	.wf2-tick { position: absolute; top: 6px; width: 2px; height: 20px; margin-left: -1px; background: var(--k-fg); }
 	.wf2-pin { position: absolute; top: 12px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--k-fg); box-shadow: 0 0 0 2px var(--k-surface); }
-	.wf2-rev { position: absolute; left: -40px; top: 12px; width: 32px; height: 8px; display: flex; align-items: center; gap: 2px; }
-	.wf2-revbar { flex: 1; height: 8px; border-radius: 3px; background: var(--k-line-strong); }
-	.wf2-rev .ttp-break { flex: 0 0 8px; margin-top: -2px; }
 	.wf2-note.to-l { flex-direction: row-reverse; }
 	.wf2-note { position: absolute; top: 8px; height: 16px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--k-fg-subtle); white-space: nowrap; }
-	.wf2-d { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--k-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.wf2-regions { display: inline-flex; gap: 2px; }
-	.wf2-regions span { width: 6px; height: 6px; border-radius: 2px; background: var(--k-line-strong); }
-	.wf2-regions span.on { background: var(--k-success-solid); }
-	.wf2-of { color: var(--k-fg-muted); }
+	.wf2-d { justify-self: end; display: inline-flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--k-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	/* "Reached" is a state, not a figure of the sum: the subtle role */
+	.wf2-of { color: var(--k-fg-subtle); font-weight: 400; }
 
 	.ttp-trend { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--k-line); }
 	.ttp-spark { position: relative; height: 28px; min-width: 0; }
@@ -168,10 +161,22 @@
 
 	/* the card's own width, not the viewport's: the change rail at 1440 is as narrow as a phone */
 	.ttp-body { container-type: inline-size; }
-	@container (max-width: 520px) {
-		.wf2-r { grid-template-columns: 84px 1fr 64px; column-gap: 8px; }
-		.wf2-t { margin-left: 28px; }
-		.wf2-rev { left: -28px; width: 22px; }
-		.wf2-rev .ttp-break { flex-basis: 6px; }
+	/* a wide card (the app page at 2560): the bars carry weight against the chips */
+	@container (min-width: 900px) {
+		.wf2-bar { top: 11px; height: 10px; }
+		.ttp-seg-move, .ttp-seg-wait { height: 10px; }
+	}
+	/* under 400px (phone, the change rail): two lines a row, chip and value over a track as wide as the card (R2-DES-7) */
+	@container (max-width: 399px) {
+		.wf2 { display: flex; flex-direction: column; gap: 4px; }
+		.wf2-r { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'l d' 't t'; height: auto; row-gap: 2px; }
+		.wf2-l { grid-area: l; }
+		.wf2-d { grid-area: d; }
+		.wf2-t { grid-area: t; height: 20px; margin-left: 6px; }
+		.wf2-r .wf2-merge, .wf2-r:first-child .wf2-merge, .wf2-r:last-child .wf2-merge { top: 2px; bottom: 2px; }
+		.wf2-bar { top: 6px; }
+		.wf2-tick { top: 0; }
+		.wf2-pin { top: 6px; }
+		.wf2-note { top: 2px; }
 	}
 </style>

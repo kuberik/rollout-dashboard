@@ -132,8 +132,9 @@
 	const noReleases = $derived(c.apps.length > 0 && c.apps.every((a) => !!noReleasesApp(a)) ? noReleasesApp(c.apps[0]) : undefined);
 	const nowMs = NOW.getTime();
 	const how = $derived(howFacts(c, places, cl.all, events));
-	/* TIME TO PROD (rail card under Pull request, R1-DES-7): the same instants the Summary read, drawn as stages; see TimeToProd.svelte */
-	const ttp = $derived(c.mergedAt ? buildTtp(ttpInputOf({ mergedAt: c.mergedAt, openedAt: prInfo?.openedAt ?? null, places, all: cl.all, events, prodAt: how.prodAt, now: nowMs })) : null);
+	/* TIME TO PROD (rail card under Pull request, R1-DES-7): the same instants the Summary read, drawn as stages; see TimeToProd.svelte.
+	   Merge -> prod only, the app card's row set (R2-DES-9): the review time is the Pull request card's "merged 20h later", once on the page. */
+	const ttp = $derived(c.mergedAt ? buildTtp(ttpInputOf({ mergedAt: c.mergedAt, places, all: cl.all, events, prodAt: how.prodAt, now: nowMs })) : null);
 	const stg = $derived(stagesOf({ kind: 'change', change: c }, scenario));
 	const reach = $derived(stg.rollup);
 	/* production counts a FINISHED deploy (checking / deploying has not reached it yet) */
