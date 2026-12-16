@@ -7,7 +7,7 @@
 	 * the live banner and History, R1-DES-7), and the app page's card under Builds (last change, or the median of N from three changes).
 	 * WHY NEW: PipeMark draws order, not duration; the /changes attention bar draws a count; the 47px Card, the dot rows and the chip family
 	 * have no bar-on-a-time-axis. REFERENCES: Card (47px header + rollup), RolloutGrid/PipeMark row height (32px), the film's 8px bar
-	 * (radius 3), the env Chip (colour is the env name's, never the word's), the held hatch (`--k-held-*`, a small mark, never text).
+	 * (radius 3), the env Chip (colour is the env name's, never the word's; Release is the same chip with no theme, the neutral line-strong shell, R4-DES-4), the held hatch (`--k-held-*`, a small mark, never text).
 	 * ONE x for every row: a bar starts where the stage before it ended (the hand-off is the next stage's, R3-DES-5), so the bars tile merge ->
 	 * first prod with no gap and the values add up to the rollup. No merge rail: the Release bar starts at x=0 (R3-DES-7). First prod is a tick
 	 * with no track after it on both pages (R3-DES-6). Merge -> prod only, the same row set on the change and app pages (R2-DES-9):
@@ -73,9 +73,9 @@
 	<div class="ttp-body" data-ttp>
 		<ol class="wf2" role="list">
 			{#each rows as r (r.key)}
-				<li class="wf2-r" data-k={r.key} aria-label={aria(r)}>
+				<li class="wf2-r" data-k={r.key} data-kind={r.kind} aria-label={aria(r)}>
 					<span class="wf2-l">
-						{#if r.kind === 'release'}<Chip role="count" label={r.label} />
+						{#if r.kind === 'release'}<Chip role="env" label={r.label} />
 						{:else}<Chip role="env" theme={envTheme(r.tier ?? 'dev')} label={r.label} />{/if}
 					</span>
 					<span class="wf2-t">
@@ -93,7 +93,7 @@
 						{/if}
 					</span>
 					<span class="wf2-d">
-						{#if r.kind === 'prod'}<span class="wf2-of">Reached</span>{:else}{fmtSpan(r.durMs)}{/if}
+						{#if r.kind === 'prod'}<span class="wf2-dpin" aria-hidden="true"></span><span class="wf2-of">Reached</span>{:else}{fmtSpan(r.durMs)}{/if}
 					</span>
 				</li>
 			{/each}
@@ -144,6 +144,7 @@
 	.wf2-d { justify-self: end; display: inline-flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--k-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	/* "Reached" is a state, not a figure of the sum: the subtle role */
 	.wf2-of { color: var(--k-fg-subtle); font-weight: 400; }
+	.wf2-dpin { display: none; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--k-fg); }
 
 	.ttp-trend { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--k-line); }
 	.ttp-spark { position: relative; height: 28px; min-width: 0; }
@@ -173,5 +174,8 @@
 		.wf2-tick { top: 0; }
 		.wf2-pin { top: 6px; }
 		.wf2-note { top: 2px; }
+		/* the prod row is one line: no track holding a lone pin at the right edge (R4-DES-5); the pin sits before "Reached" */
+		.wf2-r[data-kind='prod'] .wf2-t { display: none; }
+		.wf2-r[data-kind='prod'] .wf2-dpin { display: inline-block; }
 	}
 </style>
