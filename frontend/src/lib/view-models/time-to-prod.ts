@@ -180,7 +180,7 @@ export function medianTtp(vms: readonly TtpVM[]): { vm: TtpVM; n: number; trend:
 		const rs = vms.flatMap((v) => v.rows.filter((r) => r.key === k));
 		const base = rs[0];
 		const m = (f: (r: TtpRow) => number) => median(rs.map(f)) ?? 0;
-		rows.push({ ...base, startMs: m((r) => r.startMs), durMs: m((r) => r.durMs), waitMs: m((r) => r.waitMs), waitWhat: null, open: false, regions: undefined });
+		rows.push({ ...base, startMs: m((r) => r.startMs), durMs: base.kind === 'prod' ? 0 : m((r) => r.durMs), /* a median draws the first-prod tick only: the open fan-out tail is one change's */ waitMs: m((r) => r.waitMs), waitWhat: null, open: false, regions: undefined });
 	}
 	// keep the median bars in the order they start, so a stage never begins before the one it follows
 	const reached = vms.filter((v) => v.toProdMs != null);
