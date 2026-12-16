@@ -162,7 +162,7 @@ describe('DeploymentPipelineCard running checks move', () => {
 		const container = await open(render1(smoke('Running')).container);
 		const rowEl = container.querySelector('[data-test-row="Running"]')!;
 		const mark = rowEl.querySelector('[data-test-mark="Running"]') as HTMLElement;
-		expect(rowEl.firstElementChild).toBe(mark);
+		expect(rowEl.firstElementChild?.firstElementChild).toBe(mark);
 		expect(mark.querySelector('[data-pipe-mark="deploying"] svg.sm-spin')).toBeTruthy();
 		expect(mark.querySelector('.sm-pm')).toBeNull();
 		const word = rowEl.querySelector('[data-test-word]')!;
@@ -179,6 +179,38 @@ describe('DeploymentPipelineCard running checks move', () => {
 		const badMark = bad.querySelector('[data-test-row="Failed"] [data-test-mark]') as HTMLElement;
 		expect(badMark.querySelector('[data-pipe-mark="failed"]')).toBeTruthy();
 		expect(badMark.querySelector('.sm-spin, .sm-pm')).toBeNull();
+	});
+	/* Luka 2026-12-16: a Test step drawn Failed beside a lone grey "Pending" row. The check failed before the test ran: the row says
+	   "Not run" and one line under it says why, with the failed mark; the name sits on its own line, the links under it. */
+	test('a check that fails before the test runs: the row reads Not run and the pane says why', async () => {
+		const failedKr = { ...kr3, status: { conditions: [{ type: 'KuberikBakeHealthy', status: 'False', message: 'error-rate alert firing' }] } };
+		const e = { bakeStatus: 'Deploying', timestamp: new Date().toISOString(), version: { tag: '4.46.0' } };
+		const { container } = render(DeploymentPipelineCard, {
+			props: {
+				rollout: { metadata: { name: 'r', namespace: 'ns' }, spec: { bakeTime: '5m' }, status: { history: [e] } } as any,
+				latestEntry: e,
+				pipelineValidRollouts: [{ rolloutResource: { name: 'kr', namespace: 'ns' }, kruiseRollout: failedKr, rolloutData: { currentStepIndex: 1, currentStepState: 'StepPaused' }, canarySteps: steps3, isCompleted: false }],
+				pipelineValidTests: [{ ...smoke('Pending'), metadata: { name: 'caffeine-db-test', annotations: { 'rollout.kuberik.com/link.Logs': 'https://example.com/l' } } }],
+				healthChecks: [], canUpdate: false, namespace: 'ns', name: 'r', onContinue: () => {}
+			} as any
+		});
+		await open(container);
+		expect(stepOf(container, 'test').dataset.stepState).toBe('failed');
+		const row = container.querySelector('[data-test-row="NotRun"]')!;
+		expect(row.querySelector('[data-test-word]')?.textContent).toBe('Not run');
+		expect(row.textContent).not.toContain('Pending');
+		expect(row.querySelector('[data-test-links]')?.textContent).toContain('Logs');
+		const halt = container.querySelector('[data-test-halt]') as HTMLElement;
+		expect(halt.textContent?.trim()).toBe('Check failed before tests ran');
+		expect(halt.title).toBe('error-rate alert firing');
+		expect(halt.querySelector('[data-pipe-mark="failed"]')).toBeTruthy();
+	});
+	test('a failed test with its own Logs link shows one Logs, not two', async () => {
+		const t = { ...smoke('Failed'), metadata: { name: 'smoke-test', annotations: { 'rollout.kuberik.com/link.Logs': 'https://example.com/l' } } };
+		const c = await open(render1(t).container);
+		const links = c.querySelector('[data-test-row="Failed"] [data-test-links]')!;
+		expect(links.textContent?.match(/Logs/g)?.length).toBe(1);
+		expect(c.querySelector('[data-test-halt]')).toBeNull();
 	});
 	test('the Check step while checking: a YELLOW pie of counted bake over bake time', () => {
 		const { container } = render1(null, { idx: 3, state: 'Completed', bake: 'InProgress', done: true, bakeStart: 150, bakeTime: '10m' });
