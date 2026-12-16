@@ -60,17 +60,11 @@ describe('stepRows: a step without tests keeps its bake and wait on the Stage ro
 
 import { testsDetail, orderTests } from './canary-step-status';
 const T = (name: string, phase: string) => ({ name, status: { phase } });
-describe('testsDetail: the quiet suffix of the Test step', () => {
-	it('one test keeps its name', () => expect(testsDetail([T('smoke-test', 'Running')], ['smoke-test'])).toBe('smoke-test'));
-	it('several say how many passed, in words', () => {
-		const ts = [T('a', 'Succeeded'), T('b', 'Running'), T('c', 'Running'), T('d', 'Pending')];
-		expect(testsDetail(ts, ['a', 'b', 'c', 'd'])).toBe('1 of 4 passed');
+describe('testsDetail: the quiet suffix of the Tests step is the count', () => {
+	it('one test is 1, never its name', () => expect(testsDetail([T('smoke-test', 'Running')])).toBe('1'));
+	it('several are their count, whatever their phases', () => {
+		expect(testsDetail([T('a', 'Succeeded'), T('b', 'Failed'), T('c', 'Running'), T('d', 'Pending')])).toBe('4');
 	});
-	it('a failure wins over the passed count', () => {
-		const ts = [T('a', 'Succeeded'), T('b', 'Failed'), T('c', 'Running'), T('d', 'Failed')];
-		expect(testsDetail(ts, ['a', 'b', 'c', 'd'])).toBe('2 failed');
-	});
-	it('never a bare fraction', () => expect(testsDetail([T('a', 'Succeeded'), T('b', 'Succeeded')], ['a', 'b'])).not.toMatch(/^\d+\/\d+$/));
 });
 describe('orderTests: failed, running, pending, passed; the API order inside a group', () => {
 	it('sorts by group and keeps the order within one', () => {

@@ -336,16 +336,15 @@
 							stageAllDone
 						}
 					});
-					/* film pipeline: a stage's tests are their own step right after it ("Test · smoke-test"), never inside the stage row */
+					/* film pipeline: a stage's tests are their own step right after it ("Tests · 1"), never inside the stage row */
 					if (hasTests && !isLastStep) {
 						const ts = rows.test!;
-						const names = stepTests.map((t) => t.metadata?.name ?? '').filter(Boolean);
 						result.push({
 							id: `test-${krIdx}-${stepIdx}`,
 							kind: 'test',
-							shortLabel: names.length > 1 ? 'Tests' : 'Test',
-							longLabel: names.length > 1 ? 'Tests' : 'Test',
-							detail: testsDetail(stepTests, names),
+							shortLabel: 'Tests',
+							longLabel: 'Tests',
+							detail: testsDetail(stepTests),
 							status: ts.status,
 							statusLabel: ts.label,
 							krName,
@@ -561,6 +560,20 @@
 	/* the ink comes from the one table (state-tone.ts); this only names the hue a test phase speaks in */
 	const TEST_HUE: Record<string, ToneHue> = { Succeeded: 'success', Failed: 'danger', Running: 'active', Pending: 'progress', Unknown: 'progress' };
 	const testInk = (phase: string) => hueInk(TEST_HUE[phase] ?? 'subtle');
+
+	/**
+	 * Why a step failed when none of its tests did (the rollout stalled, or its check failed): the step list draws it red, so the
+	 * Test pane says why in one line instead of leaving a lone "Pending" beside a failed step. Null when a test failed (its row says it).
+	 */
+	function stepHalt(sd: NonNullable<StageNode['stageData']>): { label: string; message: string } | null {
+		if (!sd.isCurrentStep || sd.stageTestsFailed || !(sd.bakeFailed || sd.rolloutFailed)) return null;
+		const conds = sd.kr.kruiseRollout?.status?.conditions ?? [];
+		const bake = conds.find((c) => c.type === 'KuberikBakeHealthy' && c.status === 'False');
+		const stalled = conds.find((c) => c.type === 'Stalled' && c.status === 'True');
+		const notRun = sd.stepTests.some((t) => !['Succeeded', 'Failed', 'Running', 'Skipped', 'Cancelled'].includes(t.status?.phase ?? ''));
+		const label = bake ? 'Check failed' : 'Rollout stalled';
+		return { label: notRun ? `${label} before tests ran` : label, message: (bake ?? stalled)?.message ?? '' };
+	}
 
 	const nodeTone = (status: NodeStatus) => (({ done: 'done', running: 'deploying', paused: 'checking', held: 'held', failed: 'failed', pending: 'notreached' }) as const)[status];
 
@@ -791,45 +804,63 @@
 {/snippet}
 
 {#snippet testList(sd: NonNullable<StageNode['stageData']>)}
+	{@const halt = stepHalt(sd)}
 	<ul class="flex flex-col" data-testid="stage-tests">
 		{#each orderTests(sd.stepTests) as test}
 			{#if test.metadata}
 				{@const phase = test.status?.phase || 'Unknown'}
+				{@const notRun = !!halt && !['Succeeded', 'Failed', 'Running', 'Skipped', 'Cancelled'].includes(phase)}
 				{@const retryCount = test.status?.retryCount || 0}
 				{@const testLinks = mergeTestLinks(
 					test.metadata.annotations,
 					extractDatadogInfoFromContainers(test.spec?.jobTemplate?.template?.spec?.containers || []),
 					getDisplayVersion(latestEntry.version)
 				)}
-				<li class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 py-1.5" data-test-row={phase}>
-					<!-- the step mark's own 16px: a running test is in flight like a deploy, the blue turning arc (never a pie: its timeout is not a forecast); Passed the done mark, Failed the failed mark, anything not started the hollow ring; the name and the state word stay neutral -->
-					<span data-test-mark={phase}><PipeMark state={phase === 'Running' ? 'deploying' : phase === 'Succeeded' ? 'done' : phase === 'Failed' ? 'failed' : 'pending'} /></span>
-					<span class="t-meta min-w-0 flex-1 text-fg-muted [overflow-wrap:anywhere]"
-						>{test.metadata.name}{#if retryCount > 0}<span class="text-fg-subtle tabular-nums">{' · '}{retryCount} {retryCount === 1 ? 'retry' : 'retries'}</span>{/if}</span
-					>
-					{#if phase === 'Failed'}
-						<a href={href(`/rollouts/${cluster}/${namespace}/${name}/logs?tab=tests`)} class="t-ui-sm inline-flex items-center gap-0.5 text-fg hover:underline"
-							>Logs<ArrowUpRightFromSquareOutline class="h-3 w-3" /></a
+				{@const appLogs = phase === 'Failed' && !testLinks.some((l) => l.kind === 'logs')}
+				<!-- two lines (Luka, 2026-12-16): the name whole on its own line with its state word at the end, the links under it; never a name squeezed into a sliver beside them -->
+				<li class="flex flex-col gap-1 py-1.5" data-test-row={notRun ? 'NotRun' : phase}>
+					<div class="flex items-start gap-3">
+						<!-- the step mark's own 16px: a running test is in flight like a deploy, the blue turning arc (never a pie: its timeout is not a forecast); Passed the done mark, Failed the failed mark, anything not started the hollow ring -->
+						<span class="flex h-[1lh] shrink-0 items-center t-body" data-test-mark={phase}><PipeMark state={phase === 'Running' ? 'deploying' : phase === 'Succeeded' ? 'done' : phase === 'Failed' ? 'failed' : 'pending'} /></span>
+						<span class="t-body min-w-0 flex-1 break-words text-fg"
+							>{test.metadata.name}{#if retryCount > 0}<span class="t-meta text-fg-subtle tabular-nums">{' · '}{retryCount} {retryCount === 1 ? 'retry' : 'retries'}</span>{/if}</span
 						>
+						<span class="t-meta mt-0.5 shrink-0 {notRun ? 'text-fg-subtle' : testInk(phase)}" data-test-word>{notRun ? 'Not run' : testWord(phase)}</span>
+					</div>
+					{#if appLogs || testLinks.length > 0}
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-1 pl-7" data-test-links>
+							<!-- a failed test's in-app logs, unless the test already links its own Logs (two "Logs" side by side read as a glitch) -->
+							{#if appLogs}
+								<a href={href(`/rollouts/${cluster}/${namespace}/${name}/logs?tab=tests`)} class="t-ui-sm inline-flex items-center gap-1 text-fg-muted hover:text-fg hover:underline"
+									>Logs<ArrowUpRightFromSquareOutline class="h-3 w-3" /></a
+								>
+							{/if}
+							{#each testLinks as link}
+								{@const Mark = TEST_LINK_MARK[link.kind]}
+								<a
+									href={link.url}
+									target="_blank"
+									rel="noopener noreferrer"
+									title={link.vendor ? `${link.label} in ${link.vendor}` : link.label}
+									aria-label={link.vendor ? `${link.label} in ${link.vendor}` : undefined}
+									class="t-ui-sm inline-flex items-center gap-1 whitespace-nowrap text-fg-muted hover:text-fg hover:underline"
+								>
+									<Mark class="h-3 w-3 shrink-0" />{link.label}<ArrowUpRightFromSquareOutline class="h-3 w-3" />
+								</a>
+							{/each}
+						</div>
 					{/if}
-					{#each testLinks as link}
-						{@const Mark = TEST_LINK_MARK[link.kind]}
-						<a
-							href={link.url}
-							target="_blank"
-							rel="noopener noreferrer"
-							title={link.vendor ? `${link.label} in ${link.vendor}` : link.label}
-							aria-label={link.vendor ? `${link.label} in ${link.vendor}` : undefined}
-							class="t-ui-sm inline-flex items-center gap-1 text-fg hover:underline"
-						>
-							<Mark class="h-3 w-3 shrink-0" />{link.label}<ArrowUpRightFromSquareOutline class="h-3 w-3" />
-						</a>
-					{/each}
-					<span class="t-meta {testInk(phase)}" data-test-word>{testWord(phase)}</span>
 				</li>
 			{/if}
 		{/each}
 	</ul>
+	{#if halt}
+		<!-- why a step whose tests did not fail is Failed: the rollout's own condition, one short line (its message in the tooltip) -->
+		<p class="t-body flex items-center gap-3 text-fg" title={halt.message || undefined} data-test-halt>
+			<PipeMark state="failed" />
+			{halt.label}
+		</p>
+	{/if}
 {/snippet}
 
 {#snippet timerRow(mark: 'done' | 'checking' | 'held' | 'failed' | 'pending', title: string, elapsedMs: number, totalMs: number, ink: string, live: boolean)}
