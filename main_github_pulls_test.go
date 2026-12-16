@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	rolloutv1alpha1 "github.com/kuberik/rollout-controller/api/v1alpha1"
@@ -229,6 +230,8 @@ func TestGitHubPullRequest_MergedContainsCommits(t *testing.T) {
 				{"status":"completed","conclusion":"success"},
 				{"status":"completed","conclusion":"failure"}
 			]}`)
+		case strings.HasSuffix(req.URL.Path, "/timeline"):
+			fmt.Fprint(w, "[]")
 		default:
 			t.Fatalf("unexpected path %s", req.URL.Path)
 		}
@@ -357,6 +360,8 @@ func TestGitHubPullRequest_CompareCapReportedByTotalCommits(t *testing.T) {
 			w.Write(b)
 		case "/repos/octo/repo/commits/sha-p1-000/check-runs":
 			fmt.Fprint(w, `{"total_count":0,"check_runs":[]}`)
+		case "/repos/octo/repo/issues/5/timeline":
+			fmt.Fprint(w, "[]")
 		default:
 			t.Fatalf("unexpected path %s", req.URL.Path)
 		}
@@ -483,6 +488,8 @@ func TestGitHubPullRequest_DeletedBaseBranchDegrades(t *testing.T) {
 			fmt.Fprint(w, `{"message":"Not Found"}`)
 		case req.URL.Path == "/repos/octo/repo/commits/deadbeef01/check-runs":
 			fmt.Fprint(w, `{"total_count":1,"check_runs":[{"status":"completed","conclusion":"success"}]}`)
+		case strings.HasSuffix(req.URL.Path, "/timeline"):
+			fmt.Fprint(w, "[]")
 		default:
 			t.Fatalf("unexpected path %s", req.URL.Path)
 		}
@@ -557,6 +564,8 @@ func TestGitHubPullRequest_DefaultBaseKeepsContainmentKnown(t *testing.T) {
 			fmt.Fprint(w, `{"status":"ahead","total_commits":1,"commits":[{"sha":"cafebabe02"}]}`)
 		case req.URL.Path == "/repos/octo/repo/commits/deadbeef01/check-runs":
 			fmt.Fprint(w, `{"total_count":0,"check_runs":[]}`)
+		case strings.HasSuffix(req.URL.Path, "/timeline"):
+			fmt.Fprint(w, "[]")
 		default:
 			t.Fatalf("unexpected path %s", req.URL.Path)
 		}

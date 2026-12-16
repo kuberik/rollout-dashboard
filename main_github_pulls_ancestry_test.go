@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/kuberik/rollout-dashboard/pkg/githubapp"
@@ -37,6 +38,8 @@ func compareStub(t *testing.T, number int, base, defaultBranch, mergeSha, status
 			fmt.Fprintf(w, `{"status":%q,"total_commits":%d,"commits":[%s]}`, status, total, items)
 		case req.URL.Path == fmt.Sprintf("/repos/octo/repo/commits/%s/check-runs", mergeSha):
 			fmt.Fprint(w, `{"total_count":0,"check_runs":[]}`)
+		case strings.HasSuffix(req.URL.Path, "/timeline"):
+			fmt.Fprint(w, "[]")
 		default:
 			t.Fatalf("unexpected path %s", req.URL.Path)
 		}

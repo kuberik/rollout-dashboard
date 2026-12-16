@@ -271,7 +271,28 @@ func handleGitHubPullRequest(c *gin.Context) {
 		}
 	}
 
+	// readyAt: the author's "ready to merge" instant (merge queue, auto-merge,
+	// or approval; see main_github_pulls_ready.go), the start of the change
+	// page's "Ready → prod". An ENRICHMENT like checks: a timeline GitHub will
+	// not answer leaves both fields null, never a failed page.
+	var readyAt, readySource *string
+	if state == "merged" && pr.MergedAt != nil {
+		rd, rerr := prReadyAt(context.Background(), ghClient, owner, repo, number, pr.MergedAt.Time)
+		if rerr != nil {
+			log.Printf("Error reading timeline for %s/%s#%d (readyAt left out): %v", owner, repo, number, rerr)
+		} else {
+			s := rd.ReadyAt.UTC().Format(time.RFC3339)
+			readyAt = &s
+			if rd.Source != "" {
+				src := rd.Source
+				readySource = &src
+			}
+		}
+	}
+
 	resp := gin.H{
+		"readyAt":            readyAt,
+		"readySource":        readySource,
 		"number":             pr.GetNumber(),
 		"title":              pr.GetTitle(),
 		"htmlUrl":            pr.GetHTMLURL(),
