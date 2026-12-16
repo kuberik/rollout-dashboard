@@ -73,7 +73,7 @@
 	import { changes as allChangesOf, NOW as clockNow } from '../data';
 	import { classified as classifiedChange, spineOf as spineOfChange, howFacts as howFactsOf } from '../change/detail-model';
 	import { ttpInputOf } from '../change/ttp-input';
-	import { buildTtp, medianTtp, fmtSpan } from '$lib/view-models/time-to-prod';
+	import { buildTtp, appTtp, fmtSpan, TTP_PHRASE } from '$lib/view-models/time-to-prod';
 	import Shipped from '../Shipped.svelte';
 	import AppActivity from './AppActivity.svelte';
 	import Stages from '../stages/Stages.svelte';
@@ -111,8 +111,9 @@
 
 	/* ── one row per PLACE: the model's row where the place has one (unfolded per region), else a closed healthy place ── */
 	const places = $derived(placeHolds(name, scenario));
-	/* TIME TO PROD (median card under Builds): this app's last 7 merged changes, each read exactly as its change page reads it, then the per-stage MEDIAN
-	   (constant size: at most 7 changes however many deploys a day). The app page holds no PR record, so Review is not part of this card. */
+	/* TIME TO PROD (card under Builds): this app's last 7 merged changes, each read exactly as its change page reads it; from three that reached
+	   prod the per-stage MEDIAN, below three the last one ("last change", never a median of one, R1-DES-9). Constant size: at most 7 changes
+	   however many deploys a day. The app page holds no PR record, so Review is not part of this card. */
 	const ttpMedian = $derived.by(() => {
 		if (pipeline) return null;
 		const mine = allChangesOf(scenario).items.filter((c) => c.apps.includes(name) && c.mergedAt).sort((a, b) => Date.parse(a.mergedAt) - Date.parse(b.mergedAt)).slice(-7);
@@ -123,7 +124,7 @@
 			const vm = buildTtp(ttpInputOf({ mergedAt: c.mergedAt, places: cl.places, all: cl.all, events: ev, prodAt: how.prodAt, now: clockNow.getTime() }));
 			return vm ? [vm] : [];
 		});
-		return medianTtp(vms);
+		return appTtp(vms);
 	});
 	/* round 2 B4: the held places' gate objects (the Gates tab's own source, same query key) give the pretty names the fleet list lacks */
 	const heldPlaces = $derived(places.filter((p) => p.holdReason === 'approval' || p.holdReason === 'rule'));
@@ -558,7 +559,7 @@
 			<div class="app-body"><div class="app-split" data-layout="aside-fluid" data-layout-reason="app context: holds, the week, recent events beside the ledger">
 				<div id="regions" class="app-places min-w-0 scroll-mt-16" class:app-owned={!!failRow}>
 					<AppBuilds {film} buildOpen={filmBuildOpen} {stops} {places} {view} {phone} nested hs={scenario} noReleases={noReleases?.label ?? ''} fromHistory={!!noReleases} onDeploy={openDeploy} />
-					{#if ttpMedian && ttpMedian.n > 0}<TimeToProd class="mt-4" vm={ttpMedian.vm} rollupKey="median · {ttpMedian.n} {ttpMedian.n === 1 ? 'change' : 'changes'}" rollupValue={fmtSpan(ttpMedian.vm.toProdMs ?? 0)} trend={ttpMedian.trend} />{/if}
+					{#if ttpMedian}<TimeToProd class="mt-4" vm={ttpMedian.vm} rollupKey={TTP_PHRASE} qualifier={ttpMedian.qualifier} rollupValue={fmtSpan(ttpMedian.vm.toProdMs ?? 0)} trend={ttpMedian.trend} />{/if}
 				</div>
 				<aside class="app-side flex min-w-0 flex-col gap-4" aria-label="{item.app} context" data-app-rail>
 					<!-- AD r5 (2), only with ?opt=lean until Luka OKs it: a single hold the held banner already names is not said again here -->

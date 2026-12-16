@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { buildTtp, fmtSpan, medianTtp, type TtpInput } from './time-to-prod';
+import { appTtp, buildTtp, fmtSpan, medianTtp, type TtpInput } from './time-to-prod';
 
 const T0 = Date.parse('2026-12-16T00:00:00Z');
 const at = (min: number) => new Date(T0 + min * 60_000).toISOString();
 const base = (o: Partial<TtpInput> = {}): TtpInput => ({ mergedAt: at(0), tiers: [], holds: [], now: T0 + 600 * 60_000, ...o });
 
 describe('fmtSpan', () => {
-	it('spells one way', () => {
+	it('spells like the rest of the page (no zero padding, whole days)', () => {
 		expect(fmtSpan(20_000)).toBe('<1m');
 		expect(fmtSpan(52 * 60_000)).toBe('52m');
-		expect(fmtSpan(412 * 60_000)).toBe('6h 52m');
+		expect(fmtSpan(186 * 60_000)).toBe('3h 6m');
 		expect(fmtSpan(20 * 3_600_000)).toBe('20h');
-		expect(fmtSpan(52 * 3_600_000)).toBe('2d 4h');
+		expect(fmtSpan(52 * 3_600_000)).toBe('2d');
 	});
 });
 
@@ -25,18 +25,22 @@ describe('buildTtp', () => {
 		expect(dev.durMs).toBe(62 * 60_000); // until staging starts
 		expect(vm.rows.find((r) => r.key === 'prod')!.regions).toEqual({ done: 3, of: 5 });
 	});
-	it('a waiting approval is its own hatched row, open, and cuts the stage it follows', () => {
+	it('a waiting approval is the hatched tail of the stage the build sits in, never its own row', () => {
 		const vm = buildTtp(base({ tiers: [{ tier: 'staging', at: at(100) }], holds: [{ tier: 'prod', kind: 'approval', since: at(170) }] }))!;
-		const a = vm.rows.find((r) => r.key === 'approval')!;
-		expect(a.startMs).toBe(170 * 60_000);
-		expect(a.open).toBe(true);
-		expect(a.durMs).toBe(430 * 60_000);
-		expect(a.waitMs).toBe(a.durMs);
-		expect(vm.rows.find((r) => r.key === 'env:staging')!.durMs).toBe(70 * 60_000);
+		expect(vm.rows.map((r) => r.key)).toEqual(['env:staging']);
+		const s = vm.rows[0];
+		expect(s).toMatchObject({ open: true, waitKind: 'approval' });
+		expect(s.durMs).toBe(500 * 60_000);
+		expect(s.waitMs).toBe(430 * 60_000);
+	});
+	it('an approval before any deploy hatches the gated tier', () => {
+		const vm = buildTtp(base({ holds: [{ tier: 'dev', kind: 'approval', since: at(30) }] }))!;
+		expect(vm.rows).toHaveLength(1);
+		expect(vm.rows[0]).toMatchObject({ key: 'env:dev', waitKind: 'approval', open: true });
 	});
 	it('an approval for a later prod region is not a stage of the time to first prod', () => {
 		const vm = buildTtp(base({ tiers: [{ tier: 'prod', at: at(100) }], prodAt: at(100), holds: [{ tier: 'prod', kind: 'approval', since: at(30) }] }))!;
-		expect(vm.rows.some((r) => r.key === 'approval')).toBe(false);
+		expect(vm.rows.every((r) => r.waitMs === 0)).toBe(true);
 	});
 	it('a hold on leaving a stage is the hatched tail of that stage', () => {
 		const vm = buildTtp(base({ tiers: [{ tier: 'staging', at: at(0) }, { tier: 'prod', at: at(100) }], prodAt: at(100), holds: [{ tier: 'prod', kind: 'held', since: at(65) }] }))!;
@@ -70,5 +74,23 @@ describe('medianTtp', () => {
 	});
 	it('no sparkline under three changes', () => {
 		expect(medianTtp([mk(60, 100), mk(90, 150)])!.trend).toBeNull();
+	});
+});
+
+describe('appTtp', () => {
+	const mk = (total: number) => buildTtp(base({ tiers: [{ tier: 'dev', at: at(5) }, { tier: 'prod', at: at(total) }], prodAt: at(total), prod: { done: 1, of: 3 } }))!;
+	it('says last change below three, and draws its first prod with no fan-out tail', () => {
+		const a = appTtp([mk(100), mk(150)])!;
+		expect(a.qualifier).toBe('last change');
+		expect(a.vm.toProdMs).toBe(150 * 60_000);
+		const p = a.vm.rows.find((r) => r.kind === 'prod')!;
+		expect(p.durMs).toBe(0);
+		expect(p.regions).toBeUndefined();
+	});
+	it('says median of N from three', () => {
+		expect(appTtp([mk(100), mk(150), mk(200)])!.qualifier).toBe('median of 3');
+	});
+	it('nothing reached prod, no card', () => {
+		expect(appTtp([buildTtp(base({ tiers: [{ tier: 'dev', at: at(5) }] }))!])).toBeNull();
 	});
 });

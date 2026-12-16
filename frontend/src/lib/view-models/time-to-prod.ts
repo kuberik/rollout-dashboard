@@ -9,12 +9,15 @@
  *   release   merged -> the build's release exists.
  *   env       one per tier the change reached (dev, staging, ...): from its first deploy there to the next stage's start. A hold on leaving
  *             it (a rule, a dependency) is the HATCHED tail of the same row: the wait is inside the stage it blocks.
- *   approval  waiting for a person: its own hatched row, from when the build reached the gate to when it moved on.
+ *   approval  waiting for a person: the HATCHED tail of the stage it delayed (the tier the build sat in), never a row of its own, so every
+ *             row is a place and the label column is one shape (R1-DES-12). With no earlier stage, the gated tier's own all-hatched row.
  *   prod      a tick at the FIRST prod deploy (the moment users have it), with the regions that have it as a count.
  *
  * "First prod" and not "every prod region": that is when the change is serving users; fan-out speed is a different question.
  * An app's card is the MEDIAN of its recent changes' stages (no mean: one build parked over a weekend would own the number).
  */
+
+import { span } from '$lib/components/new/change-view';
 
 export type TtpHold = { tier: string; kind: 'approval' | 'held'; since: string; what?: string | null };
 
@@ -34,15 +37,17 @@ export type TtpInput = {
 
 export type TtpRow = {
 	key: string;
-	kind: 'review' | 'release' | 'env' | 'approval' | 'prod';
+	kind: 'review' | 'release' | 'env' | 'prod';
 	label: string;
 	tier?: string;
 	/** ms after the merge the bar starts (review: 0, drawn outside the scale) */
 	startMs: number;
 	durMs: number;
-	/** the hatched share at the END of the row (an approval row is all hatch) */
+	/** the hatched share at the END of the row (a hold or an approval that kept the build in this stage) */
 	waitMs: number;
 	waitWhat: string | null;
+	/** what the hatch waited on: a person (approval) or a rule / dependency (held) */
+	waitKind?: 'approval' | 'held';
 	/** still running: the bar ends at "now" */
 	open: boolean;
 	regions?: { done: number; of: number };
@@ -73,19 +78,12 @@ export function median(xs: readonly number[]): number | null {
 	return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 }
 
-/** "6h 52m", "20h", "2d 4h", "<1m": one spelling for every figure of the card */
+/** The product's own spelling (the change page's `how.span`: History's "2h 38m", whole days past a day), so the card never writes "3h 06m"
+ *  beside the page's "2h 38m" (R1-DES-13). */
 export function fmtSpan(x: number): string {
-	const m = Math.round(x / 60_000);
-	if (m < 1) return '<1m';
-	if (m < 60) return `${m}m`;
-	if (m < 1440) {
-		const h = Math.floor(m / 60);
-		const r = m % 60;
-		return r ? `${h}h ${String(r).padStart(2, '0')}m` : `${h}h`;
-	}
-	const d = Math.floor(m / 1440);
-	const h = Math.round((m % 1440) / 60);
-	return h ? `${d}d ${h}h` : `${d}d`;
+	const ms = Math.max(0, x);
+	if (ms < 60_000) return '<1m';
+	return ms >= 86_400_000 ? `${Math.floor(ms / 86_400_000)}d` : span(Math.round(ms / 60_000) * 60_000);
 }
 
 export function buildTtp(i: TtpInput): TtpVM | null {
@@ -119,7 +117,7 @@ export function buildTtp(i: TtpInput): TtpVM | null {
 	const firstDeploy = envs.length ? envs[0][1] : prodArr;
 	if (released != null) rows.push({ key: 'release', kind: 'release', label: 'Release', startMs: 0, durMs: Math.max(released, 0), waitMs: 0, waitWhat: null, open: false });
 
-	// holds: an approval is its own row; any other hold is the hatched tail of the row it blocks
+	// holds: every wait (a person or a rule) is the hatched tail of the stage it kept the build in
 	/* an approval for a LATER prod region (first prod already landed) waits on the fan-out, not on the time to prod: it is not a stage of it */
 	const approval = i.holds.filter((h) => h.kind === 'approval' && ms(h.since) != null && !(h.tier === 'prod' && prodArr != null)).sort((a, b) => (ms(a.since) ?? 0) - (ms(b.since) ?? 0))[0] ?? null;
 	const approvalAt = approval ? rel(approval.since) : null;
@@ -128,33 +126,34 @@ export function buildTtp(i: TtpInput): TtpVM | null {
 	const endOf = (idx: number): number => {
 		const next = envs[idx + 1];
 		const after = next ? next[1] : prodArr;
-		return after ?? (approvalAt != null && approvalAt > envs[idx][1] ? approvalAt : nowRel);
+		return after ?? nowRel;
 	};
+	/* the stage an approval delayed: the last tier the build reached before the gate opened */
+	const approvalIn = approvalAt == null ? -1 : envs.reduce((acc, [, start], idx) => (start <= approvalAt ? idx : acc), -1);
 	envs.forEach(([tier, start], idx) => {
-		let end = endOf(idx);
-		// an approval that began inside this stage cuts it where the approval starts
-		if (approvalAt != null && approvalAt > start && approvalAt < end) end = approvalAt;
-		const open = (idx === envs.length - 1) && prodArr == null && !(approvalAt != null && approvalAt > start);
+		const end = endOf(idx);
+		const open = idx === envs.length - 1 && prodArr == null;
 		const holdsHere = held.map((h) => ({ at: rel(h.since) as number, what: h.what ?? null })).filter((h) => h.at >= start && h.at < end).sort((a, b) => a.at - b.at)[0];
-		rows.push({ key: `env:${tier}`, kind: 'env', label: tier, tier, startMs: start, durMs: Math.max(end - start, 0), waitMs: holdsHere ? Math.max(end - holdsHere.at, 0) : 0, waitWhat: holdsHere?.what ?? null, open });
+		const apHere = idx === approvalIn && approvalAt != null && approvalAt < end ? approvalAt : null;
+		/* the earlier wait owns the hatch; an approval and a rule on one stage are one wait from where it began */
+		const waitAt = [holdsHere?.at, apHere].filter((v): v is number => v != null).sort((a, b) => a - b)[0];
+		const waitKind = waitAt == null ? undefined : waitAt === apHere ? ('approval' as const) : ('held' as const);
+		rows.push({ key: `env:${tier}`, kind: 'env', label: tier, tier, startMs: start, durMs: Math.max(end - start, 0), waitMs: waitAt != null ? Math.max(end - waitAt, 0) : 0, waitWhat: waitKind === 'held' ? (holdsHere?.what ?? null) : null, waitKind, open });
 	});
 
-	// a tier the change is only HELD in (a rule, nothing deployed there yet): its hatched row from when the hold began, so a change stuck before its first deploy still shows where
-	const heldOnly = new Map<string, { at: number; what: string | null }>();
-	for (const h of held) {
+	// a tier the change is only HELD in (a rule or a person, nothing deployed there yet): its hatched row from when the hold began, so a change stuck before its first deploy still shows where
+	const heldOnly = new Map<string, { at: number; what: string | null; kind: 'approval' | 'held' }>();
+	const onlyHolds = [...held.map((h) => ({ h, kind: 'held' as const })), ...(approval && approvalIn < 0 ? [{ h: approval, kind: 'approval' as const }] : [])];
+	for (const { h, kind } of onlyHolds) {
 		if (byTier.has(h.tier)) continue;
 		const at = rel(h.since) as number;
 		const prev = heldOnly.get(h.tier);
-		if (!prev || at < prev.at) heldOnly.set(h.tier, { at, what: h.what ?? null });
+		if (!prev || at < prev.at) heldOnly.set(h.tier, { at, what: h.what ?? null, kind });
 	}
 	for (const [tier, h] of [...heldOnly].sort((a, b) => rank(a[0]) - rank(b[0]))) {
 		if (tier === 'prod' && prodArr != null) continue;
-		rows.push({ key: `env:${tier}`, kind: 'env', label: tier, tier, startMs: h.at, durMs: Math.max(nowRel - h.at, 0), waitMs: Math.max(nowRel - h.at, 0), waitWhat: h.what, open: true });
-	}
-
-	if (approvalAt != null) {
-		const end = prodArr != null && prodArr > approvalAt ? prodArr : nowRel;
-		rows.push({ key: 'approval', kind: 'approval', label: 'Approval', startMs: approvalAt, durMs: Math.max(end - approvalAt, 0), waitMs: Math.max(end - approvalAt, 0), waitWhat: null, open: !(prodArr != null && prodArr > approvalAt) });
+		const end = tier !== 'prod' && prodArr != null && prodArr > h.at ? prodArr : nowRel;
+		rows.push({ key: `env:${tier}`, kind: 'env', label: tier, tier, startMs: h.at, durMs: Math.max(end - h.at, 0), waitMs: Math.max(end - h.at, 0), waitWhat: h.what, waitKind: h.kind, open: end === nowRel });
 	}
 
 	if (prodArr != null) {
@@ -173,14 +172,14 @@ export function medianTtp(vms: readonly TtpVM[]): { vm: TtpVM; n: number; trend:
 	if (!vms.length) return null;
 	const keys: string[] = [];
 	for (const v of vms) for (const r of v.rows) if (!keys.includes(r.key)) keys.push(r.key);
-	const ORDER = (k: string) => (k === 'review' ? -1 : k === 'release' ? 0 : k.startsWith('env:') ? 1 + rank(k.slice(4)) : k === 'approval' ? 5.5 : 9);
+	const ORDER = (k: string) => (k === 'review' ? -1 : k === 'release' ? 0 : k.startsWith('env:') ? 1 + rank(k.slice(4)) : 9);
 	keys.sort((a, b) => ORDER(a) - ORDER(b));
 	const rows: TtpRow[] = [];
 	for (const k of keys) {
 		const rs = vms.flatMap((v) => v.rows.filter((r) => r.key === k));
 		const base = rs[0];
 		const m = (f: (r: TtpRow) => number) => median(rs.map(f)) ?? 0;
-		rows.push({ ...base, startMs: m((r) => r.startMs), durMs: base.kind === 'prod' ? 0 : m((r) => r.durMs), /* a median draws the first-prod tick only: the open fan-out tail is one change's */ waitMs: m((r) => r.waitMs), waitWhat: null, open: false, regions: undefined });
+		rows.push({ ...base, startMs: m((r) => r.startMs), durMs: base.kind === 'prod' ? 0 : m((r) => r.durMs), /* a median draws the first-prod tick only: the open fan-out tail is one change's */ waitMs: m((r) => r.waitMs), waitWhat: null, waitKind: rs.find((r) => r.waitKind)?.waitKind, open: false, regions: undefined });
 	}
 	// keep the median bars in the order they start, so a stage never begins before the one it follows
 	const reached = vms.filter((v) => v.toProdMs != null);
@@ -191,3 +190,24 @@ export function medianTtp(vms: readonly TtpVM[]): { vm: TtpVM; n: number; trend:
 	const trend = totals.length >= 3 && med != null ? { values: totals, latest: totals[totals.length - 1], median: med } : null;
 	return { vm: { rows, spanMs, toProdMs: med, sinceMergeMs: 0 }, n: totals.length, trend };
 }
+
+/**
+ * The app card's one figure and its words (R1-DES-9, R1-DES-11): a median only when three or more changes reached prod ("median of N");
+ * with fewer, the LAST change that reached prod, drawn as it was ("last change"). Never "median · 1 change".
+ */
+export function appTtp(vms: readonly TtpVM[]): { vm: TtpVM; qualifier: string; trend: { values: number[]; latest: number; median: number } | null } | null {
+	const reached = vms.filter((v) => v.toProdMs != null);
+	if (!reached.length) return null;
+	if (reached.length >= 3) {
+		const m = medianTtp(vms);
+		return m ? { vm: m.vm, qualifier: `median of ${m.n}`, trend: m.trend } : null;
+	}
+	const last = reached[reached.length - 1];
+	/* the card reads first prod; the fan-out tail and region dots are the change page's */
+	const rows = last.rows.map((r) => (r.kind === 'prod' ? { ...r, durMs: 0, open: false, regions: undefined } : r));
+	const spanMs = Math.max(1, ...rows.filter((r) => r.kind !== 'review').map((r) => r.startMs + r.durMs));
+	return { vm: { ...last, rows, spanMs }, qualifier: 'last change', trend: null };
+}
+
+/** The one name of the metric, everywhere it is written (change rollup, app rollup, Home's line): only the qualifier after it changes. */
+export const TTP_PHRASE = 'Merge → prod';
