@@ -37,7 +37,7 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		await loaded();
 		await waitFor(() => expect(rollups()[0]).toContain('failed'), { timeout: 10_000 });
 		// the facts row states the count (colour only on failed), the day card inks the failing part
-		expect(document.querySelector('[data-act-facts]')?.textContent?.replace(/\s+/g, ' ')).toMatch(/^ ?175 deploys/);
+		expect(document.querySelector('[data-act-facts]')?.textContent?.replace(/\s+/g, ' ')).toMatch(/^ ?176 deploys/);
 		for (const r of [...document.querySelectorAll('[data-rollup]')].slice(0, 1)) {
 			expect(part(r, /\d+ failing/).className).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
 			expect(part(r, /\d+ failed/).className).not.toMatch(/(?:^|\s)text-fg(?:\s|$)/);
@@ -60,8 +60,8 @@ describe('Activity: the failing / failed split', { timeout: 30_000 }, () => {
 		render(WithQueryClient, { props: { component: Activity as any } });
 		await loaded();
 		await new Promise((r) => setTimeout(r, 1000));
-		/* 175 (was 216): history-depth.ts moves the older deploys of short-span apps back to when their change merged, so 41 of them leave the 30-day window. Before that: search-indexer carries one build newer than its failed prod head (live in dev and staging), two more deploys in the window; recommender-svc's next build (9d1f7a3, containment mock) adds two more */
-		expect(document.querySelector('[data-act-facts]')?.textContent?.replace(/\s+/g, ' ')).toMatch(/^ ?175 deploys/);
+		/* 176: bypass-demo.ts adds pricing-api prod (the cooldown-held rollout), one deploy. 175 (was 216): history-depth.ts moves the older deploys of short-span apps back to when their change merged, so 41 of them leave the 30-day window. Before that: search-indexer carries one build newer than its failed prod head (live in dev and staging), two more deploys in the window; recommender-svc's next build (9d1f7a3, containment mock) adds two more */
+		expect(document.querySelector('[data-act-facts]')?.textContent?.replace(/\s+/g, ' ')).toMatch(/^ ?176 deploys/);
 		expect(rollups()[0]).toBe('49 deploys');
 	});
 	test('before the fleet health checks answer, a current failure stays the solid disc (never a ring that later turns red)', async () => {
