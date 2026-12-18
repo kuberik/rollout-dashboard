@@ -71,6 +71,7 @@
 		// See `gateMark`'s own note — `pending` outranks `kind` here too.
 		if (g.pending) return 'not yet known';
 		if (g.kind === 'schedule') return 'deploy window';
+		if (g.kind === 'cooldown') return 'cooldown';
 		if (g.kind === 'check') return 'check';
 		if (g.kind === 'promotion') return 'promotion order';
 		if (g.kind === 'dependency') return 'service contract';

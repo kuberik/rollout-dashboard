@@ -79,6 +79,7 @@
  * clause, and none of them ever says "deployments are blocked".
  */
 
+import { COOLDOWN_WORD, cooldownChipText } from './cooldown';
 import type { Rollout, Environment, RolloutDependency, RolloutGate } from '$lib/../types';
 import { heldBuilds } from './held';
 import { promotionBlock, promotionCandidates, blockingGateNames, type PromotionBlock } from './promotion';
@@ -308,7 +309,7 @@ export type ClassifiedGate = {
 	/** The Kubernetes object name. A HANDLE — never a headline, never a label. */
 	id: string;
 	/** Which writer put it there, derived by join. `unknown` = no join matched. */
-	kind: 'schedule' | 'check' | 'promotion' | 'dependency' | 'approval' | 'unknown';
+	kind: 'schedule' | 'check' | 'promotion' | 'dependency' | 'approval' | 'cooldown' | 'unknown';
 	clears: GateClears;
 	/**
 	 * The gate in words an operator can act on. `Business Hours Only`,
@@ -772,7 +773,7 @@ export function withSchedules(
 	return next;
 }
 
-type GateSummary = { name?: string; kind?: string | null; passing?: boolean; allowedVersions?: string[] | null };
+type GateSummary = { name?: string; kind?: string | null; passing?: boolean; allowedVersions?: string[] | null; message?: string; nextChangeAt?: string };
 
 const shortRev = (rev: string | undefined): string => shortRevisionOrNull(rev) ?? '';
 
@@ -1146,6 +1147,25 @@ function classifyGateInner(
 			contract: dep.contract,
 			have: dep.providedVersion,
 			need: dep.requiredVersion
+		};
+	}
+
+	// COOLDOWN (COOLDOWN-API.md section 4): a policy-owned gate that holds through `allowedVersions` like an approval, but no person clears it,
+	// time does. Decided by the backend's `kind` BEFORE the allow-list test, or it reads as "someone approves it". `clearsAt` is the
+	// controller's own `nextChangeAt` (the earliest held release opening); the dashboard never reimplements the age clock.
+	if (gate?.kind === 'cooldown') {
+		const at = gate.nextChangeAt ?? null;
+		return {
+			id,
+			kind: 'cooldown',
+			clears: 'clock',
+			label: COOLDOWN_WORD,
+			headline: 'Waiting for cooldown',
+			clause: 'the cooldown ends',
+			short: at ? 'In cooldown, ' + cooldownChipText(at).replace(COOLDOWN_WORD + ' · ', '') : 'In cooldown',
+			clearsAt: at,
+			timezone: null,
+			...NOTHING_TO_DRAW
 		};
 	}
 
@@ -1994,11 +2014,13 @@ export function blockingStory(
 	const person = gates.filter((g) => g.clears === 'person');
 	const unknown = gates.filter((g) => g.clears === 'unknown');
 	const upstream = gates.filter((g) => g.clears === 'upstream');
-	const clock = gates.filter((g) => g.clears === 'clock');
+	/* a cooldown clears with the clock but is NOT a deploy window: `story.clock` (read as "a deploy window" everywhere) leaves it out, its time still counts below */
+	const cooldowns = gates.filter((g) => g.kind === 'cooldown');
+	const clock = gates.filter((g) => g.clears === 'clock' && g.kind !== 'cooldown');
 	const checks = gates.filter((g) => g.clears === 'check');
 
 	let clearsAt: string | null = null;
-	for (const g of clock) {
+	for (const g of [...clock, ...cooldowns]) {
 		if (!g.clearsAt) continue;
 		if (!clearsAt || new Date(g.clearsAt) < new Date(clearsAt)) clearsAt = g.clearsAt;
 	}
@@ -2066,6 +2088,10 @@ export function blockingStory(
 	for (const g of unknown) parts.push(g.clause);
 	for (const g of orderedUpstream(upstream)) parts.push(g.clause);
 	for (const g of checks) parts.push(g.clause);
+	for (const g of cooldowns) {
+		const until = g.clearsAt ? formatTimeUntil(g.clearsAt, now) : null;
+		parts.push(until ? `${g.clause} in ${until}` : g.clause);
+	}
 	for (const g of clock) {
 		const until = g.clearsAt ? formatTimeUntil(g.clearsAt, now) : null;
 		// ⭐ P2, operator-walk finding — see `ClassifiedGate.timezone`'s own
@@ -2158,7 +2184,7 @@ export function blockingStory(
 					? upstream[0].kind === 'dependency'
 						? 'dependency'
 						: 'promotion'
-					: clock.length > 0
+					: clock.length > 0 || cooldowns.length > 0
 						? 'clock'
 						: 'check';
 
@@ -2585,6 +2611,7 @@ export function shortStory(story: BlockingStory): string | null {
 	if (story.unknown.length > 0) kinds.push('a rule this dashboard cannot attribute');
 	if (story.upstream.length > 0) kinds.push('another deploy');
 	if (story.clock.length > 0) kinds.push('a deploy window');
+	if (story.gates.some((g) => g.kind === 'cooldown')) kinds.push('a cooldown');
 	if (story.checks.length > 0) kinds.push('a check');
 	return `Held by ${story.gates.length} rules — waiting on ${joinClauses(kinds)}`;
 }

@@ -16,6 +16,7 @@ const SAMPLE: Record<BannerKind, BannerInput> = {
 	'rolling-back': { kind: 'rolling-back', env: 'prod', from: '4.46.0', to: '4.45.0', check: 'HighErrorRate' },
 	'held-dependency': { kind: 'held-dependency', env: 'staging', cause: APP, needs: '~2.9.0', age: '6h' },
 	'held-window': { kind: 'held-window', env: 'prod', window: 'Business hours', opens: '14:00' },
+	'held-cooldown': { kind: 'held-cooldown', env: 'prod', waiting: '0.10.2', opens: 'Dec 27, 10:01 CET' },
 	'held-approval': { kind: 'held-approval', env: 'prod', people: ['Tom Becker'], age: '2h' },
 	'held-promotion': { kind: 'held-promotion', env: 'prod', cause: 'staging', age: '1h' },
 	'held-check': { kind: 'held-check', env: 'staging', check: 'SmokeTests' },

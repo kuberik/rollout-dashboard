@@ -39,6 +39,11 @@ func TestGateRule(t *testing.T) {
 		{"approval owner", mkGate("shop", "a", "checkout", own("ClusterApprovalPolicy", "prod"), nil), RuleRef{"ClusterApprovalPolicy", "prod", ""}},
 		{"approval labels", mkGate("shop", "a", "checkout", nil, map[string]string{
 			"gate.kuberik.com/approval-policy-name": "p", "gate.kuberik.com/approval-policy-kind": "ApprovalPolicy", "gate.kuberik.com/approval-policy-namespace": "shop"}), RuleRef{"ApprovalPolicy", "p", "shop"}},
+		{"cooldown owner", mkGate("shop", "c", "checkout", own("CooldownPolicy", "week"), nil), RuleRef{"CooldownPolicy", "week", "shop"}},
+		{"cluster cooldown owner", mkGate("shop", "c", "checkout", own("ClusterCooldownPolicy", "week"), nil), RuleRef{"ClusterCooldownPolicy", "week", ""}},
+		{"cooldown labels namespaced", mkGate("shop", "c", "checkout", nil, map[string]string{
+			"gate.kuberik.com/cooldown-policy-name": "week", "gate.kuberik.com/cooldown-policy-kind": "CooldownPolicy", "gate.kuberik.com/cooldown-policy-namespace": "shop"}), RuleRef{"CooldownPolicy", "week", "shop"}},
+		{"cooldown label without kind is cluster", mkGate("shop", "c", "checkout", nil, map[string]string{"gate.kuberik.com/cooldown-policy-name": "week"}), RuleRef{"ClusterCooldownPolicy", "week", ""}},
 		{"environment owner", mkGate("shop", "ghd-x", "checkout", own("Environment", "prod"), nil), RuleRef{"Environment", "prod", "shop"}},
 		{"owner beats label", mkGate("shop", "x", "checkout", own("RolloutSchedule", "own"), map[string]string{"gate.kuberik.com/schedule-name": "label"}), RuleRef{"RolloutSchedule", "own", "shop"}},
 		{"unowned", mkGate("shop", "kill-switch", "checkout", nil, nil), RuleRef{"RolloutGate", "kill-switch", ""}},

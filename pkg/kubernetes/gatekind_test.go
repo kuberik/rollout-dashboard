@@ -49,6 +49,10 @@ func TestGateKind(t *testing.T) {
 			return g
 		}(), GateKindApproval},
 		{"schedule-owned gate with allowedVersions is schedule", gateWith(nil, "RolloutSchedule"), GateKindSchedule},
+		{"CooldownPolicy owner is cooldown", gateWith(nil, "CooldownPolicy"), GateKindCooldown},
+		{"ClusterCooldownPolicy owner is cooldown", gateWith(nil, "ClusterCooldownPolicy"), GateKindCooldown},
+		{"cooldown label only is cooldown, not legacy approval", gateWith(map[string]string{"gate.kuberik.com/cooldown-policy-name": "p"}), GateKindCooldown},
+		{"cooldown owner beats approval label", gateWith(map[string]string{"gate.kuberik.com/approval-policy-name": "p"}, "CooldownPolicy"), GateKindCooldown},
 		{"unrecognised owner is unknown", gateWith(nil, "Deployment"), GateKindUnknown},
 	}
 	for _, tc := range cases {
