@@ -277,6 +277,39 @@ describe('buildTopology', () => {
 		expect(ap.revision).toBe('r');
 	});
 
+	it('a newer controller\'s status.wave.waves fills in remote sites the same way', () => {
+		const t = topoOf([
+			withWave(
+				{ site: 'eu', wave: 1 },
+				{
+					site: 'eu',
+					wave: 1,
+					leader: 'eu',
+					waves: [
+						{
+							environment: 'prod',
+							wave: 1,
+							leader: 'eu',
+							sites: ['ap', 'eu'],
+							deregistered: ['old'],
+							succeeded: 1,
+							inProgress: 0,
+							failed: 1,
+							pending: 0,
+							attention: [{ site: 'ap', revision: 'r1', bakeStatus: 'Failed' }]
+						}
+					]
+				}
+			)
+		]);
+		const p = t.tiers[0];
+		expect(p.sites.map((s) => s.site).sort()).toEqual(['ap', 'eu', 'old']);
+		expect(p.liveCount).toBe(2);
+		expect(site(t, 'prod', 'ap')).toMatchObject({ revision: 'r1', bakeStatus: 'Failed' });
+		expect(site(t, 'prod', 'ap').env).toBeUndefined();
+		expect(site(t, 'prod', 'old')).toMatchObject({ deregistered: true });
+	});
+
 	it('deregistered sites are kept but excluded from counts and leadership', () => {
 		const t = topoOf([
 			withWave(
