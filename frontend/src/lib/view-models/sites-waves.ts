@@ -24,7 +24,7 @@
  * a wrong claim.
  */
 import type { Environment } from '../../types';
-import type { TierName, WaveMember, WaveRole } from '../../types/environment-types';
+import type { TierName, WaveMember, WaveRole, WaveStatus, WaveSummary } from '../../types/environment-types';
 import { getEnvironmentRank } from '../env-order';
 
 /** Canonical tiers, earliest first. */
@@ -378,6 +378,28 @@ export function waveReady(env: Environment): WaveReady {
 	}
 }
 
+/**
+ * The sites an Environment reports for its tier and upstream tier, one per
+ * (environment, site), in the older `members` shape. Newer controllers write
+ * `status.wave.waves` (names, counts and up to five attention sites) in place of
+ * `members`; a site's revision and bake are known only when it is in
+ * `attention`. Clusters upgrade at different times, so both shapes are read.
+ */
+export function waveMembersOf(env: Environment): WaveMember[] {
+	const w = env.status?.wave as (WaveStatus & { waves?: WaveSummary[] }) | undefined;
+	if (w?.members?.length) return w.members;
+	const out: WaveMember[] = [];
+	for (const s of w?.waves ?? []) {
+		const att = new Map((s.attention ?? []).map((a) => [a.site, a]));
+		for (const site of s.sites ?? []) {
+			const a = att.get(site);
+			out.push({ environment: s.environment, site, wave: s.wave, revision: a?.revision, bakeStatus: a?.bakeStatus });
+		}
+		for (const site of s.deregistered ?? []) out.push({ environment: s.environment, site, wave: s.wave, deregistered: true });
+	}
+	return out;
+}
+
 // ── topology ──────────────────────────────────────────────────────────────
 
 export type SiteNode = {
@@ -475,7 +497,7 @@ function buildApp(deployName: string, envs: Environment[]): AppTopology {
 		const ownTier = canonicalTier(env.spec?.environment);
 		const ownSite = siteOf(env);
 		const ownOk = !isDuplicate(env);
-		for (const m of env.status?.wave?.members ?? []) {
+		for (const m of waveMembersOf(env)) {
 			const tier = canonicalTier(m.environment);
 			if (!tier) continue;
 			const d = draft(tier, m.site);
