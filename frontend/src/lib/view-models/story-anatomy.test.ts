@@ -30,6 +30,20 @@ describe('storyAnatomy', () => {
 		expect(a?.kind).toBe('held-window');
 		expect(factsText(a!.facts)).toBe('business-hours · 14:00 CEST');
 	});
+	it('a cooldown hold is Waiting for cooldown with the build and the gate reason, never a deploy window', () => {
+		const a = storyAnatomy(story({ gates: [gate({ kind: 'cooldown', clears: 'clock', label: 'Cooldown', reason: '2.4.0-45 opens Dec 29 08:01 UTC (7-day cooldown)' })] }), { waiting: '2.4.0-45' });
+		expect(a?.kind).toBe('held-cooldown');
+		expect(a?.title).toBe('Waiting for cooldown');
+		expect(factsText(a!.facts)).toBe('2.4.0-45 opens Dec 29 08:01 UTC (7-day cooldown)');
+	});
+	it('a cooldown beside an approval is two gates, with the cooldown chip saying Cooling', () => {
+		const gates = [gate({ kind: 'approval' }), gate({ id: 'c', kind: 'cooldown', clears: 'clock' })];
+		const a = storyAnatomy(story({ gates }), {});
+		expect(a?.kind).toBe('held-gates');
+		const chip = a!.facts[0].values.find((v) => v.as === 'gate' && v.kind === 'cooldown');
+		expect(chip).toMatchObject({ name: 'Cooldown' });
+		expect((chip as { state: string }).state).toBe('Cooling');
+	});
 	it('a fault gate stays without anatomy', () => {
 		expect(storyAnatomy(story({ gates: [gate({ kind: 'check', fault: true })] }))).toBeUndefined();
 	});

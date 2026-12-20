@@ -151,7 +151,7 @@ function rollout(opts: {
 	name?: string;
 	releases?: string[];
 	at?: number | null;
-	gates?: Array<{ name: string; passing?: boolean; allowedVersions?: string[] | null }>;
+	gates?: Array<{ name: string; passing?: boolean; allowedVersions?: string[] | null; kind?: string }>;
 	candidates?: string[] | null;
 	pinned?: string | null;
 	bakeStatus?: string;
@@ -844,6 +844,40 @@ describe('blocking-story: the story a page prints, one state at a time', () => {
 		const s = blockingStory(rollout({ at: 1, pinned: 'b2' }), ctxFull, { settled: false });
 		says(s.consequence, 'Newer builds are available and none of them will deploy while the pin is set.');
 		says(s.line!, 'Newer builds are held by the pin.');
+	});
+
+	test('one cooldown gate -- the clock clears it, not a person', () => {
+		const r = rollout({
+			at: 0,
+			gates: [{ name: 'cooldown-upstream-week-alpha-app-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [] }]
+		});
+		const s = blockingStory(r, ctxFull, { place: 'prod', now: new Date('2026-09-01T08:00:00Z') });
+		expect(s.blocked).toBe(true);
+		says(s.headline, 'Waiting for cooldown');
+		says(s.consequence, /until the cooldown ends/);
+		says(s.verdict, 'This clears on its own.');
+		says(shortStory(s), 'In cooldown');
+	});
+
+	test('a cooldown gate never invents a date', () => {
+		const r = rollout({
+			at: 0,
+			gates: [{ name: 'cooldown-upstream-week-alpha-app-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [] }]
+		});
+		const s = blockingStory(r, ctxFull, { place: 'prod' });
+		says(shortStory(s), 'In cooldown');
+	});
+
+	test('a cooldown beside an approval -- two rules, each named by kind', () => {
+		const r = rollout({
+			at: 0,
+			gates: [
+				{ name: 'manual', allowedVersions: [] },
+				{ name: 'cooldown-upstream-week-alpha-app-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [] }
+			]
+		});
+		const s = blockingStory(r, ctxFull, { place: 'prod' });
+		says(shortStory(s), 'Held by 2 rules — waiting on an approval and a cooldown');
 	});
 
 	test('one approval gate -- the only state whose verdict is escalate', () => {

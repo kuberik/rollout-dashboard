@@ -25,8 +25,9 @@ export interface StoryAnatomyCtx {
 	opens?: string | null;
 }
 
-const KIND: Record<ClassifiedGate['kind'], 'window' | 'dependency' | 'approval' | 'promotion' | 'check' | 'unknown'> = {
+const KIND: Record<ClassifiedGate['kind'], 'window' | 'cooldown' | 'dependency' | 'approval' | 'promotion' | 'check' | 'unknown'> = {
 	schedule: 'window',
+	cooldown: 'cooldown',
 	dependency: 'dependency',
 	approval: 'approval',
 	promotion: 'promotion',
@@ -78,13 +79,14 @@ export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDi
 		also,
 		age: ctx.age,
 		people: ctx.people,
-		waiting: kind === 'held-approval' ? ctx.waiting : undefined,
 		/* the caller counts distinct rules from the raw gates (a policy and its own gate are one approval); else one per approval gate */
 		approvals: kind === 'held-approval' ? (ctx.approvals ?? gates.filter((g) => g.kind === 'approval').length) : undefined,
 		cause: kind === 'held-dependency' ? lead?.subject : kind === 'held-promotion' ? (lead?.promotionSource ?? lead?.subject) : undefined,
 		needs: kind === 'held-dependency' ? lead?.need : undefined,
 		check: kind === 'held-check' ? (lead?.displayName ?? lead?.subject ?? lead?.label) : undefined,
 		window: kind === 'held-window' ? (lead?.displayName ?? lead?.label) : undefined,
+		waiting: kind === 'held-approval' || kind === 'held-cooldown' ? ctx.waiting : undefined,
+		reason: kind === 'held-cooldown' ? lead?.reason : undefined,
 		opens: ctx.opens
 	});
 }

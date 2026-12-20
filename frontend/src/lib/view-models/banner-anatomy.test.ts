@@ -16,6 +16,7 @@ const SAMPLE: Record<BannerKind, BannerInput> = {
 	'rolling-back': { kind: 'rolling-back', env: 'prod', from: '4.46.0', to: '4.45.0', check: 'HighErrorRate' },
 	'held-dependency': { kind: 'held-dependency', env: 'staging', cause: APP, needs: '~2.9.0', age: '6h' },
 	'held-window': { kind: 'held-window', env: 'prod', window: 'Business hours', opens: '14:00' },
+	'held-cooldown': { kind: 'held-cooldown', env: 'prod', waiting: '0.10.2', reason: '0.10.2 opens Dec 29 08:01 UTC (7-day cooldown)' },
 	'held-approval': { kind: 'held-approval', env: 'prod', people: ['Tom Becker'], age: '2h' },
 	'held-promotion': { kind: 'held-promotion', env: 'prod', cause: 'staging', age: '1h' },
 	'held-check': { kind: 'held-check', env: 'staging', check: 'SmokeTests' },
@@ -29,7 +30,7 @@ const SAMPLE: Record<BannerKind, BannerInput> = {
 	error: { kind: 'error', subject: 'Rollouts' }
 };
 
-const NAMES = [APP, 'checkout-api', 'staging', 'prod', 'dev', 'eu-west-1', 'Tom Becker', 'Sarah Miller', 'HighErrorRate', 'Business hours', '4.46.0', '4.45.0', '14:00', '6h'];
+const NAMES = [APP, 'checkout-api', 'staging', 'prod', 'dev', 'eu-west-1', 'Tom Becker', 'Sarah Miller', 'HighErrorRate', 'Business hours', '4.46.0', '4.45.0', '0.10.2', '14:00', '6h'];
 
 describe('bannerAnatomy', () => {
 	it('maps every kind to a title, a glyph and a tone', () => {

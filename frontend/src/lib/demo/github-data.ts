@@ -797,6 +797,15 @@ const APPS: Record<string, AppFixture> = {
 		['Retry failed invoice renders with backoff', 'Render invoices in the customer language'],
 		undefined,
 		'Initial invoice-worker release'
+	),
+	/** the cooldown-held rollout of `bypass-demo.ts` (pricing-api, prod): 2.4.0-45 waits out a 7-day cooldown. */
+	'pricing-api': curated(
+		OWNER,
+		'pricing-api',
+		['s-43', 's-44', 's-45'],
+		['Cache price lists per region', 'Round quoted prices to the currency minor unit'],
+		undefined,
+		'Initial pricing-api release'
 	)
 };
 

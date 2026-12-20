@@ -1870,7 +1870,6 @@ lib/components/RolloutNeighbourhood.svelte	code	Not passing
 lib/components/RolloutNeighbourhood.svelte	text	not visible
 lib/components/RolloutNeighbourhood.svelte	code	Open · closes …
 lib/components/RolloutNeighbourhood.svelte	code	passing now
-lib/components/RolloutNeighbourhood.svelte	text	Skip once
 lib/components/RolloutNeighbourhood.svelte	text	Skipped once for
 lib/components/RolloutNeighbourhood.svelte	code	Starts …
 lib/components/RolloutNeighbourhood.svelte	text	This rollout
@@ -2129,6 +2128,7 @@ lib/view-models/banner-anatomy.ts	code	Rolling back
 lib/view-models/banner-anatomy.ts	code	Some data is missing
 lib/view-models/banner-anatomy.ts	code	Unblocks the most
 lib/view-models/banner-anatomy.ts	code	Waiting for approval
+lib/view-models/banner-anatomy.ts	code	Waiting for cooldown
 lib/view-models/banner-anatomy.ts	code	Waiting for promotion
 lib/view-models/banner-anatomy.ts	code	Warning check failed
 lib/view-models/banner-record.ts	code	health check
@@ -2176,6 +2176,7 @@ lib/view-models/blocking-story.ts	code	) reaches it
 lib/view-models/blocking-story.ts	code	a check
 lib/view-models/blocking-story.ts	code	A check is not passing
 lib/view-models/blocking-story.ts	code	a check starts passing
+lib/view-models/blocking-story.ts	code	a cooldown
 lib/view-models/blocking-story.ts	code	a deploy window
 lib/view-models/blocking-story.ts	code	A deploy you start by hand still applies immediately.
 lib/view-models/blocking-story.ts	code	a rule
@@ -2202,6 +2203,7 @@ lib/view-models/blocking-story.ts	code	Held by …
 lib/view-models/blocking-story.ts	code	Held by … — this dashboard cannot tell what clears it
 lib/view-models/blocking-story.ts	code	Held by … rules — waiting on …
 lib/view-models/blocking-story.ts	code	Held: another Environment,
+lib/view-models/blocking-story.ts	code	In cooldown
 lib/view-models/blocking-story.ts	code	is available on this cluster
 lib/view-models/blocking-story.ts	code	is cleared
 lib/view-models/blocking-story.ts	code	is its own upstream
@@ -2240,6 +2242,7 @@ lib/view-models/blocking-story.ts	code	someone approves it
 lib/view-models/blocking-story.ts	code	Something is holding …
 lib/view-models/blocking-story.ts	code	stops being its own upstream
 lib/view-models/blocking-story.ts	code	the build
+lib/view-models/blocking-story.ts	code	the cooldown ends
 lib/view-models/blocking-story.ts	code	the deploy window reopens
 lib/view-models/blocking-story.ts	code	the pin on
 lib/view-models/blocking-story.ts	code	the rule … allows this build
@@ -2260,6 +2263,7 @@ lib/view-models/blocking-story.ts	code	Waiting for … to ship ……
 lib/view-models/blocking-story.ts	code	Waiting for … to ship a newer …
 lib/view-models/blocking-story.ts	code	Waiting for … to ship a newer … — it is on …
 lib/view-models/blocking-story.ts	code	Waiting for a site to register in
+lib/view-models/blocking-story.ts	code	Waiting for cooldown
 lib/view-models/blocking-story.ts	code	Waiting for its upstream environment to deploy this build
 lib/view-models/blocking-story.ts	code	Waiting for someone to approve it
 lib/view-models/blocking-story.ts	code	Waiting for the service it depends on to ship a newer version
@@ -2305,6 +2309,8 @@ lib/view-models/cluster-errors.ts	code	Can't reach … clusters — this page is
 lib/view-models/cluster-errors.ts	code	Can't reach cluster … — its rollouts show their last known state
 lib/view-models/cluster-errors.ts	code	Can't reach cluster … — this page is incomplete
 lib/view-models/cluster-errors.ts	code	Everything on … covers only the clusters that replied — a rollout on … is missing from these counts, not healthy in them.
+lib/view-models/cooldown.ts	code	Skip cooldown
+lib/view-models/cooldown.ts	code	Waiting for cooldown
 lib/view-models/dependencies.ts	code	… version… ahead
 lib/view-models/dependencies.ts	code	… version… waiting to move
 lib/view-models/dependency-graph.ts	code	, … serves …
@@ -2717,9 +2723,11 @@ lib/view-models/rollback-deps.ts	code	Stays on … for this service
 lib/view-models/rollback-deps.ts	code	would break …
 lib/view-models/rollback-deps.ts	code	would break a dependency
 lib/view-models/rollout-gates.ts	code	allows …
+lib/view-models/rollout-gates.ts	code	cooling down
 lib/view-models/rollout-gates.ts	code	Deploy window
 lib/view-models/rollout-gates.ts	code	Health checks
 lib/view-models/rollout-gates.ts	code	in effect
+lib/view-models/rollout-gates.ts	code	no release cooling
 lib/view-models/rollout-gates.ts	code	not given for …
 lib/view-models/rollout-gates.ts	code	not in effect
 lib/view-models/rollout-gates.ts	code	not passing
@@ -2811,6 +2819,8 @@ lib/view-models/waits-for-text.ts	code	a check starts passing
 lib/view-models/waits-for-text.ts	code	a check to start passing
 lib/view-models/waits-for-text.ts	code	an approval
 lib/view-models/waits-for-text.ts	code	someone approves it
+lib/view-models/waits-for-text.ts	code	the cooldown ends
+lib/view-models/waits-for-text.ts	code	the cooldown to end
 lib/view-models/waits-for-text.ts	code	the deploy window reopens
 lib/view-models/waits-for-text.ts	code	the deploy window to reopen
 lib/view-models/waits-for-text.ts	code	to allow
@@ -2932,6 +2942,7 @@ routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	&nbsp;· running 
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	1 new version found!
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	1 rule
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	a check
+routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	a cooldown
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	a deploy window
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	text	A deploy you start by hand still applies immediately.
 routes/rollouts/[cluster]/[namespace]/[name]/+page.svelte	code	a new version

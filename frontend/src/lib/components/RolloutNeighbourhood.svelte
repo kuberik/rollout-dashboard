@@ -72,6 +72,7 @@
 	import ApproveButton from '$lib/components/new/ApproveButton.svelte';
 	import { ForwardStepOutline, ChevronDownOutline } from 'flowbite-svelte-icons';
 	import type { SkipTarget } from '$lib/view-models/skip-rule';
+	import { isCooldownRule, SKIP_COOLDOWN } from '$lib/view-models/cooldown';
 
 	/** What a tile says about skipping its rule once (see the `skipState` prop). */
 	type SkipTileState = { kind: 'pending'; build: string; waitsFor: string[] } | { kind: 'offer'; target: SkipTarget };
@@ -378,13 +379,14 @@
 	 * the same object draws the same mark on the Overview's gate rows, the banner record and here. Never a hue: the type is the glyph + word,
 	 * the colour is the state's.
 	 */
-	type TileType = 'promotion' | 'dependency' | 'approval' | 'window' | 'freeze' | 'check' | 'gate' | 'health' | 'pin';
+	type TileType = 'promotion' | 'dependency' | 'approval' | 'window' | 'cooldown' | 'freeze' | 'check' | 'gate' | 'health' | 'pin';
 	type MarkState = 'held' | 'newest' | 'passed' | 'checking' | 'deploying' | 'failed' | 'behind';
 	const TYPES: Record<TileType, { icon: typeof ShieldCheckOutline; word: string }> = {
 		promotion: { icon: ChevronDoubleRightOutline, word: 'Promotion' },
 		dependency: { icon: ShareNodesOutline, word: 'Dependency' },
 		approval: { icon: UserCircleOutline, word: 'Approval' },
 		window: { icon: CalendarWeekOutline, word: 'Deploy window' },
+		cooldown: { icon: CalendarWeekOutline, word: 'Cooldown' },
 		freeze: { icon: BanOutline, word: 'Freeze' },
 		check: { icon: ShieldCheckOutline, word: 'Check' },
 		gate: { icon: QuestionCircleOutline, word: 'Gate' },
@@ -396,6 +398,7 @@
 		if (b.label?.kind === 'promotion') return 'promotion';
 		if (b.kind === 'approval' || b.mark.clears === 'person') return 'approval';
 		if (b.kind === 'freeze' || b.window?.action === 'Deny') return 'freeze';
+		if (b.kind === 'cooldown') return 'cooldown';
 		if (b.kind === 'schedule' || b.mark.clears === 'clock') return 'window';
 		if (b.kind === 'health') return 'health';
 		if (b.kind === 'pin') return 'pin';
@@ -570,7 +573,7 @@
 
 {#snippet skipButton(t: SkipTarget, kind: 'secondary' | 'ghost' = 'secondary')}
 	<button type="button" class="btn btn-xs btn-{kind} hit-32 shrink-0 max-sm:min-h-11 max-sm:px-3.5 max-sm:text-sm" data-skip-rule onclick={() => onSkipRule?.(t)}>
-		<ForwardStepOutline class="h-4 w-4" aria-hidden="true" />Skip once
+		<ForwardStepOutline class="h-4 w-4" aria-hidden="true" />{isCooldownRule(t.rule) ? SKIP_COOLDOWN : 'Skip once'}
 	</button>
 {/snippet}
 

@@ -79,6 +79,7 @@
  * clause, and none of them ever says "deployments are blocked".
  */
 
+import { COOLDOWN_WORD } from './cooldown';
 import type { Rollout, Environment, RolloutDependency, RolloutGate } from '$lib/../types';
 import { heldBuilds } from './held';
 import { promotionBlock, promotionCandidates, blockingGateNames, type PromotionBlock } from './promotion';
@@ -308,7 +309,7 @@ export type ClassifiedGate = {
 	/** The Kubernetes object name. A HANDLE — never a headline, never a label. */
 	id: string;
 	/** Which writer put it there, derived by join. `unknown` = no join matched. */
-	kind: 'schedule' | 'check' | 'promotion' | 'dependency' | 'approval' | 'unknown';
+	kind: 'schedule' | 'check' | 'promotion' | 'dependency' | 'approval' | 'cooldown' | 'unknown';
 	clears: GateClears;
 	/**
 	 * The gate in words an operator can act on. `Business Hours Only`,
@@ -326,6 +327,8 @@ export type ClassifiedGate = {
 	displayName?: string;
 	/** the kind the BACKEND wrote on the gate summary (`GateSummary.kind`), kept beside the joined `kind` so a closed window still reads as one before the schedule join loads. */
 	backendKind?: string | null;
+	/** The gate's own live hold reason, its `gate.kuberik.com/description` annotation (a cooldown: "0.10.2 is 1 day old; cooldown needs 7 days (opens Dec 29 08:01 UTC)"). Printed as written, never recomputed. */
+	reason?: string | null;
 	/**
 	 * ⭐ THE `until …` FORM, and it is deliberately a NOUN CLAUSE, lowercase,
 	 * never a sentence. Every clause composes behind ONE opener — *"Nothing
@@ -539,6 +542,8 @@ export type GateContext = {
 	sources: { environments: boolean; dependencies: boolean };
 	/** Gate key (`ns/name`) -> the pretty-name annotation of its RolloutGate object, when it has one (QA round 2 A4). */
 	pretty?: Map<string, string>;
+	/** Gate key (`ns/name`) -> the `gate.kuberik.com/description` annotation of its RolloutGate object: the gate's own live hold reason (a cooldown writes "0.10.2 is 1 day old; ..."). */
+	description?: Map<string, string>;
 	/**
 	 * ⭐ WAS `/schedules` EVER CONSULTED FOR THIS JOIN? (2026-09-04,
 	 * load-state audit finding 4: "Wrong gate kind until `/schedules`
@@ -647,6 +652,7 @@ export function buildGateContext(payload: {
 		schedule: new Map(),
 		owners: new Map(),
 		pretty: new Map(),
+		description: new Map(),
 		// ⛔ `!= null` AND NOT A TRUTHINESS TEST. `{ items: [] }` is a source we
 		// consulted and found empty; `null` is a source that was never served.
 		// Collapsing the two is exactly how "no join matched" became "a person
@@ -674,6 +680,8 @@ export function buildGateContext(payload: {
 		const owner = (gate?.metadata?.ownerReferences ?? []).find((o) => o?.controller === true);
 		const pretty = sharedPrettyNameOf(gate?.metadata);
 		if (pretty) ctx.pretty!.set(key(gate?.metadata?.namespace, name), pretty);
+		const why = (gate?.metadata?.annotations as Record<string, string> | undefined)?.['gate.kuberik.com/description'];
+		if (why) ctx.description!.set(key(gate?.metadata?.namespace, name), why);
 		ctx.owners.set(key(gate?.metadata?.namespace, name), {
 			kind: owner?.kind ?? null,
 			name: owner?.name ?? null
@@ -1062,7 +1070,8 @@ export function classifyGate(
 ): ClassifiedGate {
 	const out = classifyGateInner(gate, namespace, ctx);
 	const id = gate?.name ?? 'a rule';
-	return { ...out, displayName: gateDisplayName(id, ctx.pretty?.get(key(namespace, id)) ?? null), backendKind: (gate as { kind?: string | null } | undefined)?.kind ?? null };
+	const reason = ctx.description?.get(key(namespace, id)) ?? null;
+	return { ...out, ...(reason ? { reason } : {}), displayName: gateDisplayName(id, ctx.pretty?.get(key(namespace, id)) ?? null), backendKind: (gate as { kind?: string | null } | undefined)?.kind ?? null };
 }
 
 function classifyGateInner(
@@ -1146,6 +1155,24 @@ function classifyGateInner(
 			contract: dep.contract,
 			have: dep.providedVersion,
 			need: dep.requiredVersion
+		};
+	}
+
+	// COOLDOWN (COOLDOWN-API.md section 4): a policy-owned gate that holds through `allowedVersions` like an approval, but no person clears it,
+	// time does. Decided by the backend's `kind` BEFORE the allow-list test, or it reads as "someone approves it". The "when" is the
+	// gate's own `gate.kuberik.com/description` (`reason`, joined from the RolloutGate object); the dashboard never computes the age clock.
+	if (gate?.kind === 'cooldown') {
+		return {
+			id,
+			kind: 'cooldown',
+			clears: 'clock',
+			label: COOLDOWN_WORD,
+			headline: 'Waiting for cooldown',
+			clause: 'the cooldown ends',
+			short: 'In cooldown',
+			clearsAt: null,
+			timezone: null,
+			...NOTHING_TO_DRAW
 		};
 	}
 
@@ -1994,11 +2021,13 @@ export function blockingStory(
 	const person = gates.filter((g) => g.clears === 'person');
 	const unknown = gates.filter((g) => g.clears === 'unknown');
 	const upstream = gates.filter((g) => g.clears === 'upstream');
-	const clock = gates.filter((g) => g.clears === 'clock');
+	/* a cooldown clears with the clock but is NOT a deploy window: `story.clock` (read as "a deploy window" everywhere) leaves it out */
+	const cooldowns = gates.filter((g) => g.kind === 'cooldown');
+	const clock = gates.filter((g) => g.clears === 'clock' && g.kind !== 'cooldown');
 	const checks = gates.filter((g) => g.clears === 'check');
 
 	let clearsAt: string | null = null;
-	for (const g of clock) {
+	for (const g of [...clock, ...cooldowns]) {
 		if (!g.clearsAt) continue;
 		if (!clearsAt || new Date(g.clearsAt) < new Date(clearsAt)) clearsAt = g.clearsAt;
 	}
@@ -2066,6 +2095,7 @@ export function blockingStory(
 	for (const g of unknown) parts.push(g.clause);
 	for (const g of orderedUpstream(upstream)) parts.push(g.clause);
 	for (const g of checks) parts.push(g.clause);
+	for (const g of cooldowns) parts.push(g.clause);
 	for (const g of clock) {
 		const until = g.clearsAt ? formatTimeUntil(g.clearsAt, now) : null;
 		// ⭐ P2, operator-walk finding — see `ClassifiedGate.timezone`'s own
@@ -2138,7 +2168,7 @@ export function blockingStory(
 	} else if (upstream.length > 0) {
 		verdict = upstreamVerdict(upstream);
 		verdictCoversManual = upstream.some((g) => g.kind === 'dependency');
-	} else if (clearsAt) {
+	} else if (clearsAt || cooldowns.length > 0) {
 		verdict = 'This clears on its own.';
 	} else {
 		verdict = 'This clears on its own once the check passes.';
@@ -2158,7 +2188,7 @@ export function blockingStory(
 					? upstream[0].kind === 'dependency'
 						? 'dependency'
 						: 'promotion'
-					: clock.length > 0
+					: clock.length > 0 || cooldowns.length > 0
 						? 'clock'
 						: 'check';
 
@@ -2585,6 +2615,7 @@ export function shortStory(story: BlockingStory): string | null {
 	if (story.unknown.length > 0) kinds.push('a rule this dashboard cannot attribute');
 	if (story.upstream.length > 0) kinds.push('another deploy');
 	if (story.clock.length > 0) kinds.push('a deploy window');
+	if (story.gates.some((g) => g.kind === 'cooldown')) kinds.push('a cooldown');
 	if (story.checks.length > 0) kinds.push('a check');
 	return `Held by ${story.gates.length} rules — waiting on ${joinClauses(kinds)}`;
 }

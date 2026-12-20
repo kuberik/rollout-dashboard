@@ -61,8 +61,8 @@
 
 	/** a gate row's mark: GateRecord's own kind → glyph table (person = approval, calendar = window, share-nodes = dependency, shield = check, » = promotion) */
 	function gateIcon(kind: GateKind) {
-		const k = kind === 'window' ? 'schedule' : kind === 'approval' ? 'approval' : kind === 'dependency' ? 'dependency' : kind === 'promotion' ? 'promotion' : 'check';
-		const clears = kind === 'window' ? 'clock' : kind === 'approval' ? 'person' : kind === 'unknown' ? 'unknown' : 'check';
+		const k = kind === 'window' || kind === 'cooldown' ? 'schedule' : kind === 'approval' ? 'approval' : kind === 'dependency' ? 'dependency' : kind === 'promotion' ? 'promotion' : 'check';
+		const clears = kind === 'window' || kind === 'cooldown' ? 'clock' : kind === 'approval' ? 'person' : kind === 'unknown' ? 'unknown' : 'check';
 		return gateMark({ kind: k, clears, pending: false } as Parameters<typeof gateMark>[0]);
 	}
 

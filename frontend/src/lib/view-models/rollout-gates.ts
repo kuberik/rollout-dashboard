@@ -49,7 +49,7 @@ import { displayVersionForTag } from '../version-utils';
 import { formatTransitionAt } from '$lib/api/schedules';
 import type { WindowSpec } from './window-bar';
 
-export type GateBoxKind = 'schedule' | 'freeze' | 'approval' | 'gate' | 'health' | 'pin';
+export type GateBoxKind = 'schedule' | 'freeze' | 'cooldown' | 'approval' | 'gate' | 'health' | 'pin';
 export type GateBoxState = 'blocked' | 'clear' | 'unknown';
 
 export type GateBox = {
@@ -93,6 +93,7 @@ const KIND_ORDER: Record<GateBoxKind, number> = {
 	pin: 0,
 	schedule: 1,
 	freeze: 1,
+	cooldown: 1,
 	approval: 2,
 	gate: 3,
 	health: 4
@@ -317,7 +318,8 @@ export function rolloutGateBoxes(args: {
 		const passing = sum?.passing ?? obj?.spec?.passing;
 		/* an allow-list says what the gate lets through, not what it IS: it is an approval only by the one predicate every surface reads (`isApprovalLike`: `kind`, a name only when the payload carries no kind). A hand-written allow-list of unknown kind is a gate with a list. */
 		const listed = Array.isArray(allowed);
-		const approval = isApprovalLike({ name: g, kind: sum?.kind ?? null, allowedVersions: listed ? allowed : null });
+		const cooldown = sum?.kind === 'cooldown';
+		const approval = !cooldown && isApprovalLike({ name: g, kind: sum?.kind ?? null, allowedVersions: listed ? allowed : null });
 		const candidates = promotionCandidates(rollout);
 		/* an allow-list holds EVERY candidate it does not list, not only the focus build: after approving the focus build, a newer unapproved
 		   build is still held, and the tile must not read "Nothing held" beside the held-builds list that names it (UX re-check, #132). */
@@ -325,7 +327,11 @@ export function rolloutGateBoxes(args: {
 		const focusState = stateOf([g]);
 		const state: GateBoxState = focusState !== 'blocked' && refusedByList.length > 0 ? 'blocked' : focusState;
 		let phrase: string;
-		if (listed) {
+		if (cooldown) {
+			/* a cooldown opens by itself: its own reason (`gate.kuberik.com/description`, written by the controller) says why and when, never a clock of ours */
+			const why = (obj?.metadata?.annotations as Record<string, string> | undefined)?.['gate.kuberik.com/description'];
+			phrase = state === 'blocked' && why ? why : candidates.length === 0 ? 'nothing waiting' : state === 'blocked' ? 'cooling down' : 'no release cooling';
+		} else if (listed) {
 			const ok = display(candidates.filter((c) => allowed!.includes(c.tag ?? '')));
 			const refused = display(candidates.filter((c) => !allowed!.includes(c.tag ?? '')));
 			phrase =
@@ -341,16 +347,16 @@ export function rolloutGateBoxes(args: {
 		/* a promotion gate is named by kind, never by the sentence the environment controller published (gate-label.ts) */
 		const label = gateLabel({ kind: sum?.kind ?? null, name: g }, pretty);
 		const title = label.kind === 'promotion' ? gateLabelText(label) : gateDisplayName(g, pretty);
-		const kindWord = approval ? 'Approval' : 'Gate';
+		const kindWord = cooldown ? 'Cooldown' : approval ? 'Approval' : 'Gate';
 		out.push({
 			key: `gate:${g}`,
-			kind: approval ? 'approval' : 'gate',
+			kind: cooldown ? 'cooldown' : approval ? 'approval' : 'gate',
 			state,
 			title,
 			kindWord: label.kind === 'promotion' ? null : title.toLowerCase() === kindWord.toLowerCase() ? null : kindWord,
 			phrase,
 			held: state !== 'blocked' ? [] : focusState === 'blocked' ? heldBy([g]) : refusedByList,
-			mark: approval ? { kind: 'approval', clears: 'person' } : listed ? { kind: 'unknown', clears: 'unknown' } : { kind: 'check', clears: 'check' },
+			mark: cooldown ? { kind: 'schedule', clears: 'clock' } : approval ? { kind: 'approval', clears: 'person' } : listed ? { kind: 'unknown', clears: 'unknown' } : { kind: 'check', clears: 'check' },
 			gates: [g],
 			...(label.kind === 'promotion' ? { label } : {})
 		});

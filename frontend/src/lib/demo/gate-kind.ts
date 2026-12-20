@@ -6,13 +6,14 @@
  * Applied to dev-mock-api's responses only; unit-test fixtures that hand-write `status.gates` keep `kind` ABSENT on purpose: they model a backend
  * that predates #91 (the name-prefix fallback in view-models/wait-cause.ts reads them).
  */
-export type MockGateKind = 'approval' | 'schedule' | 'dependency' | 'promotion' | 'unknown';
+export type MockGateKind = 'approval' | 'schedule' | 'dependency' | 'promotion' | 'cooldown' | 'unknown';
 
 export function mockGateKind(g: { name?: string; allowedVersions?: string[] | null }): MockGateKind {
 	const n = g.name ?? '';
 	if (/^approval-gate-/.test(n)) return 'approval';
 	if (/^(promotion-|ghd-)/.test(n)) return 'promotion';
 	if (/^dependency-/.test(n)) return 'dependency';
+	if (/^cooldown-/.test(n)) return 'cooldown';
 	if (/(^|-)(schedule|window|freeze)(-|$)/.test(n)) return 'schedule';
 	if (g.allowedVersions != null) return 'approval';
 	return 'unknown';
@@ -24,6 +25,15 @@ export function approvalPolicyMeta(namespace: string, rolloutName: string, polic
 		labels: { 'gate.kuberik.com/approval-policy-name': policy, 'gate.kuberik.com/approval-policy-namespace': namespace, 'gate.kuberik.com/approval-policy-kind': 'ApprovalPolicy', 'gate.kuberik.com/rollout-name': rolloutName },
 		annotations: { 'gate.kuberik.com/pretty-name': pretty },
 		ownerReferences: [{ apiVersion: 'kuberik.com/v1alpha1', kind: 'ApprovalPolicy', name: policy, controller: true, blockOwnerDeletion: true }]
+	};
+}
+
+/** The metadata the cooldown controller writes on a policy-owned gate (COOLDOWN-API.md section 4). */
+export function cooldownPolicyMeta(namespace: string, rolloutName: string, policy = 'upstream-week'): { labels: Record<string, string>; annotations: Record<string, string>; ownerReferences: object[] } {
+	return {
+		labels: { 'gate.kuberik.com/cooldown-policy-name': policy, 'gate.kuberik.com/cooldown-policy-namespace': namespace, 'gate.kuberik.com/cooldown-policy-kind': 'CooldownPolicy', 'gate.kuberik.com/rollout-name': rolloutName },
+		annotations: { 'gate.kuberik.com/pretty-name': 'Cooldown' },
+		ownerReferences: [{ apiVersion: 'kuberik.com/v1alpha1', kind: 'CooldownPolicy', name: policy, controller: true }]
 	};
 }
 
@@ -46,6 +56,8 @@ export function mockGateRule(g: Gate, rollout: RolloutMeta | undefined): GateRul
 			return { kind: 'Environment', name: rollout?.name ?? name, ...(namespace ? { namespace } : {}) };
 		case 'dependency':
 			return { kind: 'RolloutDependency', name: name.replace(/^dependency-/, ''), ...(namespace ? { namespace } : {}) };
+		case 'cooldown':
+			return { kind: 'CooldownPolicy', name: 'upstream-week', ...(namespace ? { namespace } : {}) };
 		case 'schedule':
 			return { kind: 'RolloutSchedule', name: name === 'schedule-gate-ck7qx' ? 'checkout-business-hours' : name, ...(namespace ? { namespace } : {}) };
 		default:
