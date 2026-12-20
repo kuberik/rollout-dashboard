@@ -99,6 +99,8 @@ export interface BannerInput {
 	window?: string | null;
 	/** when the window opens ("14:00", "in 2h") */
 	opens?: string | null;
+	/** a gate's own live hold reason, as its controller wrote it (a cooldown: "0.10.2 is 1 day old; ...") */
+	reason?: string | null;
 	/** people who can approve / who acted */
 	people?: string[];
 	/** how many approvals a held-approval banner waits for ("needs 1 approval"), when nothing names who may give them */
@@ -257,7 +259,7 @@ export function gateChip(g: GateFacts): GateChip {
 			const left = g.opensIn ? ' · in ' + g.opensIn : '';
 			return { kind, name: n ?? 'Deploy window', state: g.opens ? `Opens ${g.opens}${left}` : 'Closed' };
 		}
-		case 'cooldown': return { kind, name: 'Cooldown', state: g.opens ? `Opens ${g.opens}` : 'Cooling' };
+		case 'cooldown': return { kind, name: 'Cooldown', state: 'Cooling' };
 		case 'dependency': return { kind, name: n ?? 'Dependency', state: g.need ? `Needs ${g.need}` : 'Not ready' };
 		case 'promotion': return { kind, name: 'Promotion', state: g.source ? `After ${g.source}` : 'Waiting' };
 		case 'check': return { kind, name: n ?? 'Check', state: 'Not passing' };
@@ -336,9 +338,9 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			push(facts, W());
 			break;
 		case 'held-cooldown':
-			/* the release that waits and when it opens: [0.10.2] · Opens Dec 27, 10:01 CET (the controller's clock, never recomputed here) */
+			/* the release that waits, then the gate's own reason (its description; the controller's clock, never recomputed here) */
 			push(facts, fact('Build', chip(i.waiting, true)));
-			push(facts, fact('Opens', text(i.opens)));
+			push(facts, fact('Why', text(i.reason)));
 			push(facts, W());
 			break;
 		case 'held-approval':
@@ -436,9 +438,9 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 	}
 	/* a mixed hold led by another kind still says when its window opens: that is the one clock the reader can wait on */
 	/* (a mixed hold's window countdown was drawn here; AD r2 D8: a visible token belongs to the lead kind, the +1 hold's clock opens under Details) */
-	/* no word twice: a plain-text fact that repeats a title word ("1 test failed" under "Health check failed") goes; names never count */
+	/* (a gate's own reason, "Why", is the controller's sentence and is never trimmed) no word twice: a plain-text fact that repeats a title word ("1 test failed" under "Health check failed") goes; names never count */
 	const tw = new Set(words(TITLE[i.kind]));
-	const kept = facts.filter((f) => f.label === 'Needs' || f.values.some((v) => v.as !== 'text') || !words(f.values.map(valueText).join(' ')).some((w) => tw.has(w)));
+	const kept = facts.filter((f) => f.label === 'Needs' || f.label === 'Why' || f.values.some((v) => v.as !== 'text') || !words(f.values.map(valueText).join(' ')).some((w) => tw.has(w)));
 	const also = i.kind === 'held-gates' ? [] : [...new Set(i.also ?? [])];
 	const shown = kept.slice(0, also.length ? MAX_FACTS - 1 : MAX_FACTS);
 	/* a pin beside the one gate that leads: a quiet "Pinned" chip (its kind is the label, for screen readers and the tooltip) */

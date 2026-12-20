@@ -8,7 +8,6 @@
 import type { BlockingStory, ClassifiedGate } from './blocking-story';
 import { bannerAnatomy, gateChip, heldKind, type BannerAnatomy, type BannerInput, type GateChip } from './banner-anatomy';
 import { formatOpensDay } from '$lib/display-time';
-import { formatCooldownOpens } from './cooldown';
 import { formatTimeUntil } from '$lib/api/schedules';
 
 export interface StoryAnatomyCtx {
@@ -47,7 +46,7 @@ export function storyGateChips(gates: ClassifiedGate[], ctx: StoryAnatomyCtx = {
 			chips.push(gateChip({ kind: 'approval', approvals: ctx.approvals ?? gates.filter((x) => x.kind === 'approval').length }));
 			continue;
 		}
-		chips.push(gateChip({ kind: KIND[g.kind], name: g.kind === 'schedule' ? g.displayName : g.kind === 'check' ? (g.displayName ?? g.subject ?? g.label) : g.kind === 'dependency' ? g.subject : null, opens: g.clearsAt ? (g.kind === 'cooldown' ? formatCooldownOpens(g.clearsAt) : formatOpensDay(g.clearsAt)) : null, opensIn: g.clearsAt ? formatTimeUntil(g.clearsAt) : null, need: g.need, source: g.promotionSource ?? g.subject }));
+		chips.push(gateChip({ kind: KIND[g.kind], name: g.kind === 'schedule' ? g.displayName : g.kind === 'check' ? (g.displayName ?? g.subject ?? g.label) : g.kind === 'dependency' ? g.subject : null, opens: g.clearsAt ? formatOpensDay(g.clearsAt) : null, opensIn: g.clearsAt ? formatTimeUntil(g.clearsAt) : null, need: g.need, source: g.promotionSource ?? g.subject }));
 	}
 	return chips;
 }
@@ -87,6 +86,7 @@ export function storyAnatomy(story: Pick<BlockingStory, 'pinnedTo' | 'pinnedToDi
 		check: kind === 'held-check' ? (lead?.displayName ?? lead?.subject ?? lead?.label) : undefined,
 		window: kind === 'held-window' ? (lead?.displayName ?? lead?.label) : undefined,
 		waiting: kind === 'held-approval' || kind === 'held-cooldown' ? ctx.waiting : undefined,
-		opens: kind === 'held-cooldown' ? (lead?.clearsAt ? formatCooldownOpens(lead.clearsAt) : null) : ctx.opens
+		reason: kind === 'held-cooldown' ? lead?.reason : undefined,
+		opens: ctx.opens
 	});
 }

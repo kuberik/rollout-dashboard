@@ -151,7 +151,7 @@ function rollout(opts: {
 	name?: string;
 	releases?: string[];
 	at?: number | null;
-	gates?: Array<{ name: string; passing?: boolean; allowedVersions?: string[] | null; kind?: string; nextChangeAt?: string }>;
+	gates?: Array<{ name: string; passing?: boolean; allowedVersions?: string[] | null; kind?: string }>;
 	candidates?: string[] | null;
 	pinned?: string | null;
 	bakeStatus?: string;
@@ -846,20 +846,20 @@ describe('blocking-story: the story a page prints, one state at a time', () => {
 		says(s.line!, 'Newer builds are held by the pin.');
 	});
 
-	test('one cooldown gate -- the controller names when it opens; the clock clears it, not a person', () => {
+	test('one cooldown gate -- the clock clears it, not a person', () => {
 		const r = rollout({
 			at: 0,
-			gates: [{ name: 'cooldown-upstream-week-alpha-app-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [], nextChangeAt: '2026-09-04T08:01:00Z' }]
+			gates: [{ name: 'cooldown-upstream-week-alpha-app-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [] }]
 		});
 		const s = blockingStory(r, ctxFull, { place: 'prod', now: new Date('2026-09-01T08:00:00Z') });
 		expect(s.blocked).toBe(true);
 		says(s.headline, 'Waiting for cooldown');
-		says(s.consequence, /until the cooldown ends in /);
+		says(s.consequence, /until the cooldown ends/);
 		says(s.verdict, 'This clears on its own.');
-		says(shortStory(s), /^In cooldown, /);
+		says(shortStory(s), 'In cooldown');
 	});
 
-	test('a cooldown gate with no nextChangeAt yet -- no invented date', () => {
+	test('a cooldown gate never invents a date', () => {
 		const r = rollout({
 			at: 0,
 			gates: [{ name: 'cooldown-upstream-week-alpha-app-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [] }]
@@ -873,7 +873,7 @@ describe('blocking-story: the story a page prints, one state at a time', () => {
 			at: 0,
 			gates: [
 				{ name: 'manual', allowedVersions: [] },
-				{ name: 'cooldown-upstream-week-alpha-app-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [], nextChangeAt: '2026-09-04T08:01:00Z' }
+				{ name: 'cooldown-upstream-week-alpha-app-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [] }
 			]
 		});
 		const s = blockingStory(r, ctxFull, { place: 'prod' });

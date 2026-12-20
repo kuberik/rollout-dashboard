@@ -104,7 +104,6 @@ import { gateDisplayName, prettyNameOf } from './gate-name';
 import { gateLabel, gateLabelText, type GateLabel } from './gate-label';
 import { isApprovalLike } from './place-verdict';
 import { pinnedByWho } from './pin-hold';
-import { formatCooldownOpens } from './cooldown';
 
 /** `b-44, b-45` / `b-43, b-44 +2` — the link box's own short-list rule. */
 export function shortList(builds: string[]): string {
@@ -329,8 +328,9 @@ export function rolloutGateBoxes(args: {
 		const state: GateBoxState = focusState !== 'blocked' && refusedByList.length > 0 ? 'blocked' : focusState;
 		let phrase: string;
 		if (cooldown) {
-			/* a cooldown opens by itself: say WHEN, from the controller's own nextChangeAt (never a clock of ours) */
-			phrase = state === 'blocked' && sum?.nextChangeAt ? `opens ${formatCooldownOpens(sum.nextChangeAt)}` : candidates.length === 0 ? 'nothing waiting' : state === 'blocked' ? 'cooling down' : 'no release cooling';
+			/* a cooldown opens by itself: its own reason (`gate.kuberik.com/description`, written by the controller) says why and when, never a clock of ours */
+			const why = (obj?.metadata?.annotations as Record<string, string> | undefined)?.['gate.kuberik.com/description'];
+			phrase = state === 'blocked' && why ? why : candidates.length === 0 ? 'nothing waiting' : state === 'blocked' ? 'cooling down' : 'no release cooling';
 		} else if (listed) {
 			const ok = display(candidates.filter((c) => allowed!.includes(c.tag ?? '')));
 			const refused = display(candidates.filter((c) => !allowed!.includes(c.tag ?? '')));

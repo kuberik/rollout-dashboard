@@ -643,16 +643,16 @@ describe('blockingStory — the defect the critic filed', () => {
 
 	it('a cooldown-only hold is blocked and clears on its own, but is not a deploy window', () => {
 		const s = blockingStory(
-			rolloutWith('hello-world-prod', [{ name: 'cooldown-upstream-week-x-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [], nextChangeAt: '2026-09-04T08:01:00Z' } as never]),
+			rolloutWith('hello-world-prod', [{ name: 'cooldown-upstream-week-x-7f3a2', kind: 'cooldown', passing: true, allowedVersions: [] } as never]),
 			ctx,
 			{ place: 'prod', now: NOW }
 		);
 		expect(s.blocked).toBe(true);
 		expect(s.clock).toHaveLength(0);
-		expect(s.clearsAt).toBe('2026-09-04T08:01:00Z');
+		expect(s.clearsAt).toBeNull();
 		expect(s.headline).toBe('Waiting for cooldown');
 		expect(s.verdict).toBe('This clears on its own.');
-		expect(s.consequence).toContain('until the cooldown ends in');
+		expect(s.consequence).toContain('until the cooldown ends');
 		expect(s.consequence).not.toContain('deploy window');
 	});
 

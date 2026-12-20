@@ -128,7 +128,7 @@ function recompute(r: Obj): void {
 
 function build(s: Spec): Obj {
 	// COOLDOWN-API.md section 4: passing is always true, the gate holds through `allowedVersions` (nothing old enough yet), and it carries the
-	// controller's own message and nextChangeAt (the day the release turns 7 days old).
+	// the live reason rides on the gate OBJECT's `gate.kuberik.com/description` annotation (see bypassGateObjects), not on the spec.
 	const opens = new Date(hcNow.getTime() + 6 * 24 * 3600_000);
 	const opensText = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(opens).replace(',', '');
 	const gates: Obj[] = [
@@ -139,8 +139,7 @@ function build(s: Spec): Obj {
 					displayName: 'Cooldown',
 					passing: true,
 					allowedVersions: [],
-					message: `${s.next.version} is 1 day old; cooldown needs 7 days (opens ${opensText} UTC)`,
-					nextChangeAt: opens.toISOString(),
+					description: `${s.next.version} is 1 day old; cooldown needs 7 days (opens ${opensText} UTC)`,
 					rule: COOLDOWN_RULE
 				}
 			: {
@@ -213,6 +212,9 @@ export function getBypassEnvironments(): Obj[] {
 	return sitedByApp(envs as never, rollouts as never) as Obj[];
 }
 
+/** The controller's live hold reason, on the same annotation dependency and schedule gates use. */
+const withDescription = <M extends { annotations: Record<string, string> }>(m: M, d?: string): M => (d ? { ...m, annotations: { ...m.annotations, 'gate.kuberik.com/description': d } } : m);
+
 /** The gate objects behind one rollout's summaries, as the detail route serves `rolloutGates`. */
 export function bypassGateObjects(namespace: string, name: string): Obj[] {
 	const r = findBypassRollout(namespace, name);
@@ -220,7 +222,7 @@ export function bypassGateObjects(namespace: string, name: string): Obj[] {
 	return (r.status.gates as Obj[]).map((g) => {
 		const bh = g.rule?.kind === 'ClusterRolloutSchedule';
 		const meta = g.kind === 'cooldown'
-			? cooldownPolicyMeta(namespace, name, COOLDOWN_RULE.name)
+			? withDescription(cooldownPolicyMeta(namespace, name, COOLDOWN_RULE.name), g.description)
 			: bh
 			? {
 					labels: { 'gate.kuberik.com/schedule-name': BH_RULE.name, 'gate.kuberik.com/schedule-kind': BH_RULE.kind, 'gate.kuberik.com/rollout-name': name },
@@ -234,7 +236,7 @@ export function bypassGateObjects(namespace: string, name: string): Obj[] {
 			apiVersion: 'kuberik.com/v1alpha1',
 			kind: 'RolloutGate',
 			metadata: { name: g.name, namespace, ...meta },
-			spec: { rolloutRef: { name }, passing: g.passing, ...(g.allowedVersions ? { allowedVersions: g.allowedVersions } : {}), ...(g.message ? { message: g.message } : {}), ...(g.nextChangeAt ? { nextChangeAt: g.nextChangeAt } : {}) }
+			spec: { rolloutRef: { name }, passing: g.passing, ...(g.allowedVersions ? { allowedVersions: g.allowedVersions } : {}) }
 		};
 	});
 }
