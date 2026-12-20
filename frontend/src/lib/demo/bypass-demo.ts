@@ -139,7 +139,7 @@ function build(s: Spec): Obj {
 					displayName: 'Cooldown',
 					passing: true,
 					allowedVersions: [],
-					description: `${s.next.version} is 1 day old; cooldown needs 7 days (opens ${opensText} UTC)`,
+					description: `${s.next.version} opens ${opensText} UTC (7-day cooldown)`,
 					rule: COOLDOWN_RULE
 				}
 			: {

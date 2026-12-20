@@ -29,7 +29,7 @@ describe('classifyGate: a cooldown gate holds through allowedVersions but no per
 		expect(c.clearsAt).toBeNull();
 	});
 	it('carries the gate description as its reason', () => {
-		const why = '0.10.2 is 1 day old; cooldown needs 7 days (opens Dec 29 08:01 UTC)';
+		const why = '0.10.2 opens Dec 29 08:01 UTC (7-day cooldown)';
 		const ctx = { ...EMPTY_GATE_CONTEXT, description: new Map([['pricing-api-prod/' + gate.name, why]]) };
 		expect(classifyGate(gate, 'pricing-api-prod', ctx).reason).toBe(why);
 		expect(classifyGate(gate, 'pricing-api-prod', EMPTY_GATE_CONTEXT).reason).toBeUndefined();

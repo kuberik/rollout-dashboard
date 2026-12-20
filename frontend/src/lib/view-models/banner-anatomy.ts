@@ -339,7 +339,8 @@ export function bannerAnatomy(i: BannerInput): BannerAnatomy {
 			break;
 		case 'held-cooldown':
 			/* the release that waits, then the gate's own reason (its description; the controller's clock, never recomputed here) */
-			push(facts, fact('Build', chip(i.waiting, true)));
+			/* the reason already names the build: say each fact once */
+			if (!has(i.reason)) push(facts, fact('Build', chip(i.waiting, true)));
 			push(facts, fact('Why', text(i.reason)));
 			push(facts, W());
 			break;
