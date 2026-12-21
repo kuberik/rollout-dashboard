@@ -47,12 +47,14 @@ kubectl config use-context "kind-${CLUSTER_NAME}"
 kubectl apply -f "https://github.com/fluxcd/flux2/releases/download/${FLUX_VERSION}/install.yaml"
 
 # Add Helm repositories
-helm repo add openkruise https://openkruise.github.io/charts/
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
 
-# Install OpenKruise Rollout
-helm template openkruise/kruise-rollout --version 0.6.2 --set rollout.featureGates="AdvancedDeployment=true\,RolloutHistory=false" | kubectl apply -f -
+# Install OpenKruise Rollout from the Kuberik fork (kuberik/rollouts), pinned in
+# scripts/kruise-rollout/kustomization.yaml. Server-side: the CRDs exceed the
+# client-side annotation limit; --force-conflicts takes over clusters set up
+# with the old helm template. Its default feature gate is AdvancedDeployment=true.
+kubectl apply --server-side --force-conflicts -k "${SCRIPT_DIR}/kruise-rollout"
 
 # Install kube-prometheus-stack
 kubectl create ns monitoring -o yaml --dry-run=client | kubectl apply -f -

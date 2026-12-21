@@ -1,0 +1,11 @@
+# OpenKruise Rollout from the Kuberik fork (kuberik/rollouts), pinned to one
+# commit of its main branch. Same API group, kinds and fields as upstream.
+# Move ref and newTag to the first fork release tag once it exists.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - https://github.com/kuberik/rollouts/config/default?ref=0df01fc720b5704be44db3121844b1f32a9fc52c
+images:
+  - name: controller
+    newName: ghcr.io/kuberik/kruise-rollout
+    newTag: sha-0df01fc
