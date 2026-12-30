@@ -282,9 +282,6 @@ function fixtureOf(c: Case, index: number): Fixture {
 				}
 			: {
 					bakeStartTime: ago(c.deployed - 2),
-					/* the bake clock is stopped while a selected check is Pending: since the check last changed, plus one earlier hold */
-					bakeHoldStartTime: ago(5),
-					bakeHeldDuration: '1m30s'
 				})
 	};
 	const top = 4 + (c.newer ?? 0);

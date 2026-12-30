@@ -41,9 +41,9 @@
  * reverted ranges"); `pr-pipeline.test.ts`'s revert fixture asserts the
  * CURRENT behaviour so a future fix has something concrete to change.
  */
-import { bakeHeldMs, bakePaused, type BakeHoldFields } from '$lib/bake-hold';
+import { releaseBake, deployLeftMs, hasChecks } from './bake-checks';
 import { availableReleases, noReleasesOf } from '$lib/releases/registry.svelte';
-import type { Rollout, Environment, RolloutDependency } from '$lib/../types';
+import type { Rollout, Environment, RolloutDependency, HealthCheck } from '$lib/../types';
 import { releaseMetadataUnresolved } from '$lib/../types';
 import { getDisplayVersion } from '$lib/utils';
 import { parseGoDuration } from '$lib/utils';
@@ -134,10 +134,8 @@ export type PrCell = {
 	since: string | null;
 	/** This rollout's own median bake span, `null` under a 2-sample guard. */
 	usuallyMs: number | null;
-	/** Time left against `deployTimeout`/`bakeTime`, or `null`. */
+	/** Time left on the bake (the engine's rows, else `spec.bakeTime`) or the deploy deadline, or `null`. */
 	bakeLeftMs: number | null;
-	/** a baking cell whose clock is stopped by a not-Healthy check */
-	bakePaused?: boolean;
 	/** The display name of the build this cell is about, `''` when none. */
 	releaseLabel: string;
 	/** The git revision this cell is about, `null` when none. */
@@ -644,15 +642,14 @@ function displayVersionForTag(rollout: Rollout, tag: string): string {
 function deadlineLeftMs(
 	startIso: string | undefined,
 	duration: string | undefined,
-	now: Date,
-	hold?: BakeHoldFields | null
+	now: Date
 ): number | null {
 	if (!startIso || !duration) return null;
 	const totalMs = parseGoDuration(duration);
 	if (!totalMs) return null;
 	const start = new Date(startIso).getTime();
 	if (!Number.isFinite(start)) return null;
-	return totalMs - (now.getTime() - start - bakeHeldMs(hold, now));
+	return totalMs - (now.getTime() - start);
 }
 
 /**
@@ -814,7 +811,9 @@ function buildCell(
 	meta: PrPipelineMeta,
 	gateCtx: GateContext,
 	now: Date,
-	containmentKnown: boolean
+	containmentKnown: boolean,
+	/** the rollout's selected HealthChecks, when the caller has them (clocks are read off the checks); without them the legacy `spec.bakeTime` clock answers */
+	checks?: readonly HealthCheck[] | null
 ): PrCell {
 	const status = rollout.status ?? {};
 	const history = status.history ?? [];
@@ -1010,13 +1009,15 @@ function buildCell(
 		// list this used to be (duplicated again in the combined guard above)
 		// is gone — see `bakeStatusLanded`'s own doc for why that drifted.
 		if (!bakeStatusLanded(bakeStatus)) {
+			// the checks' own bake for this attempt (else the legacy spec.bakeTime clock)
+			const bake = releaseBake(rollout, checks, now);
 			if (bakeStatus === 'Deploying') {
 				return cell({
 					...NOTHING,
 					state: 'deploying',
 					reason: 'deploying now',
 					since: head?.timestamp ?? null,
-					bakeLeftMs: deadlineLeftMs(head?.timestamp, rollout.spec?.deployTimeout, now),
+					bakeLeftMs: hasChecks(checks) ? deployLeftMs(rollout, checks, now) : deadlineLeftMs(head?.timestamp, rollout.spec?.deployTimeout, now),
 					releaseLabel,
 					revision: headRevision
 				});
@@ -1025,10 +1026,9 @@ function buildCell(
 				return cell({
 					...NOTHING,
 					state: 'baking',
-					bakePaused: bakePaused(head),
-					reason: bakePaused(head) ? 'baking, waiting on a check' : rollout.spec?.bakeTime ? 'baking' : 'baking, no timer',
+					reason: bake?.checks.some((c) => c.phase === 'Waiting' && c.started) ? 'baking, waiting on a check' : bake && bake.totalMs > 0 ? 'baking' : 'baking, no timer',
 					since: head?.bakeStartTime ?? head?.timestamp ?? null,
-					bakeLeftMs: deadlineLeftMs(head?.bakeStartTime, rollout.spec?.bakeTime, now, head),
+					bakeLeftMs: bake?.leftMs ?? null,
 					releaseLabel,
 					revision: headRevision
 				});
@@ -1039,7 +1039,7 @@ function buildCell(
 					state: 'retrying',
 					reason: head?.bakeStatusMessage || 'retrying the bake',
 					since: head?.bakeStartTime ?? head?.timestamp ?? null,
-					bakeLeftMs: deadlineLeftMs(head?.bakeStartTime, rollout.spec?.bakeTime, now, head),
+					bakeLeftMs: bake?.leftMs ?? null,
 					releaseLabel,
 					revision: headRevision
 				});
@@ -1877,7 +1877,7 @@ export function buildPrPipeline(
 	rolloutDependencies: { items?: RolloutDependency[] } | null | undefined,
 	now: Date = new Date(),
 	/** `graph`: `prPipelineGraph()` over these same inputs, built once by a caller with many changes. */
-	opts: { graph?: RolloutGraph; /** `prPipelineShared()` over the same inputs: the gate context and app groups, built once for many changes (changes-why perf) */ shared?: PrPipelineShared } = {}
+	opts: { graph?: RolloutGraph; /** the selected HealthChecks of a rollout, for bake clocks and deadlines (absent: the legacy `spec.bakeTime` / `spec.deployTimeout`) */ checksFor?: (rollout: Rollout) => readonly HealthCheck[] | null | undefined; /** `prPipelineShared()` over the same inputs: the gate context and app groups, built once for many changes (changes-why perf) */ shared?: PrPipelineShared } = {}
 ): PrPipelineVM {
 	const set = buildContainedSet(meta);
 	const gateCtx =
@@ -1944,7 +1944,8 @@ export function buildPrPipeline(
 					meta,
 					gateCtx,
 					now,
-					containmentKnown
+					containmentKnown,
+					opts.checksFor?.(c.rollout)
 				);
 				// ⭐ ROUND 2 ("worst-wins", see `PrCell.stuck`'s own doc) — the
 				// SAME shared predicate every list surface reads, run on THIS

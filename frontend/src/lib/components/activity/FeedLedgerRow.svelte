@@ -136,7 +136,6 @@
 		failedHealthCheck: { icon: CloseCircleOutline, tone: 'danger' },
 		deploying: { icon: RefreshOutline, tone: 'active' },
 		checking: { icon: ClockOutline, tone: 'progress' },
-		paused: { icon: PauseOutline, tone: 'held' },
 		held: { icon: PauseOutline, tone: 'held' },
 		approved: { icon: BadgeCheckOutline, tone: 'success' },
 		pinned: { icon: MapPinOutline, tone: 'held' }

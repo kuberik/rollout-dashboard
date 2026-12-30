@@ -2017,7 +2017,7 @@ describe('deploy-risk: skipping one rule, what production asks for and why', () 
 	});
 });
 
-describe('deploy-risk: a retry states what it destroys', () => {
+describe('deploy-risk: a retry states what it keeps', () => {
 	const prod = (o: any = {}) => ({
 		direction: 'retry' as const,
 		production: true,
@@ -2030,7 +2030,7 @@ describe('deploy-risk: a retry states what it destroys', () => {
 	test('unvouched retry into production -- four facts, in the order a reader needs them', () => {
 		const lines = retryConsequences(
 			prod(),
-			{ failingChecks: ['latency'], clearsFailureDetail: true },
+			{ failingChecks: ['latency'], hasFailureRecord: true },
 			'064b655'
 		);
 		says(lines[0], 'Retries 064b655 in prod — the same build whose last deploy here failed.');
@@ -2041,13 +2041,13 @@ describe('deploy-risk: a retry states what it destroys', () => {
 		says(lines[2], 'latency is still failing right now. Nothing has re-checked this build since.');
 		says(
 			lines[3],
-			'Retrying resets that check to “Pending — reset due to new deployment”, which clears the recorded failure detail.'
+			'The earlier failure stays on record; the retry counts only new errors.'
 		);
 	});
 
 	test('with no tag in hand it still names the target, never a bare Retry', () => {
 		says(
-			retryConsequences(prod(), { failingChecks: [], clearsFailureDetail: false })[0],
+			retryConsequences(prod(), { failingChecks: [], hasFailureRecord: false })[0],
 			'Retries the current build in prod — the same build whose last deploy here failed.'
 		);
 	});
@@ -2056,7 +2056,7 @@ describe('deploy-risk: a retry states what it destroys', () => {
 		says(
 			retryConsequences(prod({ vouched: true }), {
 				failingChecks: [],
-				clearsFailureDetail: false
+				hasFailureRecord: false
 			})[1],
 			'Every rule here allows this build. Retrying deploys it again and runs its checks again.'
 		);
@@ -2065,7 +2065,7 @@ describe('deploy-risk: a retry states what it destroys', () => {
 	test('several failing checks are counted, listed and capped', () => {
 		const many = retryConsequences(prod(), {
 			failingChecks: ['a', 'b', 'c', 'd'],
-			clearsFailureDetail: true
+			hasFailureRecord: true
 		});
 		says(
 			many[2],
@@ -2073,21 +2073,18 @@ describe('deploy-risk: a retry states what it destroys', () => {
 		);
 		says(
 			many[3],
-			'Retrying resets those checks to “Pending — reset due to new deployment”, which clears the recorded failure detail.'
+			'The earlier failure stays on record; the retry counts only new errors.'
 		);
 	});
 
 	/**
-	 * THE WORST CASE AND THE ONE WITH ITS OWN SENTENCE: a check that failed
-	 * and has RECOVERED still carries `lastErrorTime`, and
-	 * `ResetHealthCheckStatus` sets it to nil. Losing the only record that
-	 * anything went wrong is not the same event as losing a message that is
-	 * still on screen.
+	 * A check that failed and has RECOVERED still carries `lastErrorTime`. A retry
+	 * writes no health check, so the record stays; only errors after the retry count.
 	 */
-	test('a retry with nothing failing now still says it erases the record', () => {
+	test('a retry with nothing failing now still says the record stays', () => {
 		says(
-			retryConsequences(prod(), { failingChecks: [], clearsFailureDetail: true })[2],
-			'Retrying resets this rollout’s health checks to “Pending — reset due to new deployment”, which erases the record that anything failed here.'
+			retryConsequences(prod(), { failingChecks: [], hasFailureRecord: true })[2],
+			'The earlier failure stays on record; the retry counts only new errors.'
 		);
 	});
 

@@ -55,6 +55,7 @@ lib/api/github.ts	code	No access to this repository
 lib/api/github.ts	code	No response from the server
 lib/api/github.ts	code	You do not have access to this repository
 lib/api/health-checks.ts	code	health checks: HTTP …
+lib/api/health-checks.ts	code	step health checks: HTTP …
 lib/api/logs.ts	code	Stream closed
 lib/api/pulls.ts	code	Connect GitHub to see this pull request
 lib/api/pulls.ts	code	Failed to fetch pull request
@@ -575,12 +576,15 @@ lib/components/HealthChecksCard.svelte	code	… failing
 lib/components/HealthChecksCard.svelte	code	… healthy
 lib/components/HealthChecksCard.svelte	code	… pending
 lib/components/HealthChecksCard.svelte	code	… recovered
+lib/components/HealthChecksCard.svelte	text	Bake failed … …
 lib/components/HealthChecksCard.svelte	code	Datadog incidents
 lib/components/HealthChecksCard.svelte	code	Datadog monitor
 lib/components/HealthChecksCard.svelte	code	health check
 lib/components/HealthChecksCard.svelte	title	Health checks
 lib/components/HealthChecksCard.svelte	code	Helm release
+lib/components/HealthChecksCard.svelte	code	Kubernetes resources
 lib/components/HealthChecksCard.svelte	text	No health checks select this rollout, so a deploy counts as done when its steps finish.
+lib/components/HealthChecksCard.svelte	text	Nothing to check
 lib/components/HealthChecksCard.svelte	code	Prometheus alert
 lib/components/HealthChecksCard.svelte	text	Show … more
 lib/components/HistorySummaryCard.svelte	text	Last failure
@@ -744,7 +748,7 @@ lib/components/LogsViewer.svelte	aria-label	Visible columns
 lib/components/LogsViewer.svelte	label	visible log lines
 lib/components/ManifestDiff.svelte	text	… line … :
 lib/components/ManifestDiff.svelte	text	… unchanged line … below
-lib/components/new/app/app-model.ts	code	: ''}…: bake paused, waiting on a health check
+lib/components/new/app/app-model.ts	code	: ''}…: canary step paused
 lib/components/new/app/app-model.ts	code	: 'in sequence'}
 lib/components/new/app/app-model.ts	code	… · ${failed.length === 1 ? failed[0] :
 lib/components/new/app/app-model.ts	code	… behind
@@ -765,6 +769,7 @@ lib/components/new/app/app-model.ts	code	} failed here
 lib/components/new/app/app-model.ts	code	} in …
 lib/components/new/app/app-model.ts	code	${app ?
 lib/components/new/app/app-model.ts	code	a rule
+lib/components/new/app/app-model.ts	code	Continues when a person continues the step
 lib/components/new/app/app-model.ts	code	Custom build
 lib/components/new/app/app-model.ts	code	follows …
 lib/components/new/app/app-model.ts	code	health checks
@@ -788,7 +793,6 @@ lib/components/new/app/app-model.ts	code	Pinned to …
 lib/components/new/app/app-model.ts	code	Releases when the pin is cleared
 lib/components/new/app/app-model.ts	code	Rolled back
 lib/components/new/app/app-model.ts	code	ROLLED BACK
-lib/components/new/app/app-model.ts	code	The bake clock restarts when the check is Healthy again
 lib/components/new/app/app-model.ts	code	Then … more … follow….
 lib/components/new/app/app-model.ts	code	Up to date
 lib/components/new/app/app-model.ts	code	wave …
@@ -2022,14 +2026,12 @@ lib/view-models/activity-figures.ts	code	… a day
 lib/view-models/activity-figures.ts	code	… an hour
 lib/view-models/activity-figures.ts	code	… checking
 lib/view-models/activity-figures.ts	code	… deploying
-lib/view-models/activity-figures.ts	code	… paused
 lib/view-models/activity-groups.ts	code	… deploy…
 lib/view-models/activity-groups.ts	code	… prod
 lib/view-models/activity-verb.ts	code	health check
 lib/view-models/activity-verb.ts	code	is checking
 lib/view-models/activity-verb.ts	code	is deploying
 lib/view-models/activity-verb.ts	code	is held
-lib/view-models/activity-verb.ts	code	is paused
 lib/view-models/activity-verb.ts	code	rolled back
 lib/view-models/activity-verb.ts	code	Rolled back
 lib/view-models/activity-verb.ts	code	was approved
@@ -2094,6 +2096,8 @@ lib/view-models/auto-rollback.ts	code	this build
 lib/view-models/auto-rollback.ts	code	Warning check failed
 lib/view-models/auto-rollback.ts	code	Warning checks failed
 lib/view-models/auto-rollback.ts	code	Would roll back
+lib/view-models/bake-checks.ts	code	did not finish its bake in time
+lib/view-models/bake-evaluate.ts	code	Re-check for
 lib/view-models/banner-anatomy.ts	code	… more approver…
 lib/view-models/banner-anatomy.ts	code	… more gate…
 lib/view-models/banner-anatomy.ts	code	… rollout…
@@ -2379,13 +2383,11 @@ lib/view-models/deploy-risk.ts	code	Nothing has vouched for this build in …. T
 lib/view-models/deploy-risk.ts	code	Prod is selected. Type
 lib/view-models/deploy-risk.ts	code	Retries … in … — the same build whose last deploy here failed.
 lib/view-models/deploy-risk.ts	code	Retries the current build in … — the same build whose last deploy here failed.
-lib/view-models/deploy-risk.ts	code	Retrying resets that check to “Pending — reset due to new deployment”, which clears the recorded failure detail.
-lib/view-models/deploy-risk.ts	code	Retrying resets this rollout’s health checks to “Pending — reset due to new deployment”, which erases the record that anything failed here.
-lib/view-models/deploy-risk.ts	code	Retrying resets those checks to “Pending — reset due to new deployment”, which clears the recorded failure detail.
 lib/view-models/deploy-risk.ts	code	Roll back
 lib/view-models/deploy-risk.ts	code	Several builds are selected, so type the rule's name.
 lib/view-models/deploy-risk.ts	code	The controller rolled this build back because … failed.
 lib/view-models/deploy-risk.ts	code	The controller rolled this build back.
+lib/view-models/deploy-risk.ts	code	The earlier failure stays on record; the retry counts only new errors.
 lib/view-models/deploy-risk.ts	code	This build already failed here. Type
 lib/view-models/deploy-risk.ts	code	This changes …. Every rule currently allows this build, so this is the move the controller would make on its own — it just has not made it yet.…
 lib/view-models/deploy-risk.ts	code	This changes …. Type
@@ -2498,12 +2500,9 @@ lib/view-models/history-approval.ts	code	approved by …
 lib/view-models/history-approval.ts	code	Approved by …
 lib/view-models/history-approval.ts	code	Approved by … (…)
 lib/view-models/history-approval.ts	code	Approved by RolloutApproval … (no verified approver)
-lib/view-models/history-current-chip.ts	code	… check… pending
 lib/view-models/history-current-chip.ts	code	… failed
-lib/view-models/history-current-chip.ts	code	Bake paused
 lib/view-models/history-current-chip.ts	code	Checking for
 lib/view-models/history-current-chip.ts	code	Deploying for
-lib/view-models/history-current-chip.ts	code	Paused for
 lib/view-models/home-model.ts	code	deploy window
 lib/view-models/home-model.ts	code	health check failing
 lib/view-models/home-status.ts	code	… and …
@@ -2523,6 +2522,7 @@ lib/view-models/journey.ts	code	… · …${rev ?
 lib/view-models/journey.ts	code	… · ${lagLabel({ builds: n.behind })}
 lib/view-models/journey.ts	code	… · cancelled
 lib/view-models/journey.ts	code	… · checking
+lib/view-models/journey.ts	code	… · checking${rev ?
 lib/view-models/journey.ts	code	… · deploying
 lib/view-models/journey.ts	code	… · deploying${rev ?
 lib/view-models/journey.ts	code	… · failed
@@ -2736,7 +2736,6 @@ lib/view-models/rollout-state-chip.ts	code	A canary step waits for a person to c
 lib/view-models/rollout-state-chip.ts	code	A newer build is held by a rule
 lib/view-models/rollout-state-chip.ts	code	A newer build waits for an approval
 lib/view-models/rollout-state-chip.ts	code	The controller rolled this place back to its last healthy build
-lib/view-models/rollout-state-chip.ts	code	The new version is live; the bake clock is stopped while a health check is not healthy
 lib/view-models/skip-rule.ts	code	… lets
 lib/view-models/skip-rule.ts	code	… lets each rollout's held build through once.
 lib/view-models/skip-rule.ts	code	… skipped once for …

@@ -15,7 +15,7 @@
  * Severity: `failure` (a check failing now, a failed deploy or bake) is the
  * loud kind; everything else is `signal`, quieter but listed.
  */
-import { bakeHeldMs } from '$lib/bake-hold';
+import { releaseBake } from './bake-checks';
 import { availableReleases } from '$lib/releases/registry.svelte';
 import type { RolloutCard } from '$lib/rollout-cards';
 import type { HealthCheck } from '$lib/../types';
@@ -27,7 +27,7 @@ import { regionTally } from '$lib/view-models/home-status';
 import { waitingSince } from '$lib/view-models/fleet-facts';
 import { eventAge } from '$lib/view-models/event-age';
 import { kApp } from '$lib/view-models/kstairs';
-import { shortenVersion, getDisplayVersion, failureKind, parseGoDuration } from '$lib/utils';
+import { shortenVersion, getDisplayVersion, failureKind } from '$lib/utils';
 import { shortRevision } from '$lib/version-utils';
 import * as msg from '$lib/paraglide/messages';
 import { healthCheckKey } from '$lib/health-check-key';
@@ -312,15 +312,16 @@ export function fleetSignals(input: FleetSignalsInput): FleetSignal[] {
 
 		// ── Slow bakes: running or ran past the bake its rollout is set to. ─
 		// The rollout-controller ends a bake exactly at bakeStartTime + spec.bakeTime
-		// (handleBakeTime requeues for that instant) and, with no bakeTime, at once.
+		// (handleBakeTime requeues for that instant) and, with no bakeTime, at once; with checks the length is the longest check's bake.
 		// So a bake is slow only when it outlives spec.bakeTime by more than
 		// SLOW_BAKE_MARGIN_MS; within the bake time it is on schedule, however it
 		// compares with earlier bakes.
-		const bakeTimeMs = c.rollout.spec?.bakeTime ? parseGoDuration(c.rollout.spec.bakeTime) : 0;
+		// the bake the rollout is set to: the longest check's length (patch-scaled), else spec.bakeTime
+		const bakeTimeMs = releaseBake(c.rollout, healthChecks?.get(healthCheckKey(c.sourceCluster, c.ns, c.name)), new Date(T))?.totalMs ?? 0;
 		if (head?.bakeStartTime && bakeTimeMs > 0) {
 			const start = Date.parse(head.bakeStartTime);
 			const end = head.bakeEndTime ? Date.parse(head.bakeEndTime) : T;
-			const span = end - start - bakeHeldMs(head, new Date(end));
+			const span = end - start;
 			const recent = T - end < SIGNAL_WINDOWS.retryMs;
 			if (recent && span > bakeTimeMs + SIGNAL_WINDOWS.slowBakeMarginMs)
 				push({ kind: 'slow-bake', severity: 'signal', app: c.name, env: placeOf(c), tier, since: head.bakeStartTime, facts: { kind: 'slow-bake', spanMs: span, bakeTimeMs }, href: href(c) }, c);
@@ -375,7 +376,7 @@ export function fleetSignals(input: FleetSignalsInput): FleetSignal[] {
 	// ── Per app: stalls (waitCause) and prod drift (regionTally). ────────
 	for (const lane of lanes) {
 		const m = kApp(lane, isApproval);
-		const cause = waitCause(m, { now, idOf: (v) => (v ? shortenVersion(v) : ''), isApproval });
+		const cause = waitCause(m, { now, idOf: (v) => (v ? shortenVersion(v) : ''), isApproval, checksFor: (c) => healthChecks?.get(healthCheckKey(c.sourceCluster, c.ns, c.name)) });
 		// A wait still inside the normal cycle, but longer than this place usually waits.
 		if (cause?.kind === 'cycle' && cause.waitedMs != null) {
 			const place = cause.place;

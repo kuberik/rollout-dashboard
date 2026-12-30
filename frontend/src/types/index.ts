@@ -10,8 +10,25 @@ type RetiredReleaseLists = 'availableReleases' | 'releaseCandidates' | 'gatedRel
 export type SchemaRelease = NonNullable<
 	NonNullable<RolloutSchema['status']>['availableReleases']
 >[number];
-export type Rollout = Omit<RolloutSchema, 'status'> & {
-	status?: Omit<NonNullable<RolloutSchema['status']>, RetiredReleaseLists>;
+type RolloutStatusBase = Omit<NonNullable<RolloutSchema['status']>, RetiredReleaseLists>;
+type HistoryBase = NonNullable<RolloutStatusBase['history']>[number];
+/**
+ * A bake keeps no state on the Rollout: the dashboard judges each HealthCheck from its own status (`$lib/view-models/bake-evaluate`,
+ * a mirror of rollout-controller `pkg/bake`). What it needs from the Rollout is the attempt counter (rises on a deploy and a retry; absent = 0
+ * before the bake engine), the release a history entry deployed being a patch (`version.patches`), and `spec.patches.bakePercent`.
+ * Hand-written: the generated schema (scripts/generate-types.sh) predates them.
+ */
+export type Rollout = Omit<RolloutSchema, 'status' | 'spec'> & {
+	spec?: NonNullable<RolloutSchema['spec']> & {
+		/** how patch releases roll out: every bake runs bakePercent % of its time (floored at the check's minTime) */
+		patches?: { bakePercent?: number };
+	};
+	status?: Omit<RolloutStatusBase, 'history'> & {
+		history?: (Omit<HistoryBase, 'version'> & {
+			attempt?: number;
+			version: HistoryBase['version'] & { patches?: string };
+		})[];
+	};
 };
 export type RolloutGate = components['schemas']['RolloutGate'];
 /** One measurement a health check reports (rollout-controller `status.observations[]`, max 16). Values are decimal strings. */
@@ -33,7 +50,26 @@ export type HealthObservation = {
 	message?: string;
 };
 type HealthCheckBase = components['schemas']['HealthCheck'];
-export type HealthCheck = Omit<HealthCheckBase, 'status'> & { status?: NonNullable<HealthCheckBase['status']> & { observations?: HealthObservation[] } };
+/** `spec.bake`: `time` is how long the check must be healthy (patch scaling shortens it), `timeout` the ABSOLUTE deadline for the whole bake from the attempt's start (greater than `time`; scaling never shortens it) */
+export type HealthCheckBakeSpec = { time?: string; minTime?: string; timeout?: string };
+/** `spec.sourceRef`: the producer that generated the check (a ResourceHealthCheck, PrometheusAlertCheck ...); unset on a hand-written check */
+export type HealthCheckSourceRef = { apiVersion: string; kind: string; name: string };
+export type HealthCheck = Omit<HealthCheckBase, 'status' | 'spec'> & {
+	spec?: NonNullable<HealthCheckBase['spec']> & { bake?: HealthCheckBakeSpec; sourceRef?: HealthCheckSourceRef };
+	status?: NonNullable<HealthCheckBase['status']> & {
+		observations?: HealthObservation[];
+		/** when the provider last evaluated the check (RFC3339) */
+		lastEvaluatedTime?: string;
+		/** the check's health history, written by the provider (pkg/bake.Observe); `Evaluate` reads it, see `bake-evaluate.ts`.
+		 *  healthySince: since when what the check observes has been healthy (Unhealthy clears it, and so does a change in what is observed;
+		 *  a plain Pending leaves it). */
+		healthySince?: string;
+		/** for which (deploymentId, attempt) of each Rollout that selects the check it was last reset; the Rollout's reading is fresh when its own entry equals its current pair and the status is not the reset */
+		observedRollouts?: { namespace: string; name: string; deploymentId: number; attempt: number }[];
+		/** the identity of what the check observes; a change restarts healthySince (provider-side, nothing to read here) */
+		observed?: { hash: string; count: number; since: string; filledAt?: string; joined?: number; members?: string[] };
+	};
+};
 export type Environment = components['schemas']['Environment'];
 export type RolloutTest = components['schemas']['RolloutTest'];
 export type Kustomization = components['schemas']['Kustomization'];

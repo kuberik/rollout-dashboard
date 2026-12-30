@@ -134,18 +134,13 @@ import { nodeStateFromCell, frontierStateWord } from './journey';
 import { tone } from './state-tone';
 import { stateWord, stateInk } from '$lib/components/new/state-words';
 
-describe('a held bake reads Paused, a running bake reads Checking', () => {
+describe('an in-progress bake reads Checking', () => {
 	const card = (over: Record<string, unknown>) =>
-		({ statusKey: 'active', checkFailure: null, stuck: null, bakeStatus: 'InProgress', bakeHeld: false, ...over }) as never;
-	it('InProgress and held is paused; InProgress and not held is checking', () => {
-		expect(nodeState(card({ bakeHeld: true }))).toBe('paused');
-		expect(nodeState(card({ bakeHeld: false }))).toBe('checking');
-	});
-	it('a held bake that is not in progress does not read paused', () => {
-		expect(nodeState(card({ bakeStatus: 'Deploying', bakeHeld: true }))).toBe('deploying');
+		({ statusKey: 'active', checkFailure: null, stuck: null, bakeStatus: 'InProgress', ...over }) as never;
+	it('InProgress is checking', () => {
+		expect(nodeState(card({}))).toBe('checking');
 	});
 	it('the pipeline cell maps the same way', () => {
-		expect(nodeStateFromCell({ state: 'baking', stuck: null, held: undefined, superseded: false, bakePaused: true } as never)).toBe('paused');
 		expect(nodeStateFromCell({ state: 'baking', stuck: null, held: undefined, superseded: false } as never)).toBe('checking');
 		expect(frontierStateWord('paused')).toBe('Paused');
 	});

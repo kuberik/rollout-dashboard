@@ -7,14 +7,14 @@
  * title pill is the object's state and is always present".)
  */
 import { bakeTitle, bakeWord } from '$lib/bake-status';
-import { bakePaused, type BakeHoldFields } from '$lib/bake-hold';
+import type { BakeHoldFields } from '$lib/bake-hold';
 import { failedWord } from '$lib/components/new/state-words';
 import { stateKeyOf, STATE_WORD } from './app-state-word';
 
 export type StateChipRole = 'ready' | 'failing' | 'checking' | 'held' | 'deploying' | 'unranked';
 
 /**
- * `hold`: the history entry's bake-hold fields. A bake whose clock is stopped by a not-Healthy check reads "paused" in the held role: ONE state word for the rollout on every tab.
+ * `hold`: the history entry's legacy hold fields, ignored: a bake clock is never stopped, so an InProgress bake always reads "checking".
  * `stepPaused`: a canary step of the deploy waits for a person (KruiseRollout `currentStepState === 'StepPaused'`): a Deploying rollout then reads "paused", never "deploying".
  * `failingNow`: a health check of this failed deploy fails right now. The word then is "failing" (`failedWord`, the one failure word); a deploy that failed with no check involved, or
  * whose checks have all recovered, stays "failed". The role is `failing` for both: a recovered failure is still a failed deploy, and the product's other chips (the Change page's
@@ -34,7 +34,6 @@ export function rolloutStateChip(bakeStatus: string | null | undefined, hold?: B
 		if (k !== 'rest') return { role: 'held', label: STATE_WORD[k].toLowerCase(), title: k === 'approval' ? 'A newer build waits for an approval' : 'A newer build is held by a rule' };
 	}
 	if (rolledBack && s === 'Succeeded') return { role: 'held', label: STATE_WORD.rolledBack.toLowerCase(), title: 'The controller rolled this place back to its last healthy build' };
-	if (s === 'InProgress' && bakePaused(hold)) return { role: 'held', label: 'paused', title: 'The new version is live; the bake clock is stopped while a health check is not healthy' };
 	/* a Kruise canary step waiting for a person while the deploy is in flight: the product's own word for it is Paused */
 	if (s === 'Deploying' && stepPaused) return { role: 'held', label: 'paused', title: 'A canary step waits for a person to continue' };
 	const role: StateChipRole =

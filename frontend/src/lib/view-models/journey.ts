@@ -163,7 +163,7 @@ function worstOf(states: NodeState[]): NodeState {
  * what actually says "resolved" in the node's own label.
  */
 export function nodeStateFromCell(
-	cell: Pick<PrCell, 'state' | 'stuck' | 'held' | 'superseded' | 'bakePaused'>
+	cell: Pick<PrCell, 'state' | 'stuck' | 'held' | 'superseded'>
 ): NodeState {
 	if (cell.stuck) return 'stuck';
 	if (isEnvHeld(cell)) return 'held';
@@ -195,7 +195,7 @@ export function nodeStateFromCell(
 		case 'retrying':
 			return 'deploying';
 		case 'baking':
-			return cell.bakePaused ? 'paused' : 'checking';
+			return 'checking';
 		case 'queued':
 		case 'promoting':
 		case 'waiting-upstream':
@@ -492,7 +492,7 @@ function stopReason(cell: Pick<PrCell, 'reason' | 'holdCause'>, state: NodeState
 
 function cellNodeLabel(
 	env: string,
-	cell: Pick<PrCell, 'state' | 'revision' | 'superseded' | 'bakePaused'>,
+	cell: Pick<PrCell, 'state' | 'revision' | 'superseded'>,
 	nodeState: NodeState
 ): string {
 	const rev = cell.revision ? shortenVersion(cell.revision) : null;
@@ -514,7 +514,7 @@ function cellNodeLabel(
 		case 'retrying':
 			return `${env} · deploying${rev ? ` ${rev}` : ''}`;
 		case 'baking':
-			return `${env} · ${cell.bakePaused ? 'paused' : 'checking'}${rev ? ` ${rev}` : ''}`;
+			return `${env} · checking${rev ? ` ${rev}` : ''}`;
 		default:
 			break;
 	}

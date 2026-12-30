@@ -99,6 +99,23 @@ export function healthChecksByRollout(
 	return out;
 }
 
+/**
+ * The checks generated for the RolloutStepChecks of a page's Kruise Rollouts (a JSON LabelSelector per `stepSelector`, see
+ * `stepCheckRolloutSelector`): the same endpoint, asked for `stepSelector` values. `stepHealthChecks` is the union, in the Rollout's
+ * namespace; the page keeps each Kruise Rollout's own subset (`generatedStepChecks`).
+ */
+export function stepHealthChecksQueryOptions(namespace: string, name: string, cluster: string, selectors: readonly string[]) {
+	return {
+		queryKey: ['step-health-checks', namespace, name, cluster, ...selectors] as const,
+		queryFn: async (): Promise<HealthCheck[]> => {
+			const q = selectors.map((s) => `stepSelector=${encodeURIComponent(s)}`).join('&');
+			const res = await fetch(apiPath(cluster, `/rollouts/${namespace}/${name}/health-checks?${q}`));
+			if (!res.ok) throw new Error(`step health checks: HTTP ${res.status}`);
+			return ((await res.json()) as { stepHealthChecks?: HealthCheck[] }).stepHealthChecks ?? [];
+		},
+		retry: false as const
+	};
+}
 
 /**
  * THE ONE FETCH OF ONE ROLLOUT'S HEALTH CHECKS (`/rollouts/:ns/:name/health-checks`).

@@ -467,9 +467,9 @@ export interface components {
                      *     This is when the bake process completed (either successfully or with failure).
                      */
                     bakeEndTime?: string;
-                    /** RFC3339. Set while the bake clock is stopped because a selected health check is not Healthy. */
+                    /** @deprecated kept for API compatibility, never written: the bake rule no longer pauses the clock (RFC3339) */
                     bakeHoldStartTime?: string;
-                    /** Go duration (e.g. "1m30s"): total stopped time, excluding the current hold. */
+                    /** @deprecated kept for API compatibility, never written (Go duration) */
                     bakeHeldDuration?: string;
                     /**
                      * Format: date-time
@@ -1034,9 +1034,9 @@ export interface components {
                          *     This is when the bake process completed (either successfully or with failure).
                          */
                         bakeEndTime?: string;
-                        /** RFC3339. Set while the bake clock is stopped because a selected health check is not Healthy. */
+                        /** @deprecated kept for API compatibility, never written: the bake rule no longer pauses the clock (RFC3339) */
                         bakeHoldStartTime?: string;
-                        /** Go duration (e.g. "1m30s"): total stopped time, excluding the current hold. */
+                        /** @deprecated kept for API compatibility, never written (Go duration) */
                         bakeHeldDuration?: string;
                         /**
                          * Format: date-time

@@ -7,7 +7,7 @@
 	import { untrack } from 'svelte';
 	import Leaving from './Leaving.svelte';
 	import StepDisc from './StepDisc.svelte';
-	import { bakeElapsedMs, bakePaused } from '$lib/bake-hold';
+	import { bakeElapsedMs } from '$lib/bake-hold';
 	import { formatShortDuration } from '$lib/view-models/stage-advance';
 	import StatusSpinner from './StatusSpinner.svelte';
 	import { TONE, hueInk, hueSolid, type ToneHue } from '$lib/view-models/state-tone';
@@ -48,7 +48,9 @@
 	import { bakeFraction, fraction } from '$lib/view-models/check-progress';
 	import StatusMark from './StatusMark.svelte';
 	import { HEALTH_CHECKS_UNAVAILABLE, classifyCheck, deployWindowStart } from '$lib/view-models/health-witness';
+	import FailedCheckLine from './FailedCheckLine.svelte';
 	import { stageAdvance, type StageAdvance } from '$lib/view-models/stage-advance';
+	import { releaseBake, stageBake, parseStepStart, parseLatchedPercent, bakePercent, STEP_START_ANNOTATION, STEP_CONTINUED_ANNOTATION, generatedStepChecks, mergeChecks, stageCutoff, BAKE_PERCENT_ANNOTATION, currentAttempt, readerOf, deployLeftMs, hasChecks, bakeFailures, type StageBake } from '$lib/view-models/bake-checks';
 	import { stageWeight, stageSplitText, type StageWeight } from '$lib/view-models/stage-weight';
 	import { href } from '$lib/paths';
 	import type { Rollout, RolloutTest, HealthCheck, KruiseRollout } from '../../types';
@@ -91,6 +93,8 @@
 		pipelineValidRollouts: ValidKruiseRollout[];
 		pipelineValidTests: RolloutTest[];
 		healthChecks: HealthCheck[];
+		/** the checks generated for the Kruise Rollouts' RolloutStepChecks (fetched apart from `healthChecks`); null until loaded */
+		stepHealthChecks?: HealthCheck[] | null;
 		/** The health-checks load failed: the checks are unknown, never Healthy. */
 		healthChecksUnavailable?: boolean;
 		/** The health-checks list has not arrived yet: `[]` here is "not known", not "none". */
@@ -110,6 +114,7 @@
 		pipelineValidRollouts,
 		pipelineValidTests,
 		healthChecks,
+		stepHealthChecks = null,
 		healthChecksUnavailable = false,
 		healthChecksPending = false,
 		canUpdate,
@@ -190,8 +195,9 @@
 	let inflightIsDeploy = $derived(!allStagesDone || latestEntry.bakeStatus === 'Deploying');
 	let bakeIsInProgress = $derived(allStagesDone && latestEntry.bakeStatus === 'InProgress');
 	/** whole minutes once there is one ("4m"), seconds below it ("40s"): a bake figure never reads "15m 0s" */
-	const wholeSpan = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)}m` : `${Math.floor(ms / 1000)}s`);
-	let bakeHeld = $derived(bakeIsInProgress && bakePaused(latestEntry));
+	const wholeSpan = (ms: number) => (ms >= 60_000 ? (ms % 60_000 === 0 ? `${ms / 60_000}m` : formatShortDuration(ms)) : `${Math.floor(ms / 1000)}s`);
+	/** each check that failed the bake: check, why in words, the provider's sentence (a Rollout with no checks has the entry's bakeStatusMessage) */
+	const rowRecords = $derived(bakeFailures(rollout, healthChecks, $now));
 	let bakeIsSucceeded = $derived(allStagesDone && latestEntry.bakeStatus === 'Succeeded');
 	let bakeIsFailed = $derived(allStagesDone && latestEntry.bakeStatus === 'Failed');
 	let recordedFailedCheckNames = $derived<string[]>(
@@ -203,6 +209,12 @@
 	const hcShowsRows = $derived(healthChecks.some((hc) => (hc.status?.observations ?? []).some((o) => o.healthy !== true) && hc.status?.status !== 'Healthy'));
 	const hcRecoveredFailure = $derived(healthChecks.some((hc) => hc.status?.status === 'Healthy' && !!hc.status?.lastErrorTime));
 	const hcCardShowsEvidence = $derived(hcShowsRows || hcRecoveredFailure);
+	/** time left before the release is failed for never getting healthy: the soonest timeout deadline of a check still waiting for its first Healthy, else (no checks) `spec.deployTimeout` from the deploy; null when nothing limits it */
+	const deployDeadline = $derived.by((): number | null => {
+		if (hasChecks(healthChecks)) return deployLeftMs(rollout, healthChecks, $now);
+		const t = rollout.spec?.deployTimeout;
+		return t && latestEntry?.timestamp ? new Date(latestEntry.timestamp).getTime() + parseDuration(t) - $now.getTime() : null;
+	});
 	const anyRecovered = $derived(healthChecks.some((hc) => classifyCheck(hc, deployWindowStart(rollout)) === 'recovered'));
 	let hasHCSelector = $derived(Boolean(rollout.spec?.healthCheckSelector));
 	let allHCHealthy = $derived(
@@ -386,9 +398,8 @@
 				bakeStatus = 'failed';
 				bakeStatusLabel = 'Failed';
 			} else if (bakeIsInProgress) {
-				/* the bake clock is stopped while a check is not Healthy: one state, drawn in the held ink */
-				bakeStatus = bakeHeld ? 'held' : 'paused';
-				bakeStatusLabel = bakeHeld ? 'Paused' : 'Checking';
+				bakeStatus = 'paused';
+				bakeStatusLabel = 'Checking';
 			} else if (bakeIsDeploying) {
 				bakeStatus = 'running';
 				bakeStatusLabel = 'Deploying';
@@ -519,7 +530,34 @@
 	 * test is not a timed check: it is in flight like a deploy, so it is the blue turning arc (`markOf`), never a pie (its timeout is not a
 	 * forecast). Read off the ONE-SECOND clock, never the 10 Hz `now`. A step that is only `Waiting` (not counting) keeps the static hand.
 	 */
+	/**
+	 * The current stage's bake, mirroring the step gate (nothing about a bake is stored): the gate records when it first saw the step
+	 * paused in `step-start` on the Kruise Rollout and when it let the previous step continue in `step-continued` (the cutoff is the earlier: when this step's scale-up began), latches a patch's scale in `bake-percent`, and continues when every pod check
+	 * is Baked from that cutoff (`bake-evaluate`). `stageBake` applies the same rule. null with no gating check.
+	 */
+	const stepStartOf = (sd: NonNullable<StageNode['stageData']>) => {
+		const ann = sd.kr.kruiseRollout?.metadata?.annotations;
+		const start = parseStepStart(ann?.[STEP_START_ANNOTATION]);
+		return start && start.step === sd.stepNum && start.attempt === currentAttempt(rollout) ? { start, ann } : null;
+	};
+	/** the step gate owns this stage: it wrote `step-start` for this step and attempt, so the legacy `step-N-bake-time` annotations do not apply */
+	const gateOwnsStage = (sd: NonNullable<StageNode['stageData']>) => stepStartOf(sd) !== null;
+	const stageRows = (sd: NonNullable<StageNode['stageData']>, at: Date): StageBake | null => {
+		if (!sd.isCurrentStep || sd.isPastStep) return null;
+		const own = stepStartOf(sd);
+		if (!own) return null;
+		// the latched scale when the gate wrote one (0 = not scaled); the Rollout's own patch scale before it has
+		const latched = own.ann?.[BAKE_PERCENT_ANNOTATION];
+		const percent = latched ? parseLatchedPercent(latched, own.start.revision) : bakePercent(rollout);
+		const cutoff = stageCutoff(own.start.seenAt, parseStepStart(own.ann?.[STEP_CONTINUED_ANNOTATION]), own.start);
+		// the gate's checks of this step: the generated checks of the Kruise Rollout's RolloutStepChecks and the pod checks the kuberik Rollout selects, each for the batch it names
+		return stageBake(mergeChecks(healthChecks ?? [], generatedStepChecks(stepHealthChecks, sd.kr.kruiseRollout?.metadata?.name)), cutoff, percent, at, sd.stepNum, readerOf(rollout));
+	};
 	const stageBakeFraction = (sd: NonNullable<StageNode['stageData']>, at: Date): number | null => {
+		// the gate's own rule first (patch-scaled length); the annotations only for a stage the gate has no step-start for
+		const row = stageRows(sd, at);
+		if (row) return row.phase === 'baking' && row.totalMs > 0 ? row.fraction : null;
+		if (gateOwnsStage(sd)) return null;
 		const ann = sd.kr.kruiseRollout?.metadata?.annotations || {};
 		const total = ann[`rollout.kuberik.io/step-${sd.stepNum}-bake-time`];
 		const readyAt = ann[`internal.rollout.kuberik.io/step-${sd.stepNum}-ready-at`];
@@ -529,7 +567,7 @@
 	const motionOf = (n: StageNode, at: Date): { progress: number | null; spin: boolean } => {
 		let progress: number | null = null;
 		if (markOf(n) === 'checking') {
-			if (n.kind === 'bake') progress = bakeFraction(latestEntry, rollout.spec?.bakeTime, at);
+			if (n.kind === 'bake') { const b = releaseBake(rollout, healthChecks, at); progress = b ? (b.source === 'checks' ? (b.phase === 'baking' && b.totalMs > 0 ? b.fraction : null) : bakeFraction(latestEntry, rollout.spec?.bakeTime, at)) : null; }
 			else if ((n.kind === 'stage' || n.kind === 'test') && n.statusLabel === 'Checking' && n.stageData) progress = stageBakeFraction(n.stageData, at);
 		}
 		const timed = n.kind === 'bake' ? n.status === 'paused' : n.status === 'paused' && n.statusLabel === 'Checking';
@@ -669,10 +707,10 @@
 	// word, same as every other `NodeStatus` label on this card.
 	let finalBakeTimerStatus = $derived<{ status: NodeStatus; label: string }>(
 		(() => {
-			/* a terminal Failed bake wins over every hold or pending reading: the timer never reads Pending or Paused once the bake has failed */
+			/* a terminal Failed bake wins over every hold or pending reading: the timer never reads Pending once the bake has failed */
 			if (bakeIsFailed) return { status: 'failed', label: 'Failed' };
 			if (bakeIsSucceeded) return { status: 'done', label: 'Done' };
-			if (bakeIsInProgress) return bakeHeld ? { status: 'held', label: 'Paused' } : { status: 'paused', label: 'Checking' };
+			if (bakeIsInProgress) return { status: 'paused', label: 'Checking' };
 			return { status: 'pending', label: 'Pending' };
 		})()
 	);
@@ -884,14 +922,24 @@
 {/snippet}
 
 {#snippet stepBakeTimer(sd: NonNullable<StageNode['stageData']>)}
-	{@const ann = sd.kr.kruiseRollout?.metadata?.annotations || {}}
-	{@const stepBakeTime = ann[`rollout.kuberik.io/step-${sd.stepNum}-bake-time`]}
-	{@const stepReadyAt = ann[`internal.rollout.kuberik.io/step-${sd.stepNum}-ready-at`]}
-	{@const bakeTimeMs = stepBakeTime ? parseDuration(stepBakeTime) : 0}
-	{@const live = sd.bakingNow && !!stepReadyAt && bakeTimeMs > 0}
-	{#if live || (bakeTimeMs > 0 && sd.isPastStep)}
-		{@const elapsed = live ? $now.getTime() - new Date(stepReadyAt).getTime() : bakeTimeMs}
-		{@render timerRow(sd.bakeFailed ? 'failed' : live ? 'checking' : 'done', 'Check', Math.min(elapsed, bakeTimeMs), bakeTimeMs, hueSolid(sd.bakeFailed ? 'danger' : live ? 'progress' : 'success'), true)}
+	{@const row = stageRows(sd, $now)}
+	{#if row || gateOwnsStage(sd)}
+		<!-- the stage's pod checks, baked from the moment the gate saw the step: the slowest one's length and counted time -->
+		{#if row && row.totalMs > 0 && (sd.bakingNow || sd.bakeFailed)}
+			{@const done = row.phase === 'baked'}
+			{@const liveRow = !done && !sd.bakeFailed && row.phase === 'baking'}
+			{@render timerRow(sd.bakeFailed || row.phase === 'failed' ? 'failed' : done ? 'done' : liveRow ? 'checking' : 'pending', 'Check', done ? row.totalMs : Math.min(row.elapsedMs, row.totalMs), row.totalMs, hueSolid(sd.bakeFailed || row.phase === 'failed' ? 'danger' : done ? 'success' : 'progress'), true)}
+		{/if}
+	{:else}
+		{@const ann = sd.kr.kruiseRollout?.metadata?.annotations || {}}
+		{@const stepBakeTime = ann[`rollout.kuberik.io/step-${sd.stepNum}-bake-time`]}
+		{@const stepReadyAt = ann[`internal.rollout.kuberik.io/step-${sd.stepNum}-ready-at`]}
+		{@const bakeTimeMs = stepBakeTime ? parseDuration(stepBakeTime) : 0}
+		{@const live = sd.bakingNow && !!stepReadyAt && bakeTimeMs > 0}
+		{#if live || (bakeTimeMs > 0 && sd.isPastStep)}
+			{@const elapsed = live ? $now.getTime() - new Date(stepReadyAt).getTime() : bakeTimeMs}
+			{@render timerRow(sd.bakeFailed ? 'failed' : live ? 'checking' : 'done', 'Check', Math.min(elapsed, bakeTimeMs), bakeTimeMs, hueSolid(sd.bakeFailed ? 'danger' : live ? 'progress' : 'success'), true)}
+		{/if}
 	{/if}
 {/snippet}
 
@@ -911,15 +959,8 @@
 				{/if}
 				{#if node.kind === 'bake' && bakeIsFailed && latestEntry.bakeEndTime}
 					<span class="t-meta text-fg-subtle" title={formatWhen(latestEntry.bakeEndTime, $now).full}>{formatTimeAgoCompact(latestEntry.bakeEndTime, $now)}</span>
-				{:else if node.kind === 'bake' && !bakeIsSucceeded && !bakeIsFailed && rollout.spec?.deployTimeout && !bakeIsDeploying && !bakeIsInProgress}
-					<span class="t-meta text-fg-subtle">
-						{(() => {
-							const deploymentTime = new Date(latestEntry.timestamp).getTime();
-							const timeoutMs = parseDuration(rollout.spec.deployTimeout);
-							const timeUntilTimeout = deploymentTime + timeoutMs - $now.getTime();
-							return timeUntilTimeout > 0 ? `Timeout in ${formatShortDuration(timeUntilTimeout)}` : 'Timed out';
-						})()}
-					</span>
+				{:else if node.kind === 'bake' && !bakeIsSucceeded && !bakeIsFailed && deployDeadline !== null && !bakeIsDeploying && !bakeIsInProgress}
+					<span class="t-meta text-fg-subtle">{deployDeadline > 0 ? `Timeout in ${formatShortDuration(deployDeadline)}` : 'Timed out'}</span>
 				{/if}
 			</div>
 		{/if}
@@ -990,6 +1031,7 @@
 						isLastStep: sd.isLastStep,
 						canarySteps: sd.kr.canarySteps,
 						annotations: sd.kr.kruiseRollout?.metadata?.annotations || {},
+						bake: stageRows(sd, $now),
 						trackName: sd.kr.kruiseRollout?.metadata?.name,
 						multipleTracks: pipelineValidRollouts.length > 1
 					},
@@ -1009,17 +1051,31 @@
 		{/if}
 
 		{#if node.kind === 'bake'}
-			<Leaving value={(bakeIsFailed || bakeHeld) && !hcCardShowsEvidence && latestEntry.bakeStatusMessage}>
-				{#snippet children(message)}
-					<p class="t-meta text-fg-muted">{message}</p>
-				{/snippet}
-			</Leaving>
-			{@const totalMs = rollout.spec?.bakeTime ? parseDuration(rollout.spec.bakeTime) : 0}
-			{@const live = bakeIsInProgress && !!latestEntry.bakeStartTime}
-			{@const doneMs = latestEntry.bakeEndTime && latestEntry.bakeStartTime ? new Date(latestEntry.bakeEndTime).getTime() - new Date(latestEntry.bakeStartTime).getTime() : totalMs}
-			{@const elapsedMs = live ? bakeElapsedMs(latestEntry, $now) : bakeIsSucceeded ? totalMs : bakeIsFailed ? Math.min(doneMs, totalMs) : 0}
-			{@const mk = bakeIsFailed ? 'failed' : bakeIsSucceeded ? 'done' : bakeHeld ? 'held' : bakeIsInProgress ? 'checking' : 'pending'}
-			{@render timerRow(mk, 'Check timer', Math.min(elapsedMs, totalMs || elapsedMs), totalMs, hueSolid(bakeIsFailed ? 'danger' : bakeIsSucceeded ? 'success' : bakeHeld ? 'held' : 'progress'), live || bakeIsSucceeded || bakeIsFailed || deployInFlight)}
+			{#if bakeIsFailed && rowRecords.length > 0}
+				<!-- the failed checks' own record, one line per check: name, then why and what the provider said (the check list below shows the live evidence instead when it has rows) -->
+				{#if !hcCardShowsEvidence}
+					<ul class="flex flex-col gap-1.5" data-testid="bake-row-failures">
+						{#each rowRecords as f (f.check)}
+							<li><FailedCheckLine check={{ name: f.check, message: [f.reason, f.message].filter(Boolean).join(' \u00b7 ') }} danger /></li>
+						{/each}
+					</ul>
+				{/if}
+			{:else}
+				<Leaving value={bakeIsFailed && !hcCardShowsEvidence && latestEntry.bakeStatusMessage}>
+					{#snippet children(message)}
+						<p class="t-meta text-fg-muted">{message}</p>
+					{/snippet}
+				</Leaving>
+			{/if}
+			<!-- the checks set the length and the counted time; a Rollout with no checks to read uses spec.bakeTime and the entry's own fields -->
+			{@const rb = releaseBake(rollout, healthChecks, $now)}
+			{@const fromRows = rb?.source === 'checks'}
+			{@const totalMs = rb?.totalMs ?? 0}
+			{@const live = bakeIsInProgress && (fromRows ? rb?.phase === 'baking' : !!latestEntry.bakeStartTime)}
+			{@const doneMs = fromRows ? (rb?.elapsedMs ?? 0) : latestEntry.bakeEndTime && latestEntry.bakeStartTime ? new Date(latestEntry.bakeEndTime).getTime() - new Date(latestEntry.bakeStartTime).getTime() : totalMs}
+			{@const elapsedMs = live ? (fromRows ? (rb?.elapsedMs ?? 0) : bakeElapsedMs(latestEntry, $now)) : bakeIsSucceeded ? totalMs : bakeIsFailed ? Math.min(doneMs, totalMs) : 0}
+			{@const mk = bakeIsFailed ? 'failed' : bakeIsSucceeded ? 'done' : bakeIsInProgress ? 'checking' : 'pending'}
+			{@render timerRow(mk, 'Check timer', Math.min(elapsedMs, totalMs || elapsedMs), totalMs, hueSolid(bakeIsFailed ? 'danger' : bakeIsSucceeded ? 'success' : 'progress'), live || bakeIsSucceeded || bakeIsFailed || deployInFlight)}
 		{/if}
 	</div>
 {/snippet}

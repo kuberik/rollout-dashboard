@@ -1,7 +1,6 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-	import { bakePaused } from '$lib/bake-hold';
 	/**
 	 * THE TENURE STRIP (History's header `below` slot). Redesign, round 4,
 	 * 2026-10-10.
@@ -64,7 +63,7 @@
 		timestamp: string;
 		bakeStatus?: string;
 		bakeStartTime?: string;
-		/** set while the bake clock is stopped (`bake-hold.ts`): the running build reads Paused */
+		/** written by older controllers, ignored (`bake-hold.ts`) */
 		bakeHoldStartTime?: string | null;
 		bakeEndTime?: string;
 		version: { tag: string; version?: string };
@@ -244,14 +243,14 @@
 		return out.reverse(); // chronological, left to right
 	});
 
-	function liveState(s: Seg): 'checking' | 'paused' | 'deploying' | null {
+	function liveState(s: Seg): 'checking' | 'deploying' | null {
 		if (!s.head) return null;
-		if (s.e.bakeStatus === 'InProgress') return bakePaused(s.e) ? 'paused' : 'checking';
+		if (s.e.bakeStatus === 'InProgress') return 'checking';
 		if (s.e.bakeStatus === 'Deploying' || !s.e.bakeStatus) return 'deploying';
 		return null;
 	}
 	/** The mark at a segment's start: an outcome or an act, never the norm. */
-	function markOf(s: Seg): 'failed' | 'checking' | 'paused' | 'deploying' | 'rollback' | null {
+	function markOf(s: Seg): 'failed' | 'checking' | 'deploying' | 'rollback' | null {
 		if (s.failed) return 'failed';
 		const live = liveState(s);
 		if (live) return live;
@@ -584,14 +583,13 @@
 		if (s.failed) return 'Failed';
 		const live = liveState(s);
 		if (live === 'checking') return 'Checking';
-		if (live === 'paused') return 'Paused';
 		if (live === 'deploying') return 'Deploying';
 		return 'Healthy';
 	}
 	function outcomeInk(s: Seg): string {
 		if (s.failed) return toneInk('failed');
 		const live = liveState(s);
-		if (live === 'checking' || live === 'paused' || live === 'deploying') return toneInk(live);
+		if (live === 'checking' || live === 'deploying') return toneInk(live);
 		return 'text-fg-muted';
 	}
 	function whenLabel(t: number): string {

@@ -6,6 +6,9 @@
 	import type { HealthCheck } from '../../types';
 	import CheckStateMark from './CheckStateMark.svelte';
 	import PipeMark from './PipeMark.svelte';
+	import BakeMeter from './BakeMeter.svelte';
+	import { formatShortDuration } from '$lib/view-models/stage-advance';
+	import { checkBake, failureWord, type BakeRollout } from '$lib/view-models/bake-checks';
 	import { hueInk, type ToneHue } from '$lib/view-models/state-tone';
 	import Card from './Card.svelte';
 	import UnavailableCard from './UnavailableCard.svelte';
@@ -51,7 +54,8 @@
 		onRetry = null,
 		isRetrying = false,
 		failedChecks: snapshot = [],
-		bakeStart = null
+		bakeStart = null,
+		bake = null
 	}: {
 		healthChecks: HealthCheck[];
 		windowStart?: Date | null;
@@ -65,6 +69,8 @@
 		failedChecks?: SnapCheck[];
 		/** history[0].bakeStartTime: the recovered strip's axis starts here (falls back to `windowStart`) */
 		bakeStart?: string | null;
+		/** the Rollout whose attempt this is: each check is judged by the bake rule (`checkBake`), so a check that is baking draws its own progress, a failed one why */
+		bake?: BakeRollout | null;
 	} = $props();
 	const classifyCheck = (hc: HealthCheck, w: Date | null): CheckVerdict => checkView(hc, w, snapshot).verdict;
 	type CheckState = CheckVerdict;
@@ -208,6 +214,7 @@
 	const KIND: Record<string, string> = {
 		kustomization: 'Kustomization',
 		helmrelease: 'Helm release',
+		kstatus: 'Kubernetes resources',
 		'prometheus-alert': 'Prometheus alert',
 		'datadog-monitor-crd': 'Datadog monitor',
 		'datadog-incidents': 'Datadog incidents'
@@ -283,13 +290,30 @@
 				{@const failing = state === 'failing'}
 				{@const recoveredRow = state === 'recovered'}
 				{@const hasRows = v.rows.length > 0}
+				{@const brow = bake ? checkBake(bake, hc, $now) : null}
+				{@const hold = brow && brow.phase === 'Waiting' && brow.started ? brow.startLeftMs : null}
 				<li data-testid="hc-row" data-hc-state={state} class="hc-row" class:hc-row--failing={failing}>
 					<div class="hc-line" title={state === 'pending' ? pendingRowText(hc, $now) : (v.message ?? undefined)}>
 						{#if state === 'recovered'}<CheckStateMark verdict={state} />{:else}<PipeMark state={MARK[state]} />{/if}
 						<span class="t-body min-w-0 text-fg [overflow-wrap:anywhere]" data-hc-name>{displayName(hc)}</span>
 						<span class="t-meta min-w-0 text-fg-muted" data-hc-kind>{kindOf(hc)}</span>
-						<span data-testid="hc-sub" class="t-meta justify-self-end whitespace-nowrap {wordInk(state)}">{WORD[state]}</span>
+						{#if brow?.notApplicable}
+							<!-- a label selector that selects no object: nothing to bake, nothing to fail -->
+							<span data-testid="hc-sub" class="t-meta justify-self-end whitespace-nowrap text-fg-muted">Nothing to check</span>
+						{:else}
+							<span data-testid="hc-sub" class="t-meta justify-self-end whitespace-nowrap {wordInk(state)}">{WORD[state]}</span>
+						{/if}
 					</div>
+					{#if brow && (brow.phase === 'Baking' || brow.phase === 'Failed' || (brow.phase === 'Waiting' && brow.started))}
+						<!-- the check's own bake: counted time against its length while it bakes (a Pending check keeps counting), the reason in words when it failed the bake -->
+						<div class="pb-3 pl-11 pr-4" data-testid="hc-bake" data-bake-phase={brow.phase}>
+							{#if (brow.phase === 'Baking' || brow.phase === 'Waiting') && brow.totalMs > 0}
+								<BakeMeter elapsedMs={brow.elapsedMs} totalMs={brow.totalMs} note={hold !== null ? (hold > 0 ? `Fails in ${formatShortDuration(hold)} if still unhealthy` : 'Past its timeout') : undefined} />
+							{:else if brow.phase === 'Failed'}
+								<span class="t-meta text-fg">Bake failed{' \u00b7 '}{failureWord(brow.failure)}</span>
+							{/if}
+						</div>
+					{/if}
 					{#if failing && !hasRows && v.message}
 						<p class="t-meta text-fg-muted pb-3 pl-11 pr-4 break-words">{v.message}</p>
 					{/if}

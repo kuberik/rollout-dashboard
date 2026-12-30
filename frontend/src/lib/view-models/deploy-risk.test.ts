@@ -446,13 +446,13 @@ describe('⚠️ retry risk — the rule decides, and it is the SAME rule', () =
 	});
 });
 
-describe('⚠️ retry consequences — it says production, and it says what it destroys', () => {
+describe('⚠️ retry consequences — it says production, and it says the record stays', () => {
 	const facts = {
 		failingChecks: ['Checkout p99 latency'],
-		clearsFailureDetail: true
+		hasFailureRecord: true
 	};
 
-	it('names the build, the destination, the still-failing check, and the erasure', () => {
+	it('names the build, the destination, the still-failing check, and that the record stays', () => {
 		const lines = retryConsequences(retryIntent(rollout()), facts, RUNNING);
 		expect(lines).toHaveLength(4);
 		expect(lines[0]).toContain(RUNNING);
@@ -464,10 +464,8 @@ describe('⚠️ retry consequences — it says production, and it says what it 
 		expect(lines[2]).toBe(
 			'Checkout p99 latency is still failing right now. Nothing has re-checked this build since.'
 		);
-		// And the consequence nobody was told about: the controller resets the
-		// check on retry and deletes the message and `lastErrorTime` with it.
-		expect(lines[3]).toContain('Pending — reset due to new deployment');
-		expect(lines[3]).toContain('clears the recorded failure detail');
+		// A retry writes no health check: the earlier failure stays on record and only new errors count.
+		expect(lines[3]).toBe('The earlier failure stays on record; the retry counts only new errors.');
 	});
 
 	it('every line names the real place (prod) somewhere a reader will hit it', () => {
@@ -475,40 +473,38 @@ describe('⚠️ retry consequences — it says production, and it says what it 
 		expect(lines.join(' ')).toContain('prod');
 	});
 
-	it('claims no erasure when there is no health check to erase', () => {
+	it('says nothing about a record when there is none', () => {
 		const lines = retryConsequences(
 			retryIntent(rollout()),
-			{ failingChecks: [], clearsFailureDetail: false },
+			{ failingChecks: [], hasFailureRecord: false },
 			RUNNING
 		);
-		expect(lines.join(' ')).not.toContain('reset due to new deployment');
+		expect(lines.join(' ')).not.toContain('on record');
 		expect(lines.join(' ')).not.toContain('still failing');
 	});
 
-	it('⭐ a RECOVERED check gets the erasure warning but never "still failing"', () => {
-		// Verified live: the check recovered, `history[0].failedHealthChecks`
-		// kept the entry, and `lastErrorTime` survived — the witness the rest of
-		// the product reads "recovered" from. A retry deletes it.
+	it('⭐ a RECOVERED check gets the record line but never "still failing"', () => {
+		// The check recovered, `history[0].failedHealthChecks` kept the entry, and
+		// `lastErrorTime` survived — the witness the rest of the product reads
+		// "recovered" from. A retry does not touch it.
 		const lines = retryConsequences(
 			retryIntent(rollout()),
-			{ failingChecks: [], clearsFailureDetail: true },
+			{ failingChecks: [], hasFailureRecord: true },
 			RUNNING
 		);
 		expect(lines.join(' ')).not.toContain('still failing');
-		expect(lines[lines.length - 1]).toContain(
-			'erases the record that anything failed here'
-		);
+		expect(lines[lines.length - 1]).toBe('The earlier failure stays on record; the retry counts only new errors.');
 	});
 
 	it('counts and samples when several checks are failing', () => {
 		const lines = retryConsequences(
 			retryIntent(rollout()),
-			{ failingChecks: ['a', 'b', 'c', 'd'], clearsFailureDetail: true },
+			{ failingChecks: ['a', 'b', 'c', 'd'], hasFailureRecord: true },
 			RUNNING
 		);
 		expect(lines[2]).toContain('4 health checks are still failing');
 		expect(lines[2]).toContain('a, b, c, …');
-		expect(lines[3]).toContain('resets those checks');
+		expect(lines[3]).toContain('stays on record');
 	});
 });
 

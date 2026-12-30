@@ -105,6 +105,11 @@ export async function mockApiPlugin(): Promise<Plugin> {
 		(await import('./src/lib/demo/rollback-deps-fixtures')).install(true);
 		resetDemoState();
 	}
+	/** `MOCK_FIXTURES=bake-checks` adds catalog-api, payments-api and search-api: Kruise canaries whose HealthChecks carry the bake health history (a baking step, a crash, a patch at scaled length with a Pending check; bake-checks-fixtures.ts). Mock only. */
+	if (fixtureFlags.includes('bake-checks')) {
+		(await import('./src/lib/demo/bake-checks-fixtures')).install();
+		resetDemoState();
+	}
 	/** `MOCK_FIXTURES=film-app` adds checkout-web: the landing film's calm App page (every place healthy on 4.45.0, 4.46.0 deployed nowhere yet; film-app-fixtures.ts). */
 	if (fixtureFlags.includes('film-app')) {
 		(await import('./src/lib/demo/film-app-fixtures')).install();

@@ -12,7 +12,6 @@ import { NOW, source } from '$lib/components/home/sketch/home-data';
 import { rollouts, candidateBuilds, placeHolds, type HomeState } from '$lib/components/new/data';
 import { findRolloutByPath } from '$lib/rollout-identity';
 import { parseGoDuration } from '$lib/utils';
-import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { prettyNameOf } from '$lib/view-models/gate-name';
 import { askUrgency, type Mark, type HomeFilm } from '../home-film';
 import { windowFor, type SchedulesIn } from '../window-clock';
@@ -60,12 +59,12 @@ export function foldWindows(items: UpNextItem[]): UpNextItem[] {
 	return [...rest, ...folded];
 }
 
-/** the instant a running bake ends, or null (no bake, no bake time, paused, or already past) */
+/** the instant a running bake ends, or null (no bake, no bake time, or already past) */
 export function bakeEnd(e: { bakeStartTime?: string; bakeHoldStartTime?: string; bakeHeldDuration?: string; bakeEndTime?: string } | undefined, bakeTime: string | undefined, now: number): number | null {
 	if (!e?.bakeStartTime || !bakeTime || e.bakeEndTime) return null;
 	const start = Date.parse(e.bakeStartTime), total = parseGoDuration(bakeTime);
-	if (!Number.isFinite(start) || !total || total <= 0 || bakePaused(e as never)) return null;
-	const end = start + total + bakeHeldMs(e as never, new Date(now));
+	if (!Number.isFinite(start) || !total || total <= 0) return null;
+	const end = start + total;
 	return end > now ? end : null;
 }
 

@@ -19,7 +19,6 @@
 	import { actorSrc } from '$lib/components/new/data';
 	import type { ActivityKind } from '$lib/view-models/activity-verb';
 	import { activityKindOf } from '$lib/view-models/activity-kind';
-	import { bakePaused } from '$lib/bake-hold';
 	import { getEnvironmentRank } from '$lib/env-order';
 	import type { Rollout, Environment } from '../../types';
 	import { changeBuildPath, repoKeyFromSource } from '$lib/version-utils';
@@ -265,7 +264,6 @@
 						bakeStatus: bs,
 						bakeStatusMessage: h.bakeStatusMessage,
 						failedHealthChecks: !!h.failedHealthChecks?.length,
-						bakePaused: bakePaused(h),
 						isRollback: !!rollbackAct,
 						actorKind: actor.kind,
 						envRank: getEnvironmentRank(envName),

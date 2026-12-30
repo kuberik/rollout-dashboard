@@ -34,7 +34,7 @@ export function retryConfirm(
 	};
 	// "still failing" is read off the check's status now, never the history record.
 	const failingNow = healthChecks.filter((h) => h?.status?.status === 'Unhealthy');
-	const clearsFailureDetail =
+	const hasFailureRecord =
 		healthChecks.some((h) => h?.status?.status === 'Unhealthy' || !!h?.status?.lastErrorTime) ||
 		failedHCList.length > 0;
 	const consequences = retryConsequences(
@@ -43,7 +43,7 @@ export function retryConfirm(
 			failingChecks: failingNow.map((h) =>
 				displayName({ name: h?.metadata?.name ?? '', namespace: h?.metadata?.namespace })
 			),
-			clearsFailureDetail
+			hasFailureRecord
 		},
 		displayTag
 	);

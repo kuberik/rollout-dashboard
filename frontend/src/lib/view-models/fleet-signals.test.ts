@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { fleetSignals, isLongWait, HOME_PULSE_WORTH_LOOK, type SignalKind } from './fleet-signals';
+import { fleetSignals, healthCheckKey, isLongWait, HOME_PULSE_WORTH_LOOK, type SignalKind } from './fleet-signals';
 import { buildRolloutCards, type RolloutCard } from '$lib/rollout-cards';
 import { buildLanes } from './promotion-lanes';
 import { cardContext } from './card-context';
 import { homeInput, FIXTURE_NOW } from './home/fixture';
-import type { Rollout } from '../../types';
+import type { Rollout, HealthCheck } from '../../types';
 
 /**
  * Ported from the home lab's `fleet-signals.test.ts`. The lab ran these on
@@ -13,7 +13,7 @@ import type { Rollout } from '../../types';
  * way `buildHomeModel` builds its signals (no health-check feed). The calm
  * cases and the clock-rot case needed the live mock and are not ported.
  */
-function run(at = FIXTURE_NOW, edit?: (rollouts: Rollout[]) => void) {
+function run(at = FIXTURE_NOW, edit?: (rollouts: Rollout[]) => void, checksFor?: (cards: RolloutCard[]) => Map<string, HealthCheck[]>) {
 	const input = homeInput(at);
 	if (edit) {
 		input.rollouts = structuredClone(input.rollouts);
@@ -29,7 +29,7 @@ function run(at = FIXTURE_NOW, edit?: (rollouts: Rollout[]) => void) {
 	return fleetSignals({
 		cards,
 		lanes: buildLanes(cards),
-		healthChecks: null,
+		healthChecks: checksFor ? checksFor(cards) : null,
 		prFor: () => null,
 		isApproval: (c: RolloutCard) => c.heldCause === 'person',
 		now: at,
@@ -79,6 +79,21 @@ describe('slow bake — measured against spec.bakeTime, as the controller ends a
 	it('a bake within bakeTime plus the margin is on schedule', () => {
 		expect(slow(run(FIXTURE_NOW, startAgo(41)))).toBeUndefined();
 		expect(slow(run(FIXTURE_NOW, startAgo(60 + 4)))).toBeUndefined();
+	});
+	it('with checks, the bake it is set to is the checks\' length (a patch bakes shorter than spec.bakeTime)', () => {
+		// the pod check bakes 30m (spec.bake) against the Rollout's 60m legacy bakeTime
+		const check = {
+			metadata: { name: 'api', namespace: 'edge-mesh-dev' },
+			spec: { class: 'kstatus', bake: { time: '30m' } },
+			status: { status: 'Healthy', healthySince: new Date(FIXTURE_NOW.getTime() - 45 * 60e3).toISOString(), lastEvaluatedTime: new Date(FIXTURE_NOW.getTime() - 1000).toISOString() }
+		} as unknown as HealthCheck;
+		const sig = slow(
+			run(FIXTURE_NOW, startAgo(45), (cards) => {
+				const c = cards.find((x) => x.name === 'edge-mesh' && x.ns === 'edge-mesh-dev')!;
+				return new Map([[healthCheckKey(c.sourceCluster, c.ns, c.name), [check]]]);
+			})
+		);
+		expect(sig?.facts).toEqual({ kind: 'slow-bake', spanMs: 45 * 60e3, bakeTimeMs: 30 * 60e3 });
 	});
 	it('with no bakeTime the controller ends the bake at once, so a bake is never slow', () => {
 		const s = run(FIXTURE_NOW, (rs) => {

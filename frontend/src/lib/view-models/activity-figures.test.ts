@@ -24,14 +24,7 @@ describe('inFlightRollouts', () => {
 			{ rolloutKey: 'b', bakeStatus: 'InProgress' },
 			{ rolloutKey: 'c', bakeStatus: 'Succeeded' }
 		]);
-		expect(r).toEqual({ total: 2, checking: 1, paused: 0, deploying: 1 });
-	});
-	it('words a paused bake as paused, not checking, and still counts it in flight', () => {
-		const r = inFlightRollouts([
-			{ rolloutKey: 'a', bakeStatus: 'InProgress', bakePaused: true },
-			{ rolloutKey: 'b', bakeStatus: 'InProgress' }
-		]);
-		expect(r).toEqual({ total: 2, checking: 1, paused: 1, deploying: 0 });
+		expect(r).toEqual({ total: 2, checking: 1, deploying: 1 });
 	});
 });
 describe('median to prod excludes rollbacks (QA #21)', () => {
@@ -61,8 +54,8 @@ describe('isInFlightEntry (QA #21 review): one predicate for tile, pill, rollup 
 
 describe('inFlightFacts', () => {
 	it('is one fact per count-and-noun, joined by a no-break space, absent states omitted', () => {
-		expect(inFlightFacts({ checking: 3, paused: 1, deploying: 1 })).toEqual(['3 checking', '1 paused', '1 deploying']);
-		expect(inFlightFacts({ checking: 0, paused: 0, deploying: 2 })).toEqual(['2 deploying']);
-		expect(inFlightFacts({ checking: 0, paused: 0, deploying: 0 })).toEqual([]);
+		expect(inFlightFacts({ checking: 3, deploying: 1 })).toEqual(['3\u00a0checking', '1\u00a0deploying']);
+		expect(inFlightFacts({ checking: 0, deploying: 2 })).toEqual(['2 deploying']);
+		expect(inFlightFacts({ checking: 0, deploying: 0 })).toEqual([]);
 	});
 });

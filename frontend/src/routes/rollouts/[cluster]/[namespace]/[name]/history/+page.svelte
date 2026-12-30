@@ -7,10 +7,10 @@
 	import { failedAfterRest } from '$lib/view-models/diff-page-title';
 	import { lastFailureAgoOf } from '$lib/view-models/event-age';
 	import NotFound from '$lib/components/NotFound.svelte';
-	import { currentRowChip, liveStatusVerb, pausedRollup, deploysFailedParts } from '$lib/view-models/history-current-chip';
+	import { currentRowChip, liveStatusVerb, deploysFailedParts } from '$lib/view-models/history-current-chip';
 	import { behindWhenSettled, fleetSettled } from '$lib/view-models/behind';
 	import RolloutTabHeader from '$lib/components/RolloutTabHeader.svelte';
-	import FailedCheckLine from '$lib/components/FailedCheckLine.svelte';
+		import FailedCheckLine from '$lib/components/FailedCheckLine.svelte';
 	import { deployKindLabel, entryRollbackNote, verdictRows } from '$lib/view-models/auto-rollback';
 	import { historySkippedBuilds, historySkippedTail } from '$lib/view-models/rollback-deps';
 	import AutoRollbackVerdicts from '$lib/components/AutoRollbackVerdicts.svelte';
@@ -57,8 +57,6 @@
 	import { rolloutFailureTarget } from '$lib/view-models/failure-target';
 	import { stripEmphasisMarkers } from '$lib/view-models/plain-text-note';
 	import { isHistoryCurrentlyFailed } from '$lib/view-models/deploy-history';
-	import { bakePaused } from '$lib/bake-hold';
-	import { heldCheckSnaps } from '$lib/view-models/health-failures';
 	import { apiPath } from '$lib/api/urls';
 	import { href } from '$lib/paths';
 	/**
@@ -606,11 +604,8 @@
 	// Stats (over all history, not filtered)
 	const allHistory = $derived(rollout?.status?.history ?? []);
 	const totalDeploys = $derived(allHistory.length);
-	/** the current deploy's bake clock is stopped: the Deploys card says so instead of "All healthy" */
-	const currentHeld = $derived(allHistory[0]?.bakeStatus === 'InProgress' && bakePaused(allHistory[0]));
-	/** the checks an entry's panel lists as evidence: the recorded failures, or for the current paused bake the checks it is waiting on */
-	const evidenceOf = (entry: (typeof allHistory)[number], isCurrent: boolean) =>
-		entry.failedHealthChecks && entry.failedHealthChecks.length > 0 ? entry.failedHealthChecks : isCurrent && entry.bakeStatus === 'InProgress' && bakePaused(entry) ? heldCheckSnaps(liveChecks) : [];
+	/** the checks an entry's panel lists as evidence: the recorded failures */
+	const evidenceOf = (entry: (typeof allHistory)[number]) => entry.failedHealthChecks ?? [];
 
 	/**
 	 * ⭐ (2026-10-10, truth-bug fix; revised 2026-10-10, AD round 6 item 1)
@@ -1006,13 +1001,13 @@
 	 * earns its place: not the state again, but how long it has held it.
 	 */
 	function liveStatusWait(
-		entry: { timestamp: string; bakeStatus?: string; bakeHoldStartTime?: string | null },
+		entry: { timestamp: string; bakeStatus?: string },
 		nowMs: number
 	): { text: string; title: string } | null {
 		const v = liveStatusVerb(entry);
 		if (!v) return null;
 		const word = v.word;
-		const t0 = new Date(v.since === 'hold' ? (entry.bakeHoldStartTime as string) : entry.timestamp).getTime();
+		const t0 = new Date(entry.timestamp).getTime();
 		if (!Number.isFinite(t0)) return null;
 		const elapsed = Math.max(0, nowMs - t0);
 		return {
@@ -1785,8 +1780,6 @@
 									<span class="t-ui-sm text-fg-subtle tabular-nums"
 										>{rangeRolledBack} rolled back</span
 									>
-								{:else if currentHeld}
-									<span class="t-ui-sm">{#each pausedRollup(heldCheckSnaps(liveChecks).length) as part, i (part.text)}{#if i > 0}<span class="text-fg-muted">{' \u00b7 '}</span>{/if}<span class={part.ink}>{part.text}</span>{/each}</span>
 								{:else if filteredHistory.length > 0}
 									<span class="t-ui-sm text-fg-subtle">All healthy</span>
 								{/if}
@@ -1936,7 +1929,6 @@
 															{:else}
 																<RestGlyph
 																	bakeStatus={entry.bakeStatus}
-																	state={isCurrent && entry.bakeStatus === 'InProgress' && bakePaused(entry) ? 'paused' : null}
 																	timestamp={entry.timestamp}
 																	now={$now.getTime()}
 																	class="deploy-glyph-ring"
@@ -2698,7 +2690,7 @@
 																			>{hm(entry.timestamp)}</span
 																		>
 																	</div>
-																	{#if evidenceOf(entry, isCurrent).length > 0}
+																	{#if evidenceOf(entry).length > 0}
 																		<!-- ⛔ A FAILING ROW IS NEVER A BAND. (§2.5, principle 12;
 													     2026-10-08, TL review round 3.) This used to fill
 													     `bg-danger-tint` — a solid tinted block the size of
@@ -2726,7 +2718,7 @@
 													     The rest keeps its chronological order
 													     (Started → outcome → who → why) beneath it. -->
 																		<div class="flex flex-col gap-3">
-																			{#each historyPool(evidenceOf(entry, isCurrent) as { name: string; message?: string; observations?: any[] }[], isCurrent ? liveChecks : [], isCurrent ? deployWindowStart(rollout) : null) as sv (sv.key)}
+																			{#each historyPool(evidenceOf(entry) as { name: string; message?: string; observations?: any[] }[], isCurrent ? liveChecks : [], isCurrent ? deployWindowStart(rollout) : null) as sv (sv.key)}
 																				{@const srcs = sv.verdict === 'recovered' ? (sv.recovery?.rows ?? []) : sv.rows}
 																				{#if srcs.length > 0}
 																					<div data-testid="hist-check" data-state={sv.verdict}>

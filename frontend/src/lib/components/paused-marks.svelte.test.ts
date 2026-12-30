@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import BakeStatusIcon from './BakeStatusIcon.svelte';
-import RestGlyph from './RestGlyph.svelte';
 import StatusMark from './StatusMark.svelte';
 import PendingCheckBlock from './PendingCheckBlock.svelte';
 import { currentRowChip } from '$lib/view-models/history-current-chip';
@@ -12,25 +11,11 @@ vi.mock('$lib/stores/time', async () => {
 	return { now: readable(new Date('2026-11-15T18:50:59Z')) };
 });
 
-const PAUSE = 'M9 5.25v13.5'; // HeldGlyph's two bars
-
-describe('a paused bake is the held pause glyph, never the checking rings', () => {
-	it('BakeStatusIcon: held ink, pause bars, sr text "paused"', () => {
-		const { container } = render(BakeStatusIcon, { bakeStatus: 'InProgress', state: 'paused', size: 'small' });
-		expect(container.innerHTML).toContain(PAUSE);
-		expect(container.querySelector('circle')).toBeNull();
-		expect(container.querySelector('svg')!.getAttribute('class')).toMatch(/(?:^|\s)text-fg(?:\s|$)/);
-		expect(container.querySelector('.sr-only')!.textContent).toBe('paused');
-	});
+describe('a running bake is the checking rings; a paused place is the pause glyph', () => {
 	it('a running bake keeps the checking rings and the word "checking"', () => {
 		const { container } = render(BakeStatusIcon, { bakeStatus: 'InProgress', size: 'small' });
 		expect(container.querySelector('circle')).not.toBeNull();
 		expect(container.querySelector('.sr-only')!.textContent).toBe('checking');
-	});
-	it('RestGlyph (the History spine) passes the paused state through', () => {
-		const { container } = render(RestGlyph, { bakeStatus: 'InProgress', state: 'paused' });
-		expect(container.innerHTML).toContain(PAUSE);
-		expect(container.querySelector('.sr-only')!.textContent).toBe('paused');
 	});
 	it('StatusMark paused draws the pause and carries the label it is given', () => {
 		const { container } = render(StatusMark, { state: 'paused', label: 'paused' });

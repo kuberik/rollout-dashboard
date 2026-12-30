@@ -52,15 +52,14 @@ describe('foldWindows', () => {
 });
 
 describe('bake', () => {
-	it('ends at start + bake time + held time', () => {
+	it('ends at start + bake time (nothing is held)', () => {
 		expect(bakeEnd({ bakeStartTime: '2026-12-03T09:50:00Z' }, '30m', NOW)).toBe(Date.parse('2026-12-03T10:20:00Z'));
-		expect(bakeEnd({ bakeStartTime: '2026-12-03T09:50:00Z', bakeHeldDuration: '5m' }, '30m', NOW)).toBe(Date.parse('2026-12-03T10:25:00Z'));
+		expect(bakeEnd({ bakeStartTime: '2026-12-03T09:50:00Z', bakeHeldDuration: '5m' }, '30m', NOW)).toBe(Date.parse('2026-12-03T10:20:00Z'));
 	});
-	it('null when unknown, finished, paused or past', () => {
+	it('null when unknown, finished or past', () => {
 		expect(bakeEnd(undefined, '30m', NOW)).toBeNull();
 		expect(bakeEnd({ bakeStartTime: '2026-12-03T09:50:00Z' }, undefined, NOW)).toBeNull();
 		expect(bakeEnd({ bakeStartTime: '2026-12-03T09:50:00Z', bakeEndTime: '2026-12-03T09:55:00Z' }, '30m', NOW)).toBeNull();
-		expect(bakeEnd({ bakeStartTime: '2026-12-03T09:50:00Z', bakeHoldStartTime: '2026-12-03T09:55:00Z' }, '30m', NOW)).toBeNull();
 		expect(bakeEnd({ bakeStartTime: '2026-12-03T09:00:00Z' }, '30m', NOW)).toBeNull();
 	});
 	it('rows only for places with an end', () => expect(bakeEvents([{ app: 'a', tier: 'dev', href: 'h1', end: NOW + 1 }, { app: 'b', tier: 'dev', href: 'h2', end: null }])).toHaveLength(1));

@@ -3,12 +3,10 @@ import type { Rollout, Environment } from '$lib/../types';
 import { buildRolloutCards } from '$lib/rollout-cards';
 import { nodeState, type NodeState } from './promotion-lanes';
 import { fleetFacts, stageKeyOf } from './fleet-facts';
-import { isReached, journeyFromCells, journeyFromLane, type JourneyStop } from './journey';
+import { isReached, journeyFromLane } from './journey';
 import { buildLanes } from './promotion-lanes';
-import { changeSummary } from './home-status';
 import { severityRank } from './severity';
 import { toneOf } from './state-tone';
-import type { PrCell } from './pr-pipeline';
 
 const NOW = new Date('2026-10-10T12:00:00Z').getTime();
 const ALL: NodeState[] = ['failed', 'stuck', 'deploying', 'checking', 'paused', 'held', 'behind', 'newest', 'none'];
@@ -38,8 +36,8 @@ describe('every NodeState is placed in the journey and the fleet tallies', () =>
 	});
 });
 
-describe('a paused place in the fleet counts', () => {
-	it('is counted where a checking one is: same apps, places and in-motion figures', () => {
+describe('a bake is never paused by the legacy hold fields', () => {
+	it('reads checking, like a bake without them: same apps, places and in-motion figures', () => {
 		const run = (entry: Record<string, unknown>) => {
 			const r = [rollout('inventory-api', entry)];
 			const cards = buildRolloutCards(r, [env('inventory-api')], new Date(NOW));
@@ -47,7 +45,7 @@ describe('a paused place in the fleet counts', () => {
 		};
 		const held = run(heldBake);
 		const live = run(runningBake);
-		expect(held.s).toBe('paused');
+		expect(held.s).toBe('checking');
 		expect(live.s).toBe('checking');
 		expect(held.f.byTier.prod.placesByState).toEqual(live.f.byTier.prod.placesByState);
 		expect(held.f.byTier.prod.appsByState).toEqual(live.f.byTier.prod.appsByState);
@@ -66,37 +64,15 @@ describe('a failed bake wins over a hold', () => {
 	});
 });
 
-const cell = (over: Partial<PrCell>): PrCell =>
-	({ cluster: 'local', namespace: 'ns', rolloutName: 'inventory-api', theme: null, envRank: 0, reason: '', since: null, usuallyMs: null, bakeLeftMs: null, releaseLabel: '', revision: null, superseded: false, supersededHeadStatus: null, gateHint: null, gateLabel: null, gateSubject: null, gateSubjectKind: null, gatePending: false, gateApprovalGuess: false, gateContract: null, gateRequiredVersion: null, gateProvidedVersion: null, providerHasNoBuild: false, containmentKnown: true, envDisplay: 'prod', envName: 'prod', state: 'baking', ...over }) as PrCell;
-
-describe('journey: a paused stop', () => {
-	const stops = (paused: boolean): JourneyStop[] => journeyFromCells({ cells: [cell({ bakePaused: paused })] }, { tiers: ['prod'] });
-	it('keeps checking`s action and says paused, never "not reached yet"', () => {
-		const p = stops(true)[0];
-		const c = stops(false)[0];
-		expect(p.state).toBe('paused');
-		expect(p.label).toContain('paused');
-		expect(p.action?.kind).toBe('open');
-		expect(p.action).toEqual(c.action);
-		expect(p.label).not.toContain('not reached');
-	});
-	it('the lane adapter labels a paused node paused', () => {
+describe('journey: a bake carrying legacy hold fields', () => {
+	it('the lane adapter reads a bake carrying the legacy hold fields as checking', () => {
 		const r = [rollout('inventory-api', heldBake)];
 		const cards = buildRolloutCards(r, [env('inventory-api')], new Date(NOW));
 		const s = journeyFromLane(buildLanes(cards)[0]);
 		const last = s[s.length - 1];
-		expect(last.state).toBe('paused');
-		expect(last.label).toContain('paused');
+		expect(last.state).toBe('checking');
+		expect(last.label).not.toContain('paused');
 		expect(last.label).not.toContain('not reached');
 		expect(last.action?.kind).toBe('open');
-	});
-});
-
-describe('changeSummary: a paused frontier', () => {
-	it('reads paused in prod with checking`s active tone', () => {
-		const sum = (paused: boolean) => changeSummary({ sha: 'abc1234', services: [{ appName: 'inventory-api', cells: [cell({ bakePaused: paused })] }] } as never);
-		expect(sum(true).text).toBe('1 paused in prod');
-		expect(sum(true).tone).toBe(sum(false).tone);
-		expect(sum(false).text).toBe('1 checking in prod');
 	});
 });

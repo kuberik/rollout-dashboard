@@ -5727,13 +5727,10 @@ Verified on the live cluster: a failed **production** deploy returns `typed` (ty
 primary disabled until it matches, red); the same failure in **staging** returns `notice`
 (one dialog, amber, no transcription, primary enabled).
 
-**And the dialog states what pressing it destroys.** The controller's reset is not a
-side-effect the operator can be expected to know: `healthcheck_controller.go` takes the
-cutoff as *"the later of the deployment time and the last retry timestamp"* — *"a retry
-should force a reset even though no new deployment occurred"* — and then writes `Pending`,
-overwrites `message`, and sets **`lastErrorTime` to nil**. So the dialog says
-*"Retrying resets that check to 'Pending — reset due to new deployment', which clears the
-failure detail shown above."*
+**And the dialog states what pressing it keeps.** A retry writes no health
+check: it starts a new attempt on the Rollout (`lastRetryTimestamp`, the attempt), so the
+checks' `lastErrorTime` and `failures` stay and only errors after the retry count. The dialog
+says *"The earlier failure stays on record; the retry counts only new errors."*
 
 **"Still failing" is read off the check's status now, not off the history entry.**
 `history[0].failedHealthChecks` is a RECORD of what failed during that bake and does not

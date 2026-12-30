@@ -7,7 +7,7 @@
  * `count` chip, the quietest chip on the page carrying its most adverse fact, in a second spelling. One fact, one chip.
  */
 import { failedInkParts } from '$lib/components/new/state-words';
-import { bakePaused, type BakeHoldFields } from '$lib/bake-hold';
+import type { BakeHoldFields } from '$lib/bake-hold';
 import { lagWord } from '$lib/components/new/app/app-model';
 import { currentRowPaused } from './app-state-word';
 import { rolloutStateChip, type StateChipRole } from './rollout-state-chip';
@@ -26,19 +26,11 @@ export function currentRowChip(bakeStatus: string | null | undefined, behind: nu
 	return null;
 }
 
-/** the current row's own live line, "Checking for" / "Paused for" / "Deploying for": a stopped bake clock reads Paused, counted from the hold start */
-export function liveStatusVerb(e: { bakeStatus?: string; bakeHoldStartTime?: string | null }): { word: string; since: 'hold' | 'deploy' } | null {
-	if (e.bakeStatus === 'InProgress') return bakePaused(e) ? { word: 'Paused for', since: 'hold' } : { word: 'Checking for', since: 'deploy' };
+/** the current row's own live line, "Checking for" / "Deploying for", counted from the deploy */
+export function liveStatusVerb(e: { bakeStatus?: string }): { word: string; since: 'deploy' } | null {
+	if (e.bakeStatus === 'InProgress') return { word: 'Checking for', since: 'deploy' };
 	if (e.bakeStatus === 'Deploying') return { word: 'Deploying for', since: 'deploy' };
 	return null;
-}
-
-/**
- * the Deploys card's rollup for a current row whose bake is paused, never "All healthy" while a check is pending. As parts, each in its own ink like the Health checks
- * header: only the state ("Bake paused") is in held ink, the pending count is the neutral meta ink.
- */
-export function pausedRollup(pending: number): { text: string; ink: string }[] {
-	return [{ text: 'Bake paused', ink: 'text-fg' }, ...(pending > 0 ? [{ text: `${pending} check${pending === 1 ? '' : 's'} pending`, ink: 'text-fg-muted' }] : [])];
 }
 
 /**
