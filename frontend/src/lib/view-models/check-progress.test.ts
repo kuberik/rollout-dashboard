@@ -21,9 +21,9 @@ describe('bakeFraction', () => {
 	it('is counted bake time over spec.bakeTime', () => {
 		expect(bakeFraction({ bakeStartTime: iso(0) }, '10m', at(150))).toBeCloseTo(0.25);
 	});
-	it('leaves held time out of the elapsed', () => {
+	it('counts the whole elapsed: nothing is held', () => {
 		const e = { bakeStartTime: iso(0), bakeHeldDuration: '1m' };
-		expect(bakeFraction(e, '10m', at(150))).toBeCloseTo(90 / 600);
+		expect(bakeFraction(e, '10m', at(150))).toBeCloseTo(150 / 600);
 	});
 	it('is null (unknown) without a bake time', () => {
 		expect(bakeFraction({ bakeStartTime: iso(0) }, undefined, at(10))).toBeNull();

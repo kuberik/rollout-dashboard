@@ -30,8 +30,13 @@ export type StageAdvanceInput = {
 	stepNum: number;
 	isLastStep: boolean;
 	canarySteps: CanaryStep[];
-	/** The KruiseRollout's own annotations — where the stepgate writes bake state. */
+	/** The KruiseRollout's own annotations — where the stepgate writes bake state. Legacy: read only when `bake` is not given. */
 	annotations?: Record<string, string>;
+	/**
+	 * The current stage's bake from the pod checks the step gate bakes (`stageBake`). When given it is the whole answer, the annotations
+	 * are not read: `totalMs` is the check length (patch-scaled), `leftMs` what the clock still has to count.
+	 */
+	bake?: { totalMs: number; leftMs: number | null } | null;
 	/** The track's name. Only rendered when a rollout has more than one. */
 	trackName?: string | null;
 	/** True when the rollout has several parallel tracks. */
@@ -125,14 +130,20 @@ export function stageAdvance(input: StageAdvanceInput, now: Date = new Date()): 
 	const nextTraffic = input.isLastStep ? null : trafficOf(input.canarySteps[input.stepNum]);
 
 	const ann = input.annotations ?? {};
-	const readyAt = ann[`internal.rollout.kuberik.io/step-${fromStage}-ready-at`];
-	const bakeTime = ann[`rollout.kuberik.io/step-${fromStage}-bake-time`];
 	let remainingBakeMs: number | null = null;
-	const totalBake = parseGoish(bakeTime);
-	if (readyAt && totalBake > 0) {
-		const started = new Date(readyAt).getTime();
-		if (!Number.isNaN(started)) {
-			remainingBakeMs = Math.max(0, totalBake - (now.getTime() - started));
+	let totalBake = 0;
+	if (input.bake) {
+		totalBake = input.bake.totalMs;
+		if (totalBake > 0 && input.bake.leftMs != null) remainingBakeMs = Math.max(0, input.bake.leftMs);
+	} else {
+		const readyAt = ann[`internal.rollout.kuberik.io/step-${fromStage}-ready-at`];
+		const bakeTime = ann[`rollout.kuberik.io/step-${fromStage}-bake-time`];
+		totalBake = parseGoish(bakeTime);
+		if (readyAt && totalBake > 0) {
+			const started = new Date(readyAt).getTime();
+			if (!Number.isNaN(started)) {
+				remainingBakeMs = Math.max(0, totalBake - (now.getTime() - started));
+			}
 		}
 	}
 

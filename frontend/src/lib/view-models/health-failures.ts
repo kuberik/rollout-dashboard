@@ -15,14 +15,15 @@ import { recoveredSentence } from '$lib/components/new/state-words';
 import { displayTimeZone } from '$lib/timezone.svelte';
 
 export type CheckVerdict = 'failing' | 'pending' | 'recovered' | 'passing';
-/** the check's class decides the row's glyph and the identity's type: a kustomization or a helmrelease names a resource, a prometheus alert an alertname */
-export type CheckClass = 'kustomization' | 'helmrelease' | 'datadog' | 'prometheus' | 'incidents' | 'other';
+/** the check's class decides the row's glyph and the identity's type: a kustomization, a helmrelease or a kstatus check (the Kubernetes resources a release applied) names a resource, a prometheus alert an alertname */
+export type CheckClass = 'kustomization' | 'helmrelease' | 'kstatus' | 'datadog' | 'prometheus' | 'incidents' | 'other';
 
 export function classOf(hc: Pick<HealthCheck, 'spec'> | null | undefined): CheckClass {
 	const c = (hc?.spec?.class ?? '').toLowerCase();
 	if (c.includes('incident')) return 'incidents';
 	if (c.includes('kustomization')) return 'kustomization';
 	if (c.includes('helmrelease')) return 'helmrelease';
+	if (c.includes('kstatus')) return 'kstatus';
 	if (c.includes('prometheus')) return 'prometheus';
 	if (c.includes('datadog')) return 'datadog';
 	return 'other';
@@ -419,17 +420,6 @@ export function historyPool(snaps: SnapCheck[], live: HealthCheck[], windowStart
 		})
 		.sort((a, b) => rank(a.v) - rank(b.v) || a.at - b.at || a.i - b.i)
 		.map((x) => x.v);
-}
-
-/**
- * The checks a PAUSED bake is waiting on, as the snapshots a History row lists as evidence: every live check that is not Healthy
- * (Pending or failing), by name, with its message. The controller records `failedHealthChecks` only when a bake ends Failed, so a
- * held, still-running bake has none; this is the same evidence read from the live list.
- */
-export function heldCheckSnaps(live: HealthCheck[]): SnapCheck[] {
-	return live
-		.filter((h) => h.status?.status !== 'Healthy')
-		.map((h) => ({ name: h.metadata?.name ?? '', namespace: h.metadata?.namespace, message: h.status?.message }));
 }
 
 /**

@@ -4,7 +4,7 @@
  * data model actually has, and nothing else:
  *
  *   - `bake`     — the place upstream is still baking the build (its own
- *                  `bakeStartTime` + `spec.bakeTime`), so the promotion
+ *                  bake rows, else `bakeStartTime` + `spec.bakeTime`), so the promotion
  *                  gate has nothing to pass yet;
  *   - `approval` — the place is held by an approval (the shared
  *                  `isHeldByApproval`);
@@ -25,7 +25,8 @@
 import { availableReleases } from '$lib/releases/registry.svelte';
 import type { RolloutCard } from '$lib/rollout-cards';
 import type { KApp, KPlateModel } from '$lib/view-models/kstairs';
-import { computeBakeProgress } from './bake-progress';
+import { releaseBake } from './bake-checks';
+import type { HealthCheck } from '$lib/../types';
 import { formatTimeAgoCompact } from '$lib/utils';
 
 /**
@@ -52,6 +53,8 @@ export type WaitCauseCtx = {
 	idOf: (version: string | null | undefined) => string;
 	isApproval: (c: RolloutCard) => boolean;
 	cycleMs?: number;
+	/** the selected HealthChecks of a card's rollout, for the bake clock (absent: the legacy `spec.bakeTime` clock) */
+	checksFor?: (c: RolloutCard) => readonly HealthCheck[] | null | undefined;
 };
 
 const placeOf = (p: KPlateModel) => (p.set ? 'prod' : p.label);
@@ -88,9 +91,9 @@ export function waitCause(m: KApp, ctx: WaitCauseCtx): WaitCause | null {
 		if (up) {
 			const baking = up.nodes.find((n) => n.state === 'checking' || n.state === 'paused');
 			if (baking) {
-				const h = head(baking.card);
-				const prog = computeBakeProgress(h?.bakeStartTime, baking.card.rollout.spec?.bakeTime, ctx.now, h);
-				return { kind: 'bake', place, upstream: placeOf(up), id: ctx.idOf(baking.card.version), leftMs: prog ? Math.max(0, prog.totalMs - prog.elapsedMs) : null };
+				// the checks' own bake for the attempt (else the legacy bakeStartTime / spec.bakeTime): time left on the check that finishes last
+				const prog = releaseBake(baking.card.rollout, ctx.checksFor?.(baking.card), ctx.now);
+				return { kind: 'bake', place, upstream: placeOf(up), id: ctx.idOf(baking.card.version), leftMs: prog?.leftMs != null ? Math.max(0, prog.leftMs) : null };
 			}
 			// An upstream deploy in flight is the app's own headline; no wait to explain yet.
 			if (up.nodes.some((n) => n.state === 'deploying')) return null;

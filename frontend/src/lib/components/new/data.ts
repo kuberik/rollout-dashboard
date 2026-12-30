@@ -36,7 +36,6 @@
 import { whereWords } from './change/where-words';
 import { findRolloutByPath } from '$lib/rollout-identity';
 import { sourceClusterName } from '$lib/source-dashboard';
-import { bakeHeldMs, bakePaused } from '$lib/bake-hold';
 import { oldestFirst, newestFirst, earliest, isNotEarlier, instantMs } from '$lib/instant';
 import { availableReleases, releaseCandidates, noReleasesOf } from '$lib/releases/registry.svelte';
 import { catalogueOrder, newestOf, behindIn, catalogueBehind } from '$lib/releases/order';
@@ -1350,8 +1349,7 @@ export function checkClock(row: Pick<RolloutRow, 'state' | 'href' | 'group'>): s
 	const raw = rawOf(row.href), e = raw?.status.history?.[0];
 	const m = /^(\d+)(s|m|h)$/.exec(raw?.spec?.bakeTime ?? '');
 	if (!e?.bakeStartTime || !m) return null;
-	if (bakePaused(e)) return 'paused';
-	const left = Date.parse(e.bakeStartTime) + bakeHeldMs(e, NOW) + +m[1] * ({ s: 1e3, m: 60e3, h: 3600e3 } as Record<string, number>)[m[2]] - NOW.getTime();
+	const left = Date.parse(e.bakeStartTime) + +m[1] * ({ s: 1e3, m: 60e3, h: 3600e3 } as Record<string, number>)[m[2]] - NOW.getTime();
 	if (!(left > 0)) return null;
 	const min = Math.ceil(left / 60000);
 	return min < 60 ? `${min} min left` : `${Math.floor(min / 60)} h ${min % 60} min left`;

@@ -15,31 +15,27 @@ export function isInFlightEntry(e: { bakeStatus: string | null | undefined; isLi
 	return e.isLive && (e.bakeStatus === 'InProgress' || e.bakeStatus === 'Deploying');
 }
 
-export type InFlightEntry = { rolloutKey: string; bakeStatus: string; /** the bake clock is stopped (`bakePaused`) */ bakePaused?: boolean };
+export type InFlightEntry = { rolloutKey: string; bakeStatus: string; };
 
-export function inFlightRollouts(entries: readonly InFlightEntry[]): { total: number; checking: number; paused: number; deploying: number } {
+export function inFlightRollouts(entries: readonly InFlightEntry[]): { total: number; checking: number; deploying: number } {
 	const deploying = new Set<string>();
 	const checking = new Set<string>();
-	const paused = new Set<string>();
 	for (const e of entries) {
 		if (e.bakeStatus === 'Deploying') deploying.add(e.rolloutKey);
-		else if (e.bakeStatus === 'InProgress') (e.bakePaused ? paused : checking).add(e.rolloutKey);
+		else if (e.bakeStatus === 'InProgress') checking.add(e.rolloutKey);
 	}
 	// a rollout that is deploying one tier and checking another is moving once; deploying wins the word
-	for (const k of deploying) { checking.delete(k); paused.delete(k); }
-	/* checking wins over paused for a rollout holding both: one thing moving, the more active word */
-	for (const k of checking) paused.delete(k);
-	return { total: deploying.size + checking.size + paused.size, checking: checking.size, paused: paused.size, deploying: deploying.size };
+	for (const k of deploying) checking.delete(k);
+	return { total: deploying.size + checking.size, checking: checking.size, deploying: deploying.size };
 }
 
 /**
  * The In flight tile's subline as facts, worst-moving first: each is one "count noun" with a no-break space, so a wrapped
  * line never splits a count from its noun; the caller joins them with the shared dot list (separators never sit at a line edge).
  */
-export function inFlightFacts(f: { checking: number; paused: number; deploying: number }): string[] {
+export function inFlightFacts(f: { checking: number; deploying: number }): string[] {
 	const out: string[] = [];
 	if (f.checking > 0) out.push(`${f.checking}\u00a0checking`);
-	if (f.paused > 0) out.push(`${f.paused}\u00a0paused`);
 	if (f.deploying > 0) out.push(`${f.deploying}\u00a0deploying`);
 	return out;
 }

@@ -56,8 +56,6 @@ export type GroupableEntry = {
 	bakeStatusMessage?: string | null;
 	/** the entry recorded failed health checks (`failedHealthChecks[]`) */
 	failedHealthChecks?: boolean;
-	/** the entry's bake clock is stopped right now (`bakePaused`). Part of the grouping key, so a paused bake and a checking one never share a verb. */
-	bakePaused?: boolean;
 	/** Default `false`. Part of the grouping key alongside `bakeStatus` — see
 	 *  `groupKeyFor`'s own note. */
 	isRollback?: boolean;
@@ -89,8 +87,6 @@ export type ActivityGroup<E extends GroupableEntry> = {
 	worstBakeStatusMessage: string | null;
 	/** the worst member recorded failed health checks: a grouped failure reads "failed its health check" like a solo row */
 	worstFailedHealthChecks: boolean;
-	/** the group's in-flight bake has its clock stopped (`bakePaused`): `activityKindOf` reads `paused`, not `checking` */
-	worstBakePaused: boolean;
 	/** Every original entry, newest first — what a row-level "Details" expand shows. */
 	members: E[];
 };
@@ -108,7 +104,7 @@ export type ActivityGroup<E extends GroupableEntry> = {
  */
 function groupKeyFor(e: GroupableEntry): string {
 	const minuteBucket = Math.floor(new Date(e.timestamp).getTime() / 60_000);
-	const kind = `${e.bakeStatus}${e.isRollback ? ':rb' : ''}${e.bakeStatus === 'InProgress' && e.bakePaused ? ':hold' : ''}`;
+	const kind = `${e.bakeStatus}${e.isRollback ? ':rb' : ''}`;
 	return `${e.displayName}::${e.version}::${minuteBucket}::${kind}`;
 }
 
@@ -209,7 +205,6 @@ export function groupActivityEntries<E extends GroupableEntry>(entries: E[]): Ac
 			worstBakeStatus,
 			worstBakeStatusMessage,
 			worstFailedHealthChecks,
-			worstBakePaused: worstBakeStatus === 'InProgress' && members.some((m) => m.bakeStatus === 'InProgress' && !!m.bakePaused),
 			members
 		});
 	}

@@ -38,7 +38,6 @@
 	} from '$lib/environment-theme';
 	import { compareEnvironmentNames, getEnvironmentRank } from '$lib/env-order';
 	import { activityKindOf } from '$lib/view-models/activity-kind';
-	import { bakePaused } from '$lib/bake-hold';
 	import {
 		ClockOutline,
 		CalendarMonthOutline,
@@ -155,8 +154,6 @@
 		bakeStatusMessage: string | null;
 		/** the entry recorded failed health checks: its row reads "failed its health check" whatever the message says */
 		failedHealthChecks: boolean;
-		/** the bake clock is stopped right now (`bakePaused`): an in-flight row reads `paused`, not `checking` */
-		bakePaused: boolean;
 		timestamp: string;
 		href: string;
 		actor: string;
@@ -298,7 +295,6 @@
 					bakeStatus: h.bakeStatus || 'None',
 					bakeStatusMessage: h.bakeStatusMessage ?? null,
 					failedHealthChecks: !!h.failedHealthChecks?.length,
-					bakePaused: bakePaused(h),
 					// ⭐ shared/age-lag-total: ONE AGE PER EVENT. A Failed row used to
 					// show the deploy's own START (`h.timestamp`) here — this page has
 					// its own entry list (never `ActivityRail.svelte`, which Home's
@@ -700,7 +696,6 @@
 			bakeStatus: entry.bakeStatus,
 			bakeStatusMessage: entry.bakeStatusMessage,
 			failedHealthChecks: entry.failedHealthChecks,
-			bakePaused: entry.bakePaused,
 			isRollback: !!entry.rollbackAct
 		};
 	}
@@ -1161,7 +1156,6 @@
 			bakeStatus: group.worstBakeStatus,
 			bakeStatusMessage: group.worstBakeStatusMessage,
 			failedHealthChecks: group.worstFailedHealthChecks,
-			bakePaused: group.worstBakePaused,
 			isRollback: group.members.some((m) => m.rollbackAct),
 			actorKind: actor.kind,
 			envRank,

@@ -20,7 +20,6 @@ export type ActivityKind =
 	| 'failedHealthCheck'
 	| 'deploying'
 	| 'checking'
-	| 'paused'
 	| 'held'
 	| 'approved'
 	| 'pinned';
@@ -50,8 +49,6 @@ const VERBS: Record<ActivityKind, { verb: string; appVerb: string; tone: NodeSta
 	},
 	deploying: { verb: 'is deploying', appVerb: 'is deploying', tone: 'deploying' },
 	checking: { verb: 'is checking', appVerb: 'is checking', tone: 'checking' },
-	// the bake clock is stopped while a health check is not Healthy: one state, the held ink, the same word every other surface uses
-	paused: { verb: 'is paused', appVerb: 'is paused', tone: 'paused' },
 	held: { verb: 'held', appVerb: 'is held', tone: 'held' },
 	approved: { verb: 'approved', appVerb: 'was approved', tone: null },
 	pinned: { verb: 'pinned', appVerb: 'was pinned', tone: null }
@@ -65,5 +62,5 @@ export function activityVerb(kind: ActivityKind): { verb: string; appVerb: strin
  * The verb of a row whose page IS the app (/apps/<name>'s Recent activity): it leads the row, capitalised, with no subject before it.
  * A failed health check reads as `/activity` prints it ("Failed its health check"); every other kind keeps its short lead word.
  */
-const BARE: Partial<Record<ActivityKind, string>> = { deployed: 'Deployed', promoted: 'Promoted', rolledBack: 'Rolled back', failed: 'Failed', deploying: 'Deploying', checking: 'Checking', paused: 'Paused', held: 'Held', approved: 'Approved', pinned: 'Pinned' };
+const BARE: Partial<Record<ActivityKind, string>> = { deployed: 'Deployed', promoted: 'Promoted', rolledBack: 'Rolled back', failed: 'Failed', deploying: 'Deploying', checking: 'Checking', held: 'Held', approved: 'Approved', pinned: 'Pinned' };
 export const bareVerb = (kind: ActivityKind): string => BARE[kind] ?? VERBS[kind].appVerb.replace(/^./, (c) => c.toUpperCase());

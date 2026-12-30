@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildPrPipeline, buildChangeVerdict, type PrPipelineMeta, type PrCell, type PrService } from './pr-pipeline';
 import { frontierUsuallyLabelForCell } from '$lib/pr-cell-copy';
-import type { Rollout, Environment } from '$lib/../types';
+import type { Rollout, Environment, HealthCheck } from '$lib/../types';
 
 const SOURCE_CLUSTER = 'rollout-dashboard.kuberik.com/source-cluster';
 const SOURCE = 'github.com/acme/widget';
@@ -1728,5 +1728,66 @@ describe('Round 3 (2026-09-10 ruling A, refined) — no release means not affect
 		// "yet" promises a future build this dashboard cannot back up (it
 		// cannot tell a skipped build from a failed one).
 		expect(vm.verdict).toBe('No release for this commit');
+	});
+});
+
+describe('buildPrPipeline: bake read off the checks', () => {
+	// the deploy is 11:00 (the cutoff), NOW is 12:00
+	const deployed = (opts: { bakeTime?: string; deployTimeout?: string; status?: string } = {}) =>
+		mkRollout({
+			name: 'widget-app',
+			namespace: 'widget-dev',
+			bakeTime: opts.bakeTime,
+			deployTimeout: opts.deployTimeout,
+			history: [{ revision: 'c0ffee1', timestamp: '2026-09-10T11:00:00Z', bakeStartTime: '2026-09-10T11:30:00Z', bakeStatus: opts.status ?? 'InProgress' }]
+		});
+	const check = (status: Record<string, unknown>, bake?: Record<string, string>): HealthCheck =>
+		({ metadata: { name: 'api', namespace: 'widget-dev' }, spec: { class: 'kstatus', ...(bake ? { bake } : {}) }, status: { lastEvaluatedTime: '2026-09-10T11:59:50Z', ...status } }) as unknown as HealthCheck;
+	const cellOf = (rollout: Rollout, checks?: HealthCheck[]) => {
+		const env = mkEnv({ app: 'widget-app', envName: 'dev', namespace: 'widget-dev' });
+		return buildPrPipeline(meta(), [rollout], [env], { items: [] }, NOW, checks ? { checksFor: () => checks } : {}).services[0].cells[0];
+	};
+
+	it('baking: time left comes from the check (patch-scaled length), not spec.bakeTime', () => {
+		// Healthy since 11:55, 10m long -> 5m left; spec.bakeTime (60m) would say 30m
+		const cell = cellOf(deployed({ bakeTime: '60m' }), [check({ status: 'Healthy', healthySince: '2026-09-10T11:55:00Z' }, { time: '10m' })]);
+		expect(cell.state).toBe('baking');
+		expect(cell.reason).toBe('baking');
+		expect(cell.bakeLeftMs).toBe(5 * 60_000);
+	});
+
+	it('baking with no spec.bakeTime at all still has a timer when the check has a length', () => {
+		const cell = cellOf(deployed(), [check({ status: 'Healthy', healthySince: '2026-09-10T11:55:00Z' }, { time: '10m' })]);
+		expect(cell.reason).toBe('baking');
+		expect(cell.bakeLeftMs).toBe(5 * 60_000);
+	});
+
+	it('a Pending check is waited for and its clock keeps running', () => {
+		// Healthy since 11:50, Pending since 11:53, now 12:00: 10m counted of 10m... the check is still not Healthy, so not baked
+		const cell = cellOf(deployed(), [check({ status: 'Pending', healthySince: '2026-09-10T11:55:00Z', lastChangeTime: '2026-09-10T11:58:00Z' }, { time: '10m' })]);
+		expect(cell.reason).toBe('baking, waiting on a check');
+		expect(cell.bakeLeftMs).toBe(5 * 60_000);
+	});
+
+	it('no checks given: the legacy clock answers', () => {
+		const cell = cellOf(deployed({ bakeTime: '60m' }));
+		// legacy: started 11:30, 60m -> 30m left at 12:00
+		expect(cell.bakeLeftMs).toBe(30 * 60_000);
+	});
+
+	it('deploying: a check waiting for its first Healthy counts down against the legacy deployTimeout', () => {
+		const rollout = deployed({ deployTimeout: '66m', status: 'Deploying' });
+		expect(cellOf(rollout, [check({ status: 'Pending' })]).bakeLeftMs).toBe(6 * 60_000);
+	});
+
+	it('deploying: the check timeout wins over spec.deployTimeout; a check with no timeout has no countdown', () => {
+		const withLimit = deployed({ deployTimeout: '10m', status: 'Deploying' });
+		expect(cellOf(withLimit, [check({ status: 'Pending' }, { time: '5m', timeout: '75m' })]).bakeLeftMs).toBe(15 * 60_000);
+		expect(cellOf(withLimit, [check({ status: 'Pending' }, { time: '5m' })]).bakeLeftMs).toBeNull();
+	});
+
+	it('deploying with no checks to read: spec.deployTimeout answers', () => {
+		// head deployed 11:00, 10m limit, NOW 12:00
+		expect(cellOf(deployed({ deployTimeout: '10m', status: 'Deploying' })).bakeLeftMs).toBe(-50 * 60_000);
 	});
 });

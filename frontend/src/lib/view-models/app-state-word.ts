@@ -15,7 +15,7 @@ export type StateKey = 'failed' | 'stuck' | 'approval' | 'held' | 'paused' | 'de
 export type StateRole = 'failing' | 'held' | 'deploying' | 'checking';
 export type BannerSeverity = 'approval' | 'held' | 'checking' | 'info';
 
-/** the key of ONE place or lane node: any spelling the product uses (`held-by-rule`, `held`, `awaiting-approval`, ...) plus whether its bake clock is stopped */
+/** the key of ONE place or lane node: any spelling the product uses (`held-by-rule`, `held`, `awaiting-approval`, ...) plus whether a canary step waits for a person (`bakePaused`) */
 export function stateKeyOf(state: string, bakePaused = false, rolledBack = false): StateKey {
 	if (state === 'paused') return 'paused';
 	const s = severityOf(state);

@@ -46,6 +46,29 @@ describe('waitCause — one named cause per wait (round R table)', () => {
 		expect(c).toMatchObject({ place: 'prod', upstream: 'dev', id: '#20' });
 		expect(Math.ceil((c as Extract<WaitCause, { kind: 'bake' }>).leftMs! / 60_000)).toBe(12);
 	});
+	it('upstream bake from checks: the check length and clock answer, spec.bakeTime is not read', () => {
+		const r = card({ version: '4a8d2e6', head: { bakeStatus: 'InProgress', bakeStartTime: ago(3), timestamp: ago(5), attempt: 2 }, spec: { bakeTime: '15m' } });
+		// the pod check bakes 10m (spec.bake) and has been Healthy for 4m; the Rollout's legacy 15m is not what runs
+		const check = { metadata: { name: 'api', namespace: 'dev' }, spec: { class: 'kstatus', bake: { time: '10m' } }, status: { status: 'Healthy', healthySince: ago(4), lastEvaluatedTime: ago(0.1) } };
+		const m = app([
+			{ label: 'dev', nodes: [{ state: 'checking', card: r }] },
+			{ label: 'prod', nodes: [{ state: 'behind', card: card({ version: '7b3c9f1' }) }] }
+		]);
+		const c = waitCause(m, { ...ctx, checksFor: (x) => (x === r ? [check as never] : []) }) as Extract<WaitCause, { kind: 'bake' }>;
+		expect(c.kind).toBe('bake');
+		expect(c.leftMs).toBe(6 * 60_000);
+	});
+	it('a Pending check on the upstream does not stop the countdown, nothing is subtracted', () => {
+		const r = card({ version: '4a8d2e6', head: { bakeStatus: 'InProgress', timestamp: ago(8) }, spec: {} });
+		// Healthy since 6m ago, Pending for the last 2m: the clock runs, 6m counted of 10m, 4m left
+		const check = { metadata: { name: 'api', namespace: 'dev' }, spec: { class: 'kstatus', bake: { time: '10m' } }, status: { status: 'Pending', healthySince: ago(6), lastEvaluatedTime: ago(0.1) } };
+		const m = app([
+			{ label: 'dev', nodes: [{ state: 'checking', card: r }] },
+			{ label: 'prod', nodes: [{ state: 'behind', card: card({ version: '7b3c9f1' }) }] }
+		]);
+		const c = waitCause(m, { ...ctx, checksFor: () => [check as never] }) as Extract<WaitCause, { kind: 'bake' }>;
+		expect(c.leftMs).toBe(4 * 60_000);
+	});
 	it('approval gate: "waits for approval in prod"', () => {
 		const m = app([
 			{ label: 'dev', nodes: [{ state: 'newest', card: card({ version: '4a8d2e6' }) }] },

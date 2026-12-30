@@ -74,7 +74,7 @@ export function nodeState(c: RolloutCard): NodeState {
 	if (c.statusKey === 'failed' || c.checkFailure != null) return 'failed';
 	if (c.stuck != null) return 'stuck';
 	if (c.bakeStatus === 'Deploying') return 'deploying';
-	if (c.bakeStatus === 'InProgress') return c.bakeHeld ? 'paused' : 'checking';
+	if (c.bakeStatus === 'InProgress') return 'checking';
 	if (c.statusKey === 'pending' || c.bakeStatus === 'None') return 'none';
 	if (isHeld(c)) return 'held';
 	if (rankBehindBy(c.rank) > 0 || c.rank.kind === 'diverged') return 'behind';

@@ -536,30 +536,22 @@ export function skipConfirm(selection: readonly SkipSelection[], rule: { name: s
 	};
 }
 
-/** What a retry destroys and what it does not, as facts the caller measured. */
+/** What a retry keeps and what is still wrong, as facts the caller measured. */
 export type RetryFacts = {
 	/** Health checks reporting failure right now, by display name. */
 	failingChecks: string[];
 	/**
-	 * True when pressing Retry will reset a health check's status.
-	 *
-	 * ⛔ VERIFIED IN THE CONTROLLER, NOT ASSUMED.
-	 * `healthcheck_controller.go` takes the reset cutoff as *"the later of the
-	 * deployment time and the last retry timestamp"* with the comment **"A retry
-	 * should force a reset even though no new deployment occurred"**, and
-	 * `ResetHealthCheckStatus` then sets `Status = Pending`, `Message = "Health
-	 * check reset due to new deployment"` and **`LastErrorTime = nil`**. The
-	 * message naming what failed is overwritten and the error timestamp is
-	 * deleted. An operator who is about to lose that evidence is owed the
-	 * sentence before the click, not after it.
+	 * True when some health check carries a failure on record (it is failing now, or it failed and recovered: `lastErrorTime` is
+	 * the witness the system keeps). Pressing Retry never writes a health check: it starts a new attempt on the Rollout
+	 * (`lastRetryTimestamp`, the attempt), so the record stays and only errors after the retry count.
 	 */
-	clearsFailureDetail: boolean;
+	hasFailureRecord: boolean;
 };
 
 /**
  * THE CONSEQUENCES, ONE PER SENTENCE, IN THE ORDER A READER NEEDS THEM: where
  * it lands, what the rules think of it, what is still broken, and what pressing
- * it destroys. Returned as a list because a retry into production has four
+ * it keeps. Returned as a list because a retry into production has four
  * facts and `message: string` can only print those as a run-on line.
  *
  * A pressed Retry never opens a dialog (`confirmLevel` is `none` for every
@@ -590,20 +582,8 @@ export function retryConsequences(intent: DeployIntent, facts: RetryFacts, tag?:
 		);
 	}
 
-	if (facts.clearsFailureDetail) {
-		// ⛔ THREE WORDINGS, BECAUSE THE THIRD CASE IS REAL AND IS THE WORST ONE.
-		// A check that FAILED and has since RECOVERED still carries
-		// `lastErrorTime` — the witness this system deliberately keeps — and the
-		// reset deletes it (`ResetHealthCheckStatus` sets it to nil). Losing the
-		// only record that anything ever went wrong is not the same sentence as
-		// losing a message that is still on screen, so it does not get it.
-		out.push(
-			facts.failingChecks.length === 0
-				? 'Retrying resets this rollout’s health checks to “Pending — reset due to new deployment”, which erases the record that anything failed here.'
-				: facts.failingChecks.length > 1
-					? 'Retrying resets those checks to “Pending — reset due to new deployment”, which clears the recorded failure detail.'
-					: 'Retrying resets that check to “Pending — reset due to new deployment”, which clears the recorded failure detail.'
-		);
+	if (facts.hasFailureRecord) {
+		out.push('The earlier failure stays on record; the retry counts only new errors.');
 	}
 
 	return out;

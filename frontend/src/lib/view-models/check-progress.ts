@@ -3,7 +3,7 @@
  * duration is not known (the mark then turns instead, `StatusMark` `spin`). Pure, so the rule is unit-tested; the card only
  * picks the inputs.
  *
- * - bake: counted bake time / `spec.bakeTime` (`bakeElapsedMs` already leaves out held time).
+ * - bake: counted bake time / `spec.bakeTime` (`bakeElapsedMs`: nothing is held back).
  * A running TEST has no pie: it is in flight like a deploy (the blue turning arc), and its timeout is not a forecast.
  */
 import { parseGoDuration } from '$lib/utils';

@@ -186,7 +186,7 @@
 	import DatadogLogo from '$lib/components/DatadogLogo.svelte';
 	import type { SnapCheck } from '$lib/view-models/health-failures';
 	import HealthChecksCard from '$lib/components/HealthChecksCard.svelte';
-	import ResourcesCard from '$lib/components/ResourcesCard.svelte';
+		import ResourcesCard from '$lib/components/ResourcesCard.svelte';
 	import EventsCard from '$lib/components/EventsCard.svelte';
 	import { fly, blur } from 'svelte/transition';
 	import {
@@ -215,7 +215,8 @@
 	import { fetchGithubStatus, githubStatusQueryKey, githubAbsenceSentence } from '$lib/api/github';
 	import { createLoadFailedLatch } from '$lib/view-models/load-failed-latch.svelte';
 	import { apiPath } from '$lib/api/urls';
-	import { healthChecksQueryOptions } from '$lib/api/health-checks';
+	import { healthChecksQueryOptions, stepHealthChecksQueryOptions } from '$lib/api/health-checks';
+	import { stepCheckRolloutSelector } from '$lib/view-models/bake-checks';
 	import { rolloutStateChip } from '$lib/view-models/rollout-state-chip';
 	import { headFailingNow } from '$lib/view-models/health-failures';
 	import { stalledKruise } from '$lib/view-models/retry-context';
@@ -1205,6 +1206,21 @@
 		refetchInterval: pollWhenHealthy(5000, 60000, cluster)
 	}));
 	const healthChecks = $derived<HealthCheck[]>(healthChecksQuery.data?.healthChecks ?? []);
+	/** the selectors of the checks generated for this page's Kruise Rollouts' RolloutStepChecks (found by the label the controller puts on them): fetched apart from the Rollout's own */
+	const stepSelectors = $derived.by(() => {
+		const out = new Set<string>();
+		for (const res of Object.values(managedResources).flat()) {
+			if (res.groupVersionKind !== 'rollouts.kruise.io/v1beta1/Rollout') continue;
+			const obj = res.object as KruiseRollout;
+			if (obj?.metadata?.name) out.add(stepCheckRolloutSelector(obj.metadata.name));
+		}
+		return [...out].sort();
+	});
+	const stepChecksQuery = createQuery(() => ({
+		...stepHealthChecksQueryOptions(namespace, name, cluster, stepSelectors),
+		enabled: stepSelectors.length > 0,
+		refetchInterval: pollWhenHealthy(5000, 60000, cluster)
+	}));
 	/**
 	 * The load failed, remembered through "Try again"'s refetch (see
 	 * `healthLoadFailed`). The latch is KEYED to the health-checks query key, so
@@ -3872,6 +3888,7 @@
 								<CardSkeleton titleWidth="w-40" rollupWidth="w-16" rows={4} rowHeight={32} />
 							{:else}
 								<DeploymentPipelineCard
+									stepHealthChecks={stepChecksQuery.data ?? null}
 									{rollout}
 									{latestEntry}
 									{pipelineValidRollouts}
@@ -4820,6 +4837,7 @@
 									windowStart={errorCutoff}
 									failedChecks={(rollout?.status?.history?.[0]?.failedHealthChecks ?? []) as SnapCheck[]}
 									bakeStart={rollout?.status?.history?.[0]?.bakeStartTime ?? null}
+									bake={rollout}
 									emptyState
 									loadError={healthChecksFailed}
 									onRetry={() => healthChecksQuery.refetch()}

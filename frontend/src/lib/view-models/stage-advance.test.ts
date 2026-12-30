@@ -165,3 +165,39 @@ describe('stageAdvance — a caption sized for its longest form, and who the but
 		expect(stageAdvance({ ...base, annotations: { 'rollout.kuberik.io/step-1-bake-time': '30s' } }).emphasis).toBe('secondary');
 	});
 });
+
+describe('stageAdvance: the stage bake from engine rows', () => {
+	it('uses the row, and ignores the legacy annotations when a row is given', () => {
+		const a = stageAdvance(
+			{
+				stepNum: 1,
+				isLastStep: false,
+				canarySteps: steps,
+				annotations: { 'internal.rollout.kuberik.io/step-1-ready-at': '2026-08-30T11:00:00Z', 'rollout.kuberik.io/step-1-bake-time': '10m' },
+				bake: { totalMs: 5 * 60_000, leftMs: 90_000 }
+			},
+			NOW
+		);
+		expect(a.remainingBakeMs).toBe(90_000);
+		expect(a.consequence).toContain('1m 30s of check time is left on stage 1');
+		expect(a.emphasis).toBe('secondary');
+	});
+	it('a row with no length is no check window: the button is the way forward', () => {
+		const a = stageAdvance({ stepNum: 1, isLastStep: false, canarySteps: steps, bake: { totalMs: 0, leftMs: 0 } }, NOW);
+		expect(a.remainingBakeMs).toBeNull();
+		expect(a.emphasis).toBe('primary');
+	});
+	it('a baked row has nothing left to skip but the window existed', () => {
+		const a = stageAdvance({ stepNum: 1, isLastStep: false, canarySteps: steps, bake: { totalMs: 60_000, leftMs: 0 } }, NOW);
+		expect(a.remainingBakeMs).toBe(0);
+		expect(a.consequence).not.toContain('check time');
+		expect(a.emphasis).toBe('secondary');
+	});
+	it('without a row the annotations still answer', () => {
+		const a = stageAdvance(
+			{ stepNum: 1, isLastStep: false, canarySteps: steps, annotations: { 'internal.rollout.kuberik.io/step-1-ready-at': '2026-08-30T11:55:00Z', 'rollout.kuberik.io/step-1-bake-time': '10m' }, bake: null },
+			NOW
+		);
+		expect(a.remainingBakeMs).toBe(5 * 60_000);
+	});
+});

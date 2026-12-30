@@ -1,0 +1,1698 @@
+{
+ "about": "Shared by pkg/bake (Go: rollout-dashboard pkg/kubernetes/bake_cases_test.go reads this file) and the TS mirror (bake-evaluate.test.ts). Times are ms offsets from an arbitrary t0; spec durations are ms. Generated from rollout-controller pkg/bake TestEvaluate and TestLength by TestWriteSharedCases (BAKE_CASES_OUT=\u003cpath\u003e); the wanted results are the table's, asserted by TestEvaluate before they are written.",
+ "evaluate": [
+  {
+   "cutoffMs": 60000,
+   "name": "healthy since the cutoff, bake not done",
+   "nowMs": 300000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastChangeTime": 120000,
+    "lastEvaluatedTime": 300000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 420000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "healthy for the whole length",
+   "nowMs": 720000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastChangeTime": 120000,
+    "lastEvaluatedTime": 780000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "healthy exactly the length",
+   "nowMs": 720000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 720000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "healthy since before the cutoff counts from the cutoff",
+   "nowMs": 300000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 300000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 360000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no bake spec: baked at the first fresh Healthy reading",
+   "nowMs": 121000,
+   "percent": null,
+   "spec": null,
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 121000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 0,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no bake spec, reading not after the cutoff: not baked",
+   "nowMs": 180000,
+   "percent": null,
+   "spec": null,
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 60000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 0,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "stale Healthy (evaluated before the cutoff) is not fresh",
+   "nowMs": 1200000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 50000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "reading exactly at the cutoff is not fresh (strict)",
+   "nowMs": 1200000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 60000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a provider without healthySince falls back to lastChangeTime",
+   "nowMs": 780000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastChangeTime": 120000,
+    "lastEvaluatedTime": 840000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "patch scales the length: 25% of 10m is 2m30s",
+   "nowMs": 240000,
+   "percent": 25,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 240000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 150000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 30000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "patch: baked after the scaled length",
+   "nowMs": 300000,
+   "percent": 25,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 300000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 150000,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "minTime floors a scaled bake",
+   "nowMs": 240000,
+   "percent": 10,
+   "spec": {
+    "minTime": 240000,
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 240000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 240000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 120000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "100 percent is no scaling",
+   "nowMs": 300000,
+   "percent": 100,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 300000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 420000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "scaling never goes below a second",
+   "nowMs": 120500,
+   "percent": 1,
+   "spec": {
+    "time": 10000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 120500,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 1000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 500
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a Pending stretch in the middle does not delay the bake",
+   "nowMs": 720000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastChangeTime": 480000,
+    "lastEvaluatedTime": 720000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "while Pending the check is not Baked, nothing fails without a timeout",
+   "nowMs": 540000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastChangeTime": 480000,
+    "lastEvaluatedTime": 540000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a provider that was blind for most of the bake still bakes on time",
+   "nowMs": 720000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastChangeTime": 120000,
+    "lastEvaluatedTime": 180000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "healthySince restarted by a change counts from the restart",
+   "nowMs": 600000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 540000,
+    "lastChangeTime": 120000,
+    "lastEvaluatedTime": 600000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 540000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "unhealthy always fails (error after the cutoff)",
+   "nowMs": 240000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastChangeTime": 180000,
+    "lastErrorTime": 180000,
+    "lastEvaluatedTime": 180000,
+    "status": "Unhealthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Unhealthy",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "the error witness survives recovery",
+   "nowMs": 360000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 300000,
+    "lastErrorTime": 180000,
+    "lastEvaluatedTime": 360000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Unhealthy",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "an error at the cutoff is not after it (strict)",
+   "nowMs": 300000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastErrorTime": 60000,
+    "lastEvaluatedTime": 300000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 420000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "an error before the cutoff is an earlier attempt's",
+   "nowMs": 300000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastErrorTime": 30000,
+    "lastEvaluatedTime": 300000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 420000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "not Baked past cutoff + timeout fails TimedOut",
+   "nowMs": 961000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastChangeTime": 30000,
+    "lastEvaluatedTime": 120000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "not Healthy yet, before the deadline",
+   "nowMs": 180000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 780000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "the deadline exactly is not past it",
+   "nowMs": 960000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no timeout: waits",
+   "nowMs": 5400000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastEvaluatedTime": 50000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no timeout, still Unhealthy from before the cutoff: default deadline (cutoff + 10m)",
+   "nowMs": 300000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastErrorTime": 30000,
+    "lastEvaluatedTime": 120000,
+    "status": "Unhealthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 360000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no timeout, still Unhealthy from before the cutoff, past the default fails TimedOut",
+   "nowMs": 720000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastErrorTime": 30000,
+    "lastEvaluatedTime": 720000,
+    "status": "Unhealthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no timeout, stale Unhealthy (read before the cutoff) waits",
+   "nowMs": 5400000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastErrorTime": 30000,
+    "lastEvaluatedTime": 50000,
+    "status": "Unhealthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "an explicit timeout wins over the default",
+   "nowMs": 300000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastErrorTime": 30000,
+    "lastEvaluatedTime": 120000,
+    "status": "Unhealthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 660000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "Healthy but stale past the deadline fails TimedOut",
+   "nowMs": 1020000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 50000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "Healthy again too late for the deadline: still Baking is TimedOut",
+   "nowMs": 1020000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "healthySince": 720000,
+    "lastEvaluatedTime": 1020000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "Healthy since 9m: the deadline (16m) comes before the end of the bake (19m)",
+   "nowMs": 600000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "healthySince": 540000,
+    "lastEvaluatedTime": 600000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 360000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "Baked stays Baked after the deadline",
+   "nowMs": 1020000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 1020000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "Baking inside the deadline: the end of the bake is first",
+   "nowMs": 300000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 300000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 420000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a patch shortens the length but never the timeout: the deadline stays cutoff + 15m",
+   "nowMs": 511000,
+   "percent": 25,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 150000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 449000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a patch: past the unscaled deadline fails",
+   "nowMs": 961000,
+   "percent": 25,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 150000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a timeout shorter than the bake can never be met: Healthy, Baking, failed at the deadline",
+   "nowMs": 420000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 300000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 300000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no length: the deadline is cutoff + timeout",
+   "nowMs": 361000,
+   "percent": null,
+   "spec": {
+    "timeout": 300000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 0,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "Unhealthy, the default is measured from the cutoff, not from a change",
+   "nowMs": 600000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastChangeTime": 300000,
+    "lastErrorTime": 30000,
+    "lastEvaluatedTime": 360000,
+    "status": "Unhealthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 60000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "Unhealthy past the default fails",
+   "nowMs": 961000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastChangeTime": 300000,
+    "lastErrorTime": 30000,
+    "lastEvaluatedTime": 960000,
+    "status": "Unhealthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no timeout waits, even Pending past an hour",
+   "nowMs": 4200000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastChangeTime": 480000,
+    "lastEvaluatedTime": 4200000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a step check filled at 13m: the deadline is 13m + 15m, not the cutoff's 16m",
+   "nowMs": 1200000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 840000,
+    "observedCount": 2,
+    "observedFilledAt": 780000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 480000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "filled at 13m, not baked by 28m: TimedOut from the fill",
+   "nowMs": 1681000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 1680000,
+    "observedCount": 2,
+    "observedFilledAt": 780000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "Healthy since the fill, baking: the end of the bake is first",
+   "nowMs": 840000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "healthySince": 780000,
+    "lastEvaluatedTime": 840000,
+    "observedCount": 2,
+    "observedFilledAt": 780000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baking",
+    "remainingMs": 540000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "filled before the cutoff: the cutoff counts",
+   "nowMs": 961000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "observedCount": 2,
+    "observedFilledAt": 30000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no fill recorded (a status written by an older build): from the cutoff",
+   "nowMs": 961000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "observedCount": 2,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "empty again after a fill: nothing to look at, no deadline running",
+   "nowMs": 3000000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 2400000,
+    "observedCount": 0,
+    "observedFilledAt": 780000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": true,
+    "reason": "NothingSelected",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "nothing selected, read after the cutoff: not applicable",
+   "nowMs": 180000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "observedCount": 0,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": true,
+    "reason": "NothingSelected",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "nothing selected, and a timeout long past: still not applicable, it cannot fail",
+   "nowMs": 3600000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastChangeTime": 120000,
+    "lastEvaluatedTime": 3000000,
+    "observedCount": 0,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": true,
+    "reason": "NothingSelected",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "nothing selected, but the reading is from before the cutoff: not known yet",
+   "nowMs": 180000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 30000,
+    "observedCount": 0,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 780000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "something selected and Pending: waiting",
+   "nowMs": 180000,
+   "percent": null,
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "observedCount": 2,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 780000
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a named object that is missing (a member standing for it) is Pending, not not applicable",
+   "nowMs": 180000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastEvaluatedTime": 120000,
+    "observedCount": 1,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "nothing selected, with an error after the cutoff: the witness still fails",
+   "nowMs": 180000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastErrorTime": 120000,
+    "lastEvaluatedTime": 120000,
+    "observedCount": 0,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Unhealthy",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no bake spec and not Healthy: pending",
+   "nowMs": 300000,
+   "percent": null,
+   "spec": null,
+   "status": {
+    "lastEvaluatedTime": 50000,
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 0,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "unevaluated check",
+   "nowMs": 300000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "status": ""
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no reader, an entry changes nothing",
+   "nowMs": 1200000,
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 50000,
+    "observedRollouts": [
+     {
+      "attempt": 1,
+      "deploymentId": 41,
+      "name": "r",
+      "namespace": "n"
+     }
+    ],
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "the reader's own entry makes a stale-by-time Healthy fresh (baked for the whole length)",
+   "nowMs": 1200000,
+   "percent": null,
+   "reader": {
+    "attempt": 1,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 50000,
+    "observedRollouts": [
+     {
+      "attempt": 1,
+      "deploymentId": 41,
+      "name": "r",
+      "namespace": "n"
+     }
+    ],
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "attempt 1 of deployment 40 is not attempt 1 of deployment 41",
+   "nowMs": 1200000,
+   "percent": null,
+   "reader": {
+    "attempt": 1,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 50000,
+    "observedRollouts": [
+     {
+      "attempt": 1,
+      "deploymentId": 40,
+      "name": "r",
+      "namespace": "n"
+     }
+    ],
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "an entry of another attempt of the same deployment is not it",
+   "nowMs": 1200000,
+   "percent": null,
+   "reader": {
+    "attempt": 1,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 50000,
+    "observedRollouts": [
+     {
+      "attempt": 2,
+      "deploymentId": 41,
+      "name": "r",
+      "namespace": "n"
+     }
+    ],
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "an entry of another Rollout is not it",
+   "nowMs": 1200000,
+   "percent": null,
+   "reader": {
+    "attempt": 1,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 50000,
+    "observedRollouts": [
+     {
+      "attempt": 1,
+      "deploymentId": 41,
+      "name": "other",
+      "namespace": "n"
+     }
+    ],
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "no entry at all is not fresh",
+   "nowMs": 1200000,
+   "percent": null,
+   "reader": {
+    "attempt": 1,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 50000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "the reset itself (Pending, Re-check for) is never a fresh reading",
+   "nowMs": 1200000,
+   "percent": null,
+   "reader": {
+    "attempt": 1,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastEvaluatedTime": 50000,
+    "message": "Re-check for n/r attempt 1",
+    "observedRollouts": [
+     {
+      "attempt": 1,
+      "deploymentId": 41,
+      "name": "r",
+      "namespace": "n"
+     }
+    ],
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a Pending that is not the reset counts as an answer (the check observes nothing)",
+   "nowMs": 1200000,
+   "percent": null,
+   "reader": {
+    "attempt": 1,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "lastEvaluatedTime": 50000,
+    "message": "nothing",
+    "observedCount": 0,
+    "observedRollouts": [
+     {
+      "attempt": 1,
+      "deploymentId": 41,
+      "name": "r",
+      "namespace": "n"
+     }
+    ],
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": true,
+    "reason": "NothingSelected",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a reader with attempt 0 (before the counter) is never fresh by entry",
+   "nowMs": 1200000,
+   "percent": null,
+   "reader": {
+    "attempt": 0,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 30000,
+    "lastEvaluatedTime": 50000,
+    "observedRollouts": [
+     {
+      "attempt": 0,
+      "deploymentId": 41,
+      "name": "r",
+      "namespace": "n"
+     }
+    ],
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": false,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Pending",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "a newer reading is fresh for any reader, entry or not",
+   "nowMs": 780000,
+   "percent": null,
+   "reader": {
+    "attempt": 1,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000
+   },
+   "status": {
+    "healthySince": 120000,
+    "lastEvaluatedTime": 840000,
+    "status": "Healthy"
+   },
+   "want": {
+    "baked": true,
+    "failed": false,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "Baked",
+    "remainingMs": 0
+   }
+  },
+  {
+   "cutoffMs": 60000,
+   "name": "the timeout still ends a check the reader sees fresh but never Healthy",
+   "nowMs": 961000,
+   "percent": null,
+   "reader": {
+    "attempt": 1,
+    "deploymentId": 41,
+    "name": "r",
+    "namespace": "n"
+   },
+   "spec": {
+    "time": 600000,
+    "timeout": 900000
+   },
+   "status": {
+    "lastEvaluatedTime": 50000,
+    "message": "slow",
+    "observedRollouts": [
+     {
+      "attempt": 1,
+      "deploymentId": 41,
+      "name": "r",
+      "namespace": "n"
+     }
+    ],
+    "status": "Pending"
+   },
+   "want": {
+    "baked": false,
+    "failed": true,
+    "lengthMs": 600000,
+    "notApplicable": false,
+    "reason": "TimedOut",
+    "remainingMs": 0
+   }
+  }
+ ],
+ "length": [
+  {
+   "name": "no spec",
+   "percent": null,
+   "spec": null,
+   "wantMs": 0
+  },
+  {
+   "name": "no time",
+   "percent": null,
+   "spec": {},
+   "wantMs": 0
+  },
+  {
+   "name": "plain",
+   "percent": null,
+   "spec": {
+    "time": 600000
+   },
+   "wantMs": 600000
+  },
+  {
+   "name": "scaled",
+   "percent": 25,
+   "spec": {
+    "time": 2400000
+   },
+   "wantMs": 600000
+  },
+  {
+   "name": "floored at minTime",
+   "percent": 25,
+   "spec": {
+    "minTime": 900000,
+    "time": 2400000
+   },
+   "wantMs": 900000
+  },
+  {
+   "name": "minTime below the scaled length changes nothing",
+   "percent": 25,
+   "spec": {
+    "minTime": 120000,
+    "time": 2400000
+   },
+   "wantMs": 600000
+  },
+  {
+   "name": "zero percent is ignored",
+   "percent": 0,
+   "spec": {
+    "time": 2400000
+   },
+   "wantMs": 2400000
+  }
+ ]
+}

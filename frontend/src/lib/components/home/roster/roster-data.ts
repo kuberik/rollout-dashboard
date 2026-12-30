@@ -64,7 +64,7 @@ export type RolloutRow = {
 	needsYou: boolean;
 	/** the place reads its approval or rule hold while its own build is still baking */
 	stillChecking?: boolean;
-	/** the place is baking and the bake clock is stopped by a not-Healthy check: the row says "Paused" in held ink (state stays checking: it is in flight) */
+	/** the place is baking and a canary step waits: the row says "Paused" in held ink (state stays checking: it is in flight) */
 	paused?: boolean;
 	lead: boolean;
 	action: { label: string; href: string; kind: 'rollback' | 'approve' | 'open' } | null;

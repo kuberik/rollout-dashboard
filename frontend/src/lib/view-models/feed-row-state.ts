@@ -25,7 +25,6 @@ const WORD: Record<ActivityKind, string> = {
 	failedHealthCheck: 'Failed',
 	deploying: STATE_WORD.deploying,
 	checking: STATE_WORD.checking,
-	paused: STATE_WORD.paused,
 	held: STATE_WORD.held,
 	approved: 'Approved',
 	pinned: 'Pinned'
@@ -57,7 +56,6 @@ export function feedMark(kind: ActivityKind, opts: { markLive: boolean; recovere
 			return 'checking';
 		case 'rolledBack':
 			return 'rolledBack';
-		case 'paused':
 		case 'held':
 			return 'held';
 		default:

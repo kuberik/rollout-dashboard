@@ -310,9 +310,9 @@ export function holdRows(
 		for (const p of pinned) for (const b of p.newerShown) if (!held.includes(b)) held.push(b);
 		rows.push({ key: 'pin', kind: 'pin', name: pinVersion ? `Pinned to ${pinVersion}` : 'Pinned', holding: true, places: pinned.map((p) => p.place), held, sentence: 'Releases when the pin is cleared', href: `${pinned[0].href}` });
 	}
-	/* a bake whose clock is stopped by a not-Healthy check holds nothing back but IS a hold the page names: the same word the place row and the strip say */
+	/* a place whose canary step waits holds nothing back but IS a hold the page names: the same word the place row and the strip say */
 	for (const p of places.filter((x) => x.bakePaused && !pins.has(x.place)))
-		rows.push({ key: `paused:${p.place}`, kind: 'paused', name: `${app ? `${app} ` : ''}${p.place}: bake paused, waiting on a health check`, holding: true, places: [p.place], held: [], sentence: 'The bake clock restarts when the check is Healthy again', href: p.href });
+		rows.push({ key: `paused:${p.place}`, kind: 'paused', name: `${app ? `${app} ` : ''}${p.place}: canary step paused`, holding: true, places: [p.place], held: [], sentence: 'Continues when a person continues the step', href: p.href });
 	/* a gate name or a place label that exists in two namespaces yields the same key twice: the card's keyed each must not throw on it */
 	return uniqueKeyed(rows.sort((a, b) => Number(b.holding) - Number(a.holding)));
 }

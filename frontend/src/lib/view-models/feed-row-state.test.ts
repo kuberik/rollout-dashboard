@@ -3,7 +3,7 @@ import { feedMark, feedMarkLabel, feedWord, feedWordKind } from './feed-row-stat
 import { STATE_WORD } from './app-state-word';
 import type { ActivityKind } from './activity-verb';
 
-const KINDS: ActivityKind[] = ['deployed', 'promoted', 'rolledBack', 'failed', 'failedHealthCheck', 'deploying', 'checking', 'paused', 'held', 'approved', 'pinned'];
+const KINDS: ActivityKind[] = ['deployed', 'promoted', 'rolledBack', 'failed', 'failedHealthCheck', 'deploying', 'checking', 'held', 'approved', 'pinned'];
 
 describe('feed row state (round 5: neutral word, the mark carries the colour)', () => {
 	test('every word is one or two words, capitalised, never a clause', () => {
@@ -17,7 +17,6 @@ describe('feed row state (round 5: neutral word, the mark carries the colour)', 
 	test('in-flight, held and rolled-back words come from app-state-word', () => {
 		expect(feedWord('deploying')).toBe(STATE_WORD.deploying);
 		expect(feedWord('checking')).toBe(STATE_WORD.checking);
-		expect(feedWord('paused')).toBe(STATE_WORD.paused);
 		expect(feedWord('held')).toBe(STATE_WORD.held);
 		expect(feedWord('rolledBack')).toBe(STATE_WORD.rolledBack);
 	});
@@ -39,7 +38,7 @@ describe('feed row state (round 5: neutral word, the mark carries the colour)', 
 
 	test('settled deploys are the done dot; held and paused the held dot; rolled back its own amber dot', () => {
 		for (const k of ['deployed', 'promoted', 'approved', 'pinned'] as const) expect(feedMark(k, { markLive: true, recovered: false })).toBe('done');
-		for (const k of ['held', 'paused'] as const) expect(feedMark(k, { markLive: true, recovered: false })).toBe('held');
+		for (const k of ['held'] as const) expect(feedMark(k, { markLive: true, recovered: false })).toBe('held');
 		expect(feedMark('rolledBack', { markLive: true, recovered: false })).toBe('rolledBack');
 		expect(feedMark('deploying', { markLive: true, recovered: false })).toBe('deploying');
 		expect(feedMark('checking', { markLive: true, recovered: false })).toBe('checking');
