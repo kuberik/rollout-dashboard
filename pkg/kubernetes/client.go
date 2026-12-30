@@ -425,8 +425,15 @@ func (c *Client) SetRetryAnnotation(ctx context.Context, namespace, name, mode s
 	return nil
 }
 
-// ResetBakeStatusToDeploying resets the rollout's bake status to "Deploying"
-// This should be called when continuing a rollout to indicate a new deployment phase
+// ResetBakeStatusToDeploying starts a new attempt of the latest deployment by writing
+// the status directly, as the Kruise continue endpoint always has: the entry goes back
+// to Deploying, lastRetryTimestamp is now and the attempt counter rises (what
+// rollout-controller's handleRetryAnnotation writes for a retry), so the cutoff the
+// checks are judged against moves to now. This is the one place besides the
+// controller that starts an attempt: the retry annotation only acts on a Failed
+// bake, and a continue runs while the bake is Deploying. Nothing is written to any
+// HealthCheck: an earlier failure stays on record (lastErrorTime, failures) and
+// simply no longer counts, because it is older than the new cutoff.
 func (c *Client) ResetBakeStatusToDeploying(ctx context.Context, namespace, name string) (*rolloutv1alpha1.Rollout, error) {
 	// Get the current rollout
 	rollout := &rolloutv1alpha1.Rollout{}
@@ -439,11 +446,15 @@ func (c *Client) ResetBakeStatusToDeploying(ctx context.Context, namespace, name
 		return nil, fmt.Errorf("no deployment history found")
 	}
 
-	// Update the latest history entry to reset bake status
 	latestEntry := &rollout.Status.History[0]
+	now := metav1.Now()
+	latestEntry.LastRetryTimestamp = &now
+	latestEntry.Attempt++ // a retry is a new attempt
 	latestEntry.BakeStatus = k8sptr.To(rolloutv1alpha1.BakeStatusDeploying)
 	latestEntry.BakeStatusMessage = nil
+	latestEntry.BakeStartTime = nil
 	latestEntry.BakeEndTime = nil
+	latestEntry.FailedHealthChecks = nil
 
 	// Update the rollout status
 	if err := c.client.Status().Update(ctx, rollout); err != nil {
@@ -451,44 +462,6 @@ func (c *Client) ResetBakeStatusToDeploying(ctx context.Context, namespace, name
 	}
 
 	return rollout, nil
-}
-
-// ResetHealthChecksToPending resets all health checks matching the rollout's selector to "Pending"
-// This should be called when continuing a rollout to reset health monitoring
-func (c *Client) ResetHealthChecksToPending(ctx context.Context, namespace, name string) error {
-	// Get the rollout to access its health check selector
-	rollout := &rolloutv1alpha1.Rollout{}
-	if err := c.client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, rollout); err != nil {
-		return fmt.Errorf("failed to get rollout: %w", err)
-	}
-
-	// If there's no health check selector, nothing to reset
-	if rollout.Spec.HealthCheckSelector == nil {
-		return nil
-	}
-
-	// Get all matching health checks
-	healthChecks, err := c.GetHealthChecksBySelector(ctx, namespace, rollout.Spec.HealthCheckSelector)
-	if err != nil {
-		return fmt.Errorf("failed to get health checks: %w", err)
-	}
-
-	// Reset each health check to Pending
-	now := metav1.Now()
-	for i := range healthChecks {
-		hc := &healthChecks[i]
-		hc.Status.Status = rolloutv1alpha1.HealthStatusPending
-		resetMessage := "Health check reset due to rollout continuation"
-		hc.Status.Message = &resetMessage
-		hc.Status.LastChangeTime = &now
-		hc.Status.LastErrorTime = nil
-
-		if err := c.client.Status().Update(ctx, hc); err != nil {
-			return fmt.Errorf("failed to reset health check %s/%s: %w", hc.Namespace, hc.Name, err)
-		}
-	}
-
-	return nil
 }
 
 // ListRolloutGates lists the RolloutGates of one namespace.

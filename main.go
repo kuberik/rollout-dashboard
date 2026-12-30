@@ -1330,19 +1330,14 @@ func setupRouter() *gin.Engine {
 				return
 			}
 
-			// Reset bake status to Deploying on the Kuberik rollout
+			// A new attempt on the Kuberik rollout (the same write as its retry annotation:
+			// lastRetryTimestamp and the attempt). HealthChecks are never touched: the
+			// earlier failure stays on record and no longer counts.
 			if req.KuberikRolloutName != "" {
 				_, err := k8sClient.ResetBakeStatusToDeploying(context.Background(), namespace, req.KuberikRolloutName)
 				if err != nil {
 					log.Printf("Error resetting bake status: %v", err)
 					writeUpstreamError(c, "Failed to reset bake status", err)
-					return
-				}
-
-				// Reset health checks to Pending
-				if err := k8sClient.ResetHealthChecksToPending(context.Background(), namespace, req.KuberikRolloutName); err != nil {
-					log.Printf("Error resetting health checks: %v", err)
-					writeUpstreamError(c, "Failed to reset health checks", err)
 					return
 				}
 			}
@@ -2130,10 +2125,23 @@ func setupRouter() *gin.Engine {
 				}
 			}
 
-			c.JSON(http.StatusOK, gin.H{
+			resp := gin.H{
 				"healthChecks": healthChecks,
 				"debug":        debugInfo,
-			})
+			}
+			// The checks generated for the RolloutStepChecks of a Kruise Rollout (the page
+			// passes a selector per Kruise Rollout): separate from healthChecks, which are
+			// the Rollout's own.
+			if sels := c.QueryArray("stepSelector"); len(sels) > 0 {
+				stepChecks, err := stepHealthChecksFor(c.Request.Context(), k8sClient.GetHealthChecksBySelector, namespace, sels)
+				if err != nil {
+					log.Printf("Error fetching step health checks: %v", err)
+					writeUpstreamError(c, "Failed to fetch step health checks", err)
+					return
+				}
+				resp["stepHealthChecks"] = stepChecks
+			}
+			c.JSON(http.StatusOK, resp)
 		})
 
 		// Dependency breaks a manual rollback to ?tag= would cause (warning source).
